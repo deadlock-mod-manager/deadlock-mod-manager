@@ -215,6 +215,7 @@ describe("scenario selection", () => {
       "stats-custom-tabs",
       "stats-custom-queries",
       "stats-broken-endpoints",
+      "stats-season-filter",
       "stats-items-error",
     ]);
     expect(selectScenarios("shards")).toEqual([
