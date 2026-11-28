@@ -55,6 +55,14 @@ describe("stats season and date range", () => {
       await expectRecord("1W 2L");
     });
 
+    await step("an unsupported date keeps the selected season", async () => {
+      for (const field of ["stats-since", "stats-until"]) {
+        await setDate(`[data-testid="${field}"]`, "10000-01-01");
+        await expect($(RANGE)).toHaveText("Beta Season 1");
+        await expectRecord("1W 2L");
+      }
+    });
+
     await step("a start date replaces the season", async () => {
       await setDate('[data-testid="stats-since"]', "2026-10-26");
       await expect($(RANGE)).toHaveText(expect.stringContaining("Since"));

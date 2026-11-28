@@ -70,16 +70,20 @@ export const analyticsScopeQuery = (scope: StatsScope): string =>
       : scope.since,
   );
 
-export const statsSinceTimestamp = (date: string): number => {
-  if (!date) return 0;
-  const timestamp = new Date(`${date}T00:00:00`).getTime() / 1000;
-  return Number.isFinite(timestamp) ? timestamp : 0;
+export const parseStatsDate = (value: string): Date | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const day = new Date(`${value}T00:00:00`);
+  // Date can silently roll an invalid day into the next month.
+  return day.getDate() === Number(value.slice(-2)) ? day : null;
 };
+
+export const statsSinceTimestamp = (date: string): number =>
+  (parseStatsDate(date)?.getTime() ?? 0) / 1000;
 
 /** The local midnight after `date`, so the whole picked day is kept. */
 export const statsUntilTimestamp = (date: string): number => {
-  const day = new Date(`${date}T00:00:00`);
-  if (!date || Number.isNaN(day.getTime())) return 0;
+  const day = parseStatsDate(date);
+  if (!day) return 0;
   return (
     new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() /
     1000

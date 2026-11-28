@@ -18,11 +18,12 @@ import {
   ToggleGroupItem,
 } from "@deadlock-mods/ui/components/toggle-group";
 import { Calendar, X } from "@deadlock-mods/ui/icons";
-import { useId } from "react";
+import { type ChangeEvent, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ALL_TIME_RANGE,
   isStatsMatchMode,
+  parseStatsDate,
   type SeasonWindow,
   type StatsMatchMode,
   type StatsRange,
@@ -35,8 +36,6 @@ interface StatsFiltersProps {
   onModeChange: (mode: StatsMatchMode) => void;
   onRangeChange: (range: StatsRange) => void;
 }
-
-const localDay = (date: string) => new Date(`${date}T00:00:00`);
 
 export const StatsFilters = ({
   mode,
@@ -58,19 +57,20 @@ export const StatsFilters = ({
       : undefined;
   const sinceDate = range.kind === "dates" ? range.sinceDate : "";
   const untilDate = range.kind === "dates" ? range.untilDate : "";
+  const sinceDay = parseStatsDate(sinceDate);
+  const untilDay = parseStatsDate(untilDate);
   const isAllTime = range.kind === "dates" && !sinceDate && !untilDate;
 
   const rangeLabel = () => {
     if (season) return season.name;
-    if (sinceDate && untilDate)
-      return dateFormat.formatRange(localDay(sinceDate), localDay(untilDate));
-    if (sinceDate)
+    if (sinceDay && untilDay) return dateFormat.formatRange(sinceDay, untilDay);
+    if (sinceDay)
       return t("stats.scope.sinceDate", {
-        date: dateFormat.format(localDay(sinceDate)),
+        date: dateFormat.format(sinceDay),
       });
-    if (untilDate)
+    if (untilDay)
       return t("stats.scope.untilDate", {
-        date: dateFormat.format(localDay(untilDate)),
+        date: dateFormat.format(untilDay),
       });
     return t("stats.scope.allTime");
   };
@@ -86,8 +86,14 @@ export const StatsFilters = ({
           new Date((option.until - 1) * 1000),
         );
 
-  const changeDates = (next: { sinceDate: string; untilDate: string }) =>
-    onRangeChange({ kind: "dates", ...next });
+  const changeDate = (
+    event: ChangeEvent<HTMLInputElement>,
+    field: "sinceDate" | "untilDate",
+  ) => {
+    const { validity, value } = event.currentTarget;
+    if (!validity.valid || (value !== "" && !parseStatsDate(value))) return;
+    onRangeChange({ kind: "dates", sinceDate, untilDate, [field]: value });
+  };
 
   return (
     <div
@@ -168,10 +174,7 @@ export const StatsFilters = ({
                 id={`${id}-since`}
                 max={untilDate || undefined}
                 min='1970-01-01'
-                onChange={(event) => {
-                  if (event.target.validity.valid)
-                    changeDates({ sinceDate: event.target.value, untilDate });
-                }}
+                onChange={(event) => changeDate(event, "sinceDate")}
                 type='date'
                 value={sinceDate}
               />
@@ -185,10 +188,7 @@ export const StatsFilters = ({
                 data-testid='stats-until'
                 id={`${id}-until`}
                 min={sinceDate || "1970-01-01"}
-                onChange={(event) => {
-                  if (event.target.validity.valid)
-                    changeDates({ sinceDate, untilDate: event.target.value });
-                }}
+                onChange={(event) => changeDate(event, "untilDate")}
                 type='date'
                 value={untilDate}
               />
