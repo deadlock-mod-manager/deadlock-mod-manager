@@ -17,7 +17,9 @@
   libsoup_3,
   libayatana-appindicator,
   pango,
+  aws-lc,
   openssl,
+  sqlite,
   bzip2,
   gst_all_1,
   makeDesktopItem,
@@ -59,7 +61,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     libayatana-appindicator
     pango
 
+    aws-lc
     openssl
+    sqlite
     bzip2
     desktop-file-utils
 
