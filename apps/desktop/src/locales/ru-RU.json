@@ -160,20 +160,20 @@
     "missing_one": "Не учтена {{count}} панель",
     "missing_other": "Не учтено панелей: {{count}}",
     "summary": "",
-    "differences": "",
-    "about": "",
-    "logMatch": ""
+    "differences": "Эти различия могут быть преднамеренными. Они не означают, что мод сломан.",
+    "about": "Об этих проверках",
+    "logMatch": "Ошибка соответствия в журнале игры"
   },
   "modelConflict": {
-    "keptCurrent": "",
-    "replaced": ""
+    "keptCurrent": "Пропущено, чтобы сохранить текущие скины",
+    "replaced": "Заменен на другой выбранный скин"
   },
   "launchRepair": {
-    "title_one": "",
-    "title_other": "",
-    "description": "",
-    "localImport": "",
-    "localNotice": "",
+    "title_one": "{{count}} мод отсутствует",
+    "title_other": "{{count}} в модах отсутствуют файлы",
+    "description": "Переустановите затронутые моды или отключите их перед запуском.",
+    "localImport": "Локальный импорт",
+    "localNotice": "Локальные импорты не могут быть загружены снова. Переустановка и запуск отключит их.",
     "reinstallAndLaunch": "",
     "disableAndLaunch": "",
     "progress": "",
@@ -1217,6 +1217,11 @@
       "unranked": "",
       "since": "",
       "sinceDate": "",
+      "until": "",
+      "untilDate": "",
+      "season": "",
+      "seasonPlaceholder": "",
+      "seasonRunning": "",
       "allTime": "",
       "about": "",
       "reset": "",
