@@ -13,7 +13,7 @@ import { reveal, waitForOverlaysClosed } from "../support/ui";
 const DIALOG = '[role="dialog"]';
 const MENU_BAR = '[data-menubar="true"]';
 const configuredOverrides = {
-  openDownloads: "Mod+Shift+D",
+  openDownloads: "Mod+B",
   openMyMods: "Mod+1",
   openDashboard: null,
   openSettings: null,
@@ -208,8 +208,8 @@ describe("keyboard shortcuts", () => {
       );
       await expectShortcut("Open downloads", ["Ctrl", "4"]);
 
-      await record("Open downloads", keys("Control", "Shift", "d"));
-      await expectShortcut("Open downloads", ["Ctrl", "Shift", "D"]);
+      await record("Open downloads", keys("Control", "b"));
+      await expectShortcut("Open downloads", ["Ctrl", "B"]);
       await record("Open My Mods", keys("Control", "1"));
       await expectShortcut("Open My Mods", ["Ctrl", "1"]);
       await expect(
@@ -245,7 +245,11 @@ describe("keyboard shortcuts", () => {
 
     // Recorded shortcuts work and the shortcuts they replaced do not.
     await pressAndExpectPath(keys("Control", "1"), "/my-mods");
-    await pressAndExpectPath(keys("Control", "Shift", "d"), "/downloads");
+    const sidebar = $("[data-collapsible][data-state]");
+    const sidebarState = await sidebar.getAttribute("data-state");
+    assert(sidebarState === "expanded" || sidebarState === "collapsed");
+    await pressAndExpectPath(keys("Control", "b"), "/downloads");
+    await expect(sidebar).toHaveAttribute("data-state", sidebarState);
     await pressAndExpectPath(keys("Control", "1"), "/my-mods");
     await press(keys("Control", "4"));
     await press(keys("Control", ","));
@@ -255,7 +259,7 @@ describe("keyboard shortcuts", () => {
     if (!configuring) {
       await press(keys("Control", "/"));
       await expect($(DIALOG)).toBeDisplayed();
-      await expectShortcut("Open downloads", ["Ctrl", "Shift", "D"]);
+      await expectShortcut("Open downloads", ["Ctrl", "B"]);
       await expect(shortcutButton("Open dashboard")).toHaveText("Not set");
       await $(DIALOG).$("button=Reset all").click();
       await expectShortcut("Open dashboard", ["Ctrl", "1"]);
