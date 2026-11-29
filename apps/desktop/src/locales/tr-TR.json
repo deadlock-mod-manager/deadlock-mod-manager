@@ -1217,10 +1217,15 @@
       "unranked": "Derecesiz",
       "since": "Şu tarihten sonraki maçlar",
       "sinceDate": "{{date}} tarihinden beri",
+      "until": "",
+      "untilDate": "",
+      "season": "",
+      "seasonPlaceholder": "",
+      "seasonRunning": "",
       "allTime": "Tüm zamanlar",
       "about": "İstatistik filtreleri hakkında",
       "reset": "Sıfırla",
-      "hint": "Yalnızca standart dereceli ve derecesiz maçlar. Geçmiş bileşenleri, kahraman ve eşya performansı ile genel karşılaştırmaları bu filtreleri kullanır. Takım ve kendi API sorgularını kullanan bileşenler kendi kapsamlarını korur.",
+      "hint": "",
       "squad": "Takım, erişilebilir kendi maç geçmişini kullanır. Maç modu ve tarih filtreleri burada geçerli değildir."
     },
     "tabs": {
