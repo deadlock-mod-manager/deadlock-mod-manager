@@ -8994,5 +8994,65 @@
     "compareHint": "",
     "noStock": "",
     "comparisonFailed": ""
+  },
+  "keybinds": {
+    "title": "",
+    "description": "",
+    "resetAll": "",
+    "notSet": "",
+    "pressKeys": "",
+    "edit": "",
+    "reset": "",
+    "resetTooltip": "",
+    "unbind": "",
+    "unbindTooltip": "",
+    "reassigned": "",
+    "menuBarHint": "",
+    "errors": {
+      "needsModifier": "",
+      "reserved": ""
+    },
+    "categories": {
+      "navigation": "",
+      "game": "",
+      "folders": "",
+      "window": ""
+    },
+    "actions": {
+      "goBack": "",
+      "goForward": "",
+      "openDashboard": "",
+      "openMyMods": "",
+      "openBrowseMods": "",
+      "openDownloads": "",
+      "openSettings": "",
+      "openKeybinds": "",
+      "launchModded": "",
+      "launchVanilla": "",
+      "openModsFolder": "",
+      "openGameFolder": "",
+      "openModsDataFolder": "",
+      "toggleMaximize": "",
+      "toggleFullscreen": "",
+      "reload": "",
+      "zoomIn": "",
+      "zoomOut": "",
+      "resetZoom": "",
+      "closeWindow": "",
+      "quit": ""
+    },
+    "rowDescription": "",
+    "customize": "",
+    "done": ""
+  },
+  "menuBar": {
+    "file": "",
+    "view": "",
+    "help": "",
+    "checkForUpdates": "",
+    "documentation": "",
+    "askForHelp": "",
+    "reportIssue": "",
+    "about": ""
   }
 }
