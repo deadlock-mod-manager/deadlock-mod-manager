@@ -379,51 +379,91 @@ fn analyse_mods(
   observed: &VdataHistoryIndex,
   checked: impl Fn(u32),
 ) -> Vec<Result<(ModFindings, bool), Error>> {
-  let count = observing.len();
   let workers = std::thread::available_parallelism()
     .map_or(1, std::num::NonZero::get)
-    .min(MAX_WORKERS)
-    .min(count);
+    .min(MAX_WORKERS);
+  analyse_on(workers, observing, observed, checked)
+}
+
+/// Release builds abort on panic, so a worker the OS refuses is skipped, and
+/// the calling thread does the work when none starts.
+fn analyse_on(
+  workers: usize,
+  observing: Vec<Result<ObservedMod, Error>>,
+  observed: &VdataHistoryIndex,
+  checked: impl Fn(u32),
+) -> Vec<Result<(ModFindings, bool), Error>> {
+  let count = observing.len();
   let queue = Mutex::new(observing.into_iter().enumerate());
   let (sender, receiver) = std::sync::mpsc::channel();
   let mut results: Vec<_> = std::iter::repeat_with(|| None).take(count).collect();
+  let mut done = 0;
+  let mut finish = |index: usize, result| {
+    results[index] = Some(result);
+    done += 1;
+    checked(done);
+  };
   std::thread::scope(|scope| {
-    for _ in 0..workers {
+    let mut started = 0;
+    for _ in 0..workers.min(count) {
       let sender = sender.clone();
       let queue = &queue;
-      scope.spawn(move || {
-        loop {
-          let next = queue
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .next();
-          let Some((index, observing)) = next else {
-            break;
-          };
-          let result = observing.and_then(|observing| match observing {
-            ObservedMod::Uncovered => Ok((ModFindings::uncovered(), false)),
-            ObservedMod::Standalone(standalone, changed) => {
-              let plan = standalone.analyse(observed)?;
-              let findings = ModFindings::from_analysis(&plan.analysis, standalone.mod_id(), true);
-              Ok((findings, changed))
-            }
-          });
-          if sender.send((index, result)).is_err() {
-            break;
-          }
-        }
+      let worker = std::thread::Builder::new().spawn_scoped(scope, move || {
+        analyse_queue(queue, observed, |index, result| {
+          sender.send((index, result)).is_ok()
+        });
       });
+      match worker {
+        Ok(_) => started += 1,
+        Err(error) => {
+          log::warn!("Could not start a compatibility check worker: {error}");
+          break;
+        }
+      }
     }
     drop(sender);
-    for (done, (index, result)) in receiver.into_iter().enumerate() {
-      results[index] = Some(result);
-      checked(done as u32 + 1);
+    if started == 0 {
+      analyse_queue(&queue, observed, |index, result| {
+        finish(index, result);
+        true
+      });
+    }
+    for (index, result) in receiver {
+      finish(index, result);
     }
   });
   results
     .into_iter()
-    .map(|result| result.expect("every queued mod sends a result"))
+    .map(|result| result.expect("every queued mod has a result"))
     .collect()
+}
+
+/// Analyses queued mods until the queue is empty or `finished` returns false.
+fn analyse_queue(
+  queue: &Mutex<impl Iterator<Item = (usize, Result<ObservedMod, Error>)>>,
+  observed: &VdataHistoryIndex,
+  mut finished: impl FnMut(usize, Result<(ModFindings, bool), Error>) -> bool,
+) {
+  loop {
+    let next = queue
+      .lock()
+      .unwrap_or_else(|error| error.into_inner())
+      .next();
+    let Some((index, observing)) = next else {
+      break;
+    };
+    let result = observing.and_then(|observing| match observing {
+      ObservedMod::Uncovered => Ok((ModFindings::uncovered(), false)),
+      ObservedMod::Standalone(standalone, changed) => {
+        let plan = standalone.analyse(observed)?;
+        let findings = ModFindings::from_analysis(&plan.analysis, standalone.mod_id(), true);
+        Ok((findings, changed))
+      }
+    });
+    if !finished(index, result) {
+      break;
+    }
+  }
 }
 
 #[cfg(test)]
@@ -863,38 +903,42 @@ mod tests {
 
   #[test]
   fn analysed_results_stay_with_their_mod_and_progress_counts_up() {
-    // Many instant results, so two workers are likely to interleave.
+    // Many instant results, so two workers are likely to interleave. With no
+    // worker, as when the OS refuses every thread, the caller analyses them.
     let count = 4096;
-    let observing = (0..count)
-      .map(|index| {
+    for workers in [0, MAX_WORKERS] {
+      let observing = (0..count)
+        .map(|index| {
+          if index % 2 == 0 {
+            Err(Error::ModInvalid(index.to_string()))
+          } else {
+            Ok(ObservedMod::Uncovered)
+          }
+        })
+        .collect();
+      let checked = Mutex::new(Vec::new());
+      let results = analyse_on(workers, observing, &VdataHistoryIndex::default(), |done| {
+        checked.lock().unwrap().push(done)
+      });
+      assert_eq!(results.len(), count, "{workers} workers");
+      for (index, result) in results.iter().enumerate() {
         if index % 2 == 0 {
-          Err(Error::ModInvalid(index.to_string()))
+          assert!(
+            matches!(result, Err(Error::ModInvalid(message)) if *message == index.to_string()),
+            "result {index} belongs to another mod with {workers} workers"
+          );
         } else {
-          Ok(ObservedMod::Uncovered)
+          assert!(
+            matches!(result, Ok((_, false))),
+            "result {index} is not uncovered with {workers} workers"
+          );
         }
-      })
-      .collect();
-    let checked = Mutex::new(Vec::new());
-    let results = analyse_mods(observing, &VdataHistoryIndex::default(), |done| {
-      checked.lock().unwrap().push(done)
-    });
-    assert_eq!(results.len(), count);
-    for (index, result) in results.iter().enumerate() {
-      if index % 2 == 0 {
-        assert!(
-          matches!(result, Err(Error::ModInvalid(message)) if *message == index.to_string()),
-          "result {index} belongs to another mod"
-        );
-      } else {
-        assert!(
-          matches!(result, Ok((_, false))),
-          "result {index} is not uncovered"
-        );
       }
+      assert_eq!(
+        *checked.lock().unwrap(),
+        (1..=count as u32).collect::<Vec<_>>(),
+        "{workers} workers"
+      );
     }
-    assert_eq!(
-      *checked.lock().unwrap(),
-      (1..=count as u32).collect::<Vec<_>>()
-    );
   }
 }
