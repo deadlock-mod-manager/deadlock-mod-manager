@@ -24,6 +24,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateReport } from "@/hooks/use-create-report";
 import { useHardwareId } from "@/hooks/use-hardware-id";
+import logger from "@/lib/logger";
+import { gameBananaIssuesUrl } from "@/lib/mods/submission-ref";
 import type { LocalMod } from "@/types/mods";
 import { ModStatus } from "@/types/mods";
 
@@ -52,6 +54,7 @@ export const BrokenModDialog = ({
   const [step, setStep] = useState<DialogStep>("gate");
 
   const isInstalled = localMod?.status === ModStatus.Installed;
+  const issuesUrl = gameBananaIssuesUrl(mod.remoteId);
 
   const handleClose = () => {
     if (isPending) return;
@@ -82,11 +85,11 @@ export const BrokenModDialog = ({
   };
 
   const handleOpenGameBananaIssues = async () => {
-    if (!mod.remoteId) return;
+    if (!issuesUrl) return;
     try {
-      await openExternal(`https://gamebanana.com/mods/issues/${mod.remoteId}`);
+      await openExternal(issuesUrl);
     } catch (error) {
-      console.error("Failed to open GameBanana issues:", error);
+      logger.withError(error).error("Failed to open GameBanana issues");
       toast.error(t("notifications.failedToOpenForumPost"));
     }
   };
@@ -112,7 +115,7 @@ export const BrokenModDialog = ({
             </DialogDescription>
           </DialogHeader>
 
-          {mod.remoteId && (
+          {issuesUrl && (
             <>
               <Separator />
               <div className='space-y-3'>

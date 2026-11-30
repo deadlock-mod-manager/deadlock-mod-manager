@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { SubmissionRef } from "@/types/generated/SubmissionRef";
 import {
+  gameBananaIssuesUrl,
   gameBananaPageUrl,
   parseSubmissionSlug,
   serializeSubmissionRef,
@@ -82,6 +83,22 @@ describe("GameBanana page URLs", () => {
   it("has no page for a local mod", () => {
     expect(
       gameBananaPageUrl("local-550e8400-e29b-41d4-a716-446655440000"),
+    ).toBeNull();
+  });
+});
+
+describe("GameBanana issues URLs", () => {
+  it.each([
+    ["123456", "https://gamebanana.com/mods/issues/123456"],
+    ["snd-123456", "https://gamebanana.com/sounds/issues/123456"],
+    ["wip-103122", "https://gamebanana.com/wips/issues/103122"],
+  ])("links %s to its issues page", (slug, url) => {
+    expect(gameBananaIssuesUrl(slug)).toBe(url);
+  });
+
+  it("has no issues page for a local mod", () => {
+    expect(
+      gameBananaIssuesUrl("local-550e8400-e29b-41d4-a716-446655440000"),
     ).toBeNull();
   });
 });
