@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "a5eab4891cba99dda4b861c0c8b9c2dbfcd67b1b",
-    "sha256": "7d3cc8f2a3eaebf492f114203bdd140a3670c5001a7bf6f4d88223b92ca23621",
-    "revision": 11284255,
-    "versionDate": "Nov 29 2026"
+    "commit": "8b206c81d621a9a4e8882fe188b352adac88ac15",
+    "sha256": "f4dfb02d24f6fc7fd0fed07b9e2da7a6df73e30b1e932d89a7ce8abfaa818805",
+    "revision": 11284857,
+    "versionDate": "Nov 30 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
@@ -660,23 +660,23 @@
     "sqooky-default": {
       "repo": "Sqooky/OptimizationLock",
       "path": "Sqooky's .gi/gameinfo.gi",
-      "commit": "21fcc624b6de605493f804cdd08eee2960428c72",
-      "date": "2026-11-18",
-      "sha256": "ee003ebf1af459d3ee7352ef3da7c2e7abc255199a2206b74383773d865cd058"
+      "commit": "ff494a9732b94ec84a1228ddfe1f475d93cb9aaf",
+      "date": "2026-11-30",
+      "sha256": "f938ecddf60ecb5caa25d4fa2feae6357d4cb9465a91bffca743b932e2916eed"
     },
     "sqooky-eskay": {
       "repo": "Sqooky/OptimizationLock",
       "path": "Eskay's config/gameinfo.gi",
-      "commit": "293c548cc6ffd61bc0736cb222d2a05562c0f8a2",
-      "date": "2026-11-04",
-      "sha256": "d97843df870ea5ed5cd92d2fb77eb86e74c66ec080f0125f2273b096b280c80b"
+      "commit": "ff494a9732b94ec84a1228ddfe1f475d93cb9aaf",
+      "date": "2026-11-30",
+      "sha256": "4bf68ba6bce1f5926b1692446d8d55aec5017f6e922bb4e02b5680a3b668aabd"
     },
     "sqooky-maxfps": {
       "repo": "Sqooky/OptimizationLock",
       "path": "maximumfps or minimum spec config and resources here/gameinfo.gi",
-      "commit": "21fcc624b6de605493f804cdd08eee2960428c72",
-      "date": "2026-11-18",
-      "sha256": "16063c0a8a228b4eedb8bd50bab3819c3da30770082efc10967f9981b8aa6138",
+      "commit": "ff494a9732b94ec84a1228ddfe1f475d93cb9aaf",
+      "date": "2026-11-30",
+      "sha256": "1bd1c76af18e3a49335629e634da3e1a9422fe1db2ed6677c631baef221e6698",
       "videos": [
         {
           "path": "maximumfps or minimum spec config and resources here/video.txt",
