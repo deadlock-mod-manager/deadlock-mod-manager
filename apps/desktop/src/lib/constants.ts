@@ -158,3 +158,9 @@ export const LIVE_BRIDGE_LINK = "local://dmm-live-bridge";
 
 export const isLiveBridge = (mod: { remoteUrl: string }): boolean =>
   mod.remoteUrl === LIVE_BRIDGE_LINK;
+
+/** Marks the Squads icon HUD, which next-match skins add and remove. */
+export const SQUADS_HUD_LINK = "local://dmm-squads-hud";
+
+export const isSquadsHud = (mod: { remoteUrl: string }): boolean =>
+  mod.remoteUrl === SQUADS_HUD_LINK;

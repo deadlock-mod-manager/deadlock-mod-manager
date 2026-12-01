@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import useInstallWithCollection from "@/hooks/use-install-with-collection";
+import { isSquadsHud } from "@/lib/constants";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 
@@ -75,7 +76,9 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setInstalledVpks(m.remoteId, result.installed_vpks, result.file_tree);
           setModEnabledInCurrentProfile(m.remoteId, true);
           keepSquadDownload(m.remoteId);
-          toast.success(t("notifications.modInstalledSuccessfully"));
+          if (!isSquadsHud(m)) {
+            toast.success(t("notifications.modInstalledSuccessfully"));
+          }
         },
         onError: (m, error) => {
           setModStatus(m.remoteId, ModStatus.Downloaded);
