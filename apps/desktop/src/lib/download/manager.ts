@@ -1,5 +1,5 @@
 import { analytics } from "@/lib/analytics";
-import { DownloadQueue } from "./queue";
+import { DownloadInstallingError, DownloadQueue } from "./queue";
 import i18n from "@/lib/i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -17,6 +17,7 @@ import { createLogger } from "../logger";
 import { isDownloadInProgress } from "./status";
 import { usePersistedStore } from "../store";
 import { ModStatus } from "@/types/mods";
+import { isTauriError } from "@/types/tauri";
 import type { ConfigFoundEvent } from "@/types/generated/ConfigFoundEvent";
 
 const logger = createLogger("download-manager");
@@ -59,6 +60,7 @@ interface DownloadFileTreeEvent {
 
 interface DownloadExtractingEvent {
   modId: string;
+  attemptId: AttemptId;
 }
 
 interface DownloadFontsFoundEvent {
@@ -80,6 +82,20 @@ const describeFailure = ({ reason }: DownloadFailure) =>
     ? i18n.t("downloads.health.busyTitle")
     : i18n.t("downloads.health.stoppedTitle");
 
+const cancelBackendDownload = async (modId: string) => {
+  try {
+    await invoke<void>("cancel_download", { modId });
+  } catch (error) {
+    if (!isTauriError(error) || error.kind !== "downloadInstalling") {
+      throw error;
+    }
+    throw new DownloadInstallingError(
+      i18n.t("downloads.cancelInstalling"),
+      error,
+    );
+  }
+};
+
 interface DownloadPausedEvent {
   modId: string;
 }
@@ -92,7 +108,7 @@ class DownloadManager {
   private downloads = new DownloadQueue({
     start: (properties) => analytics.start("mod_download", properties),
     queue: (mod, attemptId) => this.queueDownload(mod, attemptId),
-    cancel: (modId) => invoke<void>("cancel_download", { modId }),
+    cancel: cancelBackendDownload,
     duplicateMessage: () => i18n.t("downloads.alreadyQueued"),
     // The mod's onError gets the same failure, and its caller tells the user.
     onQueueError: (error) => {
@@ -194,12 +210,10 @@ class DownloadManager {
     const unlistenExtracting = await listen<DownloadExtractingEvent>(
       "download-extracting",
       (event) => {
-        logger
-          .withMetadata({ mod: event.payload.modId })
-          .info("Extracting archive for mod");
-        usePersistedStore
-          .getState()
-          .setModStatus(event.payload.modId, ModStatus.Extracting);
+        const { modId, attemptId } = event.payload;
+        if (!this.downloads.getAttempt(modId, attemptId)) return;
+        logger.withMetadata({ mod: modId }).info("Extracting archive for mod");
+        usePersistedStore.getState().setModStatus(modId, ModStatus.Extracting);
       },
     );
 
@@ -345,6 +359,7 @@ class DownloadManager {
     // A webview reload drops the queue entries that route backend events to a
     // mod, so a download the backend kept running can never report progress or
     // completion. Cancel it; the stale scan below then offers a retry.
+    const installing = new Set<string>();
     await Promise.allSettled(
       activeDownloads
         .filter(({ modId }) => !this.isQueued(modId))
@@ -353,8 +368,12 @@ class DownloadManager {
             .withMetadata({ mod: modId })
             .warn("Cancelling backend download orphaned by a reload");
           try {
-            await invoke("cancel_download", { modId });
+            await cancelBackendDownload(modId);
           } catch (error) {
+            if (error instanceof DownloadInstallingError) {
+              installing.add(modId);
+              return;
+            }
             logger
               .withMetadata({ mod: modId })
               .withError(error)
@@ -377,6 +396,15 @@ class DownloadManager {
     );
 
     for (const mod of staleMods) {
+      // Its files are going into the game, and the completion event names an
+      // attempt this window no longer tracks.
+      if (installing.has(mod.remoteId)) {
+        logger
+          .withMetadata({ mod: mod.remoteId })
+          .info("Orphaned download is already installing; marking Downloaded");
+        store.setModStatus(mod.remoteId, ModStatus.Downloaded);
+        continue;
+      }
       logger
         .withMetadata({ mod: mod.remoteId, previousStatus: mod.status })
         .warn(

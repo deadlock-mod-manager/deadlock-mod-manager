@@ -1,3 +1,7 @@
+import {
+  BaseError,
+  GenericErrorCode,
+} from "@deadlock-mods/common/client-errors";
 import { getErrorMessage } from "@/lib/errors";
 import {
   modContentType,
@@ -13,6 +17,14 @@ import type { DownloadableMod } from "@/types/mods";
  * failed over it.
  */
 export class DownloadAlreadyQueuedError extends Error {}
+
+/**
+ * The backend refused a cancel because the download's files are already going
+ * into the game. It still ends downloaded, so a caller must not mark it failed.
+ */
+export class DownloadInstallingError extends BaseError {
+  readonly code = GenericErrorCode.RUNTIME_ERROR;
+}
 
 interface PendingDownload {
   mod: DownloadableMod;
