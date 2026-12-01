@@ -16,7 +16,8 @@ mock.module("@/lib/logger", () => {
 });
 mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 
-const { useLaunchProgress } = await import("./launch-progress");
+const { launchHoldsReception, useLaunchProgress } =
+  await import("./launch-progress");
 
 const begin = (): number => {
   const launch = useLaunchProgress.getState().begin();
@@ -192,10 +193,10 @@ describe("one launch at a time", () => {
     useLaunchProgress.getState().clear(first);
 
     expect(useLaunchProgress.getState().begin()).toBeNull();
-    expect(useLaunchProgress.getState().inFlight).toBe(first);
+    expect(launchHoldsReception(useLaunchProgress.getState())).toBe(true);
 
     useLaunchProgress.getState().finish(first);
-    expect(useLaunchProgress.getState().inFlight).toBeNull();
+    expect(launchHoldsReception(useLaunchProgress.getState())).toBe(false);
   });
 
   it("keeps a finished launch from going on or clearing the next launch", () => {
@@ -213,5 +214,26 @@ describe("one launch at a time", () => {
       "verifyingMods",
     );
     expect(useLaunchProgress.getState().begin()).toBeNull();
+  });
+});
+
+describe("launching without friends' skins", () => {
+  it("stops only the current wait, and leaves the launch itself going", () => {
+    const store = useLaunchProgress.getState();
+    store.start(["downloadingSquadSkins", "verifyingMods"], 1);
+    const stale = store.waitForSquadSkins(["old"]);
+    store.start(["downloadingSquadSkins", "verifyingMods"], 1);
+    const current = store.waitForSquadSkins(["1", "2"]);
+    expect(useLaunchProgress.getState().progress?.squadWait?.remoteIds).toEqual(
+      ["1", "2"],
+    );
+
+    store.launchWithoutSquadSkins();
+    expect(current.aborted).toBe(true);
+    expect(stale.aborted).toBe(false);
+    expect(useLaunchProgress.getState().cancelled).toBe(false);
+    expect(useLaunchProgress.getState().progress?.current).toBe(
+      "downloadingSquadSkins",
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { joinSquadInputSchema } from "@deadlock-mods/shared";
+import { joinSquadInputSchema, type Squad } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Dialog,
@@ -17,6 +17,13 @@ import { parseInviteInput } from "@/lib/sync/invite-link";
 
 const CODE_INPUT_ID = "join-squad-code";
 
+type JoinSquadDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  serverOrigin: string;
+  onJoined: (squad: Squad) => void;
+};
+
 /** A pasted invite link counts only when it is for this server. */
 const codeFrom = (value: string, serverOrigin: string): string | null => {
   const link = parseInviteInput(value);
@@ -24,16 +31,11 @@ const codeFrom = (value: string, serverOrigin: string): string | null => {
   return link.origin === serverOrigin ? link.code : null;
 };
 
-type JoinSquadDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  serverOrigin: string;
-};
-
 export const JoinSquadDialog = ({
   open,
   onOpenChange,
   serverOrigin,
+  onJoined,
 }: JoinSquadDialogProps) => {
   const { t } = useTranslation();
   const join = useJoinSquad(serverOrigin);
@@ -55,9 +57,10 @@ export const JoinSquadDialog = ({
             event.preventDefault();
             if (!input.success) return;
             join.mutate(input.data, {
-              onSuccess: () => {
+              onSuccess: (squad) => {
                 setCode("");
                 onOpenChange(false);
+                onJoined(squad);
               },
             });
           }}>
