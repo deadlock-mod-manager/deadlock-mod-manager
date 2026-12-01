@@ -3,6 +3,7 @@ import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { isSquadsHud } from "@/lib/constants";
 import { downloadManager } from "@/lib/download/manager";
 import { invokeGuarded } from "@/lib/game-guard";
 import logger from "@/lib/logger";
@@ -56,6 +57,9 @@ export const useDeleteMods = () => {
             profileFolder,
           });
           removeMod(mod.remoteId);
+          if (isSquadsHud(mod)) {
+            usePersistedStore.getState().setSquadsIconHud(false);
+          }
         },
         hintFor: (error) =>
           error.kind === "vpkInUse" ? t("mods.deleteErrorVpkInUse") : undefined,

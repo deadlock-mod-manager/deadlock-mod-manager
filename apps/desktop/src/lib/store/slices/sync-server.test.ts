@@ -27,6 +27,7 @@ describe("sync server slice", () => {
       downloadInBackground: true,
       hotSwapEnabled: false,
       hotSwapMatchmakingGuard: true,
+      squadsIconHud: true,
     });
   });
 
