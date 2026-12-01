@@ -314,6 +314,18 @@ describe("useSquadsHudLaunch", () => {
     expect(hudsInActiveProfile()).toHaveLength(0);
   });
 
+  it("only probes the game when the Squads switch is off and no HUD is in the library", async () => {
+    usePersistedStore.setState((state) => ({
+      experimentalFeatures: { ...state.experimentalFeatures, squads: false },
+    }));
+    setProfiles([]);
+
+    const finish = await prepare();
+    await finish();
+    expect(commands()).toEqual(["is_game_running"]);
+    expect(processMod).not.toHaveBeenCalled();
+  });
+
   it("writes nothing while the game runs", async () => {
     world.running = true;
     await prepare();
