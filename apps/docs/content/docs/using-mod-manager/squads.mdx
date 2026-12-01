@@ -5,7 +5,7 @@ description: Sign in to a sync server to share hero skins with your friends
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Squads will let you and your friends share the hero skins you have on. This first version covers signing in to a sync server. Creating squads and sharing skins come in later updates.
+Squads will let you and your friends share the hero skins you have on. This version covers signing in to a sync server and creating and joining squads with an invite code. Sharing skins comes in a later update.
 
 Squads run on a sync server. The server is run by someone you trust, not by Deadlock Mod Manager.
 
@@ -23,12 +23,21 @@ Squads run on a sync server. The server is run by someone you trust, not by Dead
 
 Sign-in is offered only once the address answers as a sync server. The app keeps your session for that server.
 
+## Create or join a squad
+
+To start your own squad, choose **Create squad**, enter a name, and pick how long it lasts: 6 hours, 24 hours, or until you delete it. Then send the invite code to your friends. Keep it private: anyone with it can join. The code stops working after 24 hours; the squad owner can choose **Invite** on the squad for a new one. Some servers only let listed accounts create squads, so ask the operator if creating is refused.
+
+To join a friend's squad, choose **Join with a code** and paste the invite code they sent you.
+
+The squad owner can remove a member with **Remove**, and delete the squad with **Delete squad**.
+
 ## Privacy
 
-Once you sign in, the server operator can see your Steam ID. The sign-in dialog also lists what the operator will see as later Squads updates add skin sharing, squads and online status. Under **Advanced**, **Account & server** lists what the current server knows about you.
+Once you sign in, the server operator can see your Steam ID, your name in squads, and the squads you belong to and who is in them. Your name starts as your Steam profile name; change it under **Advanced**. Members of your squads see your name. The sign-in dialog also lists what the operator will see as later Squads updates add skin sharing and online status. Under **Advanced**, **Account & server** lists what the current server knows about you.
 
 ## Turn it off
 
+- Use **Leave** on a squad to leave it.
 - Use **Sign out** under **Advanced** to end your session on the server.
 - Use **Use another server** to sign out and enter another address.
 - Turn off **Squads** under **Settings → Experimental** to hide the page.
