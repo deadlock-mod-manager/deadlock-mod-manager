@@ -4,7 +4,7 @@ export type Presence = "online" | "offline" | "unknown";
 export type MemberStatus = Presence | "playing";
 
 /** `undefined` comes from servers that do not report presence; `null` means never seen. */
-const memberPresence = (
+export const memberPresence = (
   lastSeenAt: string | null | undefined,
   now: number,
 ): Presence => {
