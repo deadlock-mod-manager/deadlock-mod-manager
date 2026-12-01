@@ -6,6 +6,7 @@ import {
   deriveReusableFilesForArchive,
   getQueuedDownloads,
   requiresFileSelection,
+  vpkPathInArchive,
   withUnlistedActiveArchives,
 } from "@/lib/mods/mod-variants";
 import type { LocalMod, ModDownloadItem, ModFile } from "@/types/mods";
@@ -384,5 +385,49 @@ describe("deriveReusableFilesForArchive", () => {
     expect(
       reusable(upload("dl/1"), upload("dl/1"), [blue, red, legacy]),
     ).toEqual([]);
+  });
+});
+
+describe("vpkPathInArchive", () => {
+  it.each([
+    [
+      "an extracted archive, with Windows separators",
+      "skin.zip",
+      "Blue\\pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    [
+      "an archive listing",
+      "skin.zip",
+      "Blue/pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    [
+      "a prepared download, prefixed with its archive",
+      "skin.zip",
+      "skin.zip/Blue\\pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    [
+      "a carried selection",
+      "skin.zip",
+      "skin.zip/Blue/pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    ["a loose VPK download", "pak01_dir.vpk", "pak01_dir.vpk", "pak01_dir.vpk"],
+    [
+      "a staged loose VPK",
+      "pak01_dir.vpk",
+      "pak01_dir.vpk/pak01_dir.vpk",
+      "pak01_dir.vpk",
+    ],
+    [
+      "a folder that only starts like its archive",
+      "skin.zip",
+      "skin.zipped/pak01_dir.vpk",
+      "skin.zipped/pak01_dir.vpk",
+    ],
+  ])("reads %s", (_form, archive, path, expected) => {
+    expect(vpkPathInArchive({ archive_name: archive, path })).toBe(expected);
   });
 });

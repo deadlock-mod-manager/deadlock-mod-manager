@@ -14,6 +14,7 @@ import { usePersistedStore } from "@/lib/store";
 import { useSyncLogout } from "@/lib/sync/use-sync-auth";
 import {
   acceptFriendInvitation,
+  addSquadPick,
   classifySquadError,
   createSquad,
   createSquadInvite,
@@ -27,15 +28,18 @@ import {
   listIncomingInvitations,
   listSquads,
   lookupSquadUsers,
+  removeSquadPick,
   revokeFriendInvitation,
+  setSquadSharesSkins,
   updateProfile,
+  updateSquadPickNote,
 } from "./squads-api";
 
 const logger = createLogger("squads");
 
-const SQUADS_POLL_INTERVAL_MS = 30_000;
+export const SQUADS_POLL_INTERVAL_MS = 30_000;
 
-const squadsKey = (serverOrigin: string): QueryKey => [
+export const squadsKey = (serverOrigin: string): QueryKey => [
   "sync",
   "squads",
   serverOrigin,
@@ -90,6 +94,34 @@ export const useDeleteSquad = (serverOrigin: string) =>
 export const useKickMember = (serverOrigin: string, squadId: string) =>
   useSquadMutation(serverOrigin, (origin, steamId: string) =>
     kickSquadMember(origin, squadId, steamId),
+  );
+
+export const useSetSquadSharing = (serverOrigin: string) =>
+  useSquadMutation(
+    serverOrigin,
+    (
+      origin,
+      { squadId, sharesSkins }: { squadId: string; sharesSkins: boolean },
+    ) => setSquadSharesSkins(origin, squadId, sharesSkins),
+  );
+
+export const useAddSquadPick = (serverOrigin: string, squadId: string) =>
+  useSquadMutation(
+    serverOrigin,
+    (origin, input: Parameters<typeof addSquadPick>[2]) =>
+      addSquadPick(origin, squadId, input),
+  );
+
+export const useRemoveSquadPick = (serverOrigin: string, squadId: string) =>
+  useSquadMutation(serverOrigin, (origin, remoteId: string) =>
+    removeSquadPick(origin, squadId, remoteId),
+  );
+
+export const useUpdateSquadPickNote = (serverOrigin: string, squadId: string) =>
+  useSquadMutation(
+    serverOrigin,
+    (origin, { remoteId, note }: { remoteId: string; note: string | null }) =>
+      updateSquadPickNote(origin, squadId, remoteId, { note }),
   );
 
 export const useInviteSteamFriends = (serverOrigin: string, squadId: string) =>

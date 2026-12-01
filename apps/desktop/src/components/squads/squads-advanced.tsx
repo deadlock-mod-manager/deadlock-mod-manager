@@ -7,6 +7,7 @@ import {
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { AdvancedAccount } from "./advanced-account";
+import { AdvancedSharing } from "./advanced-sharing";
 
 type SquadsAdvancedProps = {
   serverOrigin: string;
@@ -31,6 +32,7 @@ export const SquadsAdvanced = ({
         </CollapsibleTrigger>
       </h2>
       <CollapsibleContent className='flex flex-col gap-8'>
+        <AdvancedSharing steamId={steamId} />
         <AdvancedAccount
           serverOrigin={serverOrigin}
           signedIn={steamId !== null}
