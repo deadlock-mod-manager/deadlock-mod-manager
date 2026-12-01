@@ -8,6 +8,7 @@ import {
   type JsonValue,
   type SyncLoginStatus,
   type SyncServerCheck,
+  syncJoinLinkSchema,
   syncLoginStatusSchema,
   syncResponseSchema,
   syncServerCheckSchema,
@@ -49,6 +50,10 @@ const getSyncLoginStatus = (serverOrigin: string): Promise<SyncLoginStatus> =>
 /** Asks the server's public `/info` whether it is a compatible sync server. */
 const checkSyncServer = (serverOrigin: string): Promise<SyncServerCheck> =>
   invokeParsed(syncServerCheckSchema, "sync_server_info", { serverOrigin });
+
+/** The invite link a deep link left waiting, handed out once. */
+export const takePendingSyncJoin = () =>
+  invokeParsed(syncJoinLinkSchema.nullable(), "sync_take_pending_join", {});
 
 const syncLogout = (serverOrigin: string): Promise<void> =>
   invoke<void>("sync_logout", { serverOrigin });

@@ -13,8 +13,16 @@ import { Label } from "@deadlock-mods/ui/components/label";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useJoinSquad } from "@/lib/squads/use-squads";
+import { parseInviteInput } from "@/lib/sync/invite-link";
 
 const CODE_INPUT_ID = "join-squad-code";
+
+/** A pasted invite link counts only when it is for this server. */
+const codeFrom = (value: string, serverOrigin: string): string | null => {
+  const link = parseInviteInput(value);
+  if (link === null) return value;
+  return link.origin === serverOrigin ? link.code : null;
+};
 
 type JoinSquadDialogProps = {
   open: boolean;
@@ -30,7 +38,9 @@ export const JoinSquadDialog = ({
   const { t } = useTranslation();
   const join = useJoinSquad(serverOrigin);
   const [code, setCode] = useState("");
-  const input = joinSquadInputSchema.safeParse({ code });
+  const input = joinSquadInputSchema.safeParse({
+    code: codeFrom(code, serverOrigin),
+  });
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>

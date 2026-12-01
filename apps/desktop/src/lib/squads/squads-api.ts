@@ -4,11 +4,19 @@ import {
   UnauthorizedError,
 } from "@deadlock-mods/common/client-errors";
 import {
+  type CreateFriendInvitationsInput,
   type CreateInviteInput,
   type CreateSquadInput,
   type CreateSquadResponse,
   createSquadResponseSchema,
+  type IncomingFriendInvitation,
+  incomingFriendInvitationsResponseSchema,
   type JoinSquadInput,
+  lookupUsersResponseSchema,
+  MAX_USER_LOOKUP_BATCH,
+  MAX_USER_LOOKUP_IDS,
+  type OwnProfile,
+  ownProfileSchema,
   type Squad,
   type SquadInvite,
   squadInviteSchema,
@@ -18,10 +26,13 @@ import {
   SYNC_ROUTES,
 } from "@deadlock-mods/shared";
 import { z } from "zod";
+import { createLogger } from "@/lib/logger";
 import type { SquadsBackend } from "@/lib/sync/squads-backend";
 import { selfHostedSquadsBackend } from "@/lib/sync/sync-client";
 
+const logger = createLogger("squads");
 const SQUADS_ROUTE = SYNC_ROUTES.squads;
+const INVITATIONS_ROUTE = SYNC_ROUTES.invitations;
 const noContent = z.null();
 
 const squadRoute = (squadId: string) =>
@@ -83,11 +94,100 @@ export const createSquadsApi = ({
       noContent,
     );
 
+  const inviteSteamFriends = (
+    serverOrigin: string,
+    squadId: string,
+    input: CreateFriendInvitationsInput,
+  ): Promise<null> =>
+    request(
+      serverOrigin,
+      "POST",
+      `${squadRoute(squadId)}/invitations`,
+      noContent,
+      input,
+    );
+
+  const revokeFriendInvitation = (
+    serverOrigin: string,
+    squadId: string,
+    steamId: string,
+  ): Promise<null> =>
+    request(
+      serverOrigin,
+      "DELETE",
+      `${squadRoute(squadId)}/invitations/${encodeURIComponent(steamId)}`,
+      noContent,
+    );
+
+  const invitationRoute = (squadId: string) =>
+    `${INVITATIONS_ROUTE}/${encodeURIComponent(squadId)}`;
+
+  const listIncomingInvitations = (
+    serverOrigin: string,
+  ): Promise<IncomingFriendInvitation[]> =>
+    request(
+      serverOrigin,
+      "GET",
+      INVITATIONS_ROUTE,
+      incomingFriendInvitationsResponseSchema,
+    );
+
+  const acceptFriendInvitation = (
+    serverOrigin: string,
+    squadId: string,
+  ): Promise<Squad> =>
+    request(
+      serverOrigin,
+      "POST",
+      `${invitationRoute(squadId)}/accept`,
+      squadSchema,
+    );
+
+  const declineFriendInvitation = (
+    serverOrigin: string,
+    squadId: string,
+  ): Promise<null> =>
+    request(serverOrigin, "DELETE", invitationRoute(squadId), noContent);
+
   const updateProfile = (
     serverOrigin: string,
     input: UpdateProfileInput,
   ): Promise<null> =>
     request(serverOrigin, "PUT", SYNC_ROUTES.me, noContent, input);
+
+  const getOwnProfile = (serverOrigin: string): Promise<OwnProfile> =>
+    request(serverOrigin, "GET", SYNC_ROUTES.me, ownProfileSchema);
+
+  /**
+   * Sends the first ids the server's hourly budget covers, in batches one after another, and keeps what
+   * the batches before a failure found. A server without lookups answers 404 and finds no one; any other
+   * failure of the first batch throws, so a cached result survives it.
+   */
+  const lookupSquadUsers = async (
+    serverOrigin: string,
+    steamIds: readonly string[],
+  ): Promise<string[]> => {
+    const found: string[] = [];
+    const ids = steamIds.slice(0, MAX_USER_LOOKUP_IDS);
+    for (let start = 0; start < ids.length; start += MAX_USER_LOOKUP_BATCH) {
+      try {
+        const { squadUsers } = await request(
+          serverOrigin,
+          "POST",
+          SYNC_ROUTES.userLookup,
+          lookupUsersResponseSchema,
+          { steamIds: ids.slice(start, start + MAX_USER_LOOKUP_BATCH) },
+        );
+        found.push(...squadUsers);
+      } catch (error) {
+        if (error instanceof NotFoundError) break;
+        if (start === 0) throw error;
+        logger.withError(error).warn("Squad user lookup stopped");
+        break;
+      }
+    }
+    return found;
+  };
 
   return {
     listSquads,
@@ -97,7 +197,14 @@ export const createSquadsApi = ({
     leaveSquad,
     deleteSquad,
     kickSquadMember,
+    inviteSteamFriends,
+    revokeFriendInvitation,
+    listIncomingInvitations,
+    acceptFriendInvitation,
+    declineFriendInvitation,
     updateProfile,
+    getOwnProfile,
+    lookupSquadUsers,
   };
 };
 
@@ -109,7 +216,14 @@ export const {
   leaveSquad,
   deleteSquad,
   kickSquadMember,
+  inviteSteamFriends,
+  revokeFriendInvitation,
+  listIncomingInvitations,
+  acceptFriendInvitation,
+  declineFriendInvitation,
   updateProfile,
+  getOwnProfile,
+  lookupSquadUsers,
 } = createSquadsApi(selfHostedSquadsBackend);
 
 export type SquadErrorKind =

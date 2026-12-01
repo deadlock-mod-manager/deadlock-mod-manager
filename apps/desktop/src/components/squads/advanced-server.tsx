@@ -11,7 +11,13 @@ type AdvancedServerProps = {
   signedIn: boolean;
 };
 
-const SERVER_KNOWS = ["steamId", "name", "squads"] as const;
+const SERVER_KNOWS = [
+  "steamId",
+  "name",
+  "squads",
+  "invitations",
+  "visibility",
+] as const;
 
 export const AdvancedServer = ({
   serverOrigin,

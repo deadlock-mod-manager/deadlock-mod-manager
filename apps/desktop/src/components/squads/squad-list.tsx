@@ -1,12 +1,14 @@
 import type { SquadInvite } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { setPendingJoin, usePendingJoin } from "@/lib/squads/pending-join";
 import { classifySquadError } from "@/lib/squads/squads-api";
 import { useInitialDisplayName } from "@/lib/squads/use-display-name";
-import { useSquads } from "@/lib/squads/use-squads";
+import { useJoinSquad, useSquads } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { CreateSquadDialog } from "./create-squad-dialog";
+import { IncomingInvitations } from "./incoming-invitations";
 import { InviteCodeDialog } from "./invite-code-dialog";
 import { JoinSquadDialog } from "./join-squad-dialog";
 import { RecheckServerButton } from "./recheck-server-button";
@@ -32,11 +34,22 @@ export const SquadList = ({
 }: SquadListProps) => {
   const { t } = useTranslation();
   const squads = useSquads(serverOrigin);
+  const join = useJoinSquad(serverOrigin);
+  const pending = usePendingJoin((state) => state.pending);
   const displayName = usePersistedStore((state) => state.syncDisplayName);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [created, setCreated] = useState<CreatedInvite | null>(null);
   useInitialDisplayName(serverOrigin, steamId);
+
+  // Used once, read from the store so a repeated effect finds it gone: a
+  // failed join is not retried, since the server limits failed attempts.
+  useEffect(() => {
+    const invite = usePendingJoin.getState().pending;
+    if (!invite?.confirmed || invite.origin !== serverOrigin) return;
+    setPendingJoin(null);
+    join.mutate({ code: invite.code });
+  }, [pending, serverOrigin]);
 
   const hasSquads = (squads.data?.length ?? 0) > 0;
   const squadActions = (size: "sm" | "default") => (
@@ -60,9 +73,10 @@ export const SquadList = ({
         {hasSquads && squadActions("sm")}
       </SquadsHeader>
 
-      {squads.isPending && (
+      <IncomingInvitations serverOrigin={serverOrigin} steamId={steamId} />
+      {(squads.isPending || join.isPending) && (
         <p className='text-muted-foreground text-sm'>
-          {t("squads.list.loading")}
+          {t(join.isPending ? "squads.list.joining" : "squads.list.loading")}
         </p>
       )}
       {squads.isError && (
@@ -71,7 +85,7 @@ export const SquadList = ({
           onRetry={() => void squads.refetch()}
         />
       )}
-      {squads.data?.length === 0 && (
+      {squads.data?.length === 0 && !join.isPending && (
         <SquadsSteps current='squad'>
           <div className='flex flex-wrap gap-2'>{squadActions("default")}</div>
         </SquadsSteps>

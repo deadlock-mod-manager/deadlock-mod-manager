@@ -21,6 +21,9 @@ mock.module("@/lib/store", () => ({
 mock.module("@/components/squads/squads-server", () => ({
   SquadsServer: () => null,
 }));
+mock.module("@/components/squads/join-link-dialog", () => ({
+  JoinLinkDialog: () => null,
+}));
 
 type ControlProps = { id?: string; children?: ReactNode };
 mock.module("@deadlock-mods/ui/components/button", () => ({

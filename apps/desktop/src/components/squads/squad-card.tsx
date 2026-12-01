@@ -10,6 +10,7 @@ import {
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 import { formatSquadDate } from "./format-squad-date";
 import { InviteCodeDialog } from "./invite-code-dialog";
+import { InviteSteamFriendsDialog } from "./invite-steam-friends-dialog";
 import { SquadMemberRow } from "./squad-member-row";
 
 const INVITE_EXPIRY_HOURS = 24;
@@ -28,6 +29,7 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
   const remove = useDeleteSquad(serverOrigin);
   const [invite, setInvite] = useState<SquadInvite | null>(null);
   const [confirming, setConfirming] = useState<"leave" | "delete" | null>(null);
+  const [invitingFriends, setInvitingFriends] = useState(false);
 
   return (
     <section className='flex flex-col gap-3 rounded-lg border p-4'>
@@ -56,6 +58,14 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
               }
               size='sm'>
               {t("squads.invite.invite")}
+            </Button>
+          )}
+          {isOwner && squad.invitations !== undefined && (
+            <Button
+              onClick={() => setInvitingFriends(true)}
+              size='sm'
+              variant='outline'>
+              {t("squads.inviteFriends.button")}
             </Button>
           )}
           <Button
@@ -97,6 +107,16 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
         }}
         squadName={squad.name}
       />
+      {isOwner && squad.invitations !== undefined && (
+        <InviteSteamFriendsDialog
+          invitations={squad.invitations}
+          onOpenChange={setInvitingFriends}
+          open={invitingFriends}
+          serverOrigin={serverOrigin}
+          squad={squad}
+          steamId={steamId}
+        />
+      )}
       <ConfirmSquadActionDialog
         actionLabel={
           confirming === "delete"

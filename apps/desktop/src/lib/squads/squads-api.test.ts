@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { lookupUsersInputSchema } from "@deadlock-mods/shared";
 
 interface SyncCall {
   command: string;
@@ -17,15 +18,22 @@ interface SyncAnswer {
 }
 
 let answer: SyncAnswer = { status: 200, body: null };
+let queued: SyncAnswer[] = [];
 
 const invoke = mock(async (command: string, args: SyncCall["args"]) => {
   calls.push({ command, args });
-  return answer;
+  return queued.shift() ?? answer;
 });
 mock.module("@tauri-apps/api/core", () => ({ invoke }));
 mock.module("@tauri-apps/plugin-opener", () => ({ openUrl: async () => {} }));
 mock.module("@/lib/client", () => ({
   queryClient: { invalidateQueries: async () => {} },
+}));
+const warnings: string[] = [];
+mock.module("@/lib/logger", () => ({
+  createLogger: () => ({
+    withError: () => ({ warn: (message: string) => warnings.push(message) }),
+  }),
 }));
 
 const {
@@ -37,6 +45,7 @@ const {
   kickSquadMember,
   leaveSquad,
   listSquads,
+  lookupSquadUsers,
 } = await import("./squads-api");
 
 const SERVER = "https://sync.example.com";
@@ -86,9 +95,23 @@ const serverError = (code: string) => ({ error: "No", code });
 
 const lastCall = () => calls[calls.length - 1]?.args;
 
+const friends = Array.from({ length: 230 }, (_, index) =>
+  String(76_561_198_000_000_000n + BigInt(index)),
+);
+const found = (...steamIds: (string | undefined)[]) => ({
+  status: 200,
+  body: { squadUsers: steamIds },
+});
+const sentBatches = () =>
+  calls.map(
+    ({ args }) => lookupUsersInputSchema.parse(args.body).steamIds.length,
+  );
+
 beforeEach(() => {
   calls.length = 0;
   answer = { status: 200, body: null };
+  queued = [];
+  warnings.length = 0;
 });
 
 describe("squads api", () => {
@@ -157,6 +180,51 @@ describe("squads api", () => {
     expect(lastCall()).toMatchObject({
       method: "DELETE",
       route: `/v1/squads/squad-1/members/${FRIEND}`,
+    });
+  });
+
+  describe("squad user lookup", () => {
+    test("sends the ids in batches of 100 and joins what they find", async () => {
+      queued = [found(friends[1]), found(), found(friends[229])];
+      expect(await lookupSquadUsers(SERVER, friends)).toEqual([
+        friends[1],
+        friends[229],
+      ]);
+      expect(lastCall()).toMatchObject({
+        method: "POST",
+        route: "/v1/users/lookup",
+      });
+      expect(sentBatches()).toEqual([100, 100, 30]);
+    });
+
+    test("sends no more ids than the server's hourly budget", async () => {
+      const many = Array.from({ length: 350 }, (_, index) =>
+        String(76_561_198_000_000_000n + BigInt(index)),
+      );
+      queued = [found(), found(), found(many[299])];
+      expect(await lookupSquadUsers(SERVER, many)).toEqual([many[299]]);
+      expect(sentBatches()).toEqual([100, 100, 100]);
+      expect(warnings).toEqual([]);
+    });
+
+    test("keeps what earlier batches found once one is refused, and sends no more", async () => {
+      queued = [found(friends[3]), { status: 429, body: {} }];
+      expect(await lookupSquadUsers(SERVER, friends)).toEqual([friends[3]]);
+      expect(sentBatches()).toEqual([100, 100]);
+      expect(warnings).toHaveLength(1);
+    });
+
+    test("throws when the first batch is refused, so the last result stays cached", async () => {
+      answer = { status: 429, body: {} };
+      await expect(lookupSquadUsers(SERVER, friends)).rejects.toThrow();
+      expect(calls).toHaveLength(1);
+    });
+
+    test("stops quietly after one request to a server without lookups", async () => {
+      answer = { status: 404, body: {} };
+      expect(await lookupSquadUsers(SERVER, friends)).toEqual([]);
+      expect(calls).toHaveLength(1);
+      expect(warnings).toEqual([]);
     });
   });
 
