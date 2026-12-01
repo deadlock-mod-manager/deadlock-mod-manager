@@ -45,7 +45,14 @@ import {
   executePlan,
   type Readiness,
 } from "./execute-plan";
-import { activeSyncServerUrl } from "./active-sync-server";
+import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
+import { hotSwapSkins } from "./hot-swap-skins";
+import {
+  NO_FRIEND_SKINS,
+  type NextMatchSkins,
+  removeNextMatchSkins,
+  updateNextMatch,
+} from "./hot-swap";
 import {
   awaitsDownload,
   offeredAtLaunch,
@@ -63,6 +70,7 @@ import {
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
+  requestReception,
   retrySharedFileChoices,
   type SquadProposal,
   settleKeptHeroProposals,
@@ -209,15 +217,22 @@ type CycleContext = {
   gameRunning: boolean;
 };
 
-/** How a friend's skin is queued: marked, so an offer nobody accepts can be taken back out. */
+/**
+ * How a friend's skin is queued: marked, so an offer nobody accepts can be
+ * taken back out. One that lands while the game runs can still show from a
+ * later match, so reception plans again once it is on disk: the store's own
+ * trigger skips changes made during a cycle.
+ */
 export const squadDownloadOptions = (
   allFiles: ModDownloadItem[],
   profileFolder: string | null,
+  gameRunning: boolean,
 ): Parameters<typeof queueModDownload>[2] => ({
   allFiles,
   profileFolder,
   analyticsEntryPoint: "other",
   forSquad: true,
+  ...(gameRunning && { onComplete: () => void requestReception("change") }),
 });
 
 const findMod = (remoteId: string): LocalMod | undefined =>
@@ -364,7 +379,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       queueModDownload(
         listed,
         files,
-        squadDownloadOptions(downloads, profile.folder),
+        squadDownloadOptions(downloads, profile.folder, running),
       );
     } catch (error) {
       logger
@@ -491,8 +506,12 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       );
     },
     fileUnit: changingFiles,
-    // Files downloaded while the game runs would only wait for its close.
-    download: trigger === "launch" || gameRunning ? null : download,
+    // Files downloaded while the game runs wait for its close, unless the next match can show them.
+    download:
+      trigger === "launch" ||
+      (gameRunning && !nextMatchSkinsOn(usePersistedStore.getState()))
+        ? null
+        : download,
     downloadAhead: (memberId) =>
       usePersistedStore.getState().downloadInBackground &&
       context.downloadAhead.has(memberId),
@@ -634,11 +653,15 @@ const removeUnusedSquadDownloads = async (
   }
 };
 
+/** Set by a cycle that could tell which friend skins the next match should show. */
+type NextMatch = { skins: NextMatchSkins | null };
+
 /** One plan and its execution; null when nothing may be planned now. */
 const planAndApply = async (
   trigger: ReceptionTrigger,
   signal: AbortSignal | undefined,
   swap: Swap,
+  nextMatch: NextMatch,
 ): Promise<ExecutionResult | null> => {
   const before = usePersistedStore.getState();
   if (isBlocked(before, trigger)) return null;
@@ -647,6 +670,7 @@ const planAndApply = async (
   // With the Squads switch off, only taking friends' skins back off is left.
   const origin = activeSyncServerUrl(before);
   if (!hasSquadWork(origin, friendSkinRecords)) {
+    nextMatch.skins = NO_FRIEND_SKINS;
     if (useSquadProposals.getState().proposals.length > 0) {
       useSquadProposals.getState().setProposals([]);
     }
@@ -662,7 +686,10 @@ const planAndApply = async (
     .friendSkinRecords.filter((record) => record.profileId === profileId);
   if (signedIn === null) {
     useSquadProposals.getState().setProposals([]);
-    if (records.length === 0) return null;
+    if (records.length === 0) {
+      nextMatch.skins = NO_FRIEND_SKINS;
+      return null;
+    }
   }
   const members = signedIn
     ? squadMembers(
@@ -738,6 +765,19 @@ const planAndApply = async (
     ),
   );
   const profileFolder = state.getActiveProfile()?.folderName ?? null;
+  nextMatch.skins = {
+    skins: hotSwapSkins(
+      plan,
+      (key) =>
+        isProposalAccepted(useSquadProposals.getState().accepted, {
+          profileId,
+          key,
+        }),
+      state.localMods,
+    ),
+    memberNames,
+    profileFolder,
+  };
   if (plan.length === 0) {
     if (signedIn) useSquadProposals.getState().setProposals([]);
     return null;
@@ -775,8 +815,25 @@ export const receptionCycle = async (
   swap: Swap,
 ): Promise<void> => {
   if (!(await storageReady()).ok) return;
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const result = await planAndApply(trigger, signal, swap);
-    if (!result?.failed) break;
+  // The next-match skins go before the installs that waited for the game to close.
+  if (!(await isGameRunning().catch(() => true))) {
+    if (!(await removeNextMatchSkins())) return;
+  }
+  const nextMatch: NextMatch = { skins: null };
+  try {
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      nextMatch.skins = null;
+      const result = await planAndApply(trigger, signal, swap, nextMatch);
+      if (!result?.failed) break;
+    }
+  } finally {
+    // Also after a failed cycle, so the option turned off still takes the skins out.
+    if (trigger !== "launch") {
+      await updateNextMatch(
+        await isGameRunning().catch(() => false),
+        nextMatchSkinsOn(usePersistedStore.getState()),
+        nextMatch.skins,
+      );
+    }
   }
 };

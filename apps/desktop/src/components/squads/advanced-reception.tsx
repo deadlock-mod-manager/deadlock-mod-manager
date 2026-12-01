@@ -17,6 +17,7 @@ import {
   LAUNCH_MISSING_SKINS,
   RECEPTION_MODES,
 } from "@/lib/store/slices/sync-server";
+import { AdvancedHotSwap } from "./advanced-hot-swap";
 
 export const AdvancedReception = () => {
   const { t } = useTranslation();
@@ -89,6 +90,7 @@ export const AdvancedReception = () => {
         onCheckedChange={setDownloadInBackground}
         title={t("squads.advanced.downloadInBackground")}
       />
+      <AdvancedHotSwap />
       <SettingRow title={t("squads.advanced.launchMissingSkins")}>
         <Select
           onValueChange={(value) => {
