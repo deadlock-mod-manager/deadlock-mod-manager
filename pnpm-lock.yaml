@@ -911,6 +911,34 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  apps/sync-server:
+    dependencies:
+      '@deadlock-mods/common':
+        specifier: workspace:*
+        version: link:../../packages/common
+      '@deadlock-mods/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@deadlock-mods/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@deadlock-mods/typescript-config':
+        specifier: workspace:*
+        version: link:../../tools/typescript
+      '@types/bun':
+        specifier: ^1.3.11
+        version: 1.3.11
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   apps/www:
     dependencies:
       '@deadlock-mods/common':
