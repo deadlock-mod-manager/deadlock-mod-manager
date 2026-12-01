@@ -30,6 +30,9 @@ export const useInstallAction = (): UseInstallActionReturn => {
   const setModEnabledInCurrentProfile = usePersistedStore(
     (state) => state.setModEnabledInCurrentProfile,
   );
+  const keepSquadDownload = usePersistedStore(
+    (state) => state.keepSquadDownload,
+  );
   const {
     install,
     isAnalyzing,
@@ -71,6 +74,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setModStatus(m.remoteId, ModStatus.Installed);
           setInstalledVpks(m.remoteId, result.installed_vpks, result.file_tree);
           setModEnabledInCurrentProfile(m.remoteId, true);
+          keepSquadDownload(m.remoteId);
           toast.success(t("notifications.modInstalledSuccessfully"));
         },
         onError: (m, error) => {
@@ -99,6 +103,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
       setModStatus,
       setInstalledVpks,
       setModEnabledInCurrentProfile,
+      keepSquadDownload,
       t,
       confirm,
     ],

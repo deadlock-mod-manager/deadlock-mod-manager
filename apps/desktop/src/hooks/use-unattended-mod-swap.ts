@@ -1,3 +1,4 @@
+import type { LoadoutMod } from "@deadlock-mods/shared";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback } from "react";
 import useInstallWithCollection, {
@@ -7,13 +8,19 @@ import type { InstallAnalyticsOptions } from "@/lib/analytics/install";
 import { createLogger } from "@/lib/logger";
 import {
   applyDownloadTimeSelection,
+  disabledVpkSelection,
+  friendFileSelection,
   previousInstallSelection,
   requiresFileSelection,
 } from "@/lib/mods/mod-variants";
 import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
-import type { ProfileId, VpkManifest } from "@/types/profiles";
+import type {
+  ProfileId,
+  ProfileVpkSnapshot,
+  VpkManifest,
+} from "@/types/profiles";
 
 const logger = createLogger("unattended-mod-swap");
 
@@ -24,23 +31,41 @@ export type SwapProfile = {
   manifest?: VpkManifest;
 };
 
-type SwapOptions = Required<
+export type SwapAnalytics = Required<
   Pick<
     InstallAnalyticsOptions,
     "analyticsEntryPoint" | "analyticsOperationKind"
   >
-> &
+>;
+
+type SwapOptions = SwapAnalytics &
   Pick<InstallWithCollectionOptions, "deferVpkSync">;
+
+/** A friend's skin: the user's own pick from the squad page, then the archives and VPKs the friend shared. */
+type FriendFileChoice = Pick<LoadoutMod, "selectedFiles" | "selectedVpks"> & {
+  chosen?: ModFileTree;
+};
 
 /**
  * The file tree to install a mod with, or null when installing it would need
  * the user to pick files. It reuses the earlier choices a normal install does.
- * Old downloads have no stored tree, so theirs is read from disk.
+ * Old downloads have no stored tree, so theirs is read from disk. A friend's
+ * skin never guesses from the download: without a recorded pick, a choice
+ * between several VPKs is left to the user.
  */
 export const silentFileTree = async (
   mod: LocalMod,
   manifest?: VpkManifest,
+  friend?: FriendFileChoice,
 ): Promise<ModFileTree | null> => {
+  if (friend) {
+    const picked = previousInstallSelection(mod, manifest) ?? friend.chosen;
+    if (picked) return picked;
+    const tree = mod.installedFileTree ?? (await readModFileTree(mod));
+    return requiresFileSelection(tree) || friend.selectedFiles?.length
+      ? friendFileSelection(tree, friend)
+      : tree;
+  }
   if (mod.installedFileTree) {
     if (!requiresFileSelection(mod.installedFileTree)) {
       return mod.installedFileTree;
@@ -52,6 +77,28 @@ export const silentFileTree = async (
   }
   const tree = await readModFileTree(mod);
   return tree.has_multiple_files ? applyDownloadTimeSelection(mod, tree) : tree;
+};
+
+/**
+ * The one way squad skins resolve their files: `silentFileTree`, or for a download
+ * whose files cannot be read (its archives were cleaned up), the VPKs its
+ * profile entry kept disabled. Null when neither selects a file.
+ */
+export const silentFileTreeOrDisabled = async (
+  mod: LocalMod,
+  snapshot: Pick<ProfileVpkSnapshot, "manifest" | "files"> | undefined,
+  friend?: FriendFileChoice,
+): Promise<ModFileTree | null> => {
+  const read = await silentFileTree(mod, snapshot?.manifest, friend).catch(
+    () => undefined,
+  );
+  // Null means a choice between files that could be read.
+  const tree =
+    read === null || (read && read.files.length > 0) || !snapshot
+      ? read
+      : (disabledVpkSelection(mod.remoteId, snapshot) ?? read);
+  // No selected file would put on every VPK, which no silent install guesses.
+  return tree?.files.some((file) => file.is_selected) ? tree : null;
 };
 
 /** Installed mods outside `active` that need one of its members to work. */
@@ -76,10 +123,14 @@ export const dependentsOf = (
 
 /**
  * Takes mods off and puts them on in one profile while nobody is watching, as
- * the launch randomizer does: uninstalls leave the download in place, and an
- * install that would need a prompt is cancelled instead.
+ * the launch randomizer and squad skins do: uninstalls leave the download in
+ * place, and an install that would need a prompt is cancelled instead. With
+ * `refuseIfGameRunning`, an install the game guard blocks also fails instead of
+ * offering the override.
  */
-export const useUnattendedModSwap = () => {
+export const useUnattendedModSwap = ({
+  refuseIfGameRunning = false,
+}: { refuseIfGameRunning?: boolean } = {}) => {
   const { install } = useInstallWithCollection();
 
   const uninstallMod = useCallback(
@@ -122,6 +173,7 @@ export const useUnattendedModSwap = () => {
         {
           ...options,
           unattended: true,
+          refuseIfGameRunning,
           onStart: (m) => state.setModStatus(m.remoteId, ModStatus.Installing),
           onComplete: (m, installed) => {
             state.setModStatus(m.remoteId, ModStatus.Installed);
@@ -145,7 +197,7 @@ export const useUnattendedModSwap = () => {
       );
       return result !== null;
     },
-    [install],
+    [install, refuseIfGameRunning],
   );
 
   return { uninstallMod, installMod };
