@@ -1,0 +1,78 @@
+import { Button } from "@deadlock-mods/ui/components/button";
+import { Input } from "@deadlock-mods/ui/components/input";
+import { Label } from "@deadlock-mods/ui/components/label";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { GITHUB_REPO } from "@/lib/constants";
+import { usePersistedStore } from "@/lib/store";
+import { parseSyncServerUrl } from "@/lib/sync/server-url";
+
+const SYNC_SERVER_HOSTING_DOCS_URL = `${GITHUB_REPO}/tree/main/apps/sync-server#readme`;
+const INPUT_ID = "squads-setup-input";
+const ERROR_ID = "squads-setup-error";
+
+export const SquadsSetup = ({
+  savedAddressInvalid = false,
+}: {
+  savedAddressInvalid?: boolean;
+}) => {
+  const { t } = useTranslation();
+  const setSyncServerUrl = usePersistedStore((state) => state.setSyncServerUrl);
+  const [draft, setDraft] = useState("");
+  const [invalid, setInvalid] = useState(savedAddressInvalid);
+
+  const submit = () => {
+    const origin = parseSyncServerUrl(draft);
+    setInvalid(origin === null);
+    if (origin === null) return;
+    setSyncServerUrl(origin);
+  };
+
+  return (
+    <div className='flex max-w-2xl flex-col gap-3'>
+      <form
+        className='flex flex-col gap-2'
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}>
+        <Label className='font-bold text-sm' htmlFor={INPUT_ID}>
+          {t("squads.setup.label")}
+        </Label>
+        <div className='flex gap-2'>
+          <Input
+            aria-describedby={invalid ? ERROR_ID : undefined}
+            aria-invalid={invalid}
+            autoComplete='off'
+            id={INPUT_ID}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setInvalid(false);
+            }}
+            placeholder='https://sync.example.com'
+            spellCheck={false}
+            value={draft}
+          />
+          <Button disabled={draft.trim() === ""} type='submit'>
+            {t("squads.setup.continue")}
+          </Button>
+        </div>
+      </form>
+      {invalid && (
+        <p className='text-destructive text-sm' id={ERROR_ID} role='alert'>
+          {t("squads.setup.invalid")}
+        </p>
+      )}
+      <p className='text-muted-foreground text-sm'>
+        {t("squads.setup.noServer")}{" "}
+        <Button
+          className='h-auto p-0'
+          onClick={() => void openUrl(SYNC_SERVER_HOSTING_DOCS_URL)}
+          variant='link'>
+          {t("squads.setup.learnHosting")}
+        </Button>
+      </p>
+    </div>
+  );
+};

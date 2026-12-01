@@ -1,0 +1,38 @@
+---
+title: Squads
+description: Sign in to a sync server to share hero skins with your friends
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+Squads will let you and your friends share the hero skins you have on. This first version covers signing in to a sync server. Creating squads and sharing skins come in later updates.
+
+Squads run on a sync server. The server is run by someone you trust, not by Deadlock Mod Manager.
+
+<Callout type='warn' title='Experimental'>
+  Squads are off by default. Turn on **Squads** under **Settings →
+  Experimental** to show the Squads page in the sidebar.
+</Callout>
+
+## Sign in
+
+1. Open **Squads** in the sidebar.
+2. Enter a sync server address, then choose **Continue**. Plain `http` works only for `localhost`.
+3. Read what the server operator can see, then choose **Continue in browser** and sign in with Steam.
+4. Come back to the app.
+
+Sign-in is offered only once the address answers as a sync server. The app keeps your session for that server.
+
+## Privacy
+
+Once you sign in, the server operator can see your Steam ID. Under **Advanced**, **Account & server** lists what the current server knows about you.
+
+## Turn it off
+
+- Use **Sign out** under **Advanced** to end your session on the server.
+- Use **Use another server** to sign out and enter another address.
+- Turn off **Squads** under **Settings → Experimental** to hide the page.
+
+## Host your own server
+
+Anyone can run a sync server. It is one Docker container with one SQLite file. See the [sync server README](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/apps/sync-server/README.md) for requirements, access modes, and HTTPS setup.

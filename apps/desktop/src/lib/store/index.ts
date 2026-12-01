@@ -80,6 +80,11 @@ import {
   statsDeepMergeKeys,
   type StatsState,
 } from "./slices/stats";
+import {
+  createSyncServerSlice,
+  syncServerDeepMergeKeys,
+  type SyncServerState,
+} from "./slices/sync-server";
 import { createUISlice, uiDeepMergeKeys, type UIState } from "./slices/ui";
 import storage from "./storage";
 
@@ -99,7 +104,8 @@ export type State = ModsState &
   PerformanceState &
   LaunchHealthState &
   BisectState &
-  CloudBackupsState;
+  CloudBackupsState &
+  SyncServerState;
 
 const allDeepMergeKeys = new Set<string>([
   ...modsDeepMergeKeys,
@@ -118,6 +124,7 @@ const allDeepMergeKeys = new Set<string>([
   ...launchHealthDeepMergeKeys,
   ...bisectDeepMergeKeys,
   ...cloudBackupsDeepMergeKeys,
+  ...syncServerDeepMergeKeys,
 ]);
 
 const persistMerge = buildPersistMerge(allDeepMergeKeys);
@@ -142,6 +149,7 @@ export const usePersistedStore = create<State>()(
       ...createLaunchHealthSlice(...a),
       ...createBisectSlice(...a),
       ...createCloudBackupsSlice(...a),
+      ...createSyncServerSlice(...a),
     }),
     {
       name: "local-config",

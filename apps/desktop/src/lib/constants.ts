@@ -132,6 +132,7 @@ export const EXPERIMENTAL_FEATURES = [
   "performance-configs",
   "cloud-backup",
   "plugins",
+  "squads",
 ] as const;
 
 // Features outside mod management that users can turn off from Settings to
