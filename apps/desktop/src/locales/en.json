@@ -4382,12 +4382,15 @@
       },
       "squad": {
         "title": "Create or join a squad",
-        "description": "Start your own squad, or join a friend's with their invite link."
+        "description": "Start your own squad, or join a friend's with their invite code."
       },
       "invite": {
         "title": "Invite friends",
-        "description": "Send your squad's invite link. Friends who share their skins show up here."
+        "description": "Send your squad's invite code. Friends who join show up here."
       }
+    },
+    "header": {
+      "signedInAs": "Signed in as {{name}}"
     },
     "setup": {
       "label": "Sync server address",
@@ -4431,8 +4434,77 @@
     "account": {
       "signOut": "Sign out"
     },
-    "confirm": {
+    "list": {
+      "create": "Create squad",
+      "join": "Join with a code",
+      "loading": "Loading squads…",
+      "retry": "Try again"
+    },
+    "errors": {
+      "unauthorized": "Your session on this server ended. Sign in again.",
+      "forbidden": "This server does not allow your account to do that.",
+      "notFound": "Not found. The invite code may be wrong or expired, or the squad no longer exists.",
+      "unavailable": "The sync server did not answer or could not do that. Check the address and try again."
+    },
+    "listErrors": {
+      "unauthorized": "Your session on this server ended. Sign in again.",
+      "forbidden": "This server does not accept your account yet. If a friend sent you an invite code, join with it. Otherwise ask the server operator to add your account.",
+      "notFound": "The server could not find your squads. Check that its address is a Deadlock Mod Manager sync server.",
+      "unavailable": "The sync server did not answer. Check the address and your connection."
+    },
+    "create": {
+      "title": "Create a squad",
+      "description": "Friends who have the invite code can join.",
+      "name": "Squad name",
+      "duration": "How long it lasts",
+      "durationAlways": "Until I delete it",
+      "duration6": "6 hours",
+      "duration24": "24 hours",
+      "submit": "Create squad",
       "cancel": "Cancel"
+    },
+    "join": {
+      "title": "Join with a code",
+      "description": "Paste the invite code a squad owner sent you.",
+      "code": "Invite code",
+      "submit": "Join squad",
+      "cancel": "Cancel"
+    },
+    "invite": {
+      "title": "Invite friends to {{name}}",
+      "description": "Send this code to the friends you want in the squad. It stops working on {{date}}. Keep it private: anyone with it can join.",
+      "code": "Invite code",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy. Select the code and copy it by hand.",
+      "done": "Done",
+      "invite": "Invite"
+    },
+    "squad": {
+      "members_one": "{{count}} member",
+      "members_other": "{{count}} members",
+      "endsOn": "Ends {{date}}",
+      "noExpiry": "Stays until its owner deletes it",
+      "leave": "Leave",
+      "delete": "Delete squad"
+    },
+    "member": {
+      "owner": "Owner",
+      "you": "You",
+      "unnamed": "Player …{{id}}",
+      "kick": "Remove"
+    },
+    "confirm": {
+      "cancel": "Cancel",
+      "leaveTitle": "Leave {{name}}?",
+      "leaveDescription": "You leave the squad and stop seeing who is in it. You can join again with a new invite code.",
+      "leaveAction": "Leave squad",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteDescription": "The squad is removed for all its members. This cannot be undone.",
+      "deleteAction": "Delete squad",
+      "kickTitle": "Remove this member?",
+      "kickDescription": "{{member}} leaves {{name}} and needs a new invite to come back. Every invite the squad has now stops working.",
+      "kickAction": "Remove member"
     },
     "advanced": {
       "title": "Advanced",
@@ -4445,9 +4517,14 @@
       "changeServerAction": "Leave server",
       "changeServerDescription": "You are signed out of this server. You can come back later with the same address.",
       "changeServerTitle": "Leave {{host}}?",
+      "displayName": "Your name in squads",
+      "displayNameDescription": "The name your squads see. It starts as your Steam profile name.",
+      "saveName": "Save",
       "serverKnows": "What {{host}} knows about you:",
       "known": {
-        "steamId": "Your Steam ID"
+        "steamId": "Your Steam ID",
+        "name": "Your name in squads",
+        "squads": "The squads you are in and who else is in them"
       }
     }
   },

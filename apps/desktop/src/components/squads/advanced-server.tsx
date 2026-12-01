@@ -2,8 +2,8 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
+import { useSquadsSignOut } from "@/lib/squads/use-squads";
 import { syncServerHost } from "@/lib/sync/server-url";
-import { useSyncLogout } from "@/lib/sync/use-sync-auth";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 
 type AdvancedServerProps = {
@@ -11,14 +11,14 @@ type AdvancedServerProps = {
   signedIn: boolean;
 };
 
-const SERVER_KNOWS = ["steamId"] as const;
+const SERVER_KNOWS = ["steamId", "name", "squads"] as const;
 
 export const AdvancedServer = ({
   serverOrigin,
   signedIn,
 }: AdvancedServerProps) => {
   const { t } = useTranslation();
-  const signOut = useSyncLogout();
+  const signOut = useSquadsSignOut();
   const changeServer = useChangeSyncServer();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -48,8 +48,7 @@ export const AdvancedServer = ({
         {signedIn && (
           <Button
             id='squads-sign-out'
-            disabled={signOut.isPending}
-            onClick={() => signOut.mutate(serverOrigin)}
+            onClick={() => void signOut(serverOrigin)}
             size='sm'
             variant='destructiveOutline'>
             {t("squads.account.signOut")}
