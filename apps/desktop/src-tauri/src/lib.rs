@@ -41,6 +41,7 @@ pub use mod_manager::vdata_history::encode_history_index;
 pub mod proxy;
 mod reports;
 pub mod runtime_environment;
+mod squads_hud;
 mod squads_overlay;
 mod staged_files;
 mod state_file;
@@ -576,6 +577,8 @@ pub fn run() {
       commands::live_match::build_live_bridge,
       commands::live_match::live_bridge_status,
       commands::live_match::update_live_bridge,
+      commands::squads_hud::write_squads_hud,
+      commands::squads_hud::check_squads_hud,
       commands::profiles::create_profile_folder,
       commands::profiles::delete_profile_folder,
       commands::profiles::switch_profile,

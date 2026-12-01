@@ -1,0 +1,385 @@
+<!-- xml reconstructed by Source 2 Viewer 21.2.0.0 - https://valveresourceformat.github.io -->
+<root>
+	<styles>
+		<include src="s2r://panorama/styles/citadel_base_styles.vcss" />
+		<include src="s2r://panorama/styles/ability_property_icons.vcss" />
+		<include src="s2r://panorama/styles/hud_common.vcss" />
+		<include src="s2r://panorama/styles/npc_icons.vcss" />
+		<include src="s2r://panorama/styles/hud.vcss" />
+	</styles>
+	<scripts>
+		<include src="s2r://panorama/scripts/squads_icons.vjs" />
+	</scripts>
+	<snippets>
+		<snippet name="OffscreenEnemySnippet">
+			<Panel class="damage_offscreen">
+				<Image class="damage_arrow_icon damage_arrow_up" src="s2r://panorama/images/control_icons/arrow_solid_up_png.vtex" />
+				<Image class="damage_arrow_icon damage_arrow_left" src="s2r://panorama/images/control_icons/arrow_solid_left_png.vtex" />
+				<Image class="damage_arrow_icon damage_arrow_right" src="s2r://panorama/images/control_icons/arrow_solid_right_png.vtex" />
+				<Image class="damage_arrow_icon damage_arrow_down" src="s2r://panorama/images/control_icons/arrow_solid_down_png.vtex" />
+				<Panel id="unit_info">
+					<Image id="hero_icon" scaling="stretch-to-fit-preserve-aspect" />
+					<Panel id="health_container">
+						<Panel id="health_backer" />
+						<Panel id="health_bar" />
+					</Panel>
+				</Panel>
+			</Panel>
+		</snippet>
+		<snippet name="OffscreenPingSnippet">
+			<Panel class="ping_offscreen" hittest="false" hittestchildren="false">
+				<Image class="playerPortraitBackground" src="s2r://panorama/images/hud/ping/player_portrait_bg.vsvg" />
+				<Image class="ping_arrow_icon ping_arrow_up" src="s2r://panorama/images/control_icons/arrow_solid_up_png.vtex" />
+				<Image class="ping_arrow_icon ping_arrow_left" src="s2r://panorama/images/control_icons/arrow_solid_left_png.vtex" />
+				<Image class="ping_arrow_icon ping_arrow_right" src="s2r://panorama/images/control_icons/arrow_solid_right_png.vtex" />
+				<Image class="ping_arrow_icon ping_arrow_down" src="s2r://panorama/images/control_icons/arrow_solid_down_png.vtex" />
+				<Image class="pingPlayerPulse1 playerPulse" src="s2r://panorama/images/hud/ping/ping_player.vsvg" />
+				<Image class="pingPlayerPulse2 playerPulse" src="s2r://panorama/images/hud/ping/ping_player.vsvg" />
+				<Image class="pingPlayerPulse3 playerPulse" src="s2r://panorama/images/hud/ping/ping_player.vsvg" />
+				<Image id="hero_icon" />
+			</Panel>
+		</snippet>
+		<snippet name="SeasonalKillToast">
+			<Panel class="SeasonalKillToast" toast_duration_override="4s" toast_appear_sound="UI.SeasonalAchievement">
+				<Panel class="Left">
+					<CitadelHeroImage id="KillerHeroImage" heroimagestyle="small" />
+					<Image id="SnowballImage" src="s2r://panorama/images/items/seasonal/2025_snowball_psd.vtex" />
+					<CitadelHeroImage id="VictimHeroImage" heroimagestyle="small" />
+				</Panel>
+				<Panel class="Right">
+					<Label html="true" class="snowballLine1" text="#Citadel_Hud_Toast_SeasonalKill" />
+					<Label html="true" class="snowballLine2" text="#Citadel_Hud_Toast_SeasonalKill2" />
+				</Panel>
+			</Panel>
+		</snippet>
+	</snippets>
+	<CitadelHud class="WindowRoot" hittest="false" disallowedstyleflags="hover,descendantfocus">
+		<Panel class="HudCore" hittest="false" disallowedstyleflags="hover,descendantfocus">
+			<CitadelPingIndicator id="PingIndicator" hittest="false" />
+			<CitadelHudEventIndicatorsPanel id="HudEventIndicatorsPanel" />
+			<CitadelModifierMessage id="ModifierMessages" />
+			<CitadelHudQuickResponse id="CitadelQuickResponse" />
+			<Panel id="SafeToAbandonIndicator">
+				<Label class="abandon_title" text="#AbandonTriggerTeam_Title" />
+				<Label text="{s:safe_to_abandon_text}" />
+			</Panel>
+			<CitadelHudPersonalBest />
+			<Panel id="death_replay_loading">
+				<Label text="#Citadel_Hud_LoadingDeathReplay" />
+			</Panel>
+			<Panel id="mispredict_indicator" />
+			<CitadelHudAbilityResource id="ability_resource" />
+			<Panel id="deathReplayNoticeLower" class="deathReplayBar" />
+			<Panel id="deathReplayNoticeUpper" class="deathReplayBar">
+				<Label text="#Citadel_Hud_DeathCam" />
+			</Panel>
+			<CitadelHudModifierHistory id="hud_modifier_history" />
+			<Panel id="hero_pos_debug" hittest="false">
+				<Panel id="model_position_debug" hittest="false">
+					<Label text="Small" style="font-size: 40px;" />
+				</Panel>
+				<Panel id="large_model_position_debug" hittest="false">
+					<Label text="Large" style="font-size: 40px;" />
+				</Panel>
+				<Panel id="gun_position_debug" hittest="false">
+					<Label text="Gun Position" style="font-size: 30px;" />
+				</Panel>
+			</Panel>
+			<CitadelHudJoinTeam id="join_team" />
+			<Panel id="gameplay_hud" class="gameplay_hud" hittest="false">
+				<GlobalClassListener classes="gShopOpen" />
+				<Panel id="hudBacker" />
+				<CitadelHudGameAnnouncements id="CitadelHudGameAnnouncements" />
+				<TeamObjectiveHealthPanel id="objectives_health_friendly" team="2" />
+				<Panel id="spectator_count" onmouseover="UIShowTextTooltip( #hud_spectate_count_tooltip )" onmouseout="UIHideTextTooltip()">
+					<Panel id="spectator_count_container">
+						<Panel class="spectatorIcon" />
+						<Label class="specatorLabel" text="#hud_spectate_count" />
+					</Panel>
+				</Panel>
+				<Panel id="voice_active_box">
+					<Panel style="flow-children:right;">
+						<Panel class="micIcon" />
+						<Label text="#Citadel_Hud_MicActive" />
+					</Panel>
+					<Panel id="voice_active_not_in_chat">
+						<Label text="#Citadel_Hud_VoiceChatNotAvailable" />
+					</Panel>
+				</Panel>
+				<TeamChatStatus id="teamChatStatus" />
+				<Panel id="gameplay_hud_alive" hittest="false">
+					<Panel id="MinimapRevealPanel" hittest="false" hittestchildren="false" />
+					<CitadelHudScreenEffects_Silenced id="silenced_screen_effect" />
+					<CitadelHudScreenEffects_Stunned id="stunned_screen_effect" />
+					<CitadelHudScreenEffects_HornetScope id="scope_screen_effect" />
+					<CitadelHudScreenEffects_LowHealth id="low_health_screen_effect" />
+					<Panel id="damage_indicator_radar" acceptinput="false" hittest="false">
+						<CitadelDamageIndicator id="damage_indicator_canvas" acceptinput="false" hittest="false" />
+					</Panel>
+					<CitadelDamageIndicatorOffscreenEnemy id="damage_indicator_offscreen_enemy" acceptinput="false" hittest="false" />
+					<CitadelHudUnitIndicatorsV2 id="unit_indicators_v2" />
+					<Panel id="status_bars" acceptinput="false">
+						<CitadelHudModifiers id="hud_modifiers" class="center_modifiers" display_location="center" />
+					</Panel>
+					<Label id="out_of_ammo_label" text="#Citadel_Hud_OutOfAmmo" />
+					<Label id="low_ammo_label" text="#Citadel_Hud_LowAmmo" />
+					<Label id="out_of_mana_label" text="#Citadel_Hud_NotEnoughEnergy" />
+					<Citadel_AbilityHUDPanels id="crosshair" />
+					<CitadelStatusEffect id="StatusEffects" class="under_reticle" display_location="healthbar" max_modifiers="6" />
+					<Panel id="LowHealthWarning">
+						<Label text="#Citadel_Hud_HealthCritical" />
+					</Panel>
+					<Panel id="MidHealthWarning">
+						<Label text="#Citadel_Hud_HealthWarning" />
+					</Panel>
+					<Panel id="disabled_container">
+						<CircularProgressBar id="disabled_progress" />
+					</Panel>
+					<CitadelHudHints id="hintsPanel" />
+					<Panel id="invisibility">
+						<Image class="invis_icon" scaling="stretch-to-fit-preserve-aspect" src="s2r://panorama/images/hud/invis_visible_psd.vtex" />
+					</Panel>
+				</Panel>
+				<Panel id="spectate_container" hittest="false">
+					<CitadelHudSpectateBar id="spectate_bar" hittest="false" />
+					<CitadelHudReplay id="hud_replay" />
+				</Panel>
+				<CitadelHudHealthContainer id="health_and_abilities_container" />
+				<CitadelHudAbilityInterrupt id="ability_interrupt_panel" />
+				<Panel id="friendly_final_objective_container" class="final_objective_container friendly">
+					<Panel id="center_container">
+						<Panel id="cp_container" class="cp_container" />
+					</Panel>
+				</Panel>
+				<Panel id="enemy_final_objective_container" class="final_objective_container enemy">
+					<Panel id="center_container">
+						<Panel id="cp_container" class="cp_container" />
+					</Panel>
+				</Panel>
+				<Panel id="context_action_container">
+					<GlobalClassListener classes="gDetailView" />
+					<Panel id="citadel_ability_zip_line" class="action_zip_line context_action">
+						<Panel id="zipline_info">
+							<Panel class="zipline_icon" />
+							<Panel class="zipline_text">
+								<Label class="zipline_name" text="{s:lane_name}" />
+								<Label class="zipline_express" text="#Citadel_LaneExpress" />
+							</Panel>
+						</Panel>
+						<Panel class="zipline_binding_stack">
+							<Label class="light action_binding" text="#Citadel_Hud_RideZipLine" html="true" />
+						</Panel>
+						<Panel id="zipline_cooldown_indicator">
+							<Label class="zipline_cooldown_value" text="#Citadel_Hud_RideZipLineOnCooldownValue" html="true" />
+							<Label class="zipline_cooldown_label" text="#Citadel_Hud_RideZipLineOnCooldown" html="true" />
+						</Panel>
+						<Panel id="zipline_disabled">
+							<Panel class="disabled_bg" />
+							<Label id="zipline_unhold_required" text="#Citadel_Hud_RideZipLineUnHoldRequired" html="true" />
+						</Panel>
+					</Panel>
+					<Panel class="action_upgrade context_action">
+						<Image id="shop_sign" scaling="stretch-to-fit-preserve-aspect" src="s2r://panorama/images/shop/shop_logo_ui_psd.vtex" />
+						<Label class="light action_binding" text="#Citadel_Hud_OpenShop" html="true" />
+					</Panel>
+					<Panel class="action_corrupted_shop context_action">
+						<Image id="shop_sign" scaling="stretch-to-fit-preserve-aspect" src="s2r://panorama/images/shop/corrupted_items/logo_broker_psd.vtex" />
+						<Label class="light action_binding" text="#Citadel_Hud_OpenCorruptedShop" html="true" />
+					</Panel>
+					<Panel class="action_hideout_interact context_action">
+						<Label class="light action_binding" text="{s:hideout_interact}" html="true" />
+					</Panel>
+				</Panel>
+				<Panel id="death_penalty_gold_flash" />
+				<Panel id="damage_meter" hittest="false">
+					<Panel class="damage_meter_header">
+						<Panel class="damage_meter_status_dot" />
+						<Label class="damage_meter_title" text="#Citadel_Hud_DamageMeter_Title" />
+						<Label class="damage_meter_state" text="#Citadel_Hud_DamageMeter_Live" />
+					</Panel>
+					<Panel class="damage_meter_dps_row">
+						<Label class="damage_meter_dps_value" text="{i:dps}" />
+						<Label class="damage_meter_dps_unit" text="#Citadel_Hud_DamageMeter_DPS" />
+					</Panel>
+					<Panel class="damage_meter_divider" />
+					<Panel class="damage_meter_stat_row">
+						<Label class="damage_meter_stat_label" text="#Citadel_Hud_DamageMeter_Total" />
+						<Label class="damage_meter_stat_value" text="{i:damage_meter_total}" />
+					</Panel>
+					<Panel class="damage_meter_stat_row">
+						<Label class="damage_meter_stat_label" text="#Citadel_Hud_DamageMeter_Duration" />
+						<Label class="damage_meter_stat_value" text="#Citadel_Hud_DamageMeter_DurationValue" />
+					</Panel>
+				</Panel>
+				<Panel class="clamp_width" hittest="false">
+					<CitadelHudDamageSummary id="hud_damage_summary" />
+					<GlobalClassListener id="minimap_persp" hittest="false" classes="gDetailView gScoreboardOpen gMinimapTargeting">
+						<Panel id="minimap_hints">
+							<Label id="MinimapTip1" html="true" text="#Minimap_HintControls_MinimapPing" />
+							<Label id="MinimapTip2" html="true" text="#Minimap_HintControls_MinimapRadialMenu" />
+							<Label id="MinimapTip3" html="true" text="#Minimap_HintControls_MinimapDrawing" />
+						</Panel>
+						<Panel id="minimap_container" hittest="false">
+							<Panel id="minimap_blur" hittest="false" />
+							<Panel id="minimap_frame" hittest="false" />
+							<Panel id="HudMinimapContainer">
+								<HudMinimap id="hud_minimap" acceptsinput="false" acceptsfocus="false" />
+							</Panel>
+						</Panel>
+						<Panel id="minimap_location">
+							<Label class="location_district" text="{s:district_name}" />
+							<Label class="location_building" text="{s:building_name}" />
+						</Panel>
+						<Panel id="MinimapRevealNotif">
+							<Label text="revealed!" />
+						</Panel>
+					</GlobalClassListener>
+					<CitadelZiplineBoostIcon id="ZiplineBoostIcon" hittest="false" hittestchildren="false" />
+					<CitadelHudModifiers id="hud_aura_modifiers" display_location="left" />
+				</Panel>
+			</Panel>
+			<CitadelHudMatchEnd id="MatchEnd" />
+			<CitadelHudStreetBrawlRoundScoringDisplay id="StreetBrawlDisplay" />
+			<CitadelHudReportCard id="hud_reportcard" />
+			<CitadelHudPlayerIntents id="hud_playerintents" />
+			<CitadelItemDraftPanel id="ItemDraft" />
+			<CitadelDamageImpact id="damage_impact" />
+			<CitadelHudTopBar id="TopBar" hittest="false" />
+			<CitadelPregameCountdown id="PregameCountdown" />
+			<CitadelHudHeroShop id="CitadelHudHeroShop" />
+			<CitadelHudActivePlayerStats id="hudActivePlayerStats" class="clamp_width" />
+			<CitadelHudDamageReport id="CitadelHudDamageReport" />
+			<CitadelHudHeroTesting id="hud_hero_testing" />
+			<Panel id="gameplay_hud_dead" hittest="false" hittestchildren="false">
+				<GlobalClassListener classes="gShopOpen" />
+				<Panel id="respawn_timer">
+					<Panel class="respawn_timer_container">
+						<Panel class="respawn_timer_col_left">
+							<Label class="respawn_text" text="#Citadel_Hud_RespawnIn" />
+						</Panel>
+						<Panel class="respawn_timer_col_right">
+							<Label class="respawn_number" text="{s:respawn_timer}" />
+						</Panel>
+					</Panel>
+					<Panel class="death_button_hint shop_while_dead">
+						<Label class="button_hint_text" text="#Citadel_Dead_ShopReminder" html="true" />
+					</Panel>
+					<Panel class="death_button_hint replay_death">
+						<Label class="button_hint_text" text="#Citadel_Dead_ReplayDeath" html="true" />
+					</Panel>
+				</Panel>
+			</Panel>
+			<CitadelHudHeroBuilds id="CitadelHudHeroBuilds" hittest="false" />
+			<Panel id="party_ctn">
+				<CitadelPartyInviteList id="partyinvites" />
+			</Panel>
+			<CitadelHudSandboxTutorial id="hud_sandbox_tutorial" hittest="false" />
+			<CitadelPaused id="PausedInfo" />
+			<CitadelHudSubtitles id="HudSubtitles" />
+			<Panel id="CheaterVoteBox">
+				<GlobalClassListener classes="gScoreboardOpen" />
+				<Panel id="AbramsImg" />
+				<Panel id="AlertArea">
+					<Label class="Caption" text="#Citadel_Hud_CheaterVoteAlert" />
+				</Panel>
+				<Panel id="VotingArea">
+					<Panel id="CheaterInfo">
+						<CitadelHeroImage id="CheaterHeroImage" />
+						<Label class="CaptionName" text="#Citadel_Hud_CheaterVoteCaption" />
+					</Panel>
+					<Panel id="ButtonRow">
+						<Button class="FrogButton" id="KeepPlaying" onactivate="CitadelCastCheaterVote(0)">
+							<Panel class="frogButtonIcon" />
+							<Label text="#Citadel_Hud_CheaterVote_Option_Play" html="true" />
+						</Button>
+						<Button class="FrogButton" id="Leave" text="#Citadel_Hud_CheaterVote_Option_Ban" onactivate="CitadelCastCheaterVote(1)">
+							<Panel class="frogButtonIcon" />
+							<Label text="#Citadel_Hud_CheaterVote_Option_Ban" html="true" />
+						</Button>
+					</Panel>
+				</Panel>
+				<Panel id="PromptRow">
+					<Label class="CaptionPrompt" html="true" text="#Citadel_Hud_CheaterVoteAlert_Action" />
+				</Panel>
+			</Panel>
+			<HudDataFeed id="DataFeed" class="clamp_width" />
+			<Panel id="StatsAndModsContainer" class="clamp_width" hittest="false">
+				<GlobalClassListener id="DamageReportGlobalClassListener" classes="gEditingBuilds gShopOpen gScoreboardOpen" />
+				<Panel id="LowerLeft" hittest="false">
+					<CitadelHudPlayerStats id="hudPlayerStats" />
+					<CitadelStatusEffect id="StatusEffects" display_location="bottom_left" />
+					<CitadelHudSoulAPContainer id="gold_and_ap_container" />
+					<Panel id="ModsContainer" class="ModsContainer" hittest="false">
+						<Panel class="ModSection FlexMods" hittest="false">
+							<CitadelModsPurchasedPanel id="ModPurchasedPanelUniversal" class="mod_universal modsButton" mod_category="Universal" show_cooldowns="true" show_spectating_player_items="true" />
+						</Panel>
+						<Panel class="ModSection FlexMods" hittest="false">
+							<CitadelModsPurchasedPanel id="ModPurchasedPanelUniversalLocked" class="mod_universal modsButton" mod_category="Locked Universal" show_cooldowns="true" show_spectating_player_items="true" />
+						</Panel>
+					</Panel>
+					<CitadelHudQuickbuy id="CitadelHudQuickbuy" hittest="false" />
+				</Panel>
+			</Panel>
+			<Panel id="AbilitiesContainer" class="abilitiesContainer" hittest="false">
+				<GlobalClassListener classes="gDetailView gScoreboardOpen gShopOpen gItemDraftOpen" />
+				<CitadelHudPassiveAbilities id="hud_passive_items" class="items passive_items" hittest="false" hittestchildren="false" />
+				<CitadelHudAbilities id="hud_signature" class="abilities" slots="signature_1 signature_2 signature_3 signature_4" />
+				<ActiveAbilitiesMenu id="ActiveAbilitiesMenu" class="active_abilities" slots="item_1 item_2 item_3 item_4" />
+				<ActiveAbilitiesMenu id="CosmeticAbilitiesMenu" class="active_abilities" slots="cosmetic_1" />
+				<ActiveAbilitiesMenu id="HeldAbilitiesMenu" class="active_abilities" slots="ability_held" />
+				<Panel class="scoreboardBindMessages">
+					<Panel class="unlockMessage upgradeReminderUI">
+						<Label html="true" text="#Citadel_HUD_AbilityUnlockAvailable" />
+					</Panel>
+					<Panel class="upgradeMessage upgradeReminderUI">
+						<Label html="true" text="#Citadel_HUD_AbilityUpgradeAvailable" />
+					</Panel>
+				</Panel>
+				<Panel id="APContainer">
+					<Panel class="APValues">
+						<Panel class="APCurrencyIcon" />
+						<Label class="APCurrencyAmount" text="{d:current_ap}" />
+						<Image id="hudAPInfinite" src="s2r://panorama/images/upgrades/infinity_psd.vtex" />
+					</Panel>
+				</Panel>
+			</Panel>
+			<Panel id="cast_failed_box">
+				<GlobalClassListener hittest="false" classes="gDetailView" />
+				<Label id="invalid_cast_ability" text="{s:failed_ability_name}" />
+				<Panel class="invalid_cast_line">
+					<Label id="invalid_cast_reason" text="{s:invalid_cast_reason}" />
+					<Label id="invalid_cast_time_remaining" text="#Citadel_Hud_CastTimeRemaining" />
+				</Panel>
+			</Panel>
+			<CitadelHudMovementSpeed id="MovementSpeedPanel" />
+			<CitadelChat id="Chat" />
+			<CitadelHudHideout id="CitadelHudHideout" />
+		</Panel>
+		<Panel id="HudExperimentsContainer" hittest="false">
+			<Panel class="Example">
+				<Label text="#Citadel_PlaytestWarningBody" />
+			</Panel>
+		</Panel>
+		<Panel class="HudTakeovers" hittest="false">
+			<CitadelHudPregame id="Pregame" hittest="false" />
+			<CitadelHudMatchStart id="MatchStart" />
+		</Panel>
+		<CitadelCommendNotification id="CommendNotification" />
+		<ToastManager id="ToastManager" hittest="false" toastduration="5s" maxtoastsvisible="4" />
+		<CitadelHudEscapeMenu id="EscapeMenu" />
+		<Panel id="CitadelPartyContainer" hittest="false">
+			<GlobalClassListener classes="gShopOpen" />
+			<CitadelParty id="CitadelParty" hittest="false" />
+		</Panel>
+		<CitadelHudCombatLog id="CitadelHudCombatLog" />
+		<PopupManager id="PopupManager" hittest="false" />
+		<CitadelContextMenuManager id="ContextMenuManager" hittest="false" />
+		<CitadelTooltipManager id="TooltipManager" hittest="false" />
+		<Panel class="RadialsRoot" hittest="false" hittestchildren="false">
+			<CitadelRadialMinimapPing />
+			<CitadelRadialCommsWheel />
+		</Panel>
+		<HudPerfStatsBasics hittest="false" />
+		<Panel id="LoadInFadeCover" hittest="false" hittestchildren="false" />
+	</CitadelHud>
+</root>
