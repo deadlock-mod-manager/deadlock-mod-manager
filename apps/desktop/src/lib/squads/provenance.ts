@@ -23,6 +23,13 @@ export interface ProvenanceRecord {
   restoreOnly?: boolean;
 }
 
+/** One record per profile, hero, member and placed mod; `swapPending` is its state, not its identity. */
+export const sameRecord = (a: ProvenanceRecord, b: ProvenanceRecord) =>
+  a.profileId === b.profileId &&
+  a.heroKey === b.heroKey &&
+  a.memberId === b.memberId &&
+  a.placedRemoteId === b.placedRemoteId;
+
 /** Mods a friend put on: left out of the user's own published loadout and the randomizer pool. */
 export const friendPlacedModIds = (
   records: readonly ProvenanceRecord[],

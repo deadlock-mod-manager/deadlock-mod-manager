@@ -13,7 +13,7 @@ export type MainRoster = {
 
 export const EMPTY_ROSTER: MainRoster = { heroes: [], priorities: {} };
 
-const TIER_RANK = { default: 0, high: 1, top: 2 } satisfies Record<
+export const TIER_RANK = { default: 0, high: 1, top: 2 } satisfies Record<
   MainHeroTier,
   number
 >;
