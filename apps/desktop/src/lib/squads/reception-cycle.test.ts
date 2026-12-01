@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { createProfileId } from "@/types/profiles";
+import type { NextMatchSkins } from "./hot-swap";
 
 const swapCalls: string[] = [];
 const loginChecks: string[] = [];
+const steps: string[] = [];
 let squadsOn = true;
+let gameRunning = false;
+let removalWorks = true;
+let isSwitching = false;
 
 const swap = {
   uninstallMod: async () => {
@@ -20,12 +25,13 @@ mock.module("@/lib/store", () => ({
   usePersistedStore: {
     getState: () => ({
       bisectSession: null,
-      isSwitching: false,
+      isSwitching,
       syncServerUrl: "https://sync.example",
       experimentalFeatures: { squads: squadsOn },
       friendSkinRecords: [],
       profiles: {},
       localMods: [],
+      hotSwapEnabled: true,
     }),
   },
 }));
@@ -34,7 +40,7 @@ mock.module("@/lib/store/storage", () => ({
   confirmPendingWrites: async () => {},
 }));
 mock.module("@/lib/tauri-commands", () => ({
-  isGameRunning: async () => false,
+  isGameRunning: async () => gameRunning,
   getProfileVpkSnapshot: async () => ({ manifest: undefined }),
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
@@ -60,10 +66,27 @@ mock.module("@/hooks/use-unattended-mod-swap", () => ({
   dependentsOf: () => [],
   silentFileTreeOrDisabled: async () => null,
 }));
+mock.module("./hot-swap", () => ({
+  NO_FRIEND_SKINS: { skins: { ready: [], notDownloaded: [] } },
+  removeNextMatchSkins: async () => {
+    steps.push("remove next-match skins");
+    return removalWorks;
+  },
+  updateNextMatch: async (
+    running: boolean,
+    enabled: boolean,
+    next: NextMatchSkins | null,
+  ) => {
+    steps.push(
+      `next match: running=${running} on=${enabled} known=${next !== null}`,
+    );
+  },
+}));
 
 const { receptionCycle, squadDownloadOptions } =
   await import("./reception-cycle");
-const { useSquadProposals } = await import("./reception");
+const { requestReception, setReceptionCycle, useSquadProposals } =
+  await import("./reception");
 
 const proposal = {
   key: "friend:Haze:42",
@@ -80,7 +103,11 @@ describe("receptionCycle", () => {
   beforeEach(() => {
     swapCalls.length = 0;
     loginChecks.length = 0;
+    steps.length = 0;
     squadsOn = true;
+    gameRunning = false;
+    removalWorks = true;
+    isSwitching = false;
     useSquadProposals.getState().setProposals([proposal]);
   });
 
@@ -103,9 +130,69 @@ describe("receptionCycle", () => {
   });
 
   it("marks a friend's skin download so an offer nobody accepts can be taken back out", () => {
-    expect(squadDownloadOptions([], "profile")).toMatchObject({
+    expect(squadDownloadOptions([], "profile", false)).toMatchObject({
       forSquad: true,
       profileFolder: "profile",
     });
+  });
+
+  it("after the game closes, removes the next-match skins before planning", async () => {
+    await receptionCycle("gameClosed", undefined, swap);
+
+    expect(steps).toEqual([
+      "remove next-match skins",
+      "next match: running=false on=true known=true",
+    ]);
+  });
+
+  it("plans nothing while the next-match skins cannot be removed", async () => {
+    removalWorks = false;
+
+    await receptionCycle("gameClosed", undefined, swap);
+
+    expect(steps).toEqual(["remove next-match skins"]);
+    expect(loginChecks).toEqual([]);
+  });
+
+  it("updates the next match while the game runs", async () => {
+    gameRunning = true;
+
+    await receptionCycle("change", undefined, swap);
+
+    expect(steps).toEqual(["next match: running=true on=true known=true"]);
+  });
+
+  it("leaves the next match as it is while a cycle is blocked", async () => {
+    gameRunning = true;
+    isSwitching = true;
+
+    await receptionCycle("change", undefined, swap);
+
+    expect(steps).toEqual(["next match: running=true on=true known=false"]);
+  });
+
+  it("turns next-match skins off with the Squads switch, even with the option on", async () => {
+    gameRunning = true;
+    squadsOn = false;
+
+    await receptionCycle("change", undefined, swap);
+
+    expect(steps).toEqual(["next match: running=true on=false known=true"]);
+  });
+
+  it("plans again once a download started while the game runs lands, so it can show from a later match", async () => {
+    const cycles: string[] = [];
+    setReceptionCycle(async (trigger) => {
+      cycles.push(trigger);
+    });
+    const midGame = squadDownloadOptions([], "profile", true);
+    const closed = squadDownloadOptions([], "profile", false);
+
+    expect([midGame.forSquad, closed.forSquad]).toEqual([true, true]);
+    expect(closed.onComplete).toBeUndefined();
+    midGame.onComplete?.();
+    await requestReception("poll");
+    expect(cycles).toEqual(["change"]);
+    setReceptionCycle(null);
   });
 });

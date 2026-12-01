@@ -1,6 +1,7 @@
 import type { State } from "@/lib/store";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { ModGroup, ModProfileEntry, ProfileId } from "@/types/profiles";
+import { nextMatchSkinsOn } from "./active-sync-server";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
@@ -119,11 +120,19 @@ export const mayQueueSquadDownload = (
 
 /**
  * A download only adds disabled copies the game never loads, but it stays for
- * the game's close. A mod added to the library meanwhile, even as a placeholder, is never marked
+ * the game's close unless the next-match option can show it before then. A
+ * mod added to the library meanwhile, even as a placeholder, is never marked
  * as a squad download.
  */
 export const mayStartSquadDownload = (
-  state: Pick<State, "activeProfileId" | "isSwitching" | "bisectSession"> & {
+  state: Pick<
+    State,
+    | "activeProfileId"
+    | "isSwitching"
+    | "bisectSession"
+    | "hotSwapEnabled"
+    | "experimentalFeatures"
+  > & {
     localMods: readonly Pick<LocalMod, "remoteId">[];
   },
   profileId: ProfileId,
@@ -131,6 +140,6 @@ export const mayStartSquadDownload = (
   remoteId: string,
   gameRunning: boolean,
 ): boolean =>
-  !gameRunning &&
+  (!gameRunning || nextMatchSkinsOn(state)) &&
   mayQueueSquadDownload(state, profileId, launchHolds) &&
   !state.localMods.some((mod) => mod.remoteId === remoteId);

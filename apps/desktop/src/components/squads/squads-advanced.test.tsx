@@ -31,6 +31,8 @@ const state = {
   setLaunchMissingSkins: write("launchMissingSkins"),
   downloadInBackground: true,
   setDownloadInBackground: write("downloadInBackground"),
+  hotSwapEnabled: false,
+  setHotSwapEnabled: write("hotSwapEnabled"),
   dismissedFriendSkins: {},
   forgetFriendSkinDismissals: noop,
   keepOwnSkinHeroes: [],
@@ -58,6 +60,11 @@ mock.module("@/lib/squads/use-squads", () => ({
     isPending: false,
     mutate: (discoverable: boolean) => discoverableCalls.push(discoverable),
   }),
+}));
+mock.module("@/lib/squads/hot-swap", () => ({
+  useHotSwapStatus: <T,>(select: (value: { status: null }) => T): T =>
+    select({ status: null }),
+  removeNextMatchSkins: async () => true,
 }));
 mock.module("@/lib/squads/reception", () => ({
   requestReception: async () => undefined,
@@ -158,6 +165,7 @@ const PLACES = {
       'id="toggle-squads-only-when-online"',
       'id="toggle-allow-nsfw-from-squads"',
       'id="toggle-squads-download-in-background"',
+      'id="toggle-squads-hot-swap"',
       'id="select-squads-launch-missing-skins"',
       en.squads.advanced.refused,
     ],
@@ -253,6 +261,7 @@ describe("squads page controls", () => {
     ["toggle-squads-only-when-online", true, "onlyWhenOnline"],
     ["toggle-allow-nsfw-from-squads", true, "allowNsfwFromSquads"],
     ["toggle-squads-download-in-background", false, "downloadInBackground"],
+    ["toggle-squads-hot-swap", false, "hotSwapEnabled"],
   ] as const)("%s writes only %s", async (id, checked, key) => {
     await renderControls();
     reset();
@@ -263,6 +272,15 @@ describe("squads page controls", () => {
       writes: { [key]: checked },
       sharingCalls: [],
     });
+  });
+
+  it("asks before turning on the experimental hot swap", async () => {
+    await renderControls();
+    reset();
+
+    switches.get("toggle-squads-hot-swap")?.(true);
+
+    expect(writes).toEqual({});
   });
 
   it.each([

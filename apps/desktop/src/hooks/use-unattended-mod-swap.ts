@@ -75,7 +75,8 @@ export const silentFileTree = async (
 };
 
 /**
- * The one way squad skins resolve their files: `silentFileTree`, or for a download
+ * The one way squad skins resolve their files, for the next-match overlay and
+ * for the install at game close alike: `silentFileTree`, or for a download
  * whose files cannot be read (its archives were cleaned up), the VPKs its
  * profile entry kept disabled. Null when neither selects a file.
  */
