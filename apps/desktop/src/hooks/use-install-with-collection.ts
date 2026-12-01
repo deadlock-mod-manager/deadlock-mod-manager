@@ -44,6 +44,8 @@ export type InstallWithCollectionOptions = InstallAnalyticsOptions & {
    * Uninstall reads the manifest itself, so the stale names in between are safe.
    */
   deferVpkSync?: boolean;
+  /** Fail instead of offering the game guard override while the game runs. */
+  refuseIfGameRunning?: boolean;
   /** What purging the mod returned, when this install reinstalls it. */
   keptChoices?: KeptChoices | null;
 };
@@ -110,12 +112,16 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
           })
           .info("Copying selected VPKs from archive");
 
-        await invokeGuarded("copy_selected_vpks_from_archive", {
-          modId: mod.remoteId,
-          fileTree,
-          profileFolder,
-          isMap: mod.isMap,
-        });
+        await invokeGuarded(
+          "copy_selected_vpks_from_archive",
+          {
+            modId: mod.remoteId,
+            fileTree,
+            profileFolder,
+            isMap: mod.isMap,
+          },
+          { refuseIfGameRunning: options.refuseIfGameRunning },
+        );
       }
 
       const modData: LocalModWithFiles = {
@@ -129,6 +135,7 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
         bisectOriginalEnabled: options.bisectOriginalEnabled,
         keepBothWith: options.keepBothWith,
         unattended: options.unattended,
+        refuseIfGameRunning: options.refuseIfGameRunning,
         keptChoices: options.keptChoices,
       });
       if (!result) {

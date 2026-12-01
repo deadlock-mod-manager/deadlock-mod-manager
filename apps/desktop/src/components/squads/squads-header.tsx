@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { memberLabel } from "@/lib/squads/member-label";
 import { cn } from "@/lib/utils";
 import type { SyncServerStatus } from "@/lib/sync/server-status";
+import { MemberActivity } from "./member-activity";
+import type { OnlineFriends } from "./online-friends";
+import { ShareSkinsSwitch } from "./share-skins-switch";
 
 export type SquadsConnection = SyncServerStatus | "signedOut";
 
@@ -18,6 +22,7 @@ type SquadsHeaderProps = {
   host: string;
   connection: SquadsConnection;
   displayName?: string | null;
+  onlineFriends?: OnlineFriends | null;
   children?: ReactNode;
 };
 
@@ -25,6 +30,7 @@ export const SquadsHeader = ({
   host,
   connection,
   displayName,
+  onlineFriends,
   children,
 }: SquadsHeaderProps) => {
   const { t } = useTranslation();
@@ -54,9 +60,30 @@ export const SquadsHeader = ({
             {t("squads.header.signedInAs", { name: displayName })}
           </p>
         )}
+        {onlineFriends && (
+          <p className='text-muted-foreground'>
+            {t(
+              onlineFriends.playing > 0
+                ? "squads.header.friendsOnlinePlaying"
+                : "squads.header.friendsOnline",
+              {
+                online: onlineFriends.online,
+                playing: onlineFriends.playing,
+                count: onlineFriends.total,
+              },
+            )}
+          </p>
+        )}
+        {onlineFriends?.playingMembers.map((member) => (
+          <p className='flex min-w-0 items-center gap-2' key={member.steamId}>
+            <span className='truncate'>{memberLabel(member)}</span>
+            <MemberActivity activity={member.activity} />
+          </p>
+        ))}
       </div>
-      <div className='ml-auto flex flex-wrap gap-2 empty:hidden'>
-        {children}
+      <div className='ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
+        <ShareSkinsSwitch />
+        <div className='flex flex-wrap gap-2 empty:hidden'>{children}</div>
       </div>
     </div>
   );

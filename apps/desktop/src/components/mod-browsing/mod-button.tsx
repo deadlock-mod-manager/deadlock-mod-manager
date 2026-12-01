@@ -54,6 +54,8 @@ interface ModButtonProps {
   variant: "iconOnly" | "default";
   /** Build a local mod on first add instead of downloading a provider file. */
   onAdd?: () => Promise<void>;
+  /** Fail the install while the game runs instead of offering to override the guard. */
+  refuseIfGameRunning?: boolean;
 }
 
 export const ModStatusIcon = ({
@@ -144,6 +146,7 @@ const InstallModButton = ({
   variant = "default",
   analyticsEntryPoint,
   onAdd,
+  refuseIfGameRunning = false,
 }: ModButtonProps) => {
   const { t } = useTranslation();
   const heroConflictWarningEnabled = usePersistedStore(
@@ -284,7 +287,12 @@ const InstallModButton = ({
               }
             }
           }
-          await performInstall(localMod, analyticsEntryPoint, keepBothWith);
+          await performInstall(
+            localMod,
+            analyticsEntryPoint,
+            keepBothWith,
+            refuseIfGameRunning,
+          );
           break;
         }
         case ModStatus.Installed:
@@ -317,6 +325,7 @@ const InstallModButton = ({
     askHeroConflict,
     performInstall,
     analyticsEntryPoint,
+    refuseIfGameRunning,
     t,
     remoteMod?.remoteId,
   ]);
