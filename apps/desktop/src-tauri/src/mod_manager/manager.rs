@@ -2165,4 +2165,65 @@ mod tests {
     assert!(saved.mods.contains_key("present"));
     assert_eq!(fs::read(base.join("pak02_dir.vpk")).unwrap(), bytes_before);
   }
+
+  /// The Squads icon HUD is kept last so any other mod's HUD layout wins,
+  /// even from a later shard: reordering spreads mods over shards in order.
+  #[test]
+  fn a_mod_moved_last_loses_every_shared_file_across_shards() {
+    use crate::mod_manager::conflicts::detect_profile_conflicts;
+
+    let layout = "panorama/layout/hud.vxml_c";
+    let pack = |dir: &Path, name: &str, contents: &[u8]| {
+      let staging = tempfile::tempdir().unwrap();
+      let file = staging.path().join(layout);
+      fs::create_dir_all(file.parent().unwrap()).unwrap();
+      fs::write(file, contents).unwrap();
+      fs::create_dir_all(dir).unwrap();
+      vpkmanager::pack_directory(staging.path(), &dir.join(name)).unwrap();
+    };
+    let game = game_dir();
+    let mut manager = test_manager(game.path());
+    let base = manager.get_addons_path(Some("profile")).unwrap();
+    let second = ShardIndex::new(2).unwrap();
+    pack(base.path(), "pak01_dir.vpk", b"icon hud layout");
+    pack(
+      &base.shard_dir(second),
+      "pak01_dir.vpk",
+      b"hud overhaul layout",
+    );
+    let mut manifest = ProfileVpkManifest::default();
+    manifest.mark_enabled(
+      "icon-hud",
+      vec!["pak01_dir.vpk".into()],
+      Vec::new(),
+      Some(0),
+      ShardIndex::FIRST,
+    );
+    manifest.mark_enabled(
+      "hud-overhaul",
+      vec!["pak01_dir.vpk".into()],
+      Vec::new(),
+      Some(1),
+      second,
+    );
+    manifest.save(&base).unwrap();
+    let winner = |base: &ProfileBase| {
+      detect_profile_conflicts(base).unwrap().conflicts[0]
+        .winner
+        .clone()
+    };
+    assert_eq!(winner(&base), "icon-hud");
+
+    manager
+      .reorder_mods_by_remote_id(
+        vec![
+          ("hud-overhaul".into(), vec!["pak01_dir.vpk".into()], 0),
+          ("icon-hud".into(), vec!["pak01_dir.vpk".into()], 1),
+        ],
+        Some("profile".into()),
+      )
+      .unwrap();
+
+    assert_eq!(winner(&base), "hud-overhaul");
+  }
 }

@@ -1,0 +1,157 @@
+"use strict";
+// Squads HUD icons v3.0: top bar and kill feed portraits. File-only: when DMM's map overlay ships
+// panorama/images/squads/g<N>/marker_psd.vtex_c plus <hero>_<variant>_psd.vtex_c,
+// the native top-bar portrait (CitadelHeroBadge > HeroImage) and the kill feed images show our icon.
+// Timers: the kill feed is polled every 0.1 s (one child-count compare when nothing is new);
+// a 5 s tick checks the current marker, rescans the top bar panels and reapplies icons;
+// with no generation known it scans markers g0..g63, at most once every 10 s.
+// Top-bar state changes arrive by StyleClassesChanged and trigger a 0.6 s burst of 0.1 s reapplies.
+// Hero lookups are cached until the generation changes. Set DEBUG to log counters every 30 s.
+(function () {
+    var NAME_TO_HERO = {"#|f|#vampira":"vampire","#|m|#guarda":"warden","#|f|#yamato":"yamato","#|m|#infernus":"inferno","#|m|#herói de teste":"test","#|m|#sete":"gigawatt","#|f|#vindicta":"hornet","#|m|#garra cinza":"orion","#|f|#lady geist":"ghost","#|m|#abrams":"atlas","#|f|#espectra":"wraith","#|f|#mcginnis":"forge","#|f|#paradoxa":"chrono","#|m|#dínamo":"dynamo","#|m|#kelvin":"kelvin","#|m|#viscoso":"viscous","#|f|#bruma":"haze","#|f|#holliday":"astro","#|m|#bebop":"bebop","#|f|#calico":"nano","#|m|#mo e krill":"krill","#|m|#navalha":"shiv","#|f|#hera":"tengu","#|m|#demolidor":"wrecker","#|m|#chico":"lash","#|f|#pessoa genérica":"genericperson","#|m|#mala":"synth","#|m|#miragem":"mirage","#|m|#braça":"slork","#|m|#boneco":"targetdummy","#|f|#víbora":"viper","#|m|#sinclair":"magician","#|m|#armador":"trapper","#|m|#corvo":"operative","#|m|#victor":"frank","#|f|#mina":"vampirebat","#|m|#andarilho":"drifter","#|m|#venador":"priest","#|f|#gina":"bookworm","#|m|#porteiro":"doorman","#|m|#billy":"punkgoat","#|m|#rem":"familiar","#|f|#celeste":"unicorn","#|m|#apollo":"fencer","#|f|#mortícia":"necro","#|f|#prata":"werewolf","#|f|#violeta":"artist","#|f|#baba":"baba","#|m|#salomão":"chessmaster","#|m|#danny defunto":"deadpack","#|f|#enfermeira harrow":"nurse","#|m|#rato rei":"ratking","#|f|#vampire":"vampire","#|ma|#sapper":"sapper","#|ma|#glider":"glider","#|ma|#warden":"warden","#|ma|#gunner":"gunner","#|ma|#cowboy":"cowboy","#|ma|#phoenix":"phoenix","#|ma|#gadget man":"gadgetman","#|f|#assassin":"assassin","#|ma|#infernus":"inferno","#|ma|#testovací okultista":"test","#|ma|#seven":"gigawatt","#|ma|#grey talon":"orion","#|ma|#abrams":"atlas","#|f|#wraith":"wraith","#|f|#paradox":"chrono","#|ma|#gadgeteer":"gadgeteer","#|ma|#dynamo":"dynamo","#|ma|#kelvin":"kelvin","#|ma|#viscous":"viscous","#|f|#haze":"haze","#|ma|#bebop":"bebop","#|ma|#phalanx":"phalanx","#|ma|#mo a krill":"krill","#|ma|#kali":"kali","#|ma|#shiv":"shiv","#|f|#ivy":"tengu","#|ma|#revenant":"revenant","#|ma|#demolitions expert":"demoman","#|ma|#hijack":"hijack","#|ma|#mecha guy":"mechaguy","#|ma|#zealot":"zealot","#|ma|#wrecker":"wrecker","#|ma|#lash":"lash","#|ma|#duo":"duo","#|ma|#tempest":"tempest","#|ma|#ballista":"ballista","#|ma|#akimbo":"akimbo","#|ma|#sky monk":"skymonk","#|ma|#gunslinger":"gunslinger","#|ma|#boss":"yakuza","#|f|#spade":"spade","#|ma|#apocalypse":"apocalypse","#|ma|#architect":"architect","#|ma|#clawdril":"clawdril","#|ma|#cold metal":"coldmetal","#|ma|#slingshot":"slingshot","#|ma|#generic person":"genericperson","#|f|#cadence":"cadence","#|ma|#tokamak":"tokamak","#|ma|#rutger":"rutger","#|ma|#pocket":"synth","#|ma|#thumper":"thumper","#|ma|#mirage":"mirage","#|ma|#fathom":"slork","#|ma|#cvičný terč":"targetdummy","#|ma|#bomber":"bomber","#|ma|#shield guy":"shieldguy","#|f|#vyper":"viper","#|ma|#vandal":"vandal","#|ma|#sinclair":"magician","#|ma|#trapper":"trapper","#|ma|#raven":"operative","#|ma|#victor":"frank","#|ma|#drifter":"drifter","#|ma|#venator":"priest","#|f|#paige":"bookworm","#|f|#boho":"boho","#|ma|#doorman":"doorman","#|f|#swan":"swan","#|ma|#skyrunner":"skyrunner","#|ma|#billy":"punkgoat","#|ma|#druid":"druid","#|f|#fortuna":"fortuna","#|ma|#graf":"graf","#|ma|#rem":"familiar","#|ma|#apollo":"fencer","#|f|#opera":"opera","#|f|#graves":"necro","#|f|#silver":"werewolf","#|f|#violet":"artist","#|ma|#solomon":"chessmaster","#|ma|#deadman danny":"deadpack","#|f|#nurse harrow":"nurse","#|ma|#rat king":"ratking","vampire":"vampire","sapper":"sapper","glider":"glider","warden":"warden","gunner":"gunner","cowboy":"cowboy","phoenix":"phoenix","gadget man":"gadgetman","assassin":"assassin","yamato":"yamato","infernus":"inferno","test hero":"test","seven":"gigawatt","vindicta":"hornet","grey talon":"orion","lady geist":"ghost","abrams":"atlas","wraith":"wraith","mcginnis":"forge","paradox":"chrono","gadgeteer":"gadgeteer","dynamo":"dynamo","kelvin":"kelvin","viscous":"viscous","haze":"haze","holliday":"astro","bebop":"bebop","calico":"nano","phalanx":"phalanx","mo & krill":"krill","kali":"kali","shiv":"shiv","ivy":"tengu","revenant":"revenant","demolitions expert":"demoman","hijack":"hijack","mecha guy":"mechaguy","zealot":"zealot","wrecker":"wrecker","lash":"lash","duo":"duo","tempest":"tempest","ballista":"ballista","akimbo":"akimbo","sky monk":"skymonk","gunslinger":"gunslinger","the boss":"yakuza","spade":"spade","apocalypse":"apocalypse","architect":"architect","clawdril":"clawdril","cold metal":"coldmetal","slingshot":"slingshot","generic person":"genericperson","cadence":"cadence","tokamak":"tokamak","rutger":"rutger","pocket":"synth","thumper":"thumper","mirage":"mirage","fathom":"slork","targetdummy":"targetdummy","bomber":"bomber","shield guy":"shieldguy","vyper":"viper","vandal":"vandal","sinclair":"magician","trapper":"trapper","raven":"operative","victor":"frank","mina":"vampirebat","drifter":"drifter","venator":"priest","paige":"bookworm","boho":"boho","the doorman":"doorman","swan":"swan","skyrunner":"skyrunner","billy":"punkgoat","druid":"druid","fortuna":"fortuna","graf":"graf","rem":"familiar","celeste":"unicorn","apollo":"fencer","opera":"opera","graves":"necro","silver":"werewolf","violet":"artist","baba":"baba","solomon":"chessmaster","deadman danny":"deadpack","nurse harrow":"nurse","rat king":"ratking","#|m|#vampire":"vampire","#|m|#sapper":"sapper","#|m|#glider":"glider","#|m|#marshal":"warden","#|m|#gunner":"gunner","#|m|#cowboy":"cowboy","#|m|#phoenix":"phoenix","#|m|#gadget man":"gadgetman","#|m|#assassin":"assassin","#|m|#tester l'occultiste":"test","#|m|#seven":"gigawatt","#|m|#serregrise":"orion","#|f|#dame geist":"ghost","#|f|#scopa":"wraith","#|m|#gadgeteer":"gadgeteer","#|m|#dynamo":"dynamo","#|m|#myxo":"viscous","#|f|#nébula":"haze","#|m|#phalanx":"phalanx","#|m|#miro et minus":"krill","#|f|#kali":"kali","#|m|#surin":"shiv","#|f|#lyanne":"tengu","#|m|#revenant":"revenant","#|m|#demolitions expert":"demoman","#|m|#hijack":"hijack","#|m|#mecha guy":"mechaguy","#|m|#zealot":"zealot","#|m|#rafistol":"wrecker","#|m|#cravache":"lash","#|m|#duo":"duo","#|m|#tempest":"tempest","#|m|#ballista":"ballista","#|m|#akimbo":"akimbo","#|m|#sky monk":"skymonk","#|m|#gunslinger":"gunslinger","#|m|#the boss":"yakuza","#|m|#apocalypse":"apocalypse","#|m|#architect":"architect","#|m|#clawdril":"clawdril","#|m|#cold metal":"coldmetal","#|m|#slingshot":"slingshot","#|f|#generic person":"genericperson","#|m|#tokamak":"tokamak","#|m|#rutger":"rutger","#|m|#pocket":"synth","#|m|#thumper":"thumper","#|m|#mirage":"mirage","#|m|#sonar":"slork","#|m|#targetdummy":"targetdummy","#|m|#bomber":"bomber","#|m|#shield guy":"shieldguy","#|f|#vypère":"viper","#|m|#vandal":"vandal","#|m|#trappeur":"trapper","#|m|#corbek":"operative","#|m|#rôdeur":"drifter","#|m|#venator":"priest","#|f|#carmen":"boho","#|m|#le portier":"doorman","#|f|#cylarine":"swan","#|m|#céleste":"skyrunner","#|m|#druid":"druid","#|m|#graf":"graf","#|f|#céleste":"unicorn","#|m|#apollon":"fencer","#|f|#opéra opera":"opera","#|f|#tombale":"necro","#|f|#violette":"artist","#|m|#salomon":"chessmaster","#|m|#danny la dépouille":"deadpack","#|f|#infirmière harrow":"nurse","#|m|#roi des rats":"ratking","#|m|#warden":"warden","#|m|#gadget man":"gadgetman","#|m|#test-held":"test","#|m|#grey talon":"orion","#|m|#viscous":"viscous","#|m|#mo & krill":"krill","#|m|#kali":"kali","#|m|#shiv":"shiv","#|m|#wrecker":"wrecker","#|m|#lash":"lash","#|m|#fathom":"slork","#|m|#ziel-dummy":"targetdummy","#|m|#trapper":"trapper","#|m|#raven":"operative","#|m|#drifter":"drifter","#|m|#doorman":"doorman","#|m|#skyrunner":"skyrunner","#|m|#solomon":"chessmaster","#|m|#deadman danny":"deadpack","#|m|#rat king":"ratking","hero uji":"test","dummy":"targetdummy","#|m|#sergente":"warden","#|m|#eroe di prova":"test","#|m|#sette":"gigawatt","#|m|#artiglio grigio":"orion","#|f|#bluff":"wraith","#|m|#dinamo":"dynamo","#|m|#blob":"viscous","#|f|#hypnos":"haze","#|m|#razor":"shiv","#|f|#hedera":"tengu","#|m|#demolix":"wrecker","#|m|#balista":"ballista","#|f|#persona generica":"genericperson","#|m|#cadence":"cadence","#|m|#eclissi":"synth","#|m|#squalus":"slork","#|m|#manichino":"targetdummy","#|f|#corazza":"shieldguy","#|f|#vipera":"viper","#|m|#vandalo":"vandal","#|m|#aracno":"trapper","#|m|#noir":"operative","#|m|#losco":"drifter","#|f|#bohémienne":"boho","#|m|#concierge":"doorman","#|f|#cigno":"swan","#|m|#druido":"druid","#|f|#cripta":"necro","#|f|#zanna":"werewolf","#|m|#danny stecchito":"deadpack","#|f|#infermiera harrow":"nurse","#|m|#re sorcio":"ratking","ヴァンパイア":"vampire","サッパー":"sapper","グライダー":"glider","ウォーデン":"warden","ガンナー":"gunner","カウボーイ":"cowboy","フェニックス":"phoenix","ガジェットマン":"gadgetman","アサシン":"assassin","ヤマト":"yamato","インファーナス":"inferno","テストヒーロー":"test","セブン":"gigawatt","ヴィンディクタ":"hornet","グレイタロン":"orion","レディガイスト":"ghost","エイブラムス":"atlas","レイス":"wraith","マクギニス":"forge","パラドックス":"chrono","ガジェッター":"gadgeteer","ダイナモ":"dynamo","ケルビン":"kelvin","ヴィスカス":"viscous","ヘイズ":"haze","ホリデイ":"astro","ビバップ":"bebop","キャリコ":"nano","ファランクス":"phalanx","モー＆クリル":"krill","カリ":"kali","シヴ":"shiv","アイビー":"tengu","レヴナント":"revenant","デモリッションエキスパート":"demoman","ハイジャック":"hijack","メカガイ":"mechaguy","ジーロット":"zealot","レッカー":"wrecker","ラッシュ":"lash","デュオ":"duo","テンペスト":"tempest","バリスタ":"ballista","アキンボ":"akimbo","スカイモンク":"skymonk","ガンスリンガー":"gunslinger","ザ・ボス":"yakuza","スペード":"spade","アポカリプス":"apocalypse","アーキテクト":"architect","クロードリル":"clawdril","コールドメタル":"coldmetal","スリングショット":"slingshot","ジェネリックパーソン":"genericperson","ケイデンス":"cadence","トカマク":"tokamak","ルトガー":"rutger","ポケット":"synth","サンパー":"thumper","ミラージュ":"mirage","ファゾム":"slork","ターゲットダミー":"targetdummy","ボマー":"bomber","シールドガイ":"shieldguy","ヴァイパー":"viper","ヴァンダル":"vandal","シンクレア":"magician","トラッパー":"trapper","レイヴン":"operative","ビクター":"frank","ミナ":"vampirebat","ドリフター":"drifter","ヴェナトル":"priest","ペイジ":"bookworm","ボーホー":"boho","ドアマン":"doorman","スワン":"swan","スカイランナー":"skyrunner","ビリー":"punkgoat","ドルイド":"druid","フォルトゥナ":"fortuna","グラフ":"graf","レム":"familiar","セレステ":"unicorn","アポロ":"fencer","オペラ":"opera","グレイブス":"necro","シルバー":"werewolf","バイオレット":"artist","バーバ":"baba","ソロモン":"chessmaster","デッドマン・ダニー":"deadpack","ナース・ハロウ":"nurse","ラットキング":"ratking","뱀파이어":"vampire","새퍼":"sapper","글라이더":"glider","워든":"warden","거너":"gunner","카우보이":"cowboy","피닉스":"phoenix","가젯맨":"gadgetman","어쌔신":"assassin","야마토":"yamato","인페르누스":"inferno","영웅 체험":"test","세븐":"gigawatt","빈딕타":"hornet","그레이 탈론":"orion","레이디 가이스트":"ghost","에이브럼스":"atlas","레이스":"wraith","맥기니스":"forge","패러독스":"chrono","가제티어":"gadgeteer","다이나모":"dynamo","켈빈":"kelvin","비스쿠스":"viscous","헤이즈":"haze","홀리데이":"astro","비밥":"bebop","칼리코":"nano","팔랑크스":"phalanx","모와 크릴":"krill","칼리":"kali","쉬브":"shiv","아이비":"tengu","레버넌트":"revenant","데몰리션 엑스퍼트":"demoman","하이잭":"hijack","메카 가이":"mechaguy","젤럿":"zealot","렉커":"wrecker","래쉬":"lash","듀오":"duo","템페스트":"tempest","발리스타":"ballista","아킴보":"akimbo","스카이 몽크":"skymonk","건슬링어":"gunslinger","보스":"yakuza","스페이드":"spade","아포칼립스":"apocalypse","아키텍트":"architect","클로드릴":"clawdril","콜드 메탈":"coldmetal","슬링샷":"slingshot","모의 영웅":"genericperson","케이던스":"cadence","토카막":"tokamak","루트거":"rutger","포켓":"synth","썸퍼":"thumper","미라지":"mirage","패덤":"slork","바머":"bomber","실드 가이":"shieldguy","바이퍼":"viper","반달":"vandal","싱클레어":"magician","트래퍼":"trapper","레이븐":"operative","빅터":"frank","미나":"vampirebat","드리프터":"drifter","베네터":"priest","페이지":"bookworm","보우호우":"boho","도어맨":"doorman","스완":"swan","스카이러너":"skyrunner","빌리":"punkgoat","드루이드":"druid","포르투나":"fortuna","그라프":"graf","렘":"familiar","셀레스트":"unicorn","아폴로":"fencer","오페라":"opera","그레이브즈":"necro","실버":"werewolf","바이올렛":"artist","바바":"baba","솔로몬":"chessmaster","데드맨 대니":"deadpack","너스 해로우":"nurse","랫 킹":"ratking","#|m|#vampiro":"vampire","#|m|#zapador":"sapper","#|m|#planeador":"glider","#|m|#guardia":"warden","#|m|#vaquero":"cowboy","#|m|#fénix":"phoenix","#|m|#sicario":"assassin","#|m|#héroe de prueba":"test","#|m|#siete":"gigawatt","#|m|#garra gris":"orion","#|f|#espectro":"wraith","#|f|#paradoja":"chrono","#|m|#falange":"phalanx","#|m|#mo y krill":"krill","#|m|#el navajas":"shiv","#|f|#hiedra":"tengu","#|m|#experto en demoliciones":"demoman","#|m|#zelote":"zealot","#|m|#demoledor":"wrecker","#|m|#dúo":"duo","#|m|#tempestad":"tempest","#|m|#monje celestial":"skymonk","#|m|#spade":"spade","#|m|#apocalipsis":"apocalypse","#|m|#metal gélido":"coldmetal","#|f|#persona genérica":"genericperson","#|f|#cadencia":"cadence","#|m|#espejismo":"mirage","#|m|#braza":"slork","#|m|#monigote de pruebas":"targetdummy","#|m|#dinamitero":"bomber","#|m|#vándalo":"vandal","#|m|#trampero":"trapper","#|m|#cuervo":"operative","#|m|#víctor":"frank","#|m|#vagabundo":"drifter","#|m|#bohemio":"boho","#|m|#el portero":"doorman","#|m|#cisne":"swan","#|m|#trotacielos":"skyrunner","#|m|#druida":"druid","#|m|#apolo":"fencer","#|f|#yagá":"baba","#|m|#salomón":"chessmaster","#|m|#danny difunto":"deadpack","#|f|#enfermera harrow":"nurse","#|m|#rey rata":"ratking","#|mp|#vampire":"vampire","#|mp|#sapper":"sapper","#|mp|#glider":"glider","#|mp|#konstabl":"warden","#|mp|#gunner":"gunner","#|mp|#cowboy":"cowboy","#|mp|#phoenix":"phoenix","#|mp|#gadget man":"gadgetman","#|mp|#assassin":"assassin","#|mp|#infernus":"inferno","#|mp|#test hero":"test","#|mp|#siódemka":"gigawatt","#|mp|#siwy szpon":"orion","#|mp|#abrams":"atlas","#|f|#złuda":"wraith","#|f|#paradoks":"chrono","#|mp|#gadgeteer":"gadgeteer","#|mp|#dynamo":"dynamo","#|mp|#kelvin":"kelvin","#|mp|#szlamiak":"viscous","#|f|#mara":"haze","#|mp|#bebop":"bebop","#|f|#kaliko":"nano","#|mp|#phalanx":"phalanx","#|mp|#mo i kryl":"krill","#|mp|#kali":"kali","#|mp|#kosa":"shiv","#|mp|#revenant":"revenant","#|mp|#demolitions expert":"demoman","#|mp|#hijack":"hijack","#|mp|#mecha guy":"mechaguy","#|mp|#zealot":"zealot","#|mp|#burzyciel":"wrecker","#|mp|#batog":"lash","#|mp|#duo":"duo","#|mp|#tempest":"tempest","#|mp|#ballista":"ballista","#|mp|#akimbo":"akimbo","#|mp|#sky monk":"skymonk","#|mp|#gunslinger":"gunslinger","#|mp|#the boss":"yakuza","#|mp|#spade":"spade","#|mp|#apocalypse":"apocalypse","#|mp|#architect":"architect","#|mp|#clawdril":"clawdril","#|mp|#cold metal":"coldmetal","#|mp|#slingshot":"slingshot","#|mp|#generic person":"genericperson","#|mp|#tokamak":"tokamak","#|mp|#rutger":"rutger","#|mp|#kieszonka":"synth","#|mp|#thumper":"thumper","#|mp|#miraż":"mirage","#|mp|#sążeń":"slork","#|mp|#cel treningowy":"targetdummy","#|mp|#bomber":"bomber","#|mp|#koleś z tarczą":"shieldguy","#|f|#żmyja":"viper","#|mp|#vandal":"vandal","#|mp|#sinclair":"magician","#|mp|#dezynsektor":"trapper","#|mp|#kruk":"operative","#|mp|#victor":"frank","#|mp|#tułacz":"drifter","#|mp|#venator":"priest","#|f|#prozalia":"bookworm","#|mp|#portier":"doorman","#|mp|#skyrunner":"skyrunner","#|mp|#billy":"punkgoat","#|mp|#druid":"druid","#|mp|#graf":"graf","#|mp|#rem":"familiar","#|f|#celestia":"unicorn","#|mp|#apollo":"fencer","#|f|#krypta":"necro","#|f|#srebrna":"werewolf","#|mp|#salomon":"chessmaster","#|mp|#drętwiak danny":"deadpack","#|f|#siostra trwoga":"nurse","#|mp|#szczurzy król":"ratking","#|m|#дозорный":"warden","#|f|#ямато":"yamato","#|m|#инфернус":"inferno","#|m|#тестовый герой":"test","#|m|#семь":"gigawatt","#|f|#виндикта":"hornet","#|m|#серый коготь":"orion","#|f|#леди гайст":"ghost","#|m|#абрамс":"atlas","#|f|#тень":"wraith","#|f|#макгиннис":"forge","#|f|#парадокс":"chrono","#|m|#динамо":"dynamo","#|m|#кельвин":"kelvin","#|m|#вязкус":"viscous","#|f|#пелена":"haze","#|f|#холлидей":"astro","#|m|#бибоп":"bebop","#|f|#калико":"nano","#|m|#мо и мелкий":"krill","#|m|#заточка":"shiv","#|f|#плющик":"tengu","#|m|#крушитель":"wrecker","#|m|#хлыст":"lash","#|m|#generic person":"genericperson","#|m|#карман":"synth","#|m|#мираж":"mirage","#|m|#фатом":"slork","#|m|#манекен-мишень":"targetdummy","#|f|#гадюка":"viper","#|m|#синклер":"magician","#|m|#ловец":"trapper","#|m|#ворон":"operative","#|m|#виктор":"frank","#|f|#мина":"vampirebat","#|m|#скиталец":"drifter","#|m|#венатор":"priest","#|f|#пейдж":"bookworm","#|m|#швейцар":"doorman","#|m|#билли":"punkgoat","#|m|#дрём":"familiar","#|f|#селеста":"unicorn","#|m|#аполлон":"fencer","#|f|#грейвс":"necro","#|f|#сильвер":"werewolf","#|f|#виолетта":"artist","#|f|#буся":"baba","#|m|#соломон":"chessmaster","#|m|#дохлый дэнни":"deadpack","#|f|#сестра хэрроу":"nurse","#|m|#крысиный король":"ratking","沃督":"warden","大和":"yamato","炽焱":"inferno","测试英雄":"test","柒":"gigawatt","薇妲":"hornet","灰爪":"orion","盖斯特夫人":"ghost","亚伯兰":"atlas","灵魅":"wraith","麦金妮":"forge","悖论":"chrono","奇能":"dynamo","开尔文":"kelvin","魔液":"viscous","岚梦":"haze","哈雷黛":"astro","比波普":"bebop","卡厉可":"nano","莫克双雄":"krill","希弗":"shiv","青藤":"tengu","破坏王":"wrecker","劳什":"lash","阿金驳":"akimbo","boss":"yakuza","无名氏":"genericperson","口袋":"synth","蜃景":"mirage","海魇":"slork","假人靶子":"targetdummy","盾男":"shieldguy","蝰邪":"viper","无双魔术师":"magician","陷阱师":"trapper","渡鸦":"operative","维克多":"frank","米娜":"vampirebat","孤猎":"drifter","诛邪者":"priest","佩吉":"bookworm","波米":"boho","门侍":"doorman","天鹅舞伶":"swan","御空行者":"skyrunner","比利":"punkgoat","雷姆":"familiar","赛凌":"unicorn","阿波罗":"fencer","格瑞墓":"necro","西尔芙":"werewolf","阿紫":"artist","婆婆":"baba","所罗门":"chessmaster","空骨丹尼":"deadpack","亥芮护士":"nurse","鼠王":"ratking","แวมไพร์":"vampire","แซปเปอร์":"sapper","ไกลเดอร์":"glider","วอร์เดน":"warden","กันเนอร์":"gunner","คาวบอย":"cowboy","ฟีนิกซ์":"phoenix","แกดเจ็ตแมน":"gadgetman","​อัสแซสซิน":"assassin","ยามาโตะ":"yamato","อินเฟอร์นัส":"inferno","ทดสอบฮีโร่":"test","เซเวน":"gigawatt","วินดิกตา":"hornet","เกรย์แทลอน":"orion","เลดี้ไกสต์":"ghost","เอบรัมส์":"atlas","เรธ":"wraith","แมคกินนิส":"forge","พาราด็อกซ์":"chrono","แกดเจ็ตเทียร์":"gadgeteer","ไดนาโม":"dynamo","เคลวิน":"kelvin","วิสกัส":"viscous","เฮซ":"haze","ฮอลลิเดย์":"astro","บีบ็อป":"bebop","คาลิโก":"nano","แฟแลงซ์":"phalanx","โมแอนด์คริลล์":"krill","คาลี":"kali","ชิฟ":"shiv","ไอวี่":"tengu","เรเวแนนต์":"revenant","เดโมลิชันเอ็กซ์เปิร์ต":"demoman","ไฮแจ็ก":"hijack","เมคคากาย":"mechaguy","ซีลอต":"zealot","เร็กเกอร์":"wrecker","แลช":"lash","ดูโอ":"duo","เทมเพสต์":"tempest","บัลลิสตา":"ballista","อาคิมโบ":"akimbo","สกายมังก์":"skymonk","กันสลิงเกอร์":"gunslinger","เดอะบอส":"yakuza","สเปด":"spade","อะโพคาลิปส์":"apocalypse","อาร์คิเทค":"architect","คลอว์ดริล":"clawdril","โคลด์เมทัล":"coldmetal","สลิงช็อต":"slingshot","คนธรรมดา":"genericperson","เคเดนซ์":"cadence","โทคาแมก":"tokamak","รุตเกอร์":"rutger","พ็อกเก็ต":"synth","ธัมเปอร์":"thumper","มิราจ":"mirage","แฟธอม":"slork","เป้าจำลอง":"targetdummy","บอมเบอร์":"bomber","ชีลด์กาย":"shieldguy","ไวเปอร์":"viper","แวนดัล":"vandal","​ซินแคลร์​":"magician","แทร็ปเปอร์":"trapper","เรเวน":"operative","วิกเตอร์":"frank","มินา":"vampirebat","ดริฟเตอร์":"drifter","เวนาทอร์":"priest","เพจ":"bookworm","โบโฮ":"boho","เดอะดอร์แมน":"doorman","สวอน":"swan","สกายรันเนอร์":"skyrunner","บิลลี่":"punkgoat","ดรูอิด":"druid","ฟอร์ทูนา":"fortuna","กราฟ":"graf","เรม":"familiar","เซเลสต์":"unicorn","อะพอลโล":"fencer","โอเปรา":"opera","เกรฟส์":"necro","ซิลเวอร์":"werewolf","ไวโอเลต":"artist","บาบา":"baba","โซโลมอน":"chessmaster","เดดแมนแดนนี่":"deadpack","เนิร์สแฮร์โรว์":"nurse","แรตคิง":"ratking","vampir":"vampire","lağımcı":"sapper","uçucu":"glider","bekçi":"warden","silahçı":"gunner","kovboy":"cowboy","anka":"phoenix","aygıt adamı":"gadgetman","suikastçı":"assassin","kundakçı":"inferno","kahramanı test et":"test","yedi":"gigawatt","İntikamcı":"hornet","gri pençe":"orion","leydi geist":"ghost","tayf":"wraith","paradoks":"chrono","teknisyen":"gadgeteer","dinamo":"dynamo","balçık":"viscous","duman":"haze","kaliko":"nano","mo ve krill":"krill","hançer":"shiv","sarmaşık":"tengu","hortlak":"revenant","yıkım uzmanı":"demoman","korsan":"hijack","robot":"mechaguy","yobaz":"zealot","yıkımcı":"wrecker","kırbaç":"lash","İkili":"duo","fırtına":"tempest","balista":"ballista","gök keşişi":"skymonk","silah üstadı":"gunslinger","patron":"yakuza","maça":"spade","kıyamet":"apocalypse","mimar":"architect","soğuk metal":"coldmetal","sıska":"synth","vaha":"mirage","fersah":"slork","hedef kuklası":"targetdummy","engerek":"viper","tuzakçı":"trapper","kuzgun":"operative","serseri":"drifter","avcı":"priest","kapıcı":"doorman","kuğu":"swan","gök yürüyen":"skyrunner","nene":"baba","ölü adam danny":"deadpack","hemşire harrow":"nurse","fare kral":"ratking","#|m|#вампір":"vampire","#|m|#мінер":"sapper","#|m|#планер":"glider","#|m|#постовий":"warden","#|m|#стрілець":"gunner","#|m|#ковбой":"cowboy","#|m|#фенікс":"phoenix","#|m|#технік":"gadgetman","#|m|#асасин":"assassin","#|m|#інфернус":"inferno","#|m|#тестовий герой":"test","#|m|#сьомий":"gigawatt","#|f|#віндікта":"hornet","#|m|#сивий кіготь":"orion","#|f|#леді ґейст":"ghost","#|f|#мара":"wraith","#|f|#мак-ґінніс":"forge","#|m|#технар":"gadgeteer","#|m|#кельвін":"kelvin","#|m|#в’язкий":"viscous","#|f|#імла":"haze","#|f|#голідей":"astro","#|m|#бібоп":"bebop","#|f|#каліко":"nano","#|m|#фаланга":"phalanx","#|m|#мо та криль":"krill","#|m|#калі":"kali","#|m|#лезо":"shiv","#|f|#плющ":"tengu","#|m|#примара":"revenant","#|m|#підривник":"demoman","#|m|#зломщик":"hijack","#|m|#механік":"mechaguy","#|m|#зилот":"zealot","#|m|#руйнівник":"wrecker","#|m|#батіг":"lash","#|m|#дуо":"duo","#|m|#буря":"tempest","#|m|#баліста":"ballista","#|m|#акімбо":"akimbo","#|m|#небесний монах":"skymonk","#|m|#зухвалець":"gunslinger","#|m|#бос":"yakuza","#|m|#спейд":"spade","#|m|#апокаліпсис":"apocalypse","#|m|#архітектор":"architect","#|m|#клавдріл":"clawdril","#|m|#холодний метал":"coldmetal","#|m|#рогатка":"slingshot","#|f|#довільна персона":"genericperson","#|f|#каденція":"cadence","#|m|#токамак":"tokamak","#|m|#рутґер":"rutger","#|m|#кишеня":"synth","#|m|#гупало":"thumper","#|m|#міраж":"mirage","#|m|#манекен-мішень":"targetdummy","#|m|#бомбер":"bomber","#|m|#щитовик":"shieldguy","#|m|#вандал":"vandal","#|m|#сінклер":"magician","#|m|#звіролов":"trapper","#|m|#віктор":"frank","#|f|#міна":"vampirebat","#|m|#блукач":"drifter","#|f|#богема":"boho","#|f|#лебідь":"swan","#|m|#небесник":"skyrunner","#|m|#біллі":"punkgoat","#|m|#друїд":"druid","#|f|#фортуна":"fortuna","#|m|#граф":"graf","#|m|#сон":"familiar","#|f|#опера":"opera","#|f|#ґрейвз":"necro","#|f|#сільвер":"werewolf","#|f|#віолетта":"artist","#|f|#баба":"baba","#|m|#дохлий денні":"deadpack","#|f|#медсестра герроу":"nurse","#|m|#щурячий король":"ratking"};
+    var GEN_MAX = 64;
+    var gen = -1, lastScan = -1e9;
+    var exists = {};                         // "hero/variant" -> url|null, for the current gen
+    var topBar = null, slots = [];
+    var playerHero = {};                     // persona name (lowercase) -> hero id, from the top bar
+    var feed = null, feedCount = -1, feedDone = [];
+    var DEBUG = false;                       // true: log "[SQUADS] 30s" counters to the console
+    var ticks = 0, warned = false;
+    var stats = { exists: 0, setImage: 0, rescans: 0, rescanMs: 0, events: 0, changes: 0, feedSwaps: 0 }, statsAt = Date.now();
+
+    function fileExists(u) { stats.exists++; return $.BImageFileExists(u); }
+    function marker(g) { return "file://{images}/squads/g" + g + "/marker.psd"; }
+
+    function refreshGen(now) {
+        if (gen >= 0 && fileExists(marker(gen))) return;
+        if (gen < 0 && now - lastScan < 10000) return;
+        lastScan = now;
+        var found = -1;
+        for (var g = 0; g < GEN_MAX && found < 0; g++) { if (fileExists(marker(g))) found = g; }
+        if (found !== gen) { gen = found; exists = {}; for (var i = 0; i < slots.length; i++) slots[i].applied = null; }
+    }
+
+    function iconUrl(hero, variant) {
+        if (gen < 0) return null;
+        var key = hero + "/" + variant;
+        if (!(key in exists)) {
+            var u = "file://{images}/squads/g" + gen + "/" + hero + "_" + variant + ".psd";
+            exists[key] = fileExists(u) ? u : null;
+        }
+        return exists[key];
+    }
+
+    function rescan() {
+        var t0 = Date.now();
+        stats.rescans++;
+        if (!topBar || !topBar.IsValid()) topBar = $.GetContextPanel().FindChildTraverse("TopBar");
+        var next = [];
+        var found = topBar ? (topBar.FindChildrenWithClassTraverse("HeroContents") || []) : [];
+        for (var i = 0; i < found.length; i++) {
+            var hc = found[i];
+            var player = hc.GetParent() ? hc.GetParent().GetParent() : null;
+            if (!player) continue;
+            var nameLabel = player.FindChildrenWithClassTraverse("HeroName");
+            var name = (nameLabel && nameLabel.length) ? String(nameLabel[0].text || "") : "";
+            var hero = NAME_TO_HERO[name.trim().toLowerCase()] || "";
+            var badge = hc.FindChildTraverse("HeroBadge");
+            var img = badge ? badge.FindChildTraverse("HeroImage") : null;
+            var pn = player.FindChildrenWithClassTraverse("PlayerName");
+            var pname = (pn && pn.length) ? String(pn[0].text || "").trim().toLowerCase() : "";
+            if (pname && hero) playerHero[pname] = hero;
+            if (!hero || !img) continue;
+            var prev = null;
+            for (var k = 0; k < slots.length; k++) { if (slots[k].img === img) { prev = slots[k]; break; } }
+            if (!prev) { (function (pl) { try { $.RegisterEventHandler("StyleClassesChanged", pl, function () { stats.events++; onClasses(pl); }); } catch (e) {} })(player); }
+            next.push({ player: player, img: img, hero: hero,
+                        applied: (prev && prev.hero === hero) ? prev.applied : null, at: prev ? prev.at : 0 });
+        }
+        slots = next;
+        stats.rescanMs += Date.now() - t0;
+    }
+
+    function apply(now) {
+        for (var i = 0; i < slots.length; i++) {
+            var s = slots[i];
+            if (!s.img.IsValid() || !s.player.IsValid()) continue;
+            var variant = variantOf(s.player); s.variant = variant;
+            var url = iconUrl(s.hero, variant) || iconUrl(s.hero, "vertical");
+            if (!url) continue;                                  // no Squads icon: the game's portrait stays
+            if (s.applied !== url) { s.applied = url; s.at = now; if (!burstUntil) { burstUntil = now + 600; $.Schedule(0.1, burstStep); } }
+            if (now - s.at < 600) { s.img.SetImage(url); stats.setImage++; }   // the game swaps its image right after a state change
+        }
+    }
+
+    function variantOf(pl) {
+        return pl.BHasClass("KillStreak") ? "card_gloat" : pl.BHasClass("healthLow") ? "card_critical" : "vertical";
+    }
+    function onClasses(pl) {
+        for (var i = 0; i < slots.length; i++) {
+            var s = slots[i];
+            if (s.player !== pl) continue;
+            var v = variantOf(pl);
+            if (v !== s.variant) { s.variant = v; stats.changes++; burst(); }
+            return;
+        }
+    }
+    function swapFeedImage(entry, imgId, labelClass, variant) {
+        var img = entry.FindChildTraverse(imgId);
+        var lab = entry.FindChildrenWithClassTraverse(labelClass);
+        if (!img || !lab || !lab.length) return;
+        var hero = playerHero[String(lab[0].text || "").trim().toLowerCase()];
+        if (!hero) return;
+        var url = iconUrl(hero, variant) || iconUrl(hero, "vertical");
+        if (url) { img.SetImage(url); stats.feedSwaps++; }
+    }
+    function checkFeed() {
+        if (gen < 0) return;
+        if (!feed || !feed.IsValid()) { feed = $.GetContextPanel().FindChildTraverse("EventFeed"); feedCount = -1; }
+        if (!feed) return;
+        var n = feed.GetChildCount();
+        if (n === feedCount) return;                     // nothing new: one integer compare per 0.1 s
+        feedCount = n;
+        var keep = [];
+        for (var k = 0; k < feedDone.length; k++) if (feedDone[k].IsValid()) keep.push(feedDone[k]);
+        feedDone = keep;
+        for (var c = 0; c < n; c++) {
+            var e = feed.GetChild(c);
+            if (feedDone.indexOf(e) >= 0) continue;
+            feedDone.push(e);
+            swapFeedImage(e, "KillerImage", "killerInfo", "mm");
+            swapFeedImage(e, "VictimImage", "victimInfo", "mm");
+        }
+    }
+    function feedLoop() {
+        try { checkFeed(); } catch (e) { if (!warned) { $.Msg("[SQUADS] feed error: " + e); warned = true; } }
+        $.Schedule(0.1, feedLoop);
+    }
+    var burstUntil = 0;
+    function burstStep() {
+        var now = Date.now();
+        apply(now);
+        if (now < burstUntil) $.Schedule(0.1, burstStep); else burstUntil = 0;
+    }
+    function burst() {
+        var running = burstUntil > 0;
+        burstUntil = Date.now() + 600;
+        if (!running) burstStep();
+    }
+
+    function tick() {
+        try {
+            var now = Date.now();
+            refreshGen(now); rescan(); apply(now);
+            ticks++;
+            if (DEBUG && now - statsAt >= 30000) {
+                $.Msg("[SQUADS] 30s: gen=" + gen + " slots=" + slots.length + " exists=" + stats.exists + " setImage=" + stats.setImage + " rescans=" + stats.rescans + " rescanMs=" + stats.rescanMs + " events=" + stats.events + " changes=" + stats.changes + " feedSwaps=" + stats.feedSwaps + " players=" + Object.keys(playerHero).length);
+                stats = { exists: 0, setImage: 0, rescans: 0, rescanMs: 0, events: 0, changes: 0, feedSwaps: 0 }; statsAt = now;
+            }
+        } catch (e) {
+            if (!warned) { $.Msg("[SQUADS] icon overlay error: " + e); warned = true; }
+        }
+        $.Schedule(5.0, tick);
+    }
+    $.Msg("[SQUADS] icon overlay loaded v3.0");
+    tick();
+    feedLoop();
+})();
