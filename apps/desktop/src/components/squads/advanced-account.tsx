@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { AdvancedDisplayName } from "./advanced-display-name";
 import { AdvancedGroup } from "./advanced-group";
 import { AdvancedServer } from "./advanced-server";
 
@@ -18,6 +19,7 @@ export const AdvancedAccount = ({
       description={t("squads.advanced.account.description")}
       id='squads-advanced-account'
       title={t("squads.advanced.account.title")}>
+      {signedIn && <AdvancedDisplayName serverOrigin={serverOrigin} />}
       <AdvancedServer serverOrigin={serverOrigin} signedIn={signedIn} />
     </AdvancedGroup>
   );
