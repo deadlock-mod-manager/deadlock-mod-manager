@@ -4,6 +4,7 @@ import {
   UnauthorizedError,
 } from "@deadlock-mods/common/client-errors";
 import {
+  type AddSquadPickInput,
   type CreateFriendInvitationsInput,
   type CreateInviteInput,
   type CreateSquadInput,
@@ -12,15 +13,21 @@ import {
   type IncomingFriendInvitation,
   incomingFriendInvitationsResponseSchema,
   type JoinSquadInput,
+  type Loadout,
   lookupUsersResponseSchema,
   MAX_USER_LOOKUP_BATCH,
   MAX_USER_LOOKUP_IDS,
+  type OwnLoadout,
   type OwnProfile,
+  ownLoadoutSchema,
   ownProfileSchema,
+  type SetPickUsesInput,
   type Squad,
   type SquadInvite,
   squadInviteSchema,
   type UpdateProfileInput,
+  type UpdateSquadPickInput,
+  type UpdateStatusInput,
   squadSchema,
   squadsResponseSchema,
   SYNC_ROUTES,
@@ -92,6 +99,67 @@ export const createSquadsApi = ({
       "DELETE",
       `${squadRoute(squadId)}/members/${encodeURIComponent(steamId)}`,
       noContent,
+    );
+
+  const setSquadSharesSkins = (
+    serverOrigin: string,
+    squadId: string,
+    sharesSkins: boolean,
+  ): Promise<null> =>
+    request(serverOrigin, "PATCH", `${squadRoute(squadId)}/me`, noContent, {
+      sharesSkins,
+    });
+
+  const addSquadPick = (
+    serverOrigin: string,
+    squadId: string,
+    input: AddSquadPickInput,
+  ): Promise<Squad> =>
+    request(
+      serverOrigin,
+      "POST",
+      `${squadRoute(squadId)}/picks`,
+      squadSchema,
+      input,
+    );
+
+  const removeSquadPick = (
+    serverOrigin: string,
+    squadId: string,
+    remoteId: string,
+  ): Promise<null> =>
+    request(
+      serverOrigin,
+      "DELETE",
+      `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
+      noContent,
+    );
+
+  const updateSquadPickNote = (
+    serverOrigin: string,
+    squadId: string,
+    remoteId: string,
+    input: UpdateSquadPickInput,
+  ): Promise<null> =>
+    request(
+      serverOrigin,
+      "PATCH",
+      `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
+      noContent,
+      input,
+    );
+
+  const setPickUses = (
+    serverOrigin: string,
+    squadId: string,
+    input: SetPickUsesInput,
+  ): Promise<null> =>
+    request(
+      serverOrigin,
+      "PUT",
+      `${squadRoute(squadId)}/picks/uses`,
+      noContent,
+      input,
     );
 
   const inviteSteamFriends = (
@@ -189,6 +257,20 @@ export const createSquadsApi = ({
     return found;
   };
 
+  const updateGameStatus = (
+    serverOrigin: string,
+    input: UpdateStatusInput,
+  ): Promise<null> =>
+    request(serverOrigin, "PUT", SYNC_ROUTES.myStatus, noContent, input);
+
+  const putLoadout = (
+    serverOrigin: string,
+    loadout: Loadout,
+  ): Promise<OwnLoadout> =>
+    request(serverOrigin, "PUT", SYNC_ROUTES.loadout, ownLoadoutSchema, {
+      loadout,
+    });
+
   return {
     listSquads,
     createSquad,
@@ -197,6 +279,11 @@ export const createSquadsApi = ({
     leaveSquad,
     deleteSquad,
     kickSquadMember,
+    setSquadSharesSkins,
+    addSquadPick,
+    removeSquadPick,
+    updateSquadPickNote,
+    setPickUses,
     inviteSteamFriends,
     revokeFriendInvitation,
     listIncomingInvitations,
@@ -205,6 +292,8 @@ export const createSquadsApi = ({
     updateProfile,
     getOwnProfile,
     lookupSquadUsers,
+    updateGameStatus,
+    putLoadout,
   };
 };
 
@@ -216,6 +305,11 @@ export const {
   leaveSquad,
   deleteSquad,
   kickSquadMember,
+  setSquadSharesSkins,
+  addSquadPick,
+  removeSquadPick,
+  updateSquadPickNote,
+  setPickUses,
   inviteSteamFriends,
   revokeFriendInvitation,
   listIncomingInvitations,
@@ -224,6 +318,8 @@ export const {
   updateProfile,
   getOwnProfile,
   lookupSquadUsers,
+  updateGameStatus,
+  putLoadout,
 } = createSquadsApi(selfHostedSquadsBackend);
 
 export type SquadErrorKind =

@@ -252,7 +252,6 @@
 ["types","apps/desktop/src/components/server-browser/server-filters.tsx",[["","ServerFiltersProps"]]]
 ["types","apps/desktop/src/hooks/use-api-status.ts",[["","ApiHealthData"]]]
 ["types","apps/desktop/src/hooks/use-deadworks-content-progress.ts",[["","DeadworksContentStatus"]]]
-["types","apps/desktop/src/hooks/use-install-with-collection.ts",[["","InstallWithCollectionOptions"]]]
 ["types","apps/desktop/src/hooks/use-install-with-collection.ts",[["","UseInstallWithCollectionReturn"]]]
 ["types","apps/desktop/src/hooks/use-install.ts",[["","InstallFunction"]]]
 ["types","apps/desktop/src/hooks/use-install.ts",[["","InstallOptions"]]]

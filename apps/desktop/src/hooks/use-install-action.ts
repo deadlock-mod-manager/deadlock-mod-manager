@@ -12,6 +12,7 @@ export type UseInstallActionReturn = {
     mod: LocalMod,
     entryPoint?: ModEntryPoint,
     keepBothWith?: string[],
+    refuseIfGameRunning?: boolean,
   ) => Promise<void>;
   isAnalyzing: boolean;
   currentFileTree: ModFileTree | null;
@@ -44,6 +45,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
       mod: LocalMod,
       entryPoint: ModEntryPoint = "library",
       keepBothWith?: string[],
+      refuseIfGameRunning?: boolean,
     ) => {
       if (mod.usesCriticalPaths) {
         const confirmed = await confirm({
@@ -61,6 +63,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
       await install(mod, {
         analyticsEntryPoint: entryPoint,
         keepBothWith,
+        refuseIfGameRunning,
         onStart: (m) => {
           setModStatus(m.remoteId, ModStatus.Installing);
         },

@@ -24,6 +24,29 @@ export const previousInstallSelection = (
   return wasInstalled ? mod.installedFileTree : undefined;
 };
 
+/**
+ * A VPK's path inside its archive, whichever form the tree stored it in. Same
+ * as `relative_path` in file_tree.rs; compare the results case-insensitively.
+ */
+export const vpkPathInArchive = ({
+  path,
+  archive_name,
+}: Pick<ModFile, "path" | "archive_name">): string => {
+  const slashed = path.replaceAll("\\", "/");
+  const prefix = `${archive_name}/`;
+  return slashed.startsWith(prefix) ? slashed.slice(prefix.length) : slashed;
+};
+
+export const vpksPerArchive = (
+  files: readonly ModFile[],
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const file of files) {
+    counts.set(file.archive_name, (counts.get(file.archive_name) ?? 0) + 1);
+  }
+  return counts;
+};
+
 /** Selected downloads with one VPK each need no further file choice. */
 export const requiresFileSelection = (tree: ModFileTree): boolean => {
   if (!tree.has_multiple_files) return false;

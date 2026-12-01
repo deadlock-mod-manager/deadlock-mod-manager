@@ -92,15 +92,18 @@ export const setGameGuardPrompt = (prompt: OverridePrompt | null): void => {
   overridePrompt = prompt;
 };
 
+/** `refuseIfGameRunning`: a block stays a block instead of offering the override. */
 export const invokeGuarded = <T>(
   command: GuardedCommand,
   args?: Record<string, unknown>,
+  { refuseIfGameRunning = false }: { refuseIfGameRunning?: boolean } = {},
 ): Promise<T> =>
   withWritableRecovery(() =>
     runGuarded<T>(
       {
         invoke,
         confirmOverride: async () => {
+          if (refuseIfGameRunning) return false;
           if (!overridePrompt) {
             logger.warn("No game guard prompt registered; keeping the block");
             return false;

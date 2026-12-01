@@ -63,6 +63,7 @@ export function useModelConflictInstall() {
       bisectOriginalEnabled,
       keepBothWith,
       unattended,
+      refuseIfGameRunning,
       keptChoices,
     }: {
       mod: LocalModWithFiles;
@@ -70,6 +71,7 @@ export function useModelConflictInstall() {
       bisectOriginalEnabled?: string[];
       keepBothWith?: string[];
       unattended?: boolean;
+      refuseIfGameRunning?: boolean;
       keptChoices?: KeptChoices | null;
     }) => {
       const profileId = usePersistedStore.getState().activeProfileId;
@@ -114,19 +116,23 @@ export function useModelConflictInstall() {
           const protectedRequirements = replace.filter((id) =>
             requiredIds.has(id),
           );
-          const result = await invokeGuarded<InstallableMod>("install_mod", {
-            deadlockMod: {
-              id: mod.remoteId,
-              name: mod.name,
-              is_map: mod.isMap,
-              file_tree: mod.file_tree,
+          const result = await invokeGuarded<InstallableMod>(
+            "install_mod",
+            {
+              deadlockMod: {
+                id: mod.remoteId,
+                name: mod.name,
+                is_map: mod.isMap,
+                file_tree: mod.file_tree,
+              },
+              profileFolder,
+              replaceConflictingMods,
+              allowConflictingMods: [...allow, ...protectedRequirements],
+              bisectOriginalEnabled,
+              keptChoices,
             },
-            profileFolder,
-            replaceConflictingMods,
-            allowConflictingMods: [...allow, ...protectedRequirements],
-            bisectOriginalEnabled,
-            keptChoices,
-          });
+            { refuseIfGameRunning },
+          );
           if (replaceConflictingMods.length > 0) {
             try {
               const { manifest } = await getProfileVpkSnapshot(profileFolder);

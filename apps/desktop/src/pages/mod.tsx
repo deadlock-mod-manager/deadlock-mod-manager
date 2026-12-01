@@ -55,6 +55,7 @@ import { BatchUpdateDialog } from "@/components/my-mods/batch-update-dialog";
 import { UpdateButton } from "@/components/my-mods/update-button";
 import { BrokenModButton } from "@/components/reports/report-button";
 import ErrorBoundary from "@/components/shared/error-boundary";
+import { SuggestToSquadButton } from "@/components/squads/suggest-to-squad-button";
 import { useConfigListing } from "@/hooks/performance/use-config-listing";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useMod } from "@/hooks/use-mod";
@@ -464,7 +465,7 @@ const Mod = () => {
                         : t("modDetail.viewOriginalPost")}
                     </Button>
                   )}
-                  <div className='flex items-center gap-2'>
+                  <div className='flex flex-wrap items-center gap-2'>
                     {modOptions.showButton && (
                       <Button
                         icon={<Settings className='h-4 w-4' />}
@@ -478,6 +479,7 @@ const Mod = () => {
                       <ModCommissionButton authorId={mod.modAuthorId} />
                     )}
                     <FavoriteButton remoteId={mod.remoteId} variant='inline' />
+                    <SuggestToSquadButton mod={mod} />
                     {hasUpdate && nativeDownloadsAllowed && (
                       <UpdateButton
                         onClick={() => setUpdateDialogOpen(true)}
