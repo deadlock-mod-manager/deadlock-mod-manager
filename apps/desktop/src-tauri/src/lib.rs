@@ -543,6 +543,7 @@ pub fn run() {
       commands::source_install::download_source_install,
       commands::source_install::finish_source_install,
       game_presence::get_game_presence_status,
+      game_presence::get_game_activity,
       game_presence::get_game_presence_heroes,
       game_presence::start_game_presence_watcher,
       game_presence::stop_game_presence_watcher,
