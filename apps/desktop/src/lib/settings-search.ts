@@ -547,6 +547,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
     ],
   },
   {
+    id: "skin-sync",
+    tab: "integrations",
+    titleKey: "settings.skinSync",
+    descriptionKey: "settings.skinSyncDescription",
+  },
+  {
     tab: "match-data",
     titleKey: "matchSync.title",
     descriptionKey: "matchSync.overview.description",

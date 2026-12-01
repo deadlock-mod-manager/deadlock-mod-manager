@@ -267,6 +267,7 @@
     "about": "About",
     "crosshairs": "Crosshairs",
     "skins": "Hero Skins",
+    "squads": "Squads",
     "stats": "Stats",
     "foundry": "Mod Foundry",
     "customization": "Customization",
@@ -4428,6 +4429,89 @@
     "notFound": "Not found",
     "failedToOpenFolder": "Failed to open folder"
   },
+  "squads": {
+    "page": {
+      "title": "Squads",
+      "subtitle": "Wear your friends' skins in your game, and let them wear yours."
+    },
+    "steps": {
+      "title": "Get started",
+      "done": "Done",
+      "connect": {
+        "title": "Connect",
+        "description": "Enter a sync server you or a friend runs, then sign in with Steam."
+      },
+      "squad": {
+        "title": "Create or join a squad",
+        "description": "Start your own squad, or join a friend's with their invite link."
+      },
+      "invite": {
+        "title": "Invite friends",
+        "description": "Send your squad's invite link. Friends who share their skins show up here."
+      }
+    },
+    "setup": {
+      "label": "Sync server address",
+      "continue": "Continue",
+      "invalid": "That is not a sync server address. It looks like https://sync.example.com. Plain http works only for localhost.",
+      "noServer": "No server?",
+      "learnHosting": "Learn how to host one"
+    },
+    "server": {
+      "checking": "Checking…",
+      "connected": "Connected",
+      "signedOut": "Signed out",
+      "unreachable": "Unreachable",
+      "notASyncServer": "Not a sync server",
+      "incompatibleProtocol": "Version mismatch: update the app or the server",
+      "recheck": "Check again"
+    },
+    "connect": {
+      "description": "Sign in with Steam to create squads and join your friends' squads on {{host}}.",
+      "signIn": "Sign in with Steam",
+      "serverNotReady": "Sign-in is available once the server can be reached.",
+      "waiting": "Finish signing in in your browser, then come back here.",
+      "failed": {
+        "rejected": "The server did not accept the Steam sign-in. Try again, or ask the operator to add your account.",
+        "unavailable": "The sync server did not answer. Check the address and try again.",
+        "invalidResponse": "The server answered in a way this app does not understand. Check that the address is a Deadlock Mod Manager sync server.",
+        "storageFailed": "You signed in, but this app could not store the session. Try again."
+      }
+    },
+    "consent": {
+      "title": "Sign in to {{host}}",
+      "description": "This server is run by someone else, not by Deadlock Mod Manager. Once you sign in, its operator can see:",
+      "steamId": "Your Steam ID",
+      "skins": "Your active skins, while you share them",
+      "squads": "The squads you belong to and who is in them",
+      "name": "The name your squads see, taken from your Steam profile name (you can change it)",
+      "activity": "When your app last talked to the server, so your squads can see you are online",
+      "continue": "Continue in browser",
+      "cancel": "Cancel"
+    },
+    "account": {
+      "signOut": "Sign out"
+    },
+    "confirm": {
+      "cancel": "Cancel"
+    },
+    "advanced": {
+      "title": "Advanced",
+      "account": {
+        "title": "Account & server",
+        "description": "The sync server you sign in to."
+      },
+      "server": "Sync server",
+      "changeServer": "Use another server",
+      "changeServerAction": "Leave server",
+      "changeServerDescription": "You are signed out of this server. You can come back later with the same address.",
+      "changeServerTitle": "Leave {{host}}?",
+      "serverKnows": "What {{host}} knows about you:",
+      "known": {
+        "steamId": "Your Steam ID"
+      }
+    }
+  },
   "settings": {
     "searchPlaceholder": "Search settings",
     "searchNoResults": "No matching settings",
@@ -4464,6 +4548,9 @@
     "proxyDescription": "Route all app traffic through an HTTP, HTTPS, or SOCKS5 proxy. Changes only take effect once you save.",
     "remoteInstall": "Remote Install",
     "remoteInstallDescription": "Queue mods on GameBanana from any device, like your phone, and they download and install here automatically.",
+    "skinSync": "Squads",
+    "skinSyncDescription": "Share skins with your friends in squads. Everything about squads is on the Squads page.",
+    "skinSyncOpenSquads": "Open Squads",
     "integrations": "Integrations",
     "gamebanana": "GameBanana",
     "gamebananaDescription": "Features that connect Deadlock Mod Manager to your GameBanana account.",
@@ -5076,6 +5163,10 @@
       "plugins": {
         "title": "Plugins",
         "description": "Install plugins that add tools to DMM. You choose which files and profiles they can access."
+      },
+      "squads": {
+        "title": "Squads",
+        "description": "Sign in to a sync server you or a friend runs, to share skins with friends later. Only sign-in works for now."
       }
     }
   },
