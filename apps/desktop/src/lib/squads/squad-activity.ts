@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
 import type { SkipReason } from "./reconcile.types";
 
 export const MAX_SQUAD_ACTIVITY = 20;
@@ -9,7 +10,11 @@ type SquadActivityKind =
   | "proposed"
   | "skipped"
   | "failed"
-  | "deferred";
+  | "deferred"
+  | "hotSwapApplied"
+  | "hotSwapNeedsDownload"
+  | "hotSwapSkinWaits"
+  | "hotSwapRefused";
 
 export type SquadActivityEvent = {
   id: number;
@@ -18,7 +23,7 @@ export type SquadActivityEvent = {
   heroKey: string;
   /** The friend the skin belongs to; null when the event is about the user's own skin. */
   memberName: string | null;
-  reason: SkipReason | null;
+  reason: SkipReason | SquadsOverlayRefusal["kind"] | null;
   /** An event whose key is already listed is not added again. */
   key: string | null;
 };

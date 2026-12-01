@@ -14,7 +14,7 @@ const STEAM_ID = "76561198000000001";
 const createTestStore = () => create<SyncServerState>()(createSyncServerSlice);
 
 describe("sync server slice", () => {
-  it("starts with nothing shared and the playing status shown", () => {
+  it("starts with nothing shared, the playing status shown and next-match skins off", () => {
     expect(createTestStore().getState()).toMatchObject({
       syncServerUrl: null,
       shareSkins: false,
@@ -25,6 +25,8 @@ describe("sync server slice", () => {
       syncDisplayName: null,
       launchMissingSkins: "download",
       downloadInBackground: true,
+      hotSwapEnabled: false,
+      hotSwapMatchmakingGuard: true,
     });
   });
 
