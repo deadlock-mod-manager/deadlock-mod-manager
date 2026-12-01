@@ -274,6 +274,31 @@ describe("picking a mod's files unattended", () => {
       ),
     ).toBe(red);
   });
+
+  it("puts on the version the user chose for their own skin, unless it was installed before", async () => {
+    const red: ModFileTree = {
+      ...VARIANTS,
+      files: VARIANTS.files.map((f) => ({
+        ...f,
+        is_selected: f.path.includes("Red"),
+      })),
+    };
+    // One archive, so no download-time choice picks the VPK.
+    const own = {
+      ...mod,
+      downloads: [archive("skin.zip")],
+      installedFileTree: VARIANTS,
+    };
+    expect(await silentFileTree(own)).toBeNull();
+    expect(await silentFileTree(own, undefined, undefined, red)).toBe(red);
+    const installedBefore = {
+      ...own,
+      installedVpks: ["pak01-blue_dir.vpk"],
+    };
+    expect(
+      await silentFileTree(installedBefore, undefined, undefined, red),
+    ).toBe(VARIANTS);
+  });
 });
 
 const names = (tree: ModFileTree | null) =>
@@ -329,7 +354,7 @@ describe("silentFileTreeOrDisabled", () => {
     readFails = false;
   });
 
-  it("gives nothing when no file is selected", async () => {
+  it("gives nothing when no file is selected, as the next-match overlay reads it", async () => {
     treeOnDisk = {
       ...SINGLE_FILE,
       files: [{ ...file("pak01_dir.vpk", ""), is_selected: false }],

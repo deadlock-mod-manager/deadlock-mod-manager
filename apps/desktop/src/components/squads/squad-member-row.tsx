@@ -111,7 +111,10 @@ export const SquadMemberRow = ({
       </div>
       {skinsView === "ownSharingOff" && <OwnSharingOff />}
       {skinsView === "loadout" && member.loadout && (
-        <MemberLoadout loadout={member.loadout.loadout} />
+        <MemberLoadout
+          canChangeSkins={isSelf}
+          loadout={member.loadout.loadout}
+        />
       )}
       {(skinsView === "noLoadout" || skinsView === "notSharing") && (
         <p className='text-muted-foreground text-sm'>

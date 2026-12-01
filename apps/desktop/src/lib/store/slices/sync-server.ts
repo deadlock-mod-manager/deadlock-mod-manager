@@ -6,6 +6,7 @@ import {
   pruneMainPriorities,
 } from "@/lib/squads/main-priorities";
 import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
+import type { ProfileId } from "@/types/profiles";
 
 export const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
 export type ReceptionMode = (typeof RECEPTION_MODES)[number];
@@ -22,6 +23,13 @@ export const isLaunchMissingSkins = (
   value: string,
 ): value is LaunchMissingSkins =>
   LAUNCH_MISSING_SKINS.some((choice) => choice === value);
+
+/** The user's own skin for a hero from the next match; a null mod is the game's own look. */
+export type OwnSkinPick = {
+  profileId: ProfileId;
+  heroKey: string;
+  remoteId: string | null;
+};
 
 export type SyncServerState = {
   syncServerUrl: string | null;
@@ -57,6 +65,8 @@ export type SyncServerState = {
   hotSwapMatchmakingGuard: boolean;
   /** Loads the Squads icon HUD with next-match skins; off once the user disables or deletes it. */
   squadsIconHud: boolean;
+  /** Picked while the game runs; installed for real once it closes, then cleared. */
+  ownSkinPicks: OwnSkinPick[];
   /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
   keepOwnSkinHeroes: string[];
   /** Heroes outside the roster the user was last warned about; a hero not listed brings the warning back. */
@@ -89,9 +99,13 @@ export type SyncServerState = {
   ) => void;
   setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
   setDownloadInBackground: (download: boolean) => void;
+  /** Turning it off also drops the picks: nothing would show or undo them any more. */
   setHotSwapEnabled: (enabled: boolean) => void;
   setHotSwapMatchmakingGuard: (enabled: boolean) => void;
   setSquadsIconHud: (enabled: boolean) => void;
+  /** Replaces the pick for the same profile and hero. */
+  setOwnSkinPick: (pick: OwnSkinPick) => void;
+  dropOwnSkinPicks: (picks: readonly OwnSkinPick[]) => void;
   setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
   dismissOffRosterHeroes: (heroKeys: readonly string[]) => void;
   dismissSquadPick: (squadId: string, remoteId: string) => void;
@@ -166,6 +180,7 @@ export const createSyncServerSlice: StateCreator<
   hotSwapEnabled: false,
   hotSwapMatchmakingGuard: true,
   squadsIconHud: true,
+  ownSkinPicks: [],
   keepOwnSkinHeroes: [],
   dismissedOffRosterHeroes: [],
   dismissedSquadPicks: {},
@@ -212,12 +227,42 @@ export const createSyncServerSlice: StateCreator<
   setDownloadInBackground: (download) =>
     set({ downloadInBackground: download }),
 
-  setHotSwapEnabled: (enabled) => set({ hotSwapEnabled: enabled }),
+  setHotSwapEnabled: (enabled) =>
+    set(
+      enabled
+        ? { hotSwapEnabled: true }
+        : { hotSwapEnabled: false, ownSkinPicks: [] },
+    ),
 
   setHotSwapMatchmakingGuard: (enabled) =>
     set({ hotSwapMatchmakingGuard: enabled }),
 
   setSquadsIconHud: (enabled) => set({ squadsIconHud: enabled }),
+
+  setOwnSkinPick: (pick) =>
+    set((state) => ({
+      ownSkinPicks: [
+        ...state.ownSkinPicks.filter(
+          (existing) =>
+            existing.profileId !== pick.profileId ||
+            existing.heroKey !== pick.heroKey,
+        ),
+        pick,
+      ],
+    })),
+
+  dropOwnSkinPicks: (picks) =>
+    set((state) => ({
+      ownSkinPicks: state.ownSkinPicks.filter(
+        (kept) =>
+          !picks.some(
+            (pick) =>
+              pick.profileId === kept.profileId &&
+              pick.heroKey === kept.heroKey &&
+              pick.remoteId === kept.remoteId,
+          ),
+      ),
+    })),
 
   setKeepOwnSkin: (heroKey, keep) =>
     set((state) => ({

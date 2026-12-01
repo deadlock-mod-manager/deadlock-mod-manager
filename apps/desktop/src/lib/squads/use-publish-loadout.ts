@@ -19,8 +19,13 @@ import {
 import type { SyncLoginStatus } from "@/lib/sync/sync-schemas";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { ModStatus } from "@/types/mods";
-import { activeSyncServerUrl } from "./active-sync-server";
-import { type BuildLoadoutInput, buildLoadout } from "./build-loadout";
+import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
+import {
+  type BuildLoadoutInput,
+  buildLoadout,
+  shownOwnPicks,
+} from "./build-loadout";
+import { useHotSwapStatus } from "./hot-swap";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
 import { putLoadout } from "./squads-api";
@@ -32,7 +37,11 @@ const MAX_RETRY_DELAY_MS = 30_000;
 
 type PublishVariables = { origin: string; loadout: Loadout };
 
-/** What the active profile publishes from: friend skins on it stay out, the skins they replaced stay in. */
+/**
+ * What the active profile publishes from: friend skins on it stay out, the
+ * skins they replaced stay in. With the next-match option on, a skin picked in
+ * game is the hero's skin from the pick on, not from the game's close.
+ */
 export const loadoutInput = (state: State): BuildLoadoutInput => {
   const records = state.friendSkinRecords.filter(
     (record) => record.profileId === state.activeProfileId,
@@ -48,6 +57,15 @@ export const loadoutInput = (state: State): BuildLoadoutInput => {
         displaced.has(mod.remoteId) && mod.status !== ModStatus.Installed,
     ),
     mainHeroes: state.mainHeroes,
+    ownPicks: nextMatchSkinsOn(state)
+      ? shownOwnPicks(
+          state.ownSkinPicks.filter(
+            (pick) => pick.profileId === state.activeProfileId,
+          ),
+          state.localMods,
+          useHotSwapStatus.getState().status,
+        )
+      : new Map(),
   };
 };
 
@@ -211,11 +229,15 @@ export const usePublishLoadout = () => {
         state.shareSkins !== previous.shareSkins ||
         state.friendSkinRecords !== previous.friendSkinRecords ||
         state.mainHeroes !== previous.mainHeroes ||
-        state.experimentalFeatures !== previous.experimentalFeatures
+        state.experimentalFeatures !== previous.experimentalFeatures ||
+        state.ownSkinPicks !== previous.ownSkinPicks ||
+        state.hotSwapEnabled !== previous.hotSwapEnabled
       ) {
         schedule();
       }
     });
+    // A pick counts once the next match is known to show it.
+    const unsubscribeHotSwap = useHotSwapStatus.subscribe(schedule);
     const unsubscribeLaunch = useLaunchProgress.subscribe((state, previous) => {
       if (isRandomizerPending(previous) && !isRandomizerPending(state)) {
         schedule();
@@ -231,6 +253,7 @@ export const usePublishLoadout = () => {
     return () => {
       clearTimeout(timer);
       unsubscribeStore();
+      unsubscribeHotSwap();
       unsubscribeLaunch();
       unsubscribeLogin();
     };

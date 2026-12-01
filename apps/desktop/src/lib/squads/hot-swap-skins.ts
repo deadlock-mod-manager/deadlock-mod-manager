@@ -1,4 +1,5 @@
 import type { LoadoutMod } from "@deadlock-mods/shared";
+import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { InstallAction, ReconciliationPlan } from "./reconcile.types";
 
@@ -28,7 +29,8 @@ const ON_DISK: ReadonlySet<ModStatus> = new Set([
  * defer. Skins installed before launch are already loaded and are left out.
  *
  * shortcut: deferred restores are ignored, so a friend's skin removed
- * mid-session stays until the game closes.
+ * mid-session stays until the game closes. Showing the user's skin again is a
+ * next-match hero that hides the friend's skin and shows the displaced one.
  */
 export const hotSwapSkins = (
   plan: ReconciliationPlan,
@@ -65,32 +67,47 @@ export const hotSwapSkins = (
 /** A hero whose look changes from the next match. */
 export type NextMatchHero = {
   heroKey: string;
-  /** The friend's mod to show. */
-  show: string;
+  /** The mod to show; null shows what remains once `hide` is hidden. */
+  show: string | null;
   /** Skins mounted at launch that the game's own files hide. */
   hide: string[];
-  friend: HotSwapSkin;
+  /** Set when a friend's skin is shown. */
+  friend: HotSwapSkin | null;
 };
 
 /**
- * The heroes the next match changes. Each friend's skin hides the skins
- * mounted at launch for its hero. One that is already mounted shows by itself
- * only when no other launch skin of its hero is hidden: otherwise it goes in
- * too, so the base game's files that hide its sibling never cover the paths
- * both ship.
+ * The heroes the next match changes. An own pick replaces a friend's skin for
+ * its hero; a null pick is the game's own look. Each wanted skin hides the
+ * skins mounted at launch for its hero. A wanted skin that is already mounted
+ * shows by itself only when no other launch skin of its hero is hidden:
+ * otherwise it goes in too, so the base game's files that hide its sibling
+ * never cover the paths both ship.
  */
 export const nextMatchHeroes = (
   friends: readonly HotSwapSkin[],
+  own: readonly Pick<OwnSkinPick, "heroKey" | "remoteId">[],
   mounted: ReadonlyMap<string, readonly string[]>,
-): NextMatchHero[] =>
-  friends.flatMap((friend) => {
-    const show = friend.mod.remoteId;
-    const launch = mounted.get(friend.heroKey) ?? [];
+): NextMatchHero[] => {
+  const wanted = new Map<
+    string,
+    { show: string | null; friend: HotSwapSkin | null }
+  >();
+  for (const friend of friends) {
+    wanted.set(friend.heroKey, { show: friend.mod.remoteId, friend });
+  }
+  for (const pick of own) {
+    wanted.set(pick.heroKey, { show: pick.remoteId, friend: null });
+  }
+  return [...wanted].flatMap(([heroKey, { show, friend }]) => {
+    const launch = mounted.get(heroKey) ?? [];
     const hide = launch.filter((remoteId) => remoteId !== show);
-    return launch.includes(show) && hide.length === 0
+    const shown =
+      show !== null && launch.includes(show) && hide.length === 0 ? null : show;
+    return shown === null && hide.length === 0
       ? []
-      : [{ heroKey: friend.heroKey, show, hide, friend }];
+      : [{ heroKey, show: shown, hide, friend }];
   });
+};
 
 export type HotSwapStep = "apply" | "remove" | "none";
 

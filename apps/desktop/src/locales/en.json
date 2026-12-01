@@ -4749,6 +4749,7 @@
         "top": "top priority"
       },
       "editHeroes": "Edit heroes",
+      "changeSkin": "Change skin",
       "needsFileChoice": "{{mod}} needs a file choice",
       "chooseVariant": "Choose files",
       "reception": "Their skins",
@@ -4873,7 +4874,7 @@
       "downloadInBackground": "Download friends' skins in the background",
       "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, so they are ready when you want them. While the game is running, they wait unless \"Change skins without restarting the game\" is on. Nothing is put on until you say so, or automatically if you chose that. Uses disk space and bandwidth: turn it off on a metered connection.",
       "hotSwap": "Change skins without restarting the game (experimental)",
-      "hotSwapDescription": "While you play, a friend's new skin applies from your next match instead of when you close the game. A friend's skin that still needs a download is downloaded while you play and shows from a later match once it's ready.",
+      "hotSwapDescription": "While you play, a friend's new skin and the skins you pick for yourself in the Wardrobe apply from your next match instead of when you close the game. Your own picks stay after you close the game, and friends see them as soon as you pick. A friend's skin that still needs a download is downloaded while you play and shows from a later match once it's ready.",
       "hotSwapApplyNow": "Apply now",
       "hotSwapConfirmTitle": "Turn on an experimental option?",
       "hotSwapConfirmDescription": "New skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
@@ -4927,6 +4928,78 @@
         "invitations": "The Steam IDs of friends you invite, even if they never sign in",
         "visibility": "Whether your Steam friends can see that you use Squads"
       }
+    }
+  },
+  "wardrobe": {
+    "title": "Wardrobe",
+    "subtitle": "Change your own look while you play. A skin you pick here shows from your next match, no restart needed.",
+    "subtitleNow": "Pick your own look for each hero. The game is closed, so a skin you pick here goes on right away.",
+    "subtitleView": "Your own skins for each hero. While the game runs, you can only look until the option below is on.",
+    "heroes": "Heroes",
+    "skinCount_one": "{{count}} skin",
+    "skinCount_other": "{{count}} skins",
+    "noSkins": "No skins",
+    "picked": "New look for your next match",
+    "now": "Now",
+    "next": "Next match",
+    "atClose": "At game close",
+    "installed": "Installed",
+    "wearing": "Wearing now",
+    "fromNextMatch": "From your next match",
+    "unavailable": {
+      "chooseVersion_one": "This skin needs a version picked before you can wear it.",
+      "chooseVersion_other": "This skin comes in {{count}} versions. Choose one to wear it.",
+      "chooseVersionAction": "Choose version",
+      "criticalPaths": "This mod changes game files that only load when the game starts. Put it on in My Mods once the game is closed.",
+      "criticalPathsNow": "This mod changes core game files, so it can't go on from here. Put it on in My Mods, which warns you first.",
+      "missing": "Its files aren't ready to use. Download it again from My Mods."
+    },
+    "checking": "Checking its files...",
+    "status": {
+      "applying": "Putting it on...",
+      "applied": "Applied.",
+      "notApplied": "Couldn't put it on. Check this hero in My Mods.",
+      "gameStarted": "The game just started, so nothing changed.",
+      "preparing": "Getting your next match ready...",
+      "ready": "Ready: shows from your next match.",
+      "readyHideoutLater": "Ready: shows from your next match, and back in the hideout after your next match.",
+      "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
+      "paused": "Paused while you are in matchmaking. It applies once you're back in the hideout.",
+      "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on -condebug in Settings, then restart the game.",
+      "pausedMember": "Next-match skins work when you host the lobby. As a party member they stay off until you leave the party.",
+      "waitsForClose": "This one can't show mid-game. It goes on when you close the game.",
+      "failed": "Couldn't get your next match ready. Try again in a moment.",
+      "live": "Showing in game now.",
+      "keeps": "Kept after you close the game.",
+      "iconsNextLaunch": "Most hero portraits update after a match. Some icons, like the in-match top bar, update the next time you start the game.",
+      "whenShown": "Model and voice: from your next match · Some icons: next time you start the game",
+      "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin."
+    },
+    "emptyHero": {
+      "title": "No {{hero}} skins yet",
+      "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play.",
+      "action": "Find skins"
+    },
+    "off": {
+      "title": "Changing skins mid-game needs an experimental option",
+      "description": "Turn on \"Change skins without restarting the game\" in Squads, under Advanced. Then, while the game runs, the skins you pick here show from your next match. Until then you can only look.",
+      "action": "Show the option"
+    },
+    "unmounted": {
+      "title": "Skins can't change in this game session",
+      "description": "The game wasn't started with this app's mods. Launch it from this app next time to use the wardrobe."
+    },
+    "checkFailed": {
+      "title": "Couldn't check your skins",
+      "description": "Something went wrong while looking at your skins for this game session.",
+      "action": "Try again"
+    },
+    "pickFailed": "The {{hero}} skin you picked couldn't go on. Check {{hero}} in My Mods.",
+    "entry": {
+      "ready": "Pick your own skins for your next match, without restarting the game.",
+      "closed": "Pick your own skins. With the game closed, they go on right away.",
+      "off": "Turn on \"Change skins without restarting the game\" to change your own skins between matches.",
+      "open": "Open wardrobe"
     }
   },
   "settings": {
@@ -9629,6 +9702,7 @@
       "openKeybinds": "Open keyboard shortcuts",
       "launchModded": "Launch modded",
       "launchVanilla": "Launch vanilla",
+      "openWardrobe": "Open wardrobe",
       "openModsFolder": "Open mods folder",
       "openGameFolder": "Open game folder",
       "openModsDataFolder": "Open app data folder",

@@ -10,7 +10,9 @@ import {
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
 import { vpkPathInArchive, vpksPerArchive } from "@/lib/mods/mod-variants";
 import { parseSubmissionSlug } from "@/lib/mods/submission-ref";
+import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
+import type { HotSwapStatus } from "./hot-swap";
 
 const MAX_SELECTED_FILES = 20;
 const MAX_SELECTED_VPKS = 20;
@@ -31,6 +33,8 @@ export type BuildLoadoutInput = {
   displacedMods: readonly LoadoutSourceMod[];
   /** When not empty, only these heroes' skins are published. */
   mainHeroes: readonly string[];
+  /** Skins picked in game, by hero, that replace the hero's skins; null is the default look. */
+  ownPicks?: ReadonlyMap<string, LoadoutSourceMod | null>;
 };
 
 export type BuildLoadoutResult = {
@@ -148,6 +152,7 @@ export function buildLoadout({
   friendPlacedModIds,
   displacedMods,
   mainHeroes,
+  ownPicks = new Map(),
 }: BuildLoadoutInput): BuildLoadoutResult {
   const isShareable = (mod: LoadoutSourceMod) =>
     isCatalogMod(mod.remoteId) && !friendPlacedModIds.has(mod.remoteId);
@@ -163,6 +168,9 @@ export function buildLoadout({
       }),
     ].map(([heroKey, group]) => [heroKey, group.activeSkins]),
   );
+  for (const [heroKey, pick] of ownPicks) {
+    skinsByHero.set(heroKey, pick && isShareable(pick) ? [pick] : []);
+  }
 
   const candidates: LoadoutHero[] = [...skinsByHero]
     .filter(
@@ -222,6 +230,48 @@ export function buildLoadout({
     },
   };
 }
+
+/** Whether the next match, as last prepared, leaves the hero's pick out. */
+const nextMatchLeavesOut = (
+  heroKey: string,
+  status: HotSwapStatus | null,
+): boolean => {
+  switch (status?.kind) {
+    case "applied":
+      return !status.heroes.includes(heroKey);
+    case "refused":
+    case "failed":
+    case "nothing":
+    case "needsDownload":
+      return true;
+    default:
+      return false;
+  }
+};
+
+/**
+ * The skins picked in game that friends see as the hero's skin. A pick counts
+ * until the next match is known to leave it out, and until it is put on or
+ * dropped once the game closes; one that can never go on does not count.
+ */
+export const shownOwnPicks = (
+  picks: readonly Pick<OwnSkinPick, "heroKey" | "remoteId">[],
+  localMods: readonly (LoadoutSourceMod &
+    Pick<LocalMod, "usesCriticalPaths">)[],
+  status: HotSwapStatus | null,
+): Map<string, LoadoutSourceMod | null> => {
+  const shown = new Map<string, LoadoutSourceMod | null>();
+  for (const { heroKey, remoteId } of picks) {
+    if (nextMatchLeavesOut(heroKey, status)) continue;
+    if (remoteId === null) {
+      shown.set(heroKey, null);
+      continue;
+    }
+    const mod = localMods.find((entry) => entry.remoteId === remoteId);
+    if (mod && !mod.usesCriticalPaths) shown.set(heroKey, mod);
+  }
+  return shown;
+};
 
 /**
  * Heroes with a skin the user could share that the roster keeps out of what

@@ -1,5 +1,5 @@
-//! Squads hot swap: friends' skins, which the running game picks up on its
-//! next match.
+//! Squads hot swap: friends' skins and the player's own picks, which the
+//! running game picks up on its next match.
 //!
 //! The game opens map VPKs by name on every world load and searches the mounted
 //! addons folder before `citadel/maps`, so `<profile addons>/maps/start.vpk`
@@ -156,8 +156,10 @@ pub struct SquadsOverlaySkin {
 }
 
 /// Where a skin's VPKs are found, as the overlay reads them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SquadsSkinSource {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum SquadsSkinSource {
   /// Enabled in the profile the game mounted: on screen since launch.
   Mounted,
   /// Downloaded or disabled, in that profile's folder.
@@ -167,6 +169,14 @@ enum SquadsSkinSource {
   /// Cannot show without installing it: files missing, an archive not
   /// unpacked yet, or a file pick that matches no single VPK.
   Unavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SquadsSwappableSkin {
+  pub mod_id: String,
+  pub source: SquadsSkinSource,
 }
 
 /// What one overlay shows, and the mounted mods whose cosmetic files it hides.
@@ -1263,6 +1273,23 @@ async fn blocking<T: Send + 'static>(
     .map_err(|error| Error::BackgroundTaskFailed(format!("Squads overlay task failed: {error}")))?
 }
 
+fn swappable_skins(
+  addons: &Path,
+  store: &Path,
+  skins: &[SquadsOverlaySkin],
+) -> Result<Vec<SquadsSwappableSkin>, Error> {
+  let lookup = SkinLookup::load(addons, store)?;
+  skins
+    .iter()
+    .map(|skin| {
+      Ok(SquadsSwappableSkin {
+        mod_id: skin.mod_id.clone(),
+        source: lookup.resolve(skin)?.0,
+      })
+    })
+    .collect()
+}
+
 struct MountedGame {
   game_path: PathBuf,
   running: bool,
@@ -1344,6 +1371,23 @@ pub async fn apply_squads_overlay(
     )
   })
   .await
+}
+
+/// Where each skin of the profile the game mounted would be read from, as
+/// `apply_squads_overlay` resolves it. `Mounted` is the skin shown since launch.
+/// `None` when the game did not mount a DMM profile.
+#[tauri::command]
+pub async fn get_squads_swappable_skins(
+  skins: Vec<SquadsOverlaySkin>,
+) -> Result<Option<Vec<SquadsSwappableSkin>>, Error> {
+  let game = mounted_game()?;
+  let Some(addons) = game
+    .profile
+    .and_then(|profile| profile_addons(&game.game_path, profile.as_deref()))
+  else {
+    return Ok(None);
+  };
+  blocking(move || swappable_skins(&addons, &game.store, &skins).map(Some)).await
 }
 
 /// Removes every overlay DMM wrote, in any profile. Run it when the feature is
