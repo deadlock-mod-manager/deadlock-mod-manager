@@ -177,7 +177,9 @@ describe("useLaunch cancel", () => {
     ]) {
       fn.mockClear();
     }
+    const { experimentalFeatures } = usePersistedStore.getState();
     usePersistedStore.setState({
+      experimentalFeatures: { ...experimentalFeatures, squads: true },
       syncServerUrl: "https://sync.example",
       launchMissingSkins: "download",
     });
