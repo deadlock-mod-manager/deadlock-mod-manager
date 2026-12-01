@@ -5,8 +5,9 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GITHUB_REPO } from "@/lib/constants";
+import { setPendingJoin } from "@/lib/squads/pending-join";
 import { usePersistedStore } from "@/lib/store";
-import { parseSyncServerUrl } from "@/lib/sync/server-url";
+import { parseInviteInput } from "@/lib/sync/invite-link";
 
 const SYNC_SERVER_HOSTING_DOCS_URL = `${GITHUB_REPO}/tree/main/apps/sync-server#readme`;
 const INPUT_ID = "squads-setup-input";
@@ -23,10 +24,17 @@ export const SquadsSetup = ({
   const [invalid, setInvalid] = useState(savedAddressInvalid);
 
   const submit = () => {
-    const origin = parseSyncServerUrl(draft);
-    setInvalid(origin === null);
-    if (origin === null) return;
-    setSyncServerUrl(origin);
+    const target = parseInviteInput(draft);
+    setInvalid(target === null);
+    if (target === null) return;
+    if (target.code !== null) {
+      setPendingJoin({
+        origin: target.origin,
+        code: target.code,
+        confirmed: true,
+      });
+    }
+    setSyncServerUrl(target.origin);
   };
 
   return (
@@ -50,7 +58,7 @@ export const SquadsSetup = ({
               setDraft(event.target.value);
               setInvalid(false);
             }}
-            placeholder='https://sync.example.com'
+            placeholder='https://sync.example.com/join/…'
             spellCheck={false}
             value={draft}
           />

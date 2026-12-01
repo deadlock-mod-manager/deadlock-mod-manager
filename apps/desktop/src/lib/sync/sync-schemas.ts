@@ -3,6 +3,7 @@ import { z } from "zod";
 
 export const SYNC_LOGIN_COMPLETED_EVENT = "sync-login-completed";
 export const SYNC_LOGIN_FAILED_EVENT = "sync-login-failed";
+export const SYNC_JOIN_REQUESTED_EVENT = "sync-join-requested";
 
 const jsonSchema = z.json();
 export type JsonValue = z.infer<typeof jsonSchema>;
@@ -49,3 +50,8 @@ export const syncLoginFailedSchema = z.object({
   ]),
 });
 export type SyncLoginFailed = z.infer<typeof syncLoginFailedSchema>;
+
+export const syncJoinLinkSchema = z.object({
+  server: z.string(),
+  code: z.string(),
+});
