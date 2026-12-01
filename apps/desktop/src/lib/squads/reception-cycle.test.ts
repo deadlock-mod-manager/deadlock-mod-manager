@@ -76,9 +76,10 @@ mock.module("./hot-swap", () => ({
     running: boolean,
     enabled: boolean,
     next: NextMatchSkins | null,
+    blocked: boolean,
   ) => {
     steps.push(
-      `next match: running=${running} on=${enabled} known=${next !== null}`,
+      `next match: running=${running} on=${enabled} known=${next !== null} blocked=${blocked}`,
     );
   },
 }));
@@ -86,6 +87,15 @@ mock.module("./squads-hud-library", () => ({
   cleanUpSquadsHud: async () => {
     steps.push("clean up icon HUD");
   },
+}));
+mock.module("./own-skin-picks", () => ({
+  applyOwnSkinPicks: async (
+    _swap: typeof swap,
+    mayChangeFiles: () => boolean,
+  ) => {
+    steps.push(`own picks: may change files=${mayChangeFiles()}`);
+  },
+  releaseHeldOffers: () => {},
 }));
 
 const { receptionCycle, squadDownloadOptions } =
@@ -141,17 +151,18 @@ describe("receptionCycle", () => {
     });
   });
 
-  it("after the game closes, removes the next-match skins before planning", async () => {
+  it("after the game closes, removes the next-match file, then puts on the picks, then plans", async () => {
     await receptionCycle("gameClosed", undefined, swap);
 
     expect(steps).toEqual([
       "clean up icon HUD",
       "remove next-match skins",
-      "next match: running=false on=true known=true",
+      "own picks: may change files=true",
+      "next match: running=false on=true known=true blocked=false",
     ]);
   });
 
-  it("plans nothing while the next-match skins cannot be removed", async () => {
+  it("keeps the picks and plans nothing while the next-match file cannot be removed", async () => {
     removalWorks = false;
 
     await receptionCycle("gameClosed", undefined, swap);
@@ -160,18 +171,18 @@ describe("receptionCycle", () => {
     expect(loginChecks).toEqual([]);
   });
 
-  it("updates the next match while the game runs", async () => {
+  it("leaves the picks for the next match while the game runs", async () => {
     gameRunning = true;
 
     await receptionCycle("change", undefined, swap);
 
     expect(steps).toEqual([
       "clean up icon HUD",
-      "next match: running=true on=true known=true",
+      "next match: running=true on=true known=true blocked=false",
     ]);
   });
 
-  it("leaves the next match as it is while a cycle is blocked", async () => {
+  it("tells a blocked cycle's picks to wait and leaves the next match as it is", async () => {
     gameRunning = true;
     isSwitching = true;
 
@@ -179,7 +190,7 @@ describe("receptionCycle", () => {
 
     expect(steps).toEqual([
       "clean up icon HUD",
-      "next match: running=true on=true known=false",
+      "next match: running=true on=true known=false blocked=true",
     ]);
   });
 
@@ -191,7 +202,7 @@ describe("receptionCycle", () => {
 
     expect(steps).toEqual([
       "clean up icon HUD",
-      "next match: running=true on=false known=true",
+      "next match: running=true on=false known=true blocked=false",
     ]);
   });
 

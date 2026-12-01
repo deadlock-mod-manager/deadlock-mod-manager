@@ -5,6 +5,8 @@ import type { MatchmakingGuard } from "@/types/generated/MatchmakingGuard";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
+import type { SquadsOverlayStatus } from "@/types/generated/SquadsOverlayStatus";
+import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 
 const applyOverlay =
   (map: SquadsOverlayMap) => (skins: SquadsOverlaySkin[], hidden: string[]) =>
@@ -25,6 +27,16 @@ export const applySquadsOverlay = applyOverlay("start");
  * in the hideout, so it usually goes in during the next match.
  */
 export const applyHideoutOverlay = applyOverlay("dlHideout");
+
+/** Where each skin's files are in the profile the running game mounted; null when it mounted none. */
+export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>
+  invoke<SquadsSwappableSkin[] | null>("get_squads_swappable_skins", {
+    skins,
+  });
+
+/** Which overlays exist, and which of them the running game has loaded. */
+export const getSquadsOverlayStatus = () =>
+  invoke<SquadsOverlayStatus>("get_squads_overlay_status");
 
 /** Whether matchmaking may be under way, read fresh from the game's console log. */
 export const getMatchmakingGuard = async (): Promise<MatchmakingGuard> =>

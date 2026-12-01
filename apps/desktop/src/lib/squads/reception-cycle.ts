@@ -109,6 +109,7 @@ import type {
   SquadMemberState,
 } from "./reconcile.types";
 import { memberLabel } from "./member-label";
+import { applyOwnSkinPicks, releaseHeldOffers } from "./own-skin-picks";
 import { useSquadActivity } from "./squad-activity";
 import {
   mayQueueSquadDownload,
@@ -672,6 +673,8 @@ const planAndApply = async (
   const origin = activeSyncServerUrl(before);
   if (!hasSquadWork(origin, friendSkinRecords)) {
     nextMatch.skins = NO_FRIEND_SKINS;
+    // Without a squad no offer waits, and none should be dismissed later.
+    releaseHeldOffers([]);
     if (useSquadProposals.getState().proposals.length > 0) {
       useSquadProposals.getState().setProposals([]);
     }
@@ -708,6 +711,7 @@ const planAndApply = async (
     if (stale.length > 0) {
       usePersistedStore.getState().forgetFriendSkinDismissals(stale);
     }
+    releaseHeldOffers(members);
     settleWithdrawnProposals(publishedOffers(members));
     settleKeptHeroProposals(
       new Set(usePersistedStore.getState().keepOwnSkinHeroes),
@@ -817,9 +821,14 @@ export const receptionCycle = async (
 ): Promise<void> => {
   if (!(await storageReady()).ok) return;
   await cleanUpSquadsHud();
-  // The next-match skins go before the installs that waited for the game to close.
+  // The next-match skins go before the installs that waited for the game to
+  // close; the skins picked in game go on before friends' skins are planned.
   if (!(await isGameRunning().catch(() => true))) {
     if (!(await removeNextMatchSkins())) return;
+    await applyOwnSkinPicks(
+      swap,
+      () => !isBlocked(usePersistedStore.getState(), trigger),
+    );
   }
   const nextMatch: NextMatch = { skins: null };
   try {
@@ -835,6 +844,7 @@ export const receptionCycle = async (
         await isGameRunning().catch(() => false),
         nextMatchSkinsOn(usePersistedStore.getState()),
         nextMatch.skins,
+        isBlocked(usePersistedStore.getState(), trigger),
       );
     }
   }

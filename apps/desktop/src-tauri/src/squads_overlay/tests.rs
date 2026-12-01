@@ -1117,6 +1117,42 @@ fn shows_skins_kept_only_in_the_mod_library() {
 }
 
 #[test]
+fn tells_where_each_skin_would_be_read_from() {
+  let fixture = fixture();
+  fixture.mount(None, "500", LAUNCH_SKIN);
+  fixture.skin(None, "100", HERO);
+  let store = fixture.store();
+  pack(&store.join("300").join("files").join("skin.vpk"), HERO);
+  fs::create_dir_all(store.join("400")).unwrap();
+  fs::write(store.join("400").join("skin.zip"), b"archive").unwrap();
+  let skin = |mod_id: &str| SquadsOverlaySkin {
+    mod_id: mod_id.into(),
+    vpk_names: Vec::new(),
+  };
+
+  let sources: Vec<SquadsSkinSource> = swappable_skins(
+    &fixture.addons(None),
+    &store,
+    &["500", "100", "300", "400", "900"].map(skin),
+  )
+  .unwrap()
+  .into_iter()
+  .map(|found| found.source)
+  .collect();
+  assert_eq!(
+    sources,
+    [
+      SquadsSkinSource::Mounted,
+      SquadsSkinSource::Profile,
+      SquadsSkinSource::Library,
+      SquadsSkinSource::Unavailable,
+      SquadsSkinSource::Unavailable,
+    ]
+  );
+  assert!(swappable_skins(&fixture.addons(None), &store, &[skin("../500")]).is_err());
+}
+
+#[test]
 fn both_maps_get_an_overlay_and_a_removal_takes_both() {
   let fixture = fixture();
   let skin = fixture.skin(None, "100", HERO);

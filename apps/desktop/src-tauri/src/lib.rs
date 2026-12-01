@@ -466,6 +466,7 @@ pub fn run() {
       squads_overlay::apply_squads_overlay,
       squads_overlay::remove_squads_overlays,
       squads_overlay::get_squads_overlay_status,
+      squads_overlay::get_squads_swappable_skins,
       commands::foundry::foundry_analyze_vpk,
       commands::foundry::foundry_analyze_default_hero,
       commands::foundry::foundry_resolve_mod_vpk,

@@ -12,6 +12,7 @@ import {
   heroesOutsideRoster,
   type LoadoutSourceMod,
   loadoutsEqual,
+  shownOwnPicks,
 } from "./build-loadout";
 
 const makeMod = (
@@ -274,6 +275,98 @@ describe("buildLoadout", () => {
       expect(mod).not.toHaveProperty("selectedVpks");
     }
     expect(loadoutSchema.safeParse(loadout).success).toBe(true);
+  });
+});
+
+const withPicks = (
+  mods: LoadoutSourceMod[],
+  ownPicks: ReadonlyMap<string, LoadoutSourceMod | null>,
+  displacedMods: LoadoutSourceMod[] = [],
+  mainHeroes: readonly string[] = [],
+) =>
+  buildLoadout({
+    mods,
+    friendPlacedModIds: new Set(["999"]),
+    displacedMods,
+    mainHeroes,
+    ownPicks,
+  }).loadout.heroes;
+const picked = makeMod("200", { status: ModStatus.Downloaded });
+
+describe("buildLoadout with skins picked in game", () => {
+  it("publishes the pick as the hero's skin, over the installed and the displaced one", () => {
+    expect(
+      withPicks(
+        [makeMod("100"), makeMod("300", { heroOverride: "Wraith" })],
+        new Map([["Haze", picked]]),
+        [makeMod("101", { status: ModStatus.Downloaded })],
+      ),
+    ).toEqual([
+      { heroKey: "Haze", mods: [{ remoteId: "200", submissionType: "mod" }] },
+      { heroKey: "Wraith", mods: [{ remoteId: "300", submissionType: "mod" }] },
+    ]);
+  });
+
+  it("publishes no skin for a hero picked back to the default look", () => {
+    expect(
+      withPicks([makeMod("100")], new Map([["Haze", null]]), [
+        makeMod("101", { status: ModStatus.Downloaded }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("adds a hero that had no skin, inside the roster only, and never republishes a friend's skin", () => {
+    expect(withPicks([], new Map([["Haze", picked]]))).toEqual([
+      { heroKey: "Haze", mods: [{ remoteId: "200", submissionType: "mod" }] },
+    ]);
+    expect(withPicks([], new Map([["Haze", picked]]), [], ["Wraith"])).toEqual(
+      [],
+    );
+    expect(withPicks([], new Map([["Haze", makeMod("999")]]))).toEqual([]);
+  });
+});
+
+describe("shownOwnPicks", () => {
+  const mods = [
+    makeMod("200", { status: ModStatus.Downloaded }),
+    { ...makeMod("201"), usesCriticalPaths: true },
+  ];
+  const heroesOf = (
+    picks: { heroKey: string; remoteId: string | null }[],
+    status: Parameters<typeof shownOwnPicks>[2],
+  ) => [...shownOwnPicks(picks, mods, status).keys()];
+
+  it("counts a pick until the next match is known, and once it shows", () => {
+    const picks = [
+      { heroKey: "Haze", remoteId: "200" },
+      { heroKey: "Wraith", remoteId: null },
+    ];
+    expect(heroesOf(picks, null)).toEqual(["Haze", "Wraith"]);
+    expect(heroesOf(picks, { kind: "inUse" })).toEqual(["Haze", "Wraith"]);
+    expect(
+      heroesOf(picks, { kind: "applied", heroes: ["Wraith"], at: 1 }),
+    ).toEqual(["Wraith"]);
+  });
+
+  it("leaves out a pick the next match refused or that can never go on", () => {
+    expect(
+      heroesOf([{ heroKey: "Haze", remoteId: "200" }], {
+        kind: "refused",
+        reason: "tooLarge",
+      }),
+    ).toEqual([]);
+    expect(
+      heroesOf([{ heroKey: "Haze", remoteId: "200" }], { kind: "failed" }),
+    ).toEqual([]);
+    expect(
+      heroesOf(
+        [
+          { heroKey: "Haze", remoteId: "201" },
+          { heroKey: "Wraith", remoteId: "gone" },
+        ],
+        null,
+      ),
+    ).toEqual([]);
   });
 });
 

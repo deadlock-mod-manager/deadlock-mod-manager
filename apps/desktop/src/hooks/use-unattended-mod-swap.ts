@@ -46,12 +46,14 @@ type FriendFileChoice = Pick<LoadoutMod, "selectedFiles" | "selectedVpks"> & {
  * the user to pick files. It reuses the earlier choices a normal install does.
  * Old downloads have no stored tree, so theirs is read from disk. A friend's
  * skin never guesses from the download: without a recorded pick, a choice
- * between several VPKs is left to the user.
+ * between several VPKs is left to the user. `chosen` is the user's own pick of
+ * files for one of their skins, made in the Wardrobe.
  */
 export const silentFileTree = async (
   mod: LocalMod,
   manifest?: VpkManifest,
   friend?: FriendFileChoice,
+  chosen?: ModFileTree,
 ): Promise<ModFileTree | null> => {
   if (friend) {
     const picked = previousInstallSelection(mod, manifest) ?? friend.chosen;
@@ -67,11 +69,14 @@ export const silentFileTree = async (
     }
     return (
       previousInstallSelection(mod, manifest) ??
+      chosen ??
       applyDownloadTimeSelection(mod, mod.installedFileTree)
     );
   }
   const tree = await readModFileTree(mod);
-  return tree.has_multiple_files ? applyDownloadTimeSelection(mod, tree) : tree;
+  return tree.has_multiple_files
+    ? (chosen ?? applyDownloadTimeSelection(mod, tree))
+    : tree;
 };
 
 /**
@@ -84,10 +89,14 @@ export const silentFileTreeOrDisabled = async (
   mod: LocalMod,
   snapshot: Pick<ProfileVpkSnapshot, "manifest" | "files"> | undefined,
   friend?: FriendFileChoice,
+  chosen?: ModFileTree,
 ): Promise<ModFileTree | null> => {
-  const read = await silentFileTree(mod, snapshot?.manifest, friend).catch(
-    () => undefined,
-  );
+  const read = await silentFileTree(
+    mod,
+    snapshot?.manifest,
+    friend,
+    chosen,
+  ).catch(() => undefined);
   // Null means a choice between files that could be read.
   const tree =
     read === null || (read && read.files.length > 0) || !snapshot

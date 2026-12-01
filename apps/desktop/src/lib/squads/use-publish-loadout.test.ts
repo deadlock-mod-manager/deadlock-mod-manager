@@ -48,7 +48,9 @@ const entry: VpkManifestEntry = {
   originalVpkNames: installedVpks,
 };
 
-const { syncLoadout } = await import("./use-publish-loadout");
+const { loadoutInput, syncLoadout } = await import("./use-publish-loadout");
+const { buildLoadout } = await import("./build-loadout");
+const { useHotSwapStatus } = await import("./hot-swap");
 const { usePersistedStore } = await import("@/lib/store");
 
 const file = (name: string): ModDownloadItem => ({
@@ -139,5 +141,83 @@ describe("syncLoadout", () => {
 
   it("publishes nothing while the Squads switch is off", async () => {
     expect(await publishedMods(jiraiKei([]), false)).toEqual([]);
+  });
+});
+
+describe("loadoutInput with a skin picked in game", () => {
+  const skin = (remoteId: string, status: ModStatus): LocalMod => ({
+    ...jiraiKei([]),
+    remoteId,
+    status,
+    selectedDownloads: [],
+    installedFileTree: undefined,
+  });
+
+  const publishedSkins = () =>
+    buildLoadout(loadoutInput(usePersistedStore.getState())).loadout.heroes.map(
+      (hero) => `${hero.heroKey}=${hero.mods.map((mod) => mod.remoteId)}`,
+    );
+
+  const setUp = (hotSwapEnabled: boolean, squadsOn = true) => {
+    const { activeProfileId, profiles, experimentalFeatures } =
+      usePersistedStore.getState();
+    const profile = profiles[activeProfileId];
+    if (!profile) throw new Error("No active profile");
+    const mods = [
+      skin("42", ModStatus.Installed),
+      skin("43", ModStatus.Downloaded),
+    ];
+    useHotSwapStatus.setState({ status: null });
+    usePersistedStore.setState({
+      experimentalFeatures: { ...experimentalFeatures, squads: squadsOn },
+      localMods: mods,
+      profiles: { ...profiles, [activeProfileId]: { ...profile, mods } },
+      friendSkinRecords: [],
+      hotSwapEnabled,
+      ownSkinPicks: [
+        { profileId: activeProfileId, heroKey: "Mina", remoteId: "43" },
+      ],
+    });
+    usePersistedStore.getState().setModEnabledInCurrentProfile("42", true);
+    return activeProfileId;
+  };
+
+  it("publishes the pick right away only with the next-match option on", () => {
+    setUp(false);
+    expect(publishedSkins()).toEqual(["Mina=42"]);
+
+    setUp(true, false);
+    expect(publishedSkins()).toEqual(["Mina=42"]);
+
+    setUp(true);
+    expect(publishedSkins()).toEqual(["Mina=43"]);
+  });
+
+  it("publishes what the hero wears when the next match leaves the pick out", () => {
+    setUp(true);
+    useHotSwapStatus.setState({ status: { kind: "failed" } });
+    expect(publishedSkins()).toEqual(["Mina=42"]);
+    useHotSwapStatus.setState({ status: null });
+  });
+
+  it("keeps publishing the pick through the swap at game close and after it is dropped", () => {
+    const profileId = setUp(true);
+    const state = usePersistedStore.getState();
+    useHotSwapStatus.setState({
+      status: { kind: "applied", heroes: ["Mina"], at: 1 },
+    });
+    expect(publishedSkins()).toEqual(["Mina=43"]);
+    useHotSwapStatus.setState({ status: { kind: "removing" } });
+    expect(publishedSkins()).toEqual(["Mina=43"]);
+    // A removal that worked at close clears the status before the swap.
+    useHotSwapStatus.setState({ status: null });
+
+    state.setModStatus("42", ModStatus.Downloaded);
+    expect(publishedSkins()).toEqual(["Mina=43"]);
+    state.setModStatus("43", ModStatus.Installed);
+    state.setModEnabledInCurrentProfile("43", true);
+    expect(publishedSkins()).toEqual(["Mina=43"]);
+    state.dropOwnSkinPicks([{ profileId, heroKey: "Mina", remoteId: "43" }]);
+    expect(publishedSkins()).toEqual(["Mina=43"]);
   });
 });
