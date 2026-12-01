@@ -41,6 +41,7 @@ pub use mod_manager::vdata_history::encode_history_index;
 pub mod proxy;
 mod reports;
 pub mod runtime_environment;
+mod squads_overlay;
 mod staged_files;
 mod state_file;
 mod steam_user;
@@ -206,6 +207,8 @@ pub fn run() {
         };
         app.add_capability(capability)?;
       }
+
+      live_match::guard::spawn(app.handle().clone());
 
       let model_assets = commands::foundry::ModelAssets::open()?;
       app
@@ -459,6 +462,9 @@ pub fn run() {
       hero_detector::clear_vpk_entry_cache,
       commands::vpk::check_addons_exist,
       commands::vpk::analyze_local_addons,
+      squads_overlay::apply_squads_overlay,
+      squads_overlay::remove_squads_overlays,
+      squads_overlay::get_squads_overlay_status,
       commands::foundry::foundry_analyze_vpk,
       commands::foundry::foundry_analyze_default_hero,
       commands::foundry::foundry_resolve_mod_vpk,
@@ -566,6 +572,7 @@ pub fn run() {
       commands::steam_user::get_steam_accounts,
       commands::steam_user::get_steam_friends,
       commands::live_match::get_live_match,
+      commands::live_match::set_matchmaking_guard,
       commands::live_match::build_live_bridge,
       commands::live_match::live_bridge_status,
       commands::live_match::update_live_bridge,
@@ -671,6 +678,11 @@ pub fn run() {
       #[cfg(feature = "e2e-harness")]
       commands::e2e::e2e_status
     ])
-    .run(context)
-    .expect("error while running tauri application");
+    .build(context)
+    .expect("error while building tauri application")
+    .run(|app, event| {
+      if let tauri::RunEvent::Exit = event {
+        squads_overlay::remove_on_exit(app);
+      }
+    });
 }
