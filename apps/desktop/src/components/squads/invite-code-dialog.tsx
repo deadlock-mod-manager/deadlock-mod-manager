@@ -36,6 +36,7 @@ export const InviteCodeDialog = ({
       logger.withError(error).warn("Failed to copy the invite code");
     },
   });
+  const shared = invite?.link ?? invite?.code ?? "";
 
   return (
     <Dialog
@@ -51,9 +52,12 @@ export const InviteCodeDialog = ({
           </DialogTitle>
           {invite && (
             <DialogDescription>
-              {t("squads.invite.description", {
-                date: formatSquadDate(invite.expiresAt, i18n.language),
-              })}
+              {t(
+                invite.link
+                  ? "squads.invite.linkDescription"
+                  : "squads.invite.description",
+                { date: formatSquadDate(invite.expiresAt, i18n.language) },
+              )}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -61,13 +65,15 @@ export const InviteCodeDialog = ({
           <div className='space-y-2'>
             <div className='flex items-center gap-2'>
               <code
-                aria-label={t("squads.invite.code")}
+                aria-label={t(
+                  invite.link ? "squads.invite.link" : "squads.invite.code",
+                )}
                 className='min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap rounded-md border bg-muted px-3 py-2 font-mono text-sm'>
-                {invite.code}
+                {shared}
               </code>
               <Button
                 disabled={copy.isPending}
-                onClick={() => copy.mutate(invite.code)}
+                onClick={() => copy.mutate(shared)}
                 variant='outline'>
                 {copy.isSuccess
                   ? t("squads.invite.copied")

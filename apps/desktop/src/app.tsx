@@ -55,6 +55,7 @@ import type { StorageReadyStatus } from "./lib/store/storage";
 import type { FontInfo } from "./types/mods";
 import { usePerfBackgroundSync } from "@/hooks/performance/use-perf-background-sync";
 import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
+import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
 
 interface PendingFontInstall {
   modId: string;
@@ -85,6 +86,7 @@ const App = ({ runtime, storage }: AppProps) => {
   useGameBananaCatalogSync();
   usePerfBackgroundSync();
   useHostedSourcesSync();
+  useSyncJoinLinks();
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();
   const hasReportedStorageFailure = useRef(false);

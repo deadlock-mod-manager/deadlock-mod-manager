@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router";
+import { JoinLinkDialog } from "@/components/squads/join-link-dialog";
 import { SquadsServer } from "@/components/squads/squads-server";
 import { SquadsSetup } from "@/components/squads/squads-setup";
 import { SquadsSteps } from "@/components/squads/squads-steps";
@@ -29,6 +30,7 @@ const Squads = () => {
           <SquadsServer key={serverOrigin} serverOrigin={serverOrigin} />
         )}
       </div>
+      <JoinLinkDialog />
     </div>
   );
 };
