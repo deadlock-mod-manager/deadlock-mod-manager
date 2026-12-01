@@ -675,6 +675,25 @@
   animation: party-chip-land 1200ms cubic-bezier(0.25, 1, 0.5, 1) both;
 }
 
+/* Wardrobe: the newly picked skin settles in over the one it replaces */
+@keyframes wardrobe-swap-in {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+    filter: blur(6px) brightness(1.6);
+  }
+}
+
+.wardrobe-swap-in {
+  animation: wardrobe-swap-in 520ms var(--ease-dmm-smooth) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wardrobe-swap-in {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* The change still has to be read, so it only fades instead of moving. */
   @keyframes party-shift {

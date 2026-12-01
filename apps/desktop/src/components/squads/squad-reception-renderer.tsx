@@ -43,6 +43,7 @@ const RECEPTION_INPUTS = [
   "hotSwapEnabled",
   "hotSwapMatchmakingGuard",
   "squadsIconHud",
+  "ownSkinPicks",
   "keepOwnSkinHeroes",
 ] as const satisfies readonly (keyof State)[];
 

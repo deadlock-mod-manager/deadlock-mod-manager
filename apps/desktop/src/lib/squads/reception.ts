@@ -56,7 +56,12 @@ export const receptionSession = {
   failed: new Set<string>(),
   /** Skins a friend now shares with a file selection not tried yet. */
   retrying: new Set<string>(),
-  /** Files the user picked on the Squads page for a friend's skin with several VPKs, by remote id. */
+  /**
+   * Files the user picked for a skin with several VPKs, by remote id: on the
+   * Squads page for a friend's skin, or in the Wardrobe for their own.
+   * shortcut: lost on app restart, so a wardrobe pick still waiting then is
+   * dropped at game close; persist it per mod if users hit that.
+   */
   chosen: new Map<string, ModFileTree>(),
 };
 

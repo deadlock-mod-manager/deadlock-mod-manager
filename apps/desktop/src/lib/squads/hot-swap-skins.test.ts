@@ -149,37 +149,59 @@ describe("nextMatchHeroes", () => {
     ["Haze", ["haze-launch"]],
     ["Vindicta", ["vindicta-launch"]],
   ]);
-  const summary = (friends: ReturnType<typeof friend>[]) =>
-    nextMatchHeroes(friends, mounted).map(
-      (hero) => `${hero.heroKey}:${hero.show}-${hero.hide.join(",")}`,
+  const summary = (
+    friends: ReturnType<typeof friend>[],
+    own: { heroKey: string; remoteId: string | null }[],
+  ) =>
+    nextMatchHeroes(friends, own, mounted).map(
+      (hero) =>
+        `${hero.heroKey}:${hero.show}-${hero.hide.join(",")}${hero.friend ? ":friend" : ""}`,
     );
 
-  it("hides the launch skin of each hero a friend's skin shows on", () => {
+  it("lets an own pick beat a friend's skin for the same hero", () => {
     expect(
-      summary([
-        friend("Haze", "friend-haze"),
-        friend("Vindicta", "friend-vindicta"),
-      ]),
+      summary(
+        [friend("Haze", "friend-haze"), friend("Vindicta", "friend-vindicta")],
+        [{ heroKey: "Haze", remoteId: "own-haze" }],
+      ),
     ).toEqual([
-      "Haze:friend-haze-haze-launch",
-      "Vindicta:friend-vindicta-vindicta-launch",
+      "Haze:own-haze-haze-launch",
+      "Vindicta:friend-vindicta-vindicta-launch:friend",
     ]);
   });
 
-  it("changes nothing for a friend's skin that is the launch skin", () => {
-    expect(summary([friend("Haze", "haze-launch")])).toEqual([]);
+  it("hides the launch skin for the default look", () => {
+    expect(summary([], [{ heroKey: "Haze", remoteId: null }])).toEqual([
+      "Haze:null-haze-launch",
+    ]);
+  });
+
+  it("changes nothing for a pick that is the launch skin", () => {
+    expect(
+      summary(
+        [friend("Haze", "friend-haze")],
+        [{ heroKey: "Haze", remoteId: "haze-launch" }],
+      ),
+    ).toEqual([]);
   });
 
   it("hides nothing on a hero without a launch skin", () => {
-    expect(summary([friend("Paradox", "friend-paradox")])).toEqual([
-      "Paradox:friend-paradox-",
-    ]);
+    expect(
+      summary(
+        [],
+        [
+          { heroKey: "Paradox", remoteId: "own-paradox" },
+          { heroKey: "Lash", remoteId: null },
+        ],
+      ),
+    ).toEqual(["Paradox:own-paradox-"]);
   });
 
-  it("ships a launch skin shown over its mounted sibling", () => {
+  it("ships a launch skin picked over its mounted sibling", () => {
     expect(
       nextMatchHeroes(
-        [friend("Haze", "a")],
+        [],
+        [{ heroKey: "Haze", remoteId: "a" }],
         new Map([["Haze", ["a", "b"]]]),
       ).map((hero) => `${hero.heroKey}:${hero.show}-${hero.hide.join(",")}`),
     ).toEqual(["Haze:a-b"]);
