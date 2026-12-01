@@ -14,6 +14,8 @@ import { EditMainHeroesDialog } from "./edit-main-heroes-dialog";
 import { MemberActivity } from "./member-activity";
 import { MemberLoadout } from "./member-loadout";
 import { MemberMains } from "./member-mains";
+import { MemberReceptionSelect } from "./member-reception-select";
+import { MemberReceptionStatus } from "./member-reception-status";
 import { OwnSharingOff } from "./own-sharing-off";
 
 type SquadMemberRowProps = {
@@ -82,6 +84,12 @@ export const SquadMemberRow = ({
           )}
         </div>
         <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+          {!isSelf && (
+            <MemberReceptionSelect
+              squadId={squad.id}
+              steamId={member.steamId}
+            />
+          )}
           {isSelf && (
             <Button
               onClick={() => setEditHeroesOpen(true)}
@@ -110,6 +118,7 @@ export const SquadMemberRow = ({
           {t(`squads.member.${skinsView}`)}
         </p>
       )}
+      {!isSelf && <MemberReceptionStatus steamId={member.steamId} />}
       <ConfirmSquadActionDialog
         actionLabel={t("squads.confirm.kickAction")}
         description={t("squads.confirm.kickDescription", {

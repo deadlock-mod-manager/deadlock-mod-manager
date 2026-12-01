@@ -7,6 +7,10 @@ import { I18nextProvider } from "react-i18next";
 import en from "@/locales/en.json";
 
 type Friend = { steamId64: string; name: string };
+type AcceptInput = {
+  squadId: string;
+  inviterIsFriend: boolean;
+};
 
 const ME = "76561198000000001";
 const INVITER = "76561198000000002";
@@ -16,7 +20,7 @@ type FriendsQuery = { data: Friend[] | undefined; isPending: boolean };
 
 let invitations: InvitationsQuery;
 let friends: FriendsQuery;
-const accept = mock((_squadId: string) => undefined);
+const accept = mock((_input: AcceptInput) => undefined);
 const clicks: { label: string; onClick: () => void }[] = [];
 
 mock.module("@/lib/squads/use-squads", () => ({
@@ -71,7 +75,11 @@ const render = () => {
   clicks.length = 0;
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <IncomingInvitations serverOrigin='https://sync.test' steamId={ME} />
+      <IncomingInvitations
+        onAccepted={() => {}}
+        serverOrigin='https://sync.test'
+        steamId={ME}
+      />
     </I18nextProvider>,
   );
 };
@@ -90,7 +98,7 @@ describe("incoming invitations", () => {
     expect(render()).toBe("");
   });
 
-  it("shows a stranger by SteamID with a warning, never by the name they chose", () => {
+  it("shows a stranger by SteamID with a warning, never by the name they chose, and asks on join", () => {
     const html = render();
     expect(html).toContain("Night owls");
     expect(html).toContain(INVITER);
@@ -98,7 +106,10 @@ describe("incoming invitations", () => {
     expect(html).not.toContain("Trusted Name");
 
     join()?.onClick();
-    expect(accept.mock.calls[0]?.[0]).toBe("squad-1");
+    expect(accept.mock.calls[0]?.[0]).toEqual({
+      squadId: "squad-1",
+      inviterIsFriend: false,
+    });
   });
 
   it("names a Steam friend from the local friends list", () => {
@@ -110,5 +121,8 @@ describe("incoming invitations", () => {
     expect(html).toContain("From Local Name");
     expect(html).not.toContain("Trusted Name");
     expect(html).not.toContain("not in your Steam friends");
+
+    join()?.onClick();
+    expect(accept.mock.calls[0]?.[0]?.inviterIsFriend).toBe(true);
   });
 });

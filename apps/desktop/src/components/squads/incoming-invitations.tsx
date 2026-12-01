@@ -1,3 +1,4 @@
+import type { Squad } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
 import { useSteamFriends } from "@/hooks/use-steam-friends";
 import {
@@ -10,11 +11,14 @@ import { IncomingInvitationRow } from "./incoming-invitation-row";
 type IncomingInvitationsProps = {
   serverOrigin: string;
   steamId: string;
+  onAccepted: (squad: Squad) => void;
 };
 
+/** Holds the mutations itself, so an accepted row leaving the list still calls `onAccepted`. */
 export const IncomingInvitations = ({
   serverOrigin,
   steamId,
+  onAccepted,
 }: IncomingInvitationsProps) => {
   const { t } = useTranslation();
   const invitations = useIncomingInvitations(serverOrigin);
@@ -41,7 +45,15 @@ export const IncomingInvitations = ({
               friendName={friendName}
               invitation={invitation}
               key={invitation.squadId}
-              onAccept={() => accept.mutate(invitation.squadId)}
+              onAccept={() =>
+                accept.mutate(
+                  {
+                    squadId: invitation.squadId,
+                    inviterIsFriend: friendName !== null,
+                  },
+                  { onSuccess: onAccepted },
+                )
+              }
               onDecline={() => decline.mutate(invitation.squadId)}
             />
           );

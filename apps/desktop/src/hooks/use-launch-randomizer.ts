@@ -24,6 +24,7 @@ import {
   randomizerPool,
 } from "@/lib/mods/skin-randomizer";
 import { isFeatureEnabled } from "@/lib/features";
+import { friendPlacedModIds } from "@/lib/squads/provenance";
 import { type State, usePersistedStore } from "@/lib/store";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
 import { syncInstalledVpksFromManifest } from "@/lib/mods/sync-installed-vpks";
@@ -40,6 +41,17 @@ const randomizedGroups = (state: State) =>
 // Turning Hero Skins off hides the randomizer switch, so it stops rolling too.
 const skinRandomizerActive = (state: State) =>
   state.skinRandomizerEnabled && isFeatureEnabled(state, "skins");
+
+/**
+ * Skins a squad friend put on: a roll never picks them, and leaves alone what
+ * wears one, since taking it off would read as the user turning it down.
+ */
+const friendSkinsOn = (state: State) =>
+  friendPlacedModIds(
+    state.friendSkinRecords.filter(
+      (record) => record.profileId === state.activeProfileId,
+    ),
+  );
 
 /** The checklist step for what the next launch rolls, or null when nothing. */
 export const launchRandomizerStep = (state: State): LaunchStep | null => {
@@ -172,14 +184,21 @@ export const useLaunchRandomizer = () => {
           return undefined;
         }),
     };
+    const friendSkins = friendSkinsOn(start);
+    const notFriendSkin = (outcome: RandomizerOutcome<LocalMod>) =>
+      outcome === null || !friendSkins.has(outcome.remoteId);
+    const wearsFriendSkin = (active: readonly LocalMod[]) =>
+      active.some((mod) => friendSkins.has(mod.remoteId));
     const pools = groupRandomizerPools(
       randomizedGroups(start),
       usePersistedStore.getState().localMods,
       profile.manifest,
     );
     for (const { group, pool, active } of pools) {
+      const rollable = pool.filter(notFriendSkin);
+      if (wearsFriendSkin(active) || !isRandomizedPool(rollable)) continue;
       try {
-        failed = !(await roll(pool, active, "library", profile)) || failed;
+        failed = !(await roll(rollable, active, "library", profile)) || failed;
       } catch (error) {
         logger
           .withMetadata({ groupId: group.id })
@@ -208,8 +227,14 @@ export const useLaunchRandomizer = () => {
         defaultHeroes: state.randomizerDefaultHeroes,
       };
       for (const [hero, group] of heroes) {
-        const pool = randomizerPool(hero, group, selection);
-        if (!isRandomizedPool(pool) || rolledHeroes.has(hero)) {
+        const pool = randomizerPool(hero, group, selection).filter(
+          notFriendSkin,
+        );
+        if (
+          !isRandomizedPool(pool) ||
+          rolledHeroes.has(hero) ||
+          wearsFriendSkin(group.activeSkins)
+        ) {
           continue;
         }
         try {

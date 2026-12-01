@@ -4,7 +4,8 @@ import { cn } from "@deadlock-mods/ui/lib/utils";
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useLaunchProgress } from "@/lib/launch-progress";
+import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
+import { LaunchSquadDownload } from "./launch-squad-download";
 import Logo from "./logo";
 
 /** Covers the sidebar and content while a launch is being prepared. */
@@ -26,8 +27,19 @@ export const LaunchOverlay = () => {
 
   if (!progress || progress.hidden) return null;
 
-  const { steps, current } = progress;
+  const { steps, current, squadSkins, squadDownload, squadWait } = progress;
   const currentIndex = current === null ? steps.length : steps.indexOf(current);
+  const stepLabel = (step: LaunchStep) => {
+    if (step === "checkingSquadSkins") {
+      return t(`squadStatus.launch.${squadSkins?.kind ?? "checking"}`, {
+        count: squadSkins?.kind === "placed" ? squadSkins.count : 0,
+      });
+    }
+    if (step === "downloadingSquadSkins") {
+      return t("launch.steps.downloadingSquadSkins", squadDownload);
+    }
+    return t(`launch.steps.${step}`, { count: progress.modCount });
+  };
 
   return (
     <div
@@ -74,9 +86,7 @@ export const LaunchOverlay = () => {
                     <span className='size-1.5 rounded-full bg-muted-foreground/50' />
                   )}
                 </span>
-                <span>
-                  {t(`launch.steps.${step}`, { count: progress.modCount })}
-                </span>
+                <span>{stepLabel(step)}</span>
                 <span className='sr-only'>
                   {done
                     ? t("launch.stepState.done")
@@ -88,6 +98,9 @@ export const LaunchOverlay = () => {
             );
           })}
         </ol>
+        {current === "downloadingSquadSkins" && squadWait && (
+          <LaunchSquadDownload remoteIds={squadWait.remoteIds} />
+        )}
         <div className='mt-5 h-0.5 w-full overflow-hidden rounded-full bg-muted'>
           <div
             className='h-full origin-left bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none'

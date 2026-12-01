@@ -50,7 +50,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         </ScrollBackButtonProvider>
       </div>
       <Toaster
-        offset={{ top: 52, right: 16 }}
+        offset={{ top: 52, right: 16, bottom: 44 }}
         position='top-right'
         visibleToasts={3}
       />

@@ -12,8 +12,8 @@ import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { useSyncLogout } from "@/lib/sync/use-sync-auth";
+import { acceptInvitation } from "./accept-invitation";
 import {
-  acceptFriendInvitation,
   addSquadPick,
   classifySquadError,
   createSquad,
@@ -154,7 +154,7 @@ export const useIncomingInvitations = (serverOrigin: string) =>
   });
 
 export const useAcceptFriendInvitation = (serverOrigin: string) =>
-  useSquadMutation(serverOrigin, acceptFriendInvitation);
+  useSquadMutation(serverOrigin, acceptInvitation);
 
 export const useDeclineFriendInvitation = (serverOrigin: string) =>
   useSquadMutation(serverOrigin, declineFriendInvitation);
