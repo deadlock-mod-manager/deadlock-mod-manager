@@ -82,6 +82,11 @@ mock.module("./hot-swap", () => ({
     );
   },
 }));
+mock.module("./squads-hud-library", () => ({
+  cleanUpSquadsHud: async () => {
+    steps.push("clean up icon HUD");
+  },
+}));
 
 const { receptionCycle, squadDownloadOptions } =
   await import("./reception-cycle");
@@ -140,6 +145,7 @@ describe("receptionCycle", () => {
     await receptionCycle("gameClosed", undefined, swap);
 
     expect(steps).toEqual([
+      "clean up icon HUD",
       "remove next-match skins",
       "next match: running=false on=true known=true",
     ]);
@@ -150,7 +156,7 @@ describe("receptionCycle", () => {
 
     await receptionCycle("gameClosed", undefined, swap);
 
-    expect(steps).toEqual(["remove next-match skins"]);
+    expect(steps).toEqual(["clean up icon HUD", "remove next-match skins"]);
     expect(loginChecks).toEqual([]);
   });
 
@@ -159,7 +165,10 @@ describe("receptionCycle", () => {
 
     await receptionCycle("change", undefined, swap);
 
-    expect(steps).toEqual(["next match: running=true on=true known=true"]);
+    expect(steps).toEqual([
+      "clean up icon HUD",
+      "next match: running=true on=true known=true",
+    ]);
   });
 
   it("leaves the next match as it is while a cycle is blocked", async () => {
@@ -168,7 +177,10 @@ describe("receptionCycle", () => {
 
     await receptionCycle("change", undefined, swap);
 
-    expect(steps).toEqual(["next match: running=true on=true known=false"]);
+    expect(steps).toEqual([
+      "clean up icon HUD",
+      "next match: running=true on=true known=false",
+    ]);
   });
 
   it("turns next-match skins off with the Squads switch, even with the option on", async () => {
@@ -177,7 +189,10 @@ describe("receptionCycle", () => {
 
     await receptionCycle("change", undefined, swap);
 
-    expect(steps).toEqual(["next match: running=true on=false known=true"]);
+    expect(steps).toEqual([
+      "clean up icon HUD",
+      "next match: running=true on=false known=true",
+    ]);
   });
 
   it("plans again once a download started while the game runs lands, so it can show from a later match", async () => {

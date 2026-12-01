@@ -4819,6 +4819,15 @@
       "hotSwapConfirmAction": "Turn on",
       "hotSwapMatchmakingGuard": "Pause while matchmaking (recommended)",
       "hotSwapMatchmakingGuardDescription": "New skins come off as soon as you start matchmaking and stay off until you're back in the hideout after that match. Skins swap in custom and private lobbies. Games found through the matchmaking queue, bots included, use the skins you launched with. This reads the game's console log: keep \"Automatically add -condebug when needed\" on in Settings, or add -condebug to the game's launch options.",
+      "iconHudNote": "The icon HUD is a mod: it stays loaded until you restart the game. Turn off next-match skins and restart before ranked if you want an unmodified game.",
+      "iconHud": {
+        "title": "Icon HUD",
+        "description": "Shows your squad's hero portraits in the top bar and kill feed. Loaded only for games launched from the app, and only while the game's HUD matches the one it was built for. Disabling or deleting the Squads icon HUD mod turns this off.",
+        "modDescription": "Shows your squad's hero portraits from next-match skins in the top bar and kill feed. Added and removed by next-match skins.",
+        "outdated": "The Squads icon HUD is off: a game update changed the HUD, and it stays off until an app update rebuilds it. Next-match skins still work.",
+        "unchecked": "The Squads icon HUD is off for this launch: the game's HUD couldn't be checked. Next-match skins still work.",
+        "overridden": "The Squads icon HUD is inactive because {{mods}} changes the HUD."
+      },
       "hotSwapStatus": {
         "gameClosed": "Works while the game is running.",
         "waiting": "Waiting for a new skin.",

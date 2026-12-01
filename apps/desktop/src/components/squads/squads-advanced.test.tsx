@@ -66,6 +66,9 @@ mock.module("@/lib/squads/hot-swap", () => ({
     select({ status: null }),
   removeNextMatchSkins: async () => true,
 }));
+mock.module("@/lib/squads/squads-hud-library", () => ({
+  removeSquadsHud: async () => undefined,
+}));
 mock.module("@/lib/squads/reception", () => ({
   requestReception: async () => undefined,
 }));
