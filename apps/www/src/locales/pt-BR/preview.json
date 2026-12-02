@@ -5,36 +5,36 @@
       "description": "O visual clássico do Deadlock Mod Manager."
     },
     "bloodmoon": {
-      "name": "",
+      "name": "Lua Sangrenta",
       "description": "Um tema escuro com gradientes preto-vermelho e acentos carmesim."
     },
     "nightshift": {
-      "name": "",
+      "name": "Turno Noturno",
       "description": "Um tema cyberpunk com detalhes em verde-azulado e interface elegante."
     },
     "lovelock": {
-      "name": "",
+      "name": "Lovelock",
       "description": "Um tema aconchegante em tons de ameixa com um brilho rosa suave."
     },
     "tea": {
-      "name": "",
+      "name": "Chá",
       "description": "Um tema aconchegante em homenagem ao Snipztea."
     },
     "arcane": {
-      "name": "",
-      "description": ""
+      "name": "Arcano",
+      "description": "Um tema escuro elegante com um brihlo rosa avermelhado."
     },
     "deadlock-api": {
-      "name": "",
-      "description": ""
+      "name": "API do Deadlock",
+      "description": "Preto OLED com efeitos de brihlo vermelho elétrico."
     },
     "oled": {
-      "name": "",
-      "description": ""
+      "name": "OLED",
+      "description": "Preto de verdade com superfícies de carvão, feito para monitores OLED."
     }
   },
   "categories": {
-    "skins": "",
+    "skins": "Skin",
     "qualityOfLife": "Qualidade de vida"
   },
   "titlebar": {
@@ -50,13 +50,13 @@
     "byline": "<version>{{version}}</version> por Stormix",
     "groups": {
       "general": "Geral",
-      "mods": "",
+      "mods": "Mods",
       "customServers": "Servidores personalizados",
       "customization": "Personalização"
     },
     "items": {
       "dashboard": "Painel de Controle",
-      "downloads": "",
+      "downloads": "Downloads",
       "settings": "Configurações",
       "library": "Meus Mods",
       "store": "Buscar Mods",
@@ -72,15 +72,15 @@
     "collapse": "Fechar menu"
   },
   "bottomBar": {
-    "status": "",
+    "status": "Status:",
     "statuses": {
-      "online": "",
+      "online": "Online",
       "signedIn": "Conectado",
       "mirror": "Espelho",
       "heroData": "Dados de heróis"
     },
     "downloading": "Baixando: {{total}}",
-    "volume": "",
+    "volume": "VOLUME:",
     "checkUpdates": "Buscar Atualizações"
   },
   "launch": {
@@ -99,8 +99,8 @@
     },
     "running": {
       "title": "Deadlock em execução",
-      "modded": "",
-      "vanilla": ""
+      "modded": "Seus mods estão ativos.",
+      "vanilla": "Jogando sem mods."
     },
     "closed": {
       "title": "Deadlock fechado",
@@ -137,12 +137,12 @@
   },
   "store": {
     "title": "Buscar Mods",
-    "subtitle": "",
+    "subtitle": "Exemplos de mods do catálogo do GameBanana.",
     "tabs": {
-      "mods": "",
+      "mods": "Mods",
       "sounds": "Sons",
-      "collections": "",
-      "wips": ""
+      "collections": "Coleções",
+      "wips": "Projetos em andamento"
     },
     "searchLabel": "Pesquisar mods",
     "searchPlaceholder": "Pesquisar mods ou autores",
@@ -164,7 +164,7 @@
   },
   "library": {
     "title": "Meus Mods",
-    "count": "",
+    "count": "<strong>{{enabled}}</strong>/{{total}} mods",
     "subtitle": "Mods que você baixou ou instalou",
     "checkUpdates": "Buscar Atualizações",
     "upToDate": {
@@ -184,7 +184,7 @@
     }
   },
   "downloads": {
-    "title": "",
+    "title": "Downloads",
     "subtitle": "Acompanhe os downloads dos seus mods",
     "empty": {
       "title": "Nenhum download ativo",
@@ -238,10 +238,10 @@
       "name": "Nome",
       "players": "Jogadores",
       "map": "Mapa",
-      "ping": ""
+      "ping": "Ping"
     },
     "requiredModsBadge": "Mods obrigatórios: {{total}}",
-    "ping": "",
+    "ping": "{{ping}} ms",
     "details": {
       "map": "Mapa",
       "players": "Jogadores",
@@ -276,13 +276,13 @@
       "themes": "Temas",
       "network": "Rede",
       "tools": "Ferramentas",
-      "backups": "",
+      "backups": "Backups",
       "logging": "Logs",
       "privacy": "Privacidade"
     },
     "themes": {
       "title": "Temas",
-      "description": "",
+      "description": "Escolha um tema para o aplicativo.",
       "predefined": "Temas predefinidos",
       "custom": "Temas personalizados",
       "active": "Ativo",
