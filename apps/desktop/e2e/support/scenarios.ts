@@ -18,6 +18,7 @@ import {
 } from "./download-fixtures";
 import {
   prepareLibraryGroupsWorld,
+  prepareOverflowGroupsWorld,
   preparePaginatedGroupsWorld,
   prepareGroupedIdentificationWorld,
 } from "./library-groups-fixtures";
@@ -569,6 +570,12 @@ export const scenarios = {
     ...libraryGroups,
     spec: "library-groups-toggle",
     phases: ["toggle", "restart-toggle"],
+  },
+  "library-groups-menu-overflow": {
+    ...libraryGroups,
+    spec: "library-groups-menu-overflow",
+    phases: ["overflow"],
+    prepare: prepareOverflowGroupsWorld,
   },
   monkey: {
     ...defaults,

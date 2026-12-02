@@ -115,7 +115,7 @@ describe("scenario selection", () => {
 
   it("registers every case with explicit phases and capability requirements", () => {
     const ids = selectScenarios("all");
-    expect(ids).toHaveLength(windows ? 192 : 182);
+    expect(ids).toHaveLength(windows ? 193 : 183);
     expect(ids).toContain("downloads-segmented-range-error");
     // Some of these specs don't dispatch on their case ID, so a rename
     // wouldn't fail them.
@@ -165,6 +165,7 @@ describe("scenario selection", () => {
       "library-groups-removal",
       "library-groups-drag",
       "library-groups-toggle",
+      "library-groups-menu-overflow",
     ]);
     expect(scenarios["library-groups-drag"].nativeInput).toBe(true);
     expect(scenarios["library-groups-drag"].platforms).toContain("linux");

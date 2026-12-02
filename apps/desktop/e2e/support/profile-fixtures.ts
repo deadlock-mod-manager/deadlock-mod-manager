@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { type LocalMod } from "../../src/types/mods";
+import type { ModGroup } from "../../src/types/profiles";
 import { buildSyntheticVpk } from "./vpk";
 import { collectFileInventory, type CreatedWorld } from "./world";
 
@@ -39,6 +40,7 @@ export const prepareInstalledProfiles = async (
     modIds: string[];
     slots?: number[];
     payload?: (modId: string) => Buffer;
+    modGroups?: ModGroup[];
   }[],
   activeProfileId: string,
 ): Promise<void> => {
@@ -72,6 +74,7 @@ export const prepareInstalledProfiles = async (
       isDefault: boolean;
       createdAt: Date;
       mods: LocalMod[];
+      modGroups?: ModGroup[];
       enabledMods: Record<
         string,
         { remoteId: string; enabled: boolean; lastModified: Date }
@@ -88,7 +91,13 @@ export const prepareInstalledProfiles = async (
       enabledMods: {},
     },
   };
-  for (const { profile, modIds, slots, payload = profilePayload } of layout) {
+  for (const {
+    profile,
+    modIds,
+    slots,
+    payload = profilePayload,
+    modGroups,
+  } of layout) {
     const directory = path.join(
       world.configuration.roots.game,
       "game",
@@ -147,7 +156,7 @@ export const prepareInstalledProfiles = async (
       path.join(directory, "protected.txt"),
       `Protected ${profile.name}\n`,
     );
-    profiles[profile.id] = {
+    const profileRecord = {
       id: profile.id,
       name: profile.name,
       folderName: profile.folder,
@@ -161,6 +170,9 @@ export const prepareInstalledProfiles = async (
         ]),
       ),
     };
+    profiles[profile.id] = modGroups
+      ? { ...profileRecord, modGroups }
+      : profileRecord;
   }
   const storePath = path.join(world.configuration.roots.appData, "state.json");
   const persisted = z
