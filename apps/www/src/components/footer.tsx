@@ -121,13 +121,6 @@ export const Footer = () => {
               </a>
               <a
                 className='text-sm opacity-60 hover:opacity-100 transition-opacity'
-                href='https://deadlocker.net/?utm_source=deadlock-modmanager&utm_medium=footer&utm_campaign=partners'
-                rel='noopener noreferrer'
-                target='_blank'>
-                Deadlocker
-              </a>
-              <a
-                className='text-sm opacity-60 hover:opacity-100 transition-opacity'
                 href='https://deadlock-api.com/?utm_source=deadlock-modmanager&utm_medium=footer&utm_campaign=partners'
                 rel='noopener noreferrer'
                 target='_blank'>

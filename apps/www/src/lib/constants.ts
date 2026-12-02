@@ -55,11 +55,6 @@ export const PARTNERS = [
     logo: "/home/partners/gamebanana.svg",
   },
   {
-    name: "Deadlocker",
-    href: `https://deadlocker.net/?${partnerUtm}`,
-    logo: "/home/partners/deadlocker.webp",
-  },
-  {
     name: "Deadlock API",
     href: `https://deadlock-api.com/?${partnerUtm}`,
     logo: "/home/partners/deadlock-api.webp",
