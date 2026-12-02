@@ -2,7 +2,7 @@
   "meta": {
     "name": "Mods do Deadlock",
     "title": "Mods Deadlock: baixe e instale mods do GameBanana | DMM",
-    "description": ""
+    "description": "Explore mods para Deadlock no GameBanana, de skins de heróis a mods de HUD e qualidade de vida, e instale em um click de graça com Deadlock Mod Manager."
   },
   "faqs": {
     "where": {
@@ -28,8 +28,8 @@
   },
   "hero": {
     "eyebrow": "Mods do Deadlock",
-    "title": "",
-    "intro": ""
+    "title": "Explore e instale mods de Deadlock",
+    "intro": "O Deadlock Mod Manager navega por todo o catálogo do GameBanana para você: skins, mods de HUD e qualidade de vida, sons e muito mais. Escolha um mod, clique em baixar e o app coloca tudo no lugar certo."
   },
   "popular": {
     "title": "Mods de Deadlock em alta agora",
@@ -79,12 +79,12 @@
     },
     "figure": {
       "alt": "A tela Buscar Mods do Deadlock Mod Manager listando mods do GameBanana com filtros de herói e categoria",
-      "caption": ""
+      "caption": "A loja de mods: Catálogo de Deadlock do GameBanana, com filtros."
     }
   },
   "gamebanana": {
     "title": "Mods de Deadlock do GameBanana, sem trabalho chato",
     "manual": "O <link>GameBanana</link> é onde a comunidade de modding do Deadlock publica seus trabalhos, e é parceiro do Deadlock Mod Manager. Instalar do site na mão significa baixar um arquivo compactado, achar o <code>.vpk</code> certo, renomear para não conflitar com seus outros mods e editar o <code>gameinfo.gi</code>.",
-    "app": ""
+    "app": "O app faz tudo isso e continua trabalhando depois da instalação: avisa quando dois mods mexem nos mesmos arquivos, procura atualizações, mantém perfis separados para configurações diferentes e faz backup dos mods antes de os atualizar para você poder retroceder."
   }
 }

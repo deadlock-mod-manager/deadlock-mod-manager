@@ -2,10 +2,10 @@
   "meta": {
     "title": "Deadlock Mod Manager | Instale e gerencie mods no Deadlock",
     "description": "Gerenciador de mods gratuito e open source para o Deadlock. Explore mods do GameBanana, instale com um clique e gerencie skins e sons no Windows e Linux.",
-    "descriptionLatest": ""
+    "descriptionLatest": "Gerenciador de mods grátis e com código aberto para Windows e Linux. Instale mods, skins e sons do GameBanana com um click. Versão atual: v{{version}}."
   },
   "hero": {
-    "latestUpdate": "",
+    "latestUpdate": "Veja o que tem de novo na ultima atualização",
     "title": "Mods para Deadlock,<br/><accent>sem dor de cabeça.</accent>",
     "subtitle": "Encontre, instale e atualize mods em poucos cliques. O mesmo app cuida de skins de heróis, miras e temas.",
     "allDownloads": "Todos os downloads",
@@ -21,8 +21,8 @@
       "ready": "{{name}} está pronto para jogar."
     },
     "commissions": {
-      "title": "",
-      "body": ""
+      "title": "Quer uma skin que ainda não existe?",
+      "body": "Comissione uma de um autor de mods, no Discord ou no site."
     }
   },
   "partners": {
@@ -31,7 +31,7 @@
   "tour": {
     "eyebrow": "Prévia ao vivo",
     "title": "Teste antes de baixar",
-    "description": "",
+    "description": "Tente uma demonstração do aplicativo. Simule a instalação de mods, mude o tema ou configure uma crosshair.",
     "slidesLabel": "Como o app funciona",
     "slides": {
       "find": {
@@ -55,7 +55,7 @@
       "heading": "O que ele faz",
       "items": {
         "copies": "Copia os arquivos .vpk dos mods para a pasta addons",
-        "backups": "",
+        "backups": "Faz cópias dos mods antes de atualizar, restaurando-os nas Configurações",
         "vanilla": "Deixa você jogar sem mods quando quiser"
       }
     },
@@ -68,7 +68,7 @@
       }
     },
     "openSource": {
-      "title": "",
+      "title": "Código aberto",
       "body": "O código está no GitHub sob a licença GPL-3.0, e a comunidade traduz o app no Crowdin.",
       "github": "Ver no GitHub",
       "transparency": "Transparência"
@@ -91,7 +91,7 @@
     "label": "Números",
     "downloads": {
       "label": "Downloads do app",
-      "value": "",
+      "value": "{{value}}+",
       "note": "Somando todas as versões"
     },
     "users": {
@@ -112,7 +112,7 @@
     "title": "Ferramentas grátis no site",
     "items": {
       "randomizer": {
-        "title": "",
+        "title": "Randomizador",
         "description": "Sorteie um herói para a próxima partida"
       },
       "crosshair": {
@@ -149,7 +149,7 @@
       },
       "safe": {
         "question": "É seguro usar mods?",
-        "answer": ""
+        "answer": "O app só copia arquivos .vpk para a pasta addons do jogo, nunca modificando o executável do Deadlock. Por padrão, faz cópias dos mods antes de os atualizar, para você restaurar com um clique ou jogar sem mods quando quiser. As skins ficam só no seu cliente, e os mods são feitos pela comunidade, então fique com os que você confia."
       },
       "uninstall": {
         "question": "Como desinstalar mods?",

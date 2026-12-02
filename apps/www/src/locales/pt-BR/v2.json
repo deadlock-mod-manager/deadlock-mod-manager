@@ -1,18 +1,18 @@
 {
   "meta": {
     "title": "Novidades no Deadlock Mod Manager V2",
-    "description": ""
+    "description": "Deadlock Mod Manager V2, reconstruído do zero: verificador de integridade que repara mods desatualizados, mods que sobrvevivem a atualizações do jogo, um catálogo do GameBanana disponível localmente em seu PC, detector de conflitos, verificador de falhas, um buscador de mods quebrados, estatísticas e novos temas."
   },
   "hero": {
-    "eyebrow": "",
+    "eyebrow": "Deadlock Mod Manager 2.0",
     "title": "Refeito do zero",
-    "intro": "",
+    "intro": "A V2 conserta mods que quebraram com uma atualização do jogo e avisa quando dois deles alteram os mesmos arquivos. Se o jogo fechar inesperadamente assim que iniciar, ela mostra o que mudou. A loja de mods agora pesquisa em uma cópia local do GameBanana em seu PC.",
     "download": "Baixar V2",
     "changelog": "Histórico completo de alterações"
   },
   "nav": {
     "label": "Nessa página",
-    "more": "",
+    "more": "Todo o resto",
     "upgrade": "Atualizando da V1",
     "fixes": "Correções de erros"
   },
@@ -31,37 +31,37 @@
     "health": {
       "nav": "Saúde do mod",
       "title": "Traga mods antigos à vida",
-      "body": "",
+      "body": "Toda atualização do Deadlock quebra alguns mods. A V2 checa cada mod em relação à versão do jogo em seu PC e repara o que consegue validar para a atualização atual, incluindo mods que pararam de funcionar há muito tempo. Isso nunca altera nos seus arquivos dos seus mods.",
       "points": {
-        "when": "",
-        "fix": "",
-        "undo": "",
-        "local": ""
+        "when": "É executada depois que você instala ou altera um mod e após cada atualização do jogo, para mods habilitados e desativados",
+        "fix": "Conserte todos os mods pelo banner na Biblioteca de Mods, repare um mod individualmente pela sua página ou com um clique do botão direito, ou deixe que sejam reparados automaticamente ao iniciar o jogo",
+        "undo": "As correções ficam em uma camada separada, por isso a opção \"Usar os arquivos originais\" restaura qualquer mod ao estado em que foi lançado pelo autor",
+        "local": "Tudo é executado no seu PC, e suas escolhas são salvas por perfil"
       },
-      "repairsTitle": "",
+      "repairsTitle": "O que ele conserta",
       "repairs": {
         "camera": {
-          "title": "",
-          "body": ""
+          "title": "Câmera e mira",
+          "body": "Move a câmera e o ponto de mira em skins antigas para onde o jogo espera que elas estejam."
         },
         "animations": {
-          "title": "",
-          "body": ""
+          "title": "Animações e movimentos",
+          "body": "Repara vínculos de animação, para que os heróis não deslizem, congelem ou pulem animações."
         },
         "appearance": {
-          "title": "",
-          "body": ""
+          "title": "Cores e texturas",
+          "body": "Corrige materiais incompatíveis com a versão atual do jogo que são exibidos com cores incorretas."
         },
         "model": {
-          "title": "",
-          "body": ""
+          "title": "Modelos",
+          "body": "Redireciona os modelos para onde o jogo espera que eles estejam, para que as skins apareçam ao invés da padrão."
         },
         "gameData": {
-          "title": "",
-          "body": ""
+          "title": "Habilidades, estatísticas e texto",
+          "body": "Mescla alterações em habilidades, atributos e textos quando vários mods modificam os mesmos dados do jogo."
         }
       },
-      "caveat": "",
+      "caveat": "A ferramenta não consegue detectar todos os problemas. Mods com equipamentos ou animações personalizadas ainda podem precisar de uma atualização de seus autores.",
       "invite": {
         "title": "",
         "body": "",
