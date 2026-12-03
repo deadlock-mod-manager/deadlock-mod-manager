@@ -63,6 +63,7 @@ export const account = pgTable(
   },
   (table) => [
     index("idx_account_account_id").on(table.accountId),
+    index("idx_account_user_provider").on(table.userId, table.providerId),
     uniqueIndex("idx_account_provider_account").on(
       table.providerId,
       table.accountId,

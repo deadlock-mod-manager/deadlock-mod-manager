@@ -1,5 +1,5 @@
 import { RuntimeError } from "@deadlock-mods/common";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "../client";
 import { account, user } from "../schema/auth";
@@ -30,11 +30,13 @@ export type SquadRequestRow = SquadPerson & {
   createdAt: Date;
 };
 
+/** `targetFull` must look like `sent` to the caller, so it does not reveal the target has an account. */
 export type SendFriendRequestResult =
   | "sent"
   | "accepted"
   | "alreadyFriends"
-  | "limitReached";
+  | "limitReached"
+  | "targetFull";
 
 type ProfileFields = Partial<
   Pick<
@@ -85,17 +87,6 @@ export class SquadRepository {
     return row ?? null;
   }
 
-  async findUser(
-    userId: string,
-  ): Promise<{ name: string; image: string | null; createdAt: Date } | null> {
-    const [row] = await this.db
-      .select({ name: user.name, image: user.image, createdAt: user.createdAt })
-      .from(user)
-      .where(eq(user.id, userId))
-      .limit(1);
-    return row ? { ...row, createdAt: row.createdAt ?? new Date(0) } : null;
-  }
-
   async findProfile(userId: string): Promise<SquadProfileRow | null> {
     const [row] = await this.db
       .select()
@@ -128,14 +119,6 @@ export class SquadRepository {
       .leftJoin(squadProfiles, eq(squadProfiles.userId, user.id))
       .where(eq(squadFriendships.userId, userId))
       .orderBy(squadFriendships.createdAt);
-  }
-
-  async countFriends(userId: string): Promise<number> {
-    const [row] = await this.db
-      .select({ value: sql<number>`count(*)::int` })
-      .from(squadFriendships)
-      .where(eq(squadFriendships.userId, userId));
-    return row?.value ?? 0;
   }
 
   async listRequests(
@@ -212,9 +195,12 @@ export class SquadRepository {
         .from(squadFriendships)
         .where(inArray(squadFriendships.userId, [fromUserId, toUserId]))
         .groupBy(squadFriendships.userId);
-      if (friendCounts.some((row) => row.value >= friendLimit)) {
-        return "limitReached";
-      }
+      const isFull = (id: string) =>
+        friendCounts.some(
+          (row) => row.userId === id && row.value >= friendLimit,
+        );
+      if (isFull(fromUserId)) return "limitReached";
+      if (isFull(toUserId)) return "targetFull";
 
       const [reverse] = await tx
         .delete(squadFriendRequests)
@@ -342,14 +328,27 @@ export class SquadRepository {
       .onConflictDoUpdate({ target: squadProfiles.userId, set: fields });
   }
 
-  async touch(userId: string, now: Date): Promise<void> {
+  /**
+   * Records the user as seen and returns their profile. Writes at most once per `throttleMs`,
+   * so the desktop's polling costs one write a minute, not one per request.
+   */
+  async touch(
+    userId: string,
+    now: Date,
+    throttleMs: number,
+  ): Promise<SquadProfileRow | null> {
     await this.db
       .insert(squadProfiles)
       .values({ userId, lastSeenAt: now })
       .onConflictDoUpdate({
         target: squadProfiles.userId,
         set: { lastSeenAt: now },
+        setWhere: or(
+          isNull(squadProfiles.lastSeenAt),
+          lt(squadProfiles.lastSeenAt, new Date(now.getTime() - throttleMs)),
+        ),
       });
+    return await this.findProfile(userId);
   }
 
   /** Replaces the loadout and bumps its revision. */
@@ -386,7 +385,6 @@ export class SquadRepository {
     userId: string,
     steamIds: readonly string[],
   ): Promise<string[]> {
-    if (steamIds.length === 0) return [];
     const rows = await this.db
       .select({ steamId: account.accountId })
       .from(account)
