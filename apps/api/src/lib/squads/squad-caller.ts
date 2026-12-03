@@ -1,5 +1,10 @@
-import type { SquadRepository } from "@deadlock-mods/database";
+import type {
+  SquadFriendRow,
+  SquadProfileRow,
+  SquadRepository,
+} from "@deadlock-mods/database";
 import { ORPCError } from "@orpc/server";
+import { SEEN_WRITE_INTERVAL_MS } from "./friends-squad";
 
 export type SquadCaller = { userId: string; steamId: string };
 
@@ -16,4 +21,23 @@ export const requireSquadCaller = async (
     });
   }
   return { userId, steamId };
+};
+
+export type FriendsView = {
+  profile: SquadProfileRow | null;
+  friends: SquadFriendRow[];
+  now: Date;
+};
+
+/** Marks the caller as seen, then loads what both friend listings show. */
+export const loadFriendsView = async (
+  squads: SquadRepository,
+  userId: string,
+): Promise<FriendsView> => {
+  const now = new Date();
+  const [profile, friends] = await Promise.all([
+    squads.touch(userId, now, SEEN_WRITE_INTERVAL_MS),
+    squads.listFriends(userId),
+  ]);
+  return { profile, friends, now };
 };

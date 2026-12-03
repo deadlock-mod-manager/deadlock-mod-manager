@@ -1,10 +1,15 @@
-import { db, SquadRepository } from "@deadlock-mods/database";
+import {
+  db,
+  type SquadRequestRow,
+  SquadRepository,
+} from "@deadlock-mods/database";
 import {
   FRIEND_ROUTES,
   type FriendRequest,
   friendRequestIdParamSchema,
   friendRequestsResponseSchema,
   friendSteamIdParamSchema,
+  friendsMeResponseSchema,
   friendsResponseSchema,
   MAX_FRIENDS,
   MAX_PENDING_FRIEND_REQUESTS,
@@ -15,7 +20,10 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware, protectedProcedure } from "../../lib/orpc";
 import { toFriend } from "../../lib/squads/friends-squad";
-import { requireSquadCaller } from "../../lib/squads/squad-caller";
+import {
+  loadFriendsView,
+  requireSquadCaller,
+} from "../../lib/squads/squad-caller";
 
 const squads = new SquadRepository(db);
 
@@ -24,15 +32,7 @@ const requestRateLimit = createRateLimitMiddleware({
   windowSeconds: 3600,
 });
 
-const success = z.object({ success: z.boolean() });
-
-const toRequest = (row: {
-  id: string;
-  steamId: string;
-  name: string;
-  image: string | null;
-  createdAt: Date;
-}): FriendRequest => ({
+const toRequest = (row: SquadRequestRow): FriendRequest => ({
   id: row.id,
   steamId: row.steamId,
   name: row.name,
@@ -41,6 +41,13 @@ const toRequest = (row: {
 });
 
 export const friendsRouter = {
+  getFriendsMe: protectedProcedure
+    .route({ method: "GET", path: FRIEND_ROUTES.me })
+    .output(friendsMeResponseSchema)
+    .handler(async ({ context }) => ({
+      steamId: await squads.steamIdOf(context.session.user.id),
+    })),
+
   listFriends: protectedProcedure
     .route({ method: "GET", path: FRIEND_ROUTES.friends })
     .output(friendsResponseSchema)
@@ -48,12 +55,7 @@ export const friendsRouter = {
       const userId = context.session.user.id;
       const steamId = await squads.steamIdOf(userId);
       if (!steamId) return { steamId: null, friends: [] };
-      const now = new Date();
-      await squads.touch(userId, now);
-      const [profile, friends] = await Promise.all([
-        squads.findProfile(userId),
-        squads.listFriends(userId),
-      ]);
+      const { profile, friends, now } = await loadFriendsView(squads, userId);
       return {
         steamId,
         friends: friends.map((friend) =>
@@ -94,6 +96,7 @@ export const friendsRouter = {
         pendingLimit: MAX_PENDING_FRIEND_REQUESTS,
         friendLimit: MAX_FRIENDS,
       });
+      if (result === "targetFull") return { result: "sent" };
       if (result === "limitReached") {
         throw new ORPCError("FORBIDDEN", {
           message: `Up to ${MAX_FRIENDS} friends and ${MAX_PENDING_FRIEND_REQUESTS} open requests`,
@@ -109,7 +112,7 @@ export const friendsRouter = {
       path: `${FRIEND_ROUTES.requests}/{id}/accept`,
     })
     .input(friendRequestIdParamSchema)
-    .output(success)
+    .output(z.object({ success: z.boolean() }))
     .handler(async ({ input, context }) => {
       const caller = await requireSquadCaller(squads, context.session.user.id);
       const result = await squads.acceptRequest(
@@ -130,7 +133,7 @@ export const friendsRouter = {
   deleteFriendRequest: protectedProcedure
     .route({ method: "DELETE", path: `${FRIEND_ROUTES.requests}/{id}` })
     .input(friendRequestIdParamSchema)
-    .output(success)
+    .output(z.object({ success: z.boolean() }))
     .handler(async ({ input, context }) => {
       const deleted = await squads.deleteRequest(
         context.session.user.id,
@@ -143,7 +146,7 @@ export const friendsRouter = {
   removeFriend: protectedProcedure
     .route({ method: "DELETE", path: `${FRIEND_ROUTES.friends}/{steamId}` })
     .input(friendSteamIdParamSchema)
-    .output(success)
+    .output(z.object({ success: z.boolean() }))
     .handler(async ({ input, context }) => {
       const friend = await squads.findBySteamId(input.steamId);
       const removed =

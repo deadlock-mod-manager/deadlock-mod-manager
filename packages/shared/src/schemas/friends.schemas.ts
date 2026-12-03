@@ -14,6 +14,7 @@ export const DMM_SQUADS_SYNC_PREFIX = "/v2/squads-sync";
 export const DMM_FRIENDS_SQUAD_ID = "dmm-friends";
 
 export const FRIEND_ROUTES = {
+  me: "/v2/friends/me",
   friends: "/v2/friends",
   requests: "/v2/friends/requests",
 } as const;
@@ -61,6 +62,11 @@ export const friendsResponseSchema = z.object({
   friends: z.array(friendSchema),
 });
 
+/** Null until the caller links a Steam account to their DMM account. */
+export const friendsMeResponseSchema = z.object({
+  steamId: steamId64Schema.nullable(),
+});
+
 /**
  * `sent` also covers a Steam ID without a DMM account, so an answer never reveals who uses DMM.
  * `accepted` means the other person had already asked, so the request became a friendship.
@@ -69,9 +75,6 @@ export const sendFriendRequestResponseSchema = z.object({
   result: z.enum(["sent", "accepted", "alreadyFriends"]),
 });
 
-export type SendFriendRequestInput = z.infer<
-  typeof sendFriendRequestInputSchema
->;
 export type Friend = z.infer<typeof friendSchema>;
 export type FriendRequest = z.infer<typeof friendRequestSchema>;
 export type FriendRequestsResponse = z.infer<
