@@ -85,6 +85,9 @@ export const lookupUsersResponseSchema = z.object({
   squadUsers: z.array(steamId64Schema),
 });
 
+/** A match has two teams of six, so a member never has more teammates than this. */
+export const MAX_CO_PLAYERS = 11;
+
 export const GAME_ACTIVITY_PHASES = [
   "menu",
   "hideout",
@@ -105,6 +108,11 @@ export const gameActivitySchema = z.object({
 export const updateStatusInputSchema = z.object({
   inGame: z.boolean(),
   activity: gameActivitySchema.nullable().optional(),
+  /**
+   * Teammates of the member's current or last match; only the DMM backend reads it, to tell
+   * which friends play together. Self-hosted servers drop it.
+   */
+  coPlayers: z.array(steamId64Schema).max(MAX_CO_PLAYERS).optional(),
 });
 
 export const squadNameSchema = z
@@ -165,6 +173,11 @@ export const squadMemberSchema = z.object({
   inGame: z.boolean().nullable().optional(),
   /** Same visibility as `inGame`; null when the game does not report it. */
   activity: gameActivitySchema.nullable().optional(),
+  /**
+   * Set by the DMM backend only: the member and the caller each report the other as a teammate.
+   * Absent from self-hosted servers.
+   */
+  playingWithMe: z.boolean().optional(),
 });
 
 export const MAX_SQUAD_PICKS = 30;
