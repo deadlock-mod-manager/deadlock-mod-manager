@@ -128,7 +128,7 @@ describe.skipIf(!testDatabaseUrl)("squad friends", () => {
     expect(await squads.listFriends(mallory.userId)).toEqual([]);
   });
 
-  it("stops at the pending and friend limits", async () => {
+  it("stops at the pending and friend limits, telling a full target apart", async () => {
     const sender = await createPlayer();
     const targets = await Promise.all([
       createPlayer(),
@@ -150,10 +150,11 @@ describe.skipIf(!testDatabaseUrl)("squad friends", () => {
 
     await squads.sendRequest(first.userId, sender.userId, LIMITS);
     await squads.sendRequest(second.userId, sender.userId, LIMITS);
-    expect(await squads.countFriends(sender.userId)).toBe(2);
+    expect(await squads.listFriends(sender.userId)).toHaveLength(2);
     expect(await squads.sendRequest(third.userId, sender.userId, LIMITS)).toBe(
-      "limitReached",
+      "targetFull",
     );
+    expect((await squads.listRequests(sender.userId)).incoming).toEqual([]);
   });
 
   it("removes a friendship for both sides", async () => {
