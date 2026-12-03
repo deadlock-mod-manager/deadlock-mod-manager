@@ -20,6 +20,7 @@ export * from "./schemas/announcement.schemas";
 export * from "./schemas/crosshair.schemas";
 export * from "./schemas/feature-flag.schemas";
 export * from "./schemas/fileserver.schemas";
+export * from "./schemas/friends.schemas";
 export * from "./schemas/loadout.schemas";
 export * from "./schemas/mod.schemas";
 export * from "./schemas/policy.schemas";
