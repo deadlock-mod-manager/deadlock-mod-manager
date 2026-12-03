@@ -193,6 +193,11 @@ export const useLaunch = () => {
       // The checklist update has to commit before the roll. Until it does, the
       // skins page is still holding a decoded hero in this renderer.
       await releasePreviewBeforeLaunch();
+      if (useLaunchProgress.getState().cancelled) {
+        logger.info("Launch cancelled before the roll");
+        attempt.finish("cancelled");
+        return;
+      }
       if (randomizerStep) {
         await randomize();
         modCount = usePersistedStore.getState().getEnabledModsCount();
@@ -239,6 +244,10 @@ export const useLaunch = () => {
               startProgress(backendSteps, modCount);
               await releasePreviewBeforeLaunch();
             }
+            // The wait above is after the first check. start_game only creates
+            // its cancel token when it runs, so a cancel during the wait would
+            // otherwise still start the game.
+            if (useLaunchProgress.getState().cancelled) return false;
             return startGame(args);
           },
           () => {
