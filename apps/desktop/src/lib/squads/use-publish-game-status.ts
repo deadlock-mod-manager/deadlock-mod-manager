@@ -1,9 +1,11 @@
 import type { GameActivity } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLiveTeammates } from "@/hooks/use-live-match";
 import logger from "@/lib/logger";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { getGameActivity, isGameRunning } from "@/lib/tauri-commands";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { updateGameStatus } from "./squads-api";
@@ -16,6 +18,8 @@ import {
 } from "./should-send-game-status";
 import { isSignedIn } from "./use-publish-loadout";
 
+const NO_TEAMMATES: readonly string[] = [];
+
 // Checked well inside the heartbeat, or a send stamped just after a tick waits a second period.
 const HEARTBEAT_CHECK_MS = GAME_STATUS_HEARTBEAT_MS / 4;
 
@@ -24,12 +28,14 @@ const sendGameStatus = async (
   origin: string,
   inGame: boolean,
   activity: GameActivity | null,
+  coPlayers: readonly string[] = [],
 ): Promise<boolean> => {
   try {
-    await updateGameStatus(
-      origin,
-      activity ? { inGame, activity } : { inGame },
-    );
+    await updateGameStatus(origin, {
+      inGame,
+      ...(activity && { activity }),
+      ...(coPlayers.length > 0 && { coPlayers: [...coPlayers] }),
+    });
     return true;
   } catch (error) {
     logger
@@ -65,6 +71,18 @@ export const usePublishGameStatus = () => {
   });
   const phase = snapshot?.phase ?? "unknown";
   const heroKey = snapshot?.heroKey ?? null;
+  // Only the DMM backend matches friends by teammates. The last known team is kept while
+  // the game runs, so it still counts in the queue before the next match.
+  const reportTeammates =
+    gameRunning && showWhenInGame && isDmmSquadsOrigin(syncServerUrl);
+  const seenTeammates = useLiveTeammates(reportTeammates);
+  const [coPlayers, setCoPlayers] = useState<readonly string[]>(NO_TEAMMATES);
+  const nextCoPlayers = !reportTeammates
+    ? NO_TEAMMATES
+    : seenTeammates.length > 0
+      ? seenTeammates
+      : coPlayers;
+  if (nextCoPlayers !== coPlayers) setCoPlayers(nextCoPlayers);
   const lastSent = useRef<SentGameStatus | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -82,6 +100,7 @@ export const usePublishGameStatus = () => {
           signedIn,
           gameRunning,
           activity,
+          coPlayers,
           lastSent: lastSent.current,
           now: Date.now(),
         });
@@ -97,6 +116,7 @@ export const usePublishGameStatus = () => {
             plan.send.origin,
             plan.send.inGame,
             plan.send.activity,
+            plan.send.coPlayers,
           ))
         ) {
           lastSent.current = { ...plan.send, at: Date.now() };
@@ -118,5 +138,5 @@ export const usePublishGameStatus = () => {
       clearTimeout(debounce);
       clearInterval(heartbeat);
     };
-  }, [syncServerUrl, showWhenInGame, gameRunning, phase, heroKey]);
+  }, [syncServerUrl, showWhenInGame, gameRunning, phase, heroKey, coPlayers]);
 };

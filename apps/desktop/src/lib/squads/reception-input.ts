@@ -51,6 +51,8 @@ export type ReceptionSettings = Pick<
 type SeenMember = Omit<SquadMemberState, "online"> & {
   joinedAt: number;
   presence: Presence;
+  /** Only the DMM backend says; there a friend's skins go on only while they play with the user. */
+  playingWithMe: boolean | undefined;
 };
 
 /**
@@ -82,12 +84,16 @@ export const squadMembers = (
           joinedAt,
           presence,
           priorities,
+          playingWithMe: member.playingWithMe,
         });
         continue;
       }
       if (STRICTNESS[mode] < STRICTNESS[known.mode]) known.mode = mode;
       if (PRESENCE_RANK[presence] > PRESENCE_RANK[known.presence]) {
         known.presence = presence;
+      }
+      if (member.playingWithMe !== undefined) {
+        known.playingWithMe = known.playingWithMe || member.playingWithMe;
       }
       known.published ??= published;
       known.priorities ??= priorities;
@@ -98,13 +104,17 @@ export const squadMembers = (
     .sort(
       (a, b) => a.joinedAt - b.joinedAt || a.memberId.localeCompare(b.memberId),
     )
-    .map(({ memberId, mode, published, presence, priorities }) => ({
-      memberId,
-      mode,
-      published,
-      online: !settings.onlyWhenOnline || presence !== "offline",
-      priorities,
-    }));
+    .map(
+      ({ memberId, mode, published, presence, priorities, playingWithMe }) => ({
+        memberId,
+        mode,
+        published,
+        online:
+          playingWithMe !== false &&
+          (!settings.onlyWhenOnline || presence !== "offline"),
+        priorities,
+      }),
+    );
 };
 
 /** Members whose offers may download before the user answers them: answered in every squad they share. */

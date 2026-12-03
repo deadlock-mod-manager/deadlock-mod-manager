@@ -80,6 +80,24 @@ const squad = (id: string, members: SquadMember[]): Squad => ({
 });
 
 describe("squadMembers", () => {
+  it("holds back a DMM friend's skins until they play with the user", () => {
+    const squads = [
+      squad("friends", [
+        squadMember(SELF, "2026-10-01T00:00:00.000Z"),
+        squadMember(ALICE, "2026-10-02T00:00:00.000Z", {
+          playingWithMe: true,
+        }),
+        squadMember(BOB, "2026-10-03T00:00:00.000Z", { playingWithMe: false }),
+      ]),
+    ];
+    const members = squadMembers(squads, SELF, reception({}), NOW);
+
+    expect(members.map(({ memberId, online }) => [memberId, online])).toEqual([
+      [ALICE, true],
+      [BOB, false],
+    ]);
+  });
+
   it("lists everyone else once, in join order, with the strictest reception picked for them", () => {
     const squads = [
       squad("one", [

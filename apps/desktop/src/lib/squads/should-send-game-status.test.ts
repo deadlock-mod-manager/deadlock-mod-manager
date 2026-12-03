@@ -20,6 +20,7 @@ const input = (
   signedIn: true,
   gameRunning: true,
   activity: null,
+  coPlayers: [],
   lastSent: null,
   now: NOW,
   ...overrides,
@@ -29,10 +30,12 @@ const sent = (
   inGame: boolean,
   ageMs = 0,
   activity: GameActivity | null = null,
+  coPlayers: readonly string[] = [],
 ) => ({
   origin: A,
   inGame,
   activity,
+  coPlayers,
   at: NOW - ageMs,
 });
 
@@ -44,6 +47,7 @@ describe("shouldSendGameStatus", () => {
       origin: A,
       inGame: true,
       activity: null,
+      coPlayers: [],
     });
   });
 
@@ -51,7 +55,7 @@ describe("shouldSendGameStatus", () => {
     expect(
       shouldSendGameStatus(input({ gameRunning: false, lastSent: sent(true) }))
         .send,
-    ).toEqual({ origin: A, inGame: false, activity: null });
+    ).toEqual({ origin: A, inGame: false, activity: null, coPlayers: [] });
   });
 
   it("sends false once sharing is turned off, never true", () => {
@@ -59,7 +63,7 @@ describe("shouldSendGameStatus", () => {
       shouldSendGameStatus(
         input({ showWhenInGame: false, lastSent: sent(true) }),
       ).send,
-    ).toEqual({ origin: A, inGame: false, activity: null });
+    ).toEqual({ origin: A, inGame: false, activity: null, coPlayers: [] });
     expect(
       shouldSendGameStatus(input({ showWhenInGame: false })).send,
     ).toBeNull();
@@ -75,7 +79,7 @@ describe("shouldSendGameStatus", () => {
       shouldSendGameStatus(
         input({ lastSent: sent(true, GAME_STATUS_HEARTBEAT_MS) }),
       ).send,
-    ).toEqual({ origin: A, inGame: true, activity: null });
+    ).toEqual({ origin: A, inGame: true, activity: null, coPlayers: [] });
   });
 
   it("stays quiet while the game is closed and nothing was sent", () => {
@@ -102,7 +106,12 @@ describe("shouldSendGameStatus", () => {
       input({ syncServerUrl: B, lastSent: sent(true) }),
     );
     expect(plan.clear).toBe(A);
-    expect(plan.send).toEqual({ origin: B, inGame: true, activity: null });
+    expect(plan.send).toEqual({
+      origin: B,
+      inGame: true,
+      activity: null,
+      coPlayers: [],
+    });
     expect(
       shouldSendGameStatus(input({ syncServerUrl: null, lastSent: sent(true) }))
         .clear,
@@ -124,7 +133,7 @@ describe("shouldSendGameStatus", () => {
       shouldSendGameStatus(
         input({ activity: MATCH_HAZE, lastSent: sent(true) }),
       ).send,
-    ).toEqual({ origin: A, inGame: true, activity: MATCH_HAZE });
+    ).toEqual({ origin: A, inGame: true, activity: MATCH_HAZE, coPlayers: [] });
     expect(
       shouldSendGameStatus(
         input({
@@ -135,7 +144,7 @@ describe("shouldSendGameStatus", () => {
     ).toEqual({ phase: "match", heroKey: "inferno" });
     expect(
       shouldSendGameStatus(input({ lastSent: sent(true, 0, MATCH_HAZE) })).send,
-    ).toEqual({ origin: A, inGame: true, activity: null });
+    ).toEqual({ origin: A, inGame: true, activity: null, coPlayers: [] });
     expect(
       shouldSendGameStatus(
         input({ activity: MATCH_HAZE, lastSent: sent(true, 0, MATCH_HAZE) }),
@@ -151,7 +160,7 @@ describe("shouldSendGameStatus", () => {
           lastSent: sent(true, GAME_STATUS_HEARTBEAT_MS, MATCH_HAZE),
         }),
       ).send,
-    ).toEqual({ origin: A, inGame: true, activity: MATCH_HAZE });
+    ).toEqual({ origin: A, inGame: true, activity: MATCH_HAZE, coPlayers: [] });
   });
 
   it("never sends the activity while sharing is off or the game is closed", () => {
@@ -168,7 +177,7 @@ describe("shouldSendGameStatus", () => {
           lastSent: sent(true, 0, MATCH_HAZE),
         }),
       ).send,
-    ).toEqual({ origin: A, inGame: false, activity: null });
+    ).toEqual({ origin: A, inGame: false, activity: null, coPlayers: [] });
   });
 });
 
@@ -179,6 +188,41 @@ const SNAPSHOTS: [GameActivitySnapshot, GameActivity | null][] = [
   [{ phase: "match", heroKey: null }, { phase: "match" }],
   [{ phase: "match", heroKey: "haze" }, MATCH_HAZE],
 ];
+
+describe("shouldSendGameStatus teammates", () => {
+  const TEAMMATE = "76561190000000002";
+
+  it("sends new teammates before the heartbeat is due", () => {
+    expect(
+      shouldSendGameStatus(
+        input({ coPlayers: [TEAMMATE], lastSent: sent(true, 1000) }),
+      ).send?.coPlayers,
+    ).toEqual([TEAMMATE]);
+  });
+
+  it("stays quiet while the teammates are unchanged", () => {
+    expect(
+      shouldSendGameStatus(
+        input({
+          coPlayers: [TEAMMATE],
+          lastSent: sent(true, 1000, null, [TEAMMATE]),
+        }),
+      ).send,
+    ).toBeNull();
+  });
+
+  it("drops the teammates once the game closes", () => {
+    expect(
+      shouldSendGameStatus(
+        input({
+          gameRunning: false,
+          coPlayers: [TEAMMATE],
+          lastSent: sent(true, 1000, null, [TEAMMATE]),
+        }),
+      ).send,
+    ).toEqual({ origin: A, inGame: false, activity: null, coPlayers: [] });
+  });
+});
 
 describe("knownActivity", () => {
   it.each(SNAPSHOTS)("reads %o as %o", (snapshot, expected) => {
