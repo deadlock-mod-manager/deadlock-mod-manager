@@ -6,9 +6,9 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "4960c11a8281c3257e9753d0cb0ee5eb77f36874",
-    "sha256": "ceb1749728966a3eb0cb83613b7ab1ed419ac81db3fd1a0d1faffcc48a3d2101",
-    "revision": 11292275,
+    "commit": "23abc37b3857024f57bd991a468146a1e60648a8",
+    "sha256": "bcd7b4c060eb9593f9f19e22b8df877612186463c7fb3c30be757b9439a57452",
+    "revision": 11292625,
     "versionDate": "Dec 01 2026"
   },
   "gameTracking": {
@@ -820,7 +820,7 @@
       "md5": "bc5da539fd3e16000ebc07837cee91ff",
       "name": "SideLock[mb best fps cfg]",
       "author": "hitmeupwhenyourelonely",
-      "downloads": 11629,
+      "downloads": 12859,
       "updatedAt": "2026-10-01"
     }
   }
