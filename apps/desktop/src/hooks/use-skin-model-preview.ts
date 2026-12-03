@@ -80,7 +80,7 @@ export const useSkinModelPreview = (
   // that swaps several skins over the renderer's memory limit. Drop both for
   // the whole launch, including after the checklist is hidden.
   const launching = useLaunchProgress((state) =>
-    launchOwnsRenderer(state.progress),
+    launchOwnsRenderer(state.active),
   );
   const shown = enabled && !launching;
   const info = useModPreviewInfo(mod, shown);

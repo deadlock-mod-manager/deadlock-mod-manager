@@ -73,6 +73,7 @@ export const useLaunch = () => {
     setModCount,
     advance,
     clear: clearProgress,
+    end: endLaunch,
   } = useLaunchProgress();
   const launchVanillaNoArgs =
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
@@ -162,10 +163,10 @@ export const useLaunch = () => {
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
-    beginLaunch();
     const resumeAutoReset = pauseGameinfoAutoReset();
     launchInFlight = true;
     try {
+      beginLaunch();
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
         await disableInstalledMapMods();
@@ -305,6 +306,10 @@ export const useLaunch = () => {
     } finally {
       launchInFlight = false;
       resumeAutoReset();
+      // Dialogs clear the checklist without ending the launch. Ownership
+      // lasts until this function leaves, so the preview stays down through
+      // compatibility review.
+      endLaunch();
     }
   };
 
