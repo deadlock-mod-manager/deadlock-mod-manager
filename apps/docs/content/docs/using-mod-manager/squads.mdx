@@ -7,14 +7,27 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 Squads let you and your friends share the hero skins you have on. Each member can put a friend's skin on their own game, see which friends are online or playing, and see the mods the squad recommends.
 
-Squads run on a sync server. The server is run by someone you trust, not by Deadlock Mod Manager. It stores catalog mod ids only and never receives your mod files. A friend's skin is downloaded from the catalog on your PC.
+Squads run either on your Deadlock Mod Manager account or on a sync server run by someone you trust. Both store catalog mod ids only and never receive your mod files. A friend's skin is downloaded from the catalog on your PC.
 
 <Callout type='warn' title='Experimental'>
   Squads are off by default. Turn on **Squads** under **Settings →
   Experimental** to show the Squads page in the sidebar.
 </Callout>
 
-## Sign in
+## Use your Deadlock Mod Manager account
+
+No server is needed this way. Squads find your friends by their Steam account, so sign in to Deadlock Mod Manager with Steam.
+
+1. Open **Squads** in the sidebar and choose **Use my DMM account**.
+2. Sign in if you are not signed in yet.
+3. Choose your avatar at the top right to open **Friends**. Paste a friend's Steam profile link (`steamcommunity.com/profiles/…`) or SteamID64 to send a request. They accept or decline it in their own friends panel. A request to someone without a Deadlock Mod Manager account is answered the same way as any other, so it never shows who uses the app.
+4. In the panel, **Main heroes** and **Wardrobe** set which skins your friends get.
+
+Your friends show as one list on the Squads page. There are no squads to create or join, no invites and no squad picks; add and remove friends from the panel.
+
+A friend's skins go on only while you play together: when you and the friend are on the same team in a match, from the next match on. The app reads the teams from the live bridge, so install it from **Stats → Live**. Friends' skins show while the game runs only with [next-match skins](#next-match-skins) on, which pause during matchmaking by default.
+
+## Sign in to a sync server
 
 1. Open **Squads** in the sidebar.
 2. Paste an invite link or a sync server address, then choose **Continue**. An invite link looks like `https://sync.example.com/join/…`. Plain `http` works only for `localhost`.
@@ -132,7 +145,9 @@ Turn off **Show friends when I'm playing** under **Advanced** to appear only as 
 
 ## Privacy
 
-Once you sign in, the server operator can see your Steam ID, your name in squads, your active skins while you share them, your main heroes and their priority, when your app last talked to the server, whether you are in game and on which hero if you show it, the squads you belong to and who is in them, the squad picks you suggest and which ones you use, the Steam IDs of friends you invite, and whether your Steam friends can see that you use Squads. Your name starts as your Steam profile name; change it under **Advanced**. Members of your squads see your name and your mains, whether you are online or in game unless you turned off **Share my skins in this squad** there, and your active skins if you share them. The operator does not receive your mod files. Under **Advanced**, **Account & server** lists what the current server knows about you.
+With your Deadlock Mod Manager account, Deadlock Mod Manager stores your Steam ID, your friends and friend requests, your name in Squads, your shared skins and main heroes, when your app last talked to it, whether you are in game and on which hero, and the Steam IDs of your teammates in your current or last match while the game runs. Your friends see your name, your mains, whether you are online or in game, whether you play together, and your skins while you share them.
+
+On a sync server, once you sign in, the server operator can see your Steam ID, your name in squads, your active skins while you share them, your main heroes and their priority, when your app last talked to the server, whether you are in game and on which hero if you show it, the squads you belong to and who is in them, the squad picks you suggest and which ones you use, the Steam IDs of friends you invite, and whether your Steam friends can see that you use Squads. Your name starts as your Steam profile name; change it under **Advanced**. Members of your squads see your name and your mains, whether you are online or in game unless you turned off **Share my skins in this squad** there, and your active skins if you share them. The operator does not receive your mod files. Under **Advanced**, **Account & server** lists what the current server knows about you.
 
 ## Turn it off
 
