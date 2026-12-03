@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 type SteamFriendAvatarProps = {
   name?: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   className?: string;
 };
 

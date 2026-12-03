@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  selfHostedSquadsBackend as backend,
-  syncLoginStatusKey,
-} from "./sync-client";
+import { squadsBackend as backend } from "./squads-backends";
+import { syncLoginStatusKey } from "./sync-client";
 
 export {
   type SyncLoginResult,

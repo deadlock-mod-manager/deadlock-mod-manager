@@ -26,6 +26,10 @@ const invoke = mock(async (command: string, args: SyncCall["args"]) => {
 });
 mock.module("@tauri-apps/api/core", () => ({ invoke }));
 mock.module("@tauri-apps/plugin-opener", () => ({ openUrl: async () => {} }));
+mock.module("@/lib/sync/dmm-squads-backend", () => ({
+  isDmmSquadsOrigin: () => false,
+  dmmSquadsBackend: {},
+}));
 mock.module("@/lib/client", () => ({
   queryClient: { invalidateQueries: async () => {} },
 }));

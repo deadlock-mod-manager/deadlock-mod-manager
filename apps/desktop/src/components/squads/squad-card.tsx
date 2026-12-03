@@ -1,4 +1,8 @@
-import type { Squad, SquadInvite } from "@deadlock-mods/shared";
+import {
+  DMM_FRIENDS_SQUAD_ID,
+  type Squad,
+  type SquadInvite,
+} from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +29,9 @@ type SquadCardProps = {
 
 export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
   const { t, i18n } = useTranslation();
-  const isOwner = squad.ownerSteamId === steamId;
+  // The DMM backend lists friends as one squad, managed from the friends panel.
+  const friendsSquad = squad.id === DMM_FRIENDS_SQUAD_ID;
+  const isOwner = squad.ownerSteamId === steamId && !friendsSquad;
   const createInvite = useCreateInvite(serverOrigin, squad.id);
   const leave = useLeaveSquad(serverOrigin);
   const remove = useDeleteSquad(serverOrigin);
@@ -37,56 +43,69 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
     <section className='flex flex-col gap-3 rounded-lg border p-4'>
       <div className='flex flex-wrap items-start justify-between gap-2'>
         <div className='min-w-0 space-y-1'>
-          <h3 className='truncate font-bold text-sm'>{squad.name}</h3>
+          <h3 className='truncate font-bold text-sm'>
+            {friendsSquad ? t("squads.dmm.friendsSquad") : squad.name}
+          </h3>
           <p className='text-muted-foreground text-xs'>
-            {t("squads.squad.members", { count: squad.members.length })}
-            {" · "}
-            {squad.expiresAt
-              ? t("squads.squad.endsOn", {
-                  date: formatSquadDate(squad.expiresAt, i18n.language),
+            {friendsSquad
+              ? t("squads.dmm.friendsCount", {
+                  count: squad.members.length - 1,
                 })
-              : t("squads.squad.noExpiry")}
+              : t("squads.squad.members", { count: squad.members.length })}
+            {!friendsSquad && " · "}
+            {!friendsSquad &&
+              (squad.expiresAt
+                ? t("squads.squad.endsOn", {
+                    date: formatSquadDate(squad.expiresAt, i18n.language),
+                  })
+                : t("squads.squad.noExpiry"))}
           </p>
         </div>
-        <div className='flex flex-wrap gap-2'>
-          {isOwner && (
+        {friendsSquad ? (
+          <p className='max-w-xs text-muted-foreground text-xs'>
+            {t("squads.dmm.manageFriends")}
+          </p>
+        ) : (
+          <div className='flex flex-wrap gap-2'>
+            {isOwner && (
+              <Button
+                disabled={createInvite.isPending}
+                onClick={() =>
+                  createInvite.mutate(
+                    { expiresInHours: INVITE_EXPIRY_HOURS, maxUses: null },
+                    { onSuccess: setInvite },
+                  )
+                }
+                size='sm'>
+                {t("squads.invite.invite")}
+              </Button>
+            )}
+            {isOwner && squad.invitations !== undefined && (
+              <Button
+                onClick={() => setInvitingFriends(true)}
+                size='sm'
+                variant='outline'>
+                {t("squads.inviteFriends.button")}
+              </Button>
+            )}
             <Button
-              disabled={createInvite.isPending}
-              onClick={() =>
-                createInvite.mutate(
-                  { expiresInHours: INVITE_EXPIRY_HOURS, maxUses: null },
-                  { onSuccess: setInvite },
-                )
-              }
-              size='sm'>
-              {t("squads.invite.invite")}
-            </Button>
-          )}
-          {isOwner && squad.invitations !== undefined && (
-            <Button
-              onClick={() => setInvitingFriends(true)}
+              disabled={leave.isPending}
+              onClick={() => setConfirming("leave")}
               size='sm'
               variant='outline'>
-              {t("squads.inviteFriends.button")}
+              {t("squads.squad.leave")}
             </Button>
-          )}
-          <Button
-            disabled={leave.isPending}
-            onClick={() => setConfirming("leave")}
-            size='sm'
-            variant='outline'>
-            {t("squads.squad.leave")}
-          </Button>
-          {isOwner && (
-            <Button
-              disabled={remove.isPending}
-              onClick={() => setConfirming("delete")}
-              size='sm'
-              variant='destructiveOutline'>
-              {t("squads.squad.delete")}
-            </Button>
-          )}
-        </div>
+            {isOwner && (
+              <Button
+                disabled={remove.isPending}
+                onClick={() => setConfirming("delete")}
+                size='sm'
+                variant='destructiveOutline'>
+                {t("squads.squad.delete")}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       <SquadSharingSwitch
@@ -111,7 +130,13 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
         ))}
       </ul>
 
-      <SquadPicks serverOrigin={serverOrigin} squad={squad} steamId={steamId} />
+      {!friendsSquad && (
+        <SquadPicks
+          serverOrigin={serverOrigin}
+          squad={squad}
+          steamId={steamId}
+        />
+      )}
 
       <InviteCodeDialog
         invite={invite}
