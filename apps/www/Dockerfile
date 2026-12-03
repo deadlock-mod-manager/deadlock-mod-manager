@@ -22,10 +22,6 @@ COPY packages ./packages
 COPY tools ./tools
 COPY scripts ./scripts
 COPY apps/www ./apps/www
-# Release notes for the /changelog page, read at build time
-COPY apps/desktop/CHANGELOG.md ./apps/desktop/CHANGELOG.md
-COPY .changeset ./.changeset
-COPY apps/desktop/public/whats-new ./apps/desktop/public/whats-new
 
 # Build arguments for Vite environment variables
 ARG VITE_SERVER_URL=https://api.deadlockmods.app
@@ -40,6 +36,12 @@ ENV VITE_GA_MEASUREMENT_ID=${VITE_GA_MEASUREMENT_ID}
 ENV VITE_SENTRY_DSN=${VITE_SENTRY_DSN}
 
 RUN pnpm install --frozen-lockfile
+
+# Release notes for the /changelog page, read at build time. Copied after the
+# install: pnpm rejects an apps/desktop directory without its package.json.
+COPY apps/desktop/CHANGELOG.md ./apps/desktop/CHANGELOG.md
+COPY .changeset ./.changeset
+COPY apps/desktop/public/whats-new ./apps/desktop/public/whats-new
 
 # Build the www application
 RUN pnpm --filter @deadlock-mods/www build
