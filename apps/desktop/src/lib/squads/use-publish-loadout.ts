@@ -12,10 +12,8 @@ import { queryClient } from "@/lib/client";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
-import {
-  selfHostedSquadsBackend,
-  syncLoginStatusKey,
-} from "@/lib/sync/sync-client";
+import { syncLoginStatusKey } from "@/lib/sync/sync-client";
+import { squadsBackend } from "@/lib/sync/squads-backends";
 import type { SyncLoginStatus } from "@/lib/sync/sync-schemas";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { ModStatus } from "@/types/mods";
@@ -99,7 +97,7 @@ const readLoginStatus = (origin: string): Promise<SyncLoginStatus | null> =>
   queryClient
     .fetchQuery({
       queryKey: syncLoginStatusKey(origin),
-      queryFn: () => selfHostedSquadsBackend.loginStatus(origin),
+      queryFn: () => squadsBackend.loginStatus(origin),
       staleTime: 0,
     })
     .catch((error) => {

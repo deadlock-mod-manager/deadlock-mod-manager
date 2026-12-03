@@ -27,10 +27,8 @@ import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { type State, usePersistedStore } from "@/lib/store";
 import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
 import { confirmPendingWrites, storageReady } from "@/lib/store/storage";
-import {
-  selfHostedSquadsBackend,
-  syncLoginStatusKey,
-} from "@/lib/sync/sync-client";
+import { syncLoginStatusKey } from "@/lib/sync/sync-client";
+import { squadsBackend } from "@/lib/sync/squads-backends";
 import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
 import {
   type LocalMod,
@@ -142,7 +140,7 @@ type SignedInSquads = { steamId: string; squads: Squad[] };
 const fetchSquads = async (origin: string): Promise<SignedInSquads | null> => {
   const status = await queryClient.fetchQuery({
     queryKey: syncLoginStatusKey(origin),
-    queryFn: () => selfHostedSquadsBackend.loginStatus(origin),
+    queryFn: () => squadsBackend.loginStatus(origin),
     staleTime: SQUADS_POLL_INTERVAL_MS,
     meta: { skipGlobalErrorHandler: true },
   });

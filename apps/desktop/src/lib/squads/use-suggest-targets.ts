@@ -1,9 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { usePersistedStore } from "@/lib/store";
-import {
-  selfHostedSquadsBackend,
-  syncLoginStatusKey,
-} from "@/lib/sync/sync-client";
+import { syncLoginStatusKey } from "@/lib/sync/sync-client";
+import { squadsBackend } from "@/lib/sync/squads-backends";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { listSquads } from "./squads-api";
 import {
@@ -26,7 +24,7 @@ export const useSuggestTargets = (
   const login = useQuery({
     queryKey: syncLoginStatusKey(serverOrigin ?? ""),
     queryFn: serverOrigin
-      ? () => selfHostedSquadsBackend.loginStatus(serverOrigin)
+      ? () => squadsBackend.loginStatus(serverOrigin)
       : skipToken,
   });
   const signedIn = login.data?.signedIn === true;

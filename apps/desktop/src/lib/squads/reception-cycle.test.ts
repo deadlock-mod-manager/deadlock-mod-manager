@@ -49,13 +49,15 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({
 mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 mock.module("@/hooks/use-download", () => ({ queueModDownload: () => {} }));
 mock.module("@/lib/sync/sync-client", () => ({
-  selfHostedSquadsBackend: {
+  syncLoginStatusKey: (origin: string) => ["sync-login", origin],
+}));
+mock.module("@/lib/sync/squads-backends", () => ({
+  squadsBackend: {
     loginStatus: async (origin: string) => {
       loginChecks.push(origin);
       return { signedIn: false, steamId: null };
     },
   },
-  syncLoginStatusKey: (origin: string) => ["sync-login", origin],
 }));
 mock.module("./squads-api", () => ({ listSquads: async () => [] }));
 mock.module("./use-squads", () => ({

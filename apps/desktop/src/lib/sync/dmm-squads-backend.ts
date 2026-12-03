@@ -1,0 +1,117 @@
+import {
+  ForbiddenError,
+  NotFoundError,
+  ProviderError,
+  UnauthorizedError,
+  ValidationError,
+} from "@deadlock-mods/common/client-errors";
+import {
+  DMM_SQUADS_SYNC_PREFIX,
+  FRIEND_ROUTES,
+  friendsMeResponseSchema,
+  SYNC_PROTOCOL_VERSION,
+} from "@deadlock-mods/shared";
+import type { z } from "zod";
+import { SERVER_URL } from "@/lib/config";
+import { ensureValidToken, hasTokens } from "@/lib/auth/token";
+import { initiateOIDCLogin } from "@/lib/auth/oidc";
+import { fetch } from "@/lib/fetch";
+import { createLogger } from "@/lib/logger";
+import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
+import type { SquadsBackend, SyncMethod } from "./squads-backend";
+import type { JsonValue, SyncLoginStatus } from "./sync-schemas";
+
+const logger = createLogger("dmm-squads");
+
+/** The DMM API stands in for a sync server at its own origin, so every origin-keyed Squads state works unchanged. */
+export const dmmSquadsOrigin = (): string =>
+  new URL(runtimeServiceOrigin("dmmApi", SERVER_URL)).origin;
+
+export const isDmmSquadsOrigin = (origin: string | null): boolean =>
+  origin === dmmSquadsOrigin();
+
+const statusError = (status: number, path: string) => {
+  const message = `DMM API answered HTTP ${status} for ${path}`;
+  if (status === 401) return new UnauthorizedError(message);
+  if (status === 403) return new ForbiddenError(message);
+  if (status === 404) return new NotFoundError(message);
+  return new ProviderError(message);
+};
+
+/** Calls the DMM API as the signed-in DMM user; an empty answer parses as `null`. */
+export const dmmRequest = async <T>(
+  method: SyncMethod,
+  path: string,
+  schema: z.ZodType<T>,
+  body?: JsonValue,
+): Promise<T> => {
+  const token = await ensureValidToken();
+  if (!token) throw new UnauthorizedError("Not signed in to DMM");
+  let response: Response;
+  try {
+    response = await fetch(`${dmmSquadsOrigin()}/api${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (cause) {
+    logger
+      .withMetadata({ method, path })
+      .withError(cause)
+      .warn("DMM API unreachable");
+    throw new ProviderError(`DMM API unreachable for ${path}`, cause);
+  }
+  if (!response.ok) throw statusError(response.status, path);
+  const text = await response.text();
+  let json: JsonValue;
+  try {
+    json = text === "" ? null : JSON.parse(text);
+  } catch (cause) {
+    throw new ValidationError(
+      `DMM API answered ${path} with invalid JSON`,
+      cause,
+    );
+  }
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) {
+    throw new ValidationError(
+      `Invalid DMM API response to ${method} ${path}`,
+      parsed.error,
+    );
+  }
+  return parsed.data;
+};
+
+/** Signed in once the DMM account has a linked Steam account, which is what Squads identify people by. */
+const loginStatus = async (): Promise<SyncLoginStatus> => {
+  if (!hasTokens()) return { signedIn: false, steamId: null };
+  try {
+    const { steamId } = await dmmRequest(
+      "GET",
+      FRIEND_ROUTES.me,
+      friendsMeResponseSchema,
+    );
+    return { signedIn: steamId !== null, steamId };
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return { signedIn: false, steamId: null };
+    }
+    throw error;
+  }
+};
+
+/**
+ * Squads over the DMM API: the user's DMM sign-in, and the self-hosted sync routes answered
+ * for their friends. Leaving keeps the DMM sign-in, which other features use.
+ */
+export const dmmSquadsBackend: SquadsBackend = {
+  signIn: () => initiateOIDCLogin(),
+  signOut: async () => undefined,
+  loginStatus: () => loginStatus(),
+  info: async () => ({ status: "ok", protocol: SYNC_PROTOCOL_VERSION }),
+  request: (_origin, method, route, schema, body) =>
+    dmmRequest(method, `${DMM_SQUADS_SYNC_PREFIX}${route}`, schema, body),
+};
