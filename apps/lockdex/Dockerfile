@@ -4,7 +4,7 @@ WORKDIR /usr/src/app
 
 # Install system dependencies for building
 RUN apt-get -y update && \
-    apt-get -y install curl build-essential && \
+    apt-get -y install curl libatomic1 build-essential && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Rust toolchain
@@ -54,7 +54,7 @@ WORKDIR /usr/src/app
 
 # Install only runtime system dependencies
 RUN apt-get -y update && \
-    apt-get -y install curl && \
+    apt-get -y install curl libatomic1 && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Node.js and pnpm (needed for runtime)

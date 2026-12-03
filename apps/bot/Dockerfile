@@ -3,7 +3,7 @@ FROM oven/bun:1.4.4
 WORKDIR /usr/src/app
 
 RUN apt-get -y update && \
-    apt-get -y install curl \
+    apt-get -y install curl libatomic1 \
     ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
