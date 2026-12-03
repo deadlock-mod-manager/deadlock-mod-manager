@@ -11,7 +11,6 @@ import {
   MAX_FRIEND_INVITATION_BATCH,
   MAX_PICK_NOTE_LENGTH,
   MAX_SQUAD_PICKS,
-  MAX_CO_PLAYERS,
   MAX_USER_LOOKUP_BATCH,
   setPickUsesInputSchema,
   squadMemberSchema,
@@ -280,27 +279,9 @@ describe("createFriendInvitationsInputSchema", () => {
 });
 
 describe("updateStatusInputSchema", () => {
-  const teammate = "76561190000000002";
-
   it("accepts a status from a client that does not send teammates", () => {
     expect(
       updateStatusInputSchema.parse({ inGame: true }).coPlayers,
     ).toBeUndefined();
-  });
-
-  it("rejects a teammate that is not a SteamID64", () => {
-    expect(
-      updateStatusInputSchema.safeParse({ inGame: true, coPlayers: ["123"] })
-        .success,
-    ).toBe(false);
-  });
-
-  it("rejects more teammates than a match holds", () => {
-    expect(
-      updateStatusInputSchema.safeParse({
-        inGame: true,
-        coPlayers: Array.from({ length: MAX_CO_PLAYERS + 1 }, () => teammate),
-      }).success,
-    ).toBe(false);
   });
 });

@@ -84,14 +84,7 @@ describe("toFriendsSquad", () => {
       ...fields,
     }),
   });
-  const caller = {
-    userId: "me",
-    steamId: ME,
-    name: "Me",
-    image: null,
-    since: minutesAgo(120),
-    profile: teammates(FRIEND),
-  };
+  const caller = { steamId: ME, name: "Me", profile: teammates(FRIEND) };
 
   it("lists the caller first and marks a friend who plays with them", () => {
     const squad = toFriendsSquad(
