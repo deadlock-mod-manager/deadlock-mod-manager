@@ -13,6 +13,7 @@ type MenuGeometry = {
   bottom: number;
   clientHeight: number;
   scrollHeight: number;
+  overflowY: string;
   viewportHeight: number;
 };
 
@@ -34,6 +35,7 @@ const readMenu = () =>
       bottom: rect.bottom,
       clientHeight: menu.clientHeight,
       scrollHeight: menu.scrollHeight,
+      overflowY: getComputedStyle(menu).overflowY,
       viewportHeight: window.innerHeight,
     };
   });
@@ -75,6 +77,7 @@ const waitForOverflowingMenu = () =>
       return (
         menu !== null &&
         menu.scrollHeight > menu.clientHeight &&
+        (menu.overflowY === "auto" || menu.overflowY === "scroll") &&
         menu.top >= 0 &&
         menu.bottom <= menu.viewportHeight
       );
