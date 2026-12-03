@@ -16,10 +16,12 @@ import {
   type SquadMember,
 } from "@deadlock-mods/shared";
 
-/** The desktop sends its status about once a minute while the game runs. */
+/** A few missed status heartbeats from the desktop before a member counts as out of game. */
 const IN_GAME_TTL_MS = 3 * 60 * 1000;
-/** The desktop polls friends about once a minute while it is open. */
+/** A few missed polls from the desktop before a member counts as offline. */
 const ONLINE_TTL_MS = 3 * 60 * 1000;
+/** Well inside `ONLINE_TTL_MS`, so throttled writes never make a polling user look offline. */
+export const SEEN_WRITE_INTERVAL_MS = 60 * 1000;
 /** Teammates count while the reports are about as fresh as an in-game status. */
 const CO_PLAYERS_TTL_MS = IN_GAME_TTL_MS;
 
@@ -33,7 +35,6 @@ const parseMains = (profile: SquadProfileRow | null): string[] | null => {
   return parsed.success && parsed.data.length > 0 ? parsed.data : null;
 };
 
-/** A tier only exists for a hero that is one of the mains. */
 const keptPriorities = (
   profile: SquadProfileRow | null,
   mains: string[] | null,
@@ -54,9 +55,7 @@ const parseActivity = (
 };
 
 /** Null when nothing was published, or the stored loadout no longer passes the schema. */
-export const toOwnLoadout = (
-  profile: SquadProfileRow | null,
-): OwnLoadout | null => {
+const toOwnLoadout = (profile: SquadProfileRow | null): OwnLoadout | null => {
   if (!profile?.loadout || !profile.loadoutUpdatedAt) return null;
   const parsed = loadoutSchema.safeParse(profile.loadout);
   if (!parsed.success) return null;
@@ -87,28 +86,29 @@ export const arePlayingTogether = (
 const isInGame = (profile: SquadProfileRow | null, now: Date) =>
   isFresh(profile?.inGameAt ?? null, IN_GAME_TTL_MS, now);
 
+type MemberSource = Pick<SquadPerson, "steamId" | "name"> & {
+  profile: SquadProfileRow | null;
+  joinedAt: Date;
+};
+
 const toMember = (
-  person: Pick<SquadPerson, "steamId" | "name">,
-  profile: SquadProfileRow | null,
-  joinedAt: Date,
+  { steamId, name, profile, joinedAt }: MemberSource,
   now: Date,
-  playingWithMe: boolean | undefined,
 ): SquadMember => {
   const sharesSkins = profile?.sharesSkins ?? true;
   const inGame = isInGame(profile, now);
   const mains = parseMains(profile);
   return {
-    steamId: person.steamId,
+    steamId,
     sharesSkins,
     joinedAt: joinedAt.toISOString(),
     loadout: sharesSkins ? toOwnLoadout(profile) : null,
     lastSeenAt: profile?.lastSeenAt?.toISOString() ?? null,
-    displayName: profile?.displayName ?? person.name,
+    displayName: profile?.displayName ?? name,
     mains,
     mainPriorities: keptPriorities(profile, mains),
     inGame,
     activity: inGame ? parseActivity(profile) : null,
-    playingWithMe,
   };
 };
 
@@ -117,7 +117,9 @@ const toMember = (
  * It never expires and has no picks or invitations, which the DMM backend does not offer.
  */
 export const toFriendsSquad = (
-  caller: SquadPerson & { profile: SquadProfileRow | null; since: Date },
+  caller: Pick<SquadPerson, "steamId" | "name"> & {
+    profile: SquadProfileRow | null;
+  },
   friends: readonly SquadFriendRow[],
   now: Date,
 ): Squad => ({
@@ -125,18 +127,13 @@ export const toFriendsSquad = (
   name: "Friends",
   ownerSteamId: caller.steamId,
   expiresAt: null,
-  createdAt: caller.since.toISOString(),
+  createdAt: now.toISOString(),
   members: [
-    toMember(caller, caller.profile, caller.since, now, undefined),
-    ...friends.map((friend) =>
-      toMember(
-        friend,
-        friend.profile,
-        friend.since,
-        now,
-        arePlayingTogether(caller, friend, now),
-      ),
-    ),
+    toMember({ ...caller, joinedAt: now }, now),
+    ...friends.map((friend) => ({
+      ...toMember({ ...friend, joinedAt: friend.since }, now),
+      playingWithMe: arePlayingTogether(caller, friend, now),
+    })),
   ],
   picks: [],
 });

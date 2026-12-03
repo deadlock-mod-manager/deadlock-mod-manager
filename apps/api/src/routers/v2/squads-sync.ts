@@ -13,11 +13,13 @@ import {
   updateProfileInputSchema,
   updateStatusInputSchema,
 } from "@deadlock-mods/shared";
-import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware, protectedProcedure } from "../../lib/orpc";
-import { toFriendsSquad, toOwnLoadout } from "../../lib/squads/friends-squad";
-import { requireSquadCaller } from "../../lib/squads/squad-caller";
+import { toFriendsSquad } from "../../lib/squads/friends-squad";
+import {
+  loadFriendsView,
+  requireSquadCaller,
+} from "../../lib/squads/squad-caller";
 
 const squads = new SquadRepository(db);
 
@@ -37,7 +39,6 @@ const statusRateLimit = createRateLimitMiddleware({
   maxRequests: 12,
   windowSeconds: 60,
 });
-/** The desktop publishes at most every 5 seconds while skins change. */
 const loadoutRateLimit = createRateLimitMiddleware({
   maxRequests: 60,
   windowSeconds: 600,
@@ -116,13 +117,11 @@ export const squadsSyncRouter = {
         input.loadout,
         new Date(),
       );
-      return (
-        toOwnLoadout(row) ?? {
-          revision: row.loadoutRevision,
-          updatedAt: new Date().toISOString(),
-          loadout: input.loadout,
-        }
-      );
+      return {
+        revision: row.loadoutRevision,
+        updatedAt: (row.loadoutUpdatedAt ?? new Date()).toISOString(),
+        loadout: input.loadout,
+      };
     }),
 
   listSquadsSyncSquads: protectedProcedure
@@ -130,27 +129,12 @@ export const squadsSyncRouter = {
     .output(squadsResponseSchema)
     .handler(async ({ context }) => {
       const caller = await requireSquadCaller(squads, context.session.user.id);
-      const now = new Date();
-      await squads.touch(caller.userId, now);
-      const [self, profile, friends] = await Promise.all([
-        squads.findUser(caller.userId),
-        squads.findProfile(caller.userId),
-        squads.listFriends(caller.userId),
-      ]);
-      if (!self) throw new ORPCError("UNAUTHORIZED");
-      return [
-        toFriendsSquad(
-          {
-            ...caller,
-            name: self.name,
-            image: self.image,
-            profile,
-            since: self.createdAt,
-          },
-          friends,
-          now,
-        ),
-      ];
+      const { profile, friends, now } = await loadFriendsView(
+        squads,
+        caller.userId,
+      );
+      const name = context.session.user.name ?? caller.steamId;
+      return [toFriendsSquad({ ...caller, name, profile }, friends, now)];
     }),
 
   setSquadsSyncSharesSkins: protectedProcedure
