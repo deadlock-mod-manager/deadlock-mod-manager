@@ -47,7 +47,10 @@ export const squadFriendships = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.friendUserId] })],
+  (table) => [
+    primaryKey({ columns: [table.userId, table.friendUserId] }),
+    index("idx_squad_friendship_friend").on(table.friendUserId),
+  ],
 );
 
 /** The API validates both against the shared schemas when it reads them back. */
@@ -86,4 +89,3 @@ export const squadProfiles = pgTable("squad_profile", {
 });
 
 export type SquadProfileRow = typeof squadProfiles.$inferSelect;
-export type SquadFriendRequestRow = typeof squadFriendRequests.$inferSelect;
