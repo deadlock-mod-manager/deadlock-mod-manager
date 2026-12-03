@@ -45,6 +45,14 @@ type LaunchProgressState = {
   clear: () => void;
 };
 
+/**
+ * A launch still owns the renderer after the checklist is hidden. Callers that
+ * hold a decoded hero must wait until `progress` is cleared, not until it is
+ * hidden, or the model comes back while skins are still being swapped.
+ */
+export const launchOwnsRenderer = (progress: LaunchProgress | null): boolean =>
+  progress !== null;
+
 export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   progress: null,
   cancelled: false,

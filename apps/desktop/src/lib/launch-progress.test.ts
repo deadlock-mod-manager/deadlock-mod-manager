@@ -16,9 +16,26 @@ mock.module("@/lib/logger", () => {
 });
 mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 
-const { useLaunchProgress } = await import("./launch-progress");
+const { launchOwnsRenderer, useLaunchProgress } =
+  await import("./launch-progress");
 
 afterEach(() => useLaunchProgress.getState().clear());
+
+describe("launch renderer ownership", () => {
+  it("keeps the renderer after the checklist is hidden", () => {
+    const store = useLaunchProgress.getState();
+    expect(launchOwnsRenderer(store.progress)).toBe(false);
+    store.start(["randomizingSkins", "verifyingMods"], 10);
+    store.hide();
+    const hidden = useLaunchProgress.getState().progress;
+    expect(hidden?.hidden).toBe(true);
+    expect(launchOwnsRenderer(hidden)).toBe(true);
+    store.clear();
+    expect(launchOwnsRenderer(useLaunchProgress.getState().progress)).toBe(
+      false,
+    );
+  });
+});
 
 describe("compatibility launch progress", () => {
   it("shows a check without a merge step when cached repairs are reused", () => {

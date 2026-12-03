@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { launchOwnsRenderer, useLaunchProgress } from "@/lib/launch-progress";
 import { useModPreviewInfo } from "./use-mod-preview-info";
 import type { ModPreviewInfo } from "@/types/generated/ModPreviewInfo";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
@@ -75,11 +76,23 @@ export const useSkinModelPreview = (
 ) => {
   const profileFolder = useActiveProfileFolder();
   const client = useQueryClient();
-  const info = useModPreviewInfo(mod, enabled);
+  // A decoded hero, plus the game pak it is read from, is what pushes a launch
+  // that swaps several skins over the renderer's memory limit. Drop both for
+  // the whole launch, including after the checklist is hidden.
+  const launching = useLaunchProgress((state) =>
+    launchOwnsRenderer(state.progress),
+  );
+  const shown = enabled && !launching;
+  const info = useModPreviewInfo(mod, shown);
 
   // Parsed VPK indexes stay cached in the backend so switching skins is quick;
   // a parsed pak01 is a large thing to hold onto once the page is gone.
   useEffect(() => () => void releaseFoundryArchives(), []);
+  useEffect(() => {
+    if (!launching) return;
+    void releaseFoundryArchives();
+    client.removeQueries({ queryKey: ["skin-model-preview"] });
+  }, [launching, client]);
 
   const queryKey = [
     "skin-model-preview",
@@ -93,7 +106,7 @@ export const useSkinModelPreview = (
     info.data?.identity,
   ];
   const preview = useQuery({
-    enabled: enabled && (!mod || !!info.data),
+    enabled: shown && (!mod || !!info.data),
     queryKey,
     queryFn: async ({ signal }) => {
       const preview = await decodeSkinModel(
@@ -119,6 +132,17 @@ export const useSkinModelPreview = (
     // that would say the same thing twice.
     meta: { skipGlobalErrorHandler: true },
   });
+  if (launching) {
+    return {
+      ...preview,
+      data: undefined,
+      error: null,
+      isError: false,
+      isPending: false,
+      isFetching: false,
+      fetchStatus: "idle",
+    };
+  }
   return info.isError
     ? {
         ...preview,

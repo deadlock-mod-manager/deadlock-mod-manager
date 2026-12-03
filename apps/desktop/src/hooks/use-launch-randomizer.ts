@@ -28,6 +28,7 @@ import {
 import { isFeatureEnabled } from "@/lib/features";
 import { type State, usePersistedStore } from "@/lib/store";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
+import { syncInstalledVpksFromManifest } from "@/lib/mods/sync-installed-vpks";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import type { ProfileId, VpkManifest } from "@/types/profiles";
@@ -151,6 +152,7 @@ export const useLaunchRandomizer = () => {
           analyticsEntryPoint,
           analyticsOperationKind: "randomize",
           unattended: true,
+          deferVpkSync: true,
           onStart: (m) => state.setModStatus(m.remoteId, ModStatus.Installing),
           onComplete: (m, installed) => {
             state.setModStatus(m.remoteId, ModStatus.Installed);
@@ -264,74 +266,82 @@ export const useLaunchRandomizer = () => {
 
   const randomize = useCallback(async () => {
     let failed = false;
-
     const start = usePersistedStore.getState();
-    const folder = start.getActiveProfile()?.folderName ?? null;
-    const profile: RollProfile = {
-      id: start.activeProfileId,
-      folder,
-      // It only lets more variant mods roll, so a failed read leaves them out.
-      manifest: await getProfileVpkSnapshot(folder)
-        .then((snapshot) => snapshot.manifest)
-        .catch((error) => {
-          logger
-            .withMetadata({ profileFolder: folder })
-            .withError(error)
-            .warn("Rolling without the profile manifest");
-          return undefined;
-        }),
-    };
-    const pools = groupRandomizerPools(
-      randomizedGroups(start),
-      usePersistedStore.getState().localMods,
-      profile.manifest,
-    );
-    for (const { group, pool, active } of pools) {
-      try {
-        failed = !(await roll(pool, active, "library", profile)) || failed;
-      } catch (error) {
-        logger
-          .withMetadata({ groupId: group.id })
-          .withError(error)
-          .error("Randomizing a mod group failed");
-        failed = true;
-      }
-    }
-
-    const state = usePersistedStore.getState();
-    if (skinRandomizerActive(state)) {
-      // A hero with a skin in a randomized group already got its roll there,
-      // and a second roll would take that skin straight back off. Hidden skins
-      // count too: the hero list leaves them out but they still get installed.
-      const rolled = randomizedGroupModIds(pools.map(({ group }) => group));
-      const rolledHeroes = groupModsByHero(
-        state.localMods.filter((mod) => rolled.has(mod.remoteId)),
-        { includeExtras: false, hidden: new Set() },
-      );
-      const heroes = groupModsByHero(state.localMods, {
-        includeExtras: false,
-        hidden: new Set(Object.keys(state.hiddenHeroMods)),
-      });
-      const selection = {
-        skins: state.randomizerSkins,
-        defaultHeroes: state.randomizerDefaultHeroes,
+    try {
+      const folder = start.getActiveProfile()?.folderName ?? null;
+      const profile: RollProfile = {
+        id: start.activeProfileId,
+        folder,
+        // It only lets more variant mods roll, so a failed read leaves them out.
+        manifest: await getProfileVpkSnapshot(folder)
+          .then((snapshot) => snapshot.manifest)
+          .catch((error) => {
+            logger
+              .withMetadata({ profileFolder: folder })
+              .withError(error)
+              .warn("Rolling without the profile manifest");
+            return undefined;
+          }),
       };
-      for (const [hero, group] of heroes) {
-        const pool = randomizerPool(hero, group, selection);
-        if (!isRandomizedPool(pool) || rolledHeroes.has(hero)) {
-          continue;
-        }
+      const pools = groupRandomizerPools(
+        randomizedGroups(start),
+        usePersistedStore.getState().localMods,
+        profile.manifest,
+      );
+      for (const { group, pool, active } of pools) {
         try {
-          failed =
-            !(await roll(pool, group.activeSkins, "skins", profile)) || failed;
+          failed = !(await roll(pool, active, "library", profile)) || failed;
         } catch (error) {
           logger
-            .withMetadata({ hero })
+            .withMetadata({ groupId: group.id })
             .withError(error)
-            .error("Randomizing a hero failed");
+            .error("Randomizing a mod group failed");
           failed = true;
         }
       }
+
+      const state = usePersistedStore.getState();
+      if (skinRandomizerActive(state)) {
+        // A hero with a skin in a randomized group already got its roll there,
+        // and a second roll would take that skin straight back off. Hidden skins
+        // count too: the hero list leaves them out but they still get installed.
+        const rolled = randomizedGroupModIds(pools.map(({ group }) => group));
+        const rolledHeroes = groupModsByHero(
+          state.localMods.filter((mod) => rolled.has(mod.remoteId)),
+          { includeExtras: false, hidden: new Set() },
+        );
+        const heroes = groupModsByHero(state.localMods, {
+          includeExtras: false,
+          hidden: new Set(Object.keys(state.hiddenHeroMods)),
+        });
+        const selection = {
+          skins: state.randomizerSkins,
+          defaultHeroes: state.randomizerDefaultHeroes,
+        };
+        for (const [hero, group] of heroes) {
+          const pool = randomizerPool(hero, group, selection);
+          if (!isRandomizedPool(pool) || rolledHeroes.has(hero)) {
+            continue;
+          }
+          try {
+            failed =
+              !(await roll(pool, group.activeSkins, "skins", profile)) ||
+              failed;
+          } catch (error) {
+            logger
+              .withMetadata({ hero })
+              .withError(error)
+              .error("Randomizing a hero failed");
+            failed = true;
+          }
+        }
+      }
+    } finally {
+      // One read for the whole roll. Each swap defers its own, and a failed
+      // roll still has to leave the library on the names the manifest wrote.
+      await syncInstalledVpksFromManifest(
+        usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
+      );
     }
 
     if (failed) {

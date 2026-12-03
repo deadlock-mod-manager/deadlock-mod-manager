@@ -31,6 +31,11 @@ import { invokeGuarded } from "@/lib/game-guard";
 // checklist only stays up long enough to read.
 const FINISHED_STEPS_MS = 1200;
 
+// A macrotask, so React commits the checklist update and the preview's
+// unmount cleanup drops the decoded hero before the next launch step.
+const releasePreviewBeforeLaunch = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 const BACKEND_TAIL: LaunchStep[] = [
   "applyingPerformance",
   "openingSteam",
@@ -184,6 +189,9 @@ export const useLaunch = () => {
         randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
         modCount,
       );
+      // The checklist update has to commit before the roll. Until it does, the
+      // skins page is still holding a decoded hero in this renderer.
+      await releasePreviewBeforeLaunch();
       if (randomizerStep) {
         await randomize();
         modCount = usePersistedStore.getState().getEnabledModsCount();
@@ -228,6 +236,7 @@ export const useLaunch = () => {
             // Shows the checklist again when a launch resumes after review.
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
+              await releasePreviewBeforeLaunch();
             }
             return startGame(args);
           },
