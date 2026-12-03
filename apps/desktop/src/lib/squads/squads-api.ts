@@ -35,7 +35,7 @@ import {
 import { z } from "zod";
 import { createLogger } from "@/lib/logger";
 import type { SquadsBackend } from "@/lib/sync/squads-backend";
-import { selfHostedSquadsBackend } from "@/lib/sync/sync-client";
+import { squadsBackend } from "@/lib/sync/squads-backends";
 
 const logger = createLogger("squads");
 const SQUADS_ROUTE = SYNC_ROUTES.squads;
@@ -320,7 +320,7 @@ export const {
   lookupSquadUsers,
   updateGameStatus,
   putLoadout,
-} = createSquadsApi(selfHostedSquadsBackend);
+} = createSquadsApi(squadsBackend);
 
 export type SquadErrorKind =
   | "unauthorized"

@@ -4530,7 +4530,11 @@
       "continue": "Continue",
       "invalid": "That is not an invite link or a server address. It looks like https://sync.example.com/join/… or https://sync.example.com. Plain http works only for localhost.",
       "noServer": "No server?",
-      "learnHosting": "Learn how to host one"
+      "learnHosting": "Learn how to host one",
+      "dmmTitle": "Use your Deadlock Mod Manager account",
+      "dmmDescription": "No server needed. Sign in with Steam, add friends from your avatar at the top right, and their skins show in your game while you play together.",
+      "dmmUse": "Use my DMM account",
+      "ownServer": "Or use your own sync server"
     },
     "server": {
       "checking": "Checking…",
@@ -4928,6 +4932,15 @@
         "invitations": "The Steam IDs of friends you invite, even if they never sign in",
         "visibility": "Whether your Steam friends can see that you use Squads"
       }
+    },
+    "dmm": {
+      "host": "Deadlock Mod Manager",
+      "connectDescription": "Sign in to Deadlock Mod Manager with Steam to add friends and share skins with them.",
+      "steamRequired": "Squads identify friends by their Steam account, and yours is not linked. Sign out, then sign in again with Steam.",
+      "friendsSquad": "Friends",
+      "friendsCount_one": "{{count}} friend",
+      "friendsCount_other": "{{count}} friends",
+      "manageFriends": "Add and remove friends from your avatar at the top right."
     }
   },
   "wardrobe": {
@@ -9728,5 +9741,72 @@
     "askForHelp": "Ask for help",
     "reportIssue": "Report issue or bug",
     "about": "About"
+  },
+  "friends": {
+    "open": "Friends",
+    "title": "Friends",
+    "signedInAs": "Signed in as {{name}}",
+    "loading": "Loading friends…",
+    "loadFailed": "Your friends could not be loaded. Try again later.",
+    "steamRequired": "Friends are added by Steam account, and yours is not linked. Sign out, then sign in again with Steam.",
+    "empty": "No friends yet. Add someone by their Steam profile link or SteamID64.",
+    "playingWithYou": "Playing with you",
+    "remove": "Remove {{name}}",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "inGame": "In game"
+    },
+    "groups": {
+      "inGame": "In game ({{count}})",
+      "online": "Online ({{count}})",
+      "offline": "Offline ({{count}})"
+    },
+    "add": {
+      "label": "Add a friend",
+      "placeholder": "Steam profile link or SteamID64",
+      "submit": "Send friend request",
+      "invalid": "Paste a steamcommunity.com/profiles/… link or a 17-digit SteamID64.",
+      "self": "That is your own Steam account.",
+      "sent": "Request sent. If they use Deadlock Mod Manager, they can accept it from their friends panel.",
+      "accepted": "They had already asked you, so you are friends now.",
+      "alreadyFriends": "You are already friends."
+    },
+    "requests": {
+      "incoming": "Requests ({{count}})",
+      "outgoing": "Sent ({{count}})",
+      "accept": "Accept {{name}}",
+      "decline": "Decline {{name}}",
+      "withdraw": "Withdraw the request to {{name}}"
+    },
+    "myHeroes": {
+      "title": "Your heroes and skins",
+      "mains_one": "Friends get your skin for {{count}} main hero.",
+      "mains_other": "Friends get your skins for your {{count}} main heroes.",
+      "noMains": "Pick your main heroes so friends only get the skins for heroes you play.",
+      "notSharing": "Sharing your skins is off on the Squads page.",
+      "editMains": "Main heroes",
+      "wardrobe": "Wardrobe"
+    },
+    "squads": {
+      "experimentalOff": "Turn on Squads under Settings → Experimental so your friends' skins show in your game.",
+      "notUsed": "Your friends' skins show in your game once Squads use your DMM account.",
+      "otherServer": "Squads use your own sync server. Switch to your DMM account to share skins with these friends instead.",
+      "use": "Use my DMM account for Squads",
+      "howItWorks": "A friend's skins go on once you play in the same match, from the next match on. This needs the Live bridge from Stats → Live.",
+      "open": "Open Squads",
+      "switchTitle": "Use your DMM account instead of your own server?"
+    },
+    "errors": {
+      "unauthorized": "Sign in to Deadlock Mod Manager again.",
+      "forbidden": "That is not possible: the friend limit may be reached, or your Steam account is not linked.",
+      "notFound": "That request or friend no longer exists.",
+      "unavailable": "Deadlock Mod Manager could not be reached. Try again later."
+    },
+    "removeConfirm": {
+      "title": "Remove {{name}}?",
+      "description": "You stop seeing each other's skins and status. To be friends again, one of you sends a new request.",
+      "action": "Remove friend"
+    }
   }
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
 import { useSquadsSignOut } from "@/lib/squads/use-squads";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { syncServerHost } from "@/lib/sync/server-url";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 
@@ -55,7 +56,7 @@ export const AdvancedServer = ({
         </div>
       </div>
       <div className='flex flex-wrap justify-end gap-2'>
-        {signedIn && (
+        {signedIn && !isDmmSquadsOrigin(serverOrigin) && (
           <Button
             id='squads-sign-out'
             onClick={() => void signOut(serverOrigin)}

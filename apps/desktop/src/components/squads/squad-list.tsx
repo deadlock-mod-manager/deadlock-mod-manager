@@ -11,6 +11,7 @@ import {
   useSquads,
 } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { CreateSquadDialog } from "./create-squad-dialog";
 import { FirstUseDialog } from "./first-use-dialog";
 import { IncomingInvitations } from "./incoming-invitations";
@@ -74,6 +75,8 @@ export const SquadList = ({
   }, [pending, serverOrigin]);
 
   const hasSquads = (squads.data?.length ?? 0) > 0;
+  // Friends replace squads on the DMM backend, so there is nothing to create or join.
+  const dmm = isDmmSquadsOrigin(serverOrigin);
   const squadActions = (size: "sm" | "default") => (
     <>
       <Button onClick={() => setCreateOpen(true)} size={size}>
@@ -97,14 +100,16 @@ export const SquadList = ({
             : null
         }>
         <RecheckServerButton serverOrigin={serverOrigin} />
-        {hasSquads && squadActions("sm")}
+        {hasSquads && !dmm && squadActions("sm")}
       </SquadsHeader>
 
-      <IncomingInvitations
-        onAccepted={entered}
-        serverOrigin={serverOrigin}
-        steamId={steamId}
-      />
+      {!dmm && (
+        <IncomingInvitations
+          onAccepted={entered}
+          serverOrigin={serverOrigin}
+          steamId={steamId}
+        />
+      )}
       {receptionDefault === null && hasSquads && (
         <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 p-3'>
           <p className='text-sm'>{t("squads.firstUse.reminder")}</p>

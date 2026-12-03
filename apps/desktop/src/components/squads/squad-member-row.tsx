@@ -1,4 +1,8 @@
-import type { Squad, SquadMember } from "@deadlock-mods/shared";
+import {
+  DMM_FRIENDS_SQUAD_ID,
+  type Squad,
+  type SquadMember,
+} from "@deadlock-mods/shared";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useState } from "react";
@@ -75,8 +79,12 @@ export const SquadMemberRow = ({
               showLocalMains ? localPriorities : member.mainPriorities
             }
           />
-          {member.steamId === squad.ownerSteamId && (
-            <Badge variant='secondary'>{t("squads.member.owner")}</Badge>
+          {member.steamId === squad.ownerSteamId &&
+            squad.id !== DMM_FRIENDS_SQUAD_ID && (
+              <Badge variant='secondary'>{t("squads.member.owner")}</Badge>
+            )}
+          {member.playingWithMe && (
+            <Badge variant='secondary'>{t("friends.playingWithYou")}</Badge>
           )}
           {isSelf && <Badge variant='outline'>{t("squads.member.you")}</Badge>}
           {status === "playing" && (
