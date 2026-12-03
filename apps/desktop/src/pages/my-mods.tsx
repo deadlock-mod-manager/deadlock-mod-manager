@@ -73,6 +73,7 @@ import { BatchUpdateButton } from "@/components/my-mods/batch-update-button";
 import { ExportDialog } from "@/components/mod-interchange/export-dialog";
 import { AddModsMenu } from "@/components/mod-interchange/add-mods-menu";
 import { ConflictsPanel } from "@/components/my-mods/conflicts/conflicts-panel";
+import { SkinSetsPanel } from "@/components/my-mods/skin-sets/skin-sets-panel";
 import { MyModsEmptyState } from "@/components/my-mods/empty-state";
 import { ModOrderingDialog } from "@/components/my-mods/mod-ordering-dialog";
 import { ModHealthBanner } from "@/components/mod-health/mod-health-banner";
@@ -125,6 +126,7 @@ import { ModsList } from "@/components/my-mods/library/mods-list";
 const PAGE_SIZE = 20;
 
 const CONFLICTS_TAB = "conflicts";
+const SKIN_SETS_TAB = "skin-sets";
 
 const MENU_HINT_MIN_MODS = 8;
 
@@ -135,7 +137,7 @@ const FIND_BROKEN_MOD_HINT_MIN_MODS = 6;
 
 const MODS_FOLDER_HINT_MIN_OPENS = 3;
 
-type LibraryTab = ModFilter | typeof CONFLICTS_TAB;
+type LibraryTab = ModFilter | typeof CONFLICTS_TAB | typeof SKIN_SETS_TAB;
 
 const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 
@@ -233,6 +235,8 @@ const MyMods = () => {
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.GRID);
   const [activeTab, setActiveTab] = useState<LibraryTab>(ModFilter.All);
   const isConflictsTab = activeTab === CONFLICTS_TAB;
+  const isSkinSetsTab = activeTab === SKIN_SETS_TAB;
+  const isSpecialTab = isConflictsTab || isSkinSetsTab;
   const { groups: conflictGroups, statusByMod: conflictStatusByMod } =
     useProfileConflicts();
   const conflictCount = conflictGroups.length;
@@ -352,7 +356,9 @@ const MyMods = () => {
 
     const statusFilteredMods = filterLibraryModsByStatus(
       filteredMods,
-      isConflictsTab ? ModFilter.All : activeTab,
+      activeTab === CONFLICTS_TAB || activeTab === SKIN_SETS_TAB
+        ? ModFilter.All
+        : activeTab,
     );
 
     // Search results keep relevance order unless the user picked a sort.
@@ -523,7 +529,7 @@ const MyMods = () => {
   };
 
   useEffect(() => {
-    if (isConflictsTab || selectionBusy) return;
+    if (isSpecialTab || selectionBusy) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (
@@ -555,13 +561,7 @@ const MyMods = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    activeProfileId,
-    isConflictsTab,
-    selecting,
-    selectionBusy,
-    visibleModIds,
-  ]);
+  }, [activeProfileId, isSpecialTab, selecting, selectionBusy, visibleModIds]);
 
   return (
     <div className='relative flex min-h-0 w-full flex-1 flex-col px-4'>
@@ -699,7 +699,7 @@ const MyMods = () => {
                 disabled={
                   selecting ||
                   selectionBusy ||
-                  isConflictsTab ||
+                  isSpecialTab ||
                   displayMods.length === 0
                 }>
                 <SquareCheck className='h-4 w-4' />
@@ -817,8 +817,10 @@ const MyMods = () => {
                 case ModFilter.Enabled:
                 case ModFilter.Disabled:
                 case CONFLICTS_TAB:
+                case SKIN_SETS_TAB:
                   setActiveTab(value);
-                  if (value === CONFLICTS_TAB) setSelection(null);
+                  if (value === CONFLICTS_TAB || value === SKIN_SETS_TAB)
+                    setSelection(null);
                   break;
               }
             }}>
@@ -842,35 +844,37 @@ const MyMods = () => {
                   ref={toolbarRef}
                   style={toolbarSurfaceStyle}
                   className='sticky top-0 z-30 -my-3 flex w-full flex-col gap-3 border-b border-transparent px-px py-3 transition-colors duration-200 data-[stuck]:border-border/60 data-[stuck]:bg-background'>
-                  <div className='min-w-0 overflow-visible [&_input]:border-border/70 [&_input]:bg-background/70 [&_input]:shadow-sm [&_input]:placeholder:text-muted-foreground/90 [&_input]:hover:border-border [&_input]:focus-visible:bg-background'>
-                    <SearchBar
-                      className='w-full'
-                      filterMode={filterMode}
-                      audioQuickFilter={audioQuickFilter}
-                      mapQuickFilter={effectiveMapQuickFilter}
-                      hideNSFW={hideNSFW}
-                      hideOutdated={hideOutdated}
-                      mods={mods}
-                      nsfwOnly={globallyHideNSFW ? undefined : nsfwOnly}
-                      onCategoriesChange={setSelectedCategories}
-                      onFilterModeChange={setFilterMode}
-                      onHeroesChange={setSelectedHeroes}
-                      onAudioQuickFilterChange={setAudioQuickFilter}
-                      onMapQuickFilterChange={setMapQuickFilter}
-                      onHideNSFWChange={setHideNSFW}
-                      onNSFWOnlyChange={setNSFWOnly}
-                      onHideOutdatedChange={setHideOutdated}
-                      query={query}
-                      selectedCategories={selectedCategories}
-                      selectedHeroes={selectedHeroes}
-                      setQuery={setQuery}
-                      showSortControl={false}
-                      hideMapFilter={!isCustomMapsEnabled}
-                      inputGroupClassName='min-w-0 w-full'
-                      searchContainerClassName='w-full min-w-48 max-w-md flex-1'
-                      searchInputClassName='w-full'
-                    />
-                  </div>
+                  {!isSkinSetsTab && (
+                    <div className='min-w-0 overflow-visible [&_input]:border-border/70 [&_input]:bg-background/70 [&_input]:shadow-sm [&_input]:placeholder:text-muted-foreground/90 [&_input]:hover:border-border [&_input]:focus-visible:bg-background'>
+                      <SearchBar
+                        className='w-full'
+                        filterMode={filterMode}
+                        audioQuickFilter={audioQuickFilter}
+                        mapQuickFilter={effectiveMapQuickFilter}
+                        hideNSFW={hideNSFW}
+                        hideOutdated={hideOutdated}
+                        mods={mods}
+                        nsfwOnly={globallyHideNSFW ? undefined : nsfwOnly}
+                        onCategoriesChange={setSelectedCategories}
+                        onFilterModeChange={setFilterMode}
+                        onHeroesChange={setSelectedHeroes}
+                        onAudioQuickFilterChange={setAudioQuickFilter}
+                        onMapQuickFilterChange={setMapQuickFilter}
+                        onHideNSFWChange={setHideNSFW}
+                        onNSFWOnlyChange={setNSFWOnly}
+                        onHideOutdatedChange={setHideOutdated}
+                        query={query}
+                        selectedCategories={selectedCategories}
+                        selectedHeroes={selectedHeroes}
+                        setQuery={setQuery}
+                        showSortControl={false}
+                        hideMapFilter={!isCustomMapsEnabled}
+                        inputGroupClassName='min-w-0 w-full'
+                        searchContainerClassName='w-full min-w-48 max-w-md flex-1'
+                        searchInputClassName='w-full'
+                      />
+                    </div>
+                  )}
                   <div className='flex min-w-0 flex-wrap items-center gap-2'>
                     <TabsList className='h-auto min-h-9 max-w-full flex-wrap justify-start'>
                       <TabsTrigger value={ModFilter.All}>
@@ -902,59 +906,68 @@ const MyMods = () => {
                           ({conflictCount})
                         </span>
                       </TabsTrigger>
+                      <TabsTrigger value={SKIN_SETS_TAB}>
+                        {t("myMods.tabs.skinSets")}
+                      </TabsTrigger>
                     </TabsList>
-                    <div className='ml-auto flex h-9 items-center gap-0.5 rounded-lg border border-border/50 bg-secondary/40 p-0.5'>
-                      <SortSelect
-                        onChange={setSortType}
-                        options={Object.values(LibrarySortType)}
-                        triggerClassName='h-8 border-0 bg-transparent px-2.5 text-muted-foreground shadow-none hover:text-foreground data-[state=open]:text-foreground'
-                        value={sortType}
-                      />
-                      <span aria-hidden className='h-4 w-px bg-border' />
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            aria-label={t("mods.gridView")}
-                            aria-pressed={viewMode === ViewMode.GRID}
-                            className='size-8'
-                            onClick={() => setViewMode(ViewMode.GRID)}
-                            size='icon'
-                            variant={
-                              viewMode === ViewMode.GRID ? "secondary" : "ghost"
-                            }
-                            icon={<LayoutGrid className='h-4 w-4' />}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent>{t("mods.gridView")}</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            aria-label={t("mods.listView")}
-                            aria-pressed={viewMode === ViewMode.LIST}
-                            className='size-8'
-                            onClick={() => setViewMode(ViewMode.LIST)}
-                            size='icon'
-                            variant={
-                              viewMode === ViewMode.LIST ? "secondary" : "ghost"
-                            }
-                            icon={<LayoutList className='h-4 w-4' />}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent>{t("mods.listView")}</TooltipContent>
-                      </Tooltip>
-                      {!isConflictsTab && (
-                        <>
-                          <span aria-hidden className='h-4 w-px bg-border' />
-                          <ModGroupTools
-                            key={`group-tools:${activeProfileId}`}
-                            profileId={activeProfileId}
-                            disabled={selectionBusy}
-                            onCreated={() => handlePageChange(0)}
-                          />
-                        </>
-                      )}
-                    </div>
+                    {!isSkinSetsTab && (
+                      <div className='ml-auto flex h-9 items-center gap-0.5 rounded-lg border border-border/50 bg-secondary/40 p-0.5'>
+                        <SortSelect
+                          onChange={setSortType}
+                          options={Object.values(LibrarySortType)}
+                          triggerClassName='h-8 border-0 bg-transparent px-2.5 text-muted-foreground shadow-none hover:text-foreground data-[state=open]:text-foreground'
+                          value={sortType}
+                        />
+                        <span aria-hidden className='h-4 w-px bg-border' />
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              aria-label={t("mods.gridView")}
+                              aria-pressed={viewMode === ViewMode.GRID}
+                              className='size-8'
+                              onClick={() => setViewMode(ViewMode.GRID)}
+                              size='icon'
+                              variant={
+                                viewMode === ViewMode.GRID
+                                  ? "secondary"
+                                  : "ghost"
+                              }
+                              icon={<LayoutGrid className='h-4 w-4' />}
+                            />
+                          </TooltipTrigger>
+                          <TooltipContent>{t("mods.gridView")}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              aria-label={t("mods.listView")}
+                              aria-pressed={viewMode === ViewMode.LIST}
+                              className='size-8'
+                              onClick={() => setViewMode(ViewMode.LIST)}
+                              size='icon'
+                              variant={
+                                viewMode === ViewMode.LIST
+                                  ? "secondary"
+                                  : "ghost"
+                              }
+                              icon={<LayoutList className='h-4 w-4' />}
+                            />
+                          </TooltipTrigger>
+                          <TooltipContent>{t("mods.listView")}</TooltipContent>
+                        </Tooltip>
+                        {!isSpecialTab && (
+                          <>
+                            <span aria-hidden className='h-4 w-px bg-border' />
+                            <ModGroupTools
+                              key={`group-tools:${activeProfileId}`}
+                              profileId={activeProfileId}
+                              disabled={selectionBusy}
+                              onCreated={() => handlePageChange(0)}
+                            />
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -968,7 +981,7 @@ const MyMods = () => {
                   />
                 </div>
 
-                {!isConflictsTab && totalPages > 1 && (
+                {!isSpecialTab && totalPages > 1 && (
                   <ModsPagination
                     className='mb-4'
                     onPageChange={handlePageChange}
@@ -977,7 +990,7 @@ const MyMods = () => {
                   />
                 )}
 
-                {!isConflictsTab && displayMods.length === 0 && (
+                {!isSpecialTab && displayMods.length === 0 && (
                   <Empty className='py-12'>
                     <EmptyHeader>
                       <EmptyMedia variant='default'>
@@ -1073,16 +1086,18 @@ const MyMods = () => {
                   <ConflictsPanel visibleModIds={visibleModIds} />
                 </TabsContent>
 
-                {!isConflictsTab &&
-                  displayMods.length > 0 &&
-                  totalPages > 1 && (
-                    <ModsPagination
-                      className='mt-6 pb-4'
-                      onPageChange={handlePageChange}
-                      page={page}
-                      totalPages={totalPages}
-                    />
-                  )}
+                <TabsContent className='mt-0' value={SKIN_SETS_TAB}>
+                  <SkinSetsPanel />
+                </TabsContent>
+
+                {!isSpecialTab && displayMods.length > 0 && totalPages > 1 && (
+                  <ModsPagination
+                    className='mt-6 pb-4'
+                    onPageChange={handlePageChange}
+                    page={page}
+                    totalPages={totalPages}
+                  />
+                )}
               </div>
             )}
           </Tabs>

@@ -3674,7 +3674,8 @@
       "all": "All",
       "installed": "Installed",
       "downloaded": "Downloaded",
-      "conflicts": "Conflicts"
+      "conflicts": "Conflicts",
+      "skinSets": "Skin Sets"
     }
   },
   "modHealth": {
@@ -9054,5 +9055,48 @@
     "askForHelp": "Ask for help",
     "reportIssue": "Report issue or bug",
     "about": "About"
+  },
+  "skinSets": {
+    "title": "Skin sets",
+    "description": "Bundle several skins for one hero and switch between them live in game, even online. Build installs the set into the active profile.",
+    "modDescription": "Live skin set: {{skins}}.",
+    "savedSets": "Saved skin sets",
+    "newSet": "New set",
+    "deleteSet": "Delete set",
+    "statusInstalled": "Installed",
+    "statusDisabled": "Disabled",
+    "statusNotInstalled": "Not installed",
+    "name": "Set name",
+    "hero": "Hero",
+    "chooseHero": "Choose a hero",
+    "cycleOrder": "Skins, in switch order",
+    "shownByDefault": "shown first",
+    "defaultSkin": "Default skin",
+    "addSkin": "Add a skin…",
+    "limitReached": "Up to {{count}} skins per set",
+    "moveUp": "Move {{skin}} up",
+    "moveDown": "Move {{skin}} down",
+    "remove": "Remove {{skin}}",
+    "trigger": "Switch with",
+    "triggerLookUpCrouch": "Look up + crouch",
+    "triggerCrouch": "Crouch",
+    "lookUpAngle": "Look-up angle (degrees)",
+    "triggerLookUpCrouchHint": "Look up at least {{angle}}° and press crouch to switch to the next skin. Crouching while looking ahead never switches.",
+    "triggerCrouchHint": "Every crouch switches to the next skin, including crouches in a fight.",
+    "textureResolution": "Texture resolution (VRAM)",
+    "textureCap1024": "1024px — Balanced (Recommended)",
+    "textureCap2048": "2048px — High",
+    "textureCapOriginal": "Original — Full resolution",
+    "textureCap512": "512px — Low VRAM",
+    "textureResolutionHint": "Strips top mip levels from oversized skin textures to cut VRAM and disk usage without re-encoding. Textures are shared across sets.",
+    "scanning": "Looking for hero skins in your mods…",
+    "noCandidates": "No installed mod replaces a hero model yet. Download or enable a hero skin to build a set.",
+    "heroSummary": "{{hero}} · {{count}} skins",
+    "building": "Building…",
+    "buildInstall": "Build and install",
+    "rebuild": "Rebuild and install",
+    "built": "{{name}} is installed with {{count}} skins.",
+    "builtDetail": "{{size}} MB pack + {{cacheSize}} MB shared textures, {{clips}} animation clips updated.",
+    "disableIncluded": "Disable {{mods}} in your mod list. While enabled they replace the same hero model and can hide the set."
   }
 }

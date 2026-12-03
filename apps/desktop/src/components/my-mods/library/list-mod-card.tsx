@@ -1,4 +1,5 @@
 import { LocalModThumbnail } from "@/components/mod-management/local-mod-thumbnail";
+import { SkinSetCover } from "@/components/my-mods/skin-sets/skin-set-cover";
 import { needsLocalThumbnail } from "@/lib/mods/local-preview-image";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
@@ -116,15 +117,24 @@ export const ListModCard = memo(function ListModCard({
                 disableBlur={nsfwSettings.disableBlur}
                 isNSFW={shouldBlur}
                 onToggleVisibility={handleNSFWToggle}>
-                <img
-                  alt={mod.name}
-                  className='h-full w-full object-cover transition-transform duration-300 ease-out group-hover/row:scale-105'
-                  decoding='async'
-                  height='160'
-                  loading='lazy'
-                  src={getModCoverImage(mod)}
-                  width='160'
-                />
+                {mod.remoteId.startsWith("local-skinset-") &&
+                mod.images.length > 1 ? (
+                  <SkinSetCover
+                    className='h-full w-full'
+                    images={mod.images}
+                    name={mod.name}
+                  />
+                ) : (
+                  <img
+                    alt={mod.name}
+                    className='h-full w-full object-cover transition-transform duration-300 ease-out group-hover/row:scale-105'
+                    decoding='async'
+                    height='160'
+                    loading='lazy'
+                    src={getModCoverImage(mod)}
+                    width='160'
+                  />
+                )}
               </NSFWBlur>
             ) : (
               <div className='h-full w-full bg-secondary' />

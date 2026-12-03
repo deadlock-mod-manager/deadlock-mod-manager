@@ -557,6 +557,59 @@ fn embedded_mesh_is_lod0(lod_masks: Option<&[u64]>, source_index: usize, name: &
     }
 }
 
+/// Hidden slots (`_dmm1`, `_dmm2`, …) inside a DMM live skin-set model.
+/// At runtime the animgraph collapses them via `dmm_gate<k>` constraints, so a
+/// static preview only shows slot 0 (`_dmm0` / stock).
+fn skin_set_hidden_meshes(res: &Resource, mesh_count: usize) -> Vec<bool> {
+    let mut hidden = vec![false; mesh_count];
+    let Some(data) = res
+        .block_bytes("DATA")
+        .and_then(|bytes| crate::kv3::parse(bytes).ok())
+    else {
+        return hidden;
+    };
+    let Some(bone_names) = data
+        .get("m_modelSkeleton")
+        .and_then(|skeleton| skeleton.get("m_boneName"))
+        .and_then(KvValue::as_array)
+    else {
+        return hidden;
+    };
+    let is_skin_set = bone_names.iter().any(|name| {
+        matches!(
+            kv_value_string(name).as_deref(),
+            Some("dmm_gate0" | "dmm_holder0")
+        )
+    });
+    if !is_skin_set {
+        return hidden;
+    }
+    let names: Vec<Option<String>> = bone_names.iter().map(kv_value_string).collect();
+    for (mesh_index, slot_hidden) in hidden.iter_mut().enumerate() {
+        let Ok(Some(remap)) = model_mesh_bone_remap(res, mesh_index) else {
+            continue;
+        };
+        let mut saw_slot0 = false;
+        let mut saw_other_slot = false;
+        for bone in remap {
+            if let Some(Some(name)) = names.get(bone as usize)
+                && let Some((_, suffix)) = name.rsplit_once("_dmm")
+                && let Ok(slot) = suffix.parse::<usize>()
+            {
+                if slot == 0 {
+                    saw_slot0 = true;
+                } else {
+                    saw_other_slot = true;
+                }
+            }
+        }
+        if saw_other_slot && !saw_slot0 {
+            *slot_hidden = true;
+        }
+    }
+    hidden
+}
+
 /// The embedded meshes the game draws by default: LOD0 and the default body
 /// groups, as `(index, name, mesh)`. Falls back to every mesh when the tables
 /// select none, so a model never decodes to nothing.
@@ -566,6 +619,7 @@ pub(crate) fn default_embedded_meshes<'a>(
 ) -> Vec<(usize, String, &'a KvValue)> {
     let mesh_group_masks = default_mesh_group_masks(res);
     let lod_masks = lod_group_masks(res);
+    let hidden_skins = skin_set_hidden_meshes(res, meshes.len());
     let name_of = |mesh: &KvValue| {
         kv_string(mesh, "m_Name")
             .or_else(|| kv_string(mesh, "name"))
@@ -575,6 +629,9 @@ pub(crate) fn default_embedded_meshes<'a>(
         .iter()
         .enumerate()
         .filter_map(|(mesh_index, mesh)| {
+            if hidden_skins[mesh_index] {
+                return None;
+            }
             let name = name_of(mesh);
             let source_index = kv_usize(mesh, "m_nMeshIndex")
                 .or_else(|| kv_usize(mesh, "mesh_index"))
@@ -645,6 +702,7 @@ pub fn decode_embedded_model_glb_from_resource(
             .or_else(|| kv_usize(mesh, "mesh_index"))
             .unwrap_or(mesh_index)
     };
+    let hidden_skins = skin_set_hidden_meshes(res, meshes.len());
     let selected_meshes = match &mesh_groups {
         Some(_) => {
             let lod_masks = lod_group_masks(res);
@@ -652,6 +710,9 @@ pub fn decode_embedded_model_glb_from_resource(
                 .iter()
                 .enumerate()
                 .filter_map(|(mesh_index, mesh)| {
+                    if hidden_skins[mesh_index] {
+                        return None;
+                    }
                     let name = kv_string(mesh, "m_Name")
                         .or_else(|| kv_string(mesh, "name"))
                         .unwrap_or_else(|| "mesh".into());
@@ -844,14 +905,20 @@ pub fn referenced_materials(res: &Resource) -> Vec<String> {
         return materials;
     };
 
+    let hidden_skins = skin_set_hidden_meshes(res, meshes.len());
     let mut selected_meshes = meshes
         .iter()
-        .filter(|mesh| {
+        .enumerate()
+        .filter(|(mesh_index, mesh)| {
+            if hidden_skins[*mesh_index] {
+                return false;
+            }
             let name = kv_string(mesh, "m_Name")
                 .or_else(|| kv_string(mesh, "name"))
                 .unwrap_or_else(|| "mesh".into());
             !is_lod_mesh(&name)
         })
+        .map(|(_, mesh)| mesh)
         .collect::<Vec<_>>();
     if selected_meshes.is_empty() {
         selected_meshes = meshes.iter().collect();

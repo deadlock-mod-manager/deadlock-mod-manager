@@ -73,6 +73,7 @@ import { useScrollBackButton } from "@/hooks/use-scroll-back-button";
 import useUninstall from "@/hooks/use-uninstall";
 import { getErrorMessage } from "@/lib/errors";
 import { isLocalMod } from "@/lib/mods/installed-helpers";
+import { needsLocalThumbnail } from "@/lib/mods/local-preview-image";
 import { getUpdatePercent } from "@/lib/mods/batch-update-progress";
 import { healthByModId, showsDateOutdatedWarning } from "@/lib/mods/mod-health";
 import { usePersistedStore } from "@/lib/store";
@@ -147,7 +148,11 @@ const Mod = () => {
     findLocalMod(state.localMods, mod?.remoteId),
   );
   const thumbnail = useLocalModThumbnail(localMod);
-  const images = thumbnail.data ? [thumbnail.data] : (mod?.images ?? []);
+  const generatedThumbnail =
+    localMod && needsLocalThumbnail(localMod) ? thumbnail.data : undefined;
+  const images = generatedThumbnail
+    ? [generatedThumbnail]
+    : (mod?.images ?? []);
   const resolvedDependencies = useResolvedDependencies(
     mod?.dependencies ?? undefined,
   );
@@ -388,7 +393,7 @@ const Mod = () => {
           <Card className='overflow-hidden space-y-4 shadow-none [contain:layout_style_paint]'>
             <ModHero
               mod={{ ...mod, images }}
-              imageFit={thumbnail.data ? "contain" : "cover"}
+              imageFit={generatedThumbnail ? "contain" : "cover"}
               shouldBlur={shouldBlur}
               muted={!!withheld}
               status={

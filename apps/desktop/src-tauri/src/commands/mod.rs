@@ -48,6 +48,7 @@ pub mod server_connect;
 pub mod server_picker;
 pub mod server_profiles;
 pub mod shards;
+pub mod skin_sets;
 pub mod source_install;
 pub mod staged_files;
 pub mod steam_user;
