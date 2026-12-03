@@ -5,6 +5,8 @@ import logger from "./logger";
 
 const references = new Map<string, number>();
 const queryAssets = new WeakMap<QueryCache, Map<string, FoundryModel>>();
+/** Release requests issued to the backend but not yet done. */
+const pendingReleases = new Set<Promise<void>>();
 
 /** Owns one artifact lease. Abort also discards an artifact returned by a stale decode. */
 export async function decodeFoundryModel(
@@ -59,13 +61,25 @@ export function releaseFoundryModel(model: FoundryModel): void {
     return;
   }
   references.delete(model.assetId);
-  void invoke("foundry_release_model", { assetId: model.assetId }).catch(
-    (error) => {
-      logger
-        .withError(error)
-        .warn("[Foundry] Could not release model artifact");
-    },
+  trackRelease(
+    invoke("foundry_release_model", { assetId: model.assetId })
+      .then(() => undefined)
+      .catch((error) => {
+        logger
+          .withError(error)
+          .warn("[Foundry] Could not release model artifact");
+      }),
   );
+}
+
+function trackRelease(release: Promise<void>): void {
+  pendingReleases.add(release);
+  void release.finally(() => pendingReleases.delete(release));
+}
+
+/** Waits for release requests already issued to reach the backend. */
+export function flushFoundryModelReleases(): Promise<void> {
+  return Promise.all(pendingReleases).then(() => undefined);
 }
 
 export function modelAssetUrl(model: FoundryModel): string {

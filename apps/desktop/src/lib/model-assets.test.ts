@@ -4,6 +4,7 @@ import type { FoundryModel } from "@/types/foundry";
 import {
   cacheFoundryModel,
   decodeFoundryModel,
+  flushFoundryModelReleases,
   releaseFoundryModel,
   retainFoundryModel,
 } from "./model-assets";
@@ -41,6 +42,9 @@ const released = () =>
 beforeEach(() => {
   invoke.mockClear();
   nextDecode = Promise.resolve(artifact());
+  invoke.mockImplementation((command) =>
+    command === "foundry_decode_model" ? nextDecode : Promise.resolve(),
+  );
 });
 
 test("an in-flight viewer keeps its file after the preview owner releases it", async () => {
@@ -83,6 +87,26 @@ test("already-aborted requests never start a decode", async () => {
     decodeFoundryModel("skin.vpk", "hero.vmdl_c", null, AbortSignal.abort()),
   ).rejects.toMatchObject({ name: "AbortError" });
   expect(invoke).not.toHaveBeenCalled();
+});
+
+test("flush waits for release requests already issued", async () => {
+  const model = await decodeFoundryModel("skin.vpk", "hero.vmdl_c");
+  const pending = Promise.withResolvers<void>();
+  invoke.mockImplementation((command) =>
+    command === "foundry_release_model" ? pending.promise : Promise.resolve(),
+  );
+
+  releaseFoundryModel(model);
+  let flushed = false;
+  const flush = flushFoundryModelReleases().then(() => {
+    flushed = true;
+  });
+
+  await Promise.resolve();
+  expect(flushed).toBe(false);
+  pending.resolve();
+  await flush;
+  expect(flushed).toBe(true);
 });
 
 test("query replacement and eviction release their leases without interrupting a viewer", async () => {

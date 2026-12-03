@@ -12,12 +12,15 @@ import { MOD_PATHS_KEY } from "@/hooks/use-game-config-alert";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
+import { SKIN_MODEL_PREVIEW_QUERY_KEY } from "@/hooks/use-skin-model-preview";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
 } from "@/hooks/use-launch-randomizer";
+import { releaseFoundryArchives } from "@/lib/foundry";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
+import { flushFoundryModelReleases } from "@/lib/model-assets";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
@@ -30,11 +33,6 @@ import { invokeGuarded } from "@/lib/game-guard";
 // The game is already running when the last step finishes, so the finished
 // checklist only stays up long enough to read.
 const FINISHED_STEPS_MS = 1200;
-
-// A macrotask, so React commits the checklist update and the preview's
-// unmount cleanup drops the decoded hero before the next launch step.
-const releasePreviewBeforeLaunch = () =>
-  new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const BACKEND_TAIL: LaunchStep[] = [
   "applyingPerformance",
@@ -79,6 +77,16 @@ export const useLaunch = () => {
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
   const mapModsLaunchWarning =
     settings?.["map-mods-launch-warning"]?.enabled ?? true;
+
+  // A macrotask, so React commits the checklist update and the skins page stops
+  // rendering the preview: unmounting the viewer is what drops the decoded hero
+  // from this renderer. Then wait for the backend releases the commit path
+  // issued, so the roll does not run beside a cached pak01 index.
+  const releasePreviewBeforeLaunch = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    queryClient.removeQueries({ queryKey: [SKIN_MODEL_PREVIEW_QUERY_KEY] });
+    await Promise.all([releaseFoundryArchives(), flushFoundryModelReleases()]);
+  };
 
   const checkMapCommandInAutoexec = async () => {
     try {
@@ -194,6 +202,7 @@ export const useLaunch = () => {
       // skins page is still holding a decoded hero in this renderer.
       await releasePreviewBeforeLaunch();
       if (useLaunchProgress.getState().cancelled) {
+        clearProgress();
         logger.info("Launch cancelled before the roll");
         attempt.finish("cancelled");
         return;

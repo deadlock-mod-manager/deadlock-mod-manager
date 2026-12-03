@@ -30,6 +30,9 @@ export type SkinModel =
 /** How long a decoded model survives with nothing on screen showing it. */
 const MODEL_CACHE_TIME_MS = 0;
 
+/** Query key prefix shared with the launch, which drops the preview first. */
+export const SKIN_MODEL_PREVIEW_QUERY_KEY = "skin-model-preview";
+
 /**
  * The Foundry's model pipeline without the editor around it: no workspace is
  * prepared. Analysis stages a local VPK copy; source mods stay unchanged.
@@ -91,11 +94,11 @@ export const useSkinModelPreview = (
   useEffect(() => {
     if (!launching) return;
     void releaseFoundryArchives();
-    client.removeQueries({ queryKey: ["skin-model-preview"] });
+    client.removeQueries({ queryKey: [SKIN_MODEL_PREVIEW_QUERY_KEY] });
   }, [launching, client]);
 
   const queryKey = [
-    "skin-model-preview",
+    SKIN_MODEL_PREVIEW_QUERY_KEY,
     hero,
     mod?.remoteId ?? mod?.id ?? null,
     mod?.installedVpks ?? [],
