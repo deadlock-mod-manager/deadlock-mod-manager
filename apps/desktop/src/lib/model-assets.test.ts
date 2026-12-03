@@ -4,6 +4,7 @@ import type { FoundryModel } from "@/types/foundry";
 import {
   cacheFoundryModel,
   decodeFoundryModel,
+  flushFoundryModelDecodes,
   flushFoundryModelReleases,
   releaseFoundryModel,
   retainFoundryModel,
@@ -102,11 +103,30 @@ test("flush waits for release requests already issued", async () => {
     flushed = true;
   });
 
-  await Promise.resolve();
+  // A task boundary, so an incorrectly completed flush has had time to resolve.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(flushed).toBe(false);
   pending.resolve();
   await flush;
   expect(flushed).toBe(true);
+});
+
+test("flush waits for an in-flight decode to settle", async () => {
+  const pending = Promise.withResolvers<FoundryModel>();
+  nextDecode = pending.promise;
+  const decode = decodeFoundryModel("skin.vpk", "hero.vmdl_c");
+
+  let flushed = false;
+  const flush = flushFoundryModelDecodes().then(() => {
+    flushed = true;
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(flushed).toBe(false);
+  pending.resolve(artifact());
+  await flush;
+  expect(flushed).toBe(true);
+  await decode;
 });
 
 test("query replacement and eviction release their leases without interrupting a viewer", async () => {

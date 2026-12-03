@@ -20,7 +20,10 @@ import {
 import { releaseFoundryArchives } from "@/lib/foundry";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
-import { flushFoundryModelReleases } from "@/lib/model-assets";
+import {
+  flushFoundryModelDecodes,
+  flushFoundryModelReleases,
+} from "@/lib/model-assets";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
@@ -85,7 +88,15 @@ export const useLaunch = () => {
   const releasePreviewBeforeLaunch = async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     queryClient.removeQueries({ queryKey: [SKIN_MODEL_PREVIEW_QUERY_KEY] });
-    await Promise.all([releaseFoundryArchives(), flushFoundryModelReleases()]);
+    await Promise.all([
+      releaseFoundryArchives(),
+      // A decode that was cancelled still finishes in the backend and only
+      // then releases its artifact, so settle the decodes before the releases.
+      (async () => {
+        await flushFoundryModelDecodes();
+        await flushFoundryModelReleases();
+      })(),
+    ]);
   };
 
   const checkMapCommandInAutoexec = async () => {
