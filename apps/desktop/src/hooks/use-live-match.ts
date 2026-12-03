@@ -8,6 +8,7 @@ import {
   useLiveSession,
 } from "@/lib/stats/live-session";
 import { type LiveBoard, liveBoard } from "@/lib/stats/live-view";
+import { teammatesOf } from "@/lib/squads/teammates";
 import type { LiveMatchStatus } from "@/types/generated/LiveMatchStatus";
 
 /**
@@ -39,24 +40,40 @@ const DETECT_INTERVAL_MS = 5_000;
 const QUEUED_INTERVAL_MS = 2_000;
 /** The bridge reports every couple of seconds while numbers change. */
 const IN_MATCH_INTERVAL_MS = 2_000;
+const NO_TEAMMATES: readonly string[] = [];
+
+const liveMatchOptions = (enabled: boolean) => ({
+  queryKey: ["live-match"],
+  queryFn: () => invoke<LiveMatchStatus>("get_live_match"),
+  refetchInterval: (query: {
+    state: { data: LiveMatchStatus | undefined };
+  }) => {
+    if (!enabled) return false;
+    // A board without a lobby is a bot or practice match, which logs none.
+    if (query.state.data?.current || query.state.data?.scoreboard) {
+      return IN_MATCH_INTERVAL_MS;
+    }
+    return query.state.data?.queuedSince
+      ? QUEUED_INTERVAL_MS
+      : DETECT_INTERVAL_MS;
+  },
+  enabled,
+  meta: { skipGlobalErrorHandler: true },
+});
 
 export const useLiveMatchDetection = (enabled: boolean) =>
+  useQuery(liveMatchOptions(enabled));
+
+/**
+ * The user's teammates from the live board. Only re-renders when the team changes,
+ * and keeps polling while the app is minimized, as it usually is in a match.
+ */
+export const useLiveTeammates = (enabled: boolean): readonly string[] =>
   useQuery({
-    queryKey: ["live-match"],
-    queryFn: () => invoke<LiveMatchStatus>("get_live_match"),
-    refetchInterval: (query) => {
-      if (!enabled) return false;
-      // A board without a lobby is a bot or practice match, which logs none.
-      if (query.state.data?.current || query.state.data?.scoreboard) {
-        return IN_MATCH_INTERVAL_MS;
-      }
-      return query.state.data?.queuedSince
-        ? QUEUED_INTERVAL_MS
-        : DETECT_INTERVAL_MS;
-    },
-    enabled,
-    meta: { skipGlobalErrorHandler: true },
-  });
+    ...liveMatchOptions(enabled),
+    select: teammatesOf,
+    refetchIntervalInBackground: true,
+  }).data ?? NO_TEAMMATES;
 
 /**
  * The board the bridge reports, for the parts of the Stats page outside the Live

@@ -9,6 +9,7 @@ export type SentGameStatus = {
   origin: string;
   inGame: boolean;
   activity: GameActivity | null;
+  coPlayers: readonly string[];
   at: number;
 };
 
@@ -20,16 +21,14 @@ export type ShouldSendGameStatusInput = {
   gameRunning: boolean;
   /** Null when the game does not report it. */
   activity: GameActivity | null;
+  /** Sorted teammates, sent only to the DMM backend; empty otherwise. */
+  coPlayers: readonly string[];
   lastSent: SentGameStatus | null;
   now: number;
 };
 
 export type GameStatusPlan = {
-  send: {
-    origin: string;
-    inGame: boolean;
-    activity: GameActivity | null;
-  } | null;
+  send: Omit<SentGameStatus, "at"> | null;
   /** An origin still showing the user in game that they no longer publish to. */
   clear: string | null;
 };
@@ -45,12 +44,16 @@ export const knownActivity = ({
 const sameActivity = (a: GameActivity | null, b: GameActivity | null) =>
   a?.phase === b?.phase && (a?.heroKey ?? null) === (b?.heroKey ?? null);
 
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
 export const shouldSendGameStatus = ({
   syncServerUrl,
   showWhenInGame,
   signedIn,
   gameRunning,
   activity,
+  coPlayers,
   lastSent,
   now,
 }: ShouldSendGameStatusInput): GameStatusPlan => {
@@ -62,16 +65,23 @@ export const shouldSendGameStatus = ({
 
   const inGame = showWhenInGame && gameRunning;
   const sentActivity = inGame ? activity : null;
+  const sentCoPlayers = inGame ? coPlayers : [];
   const known = lastSent?.origin === syncServerUrl ? lastSent : null;
   const changed =
     inGame !== (known?.inGame ?? false) ||
-    !sameActivity(sentActivity, known?.activity ?? null);
+    !sameActivity(sentActivity, known?.activity ?? null) ||
+    !sameIds(sentCoPlayers, known?.coPlayers ?? []);
   const stale =
     inGame && known !== null && now - known.at >= GAME_STATUS_HEARTBEAT_MS;
   return {
     send:
       changed || stale
-        ? { origin: syncServerUrl, inGame, activity: sentActivity }
+        ? {
+            origin: syncServerUrl,
+            inGame,
+            activity: sentActivity,
+            coPlayers: sentCoPlayers,
+          }
         : null,
     clear,
   };
