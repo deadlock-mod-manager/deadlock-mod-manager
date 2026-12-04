@@ -13,6 +13,10 @@ export const DMM_SQUADS_SYNC_PREFIX = "/v2/squads-sync";
 /** The one squad the DMM backend lists: the caller and their accepted friends. */
 export const DMM_FRIENDS_SQUAD_ID = "dmm-friends";
 
+/** Friends are managed from the friends panel, so this squad has no owner, invites or picks. */
+export const isFriendsSquad = (squad: { id: string }): boolean =>
+  squad.id === DMM_FRIENDS_SQUAD_ID;
+
 export const FRIEND_ROUTES = {
   me: "/v2/friends/me",
   friends: "/v2/friends",

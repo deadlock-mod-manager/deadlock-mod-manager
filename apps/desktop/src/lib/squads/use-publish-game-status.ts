@@ -1,6 +1,6 @@
 import type { GameActivity } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useLiveTeammates } from "@/hooks/use-live-match";
 import logger from "@/lib/logger";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
@@ -17,8 +17,6 @@ import {
   shouldSendGameStatus,
 } from "./should-send-game-status";
 import { isSignedIn } from "./use-publish-loadout";
-
-const NO_TEAMMATES: readonly string[] = [];
 
 // Checked well inside the heartbeat, or a send stamped just after a tick waits a second period.
 const HEARTBEAT_CHECK_MS = GAME_STATUS_HEARTBEAT_MS / 4;
@@ -71,18 +69,10 @@ export const usePublishGameStatus = () => {
   });
   const phase = snapshot?.phase ?? "unknown";
   const heroKey = snapshot?.heroKey ?? null;
-  // Only the DMM backend matches friends by teammates. The last known team is kept while
-  // the game runs, so it still counts in the queue before the next match.
-  const reportTeammates =
-    gameRunning && showWhenInGame && isDmmSquadsOrigin(syncServerUrl);
-  const seenTeammates = useLiveTeammates(reportTeammates);
-  const [coPlayers, setCoPlayers] = useState<readonly string[]>(NO_TEAMMATES);
-  const nextCoPlayers = !reportTeammates
-    ? NO_TEAMMATES
-    : seenTeammates.length > 0
-      ? seenTeammates
-      : coPlayers;
-  if (nextCoPlayers !== coPlayers) setCoPlayers(nextCoPlayers);
+  // Only the DMM backend matches friends by teammates.
+  const coPlayers = useLiveTeammates(
+    gameRunning && showWhenInGame && isDmmSquadsOrigin(syncServerUrl),
+  );
   const lastSent = useRef<SentGameStatus | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
