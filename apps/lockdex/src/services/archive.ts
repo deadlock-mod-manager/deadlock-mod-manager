@@ -78,7 +78,7 @@ export abstract class ArchiveExtractor {
 
   async extractToTempDir(
     archivePath: string,
-    options: Omit<ExtractionOptions, "targetDir"> = {},
+    options: Omit<ExtractionOptions, "targetDir">,
   ): Promise<ExtractionResult & TempDirResult> {
     const tempDir = await this.createTempDir();
 

@@ -48,6 +48,12 @@ export interface DownloadOptions {
    * Delay between retries in milliseconds (default: 1000)
    */
   retryDelay?: number;
+
+  /**
+   * Starts the request (default: global fetch). Throw a PermanentIngestionError
+   * for failures a retry cannot fix.
+   */
+  open?: (url: string, signal: AbortSignal) => Promise<Response>;
 }
 
 export interface DownloadProgress {
@@ -99,6 +105,7 @@ export class DownloadService {
       tempDir = await this.createTempDir(),
       retryAttempts = 3,
       retryDelay = 1000,
+      open = (target: string, signal: AbortSignal) => fetch(target, { signal }),
     } = options;
 
     const filePath = join(tempDir, filename);
@@ -120,6 +127,7 @@ export class DownloadService {
           timeout,
           maxFileSize,
           progressInterval,
+          open,
         });
 
         const duration = Date.now() - startTime;
@@ -175,17 +183,16 @@ export class DownloadService {
       timeout: number;
       maxFileSize: number;
       progressInterval: number;
+      open: (url: string, signal: AbortSignal) => Promise<Response>;
     },
   ): Promise<{ size: number }> {
-    const { timeout, maxFileSize, progressInterval } = options;
+    const { timeout, maxFileSize, progressInterval, open } = options;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
     try {
-      const response = await fetch(url, {
-        signal: controller.signal,
-      });
+      const response = await open(url, controller.signal);
 
       if (!response.ok) {
         const message = `HTTP ${response.status}: ${response.statusText}`;

@@ -1,16 +1,11 @@
+import { statSync } from "node:fs";
 import { createExtractorFromFile, UnrarError } from "node-unrar-js";
-import { matchesExtensions, toSafeRelativePath } from "../../lib/archive-paths";
-import type { ExtractionOptions, ExtractionResult } from "../../types/archive";
-
-export interface RarWorkerRequest extends ExtractionOptions {
-  archivePath: string;
-}
-
-export type RarWorkerResponse =
-  | { ok: true; result: ExtractionResult }
-  | { ok: false; error: string };
-
-declare var self: Worker;
+import {
+  matchesExtensions,
+  toSafeRelativePath,
+  toSafeTargetPath,
+} from "../../lib/archive-paths";
+import { ExtractionBudgetMeter, serveExtraction } from "./extraction-budget";
 
 const describeError = (error: Error): string => {
   if (error instanceof UnrarError) {
@@ -19,41 +14,33 @@ const describeError = (error: Error): string => {
   return error.message;
 };
 
-self.addEventListener(
-  "message",
-  async (event: MessageEvent<RarWorkerRequest>) => {
-    const { archivePath, targetDir, fileExtensions } = event.data;
-    let response: RarWorkerResponse;
-
-    try {
-      const extractor = await createExtractorFromFile({
-        filepath: archivePath,
-        targetPath: targetDir,
-        filenameTransform: toSafeRelativePath,
-      });
-      const { files } = extractor.extract({
-        files: (header) =>
-          !header.flags.directory &&
-          matchesExtensions(header.name, fileExtensions),
-      });
-
-      const result: ExtractionResult = {
-        extractedFiles: [],
-        errors: [],
-        totalBytes: 0,
-      };
-      for (const { fileHeader } of files) {
-        result.extractedFiles.push(fileHeader.name);
-        result.totalBytes += fileHeader.unpSize;
+serveExtraction(async ({ archivePath, targetDir, fileExtensions, budget }) => {
+  const declared = new ExtractionBudgetMeter(budget);
+  const written = new ExtractionBudgetMeter(budget);
+  const extractor = await createExtractorFromFile({
+    filepath: archivePath,
+    targetPath: targetDir,
+    filenameTransform: toSafeRelativePath,
+  });
+  const { files } = extractor.extract({
+    files: (header) => {
+      if (
+        header.flags.directory ||
+        !matchesExtensions(header.name, fileExtensions)
+      ) {
+        return false;
       }
-      response = { ok: true, result };
-    } catch (error) {
-      response = {
-        ok: false,
-        error: error instanceof Error ? describeError(error) : String(error),
-      };
-    }
+      declared.addFile();
+      declared.addBytes(header.unpSize);
+      return true;
+    },
+  });
 
-    postMessage(response);
-  },
-);
+  // A header can declare less than the file unpacks to, so the written sizes are checked too
+  for (const { fileHeader } of files) {
+    written.addBytes(
+      statSync(toSafeTargetPath(targetDir, fileHeader.name)).size,
+    );
+  }
+  return { ok: true, result: { errors: [] } };
+}, describeError);

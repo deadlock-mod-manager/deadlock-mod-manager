@@ -13,7 +13,10 @@
     "src/providers/game-banana/detail.test.ts",
     "src/providers/game-banana/sync.test.ts",
     "src/services/github-releases-cache.test.ts",
-    "src/services/github-releases.test.ts"
+    "src/services/github-releases.test.ts",
+    "src/source-directory/listing-rules.test.ts",
+    "src/source-directory/outcome.test.ts",
+    "src/source-directory/validation.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

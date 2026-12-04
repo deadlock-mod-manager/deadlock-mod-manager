@@ -34,6 +34,7 @@ import {
   QuestionIcon,
   TShirtIcon,
 } from "@phosphor-icons/react";
+import { StackedPackagesIcon } from "@/components/shared/stacked-packages-icon";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -158,6 +159,15 @@ const getSidebarItems = (
       url: "/mods",
       icon: MagnifyingGlassIcon,
       group: "mods",
+    },
+    {
+      id: "mod-sources",
+      title: () => <span>{t("navigation.modSources")}</span>,
+      tooltipLabel: t("navigation.modSources"),
+      url: "/sources",
+      icon: StackedPackagesIcon,
+      group: "mods",
+      activeOnChildren: true,
     },
     {
       id: "maps",

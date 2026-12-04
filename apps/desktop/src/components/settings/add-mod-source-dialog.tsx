@@ -1,4 +1,5 @@
 import { Button } from "@deadlock-mods/ui/components/button";
+import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,8 @@ import {
   setNativeSourceEnabled,
   useNativeSources,
 } from "@/lib/mod-sources";
+import { useSuggestToDirectory } from "@/hooks/use-source-directory";
+import { isSuggestibleDescriptor } from "@/lib/source-directory/utils";
 import type { NativeSourceSummary } from "@/types/generated/NativeSourceSummary";
 import { usePersistedStore } from "@/lib/store";
 
@@ -45,6 +48,8 @@ export const AddModSourceDialog = ({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [url, setUrl] = useState(initialUrl ?? "");
+  const [suggest, setSuggest] = useState(true);
+  const suggestToDirectory = useSuggestToDirectory();
   const { data: sources } = useNativeSources();
   const preview = useMutation({
     mutationFn: previewNativeSource,
@@ -60,7 +65,12 @@ export const AddModSourceDialog = ({
   };
   const add = useMutation({
     mutationFn: addNativeSource,
-    onSuccess: finish,
+    onSuccess: async (source) => {
+      if (suggest && isSuggestibleDescriptor(source.descriptorUrl)) {
+        suggestToDirectory.mutate(source.descriptorUrl);
+      }
+      await finish(source);
+    },
     meta: { skipGlobalErrorHandler: true },
   });
   const enable = useMutation({
@@ -81,6 +91,10 @@ export const AddModSourceDialog = ({
     !!validated &&
     expectedSourceId !== undefined &&
     validated.descriptor.sourceId !== expectedSourceId;
+  const canSuggest =
+    !!validated &&
+    !existing &&
+    isSuggestibleDescriptor(validated.descriptorUrl);
   const busy = preview.isPending || add.isPending || enable.isPending;
   const error = enable.error ?? add.error ?? preview.error;
 
@@ -133,6 +147,11 @@ export const AddModSourceDialog = ({
               <p className='break-all text-muted-foreground'>
                 {validated.acceptedOrigin}
               </p>
+              {validated.descriptor.description && (
+                <p className='text-muted-foreground'>
+                  {validated.descriptor.description}
+                </p>
+              )}
               <p className='text-xs text-muted-foreground'>
                 {t("modSources.acceptOrigins")}
               </p>
@@ -149,6 +168,25 @@ export const AddModSourceDialog = ({
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+          {canSuggest && (
+            <div className='flex items-start gap-2'>
+              <Checkbox
+                checked={suggest}
+                className='mt-0.5'
+                disabled={busy}
+                id='mod-source-suggest'
+                onCheckedChange={(checked) => setSuggest(checked === true)}
+              />
+              <Label
+                className='flex flex-col items-start gap-1 font-normal'
+                htmlFor='mod-source-suggest'>
+                <span>{t("sourceDirectory.suggest")}</span>
+                <span className='text-muted-foreground text-xs'>
+                  {t("sourceDirectory.suggestHint")}
+                </span>
+              </Label>
             </div>
           )}
           {existing && (

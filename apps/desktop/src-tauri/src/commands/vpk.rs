@@ -39,6 +39,7 @@ pub fn parse_vpk_file(
     last_modified,
     include_merkle: include_merkle.unwrap_or(false),
     include_entries: true,
+    max_directory_bytes: None,
   };
 
   let parsed = VpkParser::parse(vpk_data, options)

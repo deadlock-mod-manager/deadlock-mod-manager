@@ -30,6 +30,8 @@ import Servers from "./pages/servers";
 import ServerPicker from "./pages/server-picker";
 import CustomSettings from "./pages/settings";
 import Skins from "./pages/skins";
+import SourcePage from "./pages/source";
+import ModSources from "./pages/sources";
 import Splash from "./pages/splash";
 import Stats from "./pages/stats";
 import StatsMatch from "./pages/stats-match";
@@ -85,6 +87,8 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route element={<Dashboard />} path='/' />
               <Route element={<MyMods />} path='/my-mods' />
               <Route element={<GetMods />} path='/mods' />
+              <Route element={<ModSources />} path='/sources' />
+              <Route element={<SourcePage />} path='/sources/:id' />
 
               <Route element={<MapsRouteGate />} path='/maps' />
               <Route element={<Mod />} path='/mods/:id' />

@@ -20,6 +20,15 @@ export interface ModFileProcessingJobData extends BaseJobData {
   size: number;
 }
 
+export interface SourceArtifactJobData extends BaseJobData {
+  /** `source_directory_artifact` row ID */
+  artifactId: string;
+}
+
+export interface SourceArtifactBackfillJobData extends BaseJobData {
+  timestamp?: string;
+}
+
 export interface CronJobData extends BaseJobData {
   cronPattern?: string;
   timezone?: string;

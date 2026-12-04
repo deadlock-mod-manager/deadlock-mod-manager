@@ -248,6 +248,18 @@ async fn preview_is_non_enrolling_and_local_network_needs_explicit_consent() {
   assert_eq!(preview.accepted_origin, server.origin);
   assert!(manager.list().await.unwrap().is_empty());
   server.edit_json("/dmm-source.json", |descriptor| {
+    descriptor["description"] = json!("  Example kits  ")
+  });
+  let browsed = manager
+    .browse(&server.descriptor_url(), true)
+    .await
+    .unwrap();
+  assert_eq!(browsed.description.as_deref(), Some("Example kits"));
+  assert_eq!(browsed.download_origins, [server.origin.as_str()]);
+  assert_eq!(browsed.listings.len(), 1);
+  assert!(manager.list().await.unwrap().is_empty());
+  assert!(!temp.path().join("sources.json").exists());
+  server.edit_json("/dmm-source.json", |descriptor| {
     descriptor["protocolVersion"] = json!("999")
   });
   assert!(manager.add(&server.descriptor_url(), true).await.is_err());

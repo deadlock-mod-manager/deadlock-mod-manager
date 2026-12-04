@@ -341,6 +341,7 @@ pub fn run() {
       commands::game::get_installed_build_id,
       commands::gamebanana_catalog::synchronize_gamebanana_catalog,
       commands::native_sources::preview_native_source,
+      commands::native_sources::browse_native_source,
       commands::native_sources::add_native_source,
       commands::native_sources::list_native_sources,
       commands::native_sources::set_native_source_enabled,
