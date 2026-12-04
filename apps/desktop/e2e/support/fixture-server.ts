@@ -57,6 +57,12 @@ export type FixtureRoute = FixtureResponse & {
     path: string;
     select?: (body: string) => string;
   };
+  /**
+   * Answer only once a request to another route has been answered, such as a
+   * list after the action that changes it. Until then a later matching route
+   * answers.
+   */
+  after?: { method: string; path: string };
 };
 
 export type FixtureServer = {
@@ -236,10 +242,24 @@ export const startFixtureServer = async (
     };
     journal.push(record);
     const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+    const answered = ({
+      method,
+      path: answeredPath,
+    }: {
+      method: string;
+      path: string;
+    }) =>
+      journal.some(
+        (entry) =>
+          entry.endedAt !== undefined &&
+          entry.method.toUpperCase() === method.toUpperCase() &&
+          new URL(entry.url, "http://127.0.0.1").pathname === answeredPath,
+      );
     const route = routes.find(
       (candidate) =>
         candidate.method.toUpperCase() === record.method.toUpperCase() &&
         candidate.path === requestUrl.pathname &&
+        (!candidate.after || answered(candidate.after)) &&
         Object.entries(candidate.query ?? {}).every(([key, value]) =>
           Array.isArray(value)
             ? JSON.stringify(requestUrl.searchParams.getAll(key)) ===
