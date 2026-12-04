@@ -36,7 +36,13 @@ export const FriendsPanel = ({ onNavigate }: { onNavigate: () => void }) => {
   return (
     <div className='flex flex-col gap-5'>
       <AddFriendForm ownSteamId={steamId} />
-      {requests.data && <FriendRequests requests={requests.data} />}
+      {requests.isError ? (
+        <p className='text-destructive text-sm' role='alert'>
+          {t("friends.requests.loadFailed")}
+        </p>
+      ) : (
+        requests.data && <FriendRequests requests={requests.data} />
+      )}
       <FriendList friends={friends.data.friends} />
       <Separator />
       <MyHeroesSection steamId={steamId} />

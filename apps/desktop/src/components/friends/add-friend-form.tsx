@@ -53,6 +53,7 @@ export const AddFriendForm = ({ ownSteamId }: { ownSteamId: string }) => {
           aria-describedby={feedback ? MESSAGE_ID : undefined}
           aria-invalid={isError}
           autoComplete='off'
+          disabled={send.isPending}
           id={INPUT_ID}
           onChange={(event) => {
             setDraft(event.target.value);
