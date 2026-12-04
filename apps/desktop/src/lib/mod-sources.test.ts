@@ -39,6 +39,7 @@ const source: NativeSourceSummary = {
     protocolVersion: "1.0",
     sourceId: "example",
     name: "Example mods",
+    description: null,
     gameId: "deadlock",
     iconUrl: null,
     homepageUrl: null,

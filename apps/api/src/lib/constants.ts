@@ -13,6 +13,7 @@ export enum MonitorSlug {
   MODS_SYNCHRONIZATION = "mods-synchronization",
   RELAY_DISCOVERY = "relay-discovery",
   OAUTH_TOKEN_CLEANUP = "oauth-token-cleanup",
+  SOURCE_DIRECTORY_SCHEDULE = "source-directory-schedule",
 }
 
 /**
@@ -46,6 +47,8 @@ export const CACHE_TTL = {
   RELAYS_MANIFEST: 10 * 60 * 1000,
   /** Relay mesh health snapshot TTL (1 day) */
   RELAYS_HEALTH: 24 * 60 * 60 * 1000,
+  /** Source directory listing - 5 minutes */
+  SOURCE_DIRECTORY: 5 * 60 * 1000,
   /** Default cache TTL (1 hour) */
   DEFAULT: 60 * 60 * 1000,
 } as const;

@@ -15,6 +15,13 @@ import type {
   ServerBrowserListInput,
   ServerBrowserListResponse,
   SharedProfile,
+  SourceDirectoryReportInput,
+  SourceDirectorySuggestInput,
+} from "@deadlock-mods/shared";
+import {
+  SourceDirectoryAcceptedResponseSchema,
+  SourceDirectoryListResponseSchema,
+  SourceDirectoryReportResponseSchema,
 } from "@deadlock-mods/shared";
 import { ensureValidToken } from "./auth/token";
 import { fetch } from "./fetch";
@@ -269,6 +276,25 @@ export const deleteProfileBackup = async (id: string) => {
     "DELETE",
   );
 };
+
+export const getSourceDirectory = async () =>
+  SourceDirectoryListResponseSchema.parse(
+    await apiRequest("/api/v2/source-directory"),
+  ).entries;
+
+export const suggestSourceDirectoryEntry = async (
+  input: SourceDirectorySuggestInput,
+) =>
+  SourceDirectoryAcceptedResponseSchema.parse(
+    await apiRequest("/api/v2/source-directory/suggestions", input),
+  );
+
+export const reportSourceDirectoryEntry = async (
+  input: SourceDirectoryReportInput,
+) =>
+  SourceDirectoryReportResponseSchema.parse(
+    await apiRequest("/api/v2/source-directory/reports", input),
+  );
 
 export const getFeatureFlags = async () => {
   return await apiRequest<FeatureFlag[]>("/api/v2/feature-flags");

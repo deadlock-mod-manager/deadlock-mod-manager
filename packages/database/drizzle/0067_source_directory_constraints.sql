@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "source_directory_event_listed_uk" ON "source_directory_event" USING btree ("entry_id") WHERE "source_directory_event"."kind" = 'listed';--> statement-breakpoint
+ALTER TABLE "source_directory_entry" ADD CONSTRAINT "source_directory_entry_hidden_reason_ck" CHECK ("source_directory_entry"."hidden_reason" is null or "source_directory_entry"."state" = 'hidden');

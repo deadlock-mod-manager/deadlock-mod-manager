@@ -11,4 +11,9 @@ export interface VpkParseOptionsInput {
   filePath?: string;
   lastModified?: Date;
   includeEntries?: boolean;
+  /**
+   * Rejects a VPK whose header declares a directory tree longer than this many
+   * bytes, before the tree is read. Omit for no limit.
+   */
+  maxDirectoryBytes?: number;
 }

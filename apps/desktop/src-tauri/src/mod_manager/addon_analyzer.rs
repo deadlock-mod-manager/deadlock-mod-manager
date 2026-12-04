@@ -807,6 +807,7 @@ impl AddonAnalyzer {
       last_modified,
       include_merkle: false, // Skip merkle tree calculation for now
       include_entries: true, // Include entries for unidentified mod analysis
+      max_directory_bytes: None,
     };
 
     let parsed = if needs_content_hashes {

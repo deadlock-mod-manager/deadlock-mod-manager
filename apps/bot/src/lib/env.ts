@@ -23,6 +23,9 @@ export const envSchema = z.object({
   SUGGESTIONS_CHANNEL_ID: z.string().default("1414240008394772624"),
   NIGHTLY_TESTERS_CHANNEL_ID: z.string().default("1495462339175252220"),
   NIGHTLY_TESTER_ROLE_ID: z.string().default("1495494477555433692"),
+  SOURCE_DIRECTORY_MODERATION_CHANNEL_ID: z
+    .string()
+    .default("1491133658269221145"),
   DMM_GUILD_ID: z.string().default("1322369530386710568"),
   API_URL: z.string().url().default("https://api.deadlockmods.app"),
   REPORT_MODERATOR_ROLES: z
