@@ -174,6 +174,12 @@ import {
   prepareNetworkDiagnosticsWorld,
 } from "./network-diagnostics-fixtures";
 import { preparePerformanceWorld } from "./performance-fixtures";
+import {
+  prepareSquadsFriendsWorld,
+  prepareSquadsReceptionWorld,
+  squadsFriendsRoutes,
+  squadsReceptionRoutes,
+} from "./squads-fixtures";
 
 import {
   reliabilityRoutes,
@@ -461,6 +467,14 @@ const stats: Definition = {
   routes: statsDashboardRoutes,
   prepare: prepareStatsDashboardWorld,
   verifyNetwork: assertStatsDashboardNetwork,
+};
+const squads: Definition = {
+  ...defaults,
+  family: "squads",
+  spec: "squads-friends",
+  phases: ["friends"],
+  routes: squadsFriendsRoutes,
+  prepare: prepareSquadsFriendsWorld,
 };
 const performance: Definition = {
   ...defaults,
@@ -1429,6 +1443,14 @@ export const scenarios = {
     routes: statsItemsErrorRoutes,
     prepare: prepareStatsItemsErrorWorld,
     verifyNetwork: assertStatsItemsErrorNetwork,
+  },
+  "squads-friends": squads,
+  "squads-reception": {
+    ...squads,
+    spec: "squads-reception",
+    phases: ["reception"],
+    routes: squadsReceptionRoutes,
+    prepare: prepareSquadsReceptionWorld,
   },
   "perf-video-apply-restore": performance,
   "perf-video-changed-in-game": performance,

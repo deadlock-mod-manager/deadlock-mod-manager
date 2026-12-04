@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
 import {
+  type SkinCardLook,
   SkinCardShell,
   type SkinCardState,
 } from "@/components/skins/skin-card-shell";
 import { useHeroArt } from "@/hooks/use-hero-art";
 
-interface DefaultSkinCardProps extends SkinCardState {
+interface DefaultSkinCardProps extends SkinCardState, SkinCardLook {
   hero: string;
   onWear: () => void;
   onTogglePool?: () => void;

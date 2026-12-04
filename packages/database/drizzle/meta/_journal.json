@@ -463,6 +463,20 @@
       "when": 1795360177530,
       "tag": "0065_oauth_refresh_token_rotated_at_index",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796332502941,
+      "tag": "0066_squads_friends",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796333659244,
+      "tag": "0067_squads_lookup_indexes",
+      "breakpoints": true
     }
   ]
 }

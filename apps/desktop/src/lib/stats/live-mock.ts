@@ -285,6 +285,7 @@ export const buildLiveMock = (
         scenario === "afterMatch"
           ? { matchId: MATCH_ID, scoreboard: board }
           : null,
+      matchmaking: scenario === "queued" ? "active" : "idle",
     },
     gameRunning: scenario !== "closed" && scenario !== "notInstalled",
     bridgeNeedsSetup: scenario === "notInstalled",

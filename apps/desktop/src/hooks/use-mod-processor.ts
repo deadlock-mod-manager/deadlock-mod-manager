@@ -70,8 +70,12 @@ const storeSourceFile = async (
   });
 };
 
-// Sources backed by one file; the live bridge is built by the backend instead.
-type FileSource = Exclude<ModSource, { kind: "liveBridge" | "vpks" }>;
+// Sources backed by one file; the backend writes the live bridge and the
+// icon HUD instead.
+type FileSource = Exclude<
+  ModSource,
+  { kind: "liveBridge" | "squadsHud" | "vpks" }
+>;
 
 const sourceFileName = (source: FileSource): string =>
   source.kind === "staged" ? source.fileName : getFileBaseName(source.file);
@@ -182,6 +186,8 @@ export const useModProcessor = () => {
     try {
       if (detectedSource.kind === "liveBridge") {
         await invoke("build_live_bridge", { modId });
+      } else if (detectedSource.kind === "squadsHud") {
+        await invoke("write_squads_hud", { modId });
       } else if (detectedSource.kind === "vpks") {
         for (const file of detectedSource.files) {
           await storeSourceFile(file, filesDir);
