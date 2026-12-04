@@ -151,7 +151,8 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
     databaseCreated = true;
     const url = new URL(testDatabaseUrl);
     url.pathname = `/${databaseName}`;
-    process.env.DATABASE_URL ||= url.toString();
+    // Only lets the database package load; its client is replaced below.
+    process.env.DATABASE_URL ||= testDatabaseUrl;
     pool = new Pool({ connectionString: url.toString() });
 
     const actual = await import("@deadlock-mods/database");
