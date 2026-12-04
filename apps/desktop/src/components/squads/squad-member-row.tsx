@@ -1,5 +1,5 @@
 import {
-  DMM_FRIENDS_SQUAD_ID,
+  isFriendsSquad,
   type Squad,
   type SquadMember,
 } from "@deadlock-mods/shared";
@@ -79,10 +79,9 @@ export const SquadMemberRow = ({
               showLocalMains ? localPriorities : member.mainPriorities
             }
           />
-          {member.steamId === squad.ownerSteamId &&
-            squad.id !== DMM_FRIENDS_SQUAD_ID && (
-              <Badge variant='secondary'>{t("squads.member.owner")}</Badge>
-            )}
+          {member.steamId === squad.ownerSteamId && !isFriendsSquad(squad) && (
+            <Badge variant='secondary'>{t("squads.member.owner")}</Badge>
+          )}
           {member.playingWithMe && (
             <Badge variant='secondary'>{t("friends.playingWithYou")}</Badge>
           )}

@@ -1,5 +1,5 @@
 import {
-  DMM_FRIENDS_SQUAD_ID,
+  isFriendsSquad,
   type Squad,
   type SquadInvite,
 } from "@deadlock-mods/shared";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/squads/use-squads";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 import { formatSquadDate } from "./format-squad-date";
+import { FriendsSquadHeader } from "./friends-squad-header";
 import { InviteCodeDialog } from "./invite-code-dialog";
 import { InviteSteamFriendsDialog } from "./invite-steam-friends-dialog";
 import { SquadSharingSwitch } from "./squad-sharing-switch";
@@ -29,8 +30,7 @@ type SquadCardProps = {
 
 export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
   const { t, i18n } = useTranslation();
-  // The DMM backend lists friends as one squad, managed from the friends panel.
-  const friendsSquad = squad.id === DMM_FRIENDS_SQUAD_ID;
+  const friendsSquad = isFriendsSquad(squad);
   const isOwner = squad.ownerSteamId === steamId && !friendsSquad;
   const createInvite = useCreateInvite(serverOrigin, squad.id);
   const leave = useLeaveSquad(serverOrigin);
@@ -41,31 +41,22 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
 
   return (
     <section className='flex flex-col gap-3 rounded-lg border p-4'>
-      <div className='flex flex-wrap items-start justify-between gap-2'>
-        <div className='min-w-0 space-y-1'>
-          <h3 className='truncate font-bold text-sm'>
-            {friendsSquad ? t("squads.dmm.friendsSquad") : squad.name}
-          </h3>
-          <p className='text-muted-foreground text-xs'>
-            {friendsSquad
-              ? t("squads.dmm.friendsCount", {
-                  count: squad.members.length - 1,
-                })
-              : t("squads.squad.members", { count: squad.members.length })}
-            {!friendsSquad && " · "}
-            {!friendsSquad &&
-              (squad.expiresAt
+      {friendsSquad ? (
+        <FriendsSquadHeader friendCount={squad.members.length - 1} />
+      ) : (
+        <div className='flex flex-wrap items-start justify-between gap-2'>
+          <div className='min-w-0 space-y-1'>
+            <h3 className='truncate font-bold text-sm'>{squad.name}</h3>
+            <p className='text-muted-foreground text-xs'>
+              {t("squads.squad.members", { count: squad.members.length })}
+              {" · "}
+              {squad.expiresAt
                 ? t("squads.squad.endsOn", {
                     date: formatSquadDate(squad.expiresAt, i18n.language),
                   })
-                : t("squads.squad.noExpiry"))}
-          </p>
-        </div>
-        {friendsSquad ? (
-          <p className='max-w-xs text-muted-foreground text-xs'>
-            {t("squads.dmm.manageFriends")}
-          </p>
-        ) : (
+                : t("squads.squad.noExpiry")}
+            </p>
+          </div>
           <div className='flex flex-wrap gap-2'>
             {isOwner && (
               <Button
@@ -105,8 +96,8 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
               </Button>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <SquadSharingSwitch
         serverOrigin={serverOrigin}
