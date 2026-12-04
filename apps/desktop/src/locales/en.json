@@ -9777,7 +9777,8 @@
       "outgoing": "Sent ({{count}})",
       "accept": "Accept {{name}}",
       "decline": "Decline {{name}}",
-      "withdraw": "Withdraw the request to {{name}}"
+      "withdraw": "Withdraw the request to {{name}}",
+      "loadFailed": "Your friend requests could not be loaded. Try again later."
     },
     "myHeroes": {
       "title": "Your heroes and skins",
