@@ -90,7 +90,7 @@ export const friendsRouter = {
         });
       }
       const target = await squads.findBySteamId(input.steamId);
-      // Answers as if sent, so the endpoint can't be used to find out who uses DMM.
+      // Answers as if sent, so the response alone doesn't tell whether the Steam ID uses DMM.
       if (!target) return { result: "sent" };
       const result = await squads.sendRequest(caller.userId, target.userId, {
         pendingLimit: MAX_PENDING_FRIEND_REQUESTS,
