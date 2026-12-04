@@ -157,6 +157,30 @@ describe.skipIf(!testDatabaseUrl)("squad friends", () => {
     expect((await squads.listRequests(sender.userId)).incoming).toEqual([]);
   });
 
+  it("keeps the friend limit when two requests are accepted at once", async () => {
+    const receiver = await createPlayer();
+    const [friend, first, second] = await Promise.all([
+      createPlayer(),
+      createPlayer(),
+      createPlayer(),
+    ]);
+    if (!friend || !first || !second) throw new Error("Players missing");
+    await squads.sendRequest(friend.userId, receiver.userId, LIMITS);
+    await squads.sendRequest(receiver.userId, friend.userId, LIMITS);
+    await squads.sendRequest(first.userId, receiver.userId, LIMITS);
+    await squads.sendRequest(second.userId, receiver.userId, LIMITS);
+    const { incoming } = await squads.listRequests(receiver.userId);
+
+    const results = await Promise.all(
+      incoming.map((request) =>
+        squads.acceptRequest(receiver.userId, request.id, LIMITS.friendLimit),
+      ),
+    );
+
+    expect(results.toSorted()).toEqual(["accepted", "limitReached"]);
+    expect(await squads.listFriends(receiver.userId)).toHaveLength(2);
+  });
+
   it("removes a friendship for both sides", async () => {
     const alice = await createPlayer();
     const bob = await createPlayer();
