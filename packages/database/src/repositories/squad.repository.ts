@@ -239,15 +239,27 @@ export class SquadRepository {
     friendLimit: number,
   ): Promise<"accepted" | "notFound" | "limitReached"> {
     return await this.db.transaction(async (tx) => {
+      const addressed = and(
+        eq(squadFriendRequests.id, requestId),
+        eq(squadFriendRequests.toUserId, userId),
+      );
+      const [found] = await tx
+        .select({ fromUserId: squadFriendRequests.fromUserId })
+        .from(squadFriendRequests)
+        .where(addressed);
+      if (!found) return "notFound";
+      // Locks both users in the order sendRequest does, so crossing calls can't deadlock and
+      // two acceptances for the same user see each other's friendship before the limit check.
+      await tx
+        .select({ id: user.id })
+        .from(user)
+        .where(inArray(user.id, [found.fromUserId, userId]))
+        .orderBy(user.id)
+        .for("update");
       const [request] = await tx
         .select()
         .from(squadFriendRequests)
-        .where(
-          and(
-            eq(squadFriendRequests.id, requestId),
-            eq(squadFriendRequests.toUserId, userId),
-          ),
-        )
+        .where(addressed)
         .for("update");
       if (!request) return "notFound";
 
