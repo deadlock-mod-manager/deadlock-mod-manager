@@ -48,7 +48,6 @@
 ["dependencies","packages/instrumentation/package.json",[["","@opentelemetry/instrumentation-pg"]]]
 ["dependencies","packages/instrumentation/package.json",[["","@opentelemetry/sdk-trace-node"]]]
 ["dependencies","packages/ui/package.json",[["","@radix-ui/react-toast"]]]
-["devDependencies","apps/api/package.json",[["","@types/pg"]]]
 ["devDependencies","apps/api/package.json",[["","@types/uuid"]]]
 ["devDependencies","apps/bot/package.json",[["","@types/lodash"]]]
 ["devDependencies","apps/bot/package.json",[["","@types/pg"]]]
