@@ -14,7 +14,6 @@ const i18n = createInstance();
 await i18n.init({
   lng: "en",
   resources: { en: { translation: en } },
-  showSupportNotice: false,
 });
 const translate = (key: string) => i18n.t(key);
 
