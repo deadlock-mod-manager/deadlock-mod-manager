@@ -72,5 +72,6 @@
       "editor.defaultFormatter": "redhat.vscode-xml",
     },
     "cSpell.words": ["dlmm", "modmanager"],
+    "vitest.configSearchPatternExclude": "{**/node_modules/**,**/.*/**,**/opensrc/**,*.d.ts}",
   },
 }
