@@ -63,10 +63,10 @@
       "alternative": "시스템 WebView 버전",
       "alternativeDescription": "내장 Chromium 대신 시스템의 WebKitGTK WebView를 사용합니다. 다운로드 용량은 더 작지만, 일부 환경에서는 느리거나 빈 화면이 표시될 수 있습니다. 두 Flatpak은 같은 앱으로 설치되므로, 하나를 설치하면 이미 설치된 다른 하나가 교체됩니다."
     },
-    "detected": "",
-    "noBuilds": "",
-    "experimental": "",
-    "experimentalDescription": ""
+    "detected": "사용 중인 시스템",
+    "noBuilds": "이 버전에는 {{platform}} 빌드가 없습니다.",
+    "experimental": "실험적 Chromium 빌드",
+    "experimentalDescription": "시스템 WebView 대신 Chromium(CEF) 엔진이 포함되어 있습니다. 용량이 더 크고 테스트가 덜 되었으므로, 일반 빌드에서 화면 표시 문제가 있을 때만 사용해 보세요."
   },
   "installer": {
     "recommended": "권장",
@@ -121,8 +121,8 @@
       "prerelease": "Nightly 버전"
     },
     "emptyStable": "아직 이전 버전이 없습니다.",
-    "emptyPrerelease": "",
-    "nightlyWarning": "",
+    "emptyPrerelease": "현재 제공되는 nightly 빌드가 없습니다.",
+    "nightlyWarning": "Nightly 빌드는 최신 코드로 자동 생성됩니다. 새 기능을 먼저 사용해볼 수 있지만 불안정하므로 전환하기 전 모드 설정을 백업해두세요.",
     "prerelease": "사전 배포판",
     "viewOnGithub": "Github에서 보기"
   }
