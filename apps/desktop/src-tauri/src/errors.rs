@@ -27,6 +27,10 @@ pub enum Error {
   AppHandleNotInitialized,
   #[error("Failed to parse game configuration: {0}")]
   GameConfigParse(String),
+  #[error(
+    "Cannot fully read game localization file {0}. Verify the game's files in Steam before retrying compatibility repair"
+  )]
+  GameLocalizationInvalid(String),
   #[error("Mod file not found at path")]
   ModFileNotFound,
   #[error(transparent)]
@@ -176,6 +180,7 @@ impl serde::Serialize for Error {
         | Error::MissingEnabledModFiles(_)
         | Error::ReadOnlyFile(_)
         | Error::MakeWritableFailed { .. }
+        | Error::GameLocalizationInvalid(_)
         | Error::ServerPicker { .. }
     ) {
       4
@@ -195,6 +200,7 @@ impl serde::Serialize for Error {
       Error::GamePathNotSet => "gamePathNotSet",
       Error::AppHandleNotInitialized => "appHandleNotInitialized",
       Error::GameConfigParse(_) => "gameConfigParse",
+      Error::GameLocalizationInvalid(_) => "gameLocalizationInvalid",
       Error::ModFileNotFound => "modFileNotFound",
       Error::KeyValues(_) => "keyValues",
       Error::Rar(_) => "rar",
@@ -269,6 +275,9 @@ impl serde::Serialize for Error {
     }
     if let Error::MissingEnabledModFiles(mods) = self {
       state.serialize_field("affectedMods", mods)?;
+    }
+    if let Error::GameLocalizationInvalid(path) = self {
+      state.serialize_field("path", path)?;
     }
     if let Error::ReadOnlyFile(path) | Error::MakeWritableFailed { path, .. } = self {
       state.serialize_field("path", path)?;

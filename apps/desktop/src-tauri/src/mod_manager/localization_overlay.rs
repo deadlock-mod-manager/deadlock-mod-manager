@@ -46,6 +46,8 @@ mod repair_scope;
 #[cfg(test)]
 mod resource_path_tests;
 mod resources;
+#[cfg(test)]
+mod strict_game_text_tests;
 pub mod vdata_compatibility;
 
 pub(crate) use resources::GameIndex;
@@ -306,6 +308,9 @@ struct LocalizationFile {
 struct ParsedLocalizationFile {
   file: LocalizationFile,
   skipped_lines: Vec<usize>,
+  /// The root is `lang`, opens before Tokens, and only its closing brace follows Tokens.
+  /// Salvage stops at the first `}` inside Tokens, so game baselines need this to be complete.
+  envelope_intact: bool,
 }
 
 #[derive(Default)]
@@ -913,8 +918,23 @@ impl LocalizationOverlayPlan {
 
           if !bases.contains_key(&normalized_file) {
             let parsed = if let Some(bytes) = resources.game_bytes(&normalized_file)? {
-              game_text.insert(normalized_file.clone());
-              parse_localization_bytes(&bytes, &format!("game:{file_path}"))?.file
+              match parse_game_localization_bytes(&bytes, &file_path)? {
+                GameLocalizationBaseline::Complete(file) => {
+                  game_text.insert(normalized_file.clone());
+                  file
+                }
+                GameLocalizationBaseline::Unsupported => {
+                  parse_warnings.push(LocalizationParseWarning {
+                    mod_id: mod_input.mod_id.clone(),
+                    file_path: file_path.replace('\\', "/"),
+                    skipped_lines: Vec::new(),
+                    error: Some(format!(
+                      "The game file {file_path} uses a format DMM does not merge. The mod's own file is left as is"
+                    )),
+                  });
+                  continue;
+                }
+              }
             } else {
               LocalizationFile {
                 language: infer_language(&file_path),
@@ -2441,6 +2461,31 @@ fn choose_winner<'a>(
   })
 }
 
+enum GameLocalizationBaseline {
+  Complete(LocalizationFile),
+  Unsupported,
+}
+
+fn parse_game_localization_bytes(
+  bytes: &[u8],
+  source: &str,
+) -> Result<GameLocalizationBaseline, Error> {
+  let damaged = || Error::GameLocalizationInvalid(source.to_string());
+  let text = decode_localization_text(bytes).ok_or_else(damaged)?;
+  let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+  if let Ok(parsed) = keyvalues_parser::parse(text) {
+    return Ok(match localization_table(&parsed, source) {
+      Ok((file, 0)) => GameLocalizationBaseline::Complete(file),
+      _ => GameLocalizationBaseline::Unsupported,
+    });
+  }
+  let parsed = parse_localization_lines(text, source).map_err(|_| damaged())?;
+  if !parsed.skipped_lines.is_empty() || !parsed.envelope_intact {
+    return Err(damaged());
+  }
+  Ok(GameLocalizationBaseline::Complete(parsed.file))
+}
+
 fn parse_localization_bytes(bytes: &[u8], source: &str) -> Result<ParsedLocalizationFile, Error> {
   let text = decode_localization_text(bytes)
     .ok_or_else(|| Error::ModInvalid(format!("{source} is not UTF-8 or UTF-16 text")))?;
@@ -2448,6 +2493,20 @@ fn parse_localization_bytes(bytes: &[u8], source: &str) -> Result<ParsedLocaliza
   let Ok(parsed) = keyvalues_parser::parse(text) else {
     return parse_localization_lines(text, source);
   };
+  Ok(ParsedLocalizationFile {
+    file: localization_table(&parsed, source)?.0,
+    skipped_lines: Vec::new(),
+    envelope_intact: true,
+  })
+}
+
+/// Also returns how many tokens were skipped because their value is not a string.
+/// Mods keep the readable tokens; a game baseline with skipped tokens is unsupported
+/// because the overlay would drop them.
+fn localization_table(
+  parsed: &keyvalues_parser::PartialVdf<'_>,
+  source: &str,
+) -> Result<(LocalizationFile, usize), Error> {
   if !parsed.key.eq_ignore_ascii_case("lang") {
     return Err(Error::ModInvalid(format!(
       "Localization file {source} has root {:?}, expected lang",
@@ -2464,7 +2523,7 @@ fn parse_localization_bytes(bytes: &[u8], source: &str) -> Result<ParsedLocaliza
   let token_object = object_value(root, "Tokens")
     .and_then(Value::get_obj)
     .ok_or_else(|| Error::ModInvalid(format!("Localization file {source} has no Tokens object")))?;
-  let tokens = token_object
+  let tokens: BTreeMap<_, _> = token_object
     .iter()
     .filter_map(|(token, values)| {
       values
@@ -2473,10 +2532,8 @@ fn parse_localization_bytes(bytes: &[u8], source: &str) -> Result<ParsedLocaliza
         .map(|value| (token.to_string(), value.to_string()))
     })
     .collect();
-  Ok(ParsedLocalizationFile {
-    file: LocalizationFile { language, tokens },
-    skipped_lines: Vec::new(),
-  })
+  let skipped = token_object.len() - tokens.len();
+  Ok((LocalizationFile { language, tokens }, skipped))
 }
 
 /// Older tools save localization as UTF-16 with a byte order mark.
@@ -2502,8 +2559,14 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
   let mut skipped_lines = Vec::new();
   let mut found_tokens = false;
   let mut in_tokens = false;
+  let mut tokens_start_line = 0;
+  let mut closed_tokens = false;
+  let mut root = None;
+  let mut header = HeaderBraces::default();
+  let mut suffix = String::new();
+  let mut lines = text.lines().enumerate();
 
-  for (index, line) in text.lines().enumerate() {
+  for (index, line) in lines.by_ref() {
     let line_number = index + 1;
     let trimmed = line.trim();
     if trimmed.is_empty() || trimmed.starts_with("//") {
@@ -2511,7 +2574,16 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
     }
 
     if !in_tokens {
-      match parse_quoted_fields(trimmed) {
+      let fields = parse_quoted_fields(trimmed);
+      if root.is_none()
+        && let Ok(fields) = &fields
+      {
+        root = fields.first().cloned();
+      }
+      if root.is_some() {
+        header.scan(trimmed);
+      }
+      match fields {
         Ok(fields) if fields.len() >= 2 && fields[0].eq_ignore_ascii_case("Language") => {
           language = fields[1].clone();
         }
@@ -2522,15 +2594,21 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
       }
       if found_tokens && trimmed.contains('{') {
         in_tokens = true;
+        tokens_start_line = line_number;
       }
       continue;
     }
 
-    if trimmed.starts_with('}') {
+    if let Some(rest) = trimmed.strip_prefix('}') {
+      closed_tokens = true;
+      suffix.push_str(without_comment(rest));
       break;
     }
     match parse_quoted_fields(trimmed) {
       Ok(fields) if fields.len() >= 2 => {
+        if fields.len() > 2 {
+          skipped_lines.push(line_number);
+        }
         tokens.insert(fields[0].clone(), fields[1].clone());
       }
       _ => skipped_lines.push(line_number),
@@ -2542,10 +2620,61 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
       "Localization file {source} has no readable Tokens object"
     )));
   }
+  if !closed_tokens {
+    skipped_lines.push(tokens_start_line);
+    skipped_lines.sort_unstable();
+  }
+  for (_, line) in lines {
+    suffix.push_str(without_comment(line));
+  }
+  let envelope_intact = root.is_some_and(|root| root.eq_ignore_ascii_case("lang"))
+    && header.leaves_lang_and_tokens_open()
+    && suffix.trim() == "}";
   Ok(ParsedLocalizationFile {
     file: LocalizationFile { language, tokens },
     skipped_lines,
+    envelope_intact,
   })
+}
+
+/// Only braces and whitespace may follow Tokens, so a quote before `//` already fails
+/// the envelope check and this does not need to track quoted strings.
+fn without_comment(line: &str) -> &str {
+  line.split_once("//").map_or(line, |(code, _)| code)
+}
+
+/// Brace depth from the root key through the line that opens Tokens, counting only
+/// braces outside quoted strings and before a `//` comment.
+#[derive(Default)]
+struct HeaderBraces {
+  depth: i32,
+  closed_root: bool,
+}
+
+impl HeaderBraces {
+  fn scan(&mut self, line: &str) {
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+    while let Some(character) = chars.next() {
+      match character {
+        '\\' if in_quotes => {
+          chars.next();
+        }
+        '"' => in_quotes = !in_quotes,
+        '/' if !in_quotes && chars.peek() == Some(&'/') => break,
+        '{' if !in_quotes => self.depth += 1,
+        '}' if !in_quotes => {
+          self.depth -= 1;
+          self.closed_root |= self.depth <= 0;
+        }
+        _ => {}
+      }
+    }
+  }
+
+  fn leaves_lang_and_tokens_open(&self) -> bool {
+    self.depth == 2 && !self.closed_root
+  }
 }
 
 fn parse_quoted_fields(line: &str) -> Result<Vec<String>, ()> {
