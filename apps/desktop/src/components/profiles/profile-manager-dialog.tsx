@@ -47,6 +47,7 @@ import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useCloudBackups } from "@/hooks/use-profile-backups";
 import type { RestoreDestination } from "@/hooks/use-restore-profile-backup";
 import { useSyncProfiles } from "@/hooks/use-sync-profiles";
+import { DownloadInstallingError } from "@/lib/download/queue";
 import logger from "@/lib/logger";
 import { canDownloadAgain } from "@/lib/mods/installed-helpers";
 import { usePersistedStore } from "@/lib/store";
@@ -148,13 +149,19 @@ export const ProfileManagerDialog = ({
       cancelButton: t("common.cancel"),
     });
 
-    if (shouldDelete) {
-      const success = await deleteProfile(profileId);
-      if (success) {
+    if (!shouldDelete) return;
+    try {
+      if (await deleteProfile(profileId)) {
         toast.success(t("profiles.deleteSuccess", { profileName }));
       } else {
         toast.error(t("profiles.deleteError"));
       }
+    } catch (error) {
+      toast.error(
+        error instanceof DownloadInstallingError
+          ? t("profiles.deleteInstalling")
+          : t("profiles.deleteError"),
+      );
     }
   };
 

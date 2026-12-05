@@ -36,6 +36,7 @@ export type ErrorKind = {
     | "backupNotFound"
     | "downloadFailed"
     | "downloadCancelled"
+    | "downloadInstalling"
     | "downloadPaused"
     | "launchCancelled"
     | "providerCancelled"

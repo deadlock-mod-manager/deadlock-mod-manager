@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import * as tauriCore from "@tauri-apps/api/core";
-import type { DownloadableMod } from "@/types/mods";
+import { type DownloadableMod, type LocalMod, ModStatus } from "@/types/mods";
 
 const noop = () => undefined;
 const loggerMock = {
@@ -45,6 +45,8 @@ const queued: (string | undefined)[] = [];
 const running: { modId: string }[] = [];
 /** The mod each `cancel_download` call named, in order. */
 const cancelled: (string | undefined)[] = [];
+/** Whether `cancel_download` refuses because the download is installing. */
+const installing = { refuse: false };
 
 // The backend accepts every request at once; events arrive only when a test
 // delivers them, so their order relative to commands is the test's to choose.
@@ -55,7 +57,12 @@ mock.module("@tauri-apps/api/core", () => ({
     args?: { attemptId?: string; modId?: string },
   ) => {
     if (command === "queue_download") queued.push(args?.attemptId);
-    if (command === "cancel_download") cancelled.push(args?.modId);
+    if (command === "cancel_download") {
+      cancelled.push(args?.modId);
+      if (installing.refuse) {
+        throw { kind: "downloadInstalling", message: "Installing" };
+      }
+    }
     if (command === "get_all_downloads") return running;
     return undefined;
   },
@@ -71,6 +78,7 @@ mock.module("@tauri-apps/api/event", () => ({
 }));
 
 const { downloadManager } = await import("./manager");
+const { usePersistedStore } = await import("@/lib/store");
 
 const MOD_ID = "fixture";
 const deliver = (event: string, attemptId: string | undefined, rest = {}) => {
@@ -138,10 +146,29 @@ const request = (callbacks: string[], label: string): DownloadableMod => ({
   },
 });
 
+const libraryMod = (status: ModStatus): LocalMod => ({
+  ...request([], "library"),
+  status,
+});
+const placeInLibrary = (status: ModStatus) => {
+  const state = usePersistedStore.getState();
+  const profile = state.getActiveProfile();
+  if (!profile) throw new Error("Expected the default profile");
+  const mods = [libraryMod(status)];
+  usePersistedStore.setState({
+    localMods: mods,
+    profiles: { [profile.id]: { ...profile, mods } },
+  });
+};
+const libraryStatus = () =>
+  usePersistedStore.getState().getActiveProfile()?.mods[0]?.status;
+
 beforeEach(async () => {
   queued.length = 0;
   running.length = 0;
   cancelled.length = 0;
+  installing.refuse = false;
+  usePersistedStore.setState(usePersistedStore.getInitialState(), true);
   await downloadManager.init();
 });
 afterEach(async () => {
@@ -194,6 +221,28 @@ describe("download events from an earlier attempt", () => {
       "retry:started",
       "retry:completed",
     ]);
+  });
+
+  it("leave a retry's status alone when an earlier attempt starts extracting", () => {
+    placeInLibrary(ModStatus.Downloading);
+    downloadManager.addToQueue(request([], "first"));
+    const [first] = queued;
+    deliver("download-extracting", "an earlier attempt");
+    expect(libraryStatus()).toBe(ModStatus.Downloading);
+
+    deliver("download-extracting", first);
+    expect(libraryStatus()).toBe(ModStatus.Extracting);
+  });
+
+  it("mark an orphan that is already installing downloaded, not failed", async () => {
+    placeInLibrary(ModStatus.Extracting);
+    await downloadManager.cleanup();
+    running.push({ modId: MOD_ID });
+    installing.refuse = true;
+    await downloadManager.init();
+
+    expect(cancelled).toEqual([MOD_ID]);
+    expect(libraryStatus()).toBe(ModStatus.Downloaded);
   });
 
   it("still fail the retry when the retry itself fails", async () => {

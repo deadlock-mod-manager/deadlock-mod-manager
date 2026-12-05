@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import i18n from "i18next";
 import type { StateCreator } from "zustand";
 import { getMod } from "@/lib/api-client";
+import { DownloadInstallingError } from "@/lib/download/queue";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import type { ImportedModDownloads } from "@/lib/profiles/types";
@@ -10,6 +11,7 @@ import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
 import { readLocalModMetadata } from "@/lib/mods/local-metadata";
 import { unresolvedNativeProvenance } from "@/lib/mods/native-provenance";
 import { type LocalMod, ModStatus, type InstalledModInfo } from "@/types/mods";
+import { isTauriError } from "@/types/tauri";
 import {
   createProfileId,
   DEFAULT_PROFILE_ID,
@@ -746,6 +748,9 @@ export const createProfilesSlice: StateCreator<
         })
         .withError(error)
         .error("Failed to delete profile");
+      if (isTauriError(error) && error.kind === "downloadInstalling") {
+        throw new DownloadInstallingError(getErrorMessage(error), error);
+      }
       return false;
     } finally {
       if (isDeletingActiveProfile) {
