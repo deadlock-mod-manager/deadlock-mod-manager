@@ -2562,7 +2562,7 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
   let mut tokens_start_line = 0;
   let mut closed_tokens = false;
   let mut root = None;
-  let mut header_braces = 0;
+  let mut header = HeaderBraces::default();
   let mut suffix = String::new();
   let mut lines = text.lines().enumerate();
 
@@ -2581,7 +2581,7 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
         root = fields.first().cloned();
       }
       if root.is_some() {
-        header_braces += structural_open_braces(trimmed);
+        header.scan(trimmed);
       }
       match fields {
         Ok(fields) if fields.len() >= 2 && fields[0].eq_ignore_ascii_case("Language") => {
@@ -2627,9 +2627,8 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
   for (_, line) in lines {
     suffix.push_str(without_comment(line));
   }
-  // The header from the root through Tokens opens exactly the lang and Tokens objects.
   let envelope_intact = root.is_some_and(|root| root.eq_ignore_ascii_case("lang"))
-    && header_braces == 2
+    && header.leaves_lang_and_tokens_open()
     && suffix.trim() == "}";
   Ok(ParsedLocalizationFile {
     file: LocalizationFile { language, tokens },
@@ -2644,23 +2643,38 @@ fn without_comment(line: &str) -> &str {
   line.split_once("//").map_or(line, |(code, _)| code)
 }
 
-/// Counts `{` outside quoted strings and before a `//` comment.
-fn structural_open_braces(line: &str) -> usize {
-  let mut count = 0;
-  let mut in_quotes = false;
-  let mut chars = line.chars().peekable();
-  while let Some(character) = chars.next() {
-    match character {
-      '\\' if in_quotes => {
-        chars.next();
+/// Brace depth from the root key through the line that opens Tokens, counting only
+/// braces outside quoted strings and before a `//` comment.
+#[derive(Default)]
+struct HeaderBraces {
+  depth: i32,
+  closed_root: bool,
+}
+
+impl HeaderBraces {
+  fn scan(&mut self, line: &str) {
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+    while let Some(character) = chars.next() {
+      match character {
+        '\\' if in_quotes => {
+          chars.next();
+        }
+        '"' => in_quotes = !in_quotes,
+        '/' if !in_quotes && chars.peek() == Some(&'/') => break,
+        '{' if !in_quotes => self.depth += 1,
+        '}' if !in_quotes => {
+          self.depth -= 1;
+          self.closed_root |= self.depth <= 0;
+        }
+        _ => {}
       }
-      '"' => in_quotes = !in_quotes,
-      '/' if !in_quotes && chars.peek() == Some(&'/') => break,
-      '{' if !in_quotes => count += 1,
-      _ => {}
     }
   }
-  count
+
+  fn leaves_lang_and_tokens_open(&self) -> bool {
+    self.depth == 2 && !self.closed_root
+  }
 }
 
 fn parse_quoted_fields(line: &str) -> Result<Vec<String>, ()> {

@@ -225,6 +225,10 @@ fn game_salvage_requires_a_lang_root_closed_after_tokens() {
     ),
     format!("\"lang\"\n{body}"),
     format!("\"lang\"\n{body}\"lost\" \"value\"\n}}\n"),
+    format!(
+      "\"lang\"\n{}}}\n",
+      body.replace("\"Tokens\"", "}\n\"Tokens\"")
+    ),
   ] {
     assert!(parse_localization_bytes(text.as_bytes(), TEXT_PATH).is_ok());
     assert!(matches!(
