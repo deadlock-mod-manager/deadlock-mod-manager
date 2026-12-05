@@ -33,6 +33,7 @@ import {
   PuzzlePieceIcon,
   QuestionIcon,
   TShirtIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
@@ -193,6 +194,14 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.skins"),
       url: "/skins",
       icon: TShirtIcon,
+      group: "customization",
+    },
+    {
+      id: "squads",
+      title: () => <span>{t("navigation.squads")}</span>,
+      tooltipLabel: t("navigation.squads"),
+      url: "/squads",
+      icon: UsersThreeIcon,
       group: "customization",
     },
     {
@@ -427,6 +436,7 @@ export const AppSidebar = () => {
   const SidebarContentExtra = useThemeOverride("sidebarContentExtra");
   const SidebarFooterExtra = useThemeOverride("sidebarFooterExtra");
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
+  const isSquadsEnabled = useExperimentalFeature("squads");
   const enabledFeatures = usePersistedStore(
     useShallow((state) =>
       OPTIONAL_FEATURES.filter((feature) => isFeatureEnabled(state, feature)),
@@ -476,6 +486,7 @@ export const AppSidebar = () => {
   ].filter(
     (item) =>
       (item.id !== "maps" || isCustomMapsEnabled) &&
+      (item.id !== "squads" || isSquadsEnabled) &&
       (!item.feature || enabledFeatures.includes(item.feature)),
   );
 

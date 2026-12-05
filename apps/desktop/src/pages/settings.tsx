@@ -57,6 +57,7 @@ import { AutoexecSettings } from "@/components/settings/autoexec-settings";
 import { DeveloperModeToggle } from "@/components/settings/developer-mode-toggle";
 import { FeatureFlagsSettings } from "@/components/settings/feature-flags-settings";
 import { FeaturesSettings } from "@/components/settings/features-settings";
+import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { FileserverSettings } from "@/components/settings/fileserver-settings";
 import { SegmentedDownloadsToggle } from "@/components/settings/segmented-downloads-toggle";
@@ -90,6 +91,7 @@ import { RemoteInstallSettings } from "@/components/settings/remote-install-sett
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import BackgroundSettings from "@/components/settings/background-settings";
 import Section, { SectionSkeleton } from "@/components/settings/section";
+import { SkinSyncSettings } from "@/components/settings/skin-sync-settings";
 import SettingCard, {
   SettingCardSkeleton,
 } from "@/components/settings/setting-card";
@@ -365,6 +367,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
   const [activeTab, setActiveTab] = useState(initialTab);
   const isAutoexecEnabled = useFeatureEnabled("autoexec");
   const isSkinsEnabled = useFeatureEnabled("skins");
+  const isSquadsEnabled = useExperimentalFeature("squads");
   const minimalMode = usePersistedStore((s) => s.minimalMode);
   // A link or search can still point at the autoexec tab after it was hidden.
   const visibleTab =
@@ -846,6 +849,15 @@ const CustomSettings = ({ value }: { value?: string }) => {
               }>
               <RemoteInstallSettings />
             </Section>
+
+            {isSquadsEnabled && (
+              <Section
+                description={t("settings.skinSyncDescription")}
+                searchId='skin-sync'
+                title={t("settings.skinSync")}>
+                <SkinSyncSettings />
+              </Section>
+            )}
           </TabsContent>
 
           <TabsContent className='mt-0 space-y-4' value='tools'>

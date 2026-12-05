@@ -165,6 +165,7 @@ pub fn run() {
   builder
     .manage(game_presence::DiscordState::new())
     .manage(commands::remote_install::PendingPairing::default())
+    .manage(commands::sync::PendingSyncLogins::default())
     .on_window_event(tray::handle_window_event)
     .setup(|app| {
       #[cfg(feature = "e2e-harness")]
@@ -496,6 +497,11 @@ pub fn run() {
       commands::auth::store_auth_token,
       commands::auth::get_auth_token,
       commands::auth::clear_auth_token,
+      commands::sync::sync_login_start,
+      commands::sync::sync_login_status,
+      commands::sync::sync_logout,
+      commands::sync::sync_request,
+      commands::sync::sync_server_info,
       commands::backups::create_addons_backup,
       commands::backups::estimate_update_backup_size,
       commands::backups::list_addons_backups,
