@@ -19,16 +19,12 @@ export const findEnrolledSource = (
       source.descriptor.sourceId === entry.sourceId,
   );
 
-/** Taxonomy order, limited to the types some entry declares. */
-export const presentContentTypes = (
-  entries: Pick<SourceDirectoryEntryDto, "contentTypes">[],
-): TaxonomyContentType[] => {
-  const present = new Set(entries.flatMap((entry) => entry.contentTypes));
-  return CONTENT_TYPES.filter(({ id }) => present.has(id));
-};
-
 export const knownContentTypes = (ids: string[]): TaxonomyContentType[] =>
   CONTENT_TYPES.filter(({ id }) => ids.includes(id));
+
+export const presentContentTypes = (
+  entries: Pick<SourceDirectoryEntryDto, "contentTypes">[],
+) => knownContentTypes(entries.flatMap((entry) => entry.contentTypes));
 
 export const contentTypeLabelKey = (id: string) =>
   `modCategories.${id.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}`;

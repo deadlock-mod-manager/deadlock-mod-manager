@@ -10,7 +10,6 @@ pub struct NativeSourceDescriptor {
   pub source_id: String,
   pub name: String,
   /// Short plain text shown in the source directory and on the source page.
-  #[serde(default)]
   pub description: Option<String>,
   pub game_id: String,
   pub icon_url: Option<String>,

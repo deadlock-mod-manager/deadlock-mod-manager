@@ -81,7 +81,6 @@ const ModSources = () => {
       {addRequest && (
         <AddModSourceDialog
           initialUrl={addRequest.url}
-          key={addRequest.url ?? ""}
           onOpenChange={(open) => {
             if (!open) setAddRequest(null);
           }}
