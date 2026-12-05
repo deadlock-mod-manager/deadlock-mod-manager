@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use kv_parser::localization::{
     LocalizationDocument, LocalizationEdit, LocalizationError, LocalizationShape, decode,
 };
@@ -100,6 +102,32 @@ fn accepts_long_values_without_a_token_cap() {
     let doc = LocalizationDocument::parse(&text).unwrap();
     assert_eq!(doc.entries[0].raw_value, value);
     assert_eq!(doc.edit(&text, &[]), text);
+}
+
+#[test]
+fn many_entries_on_one_line_parse_in_linear_time() {
+    let mut text = String::from("root {");
+    for i in 0..160_000 {
+        text.push_str(&format!(" k{i} v"));
+    }
+    text.push_str(" }");
+    let options = ParseOptions {
+        max_token_length: None,
+        ..ParseOptions::default()
+    };
+    let started = Instant::now();
+    SourceDocument::parse(&text, options).unwrap();
+    let source = started.elapsed();
+    let started = Instant::now();
+    let doc = LocalizationDocument::parse(&text).unwrap();
+    let localization = started.elapsed();
+    assert_eq!(doc.entries.len(), 160_000);
+    // Linear parsing stays near 2x the source parse; quadratic indentation
+    // scans were about 7x at this size and grow with input length.
+    assert!(
+        localization < source * 4,
+        "localization {localization:?}, source {source:?}"
+    );
 }
 
 #[test]

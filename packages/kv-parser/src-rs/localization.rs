@@ -337,12 +337,12 @@ impl LocalizationDocument {
     }
 }
 
+// Scan back over the indent only; searching for the line start would make
+// many entries sharing one long line quadratic.
 fn indentation(text: &str, at: usize) -> Option<&str> {
-    let prefix = text[line_start(text, at)..at].trim_start_matches('\u{feff}');
-    prefix
-        .chars()
-        .all(|ch| ch == ' ' || ch == '\t')
-        .then_some(prefix)
+    let start = text[..at].trim_end_matches([' ', '\t']).len();
+    let before = &text[..start];
+    (before.is_empty() || before == "\u{feff}" || before.ends_with('\n')).then(|| &text[start..at])
 }
 
 fn syntax_error(error: KvError) -> LocalizationError {
