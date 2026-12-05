@@ -72,7 +72,11 @@ const isPublicHost = (hostname: string) =>
   !/^\d+(\.\d+){3}$/.test(hostname);
 
 /** Local and HTTP sources are never sent to the directory; the API rechecks. */
-export const isSuggestibleDescriptor = (descriptorUrl: string) => {
+export const isSuggestibleSource = ({
+  descriptorUrl,
+  allowLocalNetwork,
+}: Pick<NativeSourceSummary, "descriptorUrl" | "allowLocalNetwork">) => {
+  if (allowLocalNetwork) return false;
   try {
     const url = new URL(descriptorUrl);
     return url.protocol === "https:" && isPublicHost(url.hostname);

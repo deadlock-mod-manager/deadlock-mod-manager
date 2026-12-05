@@ -21,7 +21,7 @@ import {
   useNativeSources,
 } from "@/lib/mod-sources";
 import { useSuggestToDirectory } from "@/hooks/use-source-directory";
-import { isSuggestibleDescriptor } from "@/lib/source-directory/utils";
+import { isSuggestibleSource } from "@/lib/source-directory/utils";
 import type { NativeSourceSummary } from "@/types/generated/NativeSourceSummary";
 import { usePersistedStore } from "@/lib/store";
 
@@ -69,7 +69,7 @@ export const AddModSourceDialog = ({
   const add = useMutation({
     mutationFn: addNativeSource,
     onSuccess: async (source) => {
-      if (suggest && isSuggestibleDescriptor(source.descriptorUrl)) {
+      if (suggest && isSuggestibleSource(source)) {
         suggestToDirectory.mutate(source.descriptorUrl);
       }
       await finish(source);
@@ -94,10 +94,7 @@ export const AddModSourceDialog = ({
     !!validated &&
     expectedSourceId !== undefined &&
     validated.descriptor.sourceId !== expectedSourceId;
-  const canSuggest =
-    !!validated &&
-    !existing &&
-    isSuggestibleDescriptor(validated.descriptorUrl);
+  const canSuggest = !!validated && !existing && isSuggestibleSource(validated);
   const busy = preview.isPending || add.isPending || enable.isPending;
   const error = enable.error ?? add.error ?? preview.error;
 
@@ -151,7 +148,7 @@ export const AddModSourceDialog = ({
                 {validated.acceptedOrigin}
               </p>
               {validated.descriptor.description && (
-                <p className='text-muted-foreground'>
+                <p className='max-h-32 overflow-y-auto break-words text-muted-foreground'>
                   {validated.descriptor.description}
                 </p>
               )}
