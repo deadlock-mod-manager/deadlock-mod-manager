@@ -37,7 +37,10 @@ mock.module("react-i18next", () => ({
 const actualQuery = await import("@tanstack/react-query");
 mock.module("@tanstack/react-query", () => ({
   ...actualQuery,
-  useQueryClient: () => ({ invalidateQueries: async () => undefined }),
+  useQueryClient: () => ({
+    invalidateQueries: async () => undefined,
+    removeQueries: () => undefined,
+  }),
 }));
 
 const order: string[] = [];
