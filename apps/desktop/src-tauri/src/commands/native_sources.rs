@@ -1,8 +1,8 @@
 use crate::errors::Error;
 use crate::providers::native_sources::links::{self, LINKS_ALLOW_LOCAL_NETWORK};
 use crate::providers::native_sources::{
-  NativeSourceLink, NativeSourceLinkTarget, NativeSourceListing, NativeSourceManager,
-  NativeSourceMod, NativeSourceRelease, NativeSourceSummary,
+  NativeSourceBrowse, NativeSourceLink, NativeSourceLinkTarget, NativeSourceListing,
+  NativeSourceManager, NativeSourceMod, NativeSourceRelease, NativeSourceSummary,
 };
 use tauri::State;
 
@@ -18,6 +18,22 @@ pub async fn preview_native_source(
   // Additional declared media origins have not been accepted at preview time.
   preview.descriptor.icon_url = None;
   Ok(preview)
+}
+
+#[tauri::command]
+pub async fn browse_native_source(
+  state: State<'_, NativeSourceManager>,
+  descriptor_url: String,
+  allow_local_network: Option<bool>,
+  expected_source_id: String,
+) -> Result<NativeSourceBrowse, Error> {
+  state
+    .browse(
+      &descriptor_url,
+      allow_local_network.unwrap_or(false),
+      &expected_source_id,
+    )
+    .await
 }
 
 #[tauri::command]

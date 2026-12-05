@@ -463,6 +463,27 @@
       "when": 1795360177530,
       "tag": "0065_oauth_refresh_token_rotated_at_index",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796323303761,
+      "tag": "0066_source_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796332988775,
+      "tag": "0067_source_directory_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796343287253,
+      "tag": "0068_source_directory_artifact_limits",
+      "breakpoints": true
     }
   ]
 }

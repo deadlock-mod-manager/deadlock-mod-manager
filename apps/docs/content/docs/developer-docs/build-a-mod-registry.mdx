@@ -163,18 +163,19 @@ Users supply the descriptor URL themselves or through your website button.
 You can host the descriptor at `/.well-known/dmm-source.json` or another path;
 DMM does not require a fixed discovery path.
 
-| Field             | Type           | Requirement and behavior                                                                   |
-| ----------------- | -------------- | ------------------------------------------------------------------------------------------ |
-| `format`          | string         | Required; exactly `"dmm-source"`.                                                          |
-| `protocolVersion` | string         | Required; exactly `"1.0"`.                                                                 |
-| `sourceId`        | string         | Required, permanent ID. Together with the accepted origin, identifies this source.         |
-| `name`            | string         | Required display name, 1 to 256 UTF-8 bytes.                                               |
-| `gameId`          | string         | Required; exactly `"deadlock"`.                                                            |
-| `catalog`         | object         | Required; one of the catalog configurations below.                                         |
-| `networkOrigins`  | object         | Required; accepted API, download and media origins.                                        |
-| `iconUrl`         | string or null | Optional raster icon URL on a declared media origin.                                       |
-| `homepageUrl`     | string or null | Optional website URL.                                                                      |
-| `capabilities`    | object or null | Optional declarations described under [Capabilities and limits](#capabilities-and-limits). |
+| Field             | Type           | Requirement and behavior                                                                      |
+| ----------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| `format`          | string         | Required; exactly `"dmm-source"`.                                                             |
+| `protocolVersion` | string         | Required; exactly `"1.0"`.                                                                    |
+| `sourceId`        | string         | Required, permanent ID. Together with the accepted origin, identifies this source.            |
+| `name`            | string         | Required display name, 1 to 256 UTF-8 bytes.                                                  |
+| `gameId`          | string         | Required; exactly `"deadlock"`.                                                               |
+| `catalog`         | object         | Required; one of the catalog configurations below.                                            |
+| `networkOrigins`  | object         | Required; accepted API, download and media origins.                                           |
+| `iconUrl`         | string or null | Optional raster icon URL on a declared media origin.                                          |
+| `homepageUrl`     | string or null | Optional website URL.                                                                         |
+| `description`     | string or null | Optional plain text, at most 2 KiB. The Mod Sources directory shows the first 300 characters. |
+| `capabilities`    | object or null | Optional declarations described under [Capabilities and limits](#capabilities-and-limits).    |
 
 IDs are opaque, case-sensitive strings of 1 to 256 UTF-8 bytes without control
 characters. Choose permanent IDs; never reuse one for unrelated content.
@@ -867,6 +868,44 @@ There is no published canonical schema package, OpenAPI contract or full
 conformance validator yet. The
 [mod-source RFC](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/rfcs/002-mod-sources/proposal.md)
 includes proposals for features that are still unimplemented.
+
+## Get listed in the Mod Sources directory
+
+The Mod Sources page in DMM lists community sources that players can browse
+and add. Listing is optional, and players can always add your source by its URL.
+
+DMM finds out about a source in three ways:
+
+- A player adds it with "Suggest to the directory" ticked in the add-source
+  review. This is on by default, so adding your own source in DMM is enough.
+- Your site or release pipeline calls
+  `POST https://api.deadlockmods.app/api/v2/source-directory/ping` with
+  `{ "descriptorUrl": "<your descriptor URL>" }`. DMM submits a source it
+  hasn't seen and checks a known one again. The endpoint is rate-limited.
+- A DMM admin submits it from Discord.
+
+DMM fetches your descriptor and full catalog itself, and lists the source
+when:
+
+- Every artifact has a SHA-256 digest and a size.
+- Every listing sets `isNsfw` to `true` or `false`.
+- Hero and content-type tags use [taxonomy](#fetch-the-shared-taxonomy) IDs.
+- No other listed source uses the same origin and `sourceId`.
+- The catalog has at most 2,000 distinct files, totalling at most 50 GiB by
+  their declared sizes. DMM downloads each file once to check it and stops at
+  its declared size, so declare sizes accurately.
+
+DMM doesn't retry a rejected source on its own. Fix the problem, then call the
+ping endpoint again. Your descriptor and catalog documents must not redirect.
+
+A new source shows up right away. Once a moderator approves it, it gets a
+"Verified" badge. DMM checks listed sources every 6 hours. If
+yours keeps failing for 24 hours, DMM hides it until it works again.
+
+Moderators remove sources that re-upload other people's work (including
+GameBanana mods), put downloads behind a paywall, or serve malware or files that
+aren't mods. To take your source out of the directory, ask a moderator on the
+DMM Discord.
 
 ## Publishing checklist
 

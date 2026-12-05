@@ -8,14 +8,12 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
+use super::catalog::{bounded_catalog, browse, expand_listing_template};
 use super::links::{NativeSourceLink, NativeSourceLinkTarget};
 use super::network::{fetch_json, invalid, resolve_url, validate_source_url};
 use super::types::*;
-use super::validation::{normalize_listing, validate_descriptor, validate_release};
+use super::validation::{validate_descriptor, validate_release};
 
-const MAX_PAGES: usize = 100;
-const MAX_LISTINGS: usize = 10_000;
-const MAX_REFRESH_DOCUMENTS: usize = 1_000;
 const MAX_HISTORY_PAGES: usize = 20;
 const MAX_HISTORY_RELEASES: usize = 500;
 
@@ -196,6 +194,23 @@ impl NativeSourceManager {
     self.save(&updated)?;
     *registry = updated;
     Ok(summary)
+  }
+
+  /// Fetches a source's complete catalog under the enrollment network policy
+  /// without touching the registry, so a player can look before adding it.
+  pub async fn browse(
+    &self,
+    descriptor_url: &str,
+    allow_local_network: bool,
+    expected_source_id: &str,
+  ) -> Result<NativeSourceBrowse, Error> {
+    let summary = self.preview(descriptor_url, allow_local_network).await?;
+    if summary.descriptor.source_id != expected_source_id {
+      return Err(invalid(
+        "This descriptor now declares a different source than the directory lists",
+      ));
+    }
+    browse(summary).await
   }
 
   /// Whether the registry knows the source at all, removed ones included.
@@ -646,174 +661,6 @@ fn synced_summary(mut summary: NativeSourceSummary, count: usize) -> NativeSourc
   summary.last_error = None;
   summary.listing_count = count;
   summary
-}
-
-async fn bounded_catalog(source: &NativeSourceSummary) -> Result<Vec<NativeSourceListing>, Error> {
-  tokio::time::timeout(std::time::Duration::from_secs(120), fetch_catalog(source))
-    .await
-    .map_err(|_| {
-      invalid("Refresh exceeded its two-minute operation budget; previous catalog retained")
-    })?
-}
-
-async fn fetch_catalog(source: &NativeSourceSummary) -> Result<Vec<NativeSourceListing>, Error> {
-  let descriptor_url =
-    Url::parse(&source.descriptor_url).map_err(|_| invalid("Invalid descriptor locator"))?;
-  let (initial_url, is_static) = match &source.descriptor.catalog {
-    NativeSourceCatalog::Static { index_url } => (index_url, true),
-    NativeSourceCatalog::Api { list_url, .. } => (list_url, false),
-  };
-  let initial_url = Url::parse(initial_url).map_err(|_| invalid("Invalid catalog URL"))?;
-  let mut next_url = initial_url.clone();
-  let mut visited = HashSet::new();
-  let mut snapshot: Option<String> = None;
-  let mut listings = Vec::new();
-  let mut ids = HashSet::new();
-  let mut documents = 0;
-  let mut catalog_bytes = 0;
-  for _ in 0..MAX_PAGES {
-    if !visited.insert(next_url.to_string()) {
-      return Err(invalid("Catalog pagination repeated a URL or cursor"));
-    }
-    let page: CatalogPage = fetch_json(&next_url, source.allow_local_network).await?;
-    documents += 1;
-    if is_static {
-      let id = page
-        .snapshot_id
-        .as_ref()
-        .filter(|id| !id.is_empty())
-        .ok_or_else(|| invalid("Static catalog pages need a snapshotId"))?;
-      if snapshot.as_ref().is_some_and(|previous| previous != id) {
-        return Err(invalid("Static catalog pages disagree about snapshotId"));
-      }
-      snapshot = Some(id.clone());
-    }
-    if listings.len() + page.items.len() > MAX_LISTINGS {
-      return Err(invalid("Catalog exceeds the 10000-listing limit"));
-    }
-    for mut listing in page.items {
-      normalize_listing(&mut listing, &next_url, source)?;
-      if !ids.insert(listing.id.clone()) {
-        return Err(invalid(
-          "Listing IDs must be unique across the complete snapshot",
-        ));
-      }
-      let detail_url = listing
-        .detail_url
-        .clone()
-        .or_else(|| match &source.descriptor.catalog {
-          NativeSourceCatalog::Api {
-            detail_url_template: Some(template),
-            ..
-          } => Some(expand_listing_template(template, &listing.id)),
-          _ => None,
-        });
-      if let Some(detail_url) = detail_url {
-        let url = resolve_url(
-          &descriptor_url,
-          &detail_url,
-          &source.descriptor.network_origins.api,
-          source.allow_local_network,
-        )?;
-        let mut detail: NativeSourceListing = fetch_json(&url, source.allow_local_network).await?;
-        documents += 1;
-        if detail.id != listing.id {
-          return Err(invalid("Detail listing ID does not match its index record"));
-        }
-        normalize_listing(&mut detail, &url, source)?;
-        listing = detail;
-      }
-      if let Some(release_url) = &listing.release_url {
-        if listing.release.is_some() {
-          return Err(invalid(
-            "Listing cannot embed a release and also link a release document",
-          ));
-        }
-        let url = resolve_url(
-          &next_url,
-          release_url,
-          &source.descriptor.network_origins.api,
-          source.allow_local_network,
-        )?;
-        let mut release: NativeSourceRelease = fetch_json(&url, source.allow_local_network).await?;
-        documents += 1;
-        validate_release(&mut release, &url, source)?;
-        listing.release = Some(release);
-      }
-      if listing.availability == NativeSourceAvailability::Available && listing.release.is_none() {
-        return Err(invalid("Available listings require an installable release"));
-      }
-      if documents > MAX_REFRESH_DOCUMENTS {
-        return Err(invalid(
-          "Refresh exceeded its 1000-document budget; previous catalog retained",
-        ));
-      }
-      let image_urls = std::mem::take(&mut listing.images);
-      for url in image_urls.iter().take(4) {
-        if let Ok(data_url) = super::media::raster_data_url(url, source.allow_local_network).await {
-          listing.images.push(data_url);
-        }
-      }
-      catalog_bytes += serde_json::to_vec(&listing)
-        .map_err(|_| invalid("Could not index listing"))?
-        .len();
-      if catalog_bytes > 64 * 1024 * 1024 {
-        return Err(invalid(
-          "Catalog exceeded its 64 MiB normalized snapshot budget",
-        ));
-      }
-      listings.push(listing);
-    }
-    let continuation = if is_static {
-      page
-        .next_url
-        .map(|value| {
-          resolve_url(
-            &next_url,
-            &value,
-            &source.descriptor.network_origins.api,
-            source.allow_local_network,
-          )
-        })
-        .transpose()?
-    } else {
-      match page.next_cursor {
-        CatalogCursor::Missing => {
-          return Err(invalid(
-            "Native API pages must explicitly terminate with nextCursor: null",
-          ));
-        }
-        CatalogCursor::Done => None,
-        CatalogCursor::Next(cursor) => {
-          if cursor.is_empty() || cursor.len() > 8192 {
-            return Err(invalid("API cursor is empty or exceeds its safety limit"));
-          }
-          let mut url = initial_url.clone();
-          url
-            .query_pairs_mut()
-            .append_pair("cursor", &cursor)
-            .append_pair("limit", "100");
-          Some(url)
-        }
-      }
-    };
-    match continuation {
-      Some(url) => next_url = url,
-      None => return Ok(listings),
-    }
-  }
-  Err(invalid(
-    "Catalog pagination exceeded its 100-page budget; previous catalog retained",
-  ))
-}
-
-/// Validated templates are stored joined to their base URL, which percent-
-/// encodes the braces, so both spellings are expanded.
-fn expand_listing_template(template: &str, listing_id: &str) -> String {
-  let id = urlencoding::encode(listing_id);
-  template
-    .replace("%7BlistingId%7D", &id)
-    .replace("{listingId}", &id)
 }
 
 async fn fetch_release_history(

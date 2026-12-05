@@ -2,10 +2,14 @@
 import "./instrument";
 
 import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
+import { BaseWorker } from "@deadlock-mods/queue";
 import { type Context, Hono } from "hono";
 import { cronJobDefinitions } from "./config/cron-jobs";
+import { queueConfigs } from "./config/queues";
 import { env } from "./lib/env";
 import { logger } from "./lib/logger";
+import { redis } from "./lib/redis";
+import { SourceDirectoryCheckProcessor } from "./processors/source-directory-check";
 import { cronService } from "./services/cron";
 import { HealthService } from "./services/health";
 import { version } from "./version";
@@ -74,11 +78,21 @@ const main = async () => {
 
   cronService.start();
 
+  // One check at a time, so two entries for the same source identity cannot
+  // both pass the duplicate rule at once.
+  const sourceDirectoryWorker = new BaseWorker(
+    queueConfigs.sourceDirectoryCheck.name,
+    redis,
+    logger,
+    SourceDirectoryCheckProcessor.getInstance(),
+    1,
+  );
+
   process.on("SIGTERM", async () => {
     draining = true;
     logger.info("SIGTERM received, draining in-flight cron jobs");
 
-    await cronService.shutdown();
+    await Promise.all([cronService.shutdown(), sourceDirectoryWorker.close()]);
     process.exit(0);
   });
 

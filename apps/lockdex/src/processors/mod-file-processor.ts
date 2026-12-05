@@ -1,25 +1,21 @@
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
-import { RuntimeError } from "@deadlock-mods/common";
 import { db, type VpkIdentity, VpkRepository } from "@deadlock-mods/database";
 import { BaseProcessor } from "@deadlock-mods/queue";
-import { VpkParser } from "@deadlock-mods/vpk-parser";
-import { env } from "@/lib/env";
+import type { VpkFingerprint } from "@deadlock-mods/vpk-parser";
+import { MAX_FILE_SIZE } from "@/lib/constants";
 import { isDiskSpaceError, PermanentIngestionError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { ingestionStats } from "@/lib/metrics";
-import { Semaphore } from "@/lib/semaphore";
-import { archiveExtractorFactory } from "@/services/archive";
-import { diskSpaceMonitor } from "@/services/disk-space-monitor";
+import { processingSlots } from "@/lib/processing-slots";
+import {
+  ensureDiskSpace,
+  fingerprintVpk,
+  withExtractedVpks,
+} from "@/lib/vpk-archive";
 import { downloadService } from "@/services/download";
-import { sevenZipExtractor } from "@/services/extractors/7z-extractor";
-import { rarExtractor } from "@/services/extractors/rar-extractor";
-import { zipExtractor } from "@/services/extractors/zip-extractor";
+import { ExtractionTimeLimitError } from "@/services/extractors/extraction-budget";
+import { modFileProcessingQueue } from "@/services/queue";
 import { tempCleanupService } from "@/services/temp-cleanup";
 import type { ModFileProcessingJobData } from "@/types/jobs";
-
-export const MAX_FILE_SIZE = 256 * 1024 * 1024; // 256 MiB
-const VPK_EXTENSION = ".vpk";
 
 interface IndexSummary {
   vpks: number;
@@ -31,18 +27,9 @@ interface IndexSummary {
 export class ModFileProcessor extends BaseProcessor<ModFileProcessingJobData> {
   private static instance: ModFileProcessor | null = null;
   protected vpkRepository: VpkRepository;
-  // Downloads overlap freely; extraction and hashing are what use memory
-  private readonly processingSlots = new Semaphore(
-    env.LOCKDEX_PROCESSING_CONCURRENCY,
-  );
 
   private constructor() {
     super(logger);
-
-    archiveExtractorFactory.registerExtractor(zipExtractor);
-    archiveExtractorFactory.registerExtractor(rarExtractor);
-    archiveExtractorFactory.registerExtractor(sevenZipExtractor);
-
     this.vpkRepository = new VpkRepository(db);
   }
 
@@ -83,7 +70,7 @@ export class ModFileProcessor extends BaseProcessor<ModFileProcessingJobData> {
         return this.handleSuccess(jobData);
       }
 
-      await this.ensureDiskSpace(jobData.size);
+      await ensureDiskSpace(jobData.size);
 
       const startedAt = Date.now();
       ingestionStats.inFlight.downloading++;
@@ -104,7 +91,8 @@ export class ModFileProcessor extends BaseProcessor<ModFileProcessingJobData> {
       try {
         const queuedAt = Date.now();
         ingestionStats.inFlight.waitingForSlot++;
-        const summary = await this.processingSlots.run(async () => {
+        // Downloads overlap freely; extraction and hashing are what use memory
+        const summary = await processingSlots.run(async () => {
           ingestionStats.inFlight.waitingForSlot--;
           ingestionStats.inFlight.processing++;
           const slotWaitMs = Date.now() - queuedAt;
@@ -160,7 +148,12 @@ export class ModFileProcessor extends BaseProcessor<ModFileProcessingJobData> {
         }
       }
 
-      if (error instanceof PermanentIngestionError) {
+      // A busy worker can pass the time limit on a valid archive, so only the last attempt gives up
+      if (
+        error instanceof PermanentIngestionError ||
+        (error instanceof ExtractionTimeLimitError &&
+          (await modFileProcessingQueue.isLastAttempt(jobData)))
+      ) {
         // Recording the marker keeps the backfill from queueing this file again
         // until GameBanana reports new files for the submission
         if (!Number.isNaN(upstreamUpdatedAt.getTime())) {
@@ -181,97 +174,52 @@ export class ModFileProcessor extends BaseProcessor<ModFileProcessingJobData> {
     }
   }
 
-  private async ensureDiskSpace(fileSize: number): Promise<void> {
-    if (await diskSpaceMonitor.hasSpaceForFile(fileSize)) return;
-
-    this.logger.warn("Low disk space, running emergency cleanup");
-    await tempCleanupService.emergencyCleanup();
-    if (!(await diskSpaceMonitor.hasSpaceForFile(fileSize))) {
-      throw new RuntimeError("Insufficient disk space even after cleanup");
-    }
-  }
-
   private async indexArchive(
     archivePath: string,
     jobData: ModFileProcessingJobData,
     identity: VpkIdentity,
     upstreamUpdatedAt: Date,
   ): Promise<IndexSummary> {
-    const extractor = archiveExtractorFactory.getExtractor(jobData.file);
-    if (!extractor) {
-      throw new PermanentIngestionError(
-        `No extractor available for file: ${jobData.file}`,
-      );
-    }
-
-    const extraction = await extractor
-      .extractToTempDir(archivePath, { fileExtensions: [VPK_EXTENSION] })
-      .catch((error: Error) => {
-        throw isDiskSpaceError(error)
-          ? error
-          : new PermanentIngestionError(
-              "Archive could not be extracted",
-              error,
-            );
-      });
-
-    try {
-      if (extraction.errors.length > 0) {
-        this.logger
-          .withMetadata({ fileId: jobData.fileId, errors: extraction.errors })
+    const fileLog = this.logger.child().withContext({ fileId: jobData.fileId });
+    return withExtractedVpks(archivePath, jobData.file, async (extracted) => {
+      if (extracted.errors.length > 0) {
+        fileLog
+          .withMetadata({ errors: extracted.errors })
           .warn("Some archive entries failed to extract");
       }
 
       const summary: IndexSummary = {
-        vpks: 0,
+        vpks: extracted.vpks.length,
         duplicates: 0,
         unreadable: 0,
-        extractionErrors: extraction.errors.length,
+        extractionErrors: extracted.errors.length,
       };
-      const entries = await readdir(extraction.path, { recursive: true });
-      for (const sourcePath of entries) {
-        if (!sourcePath.toLowerCase().endsWith(VPK_EXTENSION)) continue;
-        summary.vpks++;
-
+      for (const vpk of extracted.vpks) {
+        const fingerprint = fingerprintVpk(vpk, fileLog);
+        if (!fingerprint) {
+          summary.unreadable++;
+          continue;
+        }
         const outcome = await this.indexVpk(
-          join(extraction.path, sourcePath),
-          sourcePath,
+          fingerprint,
+          vpk.sourcePath,
           identity,
           jobData.fileId,
           upstreamUpdatedAt,
         );
         if (outcome === "duplicate") summary.duplicates++;
-        if (outcome === "unreadable") summary.unreadable++;
       }
       return summary;
-    } finally {
-      await extraction.cleanup();
-    }
+    });
   }
 
   private async indexVpk(
-    vpkPath: string,
+    fp: VpkFingerprint,
     sourcePath: string,
     identity: VpkIdentity,
     fileId: string,
     upstreamUpdatedAt: Date,
   ) {
-    let parsed: ReturnType<typeof VpkParser.parseFile>;
-    try {
-      parsed = VpkParser.parseFile(vpkPath, {
-        includeMerkle: true,
-        includeEntries: false,
-      });
-    } catch (error) {
-      // One broken VPK should not cost the rest of the archive
-      this.logger
-        .withError(error)
-        .withMetadata({ fileId, sourcePath })
-        .warn("Skipping unreadable VPK");
-      return "unreadable" as const;
-    }
-
-    const fp = parsed.fingerprint;
     const { outcome } = await this.vpkRepository.upsertBySource(
       identity,
       fileId,

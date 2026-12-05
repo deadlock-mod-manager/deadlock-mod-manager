@@ -2,7 +2,7 @@ import { db, VpkRepository } from "@deadlock-mods/database";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { ingestionStats } from "@/lib/metrics";
-import { MAX_FILE_SIZE } from "@/processors/mod-file-processor";
+import { MAX_FILE_SIZE } from "@/lib/constants";
 import { archiveExtractorFactory } from "@/services/archive";
 import { modFileProcessingQueue } from "@/services/queue";
 import { version } from "@/version";

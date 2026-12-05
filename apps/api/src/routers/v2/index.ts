@@ -14,6 +14,7 @@ import { profileBackupsRouter } from "./profile-backups";
 import { profilesRouter } from "./profiles";
 import { reportsRouter } from "./reports";
 import { serversRouter } from "./servers";
+import { sourceDirectoryRouter } from "./source-directory";
 import { vpkRouter } from "./vpk";
 
 export const v2Router = {
@@ -33,5 +34,6 @@ export const v2Router = {
   ...profileBackupsRouter,
   ...reportsRouter,
   ...serversRouter,
+  ...sourceDirectoryRouter,
   ...featureFlagsRouter,
 };

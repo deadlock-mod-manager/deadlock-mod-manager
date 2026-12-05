@@ -1,17 +1,23 @@
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { ExtractionError } from "@deadlock-mods/common";
+import {
+  ExtractionError,
+  toErrorMessage,
+} from "@deadlock-mods/common/client-errors";
 import * as yauzl from "yauzl";
 import { matchesExtensions, toSafeTargetPath } from "@/lib/archive-paths";
+import { isDiskSpaceError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { ExtractionOptions, ExtractionResult } from "@/types/archive";
 import { ArchiveExtractor } from "../archive";
+import { ExtractionBudgetMeter } from "./extraction-budget";
 
 const openZip = (archivePath: string) =>
   new Promise<yauzl.ZipFile>((resolve, reject) => {
     yauzl.open(
       archivePath,
-      { lazyEntries: true, autoClose: false },
+      // The declared sizes that are budgeted bound what is written: an entry that unpacks to more fails
+      { lazyEntries: true, autoClose: false, validateEntrySizes: true },
       (error, zipfile) => {
         if (error || !zipfile) {
           reject(new ExtractionError("Failed to open ZIP file", error));
@@ -80,11 +86,8 @@ export class ZipExtractor extends ArchiveExtractor {
     archivePath: string,
     options: ExtractionOptions,
   ): Promise<ExtractionResult> {
-    const result: ExtractionResult = {
-      extractedFiles: [],
-      errors: [],
-      totalBytes: 0,
-    };
+    const result: ExtractionResult = { errors: [] };
+    const declared = new ExtractionBudgetMeter(options.budget);
     const zipfile = await openZip(archivePath);
 
     try {
@@ -100,18 +103,22 @@ export class ZipExtractor extends ArchiveExtractor {
           continue;
         }
 
+        declared.addFile();
+        declared.addBytes(entry.uncompressedSize);
+
         try {
           const readStream = await openReadStream(zipfile, entry);
           const writeStream = await this.createSafeWriteStream(
             toSafeTargetPath(options.targetDir, entry.fileName),
           );
           await pipeline(readStream, writeStream);
-          result.extractedFiles.push(entry.fileName);
-          result.totalBytes += entry.uncompressedSize;
         } catch (error) {
+          if (error instanceof Error && isDiskSpaceError(error)) {
+            throw error;
+          }
           result.errors.push({
             file: entry.fileName,
-            error: error instanceof Error ? error.message : String(error),
+            error: toErrorMessage(error),
           });
         }
       }
