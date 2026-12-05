@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{
-  Arc,
+  Arc, PoisonError,
   atomic::{AtomicU64, Ordering},
 };
 use tauri::Emitter;
@@ -197,6 +197,7 @@ pub struct DownloadResumedEvent {
 pub struct DownloadStatus {
   pub mod_id: String,
   pub status: String,
+  pub attempt_id: Option<String>,
 }
 
 struct ActiveDownload {
@@ -204,11 +205,12 @@ struct ActiveDownload {
   pause: PauseHandle,
   status: String,
   profile_folder: Option<String>,
+  attempt_id: Option<String>,
   /// Its files are going into the game, so a cancel no longer stops it.
   installing: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct PreparedDownload {
   pub vpk_paths: Vec<PathBuf>,
   /// What was actually prepared, so the installed mod stops reporting the
@@ -218,6 +220,34 @@ pub struct PreparedDownload {
   /// prepared and `file_tree` is what the user picks from.
   pub selection_required: bool,
   scratch_paths: Vec<PathBuf>,
+  install: Option<UpdateInstall>,
+}
+
+/// An update whose prepared files its caller is putting into the game.
+#[derive(Debug)]
+struct InstallingUpdate {
+  mod_id: String,
+  profile_folder: Option<String>,
+}
+
+type InstallingUpdates = Arc<std::sync::Mutex<HashMap<u64, InstallingUpdate>>>;
+
+/// Travels with a prepared update to its caller, so a cancel stays refused
+/// until the caller has installed it and dropped the update.
+#[derive(Debug)]
+struct UpdateInstall {
+  installing: InstallingUpdates,
+  operation_id: u64,
+}
+
+impl Drop for UpdateInstall {
+  fn drop(&mut self) {
+    self
+      .installing
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .remove(&self.operation_id);
+  }
 }
 
 impl PreparedDownload {
@@ -259,6 +289,7 @@ struct QueuedDownload {
 pub struct DownloadManager {
   queue: Arc<Mutex<VecDeque<QueuedDownload>>>,
   active_downloads: Arc<Mutex<HashMap<String, ActiveDownload>>>,
+  installing_updates: InstallingUpdates,
   app_handle: AppHandle,
   processing: Arc<Mutex<bool>>,
   next_operation_id: AtomicU64,
@@ -269,6 +300,7 @@ impl DownloadManager {
     Self {
       queue: Arc::new(Mutex::new(VecDeque::new())),
       active_downloads: Arc::new(Mutex::new(HashMap::new())),
+      installing_updates: InstallingUpdates::default(),
       app_handle,
       processing: Arc::new(Mutex::new(false)),
       next_operation_id: AtomicU64::new(1),
@@ -353,6 +385,7 @@ impl DownloadManager {
 
     let queue_clone = Arc::clone(&self.queue);
     let active_clone = Arc::clone(&self.active_downloads);
+    let installing_clone = Arc::clone(&self.installing_updates);
     let app_handle = self.app_handle.clone();
     let processing_clone = Arc::clone(&self.processing);
 
@@ -373,6 +406,7 @@ impl DownloadManager {
                   pause: pause.clone(),
                   status: "downloading".to_string(),
                   profile_folder: queued.task.profile_folder.clone(),
+                  attempt_id: queued.task.attempt_id.clone(),
                   installing: false,
                 },
               );
@@ -410,7 +444,12 @@ impl DownloadManager {
               Self::remove_partials(&queued.task).await;
               (queued, Err(Error::DownloadCancelled))
             } else {
-              active_clone.lock().await.remove(&mod_id);
+              let mut active = active_clone.lock().await;
+              active.remove(&mod_id);
+              // Under the lock a cancel takes, so it finds the update in one of the two.
+              let result = result
+                .map(|prepared| Self::hold_update_install(prepared, &queued, &installing_clone));
+              drop(active);
               // A file that stopped for a pause just before the cancel kept its partial.
               if cancel_token.is_cancelled() {
                 Self::remove_partials(&queued.task).await;
@@ -692,6 +731,7 @@ impl DownloadManager {
             file_tree: None,
             selection_required: false,
             scratch_paths: Vec::new(),
+            install: None,
           });
         }
         Self::process_downloaded_files(
@@ -707,6 +747,7 @@ impl DownloadManager {
           file_tree: None,
           selection_required: false,
           scratch_paths: Vec::new(),
+          install: None,
         })
       }
       DownloadPurpose::PrepareUpdate => {
@@ -730,13 +771,7 @@ impl DownloadManager {
             ..prepared
           }),
           Err(error) => {
-            PreparedDownload {
-              vpk_paths: Vec::new(),
-              file_tree: None,
-              selection_required: false,
-              scratch_paths,
-            }
-            .remove_scratch_files();
+            remove_scratch_paths(&scratch_paths);
             Err(error)
           }
         }
@@ -1105,6 +1140,7 @@ impl DownloadManager {
           file_tree: Some(tree),
           selection_required: true,
           scratch_paths: Vec::new(),
+          install: None,
         });
       }
 
@@ -1143,6 +1179,7 @@ impl DownloadManager {
         file_tree: (!tree.files.is_empty()).then_some(tree),
         selection_required: false,
         scratch_paths: Vec::new(),
+        install: None,
       })
     }
     .await;
@@ -1895,6 +1932,7 @@ impl DownloadManager {
 
     let written: Vec<PathBuf> = std::iter::once(extraction_root.clone())
       .chain(stash_written)
+      .chain(downloaded_files.iter().cloned())
       .collect();
     Self::begin_extracted_install(
       active_downloads,
@@ -2061,7 +2099,13 @@ impl DownloadManager {
     // queue and active while holding both, so it can't slip past the two checks.
     let (dropped, cancelled) = {
       let mut queue = self.queue.lock().await;
-      let cancelled = Self::cancel_active(&mut *self.active_downloads.lock().await, mod_id)?;
+      let cancelled = {
+        let mut active = self.active_downloads.lock().await;
+        Self::refuse_during_update_install(&self.installing_updates, |update| {
+          update.mod_id == mod_id
+        })?;
+        Self::cancel_active(&mut active, mod_id)?
+      };
       let dropped = Self::cancel_queued(&mut queue, mod_id);
       // Still holding the queue, so a download of the same mod queued meanwhile
       // can't start writing partials this removes.
@@ -2137,6 +2181,45 @@ impl DownloadManager {
     Ok(())
   }
 
+  fn hold_update_install(
+    mut prepared: PreparedDownload,
+    queued: &QueuedDownload,
+    installing: &InstallingUpdates,
+  ) -> PreparedDownload {
+    if matches!(queued.purpose, DownloadPurpose::PrepareUpdate) && !prepared.selection_required {
+      installing
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(
+          queued.operation_id,
+          InstallingUpdate {
+            mod_id: queued.task.mod_id.clone(),
+            profile_folder: queued.task.profile_folder.clone(),
+          },
+        );
+      prepared.install = Some(UpdateInstall {
+        installing: Arc::clone(installing),
+        operation_id: queued.operation_id,
+      });
+    }
+    prepared
+  }
+
+  fn refuse_during_update_install(
+    installing: &InstallingUpdates,
+    targets: impl Fn(&InstallingUpdate) -> bool,
+  ) -> Result<(), Error> {
+    if installing
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .values()
+      .any(targets)
+    {
+      return Err(Error::DownloadInstalling);
+    }
+    Ok(())
+  }
+
   /// The extraction goes into the game from here, unless the cancel won: then
   /// the `written` scratch paths are removed and the game folder is untouched.
   async fn begin_extracted_install(
@@ -2203,6 +2286,9 @@ impl DownloadManager {
     let (dropped, cancelled) = {
       let mut queue = self.queue.lock().await;
       let mut active = self.active_downloads.lock().await;
+      Self::refuse_during_update_install(&self.installing_updates, |update| {
+        update.profile_folder.as_deref() == Some(profile_folder)
+      })?;
       let cancelled = Self::cancel_profile_active(&mut active, profile_folder)?;
       drop(active);
       let dropped = Self::take_queued(&mut queue, |queued| {
@@ -2399,6 +2485,7 @@ impl DownloadManager {
     Ok(active.get(mod_id).map(|download| DownloadStatus {
       mod_id: mod_id.to_string(),
       status: download.status.clone(),
+      attempt_id: download.attempt_id.clone(),
     }))
   }
 
@@ -2429,10 +2516,12 @@ impl DownloadManager {
       .map(|queued| DownloadStatus {
         mod_id: queued.task.mod_id.clone(),
         status: if queued.paused { "paused" } else { "queued" }.to_string(),
+        attempt_id: queued.task.attempt_id.clone(),
       });
     let running = active.iter().map(|(mod_id, download)| DownloadStatus {
       mod_id: mod_id.clone(),
       status: download.status.clone(),
+      attempt_id: download.attempt_id.clone(),
     });
     queued.chain(running).collect()
   }
@@ -2582,6 +2671,7 @@ mod tests {
         pause,
         status: if paused { "paused" } else { "downloading" }.to_string(),
         profile_folder: None,
+        attempt_id: None,
         installing: false,
       },
     )])
@@ -2650,6 +2740,34 @@ mod tests {
       "an install keeps the extraction it places"
     );
     assert!(downloads.lock().await["skin"].installing);
+  }
+
+  #[test]
+  fn a_cancel_stays_refused_until_the_caller_installs_the_prepared_update() {
+    let installing = InstallingUpdates::default();
+    let update = QueuedDownload {
+      purpose: DownloadPurpose::PrepareUpdate,
+      ..queued("skin")
+    };
+    let prepared = DownloadManager::hold_update_install(
+      PreparedDownload {
+        vpk_paths: Vec::new(),
+        file_tree: None,
+        selection_required: false,
+        scratch_paths: Vec::new(),
+        install: None,
+      },
+      &update,
+      &installing,
+    );
+    let refused = |mod_id: &str| {
+      DownloadManager::refuse_during_update_install(&installing, |update| update.mod_id == mod_id)
+    };
+    assert!(matches!(refused("skin"), Err(Error::DownloadInstalling)));
+    assert!(refused("map").is_ok());
+
+    drop(prepared);
+    assert!(refused("skin").is_ok());
   }
 
   #[test]

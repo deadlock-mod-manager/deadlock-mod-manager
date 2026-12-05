@@ -42,7 +42,7 @@ const handlers = new Map<string, (event: { payload: Payload }) => void>();
 /** The attempt each `queue_download` call named, in order. */
 const queued: (string | undefined)[] = [];
 /** What `get_all_downloads` reports to the startup reconciliation. */
-const running: { modId: string }[] = [];
+const running: { modId: string; attemptId?: string }[] = [];
 /** The mod each `cancel_download` call named, in order. */
 const cancelled: (string | undefined)[] = [];
 /** Whether `cancel_download` refuses because the download is installing. */
@@ -234,15 +234,21 @@ describe("download events from an earlier attempt", () => {
     expect(libraryStatus()).toBe(ModStatus.Extracting);
   });
 
-  it("mark an orphan that is already installing downloaded, not failed", async () => {
+  it("settle an orphan that is already installing by its own outcome", async () => {
     placeInLibrary(ModStatus.Extracting);
     await downloadManager.cleanup();
-    running.push({ modId: MOD_ID });
+    running.push({ modId: MOD_ID, attemptId: "orphan" });
     installing.refuse = true;
     await downloadManager.init();
 
     expect(cancelled).toEqual([MOD_ID]);
-    expect(libraryStatus()).toBe(ModStatus.Downloaded);
+    expect(libraryStatus()).toBe(ModStatus.Extracting);
+    deliver("download-error", "orphan", {
+      error: "Install failed",
+      reason: null,
+      retryAfterSecs: null,
+    });
+    expect(libraryStatus()).toBe(ModStatus.FailedToDownload);
   });
 
   it("still fail the retry when the retry itself fails", async () => {

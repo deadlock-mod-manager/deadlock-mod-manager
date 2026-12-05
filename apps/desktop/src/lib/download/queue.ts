@@ -20,7 +20,8 @@ export class DownloadAlreadyQueuedError extends Error {}
 
 /**
  * The backend refused a cancel because the download's files are already going
- * into the game. It still ends downloaded, so a caller must not mark it failed.
+ * into the game. Its own completion or error settles it, so a caller must not
+ * mark it failed.
  */
 export class DownloadInstallingError extends BaseError {
   readonly code = GenericErrorCode.RUNTIME_ERROR;
@@ -78,6 +79,26 @@ export class DownloadQueue {
   }
   clear() {
     this.pending.clear();
+  }
+
+  /**
+   * Takes over a backend download a reloaded window lost track of, so the
+   * attempt's own events settle the mod. The window that queued it already
+   * started its analytics attempt.
+   */
+  adopt(mod: DownloadableMod, attemptId: string) {
+    if (this.pending.has(mod.remoteId)) return;
+    this.pending.set(mod.remoteId, {
+      mod,
+      attemptId,
+      attempt: { finish: () => false },
+      quietCancels: 0,
+      started: true,
+    });
+  }
+  /** Drops an adopted download without settling it. */
+  release(modId: string, attemptId: string) {
+    if (this.attempt(modId, attemptId)) this.pending.delete(modId);
   }
 
   add(mod: DownloadableMod) {

@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import i18n from "i18next";
 import type { StateCreator } from "zustand";
 import { getMod } from "@/lib/api-client";
-import { DownloadInstallingError } from "@/lib/download/queue";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import type { ImportedModDownloads } from "@/lib/profiles/types";
@@ -38,6 +37,8 @@ import { isPlainObject } from "../merge";
 import { applyToModsInProfile } from "../utils/mod-slice";
 import { invokeGuarded } from "@/lib/game-guard";
 
+type DeleteProfileResult = "deleted" | "installing" | "failed";
+
 export interface ProfilesState {
   profiles: Record<ProfileId, ModProfile>;
   activeProfileId: ProfileId;
@@ -48,7 +49,7 @@ export interface ProfilesState {
     name: string,
     description?: string,
   ) => Promise<ProfileId | null>;
-  deleteProfile: (profileId: ProfileId) => Promise<boolean>;
+  deleteProfile: (profileId: ProfileId) => Promise<DeleteProfileResult>;
   updateProfile: (
     profileId: ProfileId,
     updates: Partial<Pick<ModProfile, "name" | "description">>,
@@ -662,7 +663,7 @@ export const createProfilesSlice: StateCreator<
     const profile = profiles[profileId];
 
     if (!profile || profile.isDefault) {
-      return false;
+      return "failed";
     }
 
     const isDeletingActiveProfile = activeProfileId === profileId;
@@ -731,7 +732,7 @@ export const createProfilesSlice: StateCreator<
         };
       });
 
-      return true;
+      return "deleted";
     } catch (error) {
       if (switchedToFallback) {
         set({
@@ -749,10 +750,10 @@ export const createProfilesSlice: StateCreator<
         .withError(error);
       if (isTauriError(error) && error.kind === "downloadInstalling") {
         log.warn("Profile delete refused while one of its mods installs");
-        throw new DownloadInstallingError(getErrorMessage(error), error);
+        return "installing";
       }
       log.error("Failed to delete profile");
-      return false;
+      return "failed";
     } finally {
       if (isDeletingActiveProfile) {
         set({ isSwitching: false });

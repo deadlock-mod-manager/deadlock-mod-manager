@@ -96,6 +96,13 @@ const cancelBackendDownload = async (modId: string) => {
   }
 };
 
+interface BackendDownload {
+  modId: string;
+  attemptId: AttemptId;
+}
+
+const noop = () => undefined;
+
 interface DownloadPausedEvent {
   modId: string;
 }
@@ -346,9 +353,9 @@ class DownloadManager {
   }
 
   private async reconcileStaleDownloads() {
-    let activeDownloads: { modId: string }[] = [];
+    let activeDownloads: BackendDownload[] = [];
     try {
-      activeDownloads = (await this.getAllDownloads()) as { modId: string }[];
+      activeDownloads = await this.getAllDownloads();
     } catch (error) {
       logger
         .withError(error)
@@ -358,25 +365,33 @@ class DownloadManager {
 
     // A webview reload drops the queue entries that route backend events to a
     // mod, so a download the backend kept running can never report progress or
-    // completion. Cancel it; the stale scan below then offers a retry. A cancel
-    // refused because its files are already going into the game marks it
-    // Downloaded instead, as its completion event names an attempt this window
-    // no longer tracks.
-    const installing = new Set<string>();
+    // completion. Cancel it; the stale scan below then offers a retry. It is
+    // adopted first, so one whose files are already going into the game refuses
+    // the cancel and its own outcome settles it, even if that arrives before
+    // the refusal does.
     await Promise.allSettled(
       activeDownloads
         .filter(({ modId }) => !this.isQueued(modId))
-        .map(async ({ modId }) => {
+        .map(async ({ modId, attemptId }) => {
           logger
             .withMetadata({ mod: modId })
             .warn("Cancelling backend download orphaned by a reload");
+          const adopted =
+            attemptId !== null && this.adoptOrphan(modId, attemptId);
           try {
-            await cancelBackendDownload(modId);
+            if (adopted) {
+              await this.downloads.cancel(modId, false);
+            } else {
+              await cancelBackendDownload(modId);
+            }
           } catch (error) {
             if (error instanceof DownloadInstallingError) {
-              installing.add(modId);
+              logger
+                .withMetadata({ mod: modId })
+                .info("Orphaned download is already installing; following it");
               return;
             }
+            if (adopted) this.downloads.release(modId, attemptId);
             logger
               .withMetadata({ mod: modId })
               .withError(error)
@@ -399,13 +414,6 @@ class DownloadManager {
     );
 
     for (const mod of staleMods) {
-      if (installing.has(mod.remoteId)) {
-        logger
-          .withMetadata({ mod: mod.remoteId })
-          .info("Orphaned download is already installing; marking Downloaded");
-        store.setModStatus(mod.remoteId, ModStatus.Downloaded);
-        continue;
-      }
       logger
         .withMetadata({ mod: mod.remoteId, previousStatus: mod.status })
         .warn(
@@ -413,6 +421,26 @@ class DownloadManager {
         );
       store.setModStatus(mod.remoteId, ModStatus.FailedToDownload);
     }
+  }
+
+  /** Whether the mod is in the library, so its download could be adopted. */
+  private adoptOrphan(modId: string, attemptId: string) {
+    const store = usePersistedStore.getState();
+    const mod = (
+      store.profiles[store.activeProfileId]?.mods ?? store.localMods
+    ).find(({ remoteId }) => remoteId === modId);
+    if (!mod) return false;
+    this.downloads.adopt(
+      {
+        ...mod,
+        onStart: noop,
+        onProgress: noop,
+        onComplete: () => store.setModStatus(modId, ModStatus.Downloaded),
+        onError: () => store.setModStatus(modId, ModStatus.FailedToDownload),
+      },
+      attemptId,
+    );
+    return true;
   }
 
   setFontsFoundHandler(
@@ -567,7 +595,7 @@ class DownloadManager {
 
   async getAllDownloads() {
     try {
-      return await invoke("get_all_downloads");
+      return await invoke<BackendDownload[]>("get_all_downloads");
     } catch (error) {
       logger.withError(error).error("Failed to get all downloads");
       throw error;
