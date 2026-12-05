@@ -53,6 +53,7 @@ const CHOICES_ZIP: &[u8] = include_bytes!(concat!(
 #[derive(Clone)]
 struct Response {
   status: u16,
+  content_type: &'static str,
   bytes: Vec<u8>,
   location: Option<String>,
 }
@@ -102,6 +103,7 @@ impl SourceServer {
           .cloned()
           .unwrap_or(Response {
             status: 404,
+            content_type: "application/json",
             bytes: b"missing fixture".to_vec(),
             location: None,
           });
@@ -111,9 +113,10 @@ impl SourceServer {
           .map(|location| format!("Location: {location}\r\n"))
           .unwrap_or_default();
         let header = format!(
-          "HTTP/1.1 {} Fixture\r\nContent-Length: {}\r\nContent-Type: application/json\r\n{location}Connection: close\r\n\r\n",
+          "HTTP/1.1 {} Fixture\r\nContent-Length: {}\r\nContent-Type: {}\r\n{location}Connection: close\r\n\r\n",
           response.status,
-          response.bytes.len()
+          response.bytes.len(),
+          response.content_type
         );
         let _ = connection.write_all(header.as_bytes());
         let _ = connection.write_all(&response.bytes);
@@ -148,10 +151,15 @@ impl SourceServer {
   }
 
   fn set_bytes(&self, path: &str, bytes: Vec<u8>) {
+    self.set_typed_bytes(path, "application/json", bytes);
+  }
+
+  fn set_typed_bytes(&self, path: &str, content_type: &'static str, bytes: Vec<u8>) {
     self.routes.lock().unwrap().insert(
       path.into(),
       Response {
         status: 200,
+        content_type,
         bytes,
         location: None,
       },
@@ -163,6 +171,7 @@ impl SourceServer {
       path.into(),
       Response {
         status: 302,
+        content_type: "application/json",
         bytes: Vec::new(),
         location: Some(location),
       },
@@ -184,6 +193,7 @@ impl SourceServer {
       path.into(),
       Response {
         status: 503,
+        content_type: "application/json",
         bytes: b"source offline".to_vec(),
         location: None,
       },
@@ -251,7 +261,7 @@ async fn preview_is_non_enrolling_and_local_network_needs_explicit_consent() {
     descriptor["description"] = json!("  Example kits  ")
   });
   let browsed = manager
-    .browse(&server.descriptor_url(), true)
+    .browse(&server.descriptor_url(), true, "my-community")
     .await
     .unwrap();
   assert_eq!(browsed.description.as_deref(), Some("Example kits"));
@@ -259,6 +269,13 @@ async fn preview_is_non_enrolling_and_local_network_needs_explicit_consent() {
   assert_eq!(browsed.listings.len(), 1);
   assert!(manager.list().await.unwrap().is_empty());
   assert!(!temp.path().join("sources.json").exists());
+  server.unavailable("/catalog.json");
+  let renamed = manager
+    .browse(&server.descriptor_url(), true, "previous-source")
+    .await
+    .unwrap_err()
+    .to_string();
+  assert!(renamed.contains("different source"), "{renamed}");
   server.edit_json("/dmm-source.json", |descriptor| {
     descriptor["protocolVersion"] = json!("999")
   });
@@ -523,6 +540,82 @@ async fn failed_later_page_and_mixed_snapshot_preserve_complete_catalog_across_r
       .unwrap()
       .last_error
       .is_some()
+  );
+}
+
+#[tokio::test]
+async fn oversized_catalog_metadata_is_rejected_before_later_pages_are_fetched() {
+  let server = SourceServer::start();
+  let temp = tempfile::tempdir().unwrap();
+  let manager = NativeSourceManager::open(temp.path().join("sources.json")).unwrap();
+  let added = manager.add(&server.descriptor_url(), true).await.unwrap();
+  let description = "d".repeat(512 * 1024);
+  for page in 0..7 {
+    let items: Vec<Value> = (0..19)
+      .map(|item| {
+        json!({
+          "id": format!("listing-{page}-{item}"),
+          "title": "Long description",
+          "availability": "unavailable",
+          "description": description,
+        })
+      })
+      .collect();
+    let path = match page {
+      0 => "/catalog.json".to_string(),
+      page => format!("/page-{page}.json"),
+    };
+    server.set_json(
+      &path,
+      json!({"snapshotId":"large", "items":items, "nextUrl":format!("./page-{}.json", page + 1)}),
+    );
+  }
+  server.unavailable("/page-7.json");
+  let error = manager.refresh(&added.key).await.unwrap_err().to_string();
+  assert!(error.contains("64 MiB"), "{error}");
+  assert_eq!(manager.query(&added.key, "").await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn browse_drops_covers_past_its_budget_instead_of_failing() {
+  let server = SourceServer::start();
+  let temp = tempfile::tempdir().unwrap();
+  let manager = NativeSourceManager::open(temp.path().join("sources.json")).unwrap();
+  server.edit_json("/dmm-source.json", |descriptor| {
+    descriptor["networkOrigins"]["media"] = json!([server.origin])
+  });
+  let mut cover = b"\x89PNG\r\n\x1a\n".to_vec();
+  cover.resize(2 * 1024 * 1024, 0);
+  server.set_typed_bytes("/cover.png", "image/png", cover);
+  let items: Vec<Value> = (0..25)
+    .map(|item| {
+      json!({
+        "id": format!("cover-{item}"),
+        "title": "Large cover",
+        "availability": "unavailable",
+        "images": ["./cover.png"],
+      })
+    })
+    .collect();
+  server.set_json(
+    "/catalog.json",
+    json!({"snapshotId":"covers", "items":items}),
+  );
+  let browsed = manager
+    .browse(&server.descriptor_url(), true, "my-community")
+    .await
+    .unwrap();
+  assert_eq!(browsed.listings.len(), 25);
+  let covered = browsed
+    .listings
+    .iter()
+    .take_while(|listing| listing.image.is_some())
+    .count();
+  assert!(covered > 0 && covered < 25, "{covered} covers");
+  assert!(
+    browsed.listings[covered..]
+      .iter()
+      .all(|listing| listing.image.is_none())
   );
 }
 

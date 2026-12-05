@@ -11,10 +11,17 @@ use super::validation::{normalize_listing, validate_release};
 const MAX_PAGES: usize = 100;
 const MAX_LISTINGS: usize = 10_000;
 const MAX_REFRESH_DOCUMENTS: usize = 1_000;
+const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
+const MAX_BROWSE_COVER_BYTES: usize = 32 * 1024 * 1024;
+const LISTING_IMAGES: usize = 4;
 const IMAGE_REQUESTS: usize = 4;
 
 pub(super) async fn browse(summary: NativeSourceSummary) -> Result<NativeSourceBrowse, Error> {
-  let listings = bounded_catalog(&summary, 1).await?;
+  let listings = within_operation_budget(
+    browse_listings(&summary),
+    "Browsing exceeded its two-minute operation budget",
+  )
+  .await?;
   let NativeSourceSummary {
     accepted_origin,
     descriptor,
@@ -26,11 +33,26 @@ pub(super) async fn browse(summary: NativeSourceSummary) -> Result<NativeSourceB
     description: descriptor.description,
     accepted_origin,
     download_origins: descriptor.network_origins.downloads,
-    listings: listings
+    listings,
+  })
+}
+
+async fn browse_listings(
+  source: &NativeSourceSummary,
+) -> Result<Vec<NativeSourceBrowseListing>, Error> {
+  let mut listings = fetch_listings(source).await?;
+  listings.retain(|listing| listing.availability != NativeSourceAvailability::Removed);
+  let cover_urls = listings
+    .iter()
+    .map(|listing| listing.images.first().cloned())
+    .collect();
+  let covers = fetch_covers(source, cover_urls).await;
+  Ok(
+    listings
       .into_iter()
-      .filter(|listing| listing.availability != NativeSourceAvailability::Removed)
-      .map(|listing| NativeSourceBrowseListing {
-        image: listing.images.into_iter().next(),
+      .zip(covers.into_iter().chain(std::iter::repeat(None)))
+      .map(|(listing, image)| NativeSourceBrowseListing {
+        image,
         id: listing.id,
         title: listing.title,
         hero: listing.hero,
@@ -39,44 +61,68 @@ pub(super) async fn browse(summary: NativeSourceSummary) -> Result<NativeSourceB
         is_nsfw: listing.is_nsfw,
       })
       .collect(),
-  })
+  )
+}
+
+/// Covers load in catalog order until the next one would exceed the cover
+/// budget. Listings after that point are browsed without an image.
+async fn fetch_covers(
+  source: &NativeSourceSummary,
+  cover_urls: Vec<Option<String>>,
+) -> Vec<Option<String>> {
+  let mut requests = futures::stream::iter(cover_urls)
+    .map(|url| async move {
+      super::media::raster_data_url(&url?, source.allow_local_network)
+        .await
+        .ok()
+    })
+    .buffered(IMAGE_REQUESTS);
+  let mut covers = Vec::new();
+  let mut cover_bytes = 0;
+  while let Some(cover) = requests.next().await {
+    cover_bytes += cover.as_ref().map_or(0, String::len);
+    if cover_bytes > MAX_BROWSE_COVER_BYTES {
+      break;
+    }
+    covers.push(cover);
+  }
+  covers
 }
 
 pub(super) async fn bounded_catalog(
   source: &NativeSourceSummary,
-  images_per_listing: usize,
 ) -> Result<Vec<NativeSourceListing>, Error> {
-  tokio::time::timeout(
-    std::time::Duration::from_secs(120),
-    fetch_catalog(source, images_per_listing),
+  within_operation_budget(
+    async {
+      let listings = fetch_listings(source).await?;
+      hydrate_listing_images(source, listings).await
+    },
+    "Refresh exceeded its two-minute operation budget; previous catalog retained",
   )
   .await
-  .map_err(|_| {
-    invalid("Refresh exceeded its two-minute operation budget; previous catalog retained")
-  })?
 }
 
-async fn fetch_catalog(
-  source: &NativeSourceSummary,
-  images_per_listing: usize,
-) -> Result<Vec<NativeSourceListing>, Error> {
-  let listings = fetch_listings(source).await?;
-  hydrate_listing_images(source, listings, images_per_listing).await
+async fn within_operation_budget<T>(
+  operation: impl Future<Output = Result<T, Error>>,
+  timeout_message: &str,
+) -> Result<T, Error> {
+  tokio::time::timeout(std::time::Duration::from_secs(120), operation)
+    .await
+    .map_err(|_| invalid(timeout_message))?
 }
 
 /// Up to `IMAGE_REQUESTS` listings load images at once, each one image at a
 /// time, so a source never has more media requests in flight than its budget.
 /// `buffered` yields in catalog order, which keeps the snapshot budget check
-/// and each listing's cover image deterministic.
+/// deterministic.
 async fn hydrate_listing_images(
   source: &NativeSourceSummary,
   listings: Vec<NativeSourceListing>,
-  images_per_listing: usize,
 ) -> Result<Vec<NativeSourceListing>, Error> {
   let mut hydrated = futures::stream::iter(listings)
     .map(|mut listing| async move {
       let image_urls = std::mem::take(&mut listing.images);
-      for url in image_urls.iter().take(images_per_listing) {
+      for url in image_urls.iter().take(LISTING_IMAGES) {
         if let Ok(data_url) = super::media::raster_data_url(url, source.allow_local_network).await {
           listing.images.push(data_url);
         }
@@ -85,19 +131,24 @@ async fn hydrate_listing_images(
     })
     .buffered(IMAGE_REQUESTS);
   let mut listings = Vec::new();
-  let mut catalog_bytes = 0;
+  let mut snapshot_bytes = 0;
   while let Some(listing) = hydrated.next().await {
-    catalog_bytes += serde_json::to_vec(&listing)
-      .map_err(|_| invalid("Could not index listing"))?
-      .len();
-    if catalog_bytes > 64 * 1024 * 1024 {
-      return Err(invalid(
-        "Catalog exceeded its 64 MiB normalized snapshot budget",
-      ));
-    }
+    count_snapshot_bytes(&mut snapshot_bytes, &listing)?;
     listings.push(listing);
   }
   Ok(listings)
+}
+
+fn count_snapshot_bytes(total: &mut usize, listing: &NativeSourceListing) -> Result<(), Error> {
+  *total += serde_json::to_vec(listing)
+    .map_err(|_| invalid("Could not index listing"))?
+    .len();
+  if *total > MAX_SNAPSHOT_BYTES {
+    return Err(invalid(
+      "Catalog exceeded its 64 MiB normalized snapshot budget",
+    ));
+  }
+  Ok(())
 }
 
 async fn fetch_listings(source: &NativeSourceSummary) -> Result<Vec<NativeSourceListing>, Error> {
@@ -114,6 +165,7 @@ async fn fetch_listings(source: &NativeSourceSummary) -> Result<Vec<NativeSource
   let mut listings = Vec::new();
   let mut ids = HashSet::new();
   let mut documents = 0;
+  let mut metadata_bytes = 0;
   for _ in 0..MAX_PAGES {
     if !visited.insert(next_url.to_string()) {
       return Err(invalid("Catalog pagination repeated a URL or cursor"));
@@ -191,6 +243,7 @@ async fn fetch_listings(source: &NativeSourceSummary) -> Result<Vec<NativeSource
           "Refresh exceeded its 1000-document budget; previous catalog retained",
         ));
       }
+      count_snapshot_bytes(&mut metadata_bytes, &listing)?;
       listings.push(listing);
     }
     let continuation = if is_static {

@@ -25,9 +25,14 @@ pub async fn browse_native_source(
   state: State<'_, NativeSourceManager>,
   descriptor_url: String,
   allow_local_network: Option<bool>,
+  expected_source_id: String,
 ) -> Result<NativeSourceBrowse, Error> {
   state
-    .browse(&descriptor_url, allow_local_network.unwrap_or(false))
+    .browse(
+      &descriptor_url,
+      allow_local_network.unwrap_or(false),
+      &expected_source_id,
+    )
     .await
 }
 

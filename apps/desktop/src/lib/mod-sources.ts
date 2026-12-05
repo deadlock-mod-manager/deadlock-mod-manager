@@ -81,10 +81,17 @@ export const previewNativeSource = (descriptorUrl: string) =>
     descriptorUrl,
     allowLocalNetwork,
   });
-export const browseNativeSource = (descriptorUrl: string) =>
+export const browseNativeSource = ({
+  descriptorUrl,
+  sourceId,
+}: {
+  descriptorUrl: string;
+  sourceId: string;
+}) =>
   invokeNative<NativeSourceBrowse>("browse_native_source", {
     descriptorUrl,
     allowLocalNetwork,
+    expectedSourceId: sourceId,
   });
 export const addNativeSource = ({
   descriptorUrl,

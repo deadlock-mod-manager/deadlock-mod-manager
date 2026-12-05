@@ -1,3 +1,4 @@
+import type { SourceDirectoryEntryDto } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Empty,
@@ -32,14 +33,14 @@ const compareListings = (sort: PreviewSort) =>
         (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
 
 export const SourcePreviewCatalog = ({
-  descriptorUrl,
+  entry,
   added,
 }: {
-  descriptorUrl: string;
+  entry: Pick<SourceDirectoryEntryDto, "descriptorUrl" | "sourceId">;
   added: boolean;
 }) => {
   const { t, i18n } = useTranslation();
-  const browse = useBrowseNativeSource(descriptorUrl);
+  const browse = useBrowseNativeSource(entry);
   const hideAdult = usePersistedStore(
     (state) => state.nsfwSettings.hideNSFW || state.modsFilters.hideNSFW,
   );

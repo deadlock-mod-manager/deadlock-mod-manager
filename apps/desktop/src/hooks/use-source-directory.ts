@@ -38,10 +38,13 @@ export const useSuggestToDirectory = () =>
     meta: { skipGlobalErrorHandler: true },
   });
 
-export const useBrowseNativeSource = (descriptorUrl: string) =>
+export const useBrowseNativeSource = (source: {
+  descriptorUrl: string;
+  sourceId: string;
+}) =>
   useQuery({
-    queryKey: ["browse-native-source", descriptorUrl],
-    queryFn: () => browseNativeSource(descriptorUrl),
+    queryKey: ["browse-native-source", source.descriptorUrl, source.sourceId],
+    queryFn: () => browseNativeSource(source),
     staleTime: STALE_TIME_API,
     retry: false,
     meta: { skipGlobalErrorHandler: true },

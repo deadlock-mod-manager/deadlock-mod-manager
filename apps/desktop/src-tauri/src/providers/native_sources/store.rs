@@ -16,7 +16,6 @@ use super::validation::{validate_descriptor, validate_release};
 
 const MAX_HISTORY_PAGES: usize = 20;
 const MAX_HISTORY_RELEASES: usize = 500;
-const LISTING_IMAGES: usize = 4;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Registry {
@@ -163,7 +162,7 @@ impl NativeSourceManager {
       return Err(invalid("This source is already added"));
     }
     super::media::hydrate_source_icon(&mut summary).await;
-    let listings = bounded_catalog(&summary, LISTING_IMAGES).await?;
+    let listings = bounded_catalog(&summary).await?;
     let summary = synced_summary(summary, listings.len());
     let mut registry = self.registry.lock().await;
     if registry
@@ -203,8 +202,14 @@ impl NativeSourceManager {
     &self,
     descriptor_url: &str,
     allow_local_network: bool,
+    expected_source_id: &str,
   ) -> Result<NativeSourceBrowse, Error> {
     let summary = self.preview(descriptor_url, allow_local_network).await?;
+    if summary.descriptor.source_id != expected_source_id {
+      return Err(invalid(
+        "This descriptor now declares a different source than the directory lists",
+      ));
+    }
     browse(summary).await
   }
 
@@ -290,7 +295,7 @@ impl NativeSourceManager {
         ));
       }
       super::media::hydrate_source_icon(&mut fresh).await;
-      let listings = bounded_catalog(&fresh, LISTING_IMAGES).await?;
+      let listings = bounded_catalog(&fresh).await?;
       validate_revision_invariants(&existing.listings, &listings)?;
       Ok((synced_summary(fresh, listings.len()), listings))
     }

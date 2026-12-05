@@ -91,10 +91,7 @@ const SourcePage = () => {
         entry={entry}
         onAdd={() => setAdding(true)}
       />
-      <SourcePreviewCatalog
-        added={Boolean(enrolledSource)}
-        descriptorUrl={entry.descriptorUrl}
-      />
+      <SourcePreviewCatalog added={Boolean(enrolledSource)} entry={entry} />
       {adding && (
         <AddModSourceDialog
           initialUrl={entry.descriptorUrl}
