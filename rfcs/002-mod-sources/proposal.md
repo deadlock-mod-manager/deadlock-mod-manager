@@ -801,7 +801,9 @@ publisher's declared media origin and the desktop loads them directly.
 The API stores directory entries, check history, blocks, and one artifact
 reference (download URL, digest, and declared size) per distinct SHA-256 in a
 catalog for re-upload checks; files sharing a digest keep the first reference.
-It keeps aggregates only, never listing metadata.
+A reference that matched a GameBanana mod is kept for moderators after the
+publisher drops the file from the catalog. It keeps aggregates only, never
+listing metadata.
 
 ### Desktop
 
