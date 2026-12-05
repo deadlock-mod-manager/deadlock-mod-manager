@@ -748,10 +748,11 @@ behind a paywall or Patreon, malware, and files that are not mods are refused
 or removed. Adult content is allowed when flagged.
 
 To catch GameBanana re-uploads, Lockdex downloads each new or changed artifact
-after the API stores the source's catalog, and matches its VPKs against the
-stored GameBanana VPK fingerprints (`vpk.sha256` and `vpk.contentSig`). A
-check that fails with a retryable error is deferred and downloads the file
-again later. A match hides the source and flags it for moderators. A source
+after the API stores the catalog's artifact references, and matches its VPKs
+against the stored GameBanana VPK fingerprints (`vpk.sha256` and
+`vpk.contentSig`). A check that fails with a retryable error is deferred and
+downloads the file again later, except that a scan which runs out of time or
+takes Lockdex down twice records a check error instead. A match hides the source and flags it for moderators. A source
 that is already hidden or removed, for example by reports, records the match
 without a new moderator notification. A file whose download, archive, or VPKs
 are unusable records a check error without hiding the source, and an archive
@@ -768,8 +769,10 @@ buttons.
 - **Health.** The API re-checks listed sources every 6 hours and on ping. A
   source failing for 24 hours is hidden and returns when it recovers. A check
   that finds a broken listing rule, such as a missing digest, rejects the
-  source at once. A pending source has no grace period: a failed check, even a
-  transient load error, rejects it. Rejected sources are not re-checked on the
+  source at once. A pending source has no grace period: a check that cannot
+  load the source, even transiently, or that breaks a listing rule rejects it.
+  A worker error such as a database failure applies no outcome, so the entry
+  keeps its state and is checked again. Rejected sources are not re-checked on the
   schedule; a ping re-checks one and lists it again once it passes.
 - **Reports.** The source page has a report button. Reports are deduplicated
   per install, and three hide any source until a moderator restores or
@@ -793,8 +796,9 @@ taxonomy IDs, up to three preview image URLs taken from the catalog, last
 catalog change, add count, and review state. Preview images stay on the
 publisher's declared media origin and the desktop loads them directly.
 
-The API stores directory entries, check history, and blocks. It keeps
-aggregates only, never listing data.
+The API stores directory entries, check history, blocks, and each catalog
+file's artifact reference (download URL, digest, and declared size) for
+re-upload checks. It keeps aggregates only, never listing metadata.
 
 ### Desktop
 
