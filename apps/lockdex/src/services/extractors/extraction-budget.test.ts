@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
-import { execFileSync } from "node:child_process";
+import {
+  type ExecFileSyncOptionsWithStringEncoding,
+  execFileSync,
+} from "node:child_process";
 import {
   closeSync,
   mkdirSync,
@@ -83,6 +86,12 @@ const symlinksAreForbidden = (): boolean => {
   }
 };
 
+// A busy machine's command lines together can pass execFileSync's default 1 MiB maxBuffer
+const PROCESS_LIST_OPTIONS: ExecFileSyncOptionsWithStringEncoding = {
+  encoding: "utf8",
+  maxBuffer: 64 * MEBIBYTE,
+};
+
 const runningProcessesMentioning = (text: string): string[] =>
   (process.platform === "win32"
     ? execFileSync(
@@ -92,9 +101,9 @@ const runningProcessesMentioning = (text: string): string[] =>
           "-Command",
           "(Get-CimInstance Win32_Process).CommandLine",
         ],
-        { encoding: "utf8" },
+        PROCESS_LIST_OPTIONS,
       )
-    : execFileSync("ps", ["-A", "-ww", "-o", "args="], { encoding: "utf8" })
+    : execFileSync("ps", ["-A", "-ww", "-o", "args="], PROCESS_LIST_OPTIONS)
   )
     .split("\n")
     .filter((commandLine) => commandLine.includes(text));
