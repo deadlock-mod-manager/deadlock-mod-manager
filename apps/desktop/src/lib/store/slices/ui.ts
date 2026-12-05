@@ -57,6 +57,7 @@ const DEFAULT_EXPERIMENTAL_FEATURES = {
   "performance-configs": true,
   "cloud-backup": true,
   plugins: false,
+  squads: false,
 } satisfies Record<ExperimentalFeature, boolean>;
 
 const DEFAULT_FEATURES = {

@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useMemo } from "react";
 import logger from "@/lib/logger";
 import { notifyRemovedMods } from "@/lib/mods/missing-vpks";
 import { usePersistedStore } from "@/lib/store";
+import { removeSquadsOverlays } from "@/lib/squads/next-match-commands";
+import { isGameRunning } from "@/lib/tauri-commands";
 
 type AppProviderProps = {
   children: React.ReactNode;
@@ -59,6 +61,13 @@ export const AppProvider = ({ children, ...props }: AppProviderProps) => {
       usePersistedStore.getState().setGamePath(found);
     };
 
+    // Friends' skins prepared for a match never outlive the game session.
+    const removeLeftoverNextMatchSkins = async () => {
+      if (!(await isGameRunning().catch(() => true))) {
+        await removeSquadsOverlays();
+      }
+    };
+
     const resolveSteamPath = async () => {
       await waitForHydration();
 
@@ -100,6 +109,7 @@ export const AppProvider = ({ children, ...props }: AppProviderProps) => {
     Promise.all([resolveGamePath(), resolveSteamPath()])
       .then(migrateSubmissionIdentities)
       .then(cleanupStaleServerGameinfo)
+      .then(removeLeftoverNextMatchSkins)
       .then(() => usePersistedStore.getState().restoreModsFromManifest())
       .then(notifyRemovedMods)
       .then(() => invoke("watch_addons_vpks"))
