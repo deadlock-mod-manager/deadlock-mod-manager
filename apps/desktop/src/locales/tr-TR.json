@@ -4016,10 +4016,10 @@
       "snapshotWarningTitle": "Bazı modlar çok sayıda oyun metni girdisi içeriyor",
       "snapshotWarningDescription": "Bu dosyalar oyundaki metinlerin eski bir kopyasını içerebilir. DMM, değişmeyen metinleri yok sayıp yalnızca tespit ettiği farklılıkları korudu.",
       "snapshotWarningItem": "{{modName}}: {{total}} metin girdisinin {{changed}} tanesi farklı",
-      "parseWarningTitle": "Bazı metinler okunamadı",
-      "parseWarningDescription": "DMM hasarlı satırları atlayıp okunabilen metni korudu. Hiç okuyamadığı dosya, dağıtıldığı hâliyle yüklenir.",
+      "parseWarningTitle": "",
+      "parseWarningDescription": "",
       "parseWarningItem": "{{modName}} modunda şu satırlardaki metin okunamıyor: {{lines}}",
-      "parseErrorItem": "{{modName}} modunun DMM'nin okuyamadığı bir metin dosyası var",
+      "parseErrorItem": "",
       "advancedDetails_one": "{{count}} dosya için gelişmiş ayrıntılar",
       "advancedDetails_other": "{{count}} dosya için gelişmiş ayrıntılar",
       "textConflictLabel": "Metin girdisi: {{token}}",
@@ -4221,6 +4221,7 @@
     "downloadError": "",
     "pauseError": "İndirme duraklatılamadı: {{message}}",
     "cancelError": "İndirme iptal edilemedi: {{message}}",
+    "cancelInstalling": "",
     "resumeError": "İndirme sürdürülemedi: {{message}}",
     "retryFetchError": "Mod indirme verileri alınamadı. Daha sonra yeniden deneyin.",
     "retryNoFiles": "İndirilebilir dosya bulunamadı.",
@@ -5909,6 +5910,10 @@
         "Steam'de oyun dosyalarını doğrulayın.",
         "Mod Yöneticisi'ni yeniden başlatın ve “Modlu Başlat” düğmesine tıklayın."
       ]
+    },
+    "gameLocalizationInvalid": {
+      "title": "",
+      "description": ""
     },
     "http": {
       "429": {
@@ -7672,6 +7677,7 @@
     "updateError": "Profil güncelleme başarısız",
     "deleteSuccess": "",
     "deleteError": "Profil silme başarısız",
+    "deleteInstalling": "",
     "sync": "Profilleri eşitle",
     "syncSuccess": "",
     "syncError": "Profiller eşitlenemedi",

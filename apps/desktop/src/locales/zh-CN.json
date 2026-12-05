@@ -4221,6 +4221,7 @@
     "downloadError": "",
     "pauseError": "无法暂停下载：{{message}}",
     "cancelError": "",
+    "cancelInstalling": "",
     "resumeError": "无法恢复下载：{{message}}",
     "retryFetchError": "获取模组下载数据失败，请稍后再试。",
     "retryNoFiles": "没有找到可下载的文件。",
@@ -5909,6 +5910,10 @@
         "在 Steam 上验证游戏文件。",
         "重启模组管理器并点击“启动模组版”。"
       ]
+    },
+    "gameLocalizationInvalid": {
+      "title": "",
+      "description": ""
     },
     "http": {
       "429": {
@@ -7672,6 +7677,7 @@
     "updateError": "更新配置失败",
     "deleteSuccess": "",
     "deleteError": "删除配置失败",
+    "deleteInstalling": "",
     "sync": "同步配置文件",
     "syncSuccess": "",
     "syncError": "无法同步配置文件",

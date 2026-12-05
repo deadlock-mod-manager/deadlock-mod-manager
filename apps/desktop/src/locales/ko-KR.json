@@ -1408,7 +1408,7 @@
         },
         "closed": {
           "description": "",
-          "launch": ""
+          "launch": "모드 적용 후 실행"
         },
         "victory": "",
         "defeat": "",
@@ -4221,6 +4221,7 @@
     "downloadError": "",
     "pauseError": "",
     "cancelError": "",
+    "cancelInstalling": "",
     "resumeError": "",
     "retryFetchError": "",
     "retryNoFiles": "",
@@ -4325,7 +4326,7 @@
     "gameDetected": "게임 감지됨",
     "gameInstalledAt": "{{path}}에 설치된 게임",
     "launchVanilla": "",
-    "launchModded": "",
+    "launchModded": "모드 적용 후 실행",
     "launchModdedCount_one": "",
     "launchModdedCount_other": "",
     "stopGame": "게임 중지",
@@ -5909,6 +5910,10 @@
         "Steam에서 게임 파일을 확인하세요.",
         "Mod Manager를 다시 시작하고 'Launch Modded'를 클릭하세요."
       ]
+    },
+    "gameLocalizationInvalid": {
+      "title": "",
+      "description": ""
     },
     "http": {
       "429": {
@@ -7672,6 +7677,7 @@
     "updateError": "프로필을 업데이트하지 못했습니다.",
     "deleteSuccess": "",
     "deleteError": "프로필을 삭제하지 못했습니다.",
+    "deleteInstalling": "",
     "sync": "프로필 동기화",
     "syncSuccess": "",
     "syncError": "프로필을 동기화하지 못했습니다.",
