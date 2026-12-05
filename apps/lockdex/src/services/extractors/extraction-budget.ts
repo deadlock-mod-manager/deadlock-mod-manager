@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 // The extraction workers load this module for every archive, and the
 // package's main entry pulls in the cache and database clients
 import {
@@ -6,6 +7,7 @@ import {
 } from "@deadlock-mods/common/client-errors";
 import type {
   ExtractionBudget,
+  ExtractionWorkerMessage,
   ExtractionWorkerRequest,
   ExtractionWorkerResponse,
 } from "../../types/archive";
@@ -55,6 +57,20 @@ export class ExtractionBudgetMeter {
   }
 }
 
+const postToHost = (message: ExtractionWorkerMessage): void => {
+  postMessage(message);
+};
+
+/** Tells the host about a process this worker started, so the host can stop it if the worker does not answer in time. */
+export const reportChildProcess = (child: ChildProcess): void => {
+  const { pid } = child;
+  if (pid === undefined) return;
+  postToHost({ childProcess: { pid, running: true } });
+  child.once("exit", () => {
+    postToHost({ childProcess: { pid, running: false } });
+  });
+};
+
 /** Answers the request an extraction worker receives with what `extract` returns or throws. */
 export const serveExtraction = (
   extract: (
@@ -79,7 +95,7 @@ export const serveExtraction = (
                 failure: "error",
               };
       }
-      postMessage(response);
+      postToHost(response);
     },
   );
 };

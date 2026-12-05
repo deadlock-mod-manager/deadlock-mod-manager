@@ -27,4 +27,10 @@ export class SourceArtifactQueue extends BaseQueue<SourceArtifactJobData> {
       })),
     );
   }
+
+  /** Includes a job whose worker died until BullMQ marks it stalled. */
+  async activeArtifactIds(): Promise<string[]> {
+    const jobs = await this.getQueue().getActive();
+    return jobs.map((job) => job.data.artifactId);
+  }
 }

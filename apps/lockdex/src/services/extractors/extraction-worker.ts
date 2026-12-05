@@ -1,10 +1,11 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { ExtractionError } from "@deadlock-mods/common";
 import { logger } from "@/lib/logger";
 import type {
   ExtractionOptions,
   ExtractionResult,
+  ExtractionWorkerMessage,
   ExtractionWorkerRequest,
-  ExtractionWorkerResponse,
 } from "@/types/archive";
 import { ArchiveExtractor } from "../archive";
 import {
@@ -12,15 +13,49 @@ import {
   ExtractionTimeLimitError,
 } from "./extraction-budget";
 
-// A worker stops what it started (the 7-Zip process) at the time limit and
-// answers; terminating it before that would leave the process running
 const WORKER_ANSWER_GRACE_MS = 2000;
+const CHILD_EXIT_TIMEOUT_MS = 5000;
+const CHILD_EXIT_POLL_MS = 50;
+
+const killQuietly = (pid: number): void => {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // Already gone
+  }
+};
+
+/**
+ * Terminating a worker leaves the processes it spawned running, so the ones
+ * it reported and has not seen exit are killed, and their exit reports awaited.
+ */
+const stopChildProcesses = async (pids: Set<number>): Promise<void> => {
+  if (pids.size === 0) return;
+  for (const pid of pids) killQuietly(pid);
+  const giveUpAt = performance.now() + CHILD_EXIT_TIMEOUT_MS;
+  while (pids.size > 0) {
+    if (performance.now() >= giveUpAt) {
+      logger
+        .withMetadata({ pids: [...pids] })
+        .error("Extraction processes outlived their worker");
+      return;
+    }
+    await sleep(CHILD_EXIT_POLL_MS);
+  }
+};
 
 const extractInWorker = async (
   workerUrl: URL,
-  request: ExtractionWorkerRequest,
+  archivePath: string,
+  options: ExtractionOptions,
 ): Promise<ExtractionResult> => {
   const worker = new Worker(workerUrl.href);
+  const request: ExtractionWorkerRequest = {
+    archivePath,
+    ...options,
+    deadline: Date.now() + options.timeoutMs,
+  };
+  const childProcesses = new Set<number>();
   const outcome = Promise.withResolvers<ExtractionResult>();
   const timeLimit = setTimeout(() => {
     outcome.reject(
@@ -32,8 +67,12 @@ const extractInWorker = async (
 
   worker.addEventListener(
     "message",
-    (event: MessageEvent<ExtractionWorkerResponse>) => {
-      if (event.data.ok) {
+    (event: MessageEvent<ExtractionWorkerMessage>) => {
+      if ("childProcess" in event.data) {
+        const { pid, running } = event.data.childProcess;
+        if (running) childProcesses.add(pid);
+        else childProcesses.delete(pid);
+      } else if (event.data.ok) {
         outcome.resolve(event.data.result);
       } else if (event.data.failure === "budget") {
         outcome.reject(new ExtractionBudgetExceededError(event.data.error));
@@ -54,6 +93,7 @@ const extractInWorker = async (
     return await outcome.promise;
   } finally {
     clearTimeout(timeLimit);
+    await stopChildProcesses(childProcesses);
     worker.terminate();
   }
 };
@@ -77,6 +117,6 @@ export class WorkerExtractor extends ArchiveExtractor {
     archivePath: string,
     options: ExtractionOptions,
   ): Promise<ExtractionResult> {
-    return extractInWorker(this.workerUrl, { archivePath, ...options });
+    return extractInWorker(this.workerUrl, archivePath, options);
   }
 }

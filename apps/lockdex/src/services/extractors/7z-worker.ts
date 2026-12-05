@@ -13,7 +13,11 @@ import type {
   ExtractionWorkerRequest,
   ExtractionWorkerResponse,
 } from "../../types/archive";
-import { ExtractionBudgetMeter, serveExtraction } from "./extraction-budget";
+import {
+  ExtractionBudgetMeter,
+  reportChildProcess,
+  serveExtraction,
+} from "./extraction-budget";
 
 const STDERR_TAIL_LENGTH = 1024;
 const LISTING_LINE_PREFIX_LENGTH = 64;
@@ -23,13 +27,23 @@ const DISK_SWEEP_PAUSE_FACTOR = 4;
 const LINE_BREAK = /\r?\n/;
 const ENTRY_PATH_PREFIX = "Path = ";
 const ENTRY_SIZE = /^Size = (\d+)$/;
+// 7z archives mark a directory only in its attributes, zip and tar also as a folder
+const DIRECTORY_ENTRY = /^(?:Folder = \+$|Attributes = \S*D)/;
 
 interface ProcessExit {
   code: number | null;
   stderr: string;
 }
 
-const killAtTimeLimit = (child: ChildProcess, timeLimit: AbortSignal): void => {
+const timeLimitAt = (deadline: number): AbortSignal => {
+  const remainingMs = deadline - Date.now();
+  return remainingMs > 0
+    ? AbortSignal.timeout(remainingMs)
+    : AbortSignal.abort();
+};
+
+const superviseChild = (child: ChildProcess, timeLimit: AbortSignal): void => {
+  reportChildProcess(child);
   const kill = () => child.kill("SIGKILL");
   if (timeLimit.aborted) kill();
   else timeLimit.addEventListener("abort", kill, { once: true });
@@ -88,18 +102,29 @@ const listWithinBudget = async (
   const child = spawn(path7zzs, ["l", "-slt", "-ba", ...selection], {
     stdio: ["ignore", "pipe", "pipe"],
   });
-  killAtTimeLimit(child, timeLimit);
+  superviseChild(child, timeLimit);
   const exit = exitOf(child);
 
+  // A filter like *.vpk also lists matching directories, which extract to no file
+  let entryIsFile = false;
+  const countEntry = () => {
+    if (entryIsFile) listed.addFile();
+  };
   try {
     for await (const line of linePrefixesOf(child.stdout.setEncoding("utf8"))) {
       if (line.startsWith(ENTRY_PATH_PREFIX)) {
-        listed.addFile();
+        countEntry();
+        entryIsFile = true;
+        continue;
+      }
+      if (DIRECTORY_ENTRY.test(line)) {
+        entryIsFile = false;
         continue;
       }
       const size = ENTRY_SIZE.exec(line);
       if (size) listed.addBytes(Number(size[1]));
     }
+    countEntry();
   } catch (error) {
     child.kill("SIGKILL");
     await exit;
@@ -139,7 +164,7 @@ const extractWithinBudget = async (
     ["x", "-y", "-snl-", "-bso0", "-bsp0", `-o${targetDir}`, ...selection],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
-  killAtTimeLimit(child, timeLimit);
+  superviseChild(child, timeLimit);
   const exit = exitOf(child);
 
   try {
@@ -161,7 +186,7 @@ const extractWithinBudget = async (
 };
 
 serveExtraction(async (request) => {
-  const timeLimit = AbortSignal.timeout(request.timeoutMs);
+  const timeLimit = timeLimitAt(request.deadline);
   const selection = selectionArgs(request);
   const failed = (
     phase: string,

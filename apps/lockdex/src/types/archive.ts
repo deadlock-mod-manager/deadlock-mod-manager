@@ -25,8 +25,19 @@ export interface TempDirResult {
 
 export interface ExtractionWorkerRequest extends ExtractionOptions {
   archivePath: string;
+  /** The `Date.now()` at which `timeoutMs` passes, counted from when the host sent the request */
+  deadline: number;
 }
 
 export type ExtractionWorkerResponse =
   | { ok: true; result: ExtractionResult }
   | { ok: false; error: string; failure: "budget" | "timeLimit" | "error" };
+
+interface ExtractionWorkerChildProcess {
+  pid: number;
+  running: boolean;
+}
+
+export type ExtractionWorkerMessage =
+  | ExtractionWorkerResponse
+  | { childProcess: ExtractionWorkerChildProcess };

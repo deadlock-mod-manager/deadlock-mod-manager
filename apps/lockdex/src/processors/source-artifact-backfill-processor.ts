@@ -32,6 +32,7 @@ class SourceArtifactBackfillProcessor extends BaseProcessor<SourceArtifactBackfi
     try {
       const retired = await this.repository.retireInterruptedArtifacts(
         MAX_INTERRUPTED_ARTIFACT_CHECKS,
+        await sourceArtifactQueue.activeArtifactIds(),
       );
       if (retired > 0) {
         this.logger

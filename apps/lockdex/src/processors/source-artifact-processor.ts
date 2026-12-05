@@ -43,6 +43,9 @@ interface ScanSummary {
   match: GameBananaMatch | null;
 }
 
+const andMoreVpks = (count: number) =>
+  count > 1 ? ` and ${count - 1} more VPKs` : "";
+
 const gameBananaIdentity = (vpk: CachedVPK | null) =>
   vpk?.provider === "gamebanana" && vpk.submissionType && vpk.submissionId
     ? { submissionType: vpk.submissionType, submissionId: vpk.submissionId }
@@ -86,6 +89,7 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
       sha256: artifact.sha256,
     });
 
+    let scanCompleted = false;
     try {
       // The directory budgets a source by its declared sizes, so a file may not download past its own
       const maxFileSize = Math.min(
@@ -107,7 +111,13 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
           // Counted from here: the scan is the phase that can take the process down
           await this.directoryRepository.beginArtifactCheck(artifact.id);
           try {
-            return await this.scan(download.filePath, artifact.filename, log);
+            const scanned = await this.scan(
+              download.filePath,
+              artifact.filename,
+              log,
+            );
+            scanCompleted = true;
+            return scanned;
           } catch (error) {
             // A scan that runs out of time stays counted, so one that always does is retired
             if (!(error instanceof ExtractionTimeLimitError)) {
@@ -155,6 +165,9 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
         log.withError(error).warn("Source artifact cannot be checked");
         return this.handleError(error, { retryable: false });
       }
+      if (scanCompleted) {
+        await this.directoryRepository.releaseArtifactCheck(artifact.id);
+      }
       await this.directoryRepository.deferArtifactCheck(artifact.id);
       log.withError(error).error("Source artifact check failed");
       return this.handleError(
@@ -175,11 +188,9 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
       const summary = await this.findMatch(vpks, log);
       const [failed] = errors;
       if (summary.match || !failed) return summary;
-      const others =
-        errors.length > 1 ? ` and ${errors.length - 1} more VPKs` : "";
       // Disk space errors throw instead of landing here, so what remains is the archive's own fault
       throw new PermanentIngestionError(
-        `Could not extract ${failed.file}${others}: ${failed.error}`,
+        `Could not extract ${failed.file}${andMoreVpks(errors.length)}: ${failed.error}`,
       );
     });
   }
@@ -193,10 +204,12 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
       unreadable: 0,
       match: null,
     };
+    let firstUnreadable: string | undefined;
     for (const vpk of vpks) {
       const fingerprint = fingerprintVpk(vpk, log);
       if (!fingerprint) {
         summary.unreadable++;
+        firstUnreadable ??= vpk.sourcePath;
         continue;
       }
 
@@ -223,6 +236,12 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
         };
         return summary;
       }
+    }
+    // An unreadable VPK may be the reupload, so the artifact cannot be called clean
+    if (firstUnreadable) {
+      throw new PermanentIngestionError(
+        `Could not read ${firstUnreadable}${andMoreVpks(summary.unreadable)} as a VPK`,
+      );
     }
     return summary;
   }

@@ -30,6 +30,7 @@ const { withExtractedVpks } = await import("@/lib/vpk-archive");
 const { sevenZipExtractor } = await import("./7z-extractor");
 const { ExtractionBudgetExceededError, ExtractionTimeLimitError } =
   await import("./extraction-budget");
+const { WorkerExtractor } = await import("./extraction-worker");
 const { rarExtractor } = await import("./rar-extractor");
 const { zipExtractor } = await import("./zip-extractor");
 
@@ -205,6 +206,29 @@ describe("7z extraction beyond what a listing shows", () => {
     ).rejects.toBeInstanceOf(ExtractionBudgetExceededError);
   });
 
+  it.each(["7z", "tar"])(
+    "does not count %s directories named like a VPK as files",
+    async (format) => {
+      const nestedDir = join(workDir, `nested-${format}`);
+      mkdirSync(join(nestedDir, "assets.vpk"), { recursive: true });
+      writeFileSync(
+        join(nestedDir, "assets.vpk", "a.vpk"),
+        Buffer.alloc(KIBIBYTE),
+      );
+      writeFileSync(
+        join(nestedDir, "assets.vpk", "b.vpk"),
+        Buffer.alloc(KIBIBYTE),
+      );
+      const archivePath = join(workDir, `nested.${format}`);
+      sevenZip(nestedDir, "a", `-t${format}`, archivePath, ".");
+      const options = vpksInto({ maxBytes: 2 * KIBIBYTE, maxFiles: 2 });
+
+      await sevenZipExtractor.extractAll(archivePath, options);
+
+      expect(filesIn(options.targetDir).length).toBe(2);
+    },
+  );
+
   it("stops the worker and its 7-Zip process once the time limit passes", async () => {
     // gzip members concatenate, so this unpacks 8 GiB for as long as it is left to run
     const member = gzipSync(Buffer.alloc(MEBIBYTE));
@@ -222,6 +246,20 @@ describe("7z extraction beyond what a listing shows", () => {
     ).rejects.toBeInstanceOf(ExtractionTimeLimitError);
 
     expect(runningProcessesMentioning(basename(workDir))).toEqual([]);
+  });
+
+  it("stops the processes of a worker that does not answer by the time limit", async () => {
+    const unanswering = new WorkerExtractor(
+      [".vpk"],
+      new URL("./fixtures/unanswering-worker.ts", import.meta.url),
+    );
+    const options = { ...vpksInto(EXACT_FIT), timeoutMs: 0 };
+
+    await expect(
+      unanswering.extractAll(join(workDir, "unread.7z"), options),
+    ).rejects.toBeInstanceOf(ExtractionTimeLimitError);
+
+    expect(runningProcessesMentioning(basename(options.targetDir))).toEqual([]);
   });
 
   it.skipIf(symlinksAreForbidden())(
