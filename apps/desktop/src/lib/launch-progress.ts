@@ -31,18 +31,25 @@ type LaunchProgressState = {
   cancelled: boolean;
   /** Counts launches, so a late cancellation result can't touch a newer one. */
   attempt: number;
+  /** The attempt of the launch in flight; no other launch begins until it finishes. */
+  inFlight: number | null;
   /** Cancel requests of this attempt still waiting for the backend. */
   cancelsPending: number;
   /** Once the backend accepts a cancel, no failed request undoes it. */
   cancelAccepted: boolean;
-  begin: () => void;
+  /** The new launch's attempt, or null while another launch is in flight. */
+  begin: () => number | null;
+  finish: (attempt: number) => void;
+  /** True once this launch was cancelled or a newer one began. */
+  isCancelled: (attempt: number) => boolean;
   start: (steps: LaunchStep[], modCount: number) => void;
   /** The randomizer can change how many mods are on after the list started. */
   setModCount: (modCount: number) => void;
   advance: (step: LaunchStep | null) => void;
   hide: () => void;
   cancel: () => Promise<void>;
-  clear: () => void;
+  /** Leaves the checklist of a newer launch alone. */
+  clear: (attempt: number) => void;
 };
 
 export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
@@ -51,13 +58,23 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   attempt: 0,
   cancelsPending: 0,
   cancelAccepted: false,
-  begin: () =>
-    set(({ attempt }) => ({
+  inFlight: null,
+  begin: () => {
+    if (get().inFlight !== null) return null;
+    const attempt = get().attempt + 1;
+    set({
+      progress: null,
       cancelled: false,
       cancelAccepted: false,
       cancelsPending: 0,
-      attempt: attempt + 1,
-    })),
+      attempt,
+      inFlight: attempt,
+    });
+    return attempt;
+  },
+  finish: (attempt) =>
+    set(({ inFlight }) => (inFlight === attempt ? { inFlight: null } : {})),
+  isCancelled: (attempt) => get().attempt !== attempt || get().cancelled,
   start: (steps, modCount) =>
     set({
       progress: { steps, current: steps[0] ?? null, modCount, hidden: false },
@@ -124,5 +141,6 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
       toast.error(i18n.t("launch.cancelFailed"));
     }
   },
-  clear: () => set({ progress: null }),
+  clear: (attempt) =>
+    set((state) => (state.attempt === attempt ? { progress: null } : {})),
 }));
