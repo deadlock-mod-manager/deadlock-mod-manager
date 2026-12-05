@@ -1,67 +1,67 @@
 {
   "meta": {
-    "title": "",
-    "latest": "",
-    "latestVersion": "",
-    "description": ""
+    "title": "Windows & Linux용 Deadlock Mod Manager를 다운하세요",
+    "latest": "Deadlock Mod Manager 최신 버전",
+    "latestVersion": "Deadlock Mod Manager 최신 버전(v{{version}})",
+    "description": "{{latest}}을 다운로드하세요. Windows 설치 프로그램 또는 Linux 패키지(Flatpak, .deb, .rpm)로 제공됩니다. 무료 오픈소스이며, GitHub에 공개된 코드로 빌드됩니다."
   },
   "redirect": {
     "windows": {
-      "metaTitle": "",
-      "metaDescription": "",
-      "preparing": "",
-      "redirecting": ""
+      "metaTitle": "Windows용 Deadlock Mod Manager 다운로드 중",
+      "metaDescription": "Windows용 Deadlock Mod Manager 다운로드 시작 중",
+      "preparing": "Windows 다운로드 준비 중...",
+      "redirecting": "Windows 다운로드로 이동 중..."
     },
     "linux": {
-      "metaTitle": "",
-      "metaDescription": "",
-      "preparing": "",
-      "redirecting": ""
+      "metaTitle": "Linux용 Deadlock Mod Manager 다운로드 중",
+      "metaDescription": "Linux용 Deadlock Mod Manager 다운로드 시작 중",
+      "preparing": "Linux 다운로드 준비 중...",
+      "redirecting": "Linux 다운로드로 이동 중..."
     },
-    "fetching": "",
-    "errorTitle": "",
-    "errorDescription": "",
-    "goToDownloads": "",
-    "fallback": ""
+    "fetching": "최신 버전 확인 중",
+    "errorTitle": "다운로드 오류",
+    "errorDescription": "최신 버전 정보를 불러오지 못했습니다. 나중에 다시 시도해 주세요.",
+    "goToDownloads": "다운로드 페이지로 가기",
+    "fallback": "다운로드가 자동으로 시작되지 않았다면, <button>여기</button>를 눌러 다운로드 페이지로 이동하세요."
   },
   "hero": {
-    "whatsNew": "",
-    "title": "",
-    "description": "",
-    "otherPlatforms": "",
+    "whatsNew": "변경 사항",
+    "title": "Deadlock Mod Manager 다운로드",
+    "description": "쉽고 빠르게 Deadlock 모드를 찾고, 설치하고, 업데이트하세요. 아래에서 사용 중인 운영체제에 맞는 버전을 다운로드하세요.",
+    "otherPlatforms": "기타 플랫폼",
     "highlights": {
-      "openSource": "",
-      "autoUpdate": "",
-      "platforms": ""
+      "openSource": "무료, 오픈 소스",
+      "autoUpdate": "실행 시 업데이트 확인",
+      "platforms": "Windows, Linux"
     }
   },
   "error": {
-    "title": "",
-    "description": "",
-    "github": ""
+    "title": "일시적으로 다운로드 할 수 없습니다.",
+    "description": "최신 정보를 불러오지 못했습니다. 대신 Github에서 설치 프로그램을 설치 할 수 있습니다.",
+    "github": "Github에서 다운로드"
   },
   "loading": {
-    "title": "",
-    "description": ""
+    "title": "다운로드 로딩 중",
+    "description": "최신 버전 불러오는 중..."
   },
   "latest": {
-    "title": "",
-    "released": "",
-    "installGuide": "",
-    "releaseNotes": ""
+    "title": "운영체제 선택",
+    "released": "{{version}} 버전, {{date}} 출시",
+    "installGuide": "설치 가이드",
+    "releaseNotes": "릴리스 노트"
   },
   "releaseDate": {
-    "dateTime": ""
+    "dateTime": "{{date}}, {{time}} UTC"
   },
   "platforms": {
     "windows": {
-      "requirements": ""
+      "requirements": "Windows 10 또는 11, 64-bit"
     },
     "linux": {
-      "requirements": "",
-      "runtimeNote": "",
-      "alternative": "",
-      "alternativeDescription": ""
+      "requirements": "64-bit, 대부분 배포판",
+      "runtimeNote": "이제 Linux 버전은 시스템 WebView보다 화면 표시가 더 안정적인 내장 Chromium을 기본으로 사용합니다.",
+      "alternative": "시스템 WebView 버전",
+      "alternativeDescription": "내장 Chromium 대신 시스템의 WebKitGTK WebView를 사용합니다. 다운로드 용량은 더 작지만, 일부 환경에서는 느리거나 빈 화면이 표시될 수 있습니다. 두 Flatpak은 같은 앱으로 설치되므로, 하나를 설치하면 이미 설치된 다른 하나가 교체됩니다."
     },
     "detected": "",
     "noBuilds": "",
@@ -69,61 +69,61 @@
     "experimentalDescription": ""
   },
   "installer": {
-    "recommended": "",
-    "signature": "",
-    "signatureTitle": "",
-    "download": "",
-    "downloadLabel": "",
+    "recommended": "권장",
+    "signature": "서명",
+    "signatureTitle": "{{filename}} 서명",
+    "download": "다운로드",
+    "downloadLabel": "{{filename}} 다운로드",
     "runtime": {
-      "cef": "",
-      "wry": ""
+      "cef": "Chromium",
+      "wry": "시스템 WebView"
     },
     "types": {
       "exe": {
-        "label": "",
-        "description": ""
+        "label": "설치 프로그램",
+        "description": "Windows 10 및 11용 설치 파일 (.exe)"
       },
       "msi": {
-        "label": "",
-        "description": ""
+        "label": "MSI 패키지",
+        "description": "관리형 배포 또는 자동 설치용 (.msi)"
       },
       "portable": {
-        "label": "",
-        "description": ""
+        "label": "무설치 버전",
+        "description": "설치 없이 바로 실행 (.exe)"
       },
       "dmg": {
-        "label": "",
-        "description": ""
+        "label": "디스크 이미지",
+        "description": "macOS용 앱 (.dmg)"
       },
       "flatpak": {
-        "label": "",
-        "description": ""
+        "label": "Flatpak",
+        "description": "대부분의 Linux 배포판에서 작동합니다. 업데이트는 앱이 아닌 Flatpak을 통해 제공됩니다."
       },
       "deb": {
-        "label": "",
-        "description": ""
+        "label": "Debian 패키지",
+        "description": "Ubuntu, Debian, Mint (.deb)"
       },
       "rpm": {
-        "label": "",
-        "description": ""
+        "label": "RPM 패키지",
+        "description": "Fedora, openSUSE, Nobara (.rpm)"
       }
     }
   },
   "unofficialSites": {
-    "title": "",
-    "description": ""
+    "title": "사칭 사이트에 주의하세요",
+    "description": "Deadlock Mod Manager는 이 페이지 또는 <github>GitHub 릴리스</github>에서 다운로드하세요. 본 프로젝트는 <code>deadlockmodmanager.com</code>, <code>deadlockmodmanager.org</code>, <code>deadlockmodmanager.net</code> 사이트를 운영하지 않습니다. 이 사이트들은 본 프로젝트의 이름을 사용하고 있으며, 일부는 자체 서버에 설치 프로그램을 올려 두고 있어 언제든 다른 파일로 바꿔치기될 수 있습니다."
   },
   "history": {
-    "title": "",
-    "description": "",
+    "title": "다른 버전",
+    "description": "이전 버전으로 되돌리거나, 곧 출시될 변경 사항을 미리 사용해 보세요.",
     "tabs": {
-      "stable": "",
-      "prerelease": ""
+      "stable": "이전 버전",
+      "prerelease": "Nightly 버전"
     },
-    "emptyStable": "",
+    "emptyStable": "아직 이전 버전이 없습니다.",
     "emptyPrerelease": "",
     "nightlyWarning": "",
-    "prerelease": "",
-    "viewOnGithub": ""
+    "prerelease": "사전 배포판",
+    "viewOnGithub": "Github에서 보기"
   }
 }

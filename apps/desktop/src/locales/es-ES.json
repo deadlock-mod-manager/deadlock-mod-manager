@@ -4221,6 +4221,7 @@
     "downloadError": "",
     "pauseError": "",
     "cancelError": "",
+    "cancelInstalling": "",
     "resumeError": "",
     "retryFetchError": "",
     "retryNoFiles": "",
@@ -5909,6 +5910,10 @@
         "Verifica los archivos del juego en Steam.",
         "Reinicia el Mod Manager y haz clic en 'Iniciar con Mods'."
       ]
+    },
+    "gameLocalizationInvalid": {
+      "title": "",
+      "description": ""
     },
     "http": {
       "429": {
@@ -7672,6 +7677,7 @@
     "updateError": "Error al actualizar perfil",
     "deleteSuccess": "",
     "deleteError": "Error al eliminar perfil",
+    "deleteInstalling": "",
     "sync": "",
     "syncSuccess": "",
     "syncError": "",

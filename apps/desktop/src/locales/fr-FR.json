@@ -4221,6 +4221,7 @@
     "downloadError": "",
     "pauseError": "",
     "cancelError": "",
+    "cancelInstalling": "",
     "resumeError": "",
     "retryFetchError": "",
     "retryNoFiles": "",
@@ -5909,6 +5910,10 @@
         "",
         ""
       ]
+    },
+    "gameLocalizationInvalid": {
+      "title": "",
+      "description": ""
     },
     "http": {
       "429": {
@@ -7672,6 +7677,7 @@
     "updateError": "Échec de la mise à jour du profil",
     "deleteSuccess": "",
     "deleteError": "Échec de la suppression du profil",
+    "deleteInstalling": "",
     "sync": "",
     "syncSuccess": "",
     "syncError": "",

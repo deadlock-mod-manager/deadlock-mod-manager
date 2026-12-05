@@ -4221,6 +4221,7 @@
     "downloadError": "",
     "pauseError": "",
     "cancelError": "",
+    "cancelInstalling": "",
     "resumeError": "",
     "retryFetchError": "",
     "retryNoFiles": "",
@@ -5909,6 +5910,10 @@
         "Steamでゲームファイルを検証してください。",
         "Modマネージャーを再起動し、「Mod有効で起動」をクリックしてください。"
       ]
+    },
+    "gameLocalizationInvalid": {
+      "title": "",
+      "description": ""
     },
     "http": {
       "429": {
@@ -7672,6 +7677,7 @@
     "updateError": "プロファイルの更新に失敗しました",
     "deleteSuccess": "",
     "deleteError": "プロファイルの削除に失敗しました",
+    "deleteInstalling": "",
     "sync": "",
     "syncSuccess": "",
     "syncError": "",

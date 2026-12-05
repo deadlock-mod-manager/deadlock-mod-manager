@@ -4221,6 +4221,7 @@
     "downloadError": "",
     "pauseError": "",
     "cancelError": "",
+    "cancelInstalling": "",
     "resumeError": "",
     "retryFetchError": "",
     "retryNoFiles": "",
@@ -5909,6 +5910,10 @@
         "",
         ""
       ]
+    },
+    "gameLocalizationInvalid": {
+      "title": "",
+      "description": ""
     },
     "http": {
       "429": {
@@ -7672,6 +7677,7 @@
     "updateError": "",
     "deleteSuccess": "",
     "deleteError": "",
+    "deleteInstalling": "",
     "sync": "",
     "syncSuccess": "",
     "syncError": "",
