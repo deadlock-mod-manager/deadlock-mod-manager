@@ -370,9 +370,9 @@ export class SourceDirectoryRepository {
           entryId: outcome.entryId,
           ...artifact,
         }));
-        const urlChanged = sql`${sourceDirectoryArtifacts.url} <> excluded.url`;
-        // A failure may come from the old URL or size limit, so the corrected file gets another try
-        const failedCheckIsStale = sql`${sourceDirectoryArtifacts.checkError} is not null and (${urlChanged} or ${sourceDirectoryArtifacts.sizeBytes} is distinct from excluded.size_bytes)`;
+        const downloadChanged = sql`(${sourceDirectoryArtifacts.url}, ${sourceDirectoryArtifacts.downloadKind}, ${sourceDirectoryArtifacts.filename}) is distinct from (excluded.url, excluded.download_kind, excluded.filename)`;
+        // A failure may come from the old download or size limit, so the corrected file gets another try
+        const failedCheckIsStale = sql`${sourceDirectoryArtifacts.checkError} is not null and (${downloadChanged} or ${sourceDirectoryArtifacts.sizeBytes} is distinct from excluded.size_bytes)`;
         // Files the catalog dropped are forgotten, except GameBanana matches, which moderators still need
         await tx.delete(sourceDirectoryArtifacts).where(
           and(
@@ -406,7 +406,7 @@ export class SourceDirectoryRepository {
                 downloadKind: sql`excluded.download_kind`,
                 filename: sql`excluded.filename`,
                 sizeBytes: sql`excluded.size_bytes`,
-                interruptedChecks: sql`case when ${urlChanged} then 0 else ${sourceDirectoryArtifacts.interruptedChecks} end`,
+                interruptedChecks: sql`case when ${downloadChanged} then 0 else ${sourceDirectoryArtifacts.interruptedChecks} end`,
                 checkedAt: sql`case when ${failedCheckIsStale} then null else ${sourceDirectoryArtifacts.checkedAt} end`,
                 checkError: sql`case when ${failedCheckIsStale} then null else ${sourceDirectoryArtifacts.checkError} end`,
               },
@@ -458,9 +458,14 @@ export class SourceDirectoryRepository {
 
   /**
    * Gives up on artifacts whose check keeps taking Lockdex down or running out
-   * of time, so they stop being queued. Returns how many were retired.
+   * of time, so they stop being queued. A check still running in
+   * `activeArtifactIds` holds a count that may yet be released, so its artifact
+   * is left alone. Returns how many were retired.
    */
-  async retireInterruptedArtifacts(threshold: number): Promise<number> {
+  async retireInterruptedArtifacts(
+    threshold: number,
+    activeArtifactIds: string[],
+  ): Promise<number> {
     const retired = await this.db
       .update(sourceDirectoryArtifacts)
       .set({
@@ -471,6 +476,9 @@ export class SourceDirectoryRepository {
         and(
           isNull(sourceDirectoryArtifacts.checkedAt),
           gte(sourceDirectoryArtifacts.interruptedChecks, threshold),
+          activeArtifactIds.length > 0
+            ? notInArray(sourceDirectoryArtifacts.id, activeArtifactIds)
+            : undefined,
         ),
       )
       .returning({ id: sourceDirectoryArtifacts.id });
@@ -512,6 +520,12 @@ export class SourceDirectoryRepository {
     result: SourceDirectoryArtifactCheckResult,
   ): Promise<{ recorded: boolean; hidden: boolean }> {
     return await this.db.transaction(async (tx) => {
+      // applyCheckOutcome locks the entry before its artifacts; taking the same order avoids a deadlock
+      await tx
+        .select({ id: sourceDirectoryEntries.id })
+        .from(sourceDirectoryEntries)
+        .where(eq(sourceDirectoryEntries.id, artifact.entryId))
+        .for("update");
       const recorded = await tx
         .update(sourceDirectoryArtifacts)
         .set({
@@ -695,18 +709,40 @@ export class SourceDirectoryRepository {
     });
   }
 
-  /** Returns false when no block existed for the identity. */
-  async unblock(origin: string, sourceId: string): Promise<boolean> {
-    const deleted = await this.db
-      .delete(sourceDirectoryBlocks)
-      .where(
-        and(
-          eq(sourceDirectoryBlocks.origin, origin),
-          eq(sourceDirectoryBlocks.sourceId, sourceId),
-        ),
-      )
-      .returning({ id: sourceDirectoryBlocks.id });
-    return deleted.length > 0;
+  /**
+   * Lifts the block and returns the identity's removed entries to pending, so
+   * the checker validates them before they are listed again. Returns null when
+   * no block existed for the identity.
+   */
+  async unblock(
+    origin: string,
+    sourceId: string,
+  ): Promise<{ restored: number } | null> {
+    return this.db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(sourceDirectoryBlocks)
+        .where(
+          and(
+            eq(sourceDirectoryBlocks.origin, origin),
+            eq(sourceDirectoryBlocks.sourceId, sourceId),
+          ),
+        )
+        .returning({ id: sourceDirectoryBlocks.id });
+      if (deleted.length === 0) return null;
+
+      const restored = await tx
+        .update(sourceDirectoryEntries)
+        .set({ state: "pending", removalReason: null })
+        .where(
+          and(
+            eq(sourceDirectoryEntries.origin, origin),
+            eq(sourceDirectoryEntries.sourceId, sourceId),
+            eq(sourceDirectoryEntries.state, "removed"),
+          ),
+        )
+        .returning({ id: sourceDirectoryEntries.id });
+      return { restored: restored.length };
+    });
   }
 
   private async markRemoved(

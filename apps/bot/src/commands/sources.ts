@@ -14,6 +14,13 @@ const repository = new SourceDirectoryRepository(db);
 
 const ENTRY_ID_PREFIX = "source_dir_";
 
+const unblockedEntriesMessage = (restored: number) => {
+  if (restored === 0) return "It can be submitted or pinged again.";
+  const entries =
+    restored === 1 ? "1 removed entry" : `${restored} removed entries`;
+  return `Returned ${entries} to pending for a fresh check before listing.`;
+};
+
 export class SourcesCommand extends Command {
   constructor(context: Command.LoaderContext, options: Command.Options) {
     super(context, { ...options });
@@ -144,19 +151,22 @@ export class SourcesCommand extends Command {
   private async unblock(interaction: Command.ChatInputCommandInteraction) {
     const origin = interaction.options.getString("origin", true).trim();
     const sourceId = interaction.options.getString("source_id", true).trim();
-    const removed = await repository.unblock(origin, sourceId);
+    const unblocked = await repository.unblock(origin, sourceId);
     logger
       .withMetadata({
         userId: interaction.user.id,
         origin,
         sourceId,
-        removed,
+        unblocked: unblocked !== null,
+        restored: unblocked?.restored ?? 0,
       })
       .info("Source directory unblock requested");
 
     const label = `\`${escapeMarkdown(sourceId)}\` on ${escapeMarkdown(origin)}`;
     return interaction.editReply({
-      content: removed ? `Unblocked ${label}.` : `No block found for ${label}.`,
+      content: unblocked
+        ? `Unblocked ${label}. ${unblockedEntriesMessage(unblocked.restored)}`
+        : `No block found for ${label}.`,
       allowedMentions: { parse: [] },
     });
   }
