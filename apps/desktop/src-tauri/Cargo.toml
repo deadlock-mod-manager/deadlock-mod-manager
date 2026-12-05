@@ -115,6 +115,8 @@ dirs = "6"
 ttf-parser = "0.24"
 hex = "0.4"
 base64 = "0.22"
+# Already in the tree; the OS CSPRNG for sync sign-in secrets.
+getrandom = "0.3"
 flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 keyvalues-parser = "0.2"

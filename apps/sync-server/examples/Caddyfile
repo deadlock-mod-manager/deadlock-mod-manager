@@ -1,0 +1,3 @@
+{$SYNC_DOMAIN} {
+	reverse_proxy sync:3010
+}
