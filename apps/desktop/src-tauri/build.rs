@@ -1,4 +1,26 @@
+// apps/desktop/.cargo/config.toml turns on crt-static, but Cargo only reads it
+// when run from apps/desktop. rust-analyzer checks from the repo root, so dev
+// builds only warn.
+fn check_static_msvc_runtime() {
+  let target_env = std::env::var("CARGO_CFG_TARGET_ENV");
+  let target_features = std::env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default();
+  if target_env.as_deref() != Ok("msvc") || target_features.split(',').any(|f| f == "crt-static") {
+    return;
+  }
+
+  let message = "crt-static is off, so the exe would need the Visual C++ Redistributable. \
+                 Run cargo from apps/desktop so it reads apps/desktop/.cargo/config.toml, \
+                 and keep RUSTFLAGS unset, since it replaces the rustflags there.";
+  if std::env::var("PROFILE").as_deref() == Ok("release") {
+    println!("cargo::error={message}");
+  } else {
+    println!("cargo::warning={message}");
+  }
+}
+
 fn main() {
+  check_static_msvc_runtime();
+
   if std::env::var_os("CARGO_FEATURE_CEF").is_some()
     && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
   {
