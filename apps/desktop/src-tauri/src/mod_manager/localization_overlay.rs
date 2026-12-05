@@ -2597,7 +2597,7 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
 
     if let Some(rest) = trimmed.strip_prefix('}') {
       closed_tokens = true;
-      suffix.push_str(rest);
+      suffix.push_str(without_comment(rest));
       break;
     }
     match parse_quoted_fields(trimmed) {
@@ -2621,9 +2621,7 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
     skipped_lines.sort_unstable();
   }
   for (_, line) in lines {
-    if !line.trim().starts_with("//") {
-      suffix.push_str(line);
-    }
+    suffix.push_str(without_comment(line));
   }
   let envelope_intact =
     root.is_some_and(|root| root.eq_ignore_ascii_case("lang")) && suffix.trim() == "}";
@@ -2632,6 +2630,12 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
     skipped_lines,
     envelope_intact,
   })
+}
+
+/// Only braces and whitespace may follow Tokens, so a quote before `//` already fails
+/// the envelope check and this does not need to track quoted strings.
+fn without_comment(line: &str) -> &str {
+  line.split_once("//").map_or(line, |(code, _)| code)
 }
 
 fn parse_quoted_fields(line: &str) -> Result<Vec<String>, ()> {

@@ -188,15 +188,18 @@ fn only_well_formed_keyvalues_can_be_an_unsupported_game_format() {
 
 #[test]
 fn diagnostic_free_salvage_can_supply_a_game_baseline() {
-  let bytes =
-    b"\"lang\"\n{\n\"Language\" \"English\" \"extra\"\n\"Tokens\"\n{\n\"token\" \"value\"\n}\n}\n";
-  assert!(keyvalues_parser::parse(std::str::from_utf8(bytes).unwrap()).is_err());
-  let Ok(GameLocalizationBaseline::Complete(file)) =
-    parse_game_localization_bytes(bytes, TEXT_PATH)
-  else {
-    panic!("diagnostic-free salvage should remain supported");
-  };
-  assert_eq!(file.tokens["token"], "value");
+  for text in [
+    "\"lang\"\n{\n\"Language\" \"English\" \"extra\"\n\"Tokens\"\n{\n\"token\" \"value\"\n}\n}\n",
+    "\"lang\"\n{\n\"Language\" \"English\" \"extra\"\n\"Tokens\"\n{\n\"token\" \"value\"\n} // Tokens\n} // lang\n",
+  ] {
+    assert!(keyvalues_parser::parse(text).is_err());
+    let Ok(GameLocalizationBaseline::Complete(file)) =
+      parse_game_localization_bytes(text.as_bytes(), TEXT_PATH)
+    else {
+      panic!("diagnostic-free salvage should remain supported: {text}");
+    };
+    assert_eq!(file.tokens["token"], "value");
+  }
 }
 
 #[test]
