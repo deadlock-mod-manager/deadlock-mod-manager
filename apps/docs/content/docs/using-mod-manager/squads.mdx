@@ -1,0 +1,78 @@
+---
+title: Squads
+description: Sign in to a sync server to share hero skins with your friends
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+Squads let you and your friends see the hero skins each of you has on, which friends are online or playing, and the mods your squad recommends. Putting a friend's skin on your own game comes in a later update.
+
+Squads run on a sync server. The server is run by someone you trust, not by Deadlock Mod Manager. It stores catalog mod ids only and never receives your mod files.
+
+<Callout type='warn' title='Experimental'>
+  Squads are off by default. Turn on **Squads** under **Settings →
+  Experimental** to show the Squads page in the sidebar.
+</Callout>
+
+## Sign in
+
+1. Open **Squads** in the sidebar.
+2. Paste an invite link or a sync server address, then choose **Continue**. An invite link looks like `https://sync.example.com/join/…`. Plain `http` works only for `localhost`.
+3. Read what the server operator can see, then choose **Continue in browser** and sign in with Steam.
+4. Come back to the app. If you came from an invite, you join the squad as soon as you are signed in.
+
+Opening an invite link in a browser offers to open the app. When a link opens the app, nothing is sent to the server until you continue.
+
+Sign-in is offered only once the address answers as a sync server. The app keeps your session for that server.
+
+## Create or join a squad
+
+To start your own squad, choose **Create squad**, enter a name, and pick how long it lasts: 6 hours, 24 hours, or until you delete it. Then send the invite link to your friends. Keep it private: anyone with it can join. It stops working after 24 hours; the squad owner can choose **Invite** on the squad for a new one. Some servers only let listed accounts create squads, so ask the operator if creating is refused.
+
+To join a friend's squad, choose **Join with a link or code** and paste what they sent you.
+
+The squad owner can remove a member with **Remove**, and delete the squad with **Delete squad**.
+
+### Invite Steam friends
+
+The squad owner can choose **Invite Steam friends** to pick people from the Steam friends list on this PC, or paste a Steam profile link or SteamID64. Invited friends see the invitation at the top of their Squads page and choose **Join** or **Decline**. An invitation from someone who is not in your Steam friends on this PC shows their SteamID instead of a name.
+
+Under **Advanced**, **Let my Steam friends see that I use Squads** shows a badge next to your name when a friend invites people. It is off until you turn it on.
+
+## Share your skins
+
+Nothing of yours is shared until you turn on **Share my skins with my squads** at the top of the Squads page. While it is on, the app sends the catalog skins enabled in your active profile to the server, and your squads see them next to your name. Mods you added from your own files are never sent. To stop sharing in one squad only, turn off **Share my skins in this squad** on that squad. That squad then no longer sees your skins or whether you are online or in game.
+
+### Main heroes
+
+Under **Advanced**, **Your main heroes** lets you pick up to 12 heroes you play, or choose **Edit heroes** on your own row. **Suggest from my games** fills the roster from your match history. Give a hero **priority** or **top priority** to rank it. When the roster is not empty, your squads get only those heroes' skins, and a notice on the Squads page lists the heroes whose skins stay out. Your squads see your mains next to your name.
+
+## Squad picks
+
+A squad can keep a list of mods its members recommend, with a short note. Open **Squad picks** on a squad to add one by searching the catalog or pasting a link, or choose **Suggest to squad** on a mod's page or from its right-click menu. Each pick shows who added it and, for members who share their skins, who has it enabled. Install a pick yourself from the list; this is refused while the game runs. **Ignore** hides a pick on this PC only.
+
+NSFW and unrated picks are hidden from the list.
+
+## Online and in-game status
+
+Each member shows as **Online**, **Offline**, or **In game**, and the top of the Squads page says how many friends are online and how many are playing.
+
+When the game reports it, you also see what a friend is doing: on the main menu, in the hideout, in queue, or in a match, with the hero. Showing this needs the Console Debug Log launch option (`-condebug`). Without it, friends only see that you are in game.
+
+Turn off **Show friends when I'm playing** under **Advanced** to appear only as online.
+
+## Privacy
+
+Once you sign in, the server operator can see your Steam ID, your name in squads, your active skins while you share them, your main heroes and their priority, when your app last talked to the server, whether you are in game and on which hero if you show it, the squads you belong to and who is in them, the squad picks you suggest and which ones you use, the Steam IDs of friends you invite, and whether your Steam friends can see that you use Squads. Your name starts as your Steam profile name; change it under **Advanced**. Members of your squads see your name and your mains, whether you are online or in game unless you turned off **Share my skins in this squad** there, and your active skins if you share them. The operator does not receive your mod files. Under **Advanced**, **Account & server** lists what the current server knows about you.
+
+## Turn it off
+
+- Turn off **Share my skins with my squads** to stop sharing in every squad, or **Share my skins in this squad** on one squad to stop sharing only there.
+- Use **Leave** on a squad to leave it. You stop seeing its skins and it stops seeing yours.
+- Use **Sign out** under **Advanced** to end your session on the server.
+- Use **Use another server** to leave the server. Your shared skins, status and main heroes are removed from it and you are signed out.
+- Turn off **Squads** under **Settings → Experimental** to hide the page and stop sending your skins, status, main heroes and picks in use.
+
+## Host your own server
+
+Anyone can run a sync server. It is one Docker container with one SQLite file. See the [sync server README](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/apps/sync-server/README.md) for requirements, access modes, and HTTPS setup.
