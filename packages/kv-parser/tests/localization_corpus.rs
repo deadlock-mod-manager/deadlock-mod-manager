@@ -79,7 +79,12 @@ fn scan_loose(root: &Path, directory: &Path, corpus: &mut Corpus) {
         {
             let bytes =
                 fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-            let relative = path.strip_prefix(root).unwrap().to_str().unwrap();
+            let relative = path
+                .strip_prefix(root)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .replace('\\', "/");
             corpus.check(
                 &path.display().to_string(),
                 relative.to_ascii_lowercase(),
