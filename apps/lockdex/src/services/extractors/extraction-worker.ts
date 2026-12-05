@@ -17,11 +17,18 @@ const WORKER_ANSWER_GRACE_MS = 2000;
 const CHILD_EXIT_TIMEOUT_MS = 5000;
 const CHILD_EXIT_POLL_MS = 50;
 
-const killQuietly = (pid: number): void => {
+const isNoSuchProcess = (error: Error) =>
+  "code" in error && error.code === "ESRCH";
+
+const killChild = (pid: number): void => {
   try {
     process.kill(pid, "SIGKILL");
-  } catch {
-    // Already gone
+  } catch (error) {
+    if (error instanceof Error && isNoSuchProcess(error)) return;
+    logger
+      .withError(error)
+      .withMetadata({ pid })
+      .error("Could not stop an extraction process");
   }
 };
 
@@ -31,7 +38,7 @@ const killQuietly = (pid: number): void => {
  */
 const stopChildProcesses = async (pids: Set<number>): Promise<void> => {
   if (pids.size === 0) return;
-  for (const pid of pids) killQuietly(pid);
+  for (const pid of pids) killChild(pid);
   const giveUpAt = performance.now() + CHILD_EXIT_TIMEOUT_MS;
   while (pids.size > 0) {
     if (performance.now() >= giveUpAt) {

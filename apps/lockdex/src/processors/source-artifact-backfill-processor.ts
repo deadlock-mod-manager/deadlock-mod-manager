@@ -1,7 +1,10 @@
 import { RuntimeError } from "@deadlock-mods/common";
 import { db, SourceDirectoryRepository } from "@deadlock-mods/database";
 import { BaseProcessor } from "@deadlock-mods/queue";
-import { MAX_INTERRUPTED_ARTIFACT_CHECKS } from "@/lib/constants";
+import {
+  INTERRUPTED_ARTIFACT_GRACE_MS,
+  MAX_INTERRUPTED_ARTIFACT_CHECKS,
+} from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { sourceArtifactQueue } from "@/services/queue";
 import type { SourceArtifactBackfillJobData } from "@/types/jobs";
@@ -32,7 +35,7 @@ class SourceArtifactBackfillProcessor extends BaseProcessor<SourceArtifactBackfi
     try {
       const retired = await this.repository.retireInterruptedArtifacts(
         MAX_INTERRUPTED_ARTIFACT_CHECKS,
-        await sourceArtifactQueue.activeArtifactIds(),
+        INTERRUPTED_ARTIFACT_GRACE_MS,
       );
       if (retired > 0) {
         this.logger

@@ -428,12 +428,16 @@ export class SourceDirectoryRepository {
     return artifact ?? null;
   }
 
-  /** Counts a check as interrupted until it reports back or is released. */
+  /**
+   * Counts a check as interrupted until it reports back or is released. Stamps
+   * `updatedAt`, which `retireInterruptedArtifacts` reads as the scan's start.
+   */
   async beginArtifactCheck(artifactId: string): Promise<void> {
     await this.db
       .update(sourceDirectoryArtifacts)
       .set({
         interruptedChecks: sql`${sourceDirectoryArtifacts.interruptedChecks} + 1`,
+        updatedAt: new Date(),
       })
       .where(eq(sourceDirectoryArtifacts.id, artifactId));
   }
@@ -458,13 +462,14 @@ export class SourceDirectoryRepository {
 
   /**
    * Gives up on artifacts whose check keeps taking Lockdex down or running out
-   * of time, so they stop being queued. A check still running in
-   * `activeArtifactIds` holds a count that may yet be released, so its artifact
-   * is left alone. Returns how many were retired.
+   * of time, so they stop being queued. An artifact touched within `graceMs`
+   * may have a scan still running that can release its count, so it is left
+   * alone; `graceMs` must exceed the longest live scan. Returns how many were
+   * retired.
    */
   async retireInterruptedArtifacts(
     threshold: number,
-    activeArtifactIds: string[],
+    graceMs: number,
   ): Promise<number> {
     const retired = await this.db
       .update(sourceDirectoryArtifacts)
@@ -476,9 +481,10 @@ export class SourceDirectoryRepository {
         and(
           isNull(sourceDirectoryArtifacts.checkedAt),
           gte(sourceDirectoryArtifacts.interruptedChecks, threshold),
-          activeArtifactIds.length > 0
-            ? notInArray(sourceDirectoryArtifacts.id, activeArtifactIds)
-            : undefined,
+          lt(
+            sourceDirectoryArtifacts.updatedAt,
+            new Date(Date.now() - graceMs),
+          ),
         ),
       )
       .returning({ id: sourceDirectoryArtifacts.id });
@@ -711,14 +717,30 @@ export class SourceDirectoryRepository {
 
   /**
    * Lifts the block and returns the identity's removed entries to pending, so
-   * the checker validates them before they are listed again. Returns null when
-   * no block existed for the identity.
+   * the checker validates them before they are listed again. An entry with a
+   * GameBanana match goes back to hidden with a new `reupload_match` event
+   * instead, because the checker does not re-check matched files and a
+   * moderator must approve it. Returns null when no block existed for the
+   * identity.
    */
   async unblock(
     origin: string,
     sourceId: string,
-  ): Promise<{ restored: number } | null> {
+  ): Promise<{ pending: number; hidden: number } | null> {
     return this.db.transaction(async (tx) => {
+      // removeAndBlock locks the entry before the block; taking the same order avoids a deadlock
+      const removed = await tx
+        .select({ id: sourceDirectoryEntries.id })
+        .from(sourceDirectoryEntries)
+        .where(
+          and(
+            eq(sourceDirectoryEntries.origin, origin),
+            eq(sourceDirectoryEntries.sourceId, sourceId),
+            eq(sourceDirectoryEntries.state, "removed"),
+          ),
+        )
+        .orderBy(asc(sourceDirectoryEntries.id))
+        .for("update");
       const deleted = await tx
         .delete(sourceDirectoryBlocks)
         .where(
@@ -729,19 +751,39 @@ export class SourceDirectoryRepository {
         )
         .returning({ id: sourceDirectoryBlocks.id });
       if (deleted.length === 0) return null;
+      if (removed.length === 0) return { pending: 0, hidden: 0 };
 
-      const restored = await tx
+      const removedIds = inArray(
+        sourceDirectoryEntries.id,
+        removed.map(({ id }) => id),
+      );
+      const matchedEntryIds = tx
+        .select({ entryId: sourceDirectoryArtifacts.entryId })
+        .from(sourceDirectoryArtifacts)
+        .where(isNotNull(sourceDirectoryArtifacts.matchedSubmissionId));
+      const hidden = await tx
         .update(sourceDirectoryEntries)
-        .set({ state: "pending", removalReason: null })
+        .set({ state: "hidden", hiddenReason: "reupload", removalReason: null })
         .where(
-          and(
-            eq(sourceDirectoryEntries.origin, origin),
-            eq(sourceDirectoryEntries.sourceId, sourceId),
-            eq(sourceDirectoryEntries.state, "removed"),
-          ),
+          and(removedIds, inArray(sourceDirectoryEntries.id, matchedEntryIds)),
         )
         .returning({ id: sourceDirectoryEntries.id });
-      return { restored: restored.length };
+      if (hidden.length > 0) {
+        await tx.insert(sourceDirectoryEvents).values(
+          hidden.map(
+            ({ id }): Pick<SourceDirectoryEvent, "entryId" | "kind"> => ({
+              entryId: id,
+              kind: "reupload_match",
+            }),
+          ),
+        );
+      }
+      const pending = await tx
+        .update(sourceDirectoryEntries)
+        .set({ state: "pending", removalReason: null })
+        .where(and(removedIds, eq(sourceDirectoryEntries.state, "removed")))
+        .returning({ id: sourceDirectoryEntries.id });
+      return { pending: pending.length, hidden: hidden.length };
     });
   }
 

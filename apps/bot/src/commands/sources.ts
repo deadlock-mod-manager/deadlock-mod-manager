@@ -14,11 +14,31 @@ const repository = new SourceDirectoryRepository(db);
 
 const ENTRY_ID_PREFIX = "source_dir_";
 
-const unblockedEntriesMessage = (restored: number) => {
-  if (restored === 0) return "It can be submitted or pinged again.";
-  const entries =
-    restored === 1 ? "1 removed entry" : `${restored} removed entries`;
-  return `Returned ${entries} to pending for a fresh check before listing.`;
+const removedEntries = (count: number) =>
+  count === 1 ? "1 removed entry" : `${count} removed entries`;
+
+const unblockedEntriesMessage = ({
+  pending,
+  hidden,
+}: {
+  pending: number;
+  hidden: number;
+}) => {
+  if (pending === 0 && hidden === 0) {
+    return "It can be submitted or pinged again.";
+  }
+  const parts: string[] = [];
+  if (pending > 0) {
+    parts.push(
+      `Returned ${removedEntries(pending)} to pending for a fresh check before listing.`,
+    );
+  }
+  if (hidden > 0) {
+    parts.push(
+      `Returned ${removedEntries(hidden)} to hidden because their files match GameBanana mods; approve them from the new re-upload alert to list them.`,
+    );
+  }
+  return parts.join(" ");
 };
 
 export class SourcesCommand extends Command {
@@ -158,14 +178,15 @@ export class SourcesCommand extends Command {
         origin,
         sourceId,
         unblocked: unblocked !== null,
-        restored: unblocked?.restored ?? 0,
+        pending: unblocked?.pending ?? 0,
+        hidden: unblocked?.hidden ?? 0,
       })
       .info("Source directory unblock requested");
 
     const label = `\`${escapeMarkdown(sourceId)}\` on ${escapeMarkdown(origin)}`;
     return interaction.editReply({
       content: unblocked
-        ? `Unblocked ${label}. ${unblockedEntriesMessage(unblocked.restored)}`
+        ? `Unblocked ${label}. ${unblockedEntriesMessage(unblocked)}`
         : `No block found for ${label}.`,
       allowedMentions: { parse: [] },
     });

@@ -17,3 +17,5 @@ export const MAX_EXTRACTED_FILES = 1000;
 export const EXTRACTION_TIMEOUT_MS = 5 * 60 * 1000;
 // BullMQ re-runs a job once after its worker dies; a file whose scan takes Lockdex down or runs out of time this often is given up on
 export const MAX_INTERRUPTED_ARTIFACT_CHECKS = 2;
+// Longer than any live scan (extraction plus fingerprinting), so only a scan with no owner left is retired
+export const INTERRUPTED_ARTIFACT_GRACE_MS = 2 * EXTRACTION_TIMEOUT_MS;
