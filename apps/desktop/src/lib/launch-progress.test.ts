@@ -214,4 +214,16 @@ describe("one launch at a time", () => {
     );
     expect(useLaunchProgress.getState().begin()).toBeNull();
   });
+
+  it("drops a finished checklist when a launch that shows none begins", () => {
+    const finished = begin();
+    useLaunchProgress.getState().start(["waitingForGame"], 0);
+    useLaunchProgress.getState().advance(null);
+    useLaunchProgress.getState().finish(finished);
+
+    begin();
+    useLaunchProgress.getState().clear(finished);
+
+    expect(useLaunchProgress.getState().progress).toBeNull();
+  });
 });

@@ -148,11 +148,8 @@ export const useLaunch = () => {
 
   const runLaunch = async (vanilla: boolean, launchId: number) => {
     const clearProgress = () => clear(launchId);
-    let cancelled = false;
-    const stopWatchingCancel = useLaunchProgress.subscribe((state) => {
-      if (state.isCancelled(launchId)) cancelled = true;
-    });
-    const isCancelled = () => cancelled;
+    const isCancelled = () =>
+      useLaunchProgress.getState().isCancelled(launchId);
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
@@ -297,7 +294,6 @@ export const useLaunch = () => {
         ),
       );
     } finally {
-      stopWatchingCancel();
       resumeAutoReset();
     }
   };

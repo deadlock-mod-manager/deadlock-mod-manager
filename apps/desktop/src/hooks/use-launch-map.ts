@@ -22,7 +22,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
   const launchMapMutation = useMutation({
     mutationFn: async (mapName: string) => {
-      const { begin, finish } = useLaunchProgress.getState();
+      const { begin, finish, isCancelled } = useLaunchProgress.getState();
       const launchId = begin();
       if (launchId === null) {
         logger.info("Map launch ignored: another launch is in flight");
@@ -38,12 +38,14 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
         if (!(await prepareModFixes(profileFolder, () => {}))) return false;
         const launched = await launchWithCompatibilityReview(
-          () =>
-            startGame({
+          async () => {
+            if (isCancelled(launchId)) return false;
+            return startGame({
               vanilla: false,
               additionalArgs,
               profileFolder,
-            }),
+            });
+          },
           () => reviewCompatibility(profileFolder),
           false,
         );

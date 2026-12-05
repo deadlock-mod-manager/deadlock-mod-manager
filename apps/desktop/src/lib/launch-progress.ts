@@ -63,6 +63,7 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
     if (get().inFlight !== null) return null;
     const attempt = get().attempt + 1;
     set({
+      progress: null,
       cancelled: false,
       cancelAccepted: false,
       cancelsPending: 0,
