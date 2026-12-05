@@ -380,7 +380,7 @@ class DownloadManager {
             attemptId !== null && this.adoptOrphan(modId, attemptId);
           try {
             if (adopted) {
-              await this.downloads.cancel(modId, false);
+              await this.downloads.cancel(modId);
             } else {
               await cancelBackendDownload(modId);
             }
@@ -430,13 +430,16 @@ class DownloadManager {
       store.profiles[store.activeProfileId]?.mods ?? store.localMods
     ).find(({ remoteId }) => remoteId === modId);
     if (!mod) return false;
+    const profileId = store.activeProfileId;
     this.downloads.adopt(
       {
         ...mod,
         onStart: noop,
         onProgress: noop,
-        onComplete: () => store.setModStatus(modId, ModStatus.Downloaded),
-        onError: () => store.setModStatus(modId, ModStatus.FailedToDownload),
+        onComplete: () =>
+          store.setModStatus(modId, ModStatus.Downloaded, profileId),
+        onError: () =>
+          store.setModStatus(modId, ModStatus.FailedToDownload, profileId),
       },
       attemptId,
     );
