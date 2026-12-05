@@ -176,8 +176,8 @@ export class ModFileProcessor extends BaseProcessor<ModFileProcessingJobData> {
     const fileLog = this.logger.child().withContext({ fileId: jobData.fileId });
     return withExtractedVpks(archivePath, jobData.file, async (extracted) => {
       if (extracted.errors.length > 0) {
-        this.logger
-          .withMetadata({ fileId: jobData.fileId, errors: extracted.errors })
+        fileLog
+          .withMetadata({ errors: extracted.errors })
           .warn("Some archive entries failed to extract");
       }
 
