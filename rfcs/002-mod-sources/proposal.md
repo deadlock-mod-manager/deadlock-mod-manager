@@ -729,7 +729,8 @@ The API fetches every candidate itself and lists it only when:
 - Every artifact has a SHA-256 digest and a size.
 - Every listing sets `isNsfw` explicitly.
 - Hero and content-type tags use DMM taxonomy IDs.
-- No other listed source has the same `(origin, sourceId)`.
+- No other entry that is listed, unhealthy, hidden, or removed has the same
+  `(origin, sourceId)`.
 - The catalog has at most 2,000 distinct artifacts, counted by digest, whose
   declared sizes total at most 50 GiB. Each one is a re-upload check download,
   which stops at the artifact's declared size.
@@ -744,10 +745,13 @@ Re-uploads of other people's work, including GameBanana re-uploads, downloads
 behind a paywall or Patreon, malware, and files that are not mods are refused
 or removed. Adult content is allowed when flagged.
 
-To catch GameBanana re-uploads, the API downloads each new or changed artifact
-once and matches its VPKs against the stored GameBanana VPK fingerprints
-(`vpk.sha256` and `vpk.contentSig`). A match hides the source and flags it for
-moderators.
+To catch GameBanana re-uploads, Lockdex downloads each new or changed artifact
+once, after the API stores the source's catalog, and matches its VPKs against
+the stored GameBanana VPK fingerprints (`vpk.sha256` and `vpk.contentSig`). A
+match hides the source and flags it for moderators. A file whose download,
+archive, or VPKs are unusable records a check error without hiding the source,
+and an archive with no VPKs records no match. A listed source can therefore
+have checks still queued, or files that were never matched.
 
 ### Review and removal
 
@@ -757,14 +761,18 @@ and re-upload matches post to the moderation Discord channel with moderator
 buttons.
 
 - **Health.** The API re-checks listed sources every 6 hours and on ping. A
-  source failing for 24 hours is hidden and returns when it recovers.
+  source failing for 24 hours is hidden and returns when it recovers. A check
+  that finds a broken listing rule, such as a missing digest, rejects the
+  source at once. Rejected sources are not re-checked on the schedule; a ping
+  re-checks one and lists it again once it passes.
 - **Reports.** The source page has a report button. Reports are deduplicated
   per install, and three hide any source until a moderator restores or
   removes it. Directory reports live in their own table; the mod `report`
   table and its GameBanana provider types are unchanged.
 - **Publisher opt-out.** Publishers ask moderators on Discord. A removal at
   the publisher's request blocks the source from being listed again until a
-  moderator lifts the block.
+  moderator lifts the block, which returns its removed entries to pending for a
+  fresh check.
 - **Policy removal.** Moderators remove a source with a reason.
 
 Players who already added a removed source receive no warning in this version.
