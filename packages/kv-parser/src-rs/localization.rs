@@ -90,7 +90,7 @@ pub enum LocalizationEdit<'a> {
 #[derive(Debug)]
 pub struct LocalizationDocument {
     pub shape: LocalizationShape,
-    pub entries: Vec<LocalizationEntry>,
+    entries: Vec<LocalizationEntry>,
     metadata: Vec<LocalizationMetadata>,
     insertion: usize,
     close_on_own_line: bool,
@@ -256,6 +256,11 @@ impl LocalizationDocument {
         })
     }
 
+    /// Token entries in source order; `edit` addresses them by index here.
+    pub fn entries(&self) -> &[LocalizationEntry] {
+        &self.entries
+    }
+
     /// Read-only wrapper fields in source order, excluding `Language` and tokens.
     pub fn metadata(&self) -> &[LocalizationMetadata] {
         &self.metadata
@@ -278,17 +283,23 @@ impl LocalizationDocument {
         text: &str,
         edits: &[LocalizationEdit<'_>],
     ) -> Result<String, LocalizationError> {
-        let entry_at = |entry: usize| {
-            self.entries
+        let mut edited = vec![false; self.entries.len()];
+        let mut target = |entry: usize| {
+            let found = self
+                .entries
                 .get(entry)
-                .ok_or(LocalizationError::EntryOutOfRange { entry })
+                .ok_or(LocalizationError::EntryOutOfRange { entry })?;
+            if std::mem::replace(&mut edited[entry], true) {
+                return Err(LocalizationError::OverlappingEdits);
+            }
+            Ok(found)
         };
         let mut replacements = Vec::new();
         let mut appended = String::new();
         for edit in edits {
             match edit {
                 LocalizationEdit::Replace { entry, raw_value } => {
-                    let entry = entry_at(*entry)?;
+                    let entry = target(*entry)?;
                     replacements.push((
                         entry.value_range.clone(),
                         if entry.quoted {
@@ -299,7 +310,7 @@ impl LocalizationDocument {
                     ));
                 }
                 LocalizationEdit::Remove { entry } => {
-                    let range = entry_at(*entry)?.entry_range.clone();
+                    let range = target(*entry)?.entry_range.clone();
                     replacements.push((removal_range(text, range), String::new()));
                 }
                 LocalizationEdit::Append {
@@ -345,13 +356,20 @@ impl LocalizationDocument {
         replacements.sort_by_key(|(range, _)| range.start);
         let mut result = String::with_capacity(text.len());
         let mut at = 0;
+        // Removing `"k" "v"` from `a x"k" "v"b y` must not join `x` and `b`.
+        let joins = |ch: Option<char>| {
+            ch.is_some_and(|ch| !ch.is_whitespace() && !matches!(ch, '"' | '{' | '}'))
+        };
         for (range, replacement) in replacements {
-            if range.start < at {
-                return Err(LocalizationError::OverlappingEdits);
-            }
             result.push_str(&text[at..range.start]);
             result.push_str(&replacement);
             at = range.end;
+            if replacement.is_empty()
+                && joins(result.chars().last())
+                && joins(text[at..].chars().next())
+            {
+                result.push(' ');
+            }
         }
         result.push_str(&text[at..]);
         Ok(result)

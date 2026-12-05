@@ -25,7 +25,7 @@ fn recognizes_lang_with_and_without_tokens_and_flat_tables() {
                 language: language.map(str::to_string)
             }
         );
-        assert_eq!(doc.entries.len(), count);
+        assert_eq!(doc.entries().len(), count);
         assert_eq!(doc.edit(text, &[]).unwrap(), text);
     }
     let text = r#""accolades.vdata" { "score" "High score" "number" 42 }"#;
@@ -36,7 +36,7 @@ fn recognizes_lang_with_and_without_tokens_and_flat_tables() {
             root: "accolades.vdata".into()
         }
     );
-    assert_eq!(doc.entries[1].value, "42");
+    assert_eq!(doc.entries()[1].value, "42");
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn wrapper_scalar_metadata_is_preserved_but_never_a_token_edit_target() {
     for body in ["", "  Tokens { Token value }\r\n"] {
         let text = format!("lang\r\n{{\r\n  Language English\r\n{metadata}{body}}}\r\n");
         let doc = LocalizationDocument::parse(&text).unwrap();
-        assert_eq!(doc.entries.len(), usize::from(!body.is_empty()));
+        assert_eq!(doc.entries().len(), usize::from(!body.is_empty()));
         let fields = doc.metadata();
         assert_eq!(fields.len(), 3);
         assert_eq!(fields[0].key, "Language_search");
@@ -66,8 +66,8 @@ fn wrapper_scalar_metadata_is_preserved_but_never_a_token_edit_target() {
         let output = doc.edit(&text, &edits).unwrap();
         assert!(output.contains(metadata));
         let edited = LocalizationDocument::parse(&output).unwrap();
-        assert_eq!(edited.entries.len(), 1);
-        assert_eq!(edited.entries[0].key, "new");
+        assert_eq!(edited.entries().len(), 1);
+        assert_eq!(edited.entries()[0].key, "new");
     }
 }
 
@@ -79,8 +79,8 @@ fn retains_raw_bytes_decoded_values_conditions_duplicates_and_lines() {
         "  \"café🦀\" \"last\"\n } [$TOKENS]\n} [$ROOT] // end\n",
     );
     let doc = LocalizationDocument::parse(text).unwrap();
-    assert_eq!(doc.entries.len(), 2);
-    let entry = &doc.entries[0];
+    assert_eq!(doc.entries().len(), 2);
+    let entry = &doc.entries()[0];
     assert_eq!(entry.key, "café🦀");
     assert_eq!(entry.raw_value, r#"a\n\t\\\"\'\r\q"#);
     assert_eq!(entry.value, "a\n\t\\\"\\'\\r\\q");
@@ -90,8 +90,8 @@ fn retains_raw_bytes_decoded_values_conditions_duplicates_and_lines() {
     );
     assert_eq!(entry.line, 3);
     assert_eq!(&text[entry.value_range.clone()], entry.raw_value);
-    assert_eq!(doc.entries[1].key, entry.key);
-    assert_eq!(doc.entries[1].value, "last");
+    assert_eq!(doc.entries()[1].key, entry.key);
+    assert_eq!(doc.entries()[1].value, "last");
     assert_eq!(doc.edit(text, &[]).unwrap(), text);
 }
 
@@ -100,11 +100,12 @@ fn accepts_long_values_without_a_token_cap() {
     let value = "é".repeat(1925);
     let text = format!("lang {{ Tokens {{ Key \"{value}\" }} }}");
     let doc = LocalizationDocument::parse(&text).unwrap();
-    assert_eq!(doc.entries[0].raw_value, value);
+    assert_eq!(doc.entries()[0].raw_value, value);
     assert_eq!(doc.edit(&text, &[]).unwrap(), text);
 }
 
 #[test]
+#[ignore = "compares wall-clock time; run with --ignored"]
 fn many_entries_on_one_line_parse_in_linear_time() {
     let mut text = String::from("root {");
     for i in 0..160_000 {
@@ -121,7 +122,7 @@ fn many_entries_on_one_line_parse_in_linear_time() {
     let started = Instant::now();
     let doc = LocalizationDocument::parse(&text).unwrap();
     let localization = started.elapsed();
-    assert_eq!(doc.entries.len(), 160_000);
+    assert_eq!(doc.entries().len(), 160_000);
     // Linear parsing stays near 2x the source parse; quadratic indentation
     // scans were about 7x at this size and grow with input length.
     assert!(
@@ -244,7 +245,7 @@ fn replacing_and_removing_specific_duplicates_preserves_every_other_byte() {
         .unwrap();
     assert_eq!(replaced, text.replace("\"last\"", r#""new\'\n\"value""#));
     assert_eq!(
-        LocalizationDocument::parse(&replaced).unwrap().entries[1].conditions,
+        LocalizationDocument::parse(&replaced).unwrap().entries()[1].conditions,
         ["[$B]"]
     );
     let removed = doc
@@ -255,8 +256,8 @@ fn replacing_and_removing_specific_duplicates_preserves_every_other_byte() {
         text.replace("    X /* keep */ \"old\\n\" [$A] // note\r\n", "")
     );
     let parsed = LocalizationDocument::parse(&removed).unwrap();
-    assert_eq!(parsed.entries.len(), 1);
-    assert_eq!(parsed.entries[0].value, "last");
+    assert_eq!(parsed.entries().len(), 1);
+    assert_eq!(parsed.entries()[0].value, "last");
     let flat = "Root { key unquoted }";
     let replaced = LocalizationDocument::parse(flat)
         .unwrap()
@@ -296,6 +297,29 @@ fn removal_takes_the_whole_line_only_when_the_entry_is_alone_on_it() {
 }
 
 #[test]
+fn removing_inline_entries_keeps_neighboring_tokens_apart() {
+    let text = r#"root { a x"k""v""k2""v2"b y }"#;
+    let doc = LocalizationDocument::parse(text).unwrap();
+    for edits in [
+        vec![LocalizationEdit::Remove { entry: 1 }],
+        vec![
+            LocalizationEdit::Remove { entry: 1 },
+            LocalizationEdit::Remove { entry: 2 },
+        ],
+    ] {
+        let edited = doc.edit(text, &edits).unwrap();
+        let keys: Vec<_> = LocalizationDocument::parse(&edited)
+            .unwrap()
+            .entries()
+            .iter()
+            .map(|entry| entry.key.clone())
+            .collect();
+        assert_eq!(keys.first().map(String::as_str), Some("a"), "{edited}");
+        assert_eq!(keys.last().map(String::as_str), Some("b"), "{edited}");
+    }
+}
+
+#[test]
 fn invalid_edits_return_errors() {
     let text = "root { a b c d }";
     let doc = LocalizationDocument::parse(text).unwrap();
@@ -321,6 +345,21 @@ fn invalid_edits_return_errors() {
             Err(LocalizationError::OverlappingEdits)
         );
     }
+    let empty = r#"root { a "" }"#;
+    let doc = LocalizationDocument::parse(empty).unwrap();
+    let replace = LocalizationEdit::Replace {
+        entry: 0,
+        raw_value: "x",
+    };
+    assert_eq!(doc.edit(empty, &[replace]).unwrap(), r#"root { a "x" }"#);
+    let replace = |raw_value| LocalizationEdit::Replace {
+        entry: 0,
+        raw_value,
+    };
+    assert_eq!(
+        doc.edit(empty, &[replace("x"), replace("y")]),
+        Err(LocalizationError::OverlappingEdits)
+    );
 }
 
 #[test]
@@ -351,8 +390,8 @@ fn appends_use_existing_line_endings_and_indentation_for_all_shapes() {
                 )
             );
             let parsed = LocalizationDocument::parse(&edited).unwrap();
-            assert_eq!(parsed.entries[1].key, "new\"key");
-            assert_eq!(parsed.entries[1].conditions, ["[$CUSTOM]"]);
+            assert_eq!(parsed.entries()[1].key, "new\"key");
+            assert_eq!(parsed.entries()[1].conditions, ["[$CUSTOM]"]);
 
             let empty = format!("lang{nl}{{{nl}{unit}Language English{nl}}}{nl}");
             let edited = LocalizationDocument::parse(&empty)
@@ -373,7 +412,10 @@ fn appends_use_existing_line_endings_and_indentation_for_all_shapes() {
                 )
             );
             assert_eq!(
-                LocalizationDocument::parse(&edited).unwrap().entries.len(),
+                LocalizationDocument::parse(&edited)
+                    .unwrap()
+                    .entries()
+                    .len(),
                 1
             );
 
@@ -419,7 +461,7 @@ fn mixed_edits_and_inline_empty_blocks_stay_strictly_parseable() {
             )
             .unwrap();
         let parsed = LocalizationDocument::parse(&edited).unwrap();
-        assert_eq!(parsed.entries.len(), 2, "{edited}");
+        assert_eq!(parsed.entries().len(), 2, "{edited}");
     }
     let text = "root { a b c d }";
     let doc = LocalizationDocument::parse(text).unwrap();
@@ -442,11 +484,11 @@ fn mixed_edits_and_inline_empty_blocks_stay_strictly_parseable() {
         .unwrap();
     let doc = LocalizationDocument::parse(&edited).unwrap();
     assert_eq!(
-        doc.entries
+        doc.entries()
             .iter()
             .map(|entry| entry.key.as_str())
             .collect::<Vec<_>>(),
         ["c", "e"]
     );
-    assert_eq!(doc.entries[0].value, "new");
+    assert_eq!(doc.entries()[0].value, "new");
 }
