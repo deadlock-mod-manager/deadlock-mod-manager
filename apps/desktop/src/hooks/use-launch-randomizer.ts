@@ -336,9 +336,9 @@ export const useLaunchRandomizer = () => {
       }
     }
 
-    // Each swap defers its manifest read, so a failed roll still has to leave
-    // the library on the names the manifest wrote.
-    await syncInstalledVpksFromManifest(folder);
+    // Swaps skip their own manifest read; this one covers the whole roll,
+    // failed swaps included, for the profile the roll installed into.
+    await syncInstalledVpksFromManifest(profile.folder, profile.id);
 
     if (failed) {
       toast.warning(t("launch.randomizerFailed"));
