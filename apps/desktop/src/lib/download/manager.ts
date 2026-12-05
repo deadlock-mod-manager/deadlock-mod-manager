@@ -358,7 +358,10 @@ class DownloadManager {
 
     // A webview reload drops the queue entries that route backend events to a
     // mod, so a download the backend kept running can never report progress or
-    // completion. Cancel it; the stale scan below then offers a retry.
+    // completion. Cancel it; the stale scan below then offers a retry. A cancel
+    // refused because its files are already going into the game marks it
+    // Downloaded instead, as its completion event names an attempt this window
+    // no longer tracks.
     const installing = new Set<string>();
     await Promise.allSettled(
       activeDownloads
@@ -396,8 +399,6 @@ class DownloadManager {
     );
 
     for (const mod of staleMods) {
-      // Its files are going into the game, and the completion event names an
-      // attempt this window no longer tracks.
       if (installing.has(mod.remoteId)) {
         logger
           .withMetadata({ mod: mod.remoteId })

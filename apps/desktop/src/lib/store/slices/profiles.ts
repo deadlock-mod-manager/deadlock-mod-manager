@@ -739,18 +739,19 @@ export const createProfilesSlice: StateCreator<
           localMods: [...fallbackProfile.mods],
         });
       }
-      logger
+      const log = logger
         .withMetadata({
           profileId,
           folderName: profile.folderName,
           isDeletingActiveProfile,
           switchedToFallback,
         })
-        .withError(error)
-        .error("Failed to delete profile");
+        .withError(error);
       if (isTauriError(error) && error.kind === "downloadInstalling") {
+        log.warn("Profile delete refused while one of its mods installs");
         throw new DownloadInstallingError(getErrorMessage(error), error);
       }
+      log.error("Failed to delete profile");
       return false;
     } finally {
       if (isDeletingActiveProfile) {

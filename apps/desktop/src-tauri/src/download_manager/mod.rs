@@ -710,25 +710,18 @@ impl DownloadManager {
         })
       }
       DownloadPurpose::PrepareUpdate => {
-        let prepared = match Self::prepare_downloaded_vpks(
-          operation_id,
-          task,
-          &downloaded_files,
-          &app_handle,
-          None,
-        )
-        .await
-        {
-          Ok((prepared, _)) => {
-            let installing = Self::begin_install(
-              &mut *active_downloads.lock().await,
-              &task.mod_id,
-              &cancel_token,
-            );
-            installing.map(|()| prepared)
-          }
-          Err(error) => Err(error),
-        };
+        let prepared = async {
+          let (prepared, _) =
+            Self::prepare_downloaded_vpks(operation_id, task, &downloaded_files, &app_handle, None)
+              .await?;
+          Self::begin_install(
+            &mut *active_downloads.lock().await,
+            &task.mod_id,
+            &cancel_token,
+          )?;
+          Ok::<_, Error>(prepared)
+        }
+        .await;
         let mut scratch_paths = downloaded_files;
         scratch_paths.push(task.target_dir.join(format!("prepared-{operation_id}")));
         match prepared {
@@ -1695,8 +1688,8 @@ impl DownloadManager {
     let file_tree_analyzer = FileTreeAnalyzer::new();
     let font_manager = crate::mod_manager::FontManager::new();
     let stash_dir = task.target_dir.join("fonts");
-    // shortcut: a stash an earlier download left keeps what this one adds to it
-    // when cancelled; tracking each new file is worth it only if that matters.
+    // A stash an earlier download left keeps the fonts a cancelled one adds to
+    // it; only a stash this download creates is removed on cancel.
     let stash_written = (!stash_dir.exists()).then(|| stash_dir.clone());
     let mut found_font_infos: Vec<crate::mod_manager::FontInfo> = Vec::new();
     let mut seen_font_files = HashSet::new();
@@ -2068,8 +2061,8 @@ impl DownloadManager {
     // queue and active while holding both, so it can't slip past the two checks.
     let (dropped, cancelled) = {
       let mut queue = self.queue.lock().await;
+      let cancelled = Self::cancel_active(&mut *self.active_downloads.lock().await, mod_id)?;
       let dropped = Self::cancel_queued(&mut queue, mod_id);
-      let cancelled = Self::cancel_active(&mut *self.active_downloads.lock().await, mod_id);
       // Still holding the queue, so a download of the same mod queued meanwhile
       // can't start writing partials this removes.
       for queued in &dropped {
@@ -2093,7 +2086,7 @@ impl DownloadManager {
         )
         .ok();
     }
-    if cancelled? || !dropped.is_empty() {
+    if cancelled || !dropped.is_empty() {
       Ok(())
     } else {
       Err(Error::InvalidInput(format!(
@@ -2205,8 +2198,7 @@ impl DownloadManager {
   }
 
   /// Drops queued downloads for a profile folder and cancels the running one,
-  /// so a deleted profile's folder isn't recreated when they finish. Refused,
-  /// with nothing cancelled, while one of them is installing.
+  /// so a deleted profile's folder isn't recreated when they finish.
   pub async fn cancel_profile_downloads(&self, profile_folder: &str) -> Result<(), Error> {
     let (dropped, cancelled) = {
       let mut queue = self.queue.lock().await;
