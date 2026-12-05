@@ -139,7 +139,7 @@ export const sourceDirectoryArtifacts = pgTable(
     }).notNull(),
     filename: text("filename").notNull(),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
-    // Checks that started and never reported back, because Lockdex died mid-check
+    // Scans that never reported back because Lockdex died mid-check, or that ran out of time
     interruptedChecks: integer("interrupted_checks").notNull().default(0),
     checkedAt: timestamp("checked_at"),
     checkError: text("check_error"),

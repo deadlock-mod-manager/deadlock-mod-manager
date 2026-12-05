@@ -370,6 +370,9 @@ export class SourceDirectoryRepository {
           entryId: outcome.entryId,
           ...artifact,
         }));
+        const urlChanged = sql`${sourceDirectoryArtifacts.url} <> excluded.url`;
+        // A failure may come from the old URL or size limit, so the corrected file gets another try
+        const failedCheckIsStale = sql`${sourceDirectoryArtifacts.checkError} is not null and (${urlChanged} or ${sourceDirectoryArtifacts.sizeBytes} is distinct from excluded.size_bytes)`;
         // Files the catalog dropped are forgotten, except GameBanana matches, which moderators still need
         await tx.delete(sourceDirectoryArtifacts).where(
           and(
@@ -403,10 +406,9 @@ export class SourceDirectoryRepository {
                 downloadKind: sql`excluded.download_kind`,
                 filename: sql`excluded.filename`,
                 sizeBytes: sql`excluded.size_bytes`,
-                interruptedChecks: sql`case when ${sourceDirectoryArtifacts.url} <> excluded.url then 0 else ${sourceDirectoryArtifacts.interruptedChecks} end`,
-                // A download that failed at an old URL gets another try at the new one
-                checkedAt: sql`case when ${sourceDirectoryArtifacts.checkError} is not null and ${sourceDirectoryArtifacts.url} <> excluded.url then null else ${sourceDirectoryArtifacts.checkedAt} end`,
-                checkError: sql`case when ${sourceDirectoryArtifacts.url} <> excluded.url then null else ${sourceDirectoryArtifacts.checkError} end`,
+                interruptedChecks: sql`case when ${urlChanged} then 0 else ${sourceDirectoryArtifacts.interruptedChecks} end`,
+                checkedAt: sql`case when ${failedCheckIsStale} then null else ${sourceDirectoryArtifacts.checkedAt} end`,
+                checkError: sql`case when ${failedCheckIsStale} then null else ${sourceDirectoryArtifacts.checkError} end`,
               },
               setWhere: sql`(${sourceDirectoryArtifacts.listingId}, ${sourceDirectoryArtifacts.artifactId}, ${sourceDirectoryArtifacts.url}, ${sourceDirectoryArtifacts.downloadKind}, ${sourceDirectoryArtifacts.filename}, ${sourceDirectoryArtifacts.sizeBytes}) is distinct from (excluded.listing_id, excluded.artifact_id, excluded.url, excluded.download_kind, excluded.filename, excluded.size_bytes)`,
             });
@@ -455,15 +457,15 @@ export class SourceDirectoryRepository {
   }
 
   /**
-   * Gives up on artifacts whose check keeps taking Lockdex down, so they stop
-   * being queued. Returns how many were retired.
+   * Gives up on artifacts whose check keeps taking Lockdex down or running out
+   * of time, so they stop being queued. Returns how many were retired.
    */
   async retireInterruptedArtifacts(threshold: number): Promise<number> {
     const retired = await this.db
       .update(sourceDirectoryArtifacts)
       .set({
         checkedAt: new Date(),
-        checkError: `Lockdex stopped ${threshold} times while checking this file`,
+        checkError: `Lockdex could not finish checking this file in ${threshold} attempts`,
       })
       .where(
         and(
@@ -498,16 +500,19 @@ export class SourceDirectoryRepository {
   }
 
   /**
-   * Records an artifact's check. A GameBanana match also hides the entry and
-   * records a `reupload_match` event, unless a moderator already owns its
-   * state. Returns whether this call hid the entry.
+   * Records an artifact's check, unless the API changed the download the check
+   * read since; the row then stays unchecked. A GameBanana match also hides the entry and records a
+   * `reupload_match` event, unless a moderator already owns its state.
    */
   async recordArtifactCheck(
-    artifact: Pick<SourceDirectoryArtifact, "id" | "entryId">,
+    artifact: Pick<
+      SourceDirectoryArtifact,
+      "id" | "entryId" | "url" | "downloadKind" | "filename" | "sizeBytes"
+    >,
     result: SourceDirectoryArtifactCheckResult,
-  ): Promise<{ hidden: boolean }> {
+  ): Promise<{ recorded: boolean; hidden: boolean }> {
     return await this.db.transaction(async (tx) => {
-      await tx
+      const recorded = await tx
         .update(sourceDirectoryArtifacts)
         .set({
           checkedAt: new Date(),
@@ -515,8 +520,20 @@ export class SourceDirectoryRepository {
           matchedSubmissionType: result.match?.submissionType ?? null,
           matchedSubmissionId: result.match?.submissionId ?? null,
         })
-        .where(eq(sourceDirectoryArtifacts.id, artifact.id));
-      if (!result.match) return { hidden: false };
+        .where(
+          and(
+            eq(sourceDirectoryArtifacts.id, artifact.id),
+            eq(sourceDirectoryArtifacts.url, artifact.url),
+            eq(sourceDirectoryArtifacts.downloadKind, artifact.downloadKind),
+            eq(sourceDirectoryArtifacts.filename, artifact.filename),
+            artifact.sizeBytes === null
+              ? isNull(sourceDirectoryArtifacts.sizeBytes)
+              : eq(sourceDirectoryArtifacts.sizeBytes, artifact.sizeBytes),
+          ),
+        )
+        .returning({ id: sourceDirectoryArtifacts.id });
+      if (recorded.length === 0) return { recorded: false, hidden: false };
+      if (!result.match) return { recorded: true, hidden: false };
 
       const hidden = await tx
         .update(sourceDirectoryEntries)
@@ -533,11 +550,11 @@ export class SourceDirectoryRepository {
           ),
         )
         .returning({ id: sourceDirectoryEntries.id });
-      if (hidden.length === 0) return { hidden: false };
+      if (hidden.length === 0) return { recorded: true, hidden: false };
       await tx
         .insert(sourceDirectoryEvents)
         .values({ entryId: artifact.entryId, kind: "reupload_match" });
-      return { hidden: true };
+      return { recorded: true, hidden: true };
     });
   }
 
