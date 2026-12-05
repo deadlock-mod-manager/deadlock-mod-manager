@@ -83,7 +83,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pnpm = pnpm_12;
     fetcherVersion = 4;
     sourceRoot = "source";
-    hash = "sha256-jPmyKznaA+t6xKwRY2tvmKjcxwafo9P/JZFoKhQF2eo=";
+    hash = "sha256-CDsYlcxpNbnlFvVg15HWde8qY0IiMF4BMTGMWtbqwWA=";
   };
 
   postPatch = ''
