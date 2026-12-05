@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import useInstallWithCollection from "@/hooks/use-install-with-collection";
 import { randomizedGroupModIds } from "@/lib/mods/group-randomizer";
+import { enabledByEnableAll } from "@/lib/mods/installed-helpers";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, ModStatus } from "@/types/mods";
 
@@ -41,12 +42,12 @@ export const useEnableAllMods = () => {
       const rolled = randomizedGroupModIds(
         state.getActiveProfile()?.modGroups ?? [],
       );
-      const disabledMods = mods.filter(
-        (mod) =>
-          mod.status === ModStatus.Downloaded &&
-          (selectedIds
-            ? selectedIds.has(mod.remoteId)
-            : !rolled.has(mod.remoteId)),
+      const disabledMods = mods.filter((mod) =>
+        selectedIds
+          ? mod.status === ModStatus.Downloaded &&
+            selectedIds.has(mod.remoteId) &&
+            mod.downloadedForSquad !== true
+          : enabledByEnableAll(mod, rolled),
       );
       if (disabledMods.length === 0) return;
       const shouldEnable = await confirm({

@@ -8,8 +8,10 @@ use std::path::Path;
 
 use keyvalues_parser::{Value, Vdf};
 use serde::Serialize;
+use ts_rs::TS;
 
 const DEADLOCK_APP_ID: u32 = 1_422_450;
+const INDIVIDUAL_STEAM_ID64_BASE: u64 = 76_561_197_960_265_728;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,8 +39,34 @@ pub struct AccountActivity {
   pub has_deadlock: bool,
 }
 
+/// A person in the signed-in account's local friends cache. Steam keeps names of
+/// people it has seen there, so the list may hold more than confirmed friends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
+pub struct SteamFriendDto {
+  /// A SteamID64 exceeds `Number.MAX_SAFE_INTEGER`, so it crosses the bridge as text.
+  pub steam_id64: String,
+  pub name: String,
+  /// The medium avatar on Steam's image CDN, from the hash Steam keeps beside the name.
+  #[ts(optional)]
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub avatar_url: Option<String>,
+}
+
+/// Steam writes the avatar as a lowercase hex SHA-1; anything else stays out of the URL.
+fn avatar_url(hash: &str) -> Option<String> {
+  let is_sha1_hex =
+    hash.len() == 40 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+  is_sha1_hex.then(|| format!("https://avatars.steamstatic.com/{hash}_medium.jpg"))
+}
+
 pub fn account_id_of(steam_id64: u64) -> u32 {
   (steam_id64 & 0xFFFF_FFFF) as u32
+}
+
+pub fn steam_id64_of(account_id: u32) -> u64 {
+  INDIVIDUAL_STEAM_ID64_BASE + u64::from(account_id)
 }
 
 fn child<'a>(value: &'a Value<'a>, key: &str) -> Option<&'a Value<'a>> {
@@ -196,6 +224,69 @@ pub fn list_accounts_in(steam_dir: &Path) -> Vec<SteamAccountDto> {
   }
 }
 
+/// `localconfig.vdf` keys people by account id under `UserLocalConfigStore > friends`.
+/// Groups sit beside them under 64-bit ids, and the user's own entry may have no name.
+pub fn friends_in_local_config(
+  text: &str,
+  own_account_id: u32,
+) -> Result<Vec<SteamFriendDto>, String> {
+  // The parse error quotes the file, which holds other people's names.
+  let vdf = keyvalues_parser::parse(text)
+    .map(Vdf::from)
+    .map_err(|_| "cannot parse localconfig.vdf".to_owned())?;
+  let friends = child(&vdf.value, "friends")
+    .and_then(Value::get_obj)
+    .ok_or("localconfig.vdf has no friends block")?;
+
+  let mut found: Vec<SteamFriendDto> = friends
+    .iter()
+    .filter_map(|(key, entries)| {
+      let account_id = key.parse::<u32>().ok()?;
+      if account_id == own_account_id {
+        return None;
+      }
+      let entry = entries.first()?;
+      let name = child(entry, "name")?.get_str()?.trim();
+      (!name.is_empty()).then(|| SteamFriendDto {
+        steam_id64: steam_id64_of(account_id).to_string(),
+        name: name.to_owned(),
+        avatar_url: child(entry, "avatar")
+          .and_then(Value::get_str)
+          .and_then(avatar_url),
+      })
+    })
+    .collect();
+  found.sort_by_cached_key(|friend| friend.name.to_lowercase());
+  Ok(found)
+}
+
+/// The friends cached for one local account; empty when Steam or the file cannot be read.
+pub fn list_friends(steam_id64: u64) -> Vec<SteamFriendDto> {
+  match steamlocate::SteamDir::locate() {
+    Ok(steam) => list_friends_in(steam.path(), steam_id64),
+    Err(e) => {
+      log::warn!("cannot locate Steam for the friends list: {e}");
+      Vec::new()
+    }
+  }
+}
+
+pub fn list_friends_in(steam_dir: &Path, steam_id64: u64) -> Vec<SteamFriendDto> {
+  let account_id = account_id_of(steam_id64);
+  let path = steam_dir
+    .join("userdata")
+    .join(account_id.to_string())
+    .join("config")
+    .join("localconfig.vdf");
+  let friends = std::fs::read(&path)
+    .map_err(|e| format!("cannot read localconfig.vdf: {e}"))
+    .and_then(|bytes| friends_in_local_config(&String::from_utf8_lossy(&bytes), account_id));
+  friends.unwrap_or_else(|e| {
+    log::warn!("cannot read the Steam friends list: {e}");
+    Vec::new()
+  })
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -283,5 +374,124 @@ mod tests {
   #[test]
   fn handles_an_empty_installation() {
     assert!(rank_accounts(Vec::new(), |_| AccountActivity::default()).is_empty());
+  }
+
+  const OWN_ACCOUNT: u32 = 411_314_128;
+  const LOCAL_CONFIG: &str = r#"
+"UserLocalConfigStore"
+{
+  "friends"
+  {
+    "411314128"
+    {
+      "NameHistory" { "0" "Me" }
+    }
+    "39735272"
+    {
+      "name" "zed"
+      "avatar" "0123456789abcdef0123456789abcdef01234567"
+      "NameHistory" { "0" "zed" }
+    }
+    "100000001"
+    {
+      "name" "Amber"
+    }
+    "100000005"
+    {
+      "name" "Bram"
+      "avatar" "0123456789ABCDEF0123456789ABCDEF01234567"
+    }
+    "100000006"
+    {
+      "name" "Cleo"
+      "avatar" "0123456789abcdef0123456789abcdef/../x.jp"
+    }
+    "100000002"
+    {
+      "avatar" "abc"
+    }
+    "100000003"
+    {
+      "name" "  "
+    }
+    "103582791429521412"
+    {
+      "name" "Some Group"
+      "tag" "GRP"
+    }
+    "100000004" "1"
+    "PersonaName" "Me"
+    "communitypreferences" "abc"
+  }
+}
+"#;
+
+  #[test]
+  fn lists_named_people_from_the_friends_block() {
+    let friends = friends_in_local_config(LOCAL_CONFIG, OWN_ACCOUNT).unwrap();
+
+    assert_eq!(
+      friends,
+      vec![
+        SteamFriendDto {
+          steam_id64: "76561198060265729".to_owned(),
+          name: "Amber".to_owned(),
+          avatar_url: None,
+        },
+        SteamFriendDto {
+          steam_id64: "76561198060265733".to_owned(),
+          name: "Bram".to_owned(),
+          avatar_url: None,
+        },
+        SteamFriendDto {
+          steam_id64: "76561198060265734".to_owned(),
+          name: "Cleo".to_owned(),
+          avatar_url: None,
+        },
+        SteamFriendDto {
+          steam_id64: "76561198000001000".to_owned(),
+          name: "zed".to_owned(),
+          avatar_url: Some(
+            "https://avatars.steamstatic.com/0123456789abcdef0123456789abcdef01234567_medium.jpg"
+              .to_owned()
+          ),
+        },
+      ]
+    );
+  }
+
+  #[test]
+  fn skips_the_users_own_entry_even_when_it_has_a_name() {
+    let friends = friends_in_local_config(LOCAL_CONFIG, 100_000_001).unwrap();
+
+    assert!(friends.iter().all(|friend| friend.name != "Amber"));
+  }
+
+  #[test]
+  fn converts_between_account_ids_and_steam_id64s() {
+    assert_eq!(steam_id64_of(account_id_of(ALICE)), ALICE);
+    assert_eq!(steam_id64_of(OWN_ACCOUNT), ALICE);
+  }
+
+  #[test]
+  fn has_no_friends_without_a_readable_local_config() {
+    let empty = tempfile::tempdir().unwrap();
+
+    assert!(list_friends_in(empty.path(), ALICE).is_empty());
+    assert!(friends_in_local_config("\"UserLocalConfigStore\" {}", OWN_ACCOUNT).is_err());
+  }
+
+  #[test]
+  fn reads_the_local_config_of_the_given_account() {
+    let steam = tempfile::tempdir().unwrap();
+    let config = steam
+      .path()
+      .join("userdata")
+      .join(OWN_ACCOUNT.to_string())
+      .join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(config.join("localconfig.vdf"), LOCAL_CONFIG).unwrap();
+
+    assert_eq!(list_friends_in(steam.path(), ALICE).len(), 4);
   }
 }

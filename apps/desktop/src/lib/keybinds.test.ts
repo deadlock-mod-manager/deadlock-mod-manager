@@ -3,6 +3,9 @@ import type { Platform } from "@tauri-apps/plugin-os";
 import {
   assignKeybind,
   comboFromEvent,
+  defaultComboFor,
+  KEYBIND_ACTIONS,
+  KEYBIND_DEFINITIONS,
   type KeybindValidation,
   resolveKeybinds,
   validateCombo,
@@ -162,4 +165,21 @@ describe("validateCombo", () => {
   ])("%s is %s", (input, expected) => {
     expect(validateCombo(input)).toBe(expected);
   });
+});
+
+describe("openWardrobe", () => {
+  it.each<Platform>(["windows", "linux", "macos"])(
+    "defaults to a free, allowed game combo on %s",
+    (platform) => {
+      const keybinds = resolveKeybinds({}, platform);
+      const defaults = KEYBIND_ACTIONS.map((action) =>
+        defaultComboFor(action, platform),
+      ).filter((combo) => combo !== null);
+
+      expect(KEYBIND_DEFINITIONS.openWardrobe.category).toBe("game");
+      expect(keybinds.get("openWardrobe")).toBe("Mod+Shift+W");
+      expect(validateCombo("Mod+Shift+W")).toBe("ok");
+      expect(new Set(defaults).size).toBe(defaults.length);
+    },
+  );
 });
