@@ -751,13 +751,15 @@ To catch GameBanana re-uploads, Lockdex downloads each new or changed artifact
 after the API stores the catalog's artifact references, and matches its VPKs
 against the stored GameBanana VPK fingerprints (`vpk.sha256` and
 `vpk.contentSig`). A check that fails with a retryable error is deferred and
-downloads the file again later, except that a scan which runs out of time or
-takes Lockdex down twice records a check error instead. A match hides the source and flags it for moderators. A source
-that is already hidden or removed, for example by reports, records the match
-without a new moderator notification. A file whose download, archive, or VPKs
-are unusable records a check error without hiding the source, and an archive
-with no VPKs records no match. A listed source can therefore have checks still
-queued, or files that were never matched.
+downloads the file again later. A scan that runs out of time or takes Lockdex
+down is retried too, but counts as an interrupted attempt: after two, Lockdex
+gives up on the file and records a check error. A match hides the source and
+flags it for moderators. A source that is already hidden or removed, for
+example by reports, records the match without a new moderator notification.
+A file whose download, archive, or VPKs are unusable records a check error
+without hiding the source, and an archive with no VPKs records no match. A
+listed source can therefore have checks still queued, or files that were never
+matched.
 
 ### Review and removal
 
@@ -796,9 +798,10 @@ taxonomy IDs, up to three preview image URLs taken from the catalog, last
 catalog change, add count, and review state. Preview images stay on the
 publisher's declared media origin and the desktop loads them directly.
 
-The API stores directory entries, check history, blocks, and each catalog
-file's artifact reference (download URL, digest, and declared size) for
-re-upload checks. It keeps aggregates only, never listing metadata.
+The API stores directory entries, check history, blocks, and one artifact
+reference (download URL, digest, and declared size) per distinct SHA-256 in a
+catalog for re-upload checks; files sharing a digest keep the first reference.
+It keeps aggregates only, never listing metadata.
 
 ### Desktop
 
