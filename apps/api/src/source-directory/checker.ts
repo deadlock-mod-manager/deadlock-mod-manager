@@ -29,10 +29,15 @@ export class SourceDirectoryChecker {
           ok: true,
           error: null,
           modCount: aggregates.modCount,
+          artifacts: aggregates.artifacts.length,
         }),
-        (error) => ({ ok: false, error: error.reason, modCount: null }),
+        (error) => ({
+          ok: false,
+          error: error.reason,
+          modCount: null,
+          artifacts: 0,
+        }),
       ),
-      artifacts: outcome.artifacts.length,
     };
   }
 
