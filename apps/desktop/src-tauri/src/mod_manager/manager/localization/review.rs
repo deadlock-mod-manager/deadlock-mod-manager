@@ -581,7 +581,7 @@ mod tests {
     save(&overlay, inputs(&analysis, &key("h")), &[]).unwrap();
     let legacy = r#"{
   "inputs": {
-    "revision": 40,
+    "revision": 41,
     "subject": "8018256ea234530482784060ca261ba6fd459c8dda8691927dda3c4e0948b9d5",
     "mods": {
       "first": [
