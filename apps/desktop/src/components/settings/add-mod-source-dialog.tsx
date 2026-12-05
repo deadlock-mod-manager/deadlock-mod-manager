@@ -100,7 +100,7 @@ export const AddModSourceDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className='max-h-[85vh] overflow-y-auto'>
         <DialogHeader>
           <DialogTitle>{t("modSources.addTitle")}</DialogTitle>
           <DialogDescription>
