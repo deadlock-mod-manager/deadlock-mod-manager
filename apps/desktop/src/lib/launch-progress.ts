@@ -27,6 +27,11 @@ type LaunchProgress = {
 
 type LaunchProgressState = {
   progress: LaunchProgress | null;
+  /**
+   * True from `begin` until the launch function leaves, including while a
+   * dialog has cleared the checklist. Distinct from `progress`.
+   */
+  active: boolean;
   /** Set by `cancel` and read by `useLaunch` before it hands off to Steam. */
   cancelled: boolean;
   /** Counts launches, so a late cancellation result can't touch a newer one. */
@@ -36,6 +41,8 @@ type LaunchProgressState = {
   /** Once the backend accepts a cancel, no failed request undoes it. */
   cancelAccepted: boolean;
   begin: () => void;
+  /** The launch function has left. Does not hide a checklist still on screen. */
+  end: () => void;
   start: (steps: LaunchStep[], modCount: number) => void;
   /** The randomizer can change how many mods are on after the list started. */
   setModCount: (modCount: number) => void;
@@ -45,19 +52,29 @@ type LaunchProgressState = {
   clear: () => void;
 };
 
+/**
+ * A launch owns the renderer until it completes or is cancelled. Hiding the
+ * checklist, or clearing it so a review dialog can take the screen, does not
+ * release a decoded hero.
+ */
+export const launchOwnsRenderer = (active: boolean): boolean => active;
+
 export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   progress: null,
+  active: false,
   cancelled: false,
   attempt: 0,
   cancelsPending: 0,
   cancelAccepted: false,
   begin: () =>
     set(({ attempt }) => ({
+      active: true,
       cancelled: false,
       cancelAccepted: false,
       cancelsPending: 0,
       attempt: attempt + 1,
     })),
+  end: () => set({ active: false }),
   start: (steps, modCount) =>
     set({
       progress: { steps, current: steps[0] ?? null, modCount, hidden: false },

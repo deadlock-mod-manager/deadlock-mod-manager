@@ -39,6 +39,13 @@ export type InstallWithCollectionOptions = InstallAnalyticsOptions & {
    * missing requirement or a model conflict.
    */
   unattended?: boolean;
+  /**
+   * Skip the per-install manifest read. A launch roll swaps one skin per hero,
+   * and reading every enabled VPK name back after each swap rewrites the whole
+   * library. The roll syncs once when it finishes; uninstall reads the manifest
+   * itself, so the skipped read does not point it at a stale file.
+   */
+  deferVpkSync?: boolean;
   /** What purging the mod returned, when this install reinstalls it. */
   keptChoices?: KeptChoices | null;
 };
@@ -130,7 +137,9 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
         options.onCancel?.(mod, "modelConflict");
         return null;
       }
-      await syncInstalledVpksFromManifest(profileFolder);
+      if (!options.deferVpkSync) {
+        await syncInstalledVpksFromManifest(profileFolder);
+      }
 
       options.onComplete(mod, result);
       return result;

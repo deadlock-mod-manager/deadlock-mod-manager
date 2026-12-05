@@ -12,12 +12,18 @@ import { MOD_PATHS_KEY } from "@/hooks/use-game-config-alert";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
+import { SKIN_MODEL_PREVIEW_QUERY_KEY } from "@/hooks/use-skin-model-preview";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
 } from "@/hooks/use-launch-randomizer";
+import { releaseFoundryArchives } from "@/lib/foundry";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
+import {
+  flushFoundryModelDecodes,
+  flushFoundryModelReleases,
+} from "@/lib/model-assets";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
@@ -68,11 +74,30 @@ export const useLaunch = () => {
     setModCount,
     advance,
     clear: clearProgress,
+    end: endLaunch,
   } = useLaunchProgress();
   const launchVanillaNoArgs =
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
   const mapModsLaunchWarning =
     settings?.["map-mods-launch-warning"]?.enabled ?? true;
+
+  // A macrotask, so React commits the checklist update and the skins page stops
+  // rendering the preview: unmounting the viewer is what drops the decoded hero
+  // from this renderer. Then wait for the backend releases the commit path
+  // issued, so the roll does not run beside a cached pak01 index.
+  const releasePreviewBeforeLaunch = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    queryClient.removeQueries({ queryKey: [SKIN_MODEL_PREVIEW_QUERY_KEY] });
+    await Promise.all([
+      releaseFoundryArchives(),
+      // A decode that was cancelled still finishes in the backend and only
+      // then releases its artifact, so settle the decodes before the releases.
+      (async () => {
+        await flushFoundryModelDecodes();
+        await flushFoundryModelReleases();
+      })(),
+    ]);
+  };
 
   const checkMapCommandInAutoexec = async () => {
     try {
@@ -157,10 +182,10 @@ export const useLaunch = () => {
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
-    beginLaunch();
     const resumeAutoReset = pauseGameinfoAutoReset();
     launchInFlight = true;
     try {
+      beginLaunch();
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
         await disableInstalledMapMods();
@@ -184,6 +209,15 @@ export const useLaunch = () => {
         randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
         modCount,
       );
+      // The checklist update has to commit before the roll. Until it does, the
+      // skins page is still holding a decoded hero in this renderer.
+      await releasePreviewBeforeLaunch();
+      if (useLaunchProgress.getState().cancelled) {
+        clearProgress();
+        logger.info("Launch cancelled before the roll");
+        attempt.finish("cancelled");
+        return;
+      }
       if (randomizerStep) {
         await randomize();
         modCount = usePersistedStore.getState().getEnabledModsCount();
@@ -228,7 +262,12 @@ export const useLaunch = () => {
             // Shows the checklist again when a launch resumes after review.
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
+              await releasePreviewBeforeLaunch();
             }
+            // The wait above is after the first check. start_game only creates
+            // its cancel token when it runs, so a cancel during the wait would
+            // otherwise still start the game.
+            if (useLaunchProgress.getState().cancelled) return false;
             return startGame(args);
           },
           () => {
@@ -296,6 +335,10 @@ export const useLaunch = () => {
     } finally {
       launchInFlight = false;
       resumeAutoReset();
+      // Dialogs clear the checklist without ending the launch. Ownership
+      // lasts until this function leaves, so the preview stays down through
+      // compatibility review.
+      endLaunch();
     }
   };
 
