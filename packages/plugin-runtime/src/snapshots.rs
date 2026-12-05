@@ -131,7 +131,10 @@ pub fn validate_vpk(path: &Path) -> Result<usize, SnapshotError> {
   let mut header = [0u8; 12];
   file
     .read_exact(&mut header)
-    .map_err(|_| invalid("Incomplete VPK header"))?;
+    .map_err(|error| match error.kind() {
+      std::io::ErrorKind::UnexpectedEof => invalid("Incomplete VPK header"),
+      _ => error.into(),
+    })?;
   let version = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
   let tree = u64::from(u32::from_le_bytes([
     header[8], header[9], header[10], header[11],
@@ -144,8 +147,12 @@ pub fn validate_vpk(path: &Path) -> Result<usize, SnapshotError> {
   if tree > 16 * 1024 * 1024 || header_size + tree > size {
     return Err(invalid("Incomplete or oversized VPK directory"));
   }
-  let entries = vpk_parser::VpkParser::parse_directory_with_preload_from_file(path)
-    .map_err(|error| invalid(error.to_string()))?;
+  let entries = vpk_parser::VpkParser::parse_directory_with_preload_from_file(path).map_err(
+    |error| match error {
+      vpk_parser::VpkError::Io(error) => error.into(),
+      error => invalid(error.to_string()),
+    },
+  )?;
   if entries.is_empty() || entries.len() > 100_000 {
     return Err(invalid("VPK must contain 1-100000 resources"));
   }
@@ -327,7 +334,8 @@ impl SnapshotStore {
     }
     let destination = self.dir.join(&digest);
     fs::create_dir_all(&destination)?;
-    fs::rename(file, destination.join(SNAPSHOT_FILE))?;
+    let kept = destination.join(SNAPSHOT_FILE);
+    fs::rename(file, &kept)?;
     let snapshot = Snapshot {
       hash: digest,
       size,
@@ -335,7 +343,12 @@ impl SnapshotStore {
       staged_at: chrono::Utc::now().to_rfc3339(),
     };
     index.insert(0, snapshot.clone());
-    self.save(&index)?;
+    if let Err(error) = self.save(&index) {
+      // An unindexed directory is swept by the next `list`, so hand the file
+      // back for the caller to retry.
+      let _ = fs::rename(&kept, file);
+      return Err(error);
+    }
     Ok((snapshot, true))
   }
 

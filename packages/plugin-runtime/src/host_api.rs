@@ -440,7 +440,17 @@ fn dispatch(
       if bytes.is_empty() || bytes.len() > files::MAX_WRITE_BYTES {
         return Err(HostError::invalid("data must decode to 1-4194304 bytes"));
       }
-      let size = host.services(&plugin.id).snapshots.upload(offset, &bytes)?;
+      let snapshots = &host.services(&plugin.id).snapshots;
+      let size = snapshots.upload(offset, &bytes)?;
+      // A retire that ran during the write already discarded the upload,
+      // and the write may have recreated it.
+      if host.authorize(&plugin.id, plugin.generation).is_err() {
+        snapshots.discard_upload()?;
+        return Err(HostError::new(
+          "invalid_snapshot",
+          "The upload was discarded because the plugin was retired",
+        ));
+      }
       Ok(json!({ "size": size }))
     }
     "mods.discard" => {
