@@ -308,6 +308,9 @@ struct LocalizationFile {
 struct ParsedLocalizationFile {
   file: LocalizationFile,
   skipped_lines: Vec<usize>,
+  /// The root is `lang` and only its closing brace follows Tokens. Salvage stops at
+  /// the first `}` inside Tokens, so game baselines need this to be complete.
+  envelope_intact: bool,
 }
 
 #[derive(Default)]
@@ -2472,12 +2475,12 @@ fn parse_game_localization_bytes(
   let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
   if let Ok(parsed) = keyvalues_parser::parse(text) {
     return Ok(match localization_table(&parsed, source) {
-      Ok(file) => GameLocalizationBaseline::Complete(file),
-      Err(_) => GameLocalizationBaseline::Unsupported,
+      Ok((file, 0)) => GameLocalizationBaseline::Complete(file),
+      _ => GameLocalizationBaseline::Unsupported,
     });
   }
   let parsed = parse_localization_lines(text, source).map_err(|_| damaged())?;
-  if !parsed.skipped_lines.is_empty() {
+  if !parsed.skipped_lines.is_empty() || !parsed.envelope_intact {
     return Err(damaged());
   }
   Ok(GameLocalizationBaseline::Complete(parsed.file))
@@ -2491,15 +2494,19 @@ fn parse_localization_bytes(bytes: &[u8], source: &str) -> Result<ParsedLocaliza
     return parse_localization_lines(text, source);
   };
   Ok(ParsedLocalizationFile {
-    file: localization_table(&parsed, source)?,
+    file: localization_table(&parsed, source)?.0,
     skipped_lines: Vec::new(),
+    envelope_intact: true,
   })
 }
 
+/// Also returns how many tokens were skipped because their value is not a string.
+/// Mods keep the readable tokens; a game baseline with skipped tokens is unsupported
+/// because the overlay would drop them.
 fn localization_table(
   parsed: &keyvalues_parser::PartialVdf<'_>,
   source: &str,
-) -> Result<LocalizationFile, Error> {
+) -> Result<(LocalizationFile, usize), Error> {
   if !parsed.key.eq_ignore_ascii_case("lang") {
     return Err(Error::ModInvalid(format!(
       "Localization file {source} has root {:?}, expected lang",
@@ -2516,7 +2523,7 @@ fn localization_table(
   let token_object = object_value(root, "Tokens")
     .and_then(Value::get_obj)
     .ok_or_else(|| Error::ModInvalid(format!("Localization file {source} has no Tokens object")))?;
-  let tokens = token_object
+  let tokens: BTreeMap<_, _> = token_object
     .iter()
     .filter_map(|(token, values)| {
       values
@@ -2525,7 +2532,8 @@ fn localization_table(
         .map(|value| (token.to_string(), value.to_string()))
     })
     .collect();
-  Ok(LocalizationFile { language, tokens })
+  let skipped = token_object.len() - tokens.len();
+  Ok((LocalizationFile { language, tokens }, skipped))
 }
 
 /// Older tools save localization as UTF-16 with a byte order mark.
@@ -2553,8 +2561,11 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
   let mut in_tokens = false;
   let mut tokens_start_line = 0;
   let mut closed_tokens = false;
+  let mut root = None;
+  let mut suffix = String::new();
+  let mut lines = text.lines().enumerate();
 
-  for (index, line) in text.lines().enumerate() {
+  for (index, line) in lines.by_ref() {
     let line_number = index + 1;
     let trimmed = line.trim();
     if trimmed.is_empty() || trimmed.starts_with("//") {
@@ -2562,7 +2573,13 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
     }
 
     if !in_tokens {
-      match parse_quoted_fields(trimmed) {
+      let fields = parse_quoted_fields(trimmed);
+      if root.is_none()
+        && let Ok(fields) = &fields
+      {
+        root = fields.first().cloned();
+      }
+      match fields {
         Ok(fields) if fields.len() >= 2 && fields[0].eq_ignore_ascii_case("Language") => {
           language = fields[1].clone();
         }
@@ -2578,8 +2595,9 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
       continue;
     }
 
-    if trimmed.starts_with('}') {
+    if let Some(rest) = trimmed.strip_prefix('}') {
       closed_tokens = true;
+      suffix.push_str(rest);
       break;
     }
     match parse_quoted_fields(trimmed) {
@@ -2602,9 +2620,17 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
     skipped_lines.push(tokens_start_line);
     skipped_lines.sort_unstable();
   }
+  for (_, line) in lines {
+    if !line.trim().starts_with("//") {
+      suffix.push_str(line);
+    }
+  }
+  let envelope_intact =
+    root.is_some_and(|root| root.eq_ignore_ascii_case("lang")) && suffix.trim() == "}";
   Ok(ParsedLocalizationFile {
     file: LocalizationFile { language, tokens },
     skipped_lines,
+    envelope_intact,
   })
 }
 

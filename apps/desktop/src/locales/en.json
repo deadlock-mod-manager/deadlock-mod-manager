@@ -5910,6 +5910,10 @@
         "Restart the Mod Manager and click 'Launch Modded'."
       ]
     },
+    "gameLocalizationInvalid": {
+      "title": "Game text file is damaged",
+      "description": "DMM can't fully read {{path}}. Verify the game files in Steam, then try compatibility repair again."
+    },
     "http": {
       "429": {
         "title": "Too many requests",

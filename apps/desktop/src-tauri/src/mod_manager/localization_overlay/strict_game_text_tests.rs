@@ -103,10 +103,9 @@ fn damaged_game_baseline_fails_analysis_without_writing_an_overlay() {
       .to_string()
       .contains("Verify the game's files in Steam")
   );
-  assert_eq!(
-    serde_json::to_value(error).unwrap()["kind"],
-    "gameLocalizationInvalid"
-  );
+  let serialized = serde_json::to_value(error).unwrap();
+  assert_eq!(serialized["kind"], "gameLocalizationInvalid");
+  assert_eq!(serialized["path"], TEXT_PATH);
   assert!(!output.exists());
 }
 
@@ -169,6 +168,7 @@ fn only_well_formed_keyvalues_can_be_an_unsupported_game_format() {
   for bytes in [
     br#""accolades.vdata" { "token" "value" }"#.as_slice(),
     br#""lang" { "Language" "English" }"#.as_slice(),
+    br#""lang" { "Tokens" { "token" "value" "nested" { "key" "value" } } }"#.as_slice(),
   ] {
     assert!(matches!(
       parse_game_localization_bytes(bytes, TEXT_PATH),
@@ -197,6 +197,29 @@ fn diagnostic_free_salvage_can_supply_a_game_baseline() {
     panic!("diagnostic-free salvage should remain supported");
   };
   assert_eq!(file.tokens["token"], "value");
+}
+
+#[test]
+fn game_salvage_requires_a_lang_root_closed_after_tokens() {
+  // The extra Language field makes strict parsing fail, forcing salvage.
+  let body = r#"{
+"Language" "English" "extra"
+"Tokens"
+{
+"token" "value"
+}
+"#;
+  for text in [
+    format!("\"notlang\"\n{body}}}\n"),
+    format!("\"lang\"\n{body}"),
+    format!("\"lang\"\n{body}\"lost\" \"value\"\n}}\n"),
+  ] {
+    assert!(parse_localization_bytes(text.as_bytes(), TEXT_PATH).is_ok());
+    assert!(matches!(
+      parse_game_localization_bytes(text.as_bytes(), TEXT_PATH),
+      Err(Error::GameLocalizationInvalid(_))
+    ));
+  }
 }
 
 #[test]

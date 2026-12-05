@@ -180,6 +180,7 @@ impl serde::Serialize for Error {
         | Error::MissingEnabledModFiles(_)
         | Error::ReadOnlyFile(_)
         | Error::MakeWritableFailed { .. }
+        | Error::GameLocalizationInvalid(_)
         | Error::ServerPicker { .. }
     ) {
       4
@@ -274,6 +275,9 @@ impl serde::Serialize for Error {
     }
     if let Error::MissingEnabledModFiles(mods) = self {
       state.serialize_field("affectedMods", mods)?;
+    }
+    if let Error::GameLocalizationInvalid(path) = self {
+      state.serialize_field("path", path)?;
     }
     if let Error::ReadOnlyFile(path) | Error::MakeWritableFailed { path, .. } = self {
       state.serialize_field("path", path)?;
