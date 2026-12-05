@@ -708,7 +708,8 @@ listing rules below can be listed.
 - **Ping.** `POST /v2/source-directory/ping { descriptorUrl }` is
   unauthenticated and rate-limited per URL and per IP. It submits an unknown
   source or queues a re-check of a known one, so publishers can call it from
-  their site or release pipeline.
+  their site or release pipeline. A ping for a removed source is accepted but
+  queues nothing.
 - **Discord.** An admin-only `/sources submit <url>` bot command.
 
 There is no web submission form and no repository-maintained source list.
@@ -733,7 +734,8 @@ The API fetches every candidate itself and lists it only when:
   `(origin, sourceId)`.
 - The catalog has at most 2,000 distinct artifacts, counted by digest, whose
   declared sizes total at most 50 GiB. Each one is a re-upload check download,
-  which stops at the artifact's declared size.
+  which stops at the artifact's declared size or 256 MiB, whichever is
+  smaller. A larger file records a check error and is never matched.
 - No moderator block applies to the source.
 
 These rules apply only to the directory. Sources added by URL keep the base
@@ -746,12 +748,15 @@ behind a paywall or Patreon, malware, and files that are not mods are refused
 or removed. Adult content is allowed when flagged.
 
 To catch GameBanana re-uploads, Lockdex downloads each new or changed artifact
-once, after the API stores the source's catalog, and matches its VPKs against
-the stored GameBanana VPK fingerprints (`vpk.sha256` and `vpk.contentSig`). A
-match hides the source and flags it for moderators. A file whose download,
-archive, or VPKs are unusable records a check error without hiding the source,
-and an archive with no VPKs records no match. A listed source can therefore
-have checks still queued, or files that were never matched.
+after the API stores the source's catalog, and matches its VPKs against the
+stored GameBanana VPK fingerprints (`vpk.sha256` and `vpk.contentSig`). A
+check that fails with a retryable error is deferred and downloads the file
+again later. A match hides the source and flags it for moderators. A source
+that is already hidden or removed, for example by reports, records the match
+without a new moderator notification. A file whose download, archive, or VPKs
+are unusable records a check error without hiding the source, and an archive
+with no VPKs records no match. A listed source can therefore have checks still
+queued, or files that were never matched.
 
 ### Review and removal
 
@@ -763,16 +768,18 @@ buttons.
 - **Health.** The API re-checks listed sources every 6 hours and on ping. A
   source failing for 24 hours is hidden and returns when it recovers. A check
   that finds a broken listing rule, such as a missing digest, rejects the
-  source at once. Rejected sources are not re-checked on the schedule; a ping
-  re-checks one and lists it again once it passes.
+  source at once. A pending source has no grace period: a failed check, even a
+  transient load error, rejects it. Rejected sources are not re-checked on the
+  schedule; a ping re-checks one and lists it again once it passes.
 - **Reports.** The source page has a report button. Reports are deduplicated
   per install, and three hide any source until a moderator restores or
   removes it. Directory reports live in their own table; the mod `report`
   table and its GameBanana provider types are unchanged.
 - **Publisher opt-out.** Publishers ask moderators on Discord. A removal at
   the publisher's request blocks the source from being listed again until a
-  moderator lifts the block, which returns its removed entries to pending for a
-  fresh check.
+  moderator lifts the block. Lifting it returns removed entries to pending for
+  a fresh check, except entries with a GameBanana match, which return hidden
+  with a new re-upload alert for a moderator to approve.
 - **Policy removal.** Moderators remove a source with a reason.
 
 Players who already added a removed source receive no warning in this version.
