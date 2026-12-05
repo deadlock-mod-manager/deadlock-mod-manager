@@ -127,15 +127,16 @@ impl ArchiveExtractor {
 
     for i in 0..archive.len() {
       let mut file = archive.by_index(i)?;
+      let name = file.name()?.into_owned();
 
       // Sanitize the file path to prevent Zip Slip attacks
-      let outpath = self.sanitize_path(file.name(), output_dir)?;
+      let outpath = self.sanitize_path(&name, output_dir)?;
 
       if let Some(parent) = outpath.parent() {
         fs::create_dir_all(parent)?;
       }
 
-      if !is_zip_directory(file.name()) {
+      if !is_zip_directory(&name) {
         let mut outfile = fs::File::create(&outpath)?;
         let mut budgeted = Budgeted {
           inner: &mut file,

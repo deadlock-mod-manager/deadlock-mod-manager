@@ -70,7 +70,7 @@ pub fn extract(
   let mut expanded = 0u64;
   for index in 0..zip.len() {
     let mut entry = zip.by_index(index)?;
-    let raw_name = entry.name().to_owned();
+    let raw_name = entry.name()?.into_owned();
     let name = raw_name.strip_suffix('/').unwrap_or(&raw_name);
     let Some(target) = package_file(destination, name) else {
       return Err(invalid(format!(
