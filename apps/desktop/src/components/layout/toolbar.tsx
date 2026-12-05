@@ -134,7 +134,7 @@ export const Toolbar = () => {
                       .finally(() => refetch());
                   } else {
                     setModdedAnimating(true);
-                    void launch();
+                    launch();
                     setTimeout(() => setModdedAnimating(false), 500);
                   }
                 }}>

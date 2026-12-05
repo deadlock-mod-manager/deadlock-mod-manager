@@ -148,11 +148,11 @@ export const useLaunch = () => {
 
   const runLaunch = async (vanilla: boolean, launchId: number) => {
     const clearProgress = () => clear(launchId);
-    const cancel = new AbortController();
+    let cancelled = false;
     const stopWatchingCancel = useLaunchProgress.subscribe((state) => {
-      if (state.isCancelled(launchId)) cancel.abort();
+      if (state.isCancelled(launchId)) cancelled = true;
     });
-    const isCancelled = () => cancel.signal.aborted;
+    const isCancelled = () => cancelled;
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
@@ -302,7 +302,6 @@ export const useLaunch = () => {
     }
   };
 
-  /** One launch at a time: a request while one runs does nothing, and server joins and crash-check relaunches refuse too. */
   const launch = async (vanilla = false) => {
     const launchId = beginLaunch();
     if (launchId === null) {

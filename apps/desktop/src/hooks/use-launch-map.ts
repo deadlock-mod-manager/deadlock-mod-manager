@@ -22,7 +22,6 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
   const launchMapMutation = useMutation({
     mutationFn: async (mapName: string) => {
-      // One launch at a time, shared with normal launches and server joins.
       const { begin, finish } = useLaunchProgress.getState();
       const launchId = begin();
       if (launchId === null) {
