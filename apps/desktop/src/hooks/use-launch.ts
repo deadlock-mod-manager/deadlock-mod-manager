@@ -43,10 +43,6 @@ const BACKEND_TAIL: LaunchStep[] = [
   "waitingForGame",
 ];
 
-// Shared by every launch entry point: progress only appears after the first
-// await, so a second toolbar click or shortcut could start another launch.
-let launchInFlight = false;
-
 export const useLaunch = () => {
   const { t } = useTranslation();
   const settings = usePersistedStore((s) => s.settings);
@@ -70,11 +66,11 @@ export const useLaunch = () => {
   const prepareModFixes = useLaunchFixes();
   const {
     begin: beginLaunch,
+    finish: finishLaunch,
     start: startProgress,
     setModCount,
     advance,
-    clear: clearProgress,
-    end: endLaunch,
+    clear,
   } = useLaunchProgress();
   const launchVanillaNoArgs =
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
@@ -174,18 +170,15 @@ export const useLaunch = () => {
     }
   };
 
-  const launch = async (vanilla = false) => {
-    if (launchInFlight) {
-      logger.info("Ignored a launch request while another launch runs");
-      return;
-    }
+  const runLaunch = async (vanilla: boolean, launchId: number) => {
+    const clearProgress = () => clear(launchId);
+    const isCancelled = () =>
+      useLaunchProgress.getState().isCancelled(launchId);
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
     const resumeAutoReset = pauseGameinfoAutoReset();
-    launchInFlight = true;
     try {
-      beginLaunch();
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
         await disableInstalledMapMods();
@@ -212,7 +205,7 @@ export const useLaunch = () => {
       // The checklist update has to commit before the roll. Until it does, the
       // skins page is still holding a decoded hero in this renderer.
       await releasePreviewBeforeLaunch();
-      if (useLaunchProgress.getState().cancelled) {
+      if (isCancelled()) {
         clearProgress();
         logger.info("Launch cancelled before the roll");
         attempt.finish("cancelled");
@@ -222,6 +215,12 @@ export const useLaunch = () => {
         await randomize();
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
+      }
+      if (isCancelled()) {
+        clearProgress();
+        logger.info("Launch cancelled before the mod fix prompt");
+        attempt.finish("cancelled");
+        return;
       }
 
       const activeProfile = getActiveProfile();
@@ -258,7 +257,7 @@ export const useLaunch = () => {
         };
         launched = await launchWithCompatibilityReview(
           async () => {
-            if (useLaunchProgress.getState().cancelled) return false;
+            if (isCancelled()) return false;
             // Shows the checklist again when a launch resumes after review.
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
@@ -267,7 +266,7 @@ export const useLaunch = () => {
             // The wait above is after the first check. start_game only creates
             // its cancel token when it runs, so a cancel during the wait would
             // otherwise still start the game.
-            if (useLaunchProgress.getState().cancelled) return false;
+            if (isCancelled()) return false;
             return startGame(args);
           },
           () => {
@@ -333,12 +332,20 @@ export const useLaunch = () => {
         ),
       );
     } finally {
-      launchInFlight = false;
       resumeAutoReset();
-      // Dialogs clear the checklist without ending the launch. Ownership
-      // lasts until this function leaves, so the preview stays down through
-      // compatibility review.
-      endLaunch();
+    }
+  };
+
+  const launch = async (vanilla = false) => {
+    const launchId = beginLaunch();
+    if (launchId === null) {
+      logger.info("Launch ignored: another launch is in flight");
+      return;
+    }
+    try {
+      await runLaunch(vanilla, launchId);
+    } finally {
+      finishLaunch(launchId);
     }
   };
 
