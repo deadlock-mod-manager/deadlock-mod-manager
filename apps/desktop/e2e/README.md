@@ -487,7 +487,9 @@ state, manifest entries and exact VPK hashes must all agree.
 
 ## Library groups
 
-Run `pnpm --filter @deadlock-mods/desktop e2e:test -- --suite library-groups --keep --allow-native-input` after rebuilding the E2E application. Six cases cover organization/copying, native dragging, group enablement, pagination/filtering, removal/Undo, and addon identification, each followed by a fresh-process restart. Assertions compare membership, collapse state, independent profile copies, enabled status, manifest order, exact file inventories, and VPK hashes.
+Run `pnpm --filter @deadlock-mods/desktop e2e:test -- --suite library-groups --keep --allow-native-input` after rebuilding the E2E application. Seven cases cover organization/copying, native dragging, group enablement, pagination/filtering, removal/Undo, addon identification, and the Move to group menu overflow; all but the overflow case are followed by a fresh-process restart. Assertions compare membership, collapse state, independent profile copies, enabled status, manifest order, exact file inventories, and VPK hashes.
+
+`library-groups-menu-overflow` seeds forty groups and opens Move to group, which must cap its height at the window edge, scroll to its first and last group, and still leave the short Groups menu without a scrollbar. It needs no native input.
 
 The drag case uses native pointer down/move/up to exercise multi-selection, Undo, hover expansion, header and dotted drop targets, folder ordering, list/grid views, cancellation, and preview distance from the pointer. Windows uses the FlaUI helper. Linux requires `xdotool` and an X11 display; use Xvfb with a private D-Bus session as above. Input is restricted to the owned test window and requires explicit opt-in. Synthetic DOM pointer events are not a substitute for this case.
 
