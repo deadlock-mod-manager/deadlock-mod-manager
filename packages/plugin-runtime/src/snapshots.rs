@@ -2,11 +2,15 @@
 //! verified, content-addressed copy under a host quota. VPKs are validated
 //! down to every resource CRC; other files only need to hold still. Which
 //! snapshots a plugin keeps in its history is its own business.
+//!
+//! `mods.upload` and `mods.stage` reach the same store without a granted
+//! file: the plugin sends a VPK it built in chunks, and the host validates
+//! and stages it like a snapshot.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -15,6 +19,7 @@ pub const MAX_SNAPSHOTS: usize = 12;
 pub const MAX_STAGED_BYTES: u64 = 3 * 1024 * 1024 * 1024;
 pub const STABLE_FOR: Duration = Duration::from_secs(3);
 pub const SNAPSHOT_FILE: &str = "snapshot_dir.vpk";
+const UPLOAD_FILE: &str = "upload.part";
 
 pub type Stamp = (u64, SystemTime);
 
@@ -126,7 +131,10 @@ pub fn validate_vpk(path: &Path) -> Result<usize, SnapshotError> {
   let mut header = [0u8; 12];
   file
     .read_exact(&mut header)
-    .map_err(|_| invalid("Incomplete VPK header"))?;
+    .map_err(|error| match error.kind() {
+      std::io::ErrorKind::UnexpectedEof => invalid("Incomplete VPK header"),
+      _ => error.into(),
+    })?;
   let version = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
   let tree = u64::from(u32::from_le_bytes([
     header[8], header[9], header[10], header[11],
@@ -139,8 +147,12 @@ pub fn validate_vpk(path: &Path) -> Result<usize, SnapshotError> {
   if tree > 16 * 1024 * 1024 || header_size + tree > size {
     return Err(invalid("Incomplete or oversized VPK directory"));
   }
-  let entries = vpk_parser::VpkParser::parse_directory_with_preload_from_file(path)
-    .map_err(|error| invalid(error.to_string()))?;
+  let entries = vpk_parser::VpkParser::parse_directory_with_preload_from_file(path).map_err(
+    |error| match error {
+      vpk_parser::VpkError::Io(error) => error.into(),
+      error => invalid(error.to_string()),
+    },
+  )?;
   if entries.is_empty() || entries.len() > 100_000 {
     return Err(invalid("VPK must contain 1-100000 resources"));
   }
@@ -285,40 +297,117 @@ impl SnapshotStore {
       if stamp(source)? != observed || hash(source)? != digest || stamp(source)? != observed {
         return Err(SnapshotError::Changed);
       }
-      let mut index = self.list()?;
-      if let Some(position) = index.iter().position(|snapshot| snapshot.hash == digest) {
-        let snapshot = index.remove(position);
-        index.insert(0, snapshot.clone());
-        self.save(&index)?;
-        return Ok((snapshot, false));
-      }
-      while index.len() >= MAX_SNAPSHOTS
-        || index.iter().map(|snapshot| snapshot.size).sum::<u64>() + copied > MAX_STAGED_BYTES
-      {
-        let evict = index
-          .iter()
-          .rposition(|snapshot| !pinned.contains(&snapshot.hash))
-          .ok_or_else(|| {
-            SnapshotError::Quota("Snapshot quota is full of installed builds".into())
-          })?;
-        let removed = index.remove(evict);
-        self.save(&index)?;
-        fs::remove_dir_all(self.dir.join(&removed.hash))?;
-      }
-      let destination = self.dir.join(&digest);
-      fs::create_dir_all(&destination)?;
-      fs::rename(&temporary, destination.join(SNAPSHOT_FILE))?;
-      let snapshot = Snapshot {
-        hash: digest,
-        size: copied,
-        resources,
-        staged_at: chrono::Utc::now().to_rfc3339(),
-      };
-      index.insert(0, snapshot.clone());
-      self.save(&index)?;
-      Ok((snapshot, true))
+      self.keep(&temporary, digest, copied, resources, pinned)
     });
     let _ = fs::remove_file(&temporary);
+    result
+  }
+
+  /// Moves a validated file into the store under its hash, evicting the
+  /// oldest unpinned snapshots to stay within the quota. The flag is false
+  /// when the store already held that build; the file is then left in place.
+  fn keep(
+    &self,
+    file: &Path,
+    digest: String,
+    size: u64,
+    resources: Option<usize>,
+    pinned: &[String],
+  ) -> Result<(Snapshot, bool), SnapshotError> {
+    let mut index = self.list()?;
+    if let Some(position) = index.iter().position(|snapshot| snapshot.hash == digest) {
+      let snapshot = index.remove(position);
+      index.insert(0, snapshot.clone());
+      self.save(&index)?;
+      return Ok((snapshot, false));
+    }
+    while index.len() >= MAX_SNAPSHOTS
+      || index.iter().map(|snapshot| snapshot.size).sum::<u64>() + size > MAX_STAGED_BYTES
+    {
+      let evict = index
+        .iter()
+        .rposition(|snapshot| !pinned.contains(&snapshot.hash))
+        .ok_or_else(|| SnapshotError::Quota("Snapshot quota is full of installed builds".into()))?;
+      let removed = index.remove(evict);
+      self.save(&index)?;
+      fs::remove_dir_all(self.dir.join(&removed.hash))?;
+    }
+    let destination = self.dir.join(&digest);
+    fs::create_dir_all(&destination)?;
+    let kept = destination.join(SNAPSHOT_FILE);
+    fs::rename(file, &kept)?;
+    let snapshot = Snapshot {
+      hash: digest,
+      size,
+      resources,
+      staged_at: chrono::Utc::now().to_rfc3339(),
+    };
+    index.insert(0, snapshot.clone());
+    if let Err(error) = self.save(&index) {
+      // An unindexed directory is swept by the next `list`, so hand the file
+      // back for the caller to retry.
+      let _ = fs::rename(&kept, file);
+      return Err(error);
+    }
+    Ok((snapshot, true))
+  }
+
+  fn upload_size(&self) -> Result<Option<u64>, SnapshotError> {
+    match fs::metadata(self.dir.join(UPLOAD_FILE)) {
+      Ok(meta) => Ok(Some(meta.len())),
+      Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+      Err(error) => Err(error.into()),
+    }
+  }
+
+  /// Writes a chunk into the plugin's pending upload at `offset` and returns
+  /// the upload's size. A chunk may overwrite earlier bytes, so a plugin can
+  /// stream resource data first and write the directory in front of it last,
+  /// but it may not start past the end and leave a gap.
+  pub fn upload(&self, offset: u64, bytes: &[u8]) -> Result<u64, SnapshotError> {
+    let current = self.upload_size()?.unwrap_or(0);
+    if offset > current {
+      return Err(invalid(format!(
+        "offset {offset} is past the end of the upload, {current}"
+      )));
+    }
+    let end = offset + bytes.len() as u64;
+    if end > MAX_SNAPSHOT_BYTES {
+      return Err(invalid("Uploads are limited to 512 MiB"));
+    }
+    fs::create_dir_all(&self.dir)?;
+    let mut file = fs::OpenOptions::new()
+      .create(true)
+      .truncate(false)
+      .write(true)
+      .open(self.dir.join(UPLOAD_FILE))?;
+    file.seek(SeekFrom::Start(offset))?;
+    file.write_all(bytes)?;
+    Ok(current.max(end))
+  }
+
+  pub fn discard_upload(&self) -> Result<(), SnapshotError> {
+    match fs::remove_file(self.dir.join(UPLOAD_FILE)) {
+      Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+      _ => Ok(()),
+    }
+  }
+
+  /// Validates the pending upload as a VPK and keeps it under its hash. A
+  /// staged or invalid upload is consumed; after a quota or I/O failure it
+  /// stays so the plugin can stage it again without sending it twice.
+  pub fn stage_upload(&self, pinned: &[String]) -> Result<(Snapshot, bool), SnapshotError> {
+    let size = self
+      .upload_size()?
+      .ok_or_else(|| invalid("Nothing was uploaded"))?;
+    let path = self.dir.join(UPLOAD_FILE);
+    let result = validate_vpk(&path).and_then(|resources| {
+      let digest = hash(&path)?;
+      self.keep(&path, digest, size, Some(resources), pinned)
+    });
+    if matches!(result, Ok(_) | Err(SnapshotError::Invalid(_))) {
+      self.discard_upload()?;
+    }
     result
   }
 
@@ -579,6 +668,58 @@ pub(crate) mod tests {
     assert!(staged.iter().any(|snapshot| snapshot.hash == pinned[0]));
     assert_eq!(validate_vpk(&store.path(&pinned[0]).unwrap()).unwrap(), 1);
     assert!(store.path("../../etc").is_none());
+  }
+
+  #[test]
+  fn uploads_patch_in_place_without_gaps_and_stage_only_valid_vpks() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = SnapshotStore::new(&dir.path().join("data"));
+    assert!(matches!(
+      store.stage_upload(&[]),
+      Err(SnapshotError::Invalid(_))
+    ));
+    let bytes = vpk("uploaded");
+    let (head, tail) = bytes.split_at(20);
+    assert_eq!(store.upload(0, &[0; 20]).unwrap(), 20);
+    assert!(
+      matches!(store.upload(21, tail), Err(SnapshotError::Invalid(_))),
+      "a chunk may not leave a gap"
+    );
+    assert_eq!(store.upload(20, tail).unwrap(), bytes.len() as u64);
+    assert_eq!(
+      store.upload(0, head).unwrap(),
+      bytes.len() as u64,
+      "patching the front keeps the size"
+    );
+    let (snapshot, staged) = store.stage_upload(&[]).unwrap();
+    assert!(staged);
+    assert_eq!(snapshot.resources, Some(1));
+    assert_eq!(
+      fs::read(store.path(&snapshot.hash).unwrap()).unwrap(),
+      bytes
+    );
+    assert!(
+      matches!(store.stage_upload(&[]), Err(SnapshotError::Invalid(_))),
+      "staging consumes the upload"
+    );
+
+    store.upload(0, &[1; 4096]).unwrap();
+    store.discard_upload().unwrap();
+    store.upload(0, &bytes).unwrap();
+    let (again, staged) = store.stage_upload(&[]).unwrap();
+    assert_eq!(again.hash, snapshot.hash);
+    assert!(!staged, "the store already held that build");
+
+    store.upload(0, &bytes[..bytes.len() - 2]).unwrap();
+    assert!(matches!(
+      store.stage_upload(&[]),
+      Err(SnapshotError::Invalid(_))
+    ));
+    assert!(
+      matches!(store.upload(1, b"x"), Err(SnapshotError::Invalid(_))),
+      "an invalid upload is consumed"
+    );
+    assert_eq!(store.list().unwrap().len(), 1);
   }
 
   #[test]

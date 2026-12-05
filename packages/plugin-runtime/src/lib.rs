@@ -248,6 +248,9 @@ impl PluginHost {
     lock(&self.events).retire(id);
     lock(&self.observations).remove(id);
     lock(&self.views).remove(id);
+    if let Err(error) = self.services(id).snapshots.discard_upload() {
+      log::warn!("[ExternalPlugins] Could not discard the pending upload of {id}: {error:?}");
+    }
     self.notify(id);
   }
 

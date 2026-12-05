@@ -14,7 +14,7 @@ use super::manifest::{
 };
 use super::network::{self, FetchParams, Refusal};
 use super::registry::{ActivePlugin, file_name};
-use super::snapshots::{Inspection, SnapshotError};
+use super::snapshots::{Inspection, SnapshotError, SnapshotStore};
 use super::storage::{self, StorageError};
 use crate::Error;
 use dmm_plugin_sdk::events::{EventRead, HostEventType};
@@ -179,6 +179,14 @@ struct HashParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct UploadParams {
+  #[serde(default)]
+  offset: u64,
+  data: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct StorageGetParams {
   key: String,
 }
@@ -201,6 +209,23 @@ struct NotificationParams {
 fn params<T: for<'de> Deserialize<'de>>(value: Value) -> Result<T, HostError> {
   let value = if value.is_null() { json!({}) } else { value };
   serde_json::from_value(value).map_err(|error| HostError::invalid(error.to_string()))
+}
+
+/// A retire that ran during an upload hostcall already discarded the upload,
+/// and the call may have recreated or restored it.
+fn discard_if_retired(
+  host: &PluginHost,
+  plugin: &ActivePlugin,
+  snapshots: &SnapshotStore,
+) -> Result<(), HostError> {
+  if host.authorize(&plugin.id, plugin.generation).is_ok() {
+    return Ok(());
+  }
+  snapshots.discard_upload()?;
+  Err(HostError::new(
+    "invalid_snapshot",
+    "The upload was discarded because the plugin was retired",
+  ))
 }
 
 fn to_value(value: impl serde::Serialize) -> Result<Value, HostError> {
@@ -424,6 +449,46 @@ fn dispatch(
         listed.push(json!({ "folder": folder, "mods": mods }));
       }
       Ok(json!({ "profiles": listed }))
+    }
+    "mods.upload" => {
+      require_mods(plugin, ModAccess::Install)?;
+      let UploadParams { offset, data } = params(raw)?;
+      let bytes = Encoding::Base64.decode(&data)?;
+      if bytes.is_empty() || bytes.len() > files::MAX_WRITE_BYTES {
+        return Err(HostError::invalid("data must decode to 1-4194304 bytes"));
+      }
+      let snapshots = &host.services(&plugin.id).snapshots;
+      let uploaded = snapshots.upload(offset, &bytes);
+      discard_if_retired(host, plugin, snapshots)?;
+      Ok(json!({ "size": uploaded? }))
+    }
+    "mods.discard" => {
+      require_mods(plugin, ModAccess::Install)?;
+      params::<NoParams>(raw)?;
+      host.services(&plugin.id).snapshots.discard_upload()?;
+      Ok(Value::Null)
+    }
+    "mods.stage" => {
+      require_mods(plugin, ModAccess::Install)?;
+      params::<NoParams>(raw)?;
+      let services = host.services(&plugin.id);
+      let pinned = services.deployments.pinned()?;
+      let result = services.snapshots.stage_upload(&pinned);
+      if let Ok((snapshot, true)) = &result {
+        host.record_activity(
+          &plugin.id,
+          ExternalPluginActivity {
+            permission: Some(Id::Mods),
+            hash: Some(snapshot.hash.clone()),
+            size: Some(snapshot.size),
+            resources: snapshot.resources.map(|resources| resources as u64),
+            ..ExternalPluginActivity::new(Kind::Staged)
+          },
+        );
+      }
+      discard_if_retired(host, plugin, &services.snapshots)?;
+      let (snapshot, _) = result?;
+      Ok(json!({ "snapshot": snapshot }))
     }
     "mods.install" => {
       require_mods(plugin, ModAccess::Install)?;
