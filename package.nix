@@ -37,7 +37,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   cargoRoot = "apps/desktop";
   buildAndTestSubdir = finalAttrs.cargoRoot;
 
-  cargoHash = "sha256-1Jk6umWwS921QYOhaq4W8YzHQFmDuYLPoB44smTIaEY=";
+  cargoHash = "sha256-/lyyT64wpYPLdoYmU5rHNcemO5hiS0waoIsYaPaj9nE=";
 
   nativeBuildInputs = [
     rustPlatform.cargoSetupHook cargo-tauri.hook nodejs_26
