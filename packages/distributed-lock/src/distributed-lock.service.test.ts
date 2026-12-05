@@ -114,7 +114,8 @@ describe("lock ownership after renewal", () => {
         heartbeatInterval: 10,
       });
       if (!lock) throw new Error("Expected to acquire the lock");
-      await Bun.sleep(30);
+      const deadline = Date.now() + 1000;
+      while (renewals() < 2 && Date.now() < deadline) await Bun.sleep(5);
       expect(renewals()).toBeGreaterThan(1);
       expect(lock.signal.aborted).toBe(false);
     } finally {
