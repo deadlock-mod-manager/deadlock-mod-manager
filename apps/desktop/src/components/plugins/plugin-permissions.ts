@@ -157,11 +157,37 @@ const extensionList = (language: string, extensions: string[]) =>
     "disjunction",
   );
 
-/** "vmdl_c", "vtex_c" → ".vmdl_c and .vtex_c". */
-const gameExtensionList = (language: string, extensions: string[]) =>
+const GAME_FILE_KINDS = [
+  "vmdl_c",
+  "vmat_c",
+  "vtex_c",
+  "vnmskel_c",
+  "vpcf_c",
+  "vsnd_c",
+] as const;
+type GameFileKind = (typeof GAME_FILE_KINDS)[number];
+
+const isGameFileKind = (extension: string): extension is GameFileKind =>
+  GAME_FILE_KINDS.some((kind) => kind === extension);
+
+/** "vmdl_c", "vtex_c" → "models (.vmdl_c) and textures (.vtex_c)". */
+const gameExtensionList = (
+  t: TFunction,
+  language: string,
+  extensions: string[],
+) =>
   formatList(
     language,
-    extensions.map((extension) => `.${extension}`),
+    extensions.map((extension) =>
+      isGameFileKind(extension)
+        ? t("plugins.permissions.gameFiles.kind", {
+            kind: t(`plugins.permissions.gameFiles.kinds.${extension}`),
+            extension: `.${extension}`,
+          })
+        : t("plugins.permissions.gameFiles.otherKind", {
+            extension: `.${extension}`,
+          }),
+    ),
     "conjunction",
   );
 
@@ -194,7 +220,7 @@ const describePermission = (
         title: t("plugins.permissions.gameFiles.title"),
         detail: t("plugins.permissions.gameFiles.detail"),
         note: t("plugins.permissions.gameFiles.note", {
-          extensions: gameExtensionList(language, permission.extensions),
+          extensions: gameExtensionList(t, language, permission.extensions),
         }),
         needs,
       };
@@ -278,7 +304,7 @@ const permissionPhrase = (
     }
     case "gameFiles":
       return t("plugins.permissions.gameFiles.short", {
-        extensions: gameExtensionList(language, permission.extensions),
+        extensions: gameExtensionList(t, language, permission.extensions),
       });
     case "mods":
       return t(`plugins.permissions.mods.short.${modsVariant(permission)}`);

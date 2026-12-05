@@ -7216,8 +7216,18 @@
       "gameFiles": {
         "title": "Read Deadlock's own game files",
         "detail": "Only the kinds listed, from the game itself. It can't change them and never sees your mods.",
-        "note": "Only {{extensions}} files",
-        "short": "read Deadlock's own {{extensions}} files"
+        "note": "Only {{extensions}}",
+        "short": "read Deadlock's own {{extensions}}",
+        "kind": "{{kind}} ({{extension}})",
+        "otherKind": "{{extension}} files",
+        "kinds": {
+          "vmdl_c": "models",
+          "vmat_c": "materials",
+          "vtex_c": "textures",
+          "vnmskel_c": "skeletons",
+          "vpcf_c": "particle effects",
+          "vsnd_c": "sounds"
+        }
       },
       "mods": {
         "title": {
