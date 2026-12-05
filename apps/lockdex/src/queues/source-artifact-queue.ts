@@ -19,7 +19,11 @@ export class SourceArtifactQueue extends BaseQueue<SourceArtifactJobData> {
       artifactIds.map((artifactId) => ({
         name: "check-source-artifact",
         data: { artifactId },
-        options: { jobId: `source-artifact-${artifactId}` },
+        options: {
+          jobId: `source-artifact-${artifactId}`,
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
       })),
     );
   }

@@ -21,8 +21,6 @@ export const queueConfigs: Record<string, QueueConfig> = {
         type: "exponential",
         delay: 2000,
       },
-      removeOnComplete: true,
-      removeOnFail: true,
     },
   },
   cron: {
