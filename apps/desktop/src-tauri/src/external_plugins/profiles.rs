@@ -1,7 +1,7 @@
 //! DMM host adapter for the external plugin runtime: profiles, installs,
 //! game detection, the game's own files and the network.
 use super::game_files::GameArchive;
-use crate::{errors::Error, mod_manager::ModManager};
+use crate::{commands::foundry::game::base_game_vpk_in, errors::Error, mod_manager::ModManager};
 use dmm_plugin_runtime::{
   Deployment, Error as RuntimeError, GameEntry, HostAdapter, HttpRequest, HttpResponse, ProfileMod,
 };
@@ -111,17 +111,15 @@ pub struct DesktopAdapter {
 }
 
 impl DesktopAdapter {
-  fn game_path(&self) -> Result<PathBuf, RuntimeError> {
+  fn base_game_vpk(&self) -> Result<PathBuf, RuntimeError> {
     self
       .access
-      .with(|manager, _| {
-        manager
-          .get_steam_manager()
-          .get_game_path()
-          .cloned()
-          .ok_or(Error::GamePathNotSet)
+      .with(|manager, _| Ok(base_game_vpk_in(manager)))
+      .map_err(runtime_error)?
+      .ok_or_else(|| RuntimeError::Host {
+        code: "host_error",
+        message: "Deadlock's game files were not found".into(),
       })
-      .map_err(runtime_error)
   }
 
   /// Hash of the artifact that is actually enabled in the profile, read from
@@ -269,10 +267,15 @@ impl HostAdapter for DesktopAdapter {
       .map_err(runtime_error)
   }
   fn game_entries(&self, folder: &str) -> Result<Vec<GameEntry>, RuntimeError> {
-    self.game.entries(&self.game_path()?, folder)
+    self.game.entries(&self.base_game_vpk()?, folder)
   }
-  fn read_game_file(&self, path: &str) -> Result<Option<Vec<u8>>, RuntimeError> {
-    self.game.read(&self.game_path()?, path)
+  fn read_game_file(
+    &self,
+    path: &str,
+    offset: u64,
+    length: u64,
+  ) -> Result<Option<(Vec<u8>, u64)>, RuntimeError> {
+    self.game.read(&self.base_game_vpk()?, path, offset, length)
   }
   fn installed_hash(&self, id: &str, folder: &str) -> Result<Option<String>, RuntimeError> {
     self
@@ -389,10 +392,10 @@ mod tests {
       }]
     );
     assert_eq!(
-      profiles.read_game_file("skin.txt").unwrap().as_deref(),
-      Some(&b"123456789"[..])
+      profiles.read_game_file("skin.txt", 2, 4).unwrap(),
+      Some((b"3456".to_vec(), 9))
     );
-    assert_eq!(profiles.read_game_file("gone.txt").unwrap(), None);
+    assert_eq!(profiles.read_game_file("gone.txt", 0, 4).unwrap(), None);
     fs::write(&pak, vpk("renamed-by-an-update")).unwrap();
     assert_eq!(
       profiles.game_entries("").unwrap()[0].name,

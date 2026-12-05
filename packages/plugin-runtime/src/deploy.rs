@@ -232,8 +232,13 @@ mod tests {
     fn game_entries(&self, folder: &str) -> Result<Vec<crate::GameEntry>, Error> {
       self.profiles.game_entries(folder)
     }
-    fn read_game_file(&self, path: &str) -> Result<Option<Vec<u8>>, Error> {
-      self.profiles.read_game_file(path)
+    fn read_game_file(
+      &self,
+      path: &str,
+      offset: u64,
+      length: u64,
+    ) -> Result<Option<(Vec<u8>, u64)>, Error> {
+      self.profiles.read_game_file(path, offset, length)
     }
   }
 

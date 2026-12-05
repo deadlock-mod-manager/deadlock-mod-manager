@@ -70,9 +70,15 @@ pub trait HostAdapter: Send + Sync {
   /// their root. Paths are lowercase and `/`-separated. Mods are not part of
   /// these archives.
   fn game_entries(&self, folder: &str) -> Result<Vec<GameEntry>, Error>;
-  /// One resource of the game's own archives in full, `None` when there is
-  /// no such path.
-  fn read_game_file(&self, path: &str) -> Result<Option<Vec<u8>>, Error>;
+  /// At most `length` bytes of one resource of the game's own archives from
+  /// `offset`, with the resource's full size; `None` when there is no such
+  /// path.
+  fn read_game_file(
+    &self,
+    path: &str,
+    offset: u64,
+    length: u64,
+  ) -> Result<Option<(Vec<u8>, u64)>, Error>;
 }
 
 #[cfg(test)]
@@ -222,8 +228,18 @@ pub(crate) mod tests {
       }
       Ok(entries)
     }
-    fn read_game_file(&self, path: &str) -> Result<Option<Vec<u8>>, Error> {
-      Ok(self.game_files.lock().unwrap().get(path).cloned())
+    fn read_game_file(
+      &self,
+      path: &str,
+      offset: u64,
+      length: u64,
+    ) -> Result<Option<(Vec<u8>, u64)>, Error> {
+      Ok(self.game_files.lock().unwrap().get(path).map(|bytes| {
+        let size = bytes.len() as u64;
+        let start = offset.min(size);
+        let end = start.saturating_add(length).min(size);
+        (bytes[start as usize..end as usize].to_vec(), size)
+      }))
     }
   }
 }

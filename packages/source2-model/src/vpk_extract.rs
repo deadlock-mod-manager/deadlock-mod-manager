@@ -72,6 +72,17 @@ pub struct VpkArchive {
 
 impl VpkArchive {
     pub fn open(vpk_path: &Path) -> Result<Self> {
+        Self::open_with_companions(vpk_path, companion_dir(vpk_path))
+    }
+
+    /// Open the archive with its `_NNN.vpk` companions read from its own
+    /// directory, ignoring any origin sidecar.
+    pub fn open_in_place(vpk_path: &Path) -> Result<Self> {
+        let own_dir = vpk_path.parent().unwrap_or_else(|| Path::new("."));
+        Self::open_with_companions(vpk_path, own_dir.to_path_buf())
+    }
+
+    fn open_with_companions(vpk_path: &Path, companion_dir: PathBuf) -> Result<Self> {
         let mut file = fs::File::open(vpk_path)?;
         let mut buffer = [0u8; 12];
         file.read_exact(&mut buffer)?;
@@ -120,7 +131,7 @@ impl VpkArchive {
 
         Ok(Self {
             path: vpk_path.to_path_buf(),
-            companion_dir: companion_dir(vpk_path),
+            companion_dir,
             data_section_start,
             inline_data_length,
             entries,
@@ -323,6 +334,53 @@ impl VpkArchive {
         }
     }
 
+    /// At most `max_len` bytes of an entry from `offset`, and the entry's full
+    /// size. Reads only that range: entries are stored uncompressed, so this
+    /// seeks instead of extracting the whole entry.
+    pub fn read_entry_range(
+        &self,
+        entry_path: &str,
+        offset: u64,
+        max_len: u64,
+    ) -> Result<(Vec<u8>, u64)> {
+        if let Some(overlay) = self.overlay_path(entry_path) {
+            let mut file = fs::File::open(overlay)?;
+            let size = file.metadata()?.len();
+            file.seek(SeekFrom::Start(offset.min(size)))?;
+            let mut bytes = Vec::new();
+            file.take(max_len).read_to_end(&mut bytes)?;
+            return Ok((bytes, size));
+        }
+        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        let Some(entry) = self
+            .entry_index
+            .get(&key)
+            .and_then(|index| self.entries.get(*index))
+        else {
+            return match self.fallback_for(entry_path) {
+                Some(archive) => archive.read_entry_range(entry_path, offset, max_len),
+                None => Err(Source2Error::EntryNotFound(entry_path.to_string())),
+            };
+        };
+        let preload_len = entry.preload.len() as u64;
+        let size = preload_len + u64::from(entry.entry_length);
+        let start = offset.min(size);
+        let end = start.saturating_add(max_len).min(size);
+        let mut bytes = Vec::with_capacity((end - start) as usize);
+        if start < preload_len {
+            bytes.extend_from_slice(&entry.preload[start as usize..end.min(preload_len) as usize]);
+        }
+        if end > preload_len {
+            let payload_start = start.max(preload_len) - preload_len;
+            let (mut file, base) = self.open_payload(entry)?;
+            file.seek(SeekFrom::Start(base + payload_start))?;
+            let prefix = bytes.len();
+            bytes.resize(prefix + (end - preload_len - payload_start) as usize, 0);
+            file.read_exact(&mut bytes[prefix..])?;
+        }
+        Ok((bytes, size))
+    }
+
     /// Read the bytes of one already-resolved entry, pulling from inline data or
     /// the matching `_NNN.vpk` companion archive.
     fn read_entry(&self, entry: &EntryInfo) -> Result<Vec<u8>> {
@@ -330,7 +388,18 @@ impl VpkArchive {
         if entry.entry_length == 0 {
             return Ok(bytes);
         }
+        let (mut file, start) = self.open_payload(entry)?;
+        file.seek(SeekFrom::Start(start))?;
+        let prefix = bytes.len();
+        bytes.resize(prefix + entry.entry_length as usize, 0);
+        file.read_exact(&mut bytes[prefix..])?;
+        Ok(bytes)
+    }
 
+    /// The file holding an entry's payload after its preload, inline data or
+    /// the matching `_NNN.vpk` companion, and the payload's offset in it,
+    /// checked to fit the file.
+    fn open_payload(&self, entry: &EntryInfo) -> Result<(fs::File, u64)> {
         if entry.archive_index == 0x7fff {
             if self.inline_data_length.is_some_and(|length| {
                 u64::from(entry.entry_offset) + u64::from(entry.entry_length) > u64::from(length)
@@ -340,24 +409,19 @@ impl VpkArchive {
                 ));
             }
             let start = self.data_section_start as u64 + u64::from(entry.entry_offset);
-            let mut file = fs::File::open(&self.path)?;
+            let file = fs::File::open(&self.path)?;
             if start + u64::from(entry.entry_length) > file.metadata()?.len() {
                 return Err(Source2Error::Vpk(
                     "inline entry exceeds the VPK file".into(),
                 ));
             }
-            file.seek(SeekFrom::Start(start))?;
-            let prefix = bytes.len();
-            bytes.resize(prefix + entry.entry_length as usize, 0);
-            file.read_exact(&mut bytes[prefix..])?;
-            return Ok(bytes);
+            return Ok((file, start));
         }
 
         let stem = self.path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
         let base = stem.strip_suffix("_dir").unwrap_or(stem);
         let archive_name = format!("{base}_{:03}.vpk", entry.archive_index);
-        let archive_path = self.companion_dir.join(&archive_name);
-        let mut archive_file = fs::File::open(&archive_path)?;
+        let archive_file = fs::File::open(self.companion_dir.join(&archive_name))?;
         if u64::from(entry.entry_offset) + u64::from(entry.entry_length)
             > archive_file.metadata()?.len()
         {
@@ -365,11 +429,7 @@ impl VpkArchive {
                 "entry exceeds its companion archive".into(),
             ));
         }
-        archive_file.seek(SeekFrom::Start(u64::from(entry.entry_offset)))?;
-        let prefix = bytes.len();
-        bytes.resize(prefix + entry.entry_length as usize, 0);
-        archive_file.read_exact(&mut bytes[prefix..])?;
-        Ok(bytes)
+        Ok((archive_file, u64::from(entry.entry_offset)))
     }
 
     /// Unpack every entry to `dest_dir`, preserving the VPK's internal directory
@@ -618,6 +678,56 @@ mod tests {
 
         assert_eq!(companion_dir(&vpk), staged);
         let _ = fs::remove_dir_all(&staged);
+    }
+
+    #[test]
+    fn open_in_place_reads_companions_beside_the_vpk_despite_a_sidecar() {
+        let game = scratch_dir("in-place");
+        let elsewhere = scratch_dir("in-place-origin");
+        let vpk = game.join("pak01_dir.vpk");
+        let mut bytes = inline_vpk(b"", b"game");
+        let index_offset = 12 + b"txt\0folder\0sample\0".len() + 6;
+        bytes[index_offset..index_offset + 2].copy_from_slice(&0u16.to_le_bytes());
+        fs::write(&vpk, bytes).unwrap();
+        fs::write(game.join("pak01_000.vpk"), b"game").unwrap();
+        fs::write(elsewhere.join("pak01_000.vpk"), b"else").unwrap();
+        fs::write(
+            origin_sidecar_path(&vpk),
+            elsewhere.to_string_lossy().as_bytes(),
+        )
+        .unwrap();
+
+        let followed = VpkArchive::open(&vpk).unwrap();
+        assert_eq!(
+            followed.extract_entry("folder/sample.txt").unwrap(),
+            b"else"
+        );
+        let pinned = VpkArchive::open_in_place(&vpk).unwrap();
+        assert_eq!(pinned.extract_entry("folder/sample.txt").unwrap(), b"game");
+        let _ = fs::remove_dir_all(&game);
+        let _ = fs::remove_dir_all(&elsewhere);
+    }
+
+    #[test]
+    fn range_reads_span_the_preload_and_the_payload() {
+        let dir = scratch_dir("range");
+        let path = dir.join("pak01_dir.vpk");
+        fs::write(&path, inline_vpk(b"prefix", b"payload")).unwrap();
+        let archive = VpkArchive::open(&path).unwrap();
+        let range = |offset, len| {
+            archive
+                .read_entry_range("folder/sample.txt", offset, len)
+                .unwrap()
+        };
+        assert_eq!(range(0, 3), (b"pre".to_vec(), 13));
+        assert_eq!(range(4, 5), (b"ixpay".to_vec(), 13));
+        assert_eq!(range(8, 99), (b"yload".to_vec(), 13));
+        assert_eq!(range(99, 4), (Vec::new(), 13));
+        assert!(matches!(
+            archive.read_entry_range("folder/missing.txt", 0, 1),
+            Err(Source2Error::EntryNotFound(_))
+        ));
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

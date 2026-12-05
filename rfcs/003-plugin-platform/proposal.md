@@ -333,7 +333,7 @@ is not picked.
   a content-addressed copy under the plugin's quota. That copy is what
   `mods.install` installs.
 - **Game files.** `gameFiles` reads resources of the listed extensions from the
-  game's own archives, 1 MiB per call, without a picked file. It never reaches
+  game's own archives, 4 MiB per call, without a picked file. It never reaches
   mods or paths on disk, so a plugin that edits a hero's model reads the
   original without being granted the game folder.
 - **Mods.** `mods.list` returns the mods of the picked profile, or of every

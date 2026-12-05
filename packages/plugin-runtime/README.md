@@ -407,16 +407,19 @@ inside a granted folder; file grants take none.
   and replace the file through a temporary file in the same folder and a
   rename.
 - **Game files.** `gameFiles` reads resources from the game's own archives
-  (the desktop adapter serves `game/citadel/pak01_dir.vpk`), never from mods
+  (the desktop adapter serves `game/citadel/pak01_dir.vpk` and the companion
+  archives in the same folder), never from mods
   and never from disk paths. `path` is a `/`-separated resource path such as
   `models/heroes/shiv/shiv.vmdl_c`, matched without case; traversal, empty
   components, `\` and `:` are `invalid_params`. `gameFiles.list` returns the
   folders and the resources with a granted extension directly inside `path`
-  (the root when absent), sorted by name and stopping at 1000 entries.
-  `gameFiles.read` needs a granted extension (`permission_denied` otherwise),
-  returns at most 1 MiB of base64 from `offset` and `not_found` for a path the
-  game does not have. The desktop adapter refuses resources over 64 MiB. The
-  grant needs no picked resource.
+  (the root when absent), sorted by name and stopping at 1000 entries. It
+  returns every folder, including ones that hold no granted resource, so any
+  `gameFiles` grant reveals the archive's whole folder layout; game data is
+  public. `gameFiles.read` needs a granted extension (`permission_denied`
+  otherwise), returns at most 4 MiB from `offset`, base64-encoded, and `not_found`
+  for a path the game does not have. The host reads only the requested range.
+  The grant needs no picked resource.
 - **Snapshots.** `files.snapshot` states: `missing`, `changing` (size or mtime
   changed, or stable for less than 3 s), `waitingForMarker` (`<file>.ready`
   missing or older than the file), `invalid` (with `message`; the same file

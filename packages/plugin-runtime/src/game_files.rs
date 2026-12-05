@@ -5,10 +5,13 @@
 
 use crate::Error;
 use crate::adapter::HostAdapter;
-use crate::files::{MAX_LIST_ENTRIES, MAX_READ_BYTES, encode_base64};
+use crate::files::{MAX_LIST_ENTRIES, encode_base64};
 use crate::manifest::ExternalPluginFileKind as FileKind;
 use serde::Serialize;
 
+/// Matches the `mods.upload` chunk; its base64 stays under the hostcall
+/// response limit.
+const MAX_READ_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_PATH: usize = 260;
 const MAX_COMPONENTS: usize = 32;
 
@@ -115,20 +118,17 @@ pub fn read(
   }
   let length = length.unwrap_or(MAX_READ_BYTES);
   if length == 0 || length > MAX_READ_BYTES {
-    return Err(GameFileError::Invalid(
-      "length must be 1-1048576 bytes".into(),
-    ));
+    return Err(GameFileError::Invalid(format!(
+      "length must be 1-{MAX_READ_BYTES} bytes"
+    )));
   }
-  let bytes = adapter
-    .read_game_file(&path)?
+  let (bytes, size) = adapter
+    .read_game_file(&path, offset, length)?
     .ok_or_else(|| GameFileError::Missing(format!("The game has no {path}")))?;
-  let size = bytes.len() as u64;
-  let start = offset.min(size) as usize;
-  let end = offset.saturating_add(length).min(size) as usize;
   Ok(Chunk {
-    data: encode_base64(&bytes[start..end]),
+    data: encode_base64(&bytes),
     size,
-    eof: end as u64 >= size,
+    eof: offset.saturating_add(bytes.len() as u64) >= size,
   })
 }
 
@@ -167,6 +167,16 @@ mod tests {
       ["materials", "shiv.vmdl_c"],
       "paths are case-insensitive and the skeleton is filtered out"
     );
+  }
+
+  #[test]
+  fn a_full_chunk_fits_the_hostcall_response() {
+    let (_dir, adapter) = adapter();
+    let path = "models/heroes/big.vmdl_c";
+    adapter.add_game_file(path, &vec![7; MAX_READ_BYTES as usize + 1]);
+    let chunk = read(&adapter, &granted(), path, 0, None).unwrap();
+    assert!(!chunk.eof);
+    assert!(crate::abi::ok_envelope(chunk).len() <= crate::abi::MAX_HOSTCALL_RESPONSE_BYTES);
   }
 
   #[test]

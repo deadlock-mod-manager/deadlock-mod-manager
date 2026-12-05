@@ -448,7 +448,8 @@ impl GameChunk {
 }
 
 /// Folders and granted resources directly inside `path` of the game's own
-/// archives (`/`-separated, such as `models/heroes`), or at their root.
+/// archives (`/`-separated, such as `models/heroes`), or at their root. Every
+/// folder is listed, including ones without a granted resource.
 pub fn game_files_list(
   host: &mut impl Host,
   path: Option<&str>,
@@ -456,7 +457,7 @@ pub fn game_files_list(
   request(host, methods::GAME_FILES_LIST, json!({ "path": path }))
 }
 
-/// Reads at most `length` bytes (default and maximum 1 MiB) of a game
+/// Reads at most `length` bytes (default and maximum 4 MiB) of a game
 /// resource from `offset`. The resource's extension must be granted.
 pub fn game_files_read(
   host: &mut impl Host,
