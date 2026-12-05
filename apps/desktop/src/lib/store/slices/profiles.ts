@@ -10,6 +10,7 @@ import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
 import { readLocalModMetadata } from "@/lib/mods/local-metadata";
 import { unresolvedNativeProvenance } from "@/lib/mods/native-provenance";
 import { type LocalMod, ModStatus, type InstalledModInfo } from "@/types/mods";
+import { isTauriError } from "@/types/tauri";
 import {
   createProfileId,
   DEFAULT_PROFILE_ID,
@@ -36,6 +37,8 @@ import { isPlainObject } from "../merge";
 import { applyToModsInProfile } from "../utils/mod-slice";
 import { invokeGuarded } from "@/lib/game-guard";
 
+type DeleteProfileResult = "deleted" | "installing" | "failed";
+
 export interface ProfilesState {
   profiles: Record<ProfileId, ModProfile>;
   activeProfileId: ProfileId;
@@ -46,7 +49,7 @@ export interface ProfilesState {
     name: string,
     description?: string,
   ) => Promise<ProfileId | null>;
-  deleteProfile: (profileId: ProfileId) => Promise<boolean>;
+  deleteProfile: (profileId: ProfileId) => Promise<DeleteProfileResult>;
   updateProfile: (
     profileId: ProfileId,
     updates: Partial<Pick<ModProfile, "name" | "description">>,
@@ -660,7 +663,7 @@ export const createProfilesSlice: StateCreator<
     const profile = profiles[profileId];
 
     if (!profile || profile.isDefault) {
-      return false;
+      return "failed";
     }
 
     const isDeletingActiveProfile = activeProfileId === profileId;
@@ -729,7 +732,7 @@ export const createProfilesSlice: StateCreator<
         };
       });
 
-      return true;
+      return "deleted";
     } catch (error) {
       if (switchedToFallback) {
         set({
@@ -737,16 +740,20 @@ export const createProfilesSlice: StateCreator<
           localMods: [...fallbackProfile.mods],
         });
       }
-      logger
+      const log = logger
         .withMetadata({
           profileId,
           folderName: profile.folderName,
           isDeletingActiveProfile,
           switchedToFallback,
         })
-        .withError(error)
-        .error("Failed to delete profile");
-      return false;
+        .withError(error);
+      if (isTauriError(error) && error.kind === "downloadInstalling") {
+        log.warn("Profile delete refused while one of its mods installs");
+        return "installing";
+      }
+      log.error("Failed to delete profile");
+      return "failed";
     } finally {
       if (isDeletingActiveProfile) {
         set({ isSwitching: false });

@@ -1,5 +1,5 @@
 import { analytics } from "@/lib/analytics";
-import { DownloadQueue } from "./queue";
+import { DownloadInstallingError, DownloadQueue } from "./queue";
 import i18n from "@/lib/i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -17,6 +17,7 @@ import { createLogger } from "../logger";
 import { isDownloadInProgress } from "./status";
 import { usePersistedStore } from "../store";
 import { ModStatus } from "@/types/mods";
+import { isTauriError } from "@/types/tauri";
 import type { ConfigFoundEvent } from "@/types/generated/ConfigFoundEvent";
 
 const logger = createLogger("download-manager");
@@ -59,6 +60,7 @@ interface DownloadFileTreeEvent {
 
 interface DownloadExtractingEvent {
   modId: string;
+  attemptId: AttemptId;
 }
 
 interface DownloadFontsFoundEvent {
@@ -80,6 +82,27 @@ const describeFailure = ({ reason }: DownloadFailure) =>
     ? i18n.t("downloads.health.busyTitle")
     : i18n.t("downloads.health.stoppedTitle");
 
+const cancelBackendDownload = async (modId: string) => {
+  try {
+    await invoke<void>("cancel_download", { modId });
+  } catch (error) {
+    if (!isTauriError(error) || error.kind !== "downloadInstalling") {
+      throw error;
+    }
+    throw new DownloadInstallingError(
+      i18n.t("downloads.cancelInstalling"),
+      error,
+    );
+  }
+};
+
+interface BackendDownload {
+  modId: string;
+  attemptId: AttemptId;
+}
+
+const noop = () => undefined;
+
 interface DownloadPausedEvent {
   modId: string;
 }
@@ -92,7 +115,7 @@ class DownloadManager {
   private downloads = new DownloadQueue({
     start: (properties) => analytics.start("mod_download", properties),
     queue: (mod, attemptId) => this.queueDownload(mod, attemptId),
-    cancel: (modId) => invoke<void>("cancel_download", { modId }),
+    cancel: cancelBackendDownload,
     duplicateMessage: () => i18n.t("downloads.alreadyQueued"),
     // The mod's onError gets the same failure, and its caller tells the user.
     onQueueError: (error) => {
@@ -194,12 +217,10 @@ class DownloadManager {
     const unlistenExtracting = await listen<DownloadExtractingEvent>(
       "download-extracting",
       (event) => {
-        logger
-          .withMetadata({ mod: event.payload.modId })
-          .info("Extracting archive for mod");
-        usePersistedStore
-          .getState()
-          .setModStatus(event.payload.modId, ModStatus.Extracting);
+        const { modId, attemptId } = event.payload;
+        if (!this.downloads.getAttempt(modId, attemptId)) return;
+        logger.withMetadata({ mod: modId }).info("Extracting archive for mod");
+        usePersistedStore.getState().setModStatus(modId, ModStatus.Extracting);
       },
     );
 
@@ -332,9 +353,9 @@ class DownloadManager {
   }
 
   private async reconcileStaleDownloads() {
-    let activeDownloads: { modId: string }[] = [];
+    let activeDownloads: BackendDownload[] = [];
     try {
-      activeDownloads = (await this.getAllDownloads()) as { modId: string }[];
+      activeDownloads = await this.getAllDownloads();
     } catch (error) {
       logger
         .withError(error)
@@ -344,17 +365,33 @@ class DownloadManager {
 
     // A webview reload drops the queue entries that route backend events to a
     // mod, so a download the backend kept running can never report progress or
-    // completion. Cancel it; the stale scan below then offers a retry.
+    // completion. Cancel it; the stale scan below then offers a retry. It is
+    // adopted first, so one whose files are already going into the game refuses
+    // the cancel and its own outcome settles it, even if that arrives before
+    // the refusal does.
     await Promise.allSettled(
       activeDownloads
         .filter(({ modId }) => !this.isQueued(modId))
-        .map(async ({ modId }) => {
+        .map(async ({ modId, attemptId }) => {
           logger
             .withMetadata({ mod: modId })
             .warn("Cancelling backend download orphaned by a reload");
+          const adopted =
+            attemptId !== null && this.adoptOrphan(modId, attemptId);
           try {
-            await invoke("cancel_download", { modId });
+            if (adopted) {
+              await this.downloads.cancel(modId);
+            } else {
+              await cancelBackendDownload(modId);
+            }
           } catch (error) {
+            if (error instanceof DownloadInstallingError) {
+              logger
+                .withMetadata({ mod: modId })
+                .info("Orphaned download is already installing; following it");
+              return;
+            }
+            if (adopted) this.downloads.release(modId, attemptId);
             logger
               .withMetadata({ mod: modId })
               .withError(error)
@@ -384,6 +421,29 @@ class DownloadManager {
         );
       store.setModStatus(mod.remoteId, ModStatus.FailedToDownload);
     }
+  }
+
+  /** Whether the mod is in the library, so its download could be adopted. */
+  private adoptOrphan(modId: string, attemptId: string) {
+    const store = usePersistedStore.getState();
+    const mod = (
+      store.profiles[store.activeProfileId]?.mods ?? store.localMods
+    ).find(({ remoteId }) => remoteId === modId);
+    if (!mod) return false;
+    const profileId = store.activeProfileId;
+    this.downloads.adopt(
+      {
+        ...mod,
+        onStart: noop,
+        onProgress: noop,
+        onComplete: () =>
+          store.setModStatus(modId, ModStatus.Downloaded, profileId),
+        onError: () =>
+          store.setModStatus(modId, ModStatus.FailedToDownload, profileId),
+      },
+      attemptId,
+    );
+    return true;
   }
 
   setFontsFoundHandler(
@@ -538,7 +598,7 @@ class DownloadManager {
 
   async getAllDownloads() {
     try {
-      return await invoke("get_all_downloads");
+      return await invoke<BackendDownload[]>("get_all_downloads");
     } catch (error) {
       logger.withError(error).error("Failed to get all downloads");
       throw error;

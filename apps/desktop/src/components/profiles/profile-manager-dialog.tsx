@@ -148,13 +148,16 @@ export const ProfileManagerDialog = ({
       cancelButton: t("common.cancel"),
     });
 
-    if (shouldDelete) {
-      const success = await deleteProfile(profileId);
-      if (success) {
-        toast.success(t("profiles.deleteSuccess", { profileName }));
-      } else {
-        toast.error(t("profiles.deleteError"));
-      }
+    if (!shouldDelete) return;
+    const result = await deleteProfile(profileId);
+    if (result === "deleted") {
+      toast.success(t("profiles.deleteSuccess", { profileName }));
+    } else {
+      toast.error(
+        result === "installing"
+          ? t("profiles.deleteInstalling")
+          : t("profiles.deleteError"),
+      );
     }
   };
 

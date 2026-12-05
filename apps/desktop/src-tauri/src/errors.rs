@@ -114,6 +114,8 @@ pub enum Error {
   DownloadFailed(String),
   #[error("Download cancelled")]
   DownloadCancelled,
+  #[error("The mod is being installed and can't be cancelled now")]
+  DownloadInstalling,
   /// The download stopped for a pause and kept its partial files to resume from.
   #[error("Download paused")]
   DownloadPaused,
@@ -236,6 +238,7 @@ impl serde::Serialize for Error {
       Error::BackupNotFound => "backupNotFound",
       Error::DownloadFailed(_) => "downloadFailed",
       Error::DownloadCancelled => "downloadCancelled",
+      Error::DownloadInstalling => "downloadInstalling",
       Error::DownloadPaused => "downloadPaused",
       Error::DownloadSourceBusy { .. } => "downloadSourceBusy",
       Error::DownloadStalled => "downloadStalled",

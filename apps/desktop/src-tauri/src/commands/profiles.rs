@@ -100,7 +100,7 @@ pub async fn delete_profile_folder(
   get_download_manager(app_handle)
     .await
     .cancel_profile_downloads(&profile_folder)
-    .await;
+    .await?;
 
   let mod_manager = MANAGER.lock().unwrap();
   let base = mod_manager.get_addons_path(Some(&profile_folder))?;
