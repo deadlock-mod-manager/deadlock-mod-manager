@@ -13,6 +13,7 @@ import type { useServerStage } from "@/hooks/use-server-stage";
 import { getErrorMessage } from "@/lib/errors";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
+import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
@@ -142,6 +143,11 @@ export const useJoinServer = (
           gameRunning: false,
           consoleLog,
         });
+      }
+
+      if (useLaunchProgress.getState().inFlight !== null) {
+        logger.info("Join ignored: another launch is in flight");
+        return { kind: "cancelled" };
       }
 
       // Staging always rewrites gameinfo.gi. Without mods we only need a

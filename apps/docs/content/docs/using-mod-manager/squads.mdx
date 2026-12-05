@@ -1,0 +1,111 @@
+---
+title: Squads
+description: Wear your friends' hero skins in your game, let them wear yours, and see who is online
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+Squads let you and your friends share the hero skins you have on. Each member can put a friend's skin on their own game, see which friends are online or playing, and see the mods the squad recommends.
+
+Squads run on a sync server. The server is run by someone you trust, not by Deadlock Mod Manager. It stores catalog mod ids only and never receives your mod files. A friend's skin is downloaded from the catalog on your PC.
+
+<Callout type='warn' title='Experimental'>
+  Squads are off by default. Turn on **Squads** under **Settings →
+  Experimental** to show the Squads page in the sidebar.
+</Callout>
+
+## Sign in
+
+1. Open **Squads** in the sidebar.
+2. Paste an invite link or a sync server address, then choose **Continue**. An invite link looks like `https://sync.example.com/join/…`. Plain `http` works only for `localhost`.
+3. Read what the server operator can see, then choose **Continue in browser** and sign in with Steam.
+4. Come back to the app. If you came from an invite, you join the squad as soon as you are signed in.
+
+Opening an invite link in a browser offers to open the app. When a link opens the app, nothing is sent to the server until you continue.
+
+Sign-in is offered only once the address answers as a sync server. The app keeps your session for that server.
+
+## Create or join a squad
+
+To start your own squad, choose **Create squad**, enter a name, and pick how long it lasts: 6 hours, 24 hours, or until you delete it. Then send the invite link to your friends. Keep it private: anyone with it can join. It stops working after 24 hours; the squad owner can choose **Invite** on the squad for a new one. Some servers only let listed accounts create squads, so ask the operator if creating is refused.
+
+To join a friend's squad, choose **Join with a link or code** and paste what they sent you.
+
+The squad owner can remove a member with **Remove**, and delete the squad with **Delete squad**.
+
+## First-use questions
+
+The first time you create or join a squad, the app asks how squads should handle skins. The answers apply to every squad.
+
+- **Share your skins with your squads?** Choose whether your squads can see and use your active skins.
+- **When a friend's skin is available**, choose **Ask me each time** or **Put it on automatically**.
+- **Your most played heroes**: only skins for these heroes are shared.
+
+Until you answer, nothing of yours is shared, and a friend's skin is neither downloaded nor put on unless you accept it. Choose **Not now** to answer later from the reminder on the Squads page. Change sharing later with the switch at the top of the Squads page, and the default for friends' skins under **Advanced**.
+
+### Invite Steam friends
+
+The squad owner can choose **Invite Steam friends** to pick people from the Steam friends list on this PC, or paste a Steam profile link or SteamID64. Invited friends see the invitation at the top of their Squads page and choose **Join** or **Decline**. An invitation from someone who is not in your Steam friends on this PC shows their SteamID instead of a name, and skins from members of that squad wait for your OK unless you pick a choice next to their name.
+
+Under **Advanced**, **Let my Steam friends see that I use Squads** shows a badge next to your name when a friend invites people. It is off until you turn it on.
+
+## Share your skins
+
+Nothing of yours is shared until you turn on **Share my skins with my squads** at the top of the Squads page. While it is on, the app sends the catalog skins enabled in your active profile to the server, and your squads see them next to your name. Mods you added from your own files are never sent. To stop sharing in one squad only, turn off **Share my skins in this squad** on that squad. That squad then no longer sees your skins or whether you are online or in game.
+
+### Main heroes
+
+Under **Advanced**, **Your main heroes** lets you pick up to 12 heroes you play, or choose **Edit heroes** on your own row. **Suggest from my games** fills the roster from your match history. Give a hero **priority** or **top priority** to rank it. When the roster is not empty, your squads get only those heroes' skins, and a notice on the Squads page lists the heroes whose skins stay out. Your squads see your mains next to your name.
+
+## Friends' skins
+
+A friend's skin goes on your hero once it is downloaded and the game is closed. Nothing changes while the game runs. When they stop sharing it, your own skin goes back on. Your own skin comes first: an automatic friend's skin only goes on a hero where you have no skin on, and replacing yours is always asked. When two friends main the same hero, the one with the higher priority is worn.
+
+Under **Advanced → Receiving**, **When a friend's skin is available** sets the default: **Ask me before wearing their skins**, **Wear their skins automatically**, or **Do not use their skins**. To handle one friend differently, pick another choice next to their name in the squad. When you are asked, a notice offers **Install** or **Ignore**, and the friend's row lists what is waiting.
+
+- **Only from friends who are online** limits their skins to while their app is open. When they go offline, your own skin comes back the next time you launch the game.
+- **Always keep mine on** a hero keeps your own skin there. Those heroes are listed under **Heroes where you keep your own skin**.
+- Skins you turned down are listed under **Skins you turned down**, where you can allow them again.
+- When a friend shares a skin with several versions and did not pick one, their row offers a choice.
+- A friend's mod that changes critical game files is never put on for you. Install it yourself from its page.
+
+### Downloads and launch
+
+Once you answered the first-use questions, **Download friends' skins in the background** downloads skins your friends share as soon as they appear, so they are ready when you want them. Downloading puts nothing on. A download nobody accepted is removed when no friend shares that skin any more. Turn it off on a metered connection.
+
+A modded launch checks friends' skins first and puts on the ones that are ready. **When friends' skins are missing at launch** chooses what happens to the ones not downloaded yet: **Ask me**, **Download them** (the launch shows the download progress, and **Launch without them** skips the wait), or **Launch without them**. The launch randomizer never rolls a friend's skin away.
+
+### NSFW skins
+
+Skins your squad members share are blocked when they are NSFW or not rated. **Allow NSFW skins from squads** under **Advanced** lifts this. It also needs NSFW content to be shown in the app's content settings.
+
+## Squad picks
+
+A squad can keep a list of mods its members recommend, with a short note. Open **Squad picks** on a squad to add one by searching the catalog or pasting a link, or choose **Suggest to squad** on a mod's page or from its right-click menu. Each pick shows who added it and, for members who share their skins, who has it enabled. Install a pick yourself from the list; this is refused while the game runs. **Ignore** hides a pick on this PC only.
+
+NSFW and unrated picks are hidden from the list.
+
+## Online and in-game status
+
+Each member shows as **Online**, **Offline**, or **In game**, and the top of the Squads page says how many friends are online and how many are playing. The squads icon in the status bar shows the same, with the latest squad activity, and opens the Squads page.
+
+When the game reports it, you also see what a friend is doing: on the main menu, in the hideout, in queue, or in a match, with the hero. Showing this needs the Console Debug Log launch option (`-condebug`). Without it, friends only see that you are in game.
+
+Turn off **Show friends when I'm playing** under **Advanced** to appear only as online.
+
+## Privacy
+
+Once you sign in, the server operator can see your Steam ID, your name in squads, your active skins while you share them, your main heroes and their priority, when your app last talked to the server, whether you are in game and on which hero if you show it, the squads you belong to and who is in them, the squad picks you suggest and which ones you use, the Steam IDs of friends you invite, and whether your Steam friends can see that you use Squads. Your name starts as your Steam profile name; change it under **Advanced**. Members of your squads see your name and your mains, whether you are online or in game unless you turned off **Share my skins in this squad** there, and your active skins if you share them. The operator does not receive your mod files. Under **Advanced**, **Account & server** lists what the current server knows about you.
+
+## Turn it off
+
+- Turn off **Share my skins with my squads** to stop sharing in every squad, or **Share my skins in this squad** on one squad to stop sharing only there.
+- Use **Leave** on a squad to leave it. You stop seeing its skins and it stops seeing yours.
+- Use **Sign out** under **Advanced** to end your session on the server.
+- Set **When a friend's skin is available** to **Do not use their skins** to stop wearing friends' skins. Friends' skins come off and your own come back once the game is closed.
+- Use **Use another server** to leave the server. Your shared skins, status and main heroes are removed from it and you are signed out. Friends' skins come off your heroes and your own come back.
+- Turn off **Squads** under **Settings → Experimental** to hide the page and stop sending your skins, status, main heroes and picks in use. Friends' skins come off your heroes and your own come back.
+
+## Host your own server
+
+Anyone can run a sync server. It is one Docker container with one SQLite file. See the [sync server README](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/apps/sync-server/README.md) for requirements, access modes, and HTTPS setup.
