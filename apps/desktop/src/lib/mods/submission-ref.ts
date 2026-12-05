@@ -100,3 +100,10 @@ export function gameBananaPageUrl(slug: string): string | null {
   if (submission?.provider !== "gamebanana") return null;
   return `https://gamebanana.com/${GAMEBANANA_SECTION[submission.submissionType]}/${submission.submissionId}`;
 }
+
+/** Returns the GameBanana issues page for a slug, or null for local mods and invalid slugs, which have none. */
+export function gameBananaIssuesUrl(slug: string): string | null {
+  const submission = parseSubmissionSlug(slug);
+  if (submission?.provider !== "gamebanana") return null;
+  return `https://gamebanana.com/${GAMEBANANA_SECTION[submission.submissionType]}/issues/${submission.submissionId}`;
+}
