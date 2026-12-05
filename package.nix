@@ -34,8 +34,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   version = "nightly";
   inherit src;
 
-  cargoRoot = "apps/desktop";
-  buildAndTestSubdir = finalAttrs.cargoRoot;
+  # No cargoRoot: Cargo.lock is at the repo root.
+  buildAndTestSubdir = "apps/desktop";
 
   cargoHash = "sha256-/lyyT64wpYPLdoYmU5rHNcemO5hiS0waoIsYaPaj9nE=";
 

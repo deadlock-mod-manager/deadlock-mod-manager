@@ -211,7 +211,7 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop -> target
+          workspaces: . -> apps/desktop/target
 
       - name: Setup Node.js environment
         uses: actions/setup-node@v7
@@ -320,7 +320,8 @@ jobs:
           VITE_WEB_URL: https://deadlockmods.app
           VITE_AUTH_URL: https://auth.deadlockmods.app
           VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
-        run: pnpm --filter @deadlock-mods/desktop tauri build --no-bundle --config {"bundle":{"createUpdaterArtifacts":false}}
+        shell: bash
+        run: pnpm --filter @deadlock-mods/desktop tauri build --no-bundle --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Sign application executable
         if: matrix.platform == 'windows-latest'
@@ -341,7 +342,9 @@ jobs:
           $version = (Get-Content -LiteralPath apps/desktop/package.json -Raw | ConvertFrom-Json).version
           Copy-Item -LiteralPath ./signed-application/deadlock-mod-manager.exe -Destination apps/desktop/target/release/deadlock-mod-manager.exe -Force
 
-          pnpm --filter @deadlock-mods/desktop tauri bundle --bundles nsis --no-binary-patching --config {"bundle":{"createUpdaterArtifacts":false}}
+          $config = Join-Path $env:RUNNER_TEMP 'no-updater-artifacts.json'
+          Set-Content -LiteralPath $config -Value '{"bundle":{"createUpdaterArtifacts":false}}'
+          pnpm --filter @deadlock-mods/desktop tauri bundle --bundles nsis --no-binary-patching --config $config
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           New-Item -ItemType Directory -Force -Path ./artifact-output | Out-Null
