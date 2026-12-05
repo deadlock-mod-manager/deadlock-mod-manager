@@ -39,7 +39,7 @@ impl Corpus {
                 return;
             }
         };
-        let output = document.edit(&text, &[]);
+        let output = document.edit(&text, &[]).unwrap();
         if output.as_bytes() != text.as_bytes() {
             self.failures.push(format!(
                 "{origin}: no-edit output differs from decoded UTF-8 text"

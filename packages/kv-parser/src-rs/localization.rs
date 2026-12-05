@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use thiserror::Error;
 
-use crate::{KvError, SourceDocument, SourceKind, TokenType, Tokenizer, line_start};
+use crate::{KvError, SourceDocument, SourceKind, TokenType, Tokenizer, line_end, line_start};
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum LocalizationError {
@@ -14,6 +14,10 @@ pub enum LocalizationError {
     UnsupportedDirective { line: usize },
     #[error("Not a localization table")]
     NotLocalization,
+    #[error("Localization entry {entry} does not exist")]
+    EntryOutOfRange { entry: usize },
+    #[error("Localization edits overlap")]
+    OverlappingEdits,
 }
 
 /// Decode UTF-8 (retaining its optional BOM) or BOM-marked UTF-16 LE/BE.
@@ -260,17 +264,31 @@ impl LocalizationDocument {
     /// Apply nonoverlapping edits to the exact text used to parse this document.
     /// Unedited bytes, including comments and line endings, are copied verbatim.
     /// Replacements of unquoted values become quoted; appends are always quoted.
+    /// Removing an entry alone on its line, apart from a trailing line comment,
+    /// removes the whole line.
+    ///
+    /// # Errors
+    /// Returns an error for an out-of-range entry index or for more than one
+    /// replacement/removal of the same entry.
     ///
     /// # Panics
-    /// Panics for out-of-range entry indices, overlapping edits, or invalid source
-    /// ranges. Supply at most one replacement/removal for each entry.
-    pub fn edit(&self, text: &str, edits: &[LocalizationEdit<'_>]) -> String {
+    /// Panics if `text` is not the text this document was parsed from.
+    pub fn edit(
+        &self,
+        text: &str,
+        edits: &[LocalizationEdit<'_>],
+    ) -> Result<String, LocalizationError> {
+        let entry_at = |entry: usize| {
+            self.entries
+                .get(entry)
+                .ok_or(LocalizationError::EntryOutOfRange { entry })
+        };
         let mut replacements = Vec::new();
         let mut appended = String::new();
         for edit in edits {
             match edit {
                 LocalizationEdit::Replace { entry, raw_value } => {
-                    let entry = &self.entries[*entry];
+                    let entry = entry_at(*entry)?;
                     replacements.push((
                         entry.value_range.clone(),
                         if entry.quoted {
@@ -281,7 +299,8 @@ impl LocalizationDocument {
                     ));
                 }
                 LocalizationEdit::Remove { entry } => {
-                    replacements.push((self.entries[*entry].entry_range.clone(), String::new()));
+                    let range = entry_at(*entry)?.entry_range.clone();
+                    replacements.push((removal_range(text, range), String::new()));
                 }
                 LocalizationEdit::Append {
                     key,
@@ -327,14 +346,29 @@ impl LocalizationDocument {
         let mut result = String::with_capacity(text.len());
         let mut at = 0;
         for (range, replacement) in replacements {
-            assert!(range.start >= at, "overlapping localization edits");
+            if range.start < at {
+                return Err(LocalizationError::OverlappingEdits);
+            }
             result.push_str(&text[at..range.start]);
             result.push_str(&replacement);
             at = range.end;
         }
         result.push_str(&text[at..]);
-        result
+        Ok(result)
     }
+}
+
+/// Widen a removal to its whole line, newline included, when only indentation
+/// precedes the entry and only whitespace or a line comment follows it.
+fn removal_range(text: &str, entry: Range<usize>) -> Range<usize> {
+    let Some(indent) = indentation(text, entry.start) else {
+        return entry;
+    };
+    let rest = text[entry.end..].trim_start_matches([' ', '\t', '\r']);
+    if !(rest.is_empty() || rest.starts_with('\n') || rest.starts_with("//")) {
+        return entry;
+    }
+    entry.start - indent.len()..line_end(text, text.len() - rest.len())
 }
 
 // Scan back over the indent only; searching for the line start would make

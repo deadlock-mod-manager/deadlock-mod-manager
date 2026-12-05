@@ -26,7 +26,7 @@ fn recognizes_lang_with_and_without_tokens_and_flat_tables() {
             }
         );
         assert_eq!(doc.entries.len(), count);
-        assert_eq!(doc.edit(text, &[]), text);
+        assert_eq!(doc.edit(text, &[]).unwrap(), text);
     }
     let text = r#""accolades.vdata" { "score" "High score" "number" 42 }"#;
     let doc = LocalizationDocument::parse(text).unwrap();
@@ -54,7 +54,7 @@ fn wrapper_scalar_metadata_is_preserved_but_never_a_token_edit_target() {
         assert_eq!(fields[0].line, 4);
         assert_eq!(fields[1].value, "first");
         assert_eq!(fields[2].value, "last");
-        assert_eq!(doc.edit(&text, &[]), text);
+        assert_eq!(doc.edit(&text, &[]).unwrap(), text);
         let mut edits = vec![LocalizationEdit::Append {
             key: "new",
             raw_value: "text",
@@ -63,7 +63,7 @@ fn wrapper_scalar_metadata_is_preserved_but_never_a_token_edit_target() {
         if !body.is_empty() {
             edits.push(LocalizationEdit::Remove { entry: 0 });
         }
-        let output = doc.edit(&text, &edits);
+        let output = doc.edit(&text, &edits).unwrap();
         assert!(output.contains(metadata));
         let edited = LocalizationDocument::parse(&output).unwrap();
         assert_eq!(edited.entries.len(), 1);
@@ -92,7 +92,7 @@ fn retains_raw_bytes_decoded_values_conditions_duplicates_and_lines() {
     assert_eq!(&text[entry.value_range.clone()], entry.raw_value);
     assert_eq!(doc.entries[1].key, entry.key);
     assert_eq!(doc.entries[1].value, "last");
-    assert_eq!(doc.edit(text, &[]), text);
+    assert_eq!(doc.edit(text, &[]).unwrap(), text);
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn accepts_long_values_without_a_token_cap() {
     let text = format!("lang {{ Tokens {{ Key \"{value}\" }} }}");
     let doc = LocalizationDocument::parse(&text).unwrap();
     assert_eq!(doc.entries[0].raw_value, value);
-    assert_eq!(doc.edit(&text, &[]), text);
+    assert_eq!(doc.edit(&text, &[]).unwrap(), text);
 }
 
 #[test]
@@ -233,32 +233,94 @@ fn decodes_supported_encodings_and_rejects_invalid_bytes() {
 fn replacing_and_removing_specific_duplicates_preserves_every_other_byte() {
     let text = "\u{feff}lang\r\n{\r\n  Tokens\r\n  {\r\n    X /* keep */ \"old\\n\" [$A] // note\r\n    X \"last\" [$B]\r\n  }\r\n}\r\n";
     let doc = LocalizationDocument::parse(text).unwrap();
-    let replaced = doc.edit(
-        text,
-        &[LocalizationEdit::Replace {
-            entry: 1,
-            raw_value: r#"new\'\n\"value"#,
-        }],
-    );
+    let replaced = doc
+        .edit(
+            text,
+            &[LocalizationEdit::Replace {
+                entry: 1,
+                raw_value: r#"new\'\n\"value"#,
+            }],
+        )
+        .unwrap();
     assert_eq!(replaced, text.replace("\"last\"", r#""new\'\n\"value""#));
     assert_eq!(
         LocalizationDocument::parse(&replaced).unwrap().entries[1].conditions,
         ["[$B]"]
     );
-    let removed = doc.edit(text, &[LocalizationEdit::Remove { entry: 0 }]);
-    assert_eq!(removed, text.replace("X /* keep */ \"old\\n\" [$A]", ""));
+    let removed = doc
+        .edit(text, &[LocalizationEdit::Remove { entry: 0 }])
+        .unwrap();
+    assert_eq!(
+        removed,
+        text.replace("    X /* keep */ \"old\\n\" [$A] // note\r\n", "")
+    );
     let parsed = LocalizationDocument::parse(&removed).unwrap();
     assert_eq!(parsed.entries.len(), 1);
     assert_eq!(parsed.entries[0].value, "last");
     let flat = "Root { key unquoted }";
-    let replaced = LocalizationDocument::parse(flat).unwrap().edit(
-        flat,
-        &[LocalizationEdit::Replace {
-            entry: 0,
-            raw_value: "two words",
-        }],
-    );
+    let replaced = LocalizationDocument::parse(flat)
+        .unwrap()
+        .edit(
+            flat,
+            &[LocalizationEdit::Replace {
+                entry: 0,
+                raw_value: "two words",
+            }],
+        )
+        .unwrap();
     assert_eq!(replaced, "Root { key \"two words\" }");
+}
+
+#[test]
+fn removal_takes_the_whole_line_only_when_the_entry_is_alone_on_it() {
+    let text = "root\n{\n\tb 2\t\r\n\tc 3 /* x */\n\td 4 e 5\n\tf 6\n}";
+    let doc = LocalizationDocument::parse(text).unwrap();
+    let remove = |entry| {
+        doc.edit(text, &[LocalizationEdit::Remove { entry }])
+            .unwrap()
+    };
+    assert_eq!(remove(0), "root\n{\n\tc 3 /* x */\n\td 4 e 5\n\tf 6\n}");
+    assert_eq!(
+        remove(1),
+        "root\n{\n\tb 2\t\r\n\t /* x */\n\td 4 e 5\n\tf 6\n}"
+    );
+    assert_eq!(
+        remove(2),
+        "root\n{\n\tb 2\t\r\n\tc 3 /* x */\n\t e 5\n\tf 6\n}"
+    );
+    assert_eq!(
+        remove(3),
+        "root\n{\n\tb 2\t\r\n\tc 3 /* x */\n\td 4 \n\tf 6\n}"
+    );
+    assert_eq!(remove(4), "root\n{\n\tb 2\t\r\n\tc 3 /* x */\n\td 4 e 5\n}");
+}
+
+#[test]
+fn invalid_edits_return_errors() {
+    let text = "root { a b c d }";
+    let doc = LocalizationDocument::parse(text).unwrap();
+    assert_eq!(
+        doc.edit(text, &[LocalizationEdit::Remove { entry: 2 }]),
+        Err(LocalizationError::EntryOutOfRange { entry: 2 })
+    );
+    for edits in [
+        [
+            LocalizationEdit::Remove { entry: 1 },
+            LocalizationEdit::Remove { entry: 1 },
+        ],
+        [
+            LocalizationEdit::Replace {
+                entry: 0,
+                raw_value: "x",
+            },
+            LocalizationEdit::Remove { entry: 0 },
+        ],
+    ] {
+        assert_eq!(
+            doc.edit(text, &edits),
+            Err(LocalizationError::OverlappingEdits)
+        );
+    }
 }
 
 #[test]
@@ -269,14 +331,16 @@ fn appends_use_existing_line_endings_and_indentation_for_all_shapes() {
                 "lang{nl}{{{nl}{unit}Language English{nl}{unit}Tokens{nl}{unit}{{{nl}{unit}{unit}\"a\" \"b\"{nl}{unit}}}{nl}}}{nl}"
             );
             let doc = LocalizationDocument::parse(&text).unwrap();
-            let edited = doc.edit(
-                &text,
-                &[LocalizationEdit::Append {
-                    key: "new\"key",
-                    raw_value: r"raw\'\n",
-                    condition: Some("[$CUSTOM]"),
-                }],
-            );
+            let edited = doc
+                .edit(
+                    &text,
+                    &[LocalizationEdit::Append {
+                        key: "new\"key",
+                        raw_value: r"raw\'\n",
+                        condition: Some("[$CUSTOM]"),
+                    }],
+                )
+                .unwrap();
             assert_eq!(
                 edited,
                 text.replace(
@@ -291,14 +355,17 @@ fn appends_use_existing_line_endings_and_indentation_for_all_shapes() {
             assert_eq!(parsed.entries[1].conditions, ["[$CUSTOM]"]);
 
             let empty = format!("lang{nl}{{{nl}{unit}Language English{nl}}}{nl}");
-            let edited = LocalizationDocument::parse(&empty).unwrap().edit(
-                &empty,
-                &[LocalizationEdit::Append {
-                    key: "a",
-                    raw_value: "b",
-                    condition: None,
-                }],
-            );
+            let edited = LocalizationDocument::parse(&empty)
+                .unwrap()
+                .edit(
+                    &empty,
+                    &[LocalizationEdit::Append {
+                        key: "a",
+                        raw_value: "b",
+                        condition: None,
+                    }],
+                )
+                .unwrap();
             assert_eq!(
                 edited,
                 format!(
@@ -311,14 +378,17 @@ fn appends_use_existing_line_endings_and_indentation_for_all_shapes() {
             );
 
             let flat = format!("root{nl}{{{nl}{unit}a b{nl}}}{nl}");
-            let edited = LocalizationDocument::parse(&flat).unwrap().edit(
-                &flat,
-                &[LocalizationEdit::Append {
-                    key: "c",
-                    raw_value: "d",
-                    condition: None,
-                }],
-            );
+            let edited = LocalizationDocument::parse(&flat)
+                .unwrap()
+                .edit(
+                    &flat,
+                    &[LocalizationEdit::Append {
+                        key: "c",
+                        raw_value: "d",
+                        condition: None,
+                    }],
+                )
+                .unwrap();
             assert_eq!(
                 edited,
                 format!("root{nl}{{{nl}{unit}a b{nl}{unit}\"c\"\t\"d\"{nl}}}{nl}")
@@ -330,41 +400,46 @@ fn appends_use_existing_line_endings_and_indentation_for_all_shapes() {
 #[test]
 fn mixed_edits_and_inline_empty_blocks_stay_strictly_parseable() {
     for text in ["lang {}", "lang { Tokens {} }", "root {}"] {
-        let edited = LocalizationDocument::parse(text).unwrap().edit(
-            text,
-            &[
-                LocalizationEdit::Append {
-                    key: "a",
-                    raw_value: "b",
-                    condition: None,
-                },
-                LocalizationEdit::Append {
-                    key: "c",
-                    raw_value: "d",
-                    condition: Some("[$X]"),
-                },
-            ],
-        );
+        let edited = LocalizationDocument::parse(text)
+            .unwrap()
+            .edit(
+                text,
+                &[
+                    LocalizationEdit::Append {
+                        key: "a",
+                        raw_value: "b",
+                        condition: None,
+                    },
+                    LocalizationEdit::Append {
+                        key: "c",
+                        raw_value: "d",
+                        condition: Some("[$X]"),
+                    },
+                ],
+            )
+            .unwrap();
         let parsed = LocalizationDocument::parse(&edited).unwrap();
         assert_eq!(parsed.entries.len(), 2, "{edited}");
     }
     let text = "root { a b c d }";
     let doc = LocalizationDocument::parse(text).unwrap();
-    let edited = doc.edit(
-        text,
-        &[
-            LocalizationEdit::Replace {
-                entry: 1,
-                raw_value: "new",
-            },
-            LocalizationEdit::Remove { entry: 0 },
-            LocalizationEdit::Append {
-                key: "e",
-                raw_value: "f",
-                condition: None,
-            },
-        ],
-    );
+    let edited = doc
+        .edit(
+            text,
+            &[
+                LocalizationEdit::Replace {
+                    entry: 1,
+                    raw_value: "new",
+                },
+                LocalizationEdit::Remove { entry: 0 },
+                LocalizationEdit::Append {
+                    key: "e",
+                    raw_value: "f",
+                    condition: None,
+                },
+            ],
+        )
+        .unwrap();
     let doc = LocalizationDocument::parse(&edited).unwrap();
     assert_eq!(
         doc.entries
