@@ -8,7 +8,6 @@ import { PublicNetworkError } from "../errors/network";
 import type { PublicFetchOptions } from "./types";
 
 const MAX_URL_LENGTH = 8192;
-const IPV4_SEGMENT_PAIR = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/;
 
 const parseIpv4 = (address: string): number[] =>
   address.split(".").map((part) => Number.parseInt(part, 10));
@@ -31,10 +30,11 @@ const isPublicIpv4 = ([a, b, c]: number[]): boolean =>
 
 const parseIpv6 = (address: string): number[] => {
   let text = address.split("%")[0];
-  const embedded = IPV4_SEGMENT_PAIR.exec(text);
-  if (embedded) {
-    const [a, b, c, d] = embedded.slice(1).map(Number);
-    text = `${text.slice(0, embedded.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  const lastGroupStart = text.lastIndexOf(":") + 1;
+  const lastGroup = text.slice(lastGroupStart);
+  if (lastGroup.includes(".")) {
+    const [a, b, c, d] = parseIpv4(lastGroup);
+    text = `${text.slice(0, lastGroupStart)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
   const [head, tail] = text.split("::");
   const headGroups = head ? head.split(":") : [];
