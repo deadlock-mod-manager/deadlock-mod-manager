@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::time::Duration;
 
 use crate::errors::Error;
 use futures::StreamExt;
@@ -15,13 +16,10 @@ const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BROWSE_COVER_BYTES: usize = 32 * 1024 * 1024;
 const LISTING_IMAGES: usize = 4;
 const IMAGE_REQUESTS: usize = 4;
+const BROWSE_COVER_DEADLINE: Duration = Duration::from_secs(30);
 
 pub(super) async fn browse(summary: NativeSourceSummary) -> Result<NativeSourceBrowse, Error> {
-  let listings = within_operation_budget(
-    browse_listings(&summary),
-    "Browsing exceeded its two-minute operation budget",
-  )
-  .await?;
+  let listings = browse_listings(&summary).await?;
   let NativeSourceSummary {
     accepted_origin,
     descriptor,
@@ -40,7 +38,11 @@ pub(super) async fn browse(summary: NativeSourceSummary) -> Result<NativeSourceB
 async fn browse_listings(
   source: &NativeSourceSummary,
 ) -> Result<Vec<NativeSourceBrowseListing>, Error> {
-  let mut listings = fetch_listings(source).await?;
+  let mut listings = within_operation_budget(
+    fetch_listings(source),
+    "Browsing exceeded its two-minute operation budget",
+  )
+  .await?;
   listings.retain(|listing| listing.availability != NativeSourceAvailability::Removed);
   let cover_urls = listings
     .iter()
@@ -65,7 +67,8 @@ async fn browse_listings(
 }
 
 /// Covers load in catalog order until the next one would exceed the cover
-/// budget. Listings after that point are browsed without an image.
+/// byte budget or the cover deadline passes. Listings after that point are
+/// browsed without an image.
 async fn fetch_covers(
   source: &NativeSourceSummary,
   cover_urls: Vec<Option<String>>,
@@ -77,9 +80,10 @@ async fn fetch_covers(
         .ok()
     })
     .buffered(IMAGE_REQUESTS);
+  let deadline = tokio::time::Instant::now() + BROWSE_COVER_DEADLINE;
   let mut covers = Vec::new();
   let mut cover_bytes = 0;
-  while let Some(cover) = requests.next().await {
+  while let Ok(Some(cover)) = tokio::time::timeout_at(deadline, requests.next()).await {
     cover_bytes += cover.as_ref().map_or(0, String::len);
     if cover_bytes > MAX_BROWSE_COVER_BYTES {
       break;
@@ -106,7 +110,7 @@ async fn within_operation_budget<T>(
   operation: impl Future<Output = Result<T, Error>>,
   timeout_message: &str,
 ) -> Result<T, Error> {
-  tokio::time::timeout(std::time::Duration::from_secs(120), operation)
+  tokio::time::timeout(Duration::from_secs(120), operation)
     .await
     .map_err(|_| invalid(timeout_message))?
 }

@@ -94,7 +94,9 @@ const SourcePage = () => {
       <SourcePreviewCatalog added={Boolean(enrolledSource)} entry={entry} />
       {adding && (
         <AddModSourceDialog
+          expectedSourceId={entry.sourceId}
           initialUrl={entry.descriptorUrl}
+          mismatchMessage={t("sourceDirectory.sourceMismatch")}
           onOpenChange={setAdding}
           open
         />

@@ -17,7 +17,7 @@ import { SortSelect } from "@/components/mod-browsing/sort-select";
 import { nativeListingVisible } from "@/lib/mod-sources";
 import { matchesHeroFilter, resolveModHero } from "@/lib/mods/hero-resolution";
 import { useBrowseNativeSource } from "@/hooks/use-source-directory";
-import { sourceHost } from "@/lib/source-directory/utils";
+import { sourceHost, timestamp } from "@/lib/source-directory/utils";
 import { usePersistedStore } from "@/lib/store";
 import type { NativeSourceBrowseListing } from "@/types/generated/NativeSourceBrowseListing";
 import { SourcePreviewCard } from "./source-preview-card";
@@ -30,7 +30,7 @@ const compareListings = (sort: PreviewSort) =>
     ? (a: NativeSourceBrowseListing, b: NativeSourceBrowseListing) =>
         a.title.localeCompare(b.title)
     : (a: NativeSourceBrowseListing, b: NativeSourceBrowseListing) =>
-        (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+        timestamp(b.updatedAt) - timestamp(a.updatedAt);
 
 export const SourcePreviewCatalog = ({
   entry,

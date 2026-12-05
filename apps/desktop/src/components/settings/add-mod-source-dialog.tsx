@@ -30,8 +30,10 @@ interface AddModSourceDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Filled in and previewed on open, as when a website's link opens this. */
   initialUrl?: string;
-  /** The source ID a link expects, so a descriptor for another source is refused. */
+  /** The source ID a link or directory entry expects, so a descriptor for another source is refused. */
   expectedSourceId?: string;
+  /** Explains a refused descriptor; defaults to the link wording. */
+  mismatchMessage?: string;
   /** Explains why a link opened the dialog. */
   reason?: string;
   onAdded?: (source: NativeSourceSummary) => void;
@@ -42,6 +44,7 @@ export const AddModSourceDialog = ({
   onOpenChange,
   initialUrl,
   expectedSourceId,
+  mismatchMessage,
   reason,
   onAdded,
 }: AddModSourceDialogProps) => {
@@ -202,7 +205,7 @@ export const AddModSourceDialog = ({
           )}
           {mismatched && (
             <p role='alert' className='text-sm text-destructive'>
-              {t("modSources.linkSourceMismatch")}
+              {mismatchMessage ?? t("modSources.linkSourceMismatch")}
             </p>
           )}
           {error && (

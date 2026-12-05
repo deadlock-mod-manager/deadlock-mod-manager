@@ -44,7 +44,7 @@ export const filterSourceDirectory = (
   );
 };
 
-const timestamp = (value: string | null) =>
+export const timestamp = (value: string | null) =>
   value ? Date.parse(value) || 0 : 0;
 
 export const sortSourceDirectory = (

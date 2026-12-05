@@ -24,7 +24,10 @@ const ModSources = () => {
   const [search, setSearch] = useState("");
   const [contentType, setContentType] = useState<string | null>(null);
   const [sort, setSort] = useState<SourceDirectorySort>("recently updated");
-  const [addRequest, setAddRequest] = useState<{ url?: string } | null>(null);
+  const [addRequest, setAddRequest] = useState<{
+    url?: string;
+    sourceId?: string;
+  } | null>(null);
 
   const allEntries = directory.data ?? [];
   const entries = sortSourceDirectory(
@@ -67,7 +70,12 @@ const ModSources = () => {
           isError={directory.isError}
           isPending={directory.isPending}
           isRefetching={directory.isRefetching}
-          onAdd={(entry) => setAddRequest({ url: entry.descriptorUrl })}
+          onAdd={(entry) =>
+            setAddRequest({
+              url: entry.descriptorUrl,
+              sourceId: entry.sourceId,
+            })
+          }
           onAddByUrl={() => setAddRequest({})}
           onClearFilters={() => {
             setSearch("");
@@ -80,7 +88,9 @@ const ModSources = () => {
       </div>
       {addRequest && (
         <AddModSourceDialog
+          expectedSourceId={addRequest.sourceId}
           initialUrl={addRequest.url}
+          mismatchMessage={t("sourceDirectory.sourceMismatch")}
           onOpenChange={(open) => {
             if (!open) setAddRequest(null);
           }}

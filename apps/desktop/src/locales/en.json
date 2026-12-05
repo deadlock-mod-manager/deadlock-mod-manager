@@ -180,6 +180,7 @@
     "noMatchesTitle": "No sources match",
     "noMatchesDescription": "Try another search or content type.",
     "clearFilters": "Clear filters",
+    "sourceMismatch": "This descriptor now belongs to a different source than the directory lists. Report the source if this keeps happening.",
     "notListedTitle": "This source isn't listed",
     "notListedDescription": "It may have been removed from the directory. Sources you already added keep working.",
     "backToDirectory": "Back to Mod Sources",
