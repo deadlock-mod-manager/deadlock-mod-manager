@@ -874,9 +874,9 @@ importers:
 
   apps/lockdex:
     dependencies:
-      7zip-min:
-        specifier: ^2.1.0
-        version: 2.1.0
+      7zip-bin-full:
+        specifier: ^26.6.0
+        version: 26.6.0
       '@deadlock-mods/common':
         specifier: workspace:*
         version: link:../../packages/common
@@ -1176,6 +1176,9 @@ importers:
       keyv:
         specifier: '>=5.6.0'
         version: 5.6.0
+      neverthrow:
+        specifier: ^8.2.0
+        version: 8.2.0
       pg:
         specifier: ^8.20.0
         version: 8.20.0
@@ -1722,11 +1725,8 @@ importers:
 
 packages:
 
-  7zip-bin@5.1.1:
-    resolution: {integrity: sha512-sAP4LldeWNz0lNzmTird3uWfFDWWTeg6V/MsmyyLR9X1idwKBWIgt/ZvinqQldJm3LecKEs1emkbquO6PCiLVQ==}
-
-  7zip-min@2.1.0:
-    resolution: {integrity: sha512-6uoMmPaasBQOyEuMIuNnASA6mF6ZfNmhsKdxJiEbtkHt9DkrJ0w1cZwyNdkDeOKjR2c5gOQAEkvMN3gyZ9MEBw==}
+  7zip-bin-full@26.6.0:
+    resolution: {integrity: sha512-onLp0qdVXO1PRceYv1UYeC7Yr3lqowqdmBDRS9SNFPjzxnvf/+j4J3tHw6Ybpzcy1wrGDHwJEb2rP4LzBY+eAw==}
 
   '@acemir/cssom@0.9.29':
     resolution: {integrity: sha512-G90x0VW+9nW4dFajtjCoT+NM0scAfH9Mb08IcjgFHYbfiL/lU04dTF9JuVOi3/OH+DJCQdcIseSXkdCB9Ky6JA==}
@@ -15298,11 +15298,7 @@ packages:
 
 snapshots:
 
-  7zip-bin@5.1.1: {}
-
-  7zip-min@2.1.0:
-    dependencies:
-      7zip-bin: 5.1.1
+  7zip-bin-full@26.6.0: {}
 
   '@acemir/cssom@0.9.29': {}
 

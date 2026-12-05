@@ -2,7 +2,8 @@
   "name": "@deadlock-mods/database",
   "version": "2.6.1",
   "exports": {
-    ".": "./src/client.ts"
+    ".": "./src/client.ts",
+    "./schema/source-directory": "./src/schema/source-directory.ts"
   },
   "scripts": {
     "test": "bun test",

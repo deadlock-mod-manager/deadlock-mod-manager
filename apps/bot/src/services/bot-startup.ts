@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { DocumentationSyncProcessor } from "@/processors/documentation-sync.processor";
 import { ForumCleanupProcessor } from "@/processors/forum-cleanup.processor";
 import { NightlyTestersSyncProcessor } from "@/processors/nightly-testers-sync.processor";
+import { SourceDirectoryAnnouncementsProcessor } from "@/processors/source-directory-announcements.processor";
 import { cronService } from "@/services/cron";
 import { FeatureFlagsService } from "@/services/feature-flags";
 import { PatternSyncService } from "@/services/pattern-sync";
@@ -73,6 +74,13 @@ export class BotStartupService {
       name: ForumCleanupProcessor.name,
       pattern: ForumCleanupProcessor.cronPattern,
       processor: ForumCleanupProcessor.instance,
+    });
+
+    logger.info("Defining source directory announcements cron job");
+    await cronService.defineJob({
+      name: SourceDirectoryAnnouncementsProcessor.name,
+      pattern: SourceDirectoryAnnouncementsProcessor.cronPattern,
+      processor: SourceDirectoryAnnouncementsProcessor.instance,
     });
 
     if (!env.AI_SUPPORT_ENABLED) {

@@ -13,4 +13,16 @@ export const queueConfigs: Record<string, QueueConfig> = {
       removeOnFail: 25,
     },
   },
+  sourceDirectoryCheck: {
+    name: "source-directory-check-queue",
+    defaultJobOptions: {
+      attempts: 2,
+      backoff: {
+        type: "exponential",
+        delay: 30_000,
+      },
+      removeOnComplete: 100,
+      removeOnFail: 100,
+    },
+  },
 };

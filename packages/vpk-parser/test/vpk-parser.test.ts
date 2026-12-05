@@ -148,6 +148,16 @@ describe("VPK Parser FFI", () => {
       expect(parsed.entries).toHaveLength(3);
       expect(parsed.version).toBe(2);
     });
+
+    it("should reject a directory above maxDirectoryBytes", () => {
+      const { treeLength } = parseVpkFile(testVpkPath);
+
+      expect(() =>
+        parseVpkFile(testVpkPath, { maxDirectoryBytes: treeLength - 1 }),
+      ).toThrow(
+        `VPK directory is ${treeLength} bytes, above the limit of ${treeLength - 1} bytes`,
+      );
+    });
   });
 
   describe("VpkParser Class", () => {

@@ -91,6 +91,7 @@ function encodeParseOptions(options: VpkParseOptionsInput): Buffer {
     filePath: options.filePath || "",
     lastModified: options.lastModified?.toISOString() || null,
     includeEntries: options.includeEntries !== false, // Default to true for backward compatibility
+    maxDirectoryBytes: options.maxDirectoryBytes ?? null,
   });
   return Buffer.from(`${optionsJson}\0`, "utf8");
 }

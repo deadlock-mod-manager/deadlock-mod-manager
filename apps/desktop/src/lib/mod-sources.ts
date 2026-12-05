@@ -3,6 +3,7 @@ import type { ModDto } from "@deadlock-mods/shared";
 import { CONTENT_TYPES } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
+import type { NativeSourceBrowse } from "@/types/generated/NativeSourceBrowse";
 import type { NativeSourceLinkTarget } from "@/types/generated/NativeSourceLinkTarget";
 import type { NativeSourceListing } from "@/types/generated/NativeSourceListing";
 import type { NativeSourceMod } from "@/types/generated/NativeSourceMod";
@@ -28,7 +29,7 @@ export const isNativeSourceIcon = (url: string) =>
   /^data:image\/(?:png|jpeg|webp|gif|x-icon|svg\+xml);base64,/.test(url);
 
 export const nativeListingVisible = (
-  listing: NativeSourceListing,
+  listing: Pick<NativeSourceListing, "isNsfw">,
   hideAdult: boolean,
 ) => !hideAdult || listing.isNsfw === false;
 
@@ -77,6 +78,11 @@ const allowLocalNetwork = import.meta.env.DEV;
 
 export const previewNativeSource = (descriptorUrl: string) =>
   invokeNative<NativeSourceSummary>("preview_native_source", {
+    descriptorUrl,
+    allowLocalNetwork,
+  });
+export const browseNativeSource = (descriptorUrl: string) =>
+  invokeNative<NativeSourceBrowse>("browse_native_source", {
     descriptorUrl,
     allowLocalNetwork,
   });

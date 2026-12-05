@@ -39,6 +39,19 @@ pub(super) fn validate_descriptor(
   }
   validate_id(&descriptor.source_id)?;
   validate_text(&descriptor.name, 256)?;
+  descriptor.description = descriptor
+    .description
+    .map(|description| description.trim().to_string())
+    .filter(|description| !description.is_empty());
+  if descriptor
+    .description
+    .as_ref()
+    .is_some_and(|description| description.len() > 2048 || description.contains('\0'))
+  {
+    return Err(invalid(
+      "Source description must be plain text of at most 2 KiB",
+    ));
+  }
   for origins in [
     &mut descriptor.network_origins.api,
     &mut descriptor.network_origins.downloads,
