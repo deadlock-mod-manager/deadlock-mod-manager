@@ -1,5 +1,9 @@
 use crate::error::{KvError, Result};
 
+// Each `!` and `(` recurses; a cap turns hostile nesting into an error instead
+// of a stack overflow.
+const MAX_NESTING: usize = 64;
+
 /// Evaluate a KeyValues condition without assigning meanings to its symbols.
 /// The resolver returns `None` for unsupported symbols. Every operand is parsed
 /// so malformed syntax and unsupported symbols are reported even in an otherwise
@@ -16,6 +20,7 @@ pub fn evaluate_condition(raw: &str, resolve: impl FnMut(&str) -> Option<bool>) 
     let mut parser = Expression {
         remaining: expression,
         resolve,
+        depth: 0,
     };
     let value = parser.or().map_err(fail)?;
     if !parser.remaining.trim().is_empty() {
@@ -27,6 +32,7 @@ pub fn evaluate_condition(raw: &str, resolve: impl FnMut(&str) -> Option<bool>) 
 struct Expression<'a, F> {
     remaining: &'a str,
     resolve: F,
+    depth: usize,
 }
 
 impl<F: FnMut(&str) -> Option<bool>> Expression<'_, F> {
@@ -58,14 +64,16 @@ impl<F: FnMut(&str) -> Option<bool>> Expression<'_, F> {
 
     fn atom(&mut self) -> std::result::Result<bool, String> {
         if self.take("!") {
-            return Ok(!self.atom()?);
+            return self.nested(|parser| parser.atom().map(|value| !value));
         }
         if self.take("(") {
-            let value = self.or()?;
-            if !self.take(")") {
-                return Err("missing ')'".into());
-            }
-            return Ok(value);
+            return self.nested(|parser| {
+                let value = parser.or()?;
+                if !parser.take(")") {
+                    return Err("missing ')'".into());
+                }
+                Ok(value)
+            });
         }
         self.take("$");
         let length = self
@@ -78,6 +86,19 @@ impl<F: FnMut(&str) -> Option<bool>> Expression<'_, F> {
         let name = &self.remaining[..length];
         self.remaining = &self.remaining[length..];
         (self.resolve)(name).ok_or_else(|| format!("unsupported symbol {name:?}"))
+    }
+
+    fn nested(
+        &mut self,
+        parse: impl FnOnce(&mut Self) -> std::result::Result<bool, String>,
+    ) -> std::result::Result<bool, String> {
+        if self.depth == MAX_NESTING {
+            return Err(format!("nesting deeper than {MAX_NESTING}"));
+        }
+        self.depth += 1;
+        let value = parse(self);
+        self.depth -= 1;
+        value
     }
 }
 
@@ -134,6 +155,17 @@ mod tests {
             "[$ON) ]",
         ] {
             assert!(evaluate_condition(raw, symbols).is_err(), "accepted {raw}");
+        }
+    }
+
+    #[test]
+    fn hostile_nesting_is_an_error_not_a_stack_overflow() {
+        let nested = |prefix: &str, suffix: &str, depth: usize| {
+            format!("[{}$ON{}]", prefix.repeat(depth), suffix.repeat(depth))
+        };
+        for (prefix, suffix) in [("!", ""), ("(", ")")] {
+            assert!(evaluate_condition(&nested(prefix, suffix, MAX_NESTING), symbols).is_ok());
+            assert!(evaluate_condition(&nested(prefix, suffix, 1_000_000), symbols).is_err());
         }
     }
 }
