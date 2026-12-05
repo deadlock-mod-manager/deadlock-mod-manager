@@ -7,7 +7,6 @@ const i18n = createInstance();
 await i18n.init({
   lng: "en",
   resources: { en: { translation: en } },
-  showSupportNotice: false,
 });
 
 const SOURCES = [
