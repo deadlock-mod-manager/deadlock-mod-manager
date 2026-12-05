@@ -37,10 +37,6 @@ const BACKEND_TAIL: LaunchStep[] = [
   "waitingForGame",
 ];
 
-// Shared by every launch entry point: progress only appears after the first
-// await, so a second toolbar click or shortcut could start another launch.
-let launchInFlight = false;
-
 export const useLaunch = () => {
   const { t } = useTranslation();
   const settings = usePersistedStore((s) => s.settings);
@@ -64,10 +60,11 @@ export const useLaunch = () => {
   const prepareModFixes = useLaunchFixes();
   const {
     begin: beginLaunch,
+    finish: finishLaunch,
     start: startProgress,
     setModCount,
     advance,
-    clear: clearProgress,
+    clear,
   } = useLaunchProgress();
   const launchVanillaNoArgs =
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
@@ -149,17 +146,17 @@ export const useLaunch = () => {
     }
   };
 
-  const launch = async (vanilla = false) => {
-    if (launchInFlight) {
-      logger.info("Ignored a launch request while another launch runs");
-      return;
-    }
+  const runLaunch = async (vanilla: boolean, launchId: number) => {
+    const clearProgress = () => clear(launchId);
+    const cancel = new AbortController();
+    const stopWatchingCancel = useLaunchProgress.subscribe((state) => {
+      if (state.isCancelled(launchId)) cancel.abort();
+    });
+    const isCancelled = () => cancel.signal.aborted;
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
-    beginLaunch();
     const resumeAutoReset = pauseGameinfoAutoReset();
-    launchInFlight = true;
     try {
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
@@ -188,6 +185,12 @@ export const useLaunch = () => {
         await randomize();
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
+      }
+      if (isCancelled()) {
+        clearProgress();
+        logger.info("Launch cancelled before the mod fix prompt");
+        attempt.finish("cancelled");
+        return;
       }
 
       const activeProfile = getActiveProfile();
@@ -224,7 +227,7 @@ export const useLaunch = () => {
         };
         launched = await launchWithCompatibilityReview(
           async () => {
-            if (useLaunchProgress.getState().cancelled) return false;
+            if (isCancelled()) return false;
             // Shows the checklist again when a launch resumes after review.
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
@@ -294,8 +297,22 @@ export const useLaunch = () => {
         ),
       );
     } finally {
-      launchInFlight = false;
+      stopWatchingCancel();
       resumeAutoReset();
+    }
+  };
+
+  /** One launch at a time: a request while one runs does nothing, and server joins and crash-check relaunches refuse too. */
+  const launch = async (vanilla = false) => {
+    const launchId = beginLaunch();
+    if (launchId === null) {
+      logger.info("Launch ignored: another launch is in flight");
+      return;
+    }
+    try {
+      await runLaunch(vanilla, launchId);
+    } finally {
+      finishLaunch(launchId);
     }
   };
 

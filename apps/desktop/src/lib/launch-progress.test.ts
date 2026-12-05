@@ -18,7 +18,17 @@ mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 
 const { useLaunchProgress } = await import("./launch-progress");
 
-afterEach(() => useLaunchProgress.getState().clear());
+const begin = (): number => {
+  const launch = useLaunchProgress.getState().begin();
+  if (launch === null) throw new Error("A launch is already in flight");
+  return launch;
+};
+
+afterEach(() => {
+  const { attempt, clear, finish } = useLaunchProgress.getState();
+  finish(attempt);
+  clear(attempt);
+});
 
 describe("compatibility launch progress", () => {
   it("shows a check without a merge step when cached repairs are reused", () => {
@@ -78,9 +88,8 @@ describe("launch cancellation", () => {
   beforeEach(() => {
     invoke.mockReset();
     showError.mockReset();
-    const store = useLaunchProgress.getState();
-    store.begin();
-    store.start(["openingSteam", "waitingForGame"], 2);
+    begin();
+    useLaunchProgress.getState().start(["openingSteam", "waitingForGame"], 2);
   });
 
   it("clears progress once the backend accepts, even if a step arrived meanwhile", async () => {
@@ -116,10 +125,11 @@ describe("launch cancellation", () => {
     const response = Promise.withResolvers<void>();
     invoke.mockReturnValue(response.promise);
     const cancellation = useLaunchProgress.getState().cancel();
-    const store = useLaunchProgress.getState();
-    store.clear();
-    store.begin();
-    store.start(["verifyingMods"], 3);
+    const { attempt, clear, finish } = useLaunchProgress.getState();
+    clear(attempt);
+    finish(attempt);
+    begin();
+    useLaunchProgress.getState().start(["verifyingMods"], 3);
     response.resolve();
     await cancellation;
 
@@ -173,5 +183,35 @@ describe("launch cancellation", () => {
     earlier.reject(new Error("IPC unavailable"));
     await first;
     expect(useLaunchProgress.getState().cancelled).toBe(false);
+  });
+});
+
+describe("one launch at a time", () => {
+  it("refuses a second launch while one is in flight, even with its checklist cleared", () => {
+    const first = begin();
+    useLaunchProgress.getState().clear(first);
+
+    expect(useLaunchProgress.getState().begin()).toBeNull();
+    expect(useLaunchProgress.getState().inFlight).toBe(first);
+
+    useLaunchProgress.getState().finish(first);
+    expect(useLaunchProgress.getState().inFlight).toBeNull();
+  });
+
+  it("keeps a finished launch from going on or clearing the next launch", () => {
+    const stale = begin();
+    useLaunchProgress.getState().finish(stale);
+    const next = begin();
+    useLaunchProgress.getState().start(["verifyingMods"], 1);
+
+    const store = useLaunchProgress.getState();
+    store.clear(stale);
+    store.finish(stale);
+    expect(store.isCancelled(stale)).toBe(true);
+    expect(store.isCancelled(next)).toBe(false);
+    expect(useLaunchProgress.getState().progress?.current).toBe(
+      "verifyingMods",
+    );
+    expect(useLaunchProgress.getState().begin()).toBeNull();
   });
 });
