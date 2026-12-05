@@ -97,14 +97,13 @@ pub(crate) fn open_archive(path: &Path, overlay: Option<&Path>) -> Result<Arc<Vp
   Ok(archive)
 }
 
-/// Inserts `archive` unless a clear landed after `generation`. The caller still
-/// holds its own `Arc` either way.
-fn remember(key: ArchiveKey, archive: Arc<VpkArchive>, generation: u64) -> Result<bool, Error> {
+/// Inserts `archive` unless a clear landed after `generation`.
+fn remember(key: ArchiveKey, archive: Arc<VpkArchive>, generation: u64) -> Result<(), Error> {
   let mut cached = cache()
     .lock()
     .map_err(|e| Error::InvalidInput(format!("archive cache poisoned: {e}")))?;
   if CLEAR_GENERATION.load(Ordering::SeqCst) != generation {
-    return Ok(false);
+    return Ok(());
   }
   // A concurrent caller may have inserted the same archive; either is fine, but
   // keep one entry per key.
@@ -113,7 +112,7 @@ fn remember(key: ArchiveKey, archive: Arc<VpkArchive>, generation: u64) -> Resul
   if cached.len() > MAX_CACHED_ARCHIVES {
     cached.remove(0);
   }
-  Ok(true)
+  Ok(())
 }
 
 /// Forget every cached archive. Called when a skin is unloaded: a parsed pak01
@@ -130,15 +129,19 @@ pub(crate) fn clear_archive_cache() {
 mod tests {
   use super::*;
 
-  #[test]
-  fn a_new_staging_revision_invalidates_an_equal_size_equal_time_archive() {
-    let root = tempfile::tempdir().unwrap();
-    let path = root.path().join("pak01_dir.vpk");
+  fn write_empty_vpk(path: &Path) {
     let mut bytes = 0x55aa1234u32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.push(0);
-    std::fs::write(&path, bytes).unwrap();
+    std::fs::write(path, bytes).unwrap();
+  }
+
+  #[test]
+  fn a_new_staging_revision_invalidates_an_equal_size_equal_time_archive() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("pak01_dir.vpk");
+    write_empty_vpk(&path);
     std::fs::write(path.with_extension("stamp"), "game-revision-one").unwrap();
     let first = open_archive(&path, None).unwrap();
     assert!(Arc::ptr_eq(&first, &open_archive(&path, None).unwrap()));
@@ -150,15 +153,11 @@ mod tests {
   fn an_archive_opened_before_a_clear_is_not_cached() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("pak01_dir.vpk");
-    let mut bytes = 0x55aa1234u32.to_le_bytes().to_vec();
-    bytes.extend_from_slice(&1u32.to_le_bytes());
-    bytes.extend_from_slice(&1u32.to_le_bytes());
-    bytes.push(0);
-    std::fs::write(&path, &bytes).unwrap();
+    write_empty_vpk(&path);
     let key = key_for(&path, None).unwrap();
     let opened = Arc::new(VpkArchive::open_with_overlay(&path, None).unwrap());
     let stale = CLEAR_GENERATION.load(Ordering::SeqCst).wrapping_sub(1);
-    assert!(!remember(key, Arc::clone(&opened), stale).unwrap());
+    remember(key, Arc::clone(&opened), stale).unwrap();
     let fetched = open_archive(&path, None).unwrap();
     assert!(!Arc::ptr_eq(&opened, &fetched));
   }

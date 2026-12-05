@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { launchOwnsRenderer, useLaunchProgress } from "@/lib/launch-progress";
+import { useLaunchProgress } from "@/lib/launch-progress";
 import { useModPreviewInfo } from "./use-mod-preview-info";
 import type { ModPreviewInfo } from "@/types/generated/ModPreviewInfo";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
@@ -30,8 +30,7 @@ export type SkinModel =
 /** How long a decoded model survives with nothing on screen showing it. */
 const MODEL_CACHE_TIME_MS = 0;
 
-/** Query key prefix shared with the launch, which drops the preview first. */
-export const SKIN_MODEL_PREVIEW_QUERY_KEY = "skin-model-preview";
+export const SKIN_MODEL_PREVIEW_QUERY_KEY = ["skin-model-preview"] as const;
 
 /**
  * The Foundry's model pipeline without the editor around it: no workspace is
@@ -82,23 +81,16 @@ export const useSkinModelPreview = (
   // A decoded hero, plus the game pak it is read from, is what pushes a launch
   // that swaps several skins over the renderer's memory limit. Drop both for
   // the whole launch, including after the checklist is hidden.
-  const launching = useLaunchProgress((state) =>
-    launchOwnsRenderer(state.active),
-  );
+  const launching = useLaunchProgress((state) => state.inFlight !== null);
   const shown = enabled && !launching;
   const info = useModPreviewInfo(mod, shown);
 
   // Parsed VPK indexes stay cached in the backend so switching skins is quick;
   // a parsed pak01 is a large thing to hold onto once the page is gone.
   useEffect(() => () => void releaseFoundryArchives(), []);
-  useEffect(() => {
-    if (!launching) return;
-    void releaseFoundryArchives();
-    client.removeQueries({ queryKey: [SKIN_MODEL_PREVIEW_QUERY_KEY] });
-  }, [launching, client]);
 
   const queryKey = [
-    SKIN_MODEL_PREVIEW_QUERY_KEY,
+    ...SKIN_MODEL_PREVIEW_QUERY_KEY,
     hero,
     mod?.remoteId ?? mod?.id ?? null,
     mod?.installedVpks ?? [],

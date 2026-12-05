@@ -2,4 +2,4 @@
 "@deadlock-mods/desktop": patch
 ---
 
-Release the hero preview before a launch rolls many skins
+Fix running out of memory when the skin randomizer runs at launch

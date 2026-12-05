@@ -40,10 +40,8 @@ export type InstallWithCollectionOptions = InstallAnalyticsOptions & {
    */
   unattended?: boolean;
   /**
-   * Skip the per-install manifest read. A launch roll swaps one skin per hero,
-   * and reading every enabled VPK name back after each swap rewrites the whole
-   * library. The roll syncs once when it finishes; uninstall reads the manifest
-   * itself, so the skipped read does not point it at a stale file.
+   * Skip the per-install manifest read; the caller syncs once afterwards.
+   * Uninstall reads the manifest itself, so the stale names in between are safe.
    */
   deferVpkSync?: boolean;
   /** What purging the mod returned, when this install reinstalls it. */

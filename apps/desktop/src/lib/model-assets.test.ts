@@ -4,8 +4,7 @@ import type { FoundryModel } from "@/types/foundry";
 import {
   cacheFoundryModel,
   decodeFoundryModel,
-  flushFoundryModelDecodes,
-  flushFoundryModelReleases,
+  flushFoundryModels,
   releaseFoundryModel,
   retainFoundryModel,
 } from "./model-assets";
@@ -99,7 +98,7 @@ test("flush waits for release requests already issued", async () => {
 
   releaseFoundryModel(model);
   let flushed = false;
-  const flush = flushFoundryModelReleases().then(() => {
+  const flush = flushFoundryModels().then(() => {
     flushed = true;
   });
 
@@ -117,7 +116,7 @@ test("flush waits for an in-flight decode to settle", async () => {
   const decode = decodeFoundryModel("skin.vpk", "hero.vmdl_c");
 
   let flushed = false;
-  const flush = flushFoundryModelDecodes().then(() => {
+  const flush = flushFoundryModels().then(() => {
     flushed = true;
   });
 

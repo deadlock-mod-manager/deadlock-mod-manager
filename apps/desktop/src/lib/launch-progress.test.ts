@@ -16,8 +16,7 @@ mock.module("@/lib/logger", () => {
 });
 mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 
-const { launchOwnsRenderer, useLaunchProgress } =
-  await import("./launch-progress");
+const { useLaunchProgress } = await import("./launch-progress");
 
 const begin = (): number => {
   const launch = useLaunchProgress.getState().begin();
@@ -29,23 +28,6 @@ afterEach(() => {
   const { attempt, clear, finish } = useLaunchProgress.getState();
   finish(attempt);
   clear(attempt);
-});
-
-describe("launch renderer ownership", () => {
-  it("keeps the renderer while a review dialog has cleared the checklist", () => {
-    const store = useLaunchProgress.getState();
-    expect(launchOwnsRenderer(store.active)).toBe(false);
-    const launch = begin();
-    store.start(["randomizingSkins", "verifyingMods"], 10);
-    store.hide();
-    expect(useLaunchProgress.getState().progress?.hidden).toBe(true);
-    expect(launchOwnsRenderer(useLaunchProgress.getState().active)).toBe(true);
-    store.clear(launch);
-    expect(useLaunchProgress.getState().progress).toBeNull();
-    expect(launchOwnsRenderer(useLaunchProgress.getState().active)).toBe(true);
-    store.finish(launch);
-    expect(launchOwnsRenderer(useLaunchProgress.getState().active)).toBe(false);
-  });
 });
 
 describe("compatibility launch progress", () => {

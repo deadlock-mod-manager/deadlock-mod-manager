@@ -27,11 +27,6 @@ type LaunchProgress = {
 
 type LaunchProgressState = {
   progress: LaunchProgress | null;
-  /**
-   * True from `begin` until the launch function leaves, including while a
-   * dialog has cleared the checklist. Distinct from `progress`.
-   */
-  active: boolean;
   /** Set by `cancel` and read by `useLaunch` before it hands off to Steam. */
   cancelled: boolean;
   /** Counts launches, so a late cancellation result can't touch a newer one. */
@@ -44,7 +39,6 @@ type LaunchProgressState = {
   cancelAccepted: boolean;
   /** The new launch's attempt, or null while another launch is in flight. */
   begin: () => number | null;
-  /** The launch function has left. Does not hide a checklist still on screen. */
   finish: (attempt: number) => void;
   /** True once this launch was cancelled or a newer one began. */
   isCancelled: (attempt: number) => boolean;
@@ -58,16 +52,8 @@ type LaunchProgressState = {
   clear: (attempt: number) => void;
 };
 
-/**
- * A launch owns the renderer until it completes or is cancelled. Hiding the
- * checklist, or clearing it so a review dialog can take the screen, does not
- * release a decoded hero.
- */
-export const launchOwnsRenderer = (active: boolean): boolean => active;
-
 export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   progress: null,
-  active: false,
   cancelled: false,
   attempt: 0,
   cancelsPending: 0,
@@ -78,7 +64,6 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
     const attempt = get().attempt + 1;
     set({
       progress: null,
-      active: true,
       cancelled: false,
       cancelAccepted: false,
       cancelsPending: 0,
@@ -88,9 +73,7 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
     return attempt;
   },
   finish: (attempt) =>
-    set(({ inFlight }) =>
-      inFlight === attempt ? { inFlight: null, active: false } : {},
-    ),
+    set(({ inFlight }) => (inFlight === attempt ? { inFlight: null } : {})),
   isCancelled: (attempt) => get().attempt !== attempt || get().cancelled,
   start: (steps, modCount) =>
     set({

@@ -20,10 +20,7 @@ import {
 import { releaseFoundryArchives } from "@/lib/foundry";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
-import {
-  flushFoundryModelDecodes,
-  flushFoundryModelReleases,
-} from "@/lib/model-assets";
+import { flushFoundryModels } from "@/lib/model-assets";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
@@ -77,22 +74,15 @@ export const useLaunch = () => {
   const mapModsLaunchWarning =
     settings?.["map-mods-launch-warning"]?.enabled ?? true;
 
-  // A macrotask, so React commits the checklist update and the skins page stops
+  // A macrotask, so React commits the `begin` update and the skins page stops
   // rendering the preview: unmounting the viewer is what drops the decoded hero
-  // from this renderer. Then wait for the backend releases the commit path
-  // issued, so the roll does not run beside a cached pak01 index.
+  // from this renderer. Archives are cleared after the decodes settle, so a
+  // decode still opening pak01 cannot cache it again for the roll.
   const releasePreviewBeforeLaunch = async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    queryClient.removeQueries({ queryKey: [SKIN_MODEL_PREVIEW_QUERY_KEY] });
-    await Promise.all([
-      releaseFoundryArchives(),
-      // A decode that was cancelled still finishes in the backend and only
-      // then releases its artifact, so settle the decodes before the releases.
-      (async () => {
-        await flushFoundryModelDecodes();
-        await flushFoundryModelReleases();
-      })(),
-    ]);
+    queryClient.removeQueries({ queryKey: SKIN_MODEL_PREVIEW_QUERY_KEY });
+    await flushFoundryModels();
+    await releaseFoundryArchives();
   };
 
   const checkMapCommandInAutoexec = async () => {
@@ -202,8 +192,6 @@ export const useLaunch = () => {
         randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
         modCount,
       );
-      // The checklist update has to commit before the roll. Until it does, the
-      // skins page is still holding a decoded hero in this renderer.
       await releasePreviewBeforeLaunch();
       if (isCancelled()) {
         clearProgress();
@@ -261,12 +249,7 @@ export const useLaunch = () => {
             // Shows the checklist again when a launch resumes after review.
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
-              await releasePreviewBeforeLaunch();
             }
-            // The wait above is after the first check. start_game only creates
-            // its cancel token when it runs, so a cancel during the wait would
-            // otherwise still start the game.
-            if (isCancelled()) return false;
             return startGame(args);
           },
           () => {
