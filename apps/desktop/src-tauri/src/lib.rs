@@ -165,6 +165,7 @@ pub fn run() {
   builder
     .manage(game_presence::DiscordState::new())
     .manage(commands::remote_install::PendingPairing::default())
+    .manage(commands::sync::PendingSyncLogins::default())
     .on_window_event(tray::handle_window_event)
     .setup(|app| {
       #[cfg(feature = "e2e-harness")]
@@ -496,6 +497,12 @@ pub fn run() {
       commands::auth::store_auth_token,
       commands::auth::get_auth_token,
       commands::auth::clear_auth_token,
+      commands::sync::sync_login_start,
+      commands::sync::sync_login_status,
+      commands::sync::sync_logout,
+      commands::sync::sync_request,
+      commands::sync::sync_server_info,
+      commands::sync::sync_take_pending_join,
       commands::backups::create_addons_backup,
       commands::backups::estimate_update_backup_size,
       commands::backups::list_addons_backups,
@@ -556,6 +563,7 @@ pub fn run() {
       #[cfg(feature = "match-sync")]
       commands::match_sync::resume_match_sync_monitoring,
       commands::steam_user::get_steam_accounts,
+      commands::steam_user::get_steam_friends,
       commands::live_match::get_live_match,
       commands::live_match::build_live_bridge,
       commands::live_match::live_bridge_status,

@@ -1,0 +1,55 @@
+---
+title: Squads
+description: Sign in to a sync server to share hero skins with your friends
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+Squads will let you and your friends share the hero skins you have on. This version covers signing in to a sync server, creating squads, and inviting friends with a link, a code, or from your Steam friends. Sharing skins comes in a later update.
+
+Squads run on a sync server. The server is run by someone you trust, not by Deadlock Mod Manager.
+
+<Callout type='warn' title='Experimental'>
+  Squads are off by default. Turn on **Squads** under **Settings →
+  Experimental** to show the Squads page in the sidebar.
+</Callout>
+
+## Sign in
+
+1. Open **Squads** in the sidebar.
+2. Paste an invite link or a sync server address, then choose **Continue**. An invite link looks like `https://sync.example.com/join/…`. Plain `http` works only for `localhost`.
+3. Read what the server operator can see, then choose **Continue in browser** and sign in with Steam.
+4. Come back to the app. If you came from an invite, you join the squad as soon as you are signed in.
+
+Opening an invite link in a browser offers to open the app. When a link opens the app, nothing is sent to the server until you continue.
+
+Sign-in is offered only once the address answers as a sync server. The app keeps your session for that server.
+
+## Create or join a squad
+
+To start your own squad, choose **Create squad**, enter a name, and pick how long it lasts: 6 hours, 24 hours, or until you delete it. Then send the invite link to your friends. Keep it private: anyone with it can join. It stops working after 24 hours; the squad owner can choose **Invite** on the squad for a new one. Some servers only let listed accounts create squads, so ask the operator if creating is refused.
+
+To join a friend's squad, choose **Join with a link or code** and paste what they sent you.
+
+The squad owner can remove a member with **Remove**, and delete the squad with **Delete squad**.
+
+### Invite Steam friends
+
+The squad owner can choose **Invite Steam friends** to pick people from the Steam friends list on this PC, or paste a Steam profile link or SteamID64. Invited friends see the invitation at the top of their Squads page and choose **Join** or **Decline**. An invitation from someone who is not in your Steam friends on this PC shows their SteamID instead of a name.
+
+Under **Advanced**, **Let my Steam friends see that I use Squads** shows a badge next to your name when a friend invites people. It is off until you turn it on.
+
+## Privacy
+
+Once you sign in, the server operator can see your Steam ID, your name in squads, the squads you belong to and who is in them, the Steam IDs of friends you invite, and whether your Steam friends can see that you use Squads. Your name starts as your Steam profile name; change it under **Advanced**. Members of your squads see your name. The sign-in dialog also lists what the operator will see as later Squads updates add skin sharing and online status. Under **Advanced**, **Account & server** lists what the current server knows about you.
+
+## Turn it off
+
+- Use **Leave** on a squad to leave it.
+- Use **Sign out** under **Advanced** to end your session on the server.
+- Use **Use another server** to sign out and enter another address.
+- Turn off **Squads** under **Settings → Experimental** to hide the page.
+
+## Host your own server
+
+Anyone can run a sync server. It is one Docker container with one SQLite file. See the [sync server README](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/apps/sync-server/README.md) for requirements, access modes, and HTTPS setup.
