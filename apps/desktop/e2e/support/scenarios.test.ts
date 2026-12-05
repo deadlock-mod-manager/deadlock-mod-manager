@@ -115,7 +115,7 @@ describe("scenario selection", () => {
 
   it("registers every case with explicit phases and capability requirements", () => {
     const ids = selectScenarios("all");
-    expect(ids).toHaveLength(windows ? 193 : 183);
+    expect(ids).toHaveLength(windows ? 195 : 185);
     expect(ids).toContain("downloads-segmented-range-error");
     // Some of these specs don't dispatch on their case ID, so a rename
     // wouldn't fail them.
