@@ -191,6 +191,7 @@ fn diagnostic_free_salvage_can_supply_a_game_baseline() {
   for text in [
     "\"lang\"\n{\n\"Language\" \"English\" \"extra\"\n\"Tokens\"\n{\n\"token\" \"value\"\n}\n}\n",
     "\"lang\"\n{\n\"Language\" \"English\" \"extra\"\n\"Tokens\"\n{\n\"token\" \"value\"\n} // Tokens\n} // lang\n",
+    "\"lang\"\n{\n\"Language\" \"English\" \"extra {\" // {\n\"Tokens\"\n{\n\"token\" \"value\"\n}\n}\n",
   ] {
     assert!(keyvalues_parser::parse(text).is_err());
     let Ok(GameLocalizationBaseline::Complete(file)) =

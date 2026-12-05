@@ -2581,7 +2581,7 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
         root = fields.first().cloned();
       }
       if root.is_some() {
-        header_braces += without_comment(trimmed).matches('{').count();
+        header_braces += structural_open_braces(trimmed);
       }
       match fields {
         Ok(fields) if fields.len() >= 2 && fields[0].eq_ignore_ascii_case("Language") => {
@@ -2642,6 +2642,25 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
 /// the envelope check and this does not need to track quoted strings.
 fn without_comment(line: &str) -> &str {
   line.split_once("//").map_or(line, |(code, _)| code)
+}
+
+/// Counts `{` outside quoted strings and before a `//` comment.
+fn structural_open_braces(line: &str) -> usize {
+  let mut count = 0;
+  let mut in_quotes = false;
+  let mut chars = line.chars().peekable();
+  while let Some(character) = chars.next() {
+    match character {
+      '\\' if in_quotes => {
+        chars.next();
+      }
+      '"' => in_quotes = !in_quotes,
+      '/' if !in_quotes && chars.peek() == Some(&'/') => break,
+      '{' if !in_quotes => count += 1,
+      _ => {}
+    }
+  }
+  count
 }
 
 fn parse_quoted_fields(line: &str) -> Result<Vec<String>, ()> {
