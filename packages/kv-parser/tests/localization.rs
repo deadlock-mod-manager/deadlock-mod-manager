@@ -298,24 +298,27 @@ fn removal_takes_the_whole_line_only_when_the_entry_is_alone_on_it() {
 
 #[test]
 fn removing_inline_entries_keeps_neighboring_tokens_apart() {
-    let text = r#"root { a x"k""v""k2""v2"b y }"#;
-    let doc = LocalizationDocument::parse(text).unwrap();
-    for edits in [
-        vec![LocalizationEdit::Remove { entry: 1 }],
-        vec![
-            LocalizationEdit::Remove { entry: 1 },
-            LocalizationEdit::Remove { entry: 2 },
-        ],
-    ] {
-        let edited = doc.edit(text, &edits).unwrap();
-        let keys: Vec<_> = LocalizationDocument::parse(&edited)
-            .unwrap()
-            .entries()
-            .iter()
-            .map(|entry| entry.key.clone())
-            .collect();
-        assert_eq!(keys.first().map(String::as_str), Some("a"), "{edited}");
-        assert_eq!(keys.last().map(String::as_str), Some("b"), "{edited}");
+    // A no-break space is part of an unquoted token, not a separator.
+    for gap in ["", "\u{a0}"] {
+        let text = format!(r#"root {{ a x{gap}"k""v""k2""v2"b y }}"#);
+        let doc = LocalizationDocument::parse(&text).unwrap();
+        for edits in [
+            vec![LocalizationEdit::Remove { entry: 1 }],
+            vec![
+                LocalizationEdit::Remove { entry: 1 },
+                LocalizationEdit::Remove { entry: 2 },
+            ],
+        ] {
+            let edited = doc.edit(&text, &edits).unwrap();
+            let keys: Vec<_> = LocalizationDocument::parse(&edited)
+                .unwrap()
+                .entries()
+                .iter()
+                .map(|entry| entry.key.clone())
+                .collect();
+            assert_eq!(keys.first().map(String::as_str), Some("a"), "{edited}");
+            assert_eq!(keys.last().map(String::as_str), Some("b"), "{edited}");
+        }
     }
 }
 

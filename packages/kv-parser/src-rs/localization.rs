@@ -358,7 +358,7 @@ impl LocalizationDocument {
         let mut at = 0;
         // Removing `"k" "v"` from `a x"k" "v"b y` must not join `x` and `b`.
         let joins = |ch: Option<char>| {
-            ch.is_some_and(|ch| !ch.is_whitespace() && !matches!(ch, '"' | '{' | '}'))
+            ch.is_some_and(|ch| !matches!(ch, ' ' | '\t' | '\n' | '\r' | '"' | '{' | '}'))
         };
         for (range, replacement) in replacements {
             result.push_str(&text[at..range.start]);
