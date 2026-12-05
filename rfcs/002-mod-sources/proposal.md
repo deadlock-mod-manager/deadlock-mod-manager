@@ -723,8 +723,8 @@ ignore it.
 
 The API fetches every candidate itself and lists it only when:
 
-- The descriptor is public HTTPS. Resolved IPs are checked on every redirect,
-  and responses are bounded by size and time budgets.
+- The descriptor is public HTTPS. Resolved IPs are checked, redirects are
+  refused, and responses are bounded by size and time budgets.
 - The descriptor is valid `dmm-source` 1.0 and the catalog loads completely.
 - Every artifact has a SHA-256 digest and a size.
 - Every listing sets `isNsfw` explicitly.
@@ -752,8 +752,9 @@ moderators.
 ### Review and removal
 
 A source that passes the listing rules is listed at once. Once a moderator
-approves it, its card shows a "Verified" badge. New sources and moderator actions post to the moderation
-Discord channel.
+approves it, its card shows a "Verified" badge. New listings, report hides,
+and re-upload matches post to the moderation Discord channel with moderator
+buttons.
 
 - **Health.** The API re-checks listed sources every 6 hours and on ping. A
   source failing for 24 hours is hidden and returns when it recovers.
@@ -773,7 +774,7 @@ Their enrollment and installed mods are unaffected.
 
 `GET /v2/source-directory` returns listed entries: descriptor URL, origin,
 source ID, name, description, icon, mod count, content types covered as
-taxonomy IDs, two or three preview image URLs taken from the catalog, last
+taxonomy IDs, up to three preview image URLs taken from the catalog, last
 catalog change, add count, and review state. Preview images stay on the
 publisher's declared media origin and the desktop loads them directly.
 
@@ -785,8 +786,9 @@ aggregates only, never listing data.
 - **Mod Sources page.** A new item in the sidebar's Mods group, after Mods
   Store. GameBanana is always the first card, marked as built in, and opens the
   Mods Store; it is not a directory entry. The page filters by content type and
-  sorts by last update, mod count, or add count. Each card shows the preview images, name, host, the review badge
-  when unreviewed, description, content-type tags, stats, and Add or Added.
+  sorts by last update, mod count, or add count. Each card shows the preview
+  images, name, host, the Verified badge when approved, description,
+  content-type tags, stats, and Add or Added.
 - **Source page.** Opening a source shows its name, description, stats, and
   mods, read-only and filterable by hero, fetched from the publisher without
   enrolling the source. Add opens the existing add-source review; installing
@@ -794,9 +796,8 @@ aggregates only, never listing data.
 
 ### Limitations
 
-Removing a source from the directory does not notify players who already added
-it; their enrollment and installed mods are unaffected. Mods Store search
-covers only sources a player has added, not every listed source.
+Mods Store search covers only sources a player has added, not every listed
+source.
 
 **AI assistance:** Drafted with Codex from the maintainer's design interview and
 read-only inspection of the current implementation. Requires human review before
