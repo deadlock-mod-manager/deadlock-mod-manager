@@ -28,6 +28,7 @@ import {
 import { isFeatureEnabled } from "@/lib/features";
 import { type State, usePersistedStore } from "@/lib/store";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
+import { syncInstalledVpksFromManifest } from "@/lib/mods/sync-installed-vpks";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import type { ProfileId, VpkManifest } from "@/types/profiles";
@@ -151,6 +152,7 @@ export const useLaunchRandomizer = () => {
           analyticsEntryPoint,
           analyticsOperationKind: "randomize",
           unattended: true,
+          deferVpkSync: true,
           onStart: (m) => state.setModStatus(m.remoteId, ModStatus.Installing),
           onComplete: (m, installed) => {
             state.setModStatus(m.remoteId, ModStatus.Installed);
@@ -333,6 +335,10 @@ export const useLaunchRandomizer = () => {
         }
       }
     }
+
+    // Swaps skip their own manifest read; this one covers the whole roll,
+    // failed swaps included, for the profile the roll installed into.
+    await syncInstalledVpksFromManifest(profile.folder, profile.id);
 
     if (failed) {
       toast.warning(t("launch.randomizerFailed"));

@@ -12,12 +12,15 @@ import { MOD_PATHS_KEY } from "@/hooks/use-game-config-alert";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
+import { SKIN_MODEL_PREVIEW_QUERY_KEY } from "@/hooks/use-skin-model-preview";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
 } from "@/hooks/use-launch-randomizer";
+import { releaseFoundryArchives } from "@/lib/foundry";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
+import { flushFoundryModels } from "@/lib/model-assets";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
@@ -70,6 +73,17 @@ export const useLaunch = () => {
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
   const mapModsLaunchWarning =
     settings?.["map-mods-launch-warning"]?.enabled ?? true;
+
+  // A macrotask, so React commits the `begin` update and the skins page stops
+  // rendering the preview: unmounting the viewer is what drops the decoded hero
+  // from this renderer. Archives are cleared after the decodes settle, so a
+  // decode still opening pak01 cannot cache it again for the roll.
+  const releasePreviewBeforeLaunch = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    queryClient.removeQueries({ queryKey: SKIN_MODEL_PREVIEW_QUERY_KEY });
+    await flushFoundryModels();
+    await releaseFoundryArchives();
+  };
 
   const checkMapCommandInAutoexec = async () => {
     try {
@@ -178,6 +192,13 @@ export const useLaunch = () => {
         randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
         modCount,
       );
+      await releasePreviewBeforeLaunch();
+      if (isCancelled()) {
+        clearProgress();
+        logger.info("Launch cancelled before the roll");
+        attempt.finish("cancelled");
+        return;
+      }
       if (randomizerStep) {
         await randomize();
         modCount = usePersistedStore.getState().getEnabledModsCount();

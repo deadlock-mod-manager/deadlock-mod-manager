@@ -39,6 +39,11 @@ export type InstallWithCollectionOptions = InstallAnalyticsOptions & {
    * missing requirement or a model conflict.
    */
   unattended?: boolean;
+  /**
+   * Skip the per-install manifest read; the caller syncs once afterwards.
+   * Uninstall reads the manifest itself, so the stale names in between are safe.
+   */
+  deferVpkSync?: boolean;
   /** What purging the mod returned, when this install reinstalls it. */
   keptChoices?: KeptChoices | null;
 };
@@ -130,7 +135,9 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
         options.onCancel?.(mod, "modelConflict");
         return null;
       }
-      await syncInstalledVpksFromManifest(profileFolder);
+      if (!options.deferVpkSync) {
+        await syncInstalledVpksFromManifest(profileFolder);
+      }
 
       options.onComplete(mod, result);
       return result;
