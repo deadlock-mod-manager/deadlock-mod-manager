@@ -443,6 +443,12 @@ fn dispatch(
       let size = host.services(&plugin.id).snapshots.upload(offset, &bytes)?;
       Ok(json!({ "size": size }))
     }
+    "mods.discard" => {
+      require_mods(plugin, ModAccess::Install)?;
+      params::<NoParams>(raw)?;
+      host.services(&plugin.id).snapshots.discard_upload()?;
+      Ok(Value::Null)
+    }
     "mods.stage" => {
       require_mods(plugin, ModAccess::Install)?;
       params::<NoParams>(raw)?;

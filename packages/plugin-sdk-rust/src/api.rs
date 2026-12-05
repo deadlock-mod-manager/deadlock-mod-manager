@@ -19,6 +19,7 @@ pub mod methods {
   pub const FILES_SNAPSHOTS: &str = "files.snapshots";
   pub const MODS_LIST: &str = "mods.list";
   pub const MODS_UPLOAD: &str = "mods.upload";
+  pub const MODS_DISCARD: &str = "mods.discard";
   pub const MODS_STAGE: &str = "mods.stage";
   pub const MODS_INSTALL: &str = "mods.install";
   pub const MODS_INSTALLED: &str = "mods.installed";
@@ -421,9 +422,9 @@ pub fn mods_list(host: &mut impl Host) -> Result<Vec<ProfileMods>, PluginError> 
   Ok(profiles)
 }
 
-/// Appends at most 4 MiB to this plugin's pending upload and returns its new
-/// size. `offset` 0 starts a new upload; any other offset must be the size
-/// the previous call returned.
+/// Writes at most 4 MiB into this plugin's pending upload at `offset` and
+/// returns the upload's size. A write may overwrite earlier bytes but may not
+/// start past the current size; call [`mods_discard`] to start over.
 pub fn mods_upload(host: &mut impl Host, offset: u64, bytes: &[u8]) -> Result<u64, PluginError> {
   #[derive(Deserialize)]
   struct Uploaded {
@@ -437,8 +438,15 @@ pub fn mods_upload(host: &mut impl Host, offset: u64, bytes: &[u8]) -> Result<u6
   Ok(size)
 }
 
+/// Drops this plugin's pending upload, if any.
+pub fn mods_discard(host: &mut impl Host) -> Result<(), PluginError> {
+  host.call(methods::MODS_DISCARD, json!({}))?;
+  Ok(())
+}
+
 /// Validates the pending upload as a VPK and stages it for [`mods_install`].
-/// The upload is consumed whether or not it is valid.
+/// A staged or invalid upload is consumed; after a quota or I/O failure it
+/// stays for another call.
 pub fn mods_stage(host: &mut impl Host) -> Result<Snapshot, PluginError> {
   #[derive(Deserialize)]
   struct Staged {

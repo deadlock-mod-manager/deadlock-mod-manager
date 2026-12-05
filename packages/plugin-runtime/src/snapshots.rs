@@ -339,52 +339,62 @@ impl SnapshotStore {
     Ok((snapshot, true))
   }
 
-  /// Appends a chunk to the plugin's pending upload and returns its new size.
-  /// Offset 0 starts over; any other offset must be the current size, so a
-  /// repeated or skipped chunk is refused instead of corrupting the file.
-  pub fn upload(&self, offset: u64, bytes: &[u8]) -> Result<u64, SnapshotError> {
-    fs::create_dir_all(&self.dir)?;
-    let path = self.dir.join(UPLOAD_FILE);
-    let current = match fs::metadata(&path) {
-      Ok(meta) => meta.len(),
-      Err(error) if error.kind() == std::io::ErrorKind::NotFound => 0,
-      Err(error) => return Err(error.into()),
-    };
-    if offset != 0 && offset != current {
-      return Err(invalid(format!(
-        "offset must be 0 or the upload's current size, {current}"
-      )));
+  fn upload_size(&self) -> Result<Option<u64>, SnapshotError> {
+    match fs::metadata(self.dir.join(UPLOAD_FILE)) {
+      Ok(meta) => Ok(Some(meta.len())),
+      Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+      Err(error) => Err(error.into()),
     }
-    let size = offset + bytes.len() as u64;
-    if size > MAX_SNAPSHOT_BYTES {
-      return Err(invalid("Uploads are limited to 512 MiB"));
-    }
-    let mut file = fs::OpenOptions::new()
-      .create(true)
-      .write(true)
-      .truncate(offset == 0)
-      .append(offset != 0)
-      .open(&path)?;
-    file.write_all(bytes)?;
-    Ok(size)
   }
 
-  /// Validates the pending upload as a VPK and keeps it under its hash. The
-  /// upload is consumed either way, so a rejected one starts over at offset 0.
+  /// Writes a chunk into the plugin's pending upload at `offset` and returns
+  /// the upload's size. A chunk may overwrite earlier bytes, so a plugin can
+  /// stream resource data first and write the directory in front of it last,
+  /// but it may not start past the end and leave a gap.
+  pub fn upload(&self, offset: u64, bytes: &[u8]) -> Result<u64, SnapshotError> {
+    let current = self.upload_size()?.unwrap_or(0);
+    if offset > current {
+      return Err(invalid(format!(
+        "offset {offset} is past the end of the upload, {current}"
+      )));
+    }
+    let end = offset + bytes.len() as u64;
+    if end > MAX_SNAPSHOT_BYTES {
+      return Err(invalid("Uploads are limited to 512 MiB"));
+    }
+    fs::create_dir_all(&self.dir)?;
+    let mut file = fs::OpenOptions::new()
+      .create(true)
+      .truncate(false)
+      .write(true)
+      .open(self.dir.join(UPLOAD_FILE))?;
+    file.seek(SeekFrom::Start(offset))?;
+    file.write_all(bytes)?;
+    Ok(current.max(end))
+  }
+
+  pub fn discard_upload(&self) -> Result<(), SnapshotError> {
+    match fs::remove_file(self.dir.join(UPLOAD_FILE)) {
+      Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+      _ => Ok(()),
+    }
+  }
+
+  /// Validates the pending upload as a VPK and keeps it under its hash. A
+  /// staged or invalid upload is consumed; after a quota or I/O failure it
+  /// stays so the plugin can stage it again without sending it twice.
   pub fn stage_upload(&self, pinned: &[String]) -> Result<(Snapshot, bool), SnapshotError> {
+    let size = self
+      .upload_size()?
+      .ok_or_else(|| invalid("Nothing was uploaded"))?;
     let path = self.dir.join(UPLOAD_FILE);
-    let size = match fs::metadata(&path) {
-      Ok(meta) => meta.len(),
-      Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-        return Err(invalid("Nothing was uploaded"));
-      }
-      Err(error) => return Err(error.into()),
-    };
     let result = validate_vpk(&path).and_then(|resources| {
       let digest = hash(&path)?;
       self.keep(&path, digest, size, Some(resources), pinned)
     });
-    let _ = fs::remove_file(&path);
+    if matches!(result, Ok(_) | Err(SnapshotError::Invalid(_))) {
+      self.discard_upload()?;
+    }
     result
   }
 
@@ -648,7 +658,7 @@ pub(crate) mod tests {
   }
 
   #[test]
-  fn uploads_append_in_order_and_stage_only_valid_vpks() {
+  fn uploads_patch_in_place_without_gaps_and_stage_only_valid_vpks() {
     let dir = tempfile::tempdir().unwrap();
     let store = SnapshotStore::new(&dir.path().join("data"));
     assert!(matches!(
@@ -657,12 +667,17 @@ pub(crate) mod tests {
     ));
     let bytes = vpk("uploaded");
     let (head, tail) = bytes.split_at(20);
-    assert_eq!(store.upload(0, head).unwrap(), 20);
+    assert_eq!(store.upload(0, &[0; 20]).unwrap(), 20);
     assert!(
-      matches!(store.upload(5, tail), Err(SnapshotError::Invalid(_))),
-      "a chunk must continue where the upload ends"
+      matches!(store.upload(21, tail), Err(SnapshotError::Invalid(_))),
+      "a chunk may not leave a gap"
     );
     assert_eq!(store.upload(20, tail).unwrap(), bytes.len() as u64);
+    assert_eq!(
+      store.upload(0, head).unwrap(),
+      bytes.len() as u64,
+      "patching the front keeps the size"
+    );
     let (snapshot, staged) = store.stage_upload(&[]).unwrap();
     assert!(staged);
     assert_eq!(snapshot.resources, Some(1));
@@ -675,9 +690,8 @@ pub(crate) mod tests {
       "staging consumes the upload"
     );
 
-    store
-      .upload(0, b"left over from an abandoned upload")
-      .unwrap();
+    store.upload(0, &[1; 4096]).unwrap();
+    store.discard_upload().unwrap();
     store.upload(0, &bytes).unwrap();
     let (again, staged) = store.stage_upload(&[]).unwrap();
     assert_eq!(again.hash, snapshot.hash);
@@ -688,6 +702,10 @@ pub(crate) mod tests {
       store.stage_upload(&[]),
       Err(SnapshotError::Invalid(_))
     ));
+    assert!(
+      matches!(store.upload(1, b"x"), Err(SnapshotError::Invalid(_))),
+      "an invalid upload is consumed"
+    );
     assert_eq!(store.list().unwrap().len(), 1);
   }
 

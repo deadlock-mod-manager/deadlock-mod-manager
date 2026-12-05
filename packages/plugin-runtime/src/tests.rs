@@ -523,12 +523,6 @@ fn uploads_stage_and_install_without_a_file_grant() {
     json!({ "data": files::encode_base64(head) }),
   );
   assert_eq!(first["value"]["size"], 16, "{first}");
-  let gap = fixture.hostcall(
-    generation,
-    "mods.upload",
-    json!({ "offset": 4, "data": files::encode_base64(tail) }),
-  );
-  assert_eq!(gap["error"]["code"], "invalid_snapshot", "{gap}");
   let empty = fixture.hostcall(
     generation,
     "mods.upload",
@@ -552,6 +546,29 @@ fn uploads_stage_and_install_without_a_file_grant() {
 
   let nothing = fixture.hostcall(generation, "mods.stage", Value::Null);
   assert_eq!(nothing["error"]["code"], "invalid_snapshot", "{nothing}");
+  let upload = |offset: usize, bytes: &[u8]| {
+    fixture.hostcall(
+      fixture.generation(),
+      "mods.upload",
+      json!({ "offset": offset, "data": files::encode_base64(bytes) }),
+    )
+  };
+  upload(0, head);
+  let discarded = fixture.hostcall(generation, "mods.discard", Value::Null);
+  assert_eq!(discarded["value"], Value::Null, "{discarded}");
+  let gap = upload(16, tail);
+  assert_eq!(
+    gap["error"]["code"], "invalid_snapshot",
+    "discard drops the upload: {gap}"
+  );
+  upload(0, head);
+  fixture.host.set_enabled(ID, false).unwrap();
+  fixture.host.set_enabled(ID, true).unwrap();
+  let gap = upload(16, tail);
+  assert_eq!(
+    gap["error"]["code"], "invalid_snapshot",
+    "disabling drops the upload: {gap}"
+  );
   let activity = fixture.host.activity(ID, 10).unwrap();
   let kinds: Vec<_> = activity.iter().map(|entry| entry.kind).collect();
   assert!(
@@ -662,6 +679,7 @@ fn read_only_scopes_refuse_writes_and_installs() {
   for (method, params) in [
     ("mods.upload", json!({ "data": "eA==" })),
     ("mods.stage", Value::Null),
+    ("mods.discard", Value::Null),
   ] {
     let refused = fixture.hostcall(generation, method, params);
     assert_eq!(refused["error"]["code"], "permission_denied", "{method}");
