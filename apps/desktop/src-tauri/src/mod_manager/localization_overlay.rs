@@ -308,8 +308,8 @@ struct LocalizationFile {
 struct ParsedLocalizationFile {
   file: LocalizationFile,
   skipped_lines: Vec<usize>,
-  /// The root is `lang` and only its closing brace follows Tokens. Salvage stops at
-  /// the first `}` inside Tokens, so game baselines need this to be complete.
+  /// The root is `lang`, opens before Tokens, and only its closing brace follows Tokens.
+  /// Salvage stops at the first `}` inside Tokens, so game baselines need this to be complete.
   envelope_intact: bool,
 }
 
@@ -2562,6 +2562,7 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
   let mut tokens_start_line = 0;
   let mut closed_tokens = false;
   let mut root = None;
+  let mut header_braces = 0;
   let mut suffix = String::new();
   let mut lines = text.lines().enumerate();
 
@@ -2578,6 +2579,9 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
         && let Ok(fields) = &fields
       {
         root = fields.first().cloned();
+      }
+      if root.is_some() {
+        header_braces += without_comment(trimmed).matches('{').count();
       }
       match fields {
         Ok(fields) if fields.len() >= 2 && fields[0].eq_ignore_ascii_case("Language") => {
@@ -2623,8 +2627,10 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
   for (_, line) in lines {
     suffix.push_str(without_comment(line));
   }
-  let envelope_intact =
-    root.is_some_and(|root| root.eq_ignore_ascii_case("lang")) && suffix.trim() == "}";
+  // The header from the root through Tokens opens exactly the lang and Tokens objects.
+  let envelope_intact = root.is_some_and(|root| root.eq_ignore_ascii_case("lang"))
+    && header_braces == 2
+    && suffix.trim() == "}";
   Ok(ParsedLocalizationFile {
     file: LocalizationFile { language, tokens },
     skipped_lines,

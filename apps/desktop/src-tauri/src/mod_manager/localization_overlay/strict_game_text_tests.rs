@@ -214,6 +214,7 @@ fn game_salvage_requires_a_lang_root_closed_after_tokens() {
 "#;
   for text in [
     format!("\"notlang\"\n{body}}}\n"),
+    format!("\"lang\"\n{}}}\n", body.strip_prefix("{\n").unwrap()),
     format!("\"lang\"\n{body}"),
     format!("\"lang\"\n{body}\"lost\" \"value\"\n}}\n"),
   ] {
