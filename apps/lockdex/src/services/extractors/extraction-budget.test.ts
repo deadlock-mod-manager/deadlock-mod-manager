@@ -28,7 +28,8 @@ mock.module("@/lib/env", () => ({ env: { NODE_ENV: "development" } }));
 
 const { withExtractedVpks } = await import("@/lib/vpk-archive");
 const { sevenZipExtractor } = await import("./7z-extractor");
-const { ExtractionBudgetExceededError } = await import("./extraction-budget");
+const { ExtractionBudgetExceededError, ExtractionTimeLimitError } =
+  await import("./extraction-budget");
 const { rarExtractor } = await import("./rar-extractor");
 const { zipExtractor } = await import("./zip-extractor");
 
@@ -218,7 +219,7 @@ describe("7z extraction beyond what a listing shows", () => {
         ...vpksInto({ maxBytes: Number.MAX_SAFE_INTEGER, maxFiles: 1 }),
         timeoutMs: 200,
       }),
-    ).rejects.toThrow("passed its time limit");
+    ).rejects.toBeInstanceOf(ExtractionTimeLimitError);
 
     expect(runningProcessesMentioning(basename(workDir))).toEqual([]);
   });

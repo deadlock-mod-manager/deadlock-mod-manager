@@ -8,7 +8,7 @@ export interface QueueConfig {
       delay: number;
     };
     timeout?: number;
-    removeOnComplete?: number;
-    removeOnFail?: number;
+    removeOnComplete?: number | boolean;
+    removeOnFail?: number | boolean;
   };
 }

@@ -23,6 +23,7 @@ import {
   withExtractedVpks,
 } from "@/lib/vpk-archive";
 import { downloadService } from "@/services/download";
+import { ExtractionTimeLimitError } from "@/services/extractors/extraction-budget";
 import { tempCleanupService } from "@/services/temp-cleanup";
 import type { SourceArtifactJobData } from "@/types/jobs";
 import type { ArchiveVpk } from "@/types/vpk-archive";
@@ -98,6 +99,7 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
         timeout: DOWNLOAD_TIMEOUT_MS,
         retryAttempts: 1,
         open: sourceArtifactOpener(artifact.downloadKind),
+        sha256: artifact.sha256,
       });
       let summary: ScanSummary;
       try {
@@ -107,7 +109,10 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
           try {
             return await this.scan(download.filePath, artifact.filename, log);
           } catch (error) {
-            await this.directoryRepository.releaseArtifactCheck(artifact.id);
+            // A scan that runs out of time stays counted, so one that always does is retired
+            if (!(error instanceof ExtractionTimeLimitError)) {
+              await this.directoryRepository.releaseArtifactCheck(artifact.id);
+            }
             throw error;
           }
         });
@@ -115,10 +120,18 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
         await download.cleanup();
       }
 
-      const { hidden } = await this.directoryRepository.recordArtifactCheck(
-        artifact,
-        { checkError: null, match: summary.match },
-      );
+      const { recorded, hidden } =
+        await this.directoryRepository.recordArtifactCheck(artifact, {
+          checkError: null,
+          match: summary.match,
+        });
+      if (!recorded) {
+        await this.directoryRepository.releaseArtifactCheck(artifact.id);
+        log.info(
+          "Source artifact changed during its check, discarding the result",
+        );
+        return this.handleSuccess({ ...summary, discarded: true });
+      }
 
       log
         .withMetadata({ ...summary, hidden })
@@ -158,9 +171,17 @@ class SourceArtifactProcessor extends BaseProcessor<SourceArtifactJobData> {
     if (fileExtension(filename) === VPK_EXTENSION) {
       return this.findMatch([{ path: filePath, sourcePath: filename }], log);
     }
-    return withExtractedVpks(filePath, filename, ({ vpks }) =>
-      this.findMatch(vpks, log),
-    );
+    return withExtractedVpks(filePath, filename, async ({ vpks, errors }) => {
+      const summary = await this.findMatch(vpks, log);
+      const [failed] = errors;
+      if (summary.match || !failed) return summary;
+      const others =
+        errors.length > 1 ? ` and ${errors.length - 1} more VPKs` : "";
+      // Disk space errors throw instead of landing here, so what remains is the archive's own fault
+      throw new PermanentIngestionError(
+        `Could not extract ${failed.file}${others}: ${failed.error}`,
+      );
+    });
   }
 
   private async findMatch(

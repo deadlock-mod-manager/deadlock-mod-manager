@@ -24,6 +24,8 @@ export class ExtractionBudgetExceededError extends ExtractionError {
   }
 }
 
+export class ExtractionTimeLimitError extends ExtractionError {}
+
 /** Throws ExtractionBudgetExceededError once the files or bytes added to it pass the budget. */
 export class ExtractionBudgetMeter {
   private readonly budget: ExtractionBudget;
@@ -69,12 +71,12 @@ export const serveExtraction = (
       } catch (error) {
         response =
           error instanceof ExtractionBudgetExceededError
-            ? { ok: false, error: error.reason, budgetExceeded: true }
+            ? { ok: false, error: error.reason, failure: "budget" }
             : {
                 ok: false,
                 error:
                   error instanceof Error ? describeError(error) : String(error),
-                budgetExceeded: false,
+                failure: "error",
               };
       }
       postMessage(response);

@@ -12,6 +12,8 @@ import {
   withExtractedVpks,
 } from "@/lib/vpk-archive";
 import { downloadService } from "@/services/download";
+import { ExtractionTimeLimitError } from "@/services/extractors/extraction-budget";
+import { modFileProcessingQueue } from "@/services/queue";
 import { tempCleanupService } from "@/services/temp-cleanup";
 import type { ModFileProcessingJobData } from "@/types/jobs";
 
@@ -146,7 +148,12 @@ export class ModFileProcessor extends BaseProcessor<ModFileProcessingJobData> {
         }
       }
 
-      if (error instanceof PermanentIngestionError) {
+      // A busy worker can pass the time limit on a valid archive, so only the last attempt gives up
+      if (
+        error instanceof PermanentIngestionError ||
+        (error instanceof ExtractionTimeLimitError &&
+          (await modFileProcessingQueue.isLastAttempt(jobData)))
+      ) {
         // Recording the marker keeps the backfill from queueing this file again
         // until GameBanana reports new files for the submission
         if (!Number.isNaN(upstreamUpdatedAt.getTime())) {

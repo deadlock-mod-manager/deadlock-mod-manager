@@ -15,5 +15,5 @@ export const VPK_EXTENSION = ".vpk";
 export const MAX_EXTRACTED_BYTES = 4 * 1024 * 1024 * 1024;
 export const MAX_EXTRACTED_FILES = 1000;
 export const EXTRACTION_TIMEOUT_MS = 5 * 60 * 1000;
-// BullMQ re-runs a job once after its worker dies; a file that takes Lockdex down both times is given up on
+// BullMQ re-runs a job once after its worker dies; a file whose scan takes Lockdex down or runs out of time this often is given up on
 export const MAX_INTERRUPTED_ARTIFACT_CHECKS = 2;

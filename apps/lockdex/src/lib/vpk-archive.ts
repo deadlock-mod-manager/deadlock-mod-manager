@@ -16,7 +16,10 @@ import { logger } from "@/lib/logger";
 import { archiveExtractorFactory } from "@/services/archive";
 import { diskSpaceMonitor } from "@/services/disk-space-monitor";
 import { sevenZipExtractor } from "@/services/extractors/7z-extractor";
-import { ExtractionBudgetExceededError } from "@/services/extractors/extraction-budget";
+import {
+  ExtractionBudgetExceededError,
+  ExtractionTimeLimitError,
+} from "@/services/extractors/extraction-budget";
 import { rarExtractor } from "@/services/extractors/rar-extractor";
 import { zipExtractor } from "@/services/extractors/zip-extractor";
 import { tempCleanupService } from "@/services/temp-cleanup";
@@ -56,7 +59,12 @@ export const withExtractedVpks = async <T>(
       timeoutMs: EXTRACTION_TIMEOUT_MS,
     })
     .catch((error: Error) => {
-      if (isDiskSpaceError(error)) throw error;
+      if (
+        isDiskSpaceError(error) ||
+        error instanceof ExtractionTimeLimitError
+      ) {
+        throw error;
+      }
       throw new PermanentIngestionError(
         error instanceof ExtractionBudgetExceededError
           ? error.reason

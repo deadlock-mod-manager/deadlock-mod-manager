@@ -7,7 +7,10 @@ import type {
   ExtractionWorkerResponse,
 } from "@/types/archive";
 import { ArchiveExtractor } from "../archive";
-import { ExtractionBudgetExceededError } from "./extraction-budget";
+import {
+  ExtractionBudgetExceededError,
+  ExtractionTimeLimitError,
+} from "./extraction-budget";
 
 // A worker stops what it started (the 7-Zip process) at the time limit and
 // answers; terminating it before that would leave the process running
@@ -21,7 +24,7 @@ const extractInWorker = async (
   const outcome = Promise.withResolvers<ExtractionResult>();
   const timeLimit = setTimeout(() => {
     outcome.reject(
-      new ExtractionError(
+      new ExtractionTimeLimitError(
         `Extraction passed its time limit of ${request.timeoutMs} ms`,
       ),
     );
@@ -32,8 +35,10 @@ const extractInWorker = async (
     (event: MessageEvent<ExtractionWorkerResponse>) => {
       if (event.data.ok) {
         outcome.resolve(event.data.result);
-      } else if (event.data.budgetExceeded) {
+      } else if (event.data.failure === "budget") {
         outcome.reject(new ExtractionBudgetExceededError(event.data.error));
+      } else if (event.data.failure === "timeLimit") {
+        outcome.reject(new ExtractionTimeLimitError(event.data.error));
       } else {
         outcome.reject(new ExtractionError(event.data.error));
       }

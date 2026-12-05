@@ -171,7 +171,7 @@ serveExtraction(async (request) => {
     error: timeLimit.aborted
       ? `7z ${phase} passed its time limit of ${request.timeoutMs} ms`
       : `7z ${phase} failed: ${stderr}`,
-    budgetExceeded: false,
+    failure: timeLimit.aborted ? "timeLimit" : "error",
   });
 
   const listing = await listWithinBudget(selection, request.budget, timeLimit);

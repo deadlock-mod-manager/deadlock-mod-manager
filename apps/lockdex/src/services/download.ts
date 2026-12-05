@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -54,6 +55,9 @@ export interface DownloadOptions {
    * for failures a retry cannot fix.
    */
   open?: (url: string, signal: AbortSignal) => Promise<Response>;
+
+  /** Lowercase hex SHA-256 the file must have; other bytes fail with a PermanentIngestionError */
+  sha256?: string;
 }
 
 export interface DownloadProgress {
@@ -106,6 +110,7 @@ export class DownloadService {
       retryAttempts = 3,
       retryDelay = 1000,
       open = (target: string, signal: AbortSignal) => fetch(target, { signal }),
+      sha256,
     } = options;
 
     const filePath = join(tempDir, filename);
@@ -128,6 +133,7 @@ export class DownloadService {
           maxFileSize,
           progressInterval,
           open,
+          sha256,
         });
 
         const duration = Date.now() - startTime;
@@ -184,9 +190,10 @@ export class DownloadService {
       maxFileSize: number;
       progressInterval: number;
       open: (url: string, signal: AbortSignal) => Promise<Response>;
+      sha256?: string;
     },
   ): Promise<{ size: number }> {
-    const { timeout, maxFileSize, progressInterval, open } = options;
+    const { timeout, maxFileSize, progressInterval, open, sha256 } = options;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
@@ -225,6 +232,7 @@ export class DownloadService {
       const startTime = Date.now();
 
       const writeStream = createWriteStream(filePath);
+      const digest = sha256 === undefined ? null : createHash("sha256");
       const progressTransform = new Transform({
         transform: (chunk: Buffer, _encoding, callback) => {
           downloadedBytes += chunk.length;
@@ -245,6 +253,7 @@ export class DownloadService {
             lastProgressUpdate = downloadedBytes;
           }
 
+          digest?.update(chunk);
           callback(null, chunk);
         },
       });
@@ -266,6 +275,11 @@ export class DownloadService {
       });
 
       await pipeline(nodeReadableStream, progressTransform, writeStream);
+      if (digest && digest.digest("hex") !== sha256) {
+        throw new PermanentIngestionError(
+          "Downloaded file does not match its listed SHA-256",
+        );
+      }
 
       const fileStats = await stat(filePath);
       this.logger.info(`File written successfully: ${fileStats.size} bytes`);

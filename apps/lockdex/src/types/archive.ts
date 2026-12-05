@@ -29,4 +29,4 @@ export interface ExtractionWorkerRequest extends ExtractionOptions {
 
 export type ExtractionWorkerResponse =
   | { ok: true; result: ExtractionResult }
-  | { ok: false; error: string; budgetExceeded: boolean };
+  | { ok: false; error: string; failure: "budget" | "timeLimit" | "error" };

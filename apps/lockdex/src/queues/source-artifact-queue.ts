@@ -10,7 +10,10 @@ export class SourceArtifactQueue extends BaseQueue<SourceArtifactJobData> {
     });
   }
 
-  /** One job per artifact row, however often the backfill finds it unchecked. */
+  /**
+   * One job per artifact row while it waits or runs. Finished jobs are removed,
+   * so the row alone decides whether the backfill queues it again.
+   */
   async checkArtifacts(artifactIds: string[]) {
     return this.addBulk(
       artifactIds.map((artifactId) => ({
