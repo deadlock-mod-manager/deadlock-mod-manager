@@ -255,7 +255,7 @@ We're actively working to make Deadlock Mod Manager accessible to users worldwid
 | 🇧🇷 **Portuguese (Brazil)** | Português (Brasil) | 🚧 26% | [meneee](https://discordapp.com/users/meneee/) |
 | 🇮🇹 **Italian** | Italiano | 🚧 4% | [Constrat](https://github.com/Constrat) |
 | 🇯🇵 **Japanese** | 日本語 | 🚧 6% | [hiropiki](https://discordapp.com/users/hiropiki/) |
-| 🇰🇷 **Korean** | 한국어 | 🚧 10% | [Quinnly_IRL](https://discordapp.com/users/Quinnly_IRL/) |
+| 🇰🇷 **Korean** | 한국어 | 🚧 12% | [Quinnly_IRL](https://discordapp.com/users/Quinnly_IRL/) |
 
 <!-- LANGUAGE_TABLE_END -->
 </details>
