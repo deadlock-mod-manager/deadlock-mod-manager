@@ -16,7 +16,7 @@ ARG NODE_VERSION=26.13.1
 RUN curl -L https://raw.githubusercontent.com/tj/n/master/bin/n -o n && \
     bash n $NODE_VERSION && \
     rm n && \
-    npm install -g n pnpm@12.9.0
+    npm install -g n pnpm@12.26.0
 
 # Copy package configuration files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.mjs turbo.json ./
@@ -62,7 +62,7 @@ ARG NODE_VERSION=26.13.1
 RUN curl -L https://raw.githubusercontent.com/tj/n/master/bin/n -o n && \
     bash n $NODE_VERSION && \
     rm n && \
-    npm install -g n pnpm@12.9.0
+    npm install -g n pnpm@12.26.0
 
 # Switch to non-root user before copying files
 USER appuser
