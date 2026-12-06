@@ -14,3 +14,18 @@ pub fn open_file_with_editor(file_path: &str) -> Result<(), Error> {
   tauri_plugin_opener::open_path(file_path, None::<&str>)
     .map_err(|e| Error::InvalidInput(format!("Failed to open file: {e}")))
 }
+
+/// Drops inline HTML tags and keeps the text between them.
+pub fn strip_tags(html: &str) -> String {
+  let mut text = String::with_capacity(html.len());
+  let mut in_tag = false;
+  for character in html.chars() {
+    match character {
+      '<' => in_tag = true,
+      '>' => in_tag = false,
+      _ if !in_tag => text.push(character),
+      _ => {}
+    }
+  }
+  text
+}

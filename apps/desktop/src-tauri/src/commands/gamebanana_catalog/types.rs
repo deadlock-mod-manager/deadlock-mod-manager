@@ -51,6 +51,8 @@ pub struct CatalogModDto {
   pub withheld: Option<WithholdNoticeDto>,
   /// The author's GameBanana HTML note on an obsolete submission, when they wrote one.
   pub obsolescence_notice: Option<String>,
+  /// Absent on catalog listings, which don't carry license fields.
+  pub license: Option<LicenseDto>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -72,6 +74,47 @@ pub struct WithholdRuleDto {
   /// Like `R.17`.
   pub code: String,
   pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
+pub struct LicenseDto {
+  /// The author's own terms as GameBanana HTML; absent when they wrote none or
+  /// kept GameBanana's standard text.
+  pub terms: Option<String>,
+  /// The author kept GameBanana's standard CC BY-NC-ND 4.0 text.
+  pub is_standard: bool,
+  pub allowed: Vec<String>,
+  pub ask_first: Vec<String>,
+  pub same_license_only: Vec<String>,
+  pub not_allowed: Vec<String>,
+}
+
+/// The text GameBanana pre-fills for new submissions, as it reads without markup.
+/// Older submissions say "NoDerivs 4.0 Unported", newer ones "NoDerivatives 4.0 International".
+const STANDARD_LICENSE_TEXTS: [&str; 2] = [
+  "This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivs 4.0 Unported License.",
+  "This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License.",
+];
+
+impl LicenseDto {
+  fn new(profile: &Profile) -> Self {
+    let text = crate::utils::strip_tags(&profile.license)
+      .split_whitespace()
+      .collect::<Vec<_>>()
+      .join(" ");
+    let is_standard = STANDARD_LICENSE_TEXTS.contains(&text.as_str());
+    let checklist = profile.license_checklist.clone().unwrap_or_default();
+    Self {
+      terms: (!is_standard && !text.is_empty()).then(|| profile.license.clone()),
+      is_standard,
+      allowed: checklist.yes,
+      ask_first: checklist.ask,
+      same_license_only: checklist.only_if_same,
+      not_allowed: checklist.no,
+    }
+  }
 }
 
 impl WithholdNoticeDto {
@@ -386,6 +429,7 @@ impl CatalogModDto {
       updated_at: None,
       withheld: None,
       obsolescence_notice: None,
+      license: None,
     })
   }
 
@@ -467,6 +511,7 @@ impl CatalogModDto {
         .obsolescence_notice
         .clone()
         .filter(|notice| profile.is_obsolete && !notice.trim().is_empty()),
+      license: Some(LicenseDto::new(profile)),
     }
   }
 }

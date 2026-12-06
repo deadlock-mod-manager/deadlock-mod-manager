@@ -36,6 +36,7 @@ import {
   refreshNativeSource,
 } from "./mod-sources";
 import type { NativeSourceProvenance } from "@/types/generated/NativeSourceProvenance";
+import type { LicenseDto } from "@/types/generated/LicenseDto";
 import type { WithholdNoticeDto } from "@/types/generated/WithholdNoticeDto";
 import type { ModUpdateCandidate } from "@/types/mods";
 import {
@@ -105,6 +106,7 @@ export const getMod = async (
     source?: NativeSourceProvenance;
     withheld?: WithholdNoticeDto | null;
     obsolescenceNotice?: string | null;
+    license?: LicenseDto | null;
   }
 > => {
   if (isNativeSourceMod(remoteId))

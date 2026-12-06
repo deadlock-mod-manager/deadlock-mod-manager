@@ -7895,6 +7895,22 @@
       "showNote": "Show author's note",
       "hideNote": "Hide author's note"
     },
+    "license": {
+      "title": "License",
+      "description": "What the author lets you do with this mod, as set on GameBanana.",
+      "customBadge": "Custom terms",
+      "verdicts": {
+        "allowed": "Allowed",
+        "askFirst": "Ask first",
+        "sameLicenseOnly": "Same license only",
+        "notAllowed": "Not allowed"
+      },
+      "standardTitle": "Standard GameBanana license",
+      "standardDescription": "The author kept GameBanana's default license, Creative Commons BY-NC-ND 4.0. If you share the mod, credit the author, don't sell it, and don't share edited versions. You can still edit it for your own use.",
+      "standardLink": "Read the license",
+      "authorTerms": "Author's terms",
+      "noTerms": "The author didn't write any license terms."
+    },
     "viewIn3d": "View in 3D",
     "videos": "Videos",
     "videoTitle": "{{name}} video {{number}}",
@@ -7935,6 +7951,7 @@
       "changelog": "Changelog",
       "comments": "Comments",
       "files": "Files",
+      "license": "License",
       "updateAvailable": "Update available"
     },
     "comments": {

@@ -775,6 +775,40 @@ mod tests {
     .unwrap()
   }
 
+  fn license_for(license: &str, checklist: serde_json::Value) -> types::LicenseDto {
+    let value = serde_json::json!({
+      "_idRow": 1,
+      "_sName": "World mod",
+      "_sProfileUrl": "https://gamebanana.com/mods/1",
+      "_aCategory": { "_idRow": 44458, "_sName": "Walker" },
+      "_sLicense": license,
+      "_aLicenseChecklist": checklist,
+    });
+    let profile: crate::providers::gamebanana::Profile = serde_json::from_value(value).unwrap();
+    let normalized = normalize_profile(&profile, SubmissionType::Mod).unwrap();
+    CatalogModDto::from_profile(&profile, normalized)
+      .license
+      .unwrap()
+  }
+
+  #[test]
+  fn only_gamebanana_standard_text_hides_license_terms() {
+    let standard = license_for(
+      r#"<a rel="license" href="http://creativecommons.org/licenses/by-nc-nd/4.0/"><img alt="Creative Commons License" style="border-width:0" src="https://i.creativecommons.org/l/by-nc-nd/4.0/88x31.png" /></a><br />This work is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-nc-nd/4.0/">Creative Commons Attribution-NonCommercial-NoDerivs 4.0 Unported License</a>."#,
+      serde_json::json!({ "yes": ["Download and install this Mod"], "only_if_same": ["Modify this Mod and distribute the modified Mod on GameBanana"] }),
+    );
+    assert!(standard.is_standard);
+    assert_eq!(standard.terms, None);
+    assert_eq!(standard.allowed, ["Download and install this Mod"]);
+    assert_eq!(standard.same_license_only.len(), 1);
+
+    let restricted = r#"You may not edit my model unless you've contacted me. <a href="http://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>"#;
+    let custom = license_for(restricted, serde_json::json!([]));
+    assert!(!custom.is_standard);
+    assert_eq!(custom.terms.as_deref(), Some(restricted));
+    assert!(custom.allowed.is_empty());
+  }
+
   #[tokio::test]
   async fn cached_details_retain_profile_videos_and_clear_removed_videos() {
     let directory = tempfile::tempdir().unwrap();
