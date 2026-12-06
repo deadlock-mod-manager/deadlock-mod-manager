@@ -10222,7 +10222,8 @@
     "loading": "Loading friends…",
     "loadFailed": "Your friends could not be loaded. Try again later.",
     "steamRequired": "Friends are added by Steam account, and yours is not linked. Sign out, then sign in again with Steam.",
-    "empty": "No friends yet. Add someone by their Steam profile link or SteamID64.",
+    "emptyTitle": "No friends yet",
+    "emptyBody": "Ask a friend for their Steam profile link or SteamID64 and paste it above. Once they accept, you can share skins in Squads.",
     "playingWithYou": "Playing with you",
     "remove": "Remove {{name}}",
     "status": {

@@ -125,6 +125,7 @@ export const SquadsHeader = ({
             setFriendsOpen(false);
             void logout();
           }}
+          avatarUrl={user.picture}
           open={friendsOpen}
           userName={user.name ?? user.email ?? ""}
         />

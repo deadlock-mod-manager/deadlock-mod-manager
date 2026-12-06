@@ -1,6 +1,7 @@
 import type { Friend } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
 import { FriendRow } from "./friend-row";
+import { FriendsEmpty } from "./friends-empty";
 
 type FriendGroup = "inGame" | "online" | "offline";
 
@@ -12,11 +13,7 @@ const GROUPS: readonly FriendGroup[] = ["inGame", "online", "offline"];
 export const FriendList = ({ friends }: { friends: readonly Friend[] }) => {
   const { t } = useTranslation();
 
-  if (friends.length === 0) {
-    return (
-      <p className='text-muted-foreground text-sm'>{t("friends.empty")}</p>
-    );
-  }
+  if (friends.length === 0) return <FriendsEmpty />;
 
   return (
     <div className='flex flex-col gap-4'>

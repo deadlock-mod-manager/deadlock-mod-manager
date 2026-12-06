@@ -3,25 +3,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FriendsSheet } from "@/components/friends/friends-sheet";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  DEFAULT_FOUNDRY_SKINS,
-  heroCardImage,
-} from "@/lib/foundry-default-skins";
+import { heroCardImage, portraitHeroes } from "@/lib/foundry-default-skins";
 import { usePersistedStore } from "@/lib/store";
 import { SQUADS_CARD_CLASS } from "./squads-card-class";
 import { SquadsStateButton } from "./squads-state-button";
 
 const PORTRAITS = 3;
-
-const portraitHeroes = (mains: readonly string[]): string[] => {
-  const known = mains.filter((hero) =>
-    DEFAULT_FOUNDRY_SKINS.some((skin) => skin.hero === hero),
-  );
-  const fill = DEFAULT_FOUNDRY_SKINS.map((skin) => skin.hero).filter(
-    (hero) => !known.includes(hero),
-  );
-  return [...known, ...fill].slice(0, PORTRAITS);
-};
 
 /** The built-in server's one squad before any friend has joined it. */
 export const SquadsEmpty = () => {
@@ -33,7 +20,7 @@ export const SquadsEmpty = () => {
   return (
     <section className={`${SQUADS_CARD_CLASS} items-center`}>
       <div aria-hidden className='flex -space-x-2.5'>
-        {portraitHeroes(mains).map((hero) => (
+        {portraitHeroes(mains, PORTRAITS).map((hero) => (
           <img
             alt=''
             className='h-[60px] w-11 rounded-lg border-2 border-card object-cover opacity-80'
@@ -59,6 +46,7 @@ export const SquadsEmpty = () => {
           setFriendsOpen(false);
           void logout();
         }}
+        avatarUrl={user?.picture}
         open={friendsOpen}
         userName={user?.name ?? user?.email ?? ""}
       />

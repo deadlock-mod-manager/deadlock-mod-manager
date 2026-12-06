@@ -54,3 +54,15 @@ export const DEFAULT_FOUNDRY_SKINS: readonly DefaultFoundrySkin[] = [
 
 export const heroCardImage = (hero: string): string | undefined =>
   DEFAULT_FOUNDRY_SKINS.find((skin) => skin.hero === hero)?.image;
+
+/** Heroes for a row of decorative portraits: the given mains first, filled from the default skins. */
+export const portraitHeroes = (
+  mains: readonly string[],
+  count: number,
+): string[] => {
+  const known = mains.filter((hero) => heroCardImage(hero) !== undefined);
+  const fill = DEFAULT_FOUNDRY_SKINS.map((skin) => skin.hero).filter(
+    (hero) => !known.includes(hero),
+  );
+  return [...known, ...fill].slice(0, count);
+};

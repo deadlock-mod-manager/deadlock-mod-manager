@@ -1,10 +1,12 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { toast } from "@deadlock-mods/ui/components/sonner";
+import { ArrowRight } from "@deadlock-mods/ui/icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ConfirmSquadActionDialog } from "@/components/squads/confirm-squad-action-dialog";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
+import { StatusCallout } from "./status-callout";
 import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
 import { usePersistedStore } from "@/lib/store";
 import {
@@ -30,16 +32,16 @@ export const FriendsSquadsStatus = ({
 
   if (!squadsOn) {
     return (
-      <p className='text-muted-foreground text-xs'>
-        {t("friends.squads.experimentalOff")}
-      </p>
+      <StatusCallout>
+        <p>{t("friends.squads.experimentalOff")}</p>
+      </StatusCallout>
     );
   }
 
   if (!isDmmSquadsOrigin(serverOrigin)) {
     return (
-      <div className='flex flex-col items-start gap-2'>
-        <p className='text-muted-foreground text-xs'>
+      <StatusCallout>
+        <p>
           {serverOrigin === null
             ? t("friends.squads.notUsed")
             : t("friends.squads.otherServer")}
@@ -60,20 +62,22 @@ export const FriendsSquadsStatus = ({
           open={confirming}
           title={t("friends.squads.switchTitle")}
         />
-      </div>
+      </StatusCallout>
     );
   }
 
   return (
-    <div className='flex flex-col items-start gap-1'>
-      <p className='text-muted-foreground text-xs'>
-        {t("friends.squads.howItWorks")}
-      </p>
-      <Button asChild className='h-auto p-0 text-xs' variant='link'>
+    <StatusCallout>
+      <p>{t("friends.squads.howItWorks")}</p>
+      <Button
+        asChild
+        className='h-auto gap-1 p-0 font-semibold text-xs'
+        variant='link'>
         <Link onClick={onNavigate} to='/squads'>
           {t("friends.squads.open")}
+          <ArrowRight aria-hidden className='size-3.5' />
         </Link>
       </Button>
-    </div>
+    </StatusCallout>
   );
 };
