@@ -10,6 +10,7 @@ export * from "./mirrored-file.repository";
 export * from "./mod.repository";
 export * from "./mod-author.repository";
 export * from "./mod-download.repository";
+export * from "./mod-license.repository";
 export * from "./oauth-token.repository";
 export * from "./profile.repository";
 export * from "./profile-backup.repository";

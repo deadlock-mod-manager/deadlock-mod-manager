@@ -9,8 +9,11 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 use std::time::Duration;
 use tauri::State;
+use ts_rs::TS;
 
-const POLICY_SCHEMA_VERSION: u32 = 1;
+/// Manifest version this app asks for. Version 1 caches from earlier releases still load.
+const POLICY_SCHEMA_VERSION: u32 = 2;
+const POLICY_VERSION_HEADER: &str = "X-DMM-Policy-Version";
 const MAX_POLICY_BYTES: usize = 2 * 1024 * 1024;
 const MAX_POLICY_RULES: usize = 10_000;
 
@@ -60,6 +63,29 @@ pub enum PolicyRuleKind {
   Takedown,
   MetadataCorrection,
   EmergencyDisable,
+  EditRestricted,
+  /// A kind from a newer manifest; dropped while parsing. Kinds that add
+  /// fields need a new manifest version, since rules reject unknown fields.
+  #[serde(other)]
+  Unknown,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum EditRestrictionLevel {
+  Forbidden,
+  Permission,
+}
+
+/// What a mod's author allows in Foundry, from an `edit_restricted` rule.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct EditRestriction {
+  pub level: EditRestrictionLevel,
+  /// The author's own words, quoted in the app.
+  pub excerpt: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,6 +97,7 @@ pub struct PolicyRule {
   pub kind: PolicyRuleKind,
   pub reason: Option<String>,
   pub correction: Option<PolicyMetadataCorrection>,
+  pub restriction: Option<EditRestriction>,
   pub updated_at: String,
 }
 
@@ -256,6 +283,7 @@ impl PolicyState {
     })?;
     let response = client
       .get(url)
+      .header(POLICY_VERSION_HEADER, POLICY_SCHEMA_VERSION.to_string())
       .send()
       .await
       .map_err(|error| Error::Network(error.to_string()))?;
@@ -273,12 +301,14 @@ impl PolicyState {
     }
     let bytes = read_bounded_response(response, MAX_POLICY_BYTES).await?;
     let next = parse_manifest(&bytes)?;
-    let current_revision = self
-      .manifest
-      .read()
-      .map_err(|_| Error::BackgroundTaskFailed("Policy lock poisoned".to_string()))?
-      .revision;
-    if !should_replace(current_revision, next.revision) {
+    let current = {
+      let manifest = self
+        .manifest
+        .read()
+        .map_err(|_| Error::BackgroundTaskFailed("Policy lock poisoned".to_string()))?;
+      (manifest.version, manifest.revision)
+    };
+    if !should_replace(current, (next.version, next.revision)) {
       return Ok(false);
     }
 
@@ -315,8 +345,13 @@ async fn read_bounded_response(
   Ok(body)
 }
 
-fn should_replace(current_revision: u64, next_revision: u64) -> bool {
-  next_revision >= current_revision
+/// A manifest of another version replaces the cache even at an older revision,
+/// so the first v2 response lands over a cached v1.
+fn should_replace(
+  (current_version, current_revision): (u32, u64),
+  (next_version, next_revision): (u32, u64),
+) -> bool {
+  next_version != current_version || next_revision >= current_revision
 }
 
 #[tauri::command]
@@ -341,6 +376,8 @@ fn apply_rules<'a>(
           apply_correction(mod_data, correction);
         }
       }
+      PolicyRuleKind::EditRestricted => mod_data.edit_restriction.clone_from(&rule.restriction),
+      PolicyRuleKind::Unknown => {}
     }
   }
   true
@@ -398,14 +435,19 @@ fn apply_correction(mod_data: &mut CatalogModDto, correction: &PolicyMetadataCor
 }
 
 fn parse_manifest(bytes: &[u8]) -> Result<PolicyManifest, Error> {
-  let manifest: PolicyManifest = serde_json::from_slice(bytes)
+  let mut manifest: PolicyManifest = serde_json::from_slice(bytes)
     .map_err(|error| Error::InvalidInput(format!("Invalid policy manifest: {error}")))?;
+  manifest
+    .rules
+    .retain(|rule| rule.kind != PolicyRuleKind::Unknown);
   validate_manifest(&manifest)?;
   Ok(manifest)
 }
 
 fn validate_manifest(manifest: &PolicyManifest) -> Result<(), Error> {
-  if manifest.version != POLICY_SCHEMA_VERSION || manifest.rules.len() > MAX_POLICY_RULES {
+  if !(1..=POLICY_SCHEMA_VERSION).contains(&manifest.version)
+    || manifest.rules.len() > MAX_POLICY_RULES
+  {
     return Err(Error::InvalidInput(
       "Unsupported or oversized policy manifest".to_string(),
     ));
@@ -438,6 +480,11 @@ fn validate_manifest(manifest: &PolicyManifest) -> Result<(), Error> {
     if (rule.kind == PolicyRuleKind::MetadataCorrection) != rule.correction.is_some() {
       return Err(Error::InvalidInput(
         "Policy correction payload does not match its rule kind".to_string(),
+      ));
+    }
+    if (rule.kind == PolicyRuleKind::EditRestricted) != rule.restriction.is_some() {
+      return Err(Error::InvalidInput(
+        "Policy restriction payload does not match its rule kind".to_string(),
       ));
     }
   }
@@ -510,6 +557,7 @@ mod tests {
       withheld: None,
       obsolescence_notice: None,
       license: None,
+      edit_restriction: None,
     }
   }
 
@@ -525,6 +573,7 @@ mod tests {
         kind,
         reason: None,
         correction: None,
+        restriction: None,
         updated_at: "2026-08-30T12:00:00Z".to_string(),
       }],
     }
@@ -542,6 +591,7 @@ mod tests {
         is_map,
         ..PolicyMetadataCorrection::default()
       }),
+      restriction: None,
       updated_at: "2026-11-12T12:00:00Z".to_string(),
     };
     let directory = tempfile::tempdir().unwrap();
@@ -598,9 +648,36 @@ mod tests {
 
   #[test]
   fn older_policy_responses_cannot_replace_the_cached_revision() {
-    assert!(!should_replace(8, 7));
-    assert!(should_replace(8, 8));
-    assert!(should_replace(8, 9));
+    assert!(!should_replace((2, 8), (2, 7)));
+    assert!(should_replace((2, 8), (2, 8)));
+    assert!(should_replace((2, 8), (2, 9)));
+    assert!(should_replace((1, 8), (2, 7)));
+  }
+
+  #[test]
+  fn parses_v1_caches_and_drops_kinds_from_newer_manifests() {
+    let v1 = br#"{"version":1,"revision":3,"generatedAt":"2026-08-30T12:00:00Z","rules":[
+      {"provider":"gamebanana","submissionType":"mod","submissionId":"7","kind":"hidden",
+       "reason":null,"correction":null,"updatedAt":"2026-08-30T12:00:00Z"}]}"#;
+    assert_eq!(parse_manifest(v1).unwrap().rules.len(), 1);
+
+    let v2 = br#"{"version":2,"revision":4,"generatedAt":"2026-12-06T12:00:00Z","rules":[
+      {"provider":"gamebanana","submissionType":"mod","submissionId":"7","kind":"edit_restricted",
+       "reason":null,"correction":null,"restriction":{"level":"forbidden","excerpt":"No edits."},
+       "updatedAt":"2026-12-06T12:00:00Z"},
+      {"provider":"gamebanana","submissionType":"mod","submissionId":"8","kind":"some_future_kind",
+       "reason":null,"correction":null,"restriction":null,"updatedAt":"2026-12-06T12:00:00Z"}]}"#;
+    let manifest = parse_manifest(v2).unwrap();
+    assert_eq!(manifest.rules.len(), 1);
+
+    let mut mod_data = sound_mod("7");
+    assert!(apply_rules(&mut mod_data, &manifest.rules));
+    assert_eq!(
+      mod_data
+        .edit_restriction
+        .map(|restriction| restriction.level),
+      Some(EditRestrictionLevel::Forbidden)
+    );
   }
 
   #[test]

@@ -1,5 +1,8 @@
 import { onError, ORPCError, ValidationError } from "@orpc/server";
-import { ResponseHeadersPlugin } from "@orpc/server/plugins";
+import {
+  RequestHeadersPlugin,
+  ResponseHeadersPlugin,
+} from "@orpc/server/plugins";
 import { RPCHandler } from "@orpc/server/fetch";
 import { wideEventContext } from "@/lib/logger";
 import { appRouter } from "@/routers";
@@ -21,7 +24,7 @@ function extractValidationIssues(
 }
 
 export const rpcHandler = new RPCHandler(appRouter, {
-  plugins: [new ResponseHeadersPlugin()],
+  plugins: [new RequestHeadersPlugin(), new ResponseHeadersPlugin()],
   interceptors: [
     onError((error) => {
       const validationDetails = extractValidationIssues(error);

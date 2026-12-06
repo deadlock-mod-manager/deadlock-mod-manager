@@ -50,6 +50,26 @@ export class PolicyRuleRepository {
     return rule ?? null;
   }
 
+  /** Like `find`, but also returns a rule someone switched off. */
+  async findIncludingInactive(
+    identity: PolicyIdentity,
+    kind: PolicyRuleKind,
+  ): Promise<PolicyRule | null> {
+    const [rule] = await this.db
+      .select()
+      .from(policyRules)
+      .where(
+        and(
+          eq(policyRules.provider, identity.provider),
+          eq(policyRules.submissionType, identity.submissionType),
+          eq(policyRules.submissionId, identity.submissionId),
+          eq(policyRules.kind, kind),
+        ),
+      )
+      .limit(1);
+    return rule ?? null;
+  }
+
   async upsert(rule: NewPolicyRule): Promise<PolicyRule> {
     const [saved] = await this.db
       .insert(policyRules)
@@ -64,6 +84,7 @@ export class PolicyRuleRepository {
         set: {
           reason: rule.reason ?? null,
           correction: rule.correction ?? null,
+          restriction: rule.restriction ?? null,
           createdBy: rule.createdBy ?? null,
           active: true,
           updatedAt: new Date(),

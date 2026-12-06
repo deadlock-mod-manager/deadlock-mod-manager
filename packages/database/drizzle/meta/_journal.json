@@ -484,6 +484,13 @@
       "when": 1796343287253,
       "tag": "0068_source_directory_artifact_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796579850966,
+      "tag": "0069_license_restrictions",
+      "breakpoints": true
     }
   ]
 }

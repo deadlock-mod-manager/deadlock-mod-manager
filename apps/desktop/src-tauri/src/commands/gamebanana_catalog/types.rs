@@ -53,6 +53,8 @@ pub struct CatalogModDto {
   pub obsolescence_notice: Option<String>,
   /// Absent on catalog listings, which don't carry license fields.
   pub license: Option<LicenseDto>,
+  /// Set by an `edit_restricted` policy rule.
+  pub edit_restriction: Option<crate::commands::policy::EditRestriction>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -430,6 +432,7 @@ impl CatalogModDto {
       withheld: None,
       obsolescence_notice: None,
       license: None,
+      edit_restriction: None,
     })
   }
 
@@ -512,6 +515,7 @@ impl CatalogModDto {
         .clone()
         .filter(|notice| profile.is_obsolete && !notice.trim().is_empty()),
       license: Some(LicenseDto::new(profile)),
+      edit_restriction: None,
     }
   }
 }

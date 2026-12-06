@@ -241,7 +241,7 @@ const INSTRUCTION_PREFIX_RE = /\b(?:type|typing|command|run)\b\W*(?:\w+\W+)?$/i;
 const OWN_LINE_PREFIX_RE = /^[\W\d]*$/;
 const OWN_LINE_SUFFIX_RE = /^\W*$/;
 
-function descriptionToText(description: string): string {
+export function descriptionToText(description: string): string {
   return description
     .replace(BLOCK_TAG_RE, "\n")
     .replace(INLINE_TAG_RE, " ")

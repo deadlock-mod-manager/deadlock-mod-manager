@@ -12,6 +12,10 @@ import { GameBanana, type FileserverDto } from "@deadlock-mods/shared";
 import { createWideEvent, wideEventContext } from "../../lib/logger";
 import { resolveFileserverGeo } from "../../services/geo";
 import { modCache } from "../../services/mod-cache";
+import {
+  type ModLicenseInput,
+  recordModLicense,
+} from "../../services/mod-license";
 import { ModSyncHooksService } from "../../services/mod-sync-hooks";
 import { Provider, providerRegistry } from "../registry";
 import { assertGameBananaResponseOk } from "./response";
@@ -54,6 +58,7 @@ const modDownloadRepository = new ModDownloadRepository(db);
 type GameBananaModPayload = NewMod & {
   isTrashed: boolean;
   modAuthor?: NewModAuthor;
+  license?: ModLicenseInput;
 };
 
 export class GameBananaProvider extends Provider<GameBananaSubmission> {
@@ -386,6 +391,13 @@ export class GameBananaProvider extends Provider<GameBananaSubmission> {
         embeddedMedia: profile._aEmbeddedMedia,
       }),
       modAuthor: buildModAuthor(profile._aSubmitter),
+      license: {
+        submissionType: "sound",
+        submissionId: profile._idRow.toString(),
+        modName: profile._sName,
+        license: profile._sLicense ?? "",
+        checklist: profile._aLicenseChecklist ?? [],
+      },
     };
   }
 
@@ -442,6 +454,13 @@ export class GameBananaProvider extends Provider<GameBananaSubmission> {
         embeddedMedia: profile._aEmbeddedMedia,
       }),
       modAuthor: buildModAuthor(profile._aSubmitter),
+      license: {
+        submissionType: "mod",
+        submissionId: profile._idRow.toString(),
+        modName: profile._sName,
+        license: profile._sLicense ?? "",
+        checklist: profile._aLicenseChecklist ?? [],
+      },
     };
   }
 
@@ -553,7 +572,7 @@ export class GameBananaProvider extends Provider<GameBananaSubmission> {
       }
 
       t0 = Date.now();
-      const { modAuthor, ...modPayload } = payload;
+      const { modAuthor, license, ...modPayload } = payload;
       // The lock is checked once before a mod's writes start; a started mod
       // finishes so its downloads, timestamp, hooks and cache stay in step.
       options?.signal?.throwIfAborted();
@@ -594,6 +613,22 @@ export class GameBananaProvider extends Provider<GameBananaSubmission> {
         deferListingInvalidation: options?.deferListingInvalidation,
       });
       wide.set("cacheMs", Date.now() - t0);
+
+      if (license) {
+        t0 = Date.now();
+        // A license failure must not fail the mod; an unclassified text retries next sync.
+        await recordModLicense(license, options?.signal).catch(
+          (error: unknown) => {
+            options?.signal?.throwIfAborted();
+            wide.set("licenseError", true);
+            this.logger
+              .withError(error)
+              .withMetadata({ modId })
+              .warn("Failed to record mod license");
+          },
+        );
+        wide.set("licenseMs", Date.now() - t0);
+      }
 
       wide.merge({ modName: dbMod.name, hero: dbMod.hero });
       wide.emit("success");
