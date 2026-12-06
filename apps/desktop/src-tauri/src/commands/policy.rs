@@ -509,6 +509,7 @@ mod tests {
       updated_at: None,
       withheld: None,
       obsolescence_notice: None,
+      license: None,
     }
   }
 

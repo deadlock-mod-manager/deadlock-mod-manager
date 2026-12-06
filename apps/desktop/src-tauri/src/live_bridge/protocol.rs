@@ -284,25 +284,10 @@ impl From<BridgePlayer> for LiveScoreboardPlayer {
   }
 }
 
-/// Drops inline markup: the top bar styles the thousands suffix, so souls read
-/// as `2.0<span class="demote">k</span>`.
-fn strip_tags(text: &str) -> String {
-  let mut out = String::with_capacity(text.len());
-  let mut in_tag = false;
-  for c in text.chars() {
-    match c {
-      '<' => in_tag = true,
-      '>' => in_tag = false,
-      _ if !in_tag => out.push(c),
-      _ => {}
-    }
-  }
-  out
-}
-
-/// Souls as the top bar prints them: `"980"`, `"9,870"` or `"12.3k"`.
+/// Souls as the top bar prints them: `"980"`, `"9,870"` or `"12.3k"`. The bar
+/// styles the thousands suffix, so the raw text reads `2.0<span class="demote">k</span>`.
 fn parse_souls(text: &str) -> Option<u32> {
-  let text = strip_tags(text).trim().replace(',', "");
+  let text = crate::utils::strip_tags(text).trim().replace(',', "");
   if let Some(thousands) = text.strip_suffix(['k', 'K']) {
     let value: f64 = thousands.parse().ok()?;
     return (value >= 0.0).then(|| (value * 1000.0).round() as u32);

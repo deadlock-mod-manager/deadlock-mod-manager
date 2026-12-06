@@ -499,6 +499,26 @@ pub struct Profile {
   /// The author's note on an obsolete submission.
   #[serde(rename = "_sObsolescenceNotice", default)]
   pub obsolescence_notice: Option<String>,
+  /// The author's license terms as GameBanana HTML.
+  #[serde(rename = "_sLicense", default)]
+  pub license: String,
+  #[serde(rename = "_aLicenseChecklist", default, deserialize_with = "lenient")]
+  pub license_checklist: Option<LicenseChecklist>,
+}
+
+/// GameBanana's permission checklist. Each list holds GameBanana's own wording,
+/// such as "Redistribute this Mod on other sites".
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct LicenseChecklist {
+  #[serde(default)]
+  pub yes: Vec<String>,
+  #[serde(default)]
+  pub ask: Vec<String>,
+  /// Allowed when the result keeps this license.
+  #[serde(default)]
+  pub only_if_same: Vec<String>,
+  #[serde(default)]
+  pub no: Vec<String>,
 }
 
 /// Why GameBanana staff withheld a submission. `_sNotes` is staff-written HTML.

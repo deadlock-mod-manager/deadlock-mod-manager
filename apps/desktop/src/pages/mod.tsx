@@ -15,6 +15,7 @@ import {
   CubeIcon,
   FilesIcon,
   InfoIcon,
+  ScalesIcon,
   Warning,
 } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -39,6 +40,7 @@ import { ModModelPreview } from "@/components/mod-detail/mod-model-preview";
 import { ModGallery } from "@/components/mod-detail/mod-gallery";
 import { ModHero } from "@/components/mod-detail/mod-hero";
 import { ModInfo } from "@/components/mod-detail/mod-info";
+import { ModLicense } from "@/components/mod-detail/mod-license";
 import { ModVideos } from "@/components/mod-detail/mod-videos";
 import { MapHowToPlay } from "@/components/mod-detail/map-how-to-play";
 import { SupportAuthor } from "@/components/mod-detail/support-author";
@@ -190,6 +192,7 @@ const Mod = () => {
   const withheld = mod && "withheld" in mod ? mod.withheld : null;
   const obsolescenceNotice =
     mod && "obsolescenceNotice" in mod ? mod.obsolescenceNotice : null;
+  const license = mod && "license" in mod ? mod.license : null;
   const canPreviewModel =
     !mod?.isAudio && !mod?.isMap && !shouldBlur && !withheld;
   const activeTab =
@@ -572,6 +575,12 @@ const Mod = () => {
                   {t("modDetail.tabs.changelog")}
                 </TabsTrigger>
               )}
+              {license && (
+                <TabsTrigger className='gap-1.5' value='license'>
+                  <ScalesIcon className='size-4' />
+                  {t("modDetail.tabs.license")}
+                </TabsTrigger>
+              )}
               {hasFilesTab && (
                 <TabsTrigger className='gap-1.5' value='files'>
                   <FilesIcon className='size-4' />
@@ -672,6 +681,12 @@ const Mod = () => {
                   remoteId={mod.remoteId}
                   sourceName={nativeSource.descriptor.name}
                 />
+              </TabsContent>
+            )}
+
+            {license && (
+              <TabsContent className='mt-4' value='license'>
+                <ModLicense license={license} />
               </TabsContent>
             )}
 
