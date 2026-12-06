@@ -120,6 +120,10 @@
     "removeDescription": "",
     "authorExample": "",
     "selectSource": "",
+    "switcherLabel": "",
+    "menuLabel": "",
+    "browseSources": "",
+    "sourceDisabled": "",
     "search": "",
     "sourceUnavailable": "",
     "localFiles": "",
@@ -142,6 +146,61 @@
     "linkEnableTitle": "",
     "linkEnableBody": "",
     "linkFailed": ""
+  },
+  "sourceDirectory": {
+    "subtitle": "",
+    "search": "",
+    "addByUrl": "",
+    "contentTypeFilter": "",
+    "allTypes": "",
+    "verified": "",
+    "verifiedHint": "",
+    "addTileTitle": "",
+    "addTileHint": "",
+    "builtIn": "",
+    "gameBananaDescription": "",
+    "openSource": "",
+    "add": "",
+    "addNamed": "",
+    "added": "",
+    "addSource": "",
+    "openInStore": "",
+    "modCount_one": "",
+    "modCount_other": "",
+    "addedBy_one": "",
+    "addedBy_other": "",
+    "addedByPlayers_one": "",
+    "addedByPlayers_other": "",
+    "updated": "",
+    "errorTitle": "",
+    "errorDescription": "",
+    "retry": "",
+    "emptyTitle": "",
+    "emptyDescription": "",
+    "noMatchesTitle": "",
+    "noMatchesDescription": "",
+    "clearFilters": "",
+    "sourceMismatch": "",
+    "notListedTitle": "",
+    "notListedDescription": "",
+    "backToDirectory": "",
+    "breadcrumb": "",
+    "report": "",
+    "reportTitle": "",
+    "reportDescription": "",
+    "reportReason": "",
+    "reportReasonPlaceholder": "",
+    "reportSubmit": "",
+    "reportFailed": "",
+    "reportAccepted": "",
+    "reportDuplicate": "",
+    "previewNotice": "",
+    "addedNotice": "",
+    "previewErrorTitle": "",
+    "previewErrorDescription": "",
+    "addToInstall": "",
+    "suggest": "",
+    "suggestHint": ""
   },
   "hudCompatibility": {
     "logModified": "",
@@ -217,7 +276,8 @@
     "servers": "Lista Serwerów",
     "multiplayer": "Niestandardowe serwery",
     "general": "Główne",
-    "mods": "Modyfikacje"
+    "mods": "Modyfikacje",
+    "modSources": ""
   },
   "performance": {
     "title": "",
@@ -5525,7 +5585,10 @@
     "installorder": "",
     "hero": "",
     "name": "",
-    "recentlyadded": ""
+    "recentlyadded": "",
+    "recentlyupdated": "",
+    "mostmods": "",
+    "mostadded": ""
   },
   "addMods": {
     "title": "Dodaj mody",
@@ -7051,6 +7114,7 @@
         "network": "",
         "networkOnly": "",
         "networkAny": "",
+        "gameFiles": "",
         "game": "",
         "events": "",
         "storage": "",
@@ -7217,6 +7281,22 @@
           "filter": ""
         }
       },
+      "gameFiles": {
+        "title": "",
+        "detail": "",
+        "note": "",
+        "short": "",
+        "kind": "",
+        "otherKind": "",
+        "kinds": {
+          "vmdl_c": "",
+          "vmat_c": "",
+          "vtex_c": "",
+          "vnmskel_c": "",
+          "vpcf_c": "",
+          "vsnd_c": ""
+        }
+      },
       "mods": {
         "title": {
           "read": "",
@@ -7306,6 +7386,7 @@
       "blockedModsAny": "",
       "blockedNetwork": "",
       "blockedNetworkAny": "",
+      "blockedGameFiles": "",
       "blockedGame": "",
       "blockedEvents": "",
       "blockedStorage": "",
@@ -7814,6 +7895,22 @@
       "showNote": "",
       "hideNote": ""
     },
+    "license": {
+      "title": "",
+      "description": "",
+      "customBadge": "",
+      "verdicts": {
+        "allowed": "",
+        "askFirst": "",
+        "sameLicenseOnly": "",
+        "notAllowed": ""
+      },
+      "standardTitle": "",
+      "standardDescription": "",
+      "standardLink": "",
+      "authorTerms": "",
+      "noTerms": ""
+    },
     "viewIn3d": "",
     "videos": "",
     "videoTitle": "",
@@ -7854,6 +7951,7 @@
       "changelog": "",
       "comments": "",
       "files": "",
+      "license": "",
       "updateAvailable": ""
     },
     "comments": {
