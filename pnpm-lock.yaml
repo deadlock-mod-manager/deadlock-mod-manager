@@ -80,8 +80,8 @@ importers:
         specifier: workspace:*
         version: link:tools/oxlint-plugins
       '@types/bun':
-        specifier: 1.3.11
-        version: 1.3.11
+        specifier: 1.4.5
+        version: 1.4.5
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -213,8 +213,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/pg':
         specifier: ^8.20.0
         version: 8.20.0
@@ -325,8 +325,8 @@ importers:
         specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.72.0(react@19.2.0))
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/react':
         specifier: ^19.2.14
         version: 19.2.14
@@ -473,8 +473,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/lodash':
         specifier: ^4.17.24
         version: 4.17.24
@@ -581,8 +581,8 @@ importers:
         specifier: ~2.14.0
         version: 2.14.0
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/three':
         specifier: ^0.185.0
         version: 0.185.0
@@ -787,8 +787,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/node':
         specifier: 22.19.15
         version: 22.19.15
@@ -939,8 +939,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/uuid':
         specifier: ^10.0.0
         version: 10.0.0
@@ -1114,8 +1114,8 @@ importers:
         specifier: ^16.3.2
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/node':
         specifier: 22.19.15
         version: 22.19.15
@@ -1285,8 +1285,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/node':
         specifier: 22.19.15
         version: 22.19.15
@@ -1337,8 +1337,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/node':
         specifier: 22.19.15
         version: 22.19.15
@@ -1402,8 +1402,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/node':
         specifier: 22.19.15
         version: 22.19.15
@@ -1467,8 +1467,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/node':
         specifier: 22.19.15
         version: 22.19.15
@@ -1504,8 +1504,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
 
   packages/relay-client:
     dependencies:
@@ -1700,8 +1700,8 @@ importers:
         specifier: workspace:*
         version: link:../../tools/typescript
       '@types/bun':
-        specifier: ^1.3.11
-        version: 1.3.11
+        specifier: ^1.4.5
+        version: 1.4.5
       '@types/node':
         specifier: 22.19.15
         version: 22.19.15
@@ -7224,6 +7224,7 @@ packages:
   '@sentry/cli@2.58.5':
     resolution: {integrity: sha512-tavJ7yGUZV+z3Ct2/ZB6mg339i08sAk6HDkgqmSRuQEu2iLS5sl9HIvuXfM6xjv8fwlgFOSy++WNABNAcGHUbg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/conventions@0.16.0':
@@ -7632,10 +7633,14 @@ packages:
   '@tanstack/devtools-ui@0.4.4':
     resolution: {integrity: sha512-5xHXFyX3nom0UaNfiOM92o6ziaHjGo3mcSGe2HD5Xs8dWRZNpdZ0Smd0B9ddEhy0oB+gXyMzZgUJb9DmrZV0Mg==}
     engines: {node: '>=18'}
+    peerDependencies:
+      solid-js: '>=1.9.7'
 
   '@tanstack/devtools@0.7.0':
     resolution: {integrity: sha512-AlAoCqJhWLg9GBEaoV1g/j+X/WA1aJSWOsekxeuZpYeS2hdVuKAjj04KQLUMJhtLfNl2s2E+TCj7ZRtWyY3U4w==}
     engines: {node: '>=18'}
+    peerDependencies:
+      solid-js: '>=1.9.7'
 
   '@tanstack/form-core@1.28.5':
     resolution: {integrity: sha512-8lYnduHHfP6uaXF9+2OLnh3Fo27tH4TdtekWLG2b/Bp26ynbrWG6L4qhBgEb7VcvTpJw/RjvJF/JyFhZkG3pfQ==}
@@ -8281,8 +8286,8 @@ packages:
   '@types/babel__traverse@7.28.0':
     resolution: {integrity: sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q==}
 
-  '@types/bun@1.3.11':
-    resolution: {integrity: sha512-5vPne5QvtpjGpsGYXiFyycfpDF2ECyPcTSsFBMa0fraoxiQyMJ3SmuQIGhzPg2WJuWxVBoxWJ2kClYTcw/4fAg==}
+  '@types/bun@1.4.5':
+    resolution: {integrity: sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q==}
 
   '@types/bunyan@1.8.11':
     resolution: {integrity: sha512-758fRH7umIMk5qt5ELmRMff4mLDlN+xyYzC+dkPTdKwbSkJFvz6xwyScrytPU0QIBbRRwbiE8/BIg8bpajerNQ==}
@@ -8978,6 +8983,11 @@ packages:
 
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
+    peerDependencies:
+      ajv: '>=8.18.0'
+    peerDependenciesMeta:
+      ajv:
+        optional: true
 
   ajv@8.18.0:
     resolution: {integrity: sha512-PlXPeEWMXMZ7sPYOHqmDyCJzcfNrUr3fGNKtezX14ykXOEIvyK81d+qydx89KY5O71FKMPaQ2vBfBFI5NHR63A==}
@@ -9317,6 +9327,9 @@ packages:
 
   bun-types@1.3.11:
     resolution: {integrity: sha512-1KGPpoxQWl9f6wcZh57LvrPIInQMn2TQ7jsgxqpRzg+l0QPOFvJVH7HmvHo/AiPgwXy+/Thf6Ov3EdVn1vOabg==}
+
+  bun-types@1.4.5:
+    resolution: {integrity: sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg==}
 
   bundle-name@4.1.0:
     resolution: {integrity: sha512-tjwM5exMg6BGRI+kNmTntNsvdZS1X8BFYS6tnJ2hdH0kVxM6/eVZ2xy+FqStSWvYmtfFMDLIxurorHwDKfDz5Q==}
@@ -21619,9 +21632,9 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.8
 
-  '@types/bun@1.3.11':
+  '@types/bun@1.4.5':
     dependencies:
-      bun-types: 1.3.11
+      bun-types: 1.4.5
 
   '@types/bunyan@1.8.11':
     dependencies:
@@ -22855,6 +22868,11 @@ snapshots:
   bun-types@1.3.11:
     dependencies:
       '@types/node': 22.19.15
+
+  bun-types@1.4.5:
+    dependencies:
+      '@types/node': 22.19.15
+      undici-types: 6.21.0
 
   bundle-name@4.1.0:
     dependencies:
