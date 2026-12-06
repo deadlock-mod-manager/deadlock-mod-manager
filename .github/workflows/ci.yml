@@ -177,7 +177,6 @@ jobs:
           workspaces: |
             packages/vpk-parser -> target
             packages/kv-parser -> target
-            packages/dmodpkg -> target
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -194,11 +193,6 @@ jobs:
           if ! pnpm --filter @deadlock-mods/kv-parser build; then
             echo "::error::Build failed for @deadlock-mods/kv-parser"
             FAILED_PACKAGES+=("@deadlock-mods/kv-parser")
-          fi
-
-          if ! pnpm --filter @deadlock-mods/dmodpkg build; then
-            echo "::error::Build failed for @deadlock-mods/dmodpkg"
-            FAILED_PACKAGES+=("@deadlock-mods/dmodpkg")
           fi
 
           if [ ${#FAILED_PACKAGES[@]} -gt 0 ]; then

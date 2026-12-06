@@ -10,7 +10,6 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "apps/desktop/**"
-      - "apps/dmodpkg/**"
       - "packages/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/nix-test.yml"
@@ -106,7 +105,7 @@ jobs:
 
           # nightly and default point at the same package.nix, so
           # only "default" needs to be run to refresh it.
-          ATTRS=(default vpk-parser kv-parser dmodpkg)
+          ATTRS=(default vpk-parser kv-parser)
 
           for attr in "${ATTRS[@]}"; do
             echo "::group::nix-update $attr"

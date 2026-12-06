@@ -21,7 +21,7 @@ reviews:
     Use conventional commit format: type(scope): description.
     Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
     Scopes: desktop, api, bot, www, docs, database, shared, ui, common, queue,
-    logging, vpk-parser, kv-parser, dmodpkg, infra, ci, deps.
+    logging, vpk-parser, kv-parser, infra, ci, deps.
   review_status: true
   review_details: true
   commit_status: true
@@ -198,11 +198,6 @@ reviews:
         Rust KeyValues/VDF parser for Deadlock game files via Bun FFI.
         Same FFI safety concerns as vpk-parser. Ensure parsing handles
         malformed input gracefully without panics.
-    - path: "packages/dmodpkg/**"
-      instructions: >-
-        Rust library and CLI for the .dmodpkg mod package format. Review
-        for correct archive handling, file integrity checks, and
-        backwards-compatible format changes.
 
     # ── Infrastructure ─────────────────────────────────────────────────
     - path: "infrastructure/**"

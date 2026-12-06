@@ -133,6 +133,5 @@
   "drizzle": false,
   "ignoreIssues": {
     "**/routeTree.gen.ts": ["exports", "types"]
-  },
-  "ignoreWorkspaces": ["apps/dmodpkg"]
+  }
 }
