@@ -19,6 +19,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,7 @@ import { platform } from "@tauri-apps/plugin-os";
 import { useTranslation } from "react-i18next";
 import { CatalogRefreshButton } from "@/components/mod-browsing/catalog-refresh-button";
 import ModCard from "@/components/mod-browsing/mod-card";
+import ModListRow from "@/components/mod-browsing/mod-list-row";
 import { AuthorSearchResults } from "@/components/mod-browsing/author-search-results";
 import SearchBar from "@/components/mod-browsing/search-bar";
 import { type CatalogFilterSelection } from "@/components/mod-browsing/catalog-categories";
@@ -53,10 +55,11 @@ import { catalogFacetQueryOptions } from "@/lib/mods/catalog-facet-query";
 import { STALE_TIME_API } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import { selectStoreFilters } from "@/lib/store/selectors";
-import type {
-  ContentType,
-  DateFilter,
-  FilterMode,
+import {
+  type CatalogContentType,
+  type DateFilter,
+  type FilterMode,
+  ViewMode,
 } from "@/lib/store/slices/ui";
 import { cn, getDateRange, isDateFilterActive } from "@/lib/utils";
 import type { CatalogQuery } from "@/types/generated/CatalogQuery";
@@ -80,12 +83,18 @@ const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 
 const MOD_ROW_ESTIMATED_HEIGHT = 340;
 
+// ModListRow plus the gap below it.
+const LIST_ROW_HEIGHT = 64;
+
+// List rows are short, so render more of them beyond the viewport.
+const LIST_OVERSCAN = 10;
+
+const GRID_CLASS_NAME =
+  "grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6";
+
 // Filters each store page last ran with, kept across unmounts so filters set
 // from elsewhere (dashboard "See all", skins) reset the page on the next visit.
 const lastFilterSignatures = new Map<string, string>();
-
-// Collections come from their own catalog table, not the submissions.
-type CatalogContentType = Exclude<ContentType, "collection">;
 
 const CONTENT_SUBMISSION_TYPE = {
   mod: "mod",
@@ -135,6 +144,12 @@ export const GetModsData = ({
   const updateFilters = usePersistedStore((state) =>
     mapsOnly ? state.updateMapsFilters : state.updateModsFilters,
   );
+  const viewMode = usePersistedStore(
+    (state) => state.storeViewModes[contentType],
+  );
+  const setStoreViewMode = usePersistedStore((state) => state.setStoreViewMode);
+  const isListView = viewMode === ViewMode.LIST;
+  const collection = mapsOnly ? "maps" : "mods";
   const {
     selectedCategories: savedCategories,
     selectedCategoryKeys: savedCategoryKeys,
@@ -324,7 +339,12 @@ export const GetModsData = ({
   const deferredData = useDeferredValue(data ?? []);
   const { restoreScrollPosition, setScrollElement, scrollY } =
     useScrollPosition(scrollKey);
-  const columnsPerRow = useResponsiveColumns();
+  const responsiveColumns = useResponsiveColumns();
+  const columnsPerRow = isListView ? 1 : responsiveColumns;
+  // Load the next slice the same number of mods ahead in both views.
+  const loadMoreRowThreshold = isListView
+    ? LOAD_MORE_ROW_THRESHOLD * responsiveColumns
+    : LOAD_MORE_ROW_THRESHOLD;
 
   useEffect(() => {
     if (!parentRef.current) return;
@@ -379,10 +399,14 @@ export const GetModsData = ({
   const rowVirtualizer = useVirtualizer({
     count: modRows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => MOD_ROW_ESTIMATED_HEIGHT,
-    overscan: 3,
+    estimateSize: () =>
+      isListView ? LIST_ROW_HEIGHT : MOD_ROW_ESTIMATED_HEIGHT,
+    overscan: isListView ? LIST_OVERSCAN : 3,
     initialOffset: scrollY,
   });
+  useLayoutEffect(() => {
+    rowVirtualizer.measure();
+  }, [isListView, rowVirtualizer]);
   const virtualRows = rowVirtualizer.getVirtualItems();
   const lastVirtualRowIndex = virtualRows.at(-1)?.index ?? -1;
 
@@ -393,7 +417,7 @@ export const GetModsData = ({
       isFetchingNextPage ||
       // A failed page would otherwise be re-requested as soon as it settles.
       isFetchNextPageError ||
-      lastVirtualRowIndex < modRows.length - LOAD_MORE_ROW_THRESHOLD
+      lastVirtualRowIndex < modRows.length - loadMoreRowThreshold
     ) {
       return;
     }
@@ -404,6 +428,7 @@ export const GetModsData = ({
     isFetchingNextPage,
     isFetchNextPageError,
     lastVirtualRowIndex,
+    loadMoreRowThreshold,
     modRows.length,
     paginationEnabled,
   ]);
@@ -544,6 +569,14 @@ export const GetModsData = ({
     [updateFilters],
   );
 
+  const handleViewModeChange = useCallback(
+    (mode: ViewMode) => {
+      setStoreViewMode(contentType, mode);
+      parentRef.current?.scrollTo({ top: 0, behavior: "auto" });
+    },
+    [contentType, setStoreViewMode],
+  );
+
   const hasActiveFilters =
     selectedCategories.length > 0 ||
     selectedCategoryKeys.length > 0 ||
@@ -589,9 +622,10 @@ export const GetModsData = ({
         onUpdatedFilterChange={handleUpdatedFilterChange}
         addedFilter={addedFilter}
         onAddedFilterChange={handleAddedFilterChange}
+        viewModeControl={{ value: viewMode, onChange: handleViewModeChange }}
       />
       <AuthorSearchResults
-        collection={mapsOnly ? "maps" : "mods"}
+        collection={collection}
         query={deferredCatalogQuery}
       />
       {catalogPage.stale ? (
@@ -655,14 +689,21 @@ export const GetModsData = ({
                     totalPages={totalPages}
                   />
                 )}
-                <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'>
-                  {displayedMods.map((mod) => (
-                    <ModCard
-                      key={mod.id}
-                      mod={mod}
-                      collection={mapsOnly ? "maps" : "mods"}
-                    />
-                  ))}
+                <div
+                  className={
+                    isListView ? "flex flex-col gap-2" : GRID_CLASS_NAME
+                  }>
+                  {displayedMods.map((mod) =>
+                    isListView ? (
+                      <ModListRow
+                        key={mod.id}
+                        mod={mod}
+                        collection={collection}
+                      />
+                    ) : (
+                      <ModCard key={mod.id} mod={mod} collection={collection} />
+                    ),
+                  )}
                 </div>
                 {totalPages > 1 && (
                   <ModsPagination
@@ -695,15 +736,23 @@ export const GetModsData = ({
                       transform: `translateY(${virtualRow.start}px)`,
                       width: "100%",
                     }}>
-                    <div className='grid grid-cols-1 gap-4 px-1 pr-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'>
-                      {modRows[virtualRow.index]?.map((mod) => (
-                        <ModCard
-                          key={mod.id}
-                          mod={mod}
-                          collection={mapsOnly ? "maps" : "mods"}
-                        />
-                      ))}
-                    </div>
+                    {isListView ? (
+                      modRows[virtualRow.index]?.map((mod) => (
+                        <div className='px-1 pr-2' key={mod.id}>
+                          <ModListRow mod={mod} collection={collection} />
+                        </div>
+                      ))
+                    ) : (
+                      <div className={cn(GRID_CLASS_NAME, "px-1 pr-2")}>
+                        {modRows[virtualRow.index]?.map((mod) => (
+                          <ModCard
+                            key={mod.id}
+                            mod={mod}
+                            collection={collection}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

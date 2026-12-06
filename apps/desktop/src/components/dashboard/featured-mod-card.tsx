@@ -19,7 +19,11 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import NSFWBlur, { NSFWBadge } from "@/components/mod-browsing/nsfw-blur";
-import { useGlobalAudio, useGlobalAudioStore } from "@/hooks/use-global-audio";
+import {
+  formatAudioTime,
+  useGlobalAudio,
+  useGlobalAudioProgress,
+} from "@/hooks/use-global-audio";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useHeroCatalog } from "@/hooks/use-player-stats";
 import { shouldShowNsfwBadgeAlongsideBlurPreview } from "@/lib/nsfw-blur-display";
@@ -219,21 +223,10 @@ const AudioCover = ({ hero }: { hero: string | null }) => {
   );
 };
 
-const formatTime = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60)
-    .toString()
-    .padStart(2, "0")}`;
-
 const AudioPreview = ({ audioUrl }: { audioUrl: string }) => {
   const { t } = useTranslation();
   const { isPlaying, togglePlayback } = useGlobalAudio(audioUrl, audioUrl);
-  const duration = useGlobalAudioStore((s) =>
-    s.currentUrl === audioUrl ? s.duration : 0,
-  );
-  const currentTime = useGlobalAudioStore((s) =>
-    s.currentUrl === audioUrl ? s.currentTime : 0,
-  );
-  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const { currentTime, duration, progress } = useGlobalAudioProgress(audioUrl);
 
   return (
     <button
@@ -274,8 +267,8 @@ const AudioPreview = ({ audioUrl }: { audioUrl: string }) => {
         />
       </span>
       <span className='text-muted-foreground text-xs tabular-nums'>
-        {formatTime(currentTime)}
-        {duration > 0 && ` / ${formatTime(duration)}`}
+        {formatAudioTime(currentTime)}
+        {duration > 0 && ` / ${formatAudioTime(duration)}`}
       </span>
     </button>
   );
