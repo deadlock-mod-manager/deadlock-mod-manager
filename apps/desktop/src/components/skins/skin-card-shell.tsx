@@ -18,7 +18,15 @@ export interface SkinCardState {
   disabled: boolean;
 }
 
-interface SkinCardShellProps extends SkinCardState {
+/** Overrides for screens that show more than "equipped". */
+export interface SkinCardLook {
+  /** Replaces the equipped badge in wear mode; null shows none. */
+  badge?: ReactNode;
+  /** Height of the image area; `h-32` by default. */
+  mediaClassName?: string;
+}
+
+interface SkinCardShellProps extends SkinCardState, SkinCardLook {
   onWear: () => void;
   /** Required in pool mode; a card that only wears can leave it out. */
   onTogglePool?: () => void;
@@ -44,6 +52,8 @@ export const SkinCardShell = ({
   media,
   hoverActions,
   children,
+  badge,
+  mediaClassName,
 }: SkinCardShellProps) => {
   const { t } = useTranslation();
   const pooling = mode === "pool";
@@ -94,7 +104,11 @@ export const SkinCardShell = ({
       }}
       role={pooling ? "checkbox" : "button"}
       tabIndex={inert ? -1 : 0}>
-      <div className='relative h-32 overflow-hidden bg-muted'>
+      <div
+        className={cn(
+          "relative h-32 overflow-hidden bg-muted",
+          mediaClassName,
+        )}>
         <div
           className={cn(
             "h-full w-full transition-[filter] ease-dmm-smooth",
@@ -116,6 +130,8 @@ export const SkinCardShell = ({
             {inPool && <Check className='h-3.5 w-3.5' strokeWidth={3} />}
             {!canPool && <Lock className='h-3 w-3' />}
           </span>
+        ) : badge !== undefined ? (
+          badge
         ) : (
           isEquipped && (
             <span className='absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md bg-primary px-2 font-semibold text-[11px] text-primary-foreground'>

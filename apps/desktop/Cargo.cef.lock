@@ -1724,6 +1724,7 @@ dependencies = [
  "fix-path-env",
  "flate2",
  "futures",
+ "getrandom 0.3.4",
  "hero-parser",
  "hex",
  "http-body-util",

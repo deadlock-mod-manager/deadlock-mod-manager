@@ -1,0 +1,2 @@
+CREATE INDEX "idx_account_user_provider" ON "account" USING btree ("user_id","provider_id");--> statement-breakpoint
+CREATE INDEX "idx_squad_friendship_friend" ON "squad_friendship" USING btree ("friend_user_id");

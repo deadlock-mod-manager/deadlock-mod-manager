@@ -70,6 +70,8 @@ export interface LocalMod extends ModDto {
   missingVpks?: string[];
   // `<source>/<mod id>` for a mod installed from an allowlisted mod site.
   installSource?: string;
+  /** Downloaded by squad reception and not yet accepted or installed; reception may remove it. */
+  downloadedForSquad?: boolean;
 }
 
 export interface DownloadableMod extends Omit<LocalMod, "status"> {

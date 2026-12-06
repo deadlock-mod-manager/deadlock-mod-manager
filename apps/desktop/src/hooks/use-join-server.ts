@@ -18,6 +18,7 @@ import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { getAdditionalArgs } from "@/lib/launch-options";
+import { keepStaleSquadsHudOut } from "@/lib/squads/squads-hud-library";
 
 const GAME_EXIT_POLL_MS = 500;
 const GAME_EXIT_TIMEOUT_MS = 20_000;
@@ -174,6 +175,10 @@ export const useJoinServer = (
           layered: keepActiveProfile,
           requirements,
         });
+      }
+      // This launch skips launch preparation, where the icon HUD is checked.
+      if (!gameRunning) {
+        await keepStaleSquadsHudOut(getActiveProfile()?.folderName ?? null);
       }
 
       return await joinServer({

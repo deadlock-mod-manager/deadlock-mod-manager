@@ -42,7 +42,14 @@ export type StagedSource = { kind: "staged"; path: string; fileName: string };
 /** The live bridge HUD mod, built from the installed game by the backend. */
 type LiveBridgeSource = { kind: "liveBridge" };
 
-export type ModSource = DetectedSource | StagedSource | LiveBridgeSource;
+/** The Squads icon HUD, a pak bundled with the app. */
+type SquadsHudSource = { kind: "squadsHud" };
+
+export type ModSource =
+  | DetectedSource
+  | StagedSource
+  | LiveBridgeSource
+  | SquadsHudSource;
 
 /**
  * File utility functions

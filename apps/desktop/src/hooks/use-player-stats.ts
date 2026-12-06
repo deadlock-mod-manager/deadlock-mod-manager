@@ -62,11 +62,12 @@ type StatsQueryOptions = {
   enabled?: boolean;
   /** Asks again this often (ms) while the request keeps failing. */
   retryEvery?: number;
+  retry?: number | false;
 };
 
 /** Options for a cached stats request, for `useQuery` and `useQueries` alike. */
 const statsQueryOptions = <T>(
-  { key, ttl, enabled = true, retryEvery }: StatsQueryOptions,
+  { key, ttl, enabled = true, retryEvery, retry = 1 }: StatsQueryOptions,
   fetcher: () => Promise<T>,
 ) => ({
   queryKey: ["stats", key],
@@ -74,7 +75,7 @@ const statsQueryOptions = <T>(
   staleTime: ttl,
   gcTime: ttl * 2,
   refetchOnWindowFocus: false,
-  retry: 1,
+  retry,
   refetchInterval: (query: { state: { status: string } }) =>
     retryEvery !== undefined && query.state.status === "error"
       ? retryEvery
@@ -107,7 +108,12 @@ export const playerQueryOptions = <T>(
  */
 export const usePlayerScopedQuery = <T>(
   accountId: number | null,
-  { key, ttl, enabled = true }: { key: string; ttl: number; enabled?: boolean },
+  {
+    key,
+    ttl,
+    enabled = true,
+    retry,
+  }: Pick<StatsQueryOptions, "key" | "ttl" | "enabled" | "retry">,
   fetcher: (accountId: number) => Promise<T>,
 ) =>
   useStatsQuery(
@@ -115,6 +121,7 @@ export const usePlayerScopedQuery = <T>(
       key: `${PLAYER_CACHE_PREFIX}${key}:${accountId}`,
       ttl,
       enabled: accountId !== null && enabled,
+      retry,
     },
     () => {
       if (accountId === null) {

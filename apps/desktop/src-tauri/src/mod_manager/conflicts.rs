@@ -10,7 +10,7 @@
 //! cached per VPK path until its mtime or size changes.
 
 use crate::errors::Error;
-use crate::mod_manager::shard::ProfileBase;
+use crate::mod_manager::shard::{ProfileBase, ShardLocator};
 use crate::mod_manager::vpk_manager::VpkManager;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 use serde::{Deserialize, Serialize};
@@ -471,6 +471,67 @@ pub(crate) fn activation_model_conflicts(
   }
   conflicts.sort();
   Ok(conflicts)
+}
+
+/// Enabled mods of the profile, other than `except`, whose VPKs ship `entry`,
+/// then mounted VPKs no mod owns that ship it, by their locator. Ignored
+/// conflicts still count: this asks what loads, not what to review. A VPK that
+/// can't be read is skipped and logged.
+pub(crate) fn enabled_mods_shipping(
+  base: &ProfileBase,
+  entry: &str,
+  except: Option<&str>,
+) -> Result<Vec<String>, Error> {
+  let entry = normalize_entry_path(entry);
+  let ships = |vpk: &Path| match read_tree(vpk) {
+    Ok(tree) => tree.iter().any(|(path, _)| *path == entry),
+    // Missing archives cannot load; launch validation reports them separately.
+    Err(Error::Io(error)) if error.kind() == ErrorKind::NotFound => false,
+    Err(error) => {
+      log::warn!("Skipping unreadable VPK {}: {error}", vpk.display());
+      false
+    }
+  };
+  let manifest = ProfileVpkManifest::load(base)?;
+  let mut found = Vec::new();
+  let mut owned = HashSet::new();
+  for (id, mod_entry) in &manifest.mods {
+    let paths = mod_entry.file_paths(base);
+    owned.extend(paths.iter().cloned());
+    if mod_entry.enabled && except != Some(id.as_str()) && paths.iter().any(|vpk| ships(vpk)) {
+      found.push(id.clone());
+    }
+  }
+  found.sort();
+
+  let mut unmanaged = Vec::new();
+  for (shard, dir) in base.existing_shards() {
+    let items = match fs::read_dir(&dir) {
+      Ok(items) => items,
+      Err(error) => {
+        log::warn!(
+          "Skipping unreadable addons folder {}: {error}",
+          dir.display()
+        );
+        continue;
+      }
+    };
+    for path in items.filter_map(|item| item.ok().map(|item| item.path())) {
+      let Some(filename) = path.file_name().and_then(|name| name.to_str()) else {
+        continue;
+      };
+      if VpkManager::enabled_vpk_number(filename).is_some()
+        && !owned.contains(&path)
+        && path.is_file()
+        && ships(&path)
+      {
+        unmanaged.push(ShardLocator::new(shard, filename).to_wire());
+      }
+    }
+  }
+  unmanaged.sort();
+  found.extend(unmanaged);
+  Ok(found)
 }
 
 /// Read the enabled mods of a profile and find their conflicts.

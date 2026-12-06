@@ -10,6 +10,7 @@ import {
   searchSettings,
 } from "@/lib/settings-search";
 import { usePersistedStore } from "@/lib/store";
+import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 
 const SEARCH_HINT_MIN_VISITS = 3;
@@ -24,6 +25,7 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
   const pluginsEnabled = useFeatureEnabled("plugins");
   const autoexecEnabled = useFeatureEnabled("autoexec");
   const skinsEnabled = useFeatureEnabled("skins");
+  const squadsEnabled = useExperimentalFeature("squads");
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -43,10 +45,11 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
         (section.id !== "match-sync" || isMatchSyncBuilt()) &&
         (section.tab !== "plugin" || pluginsEnabled) &&
         (section.tab !== "autoexec" || autoexecEnabled) &&
-        (section.id !== "hero-skins" || skinsEnabled),
+        (section.id !== "hero-skins" || skinsEnabled) &&
+        (section.id !== "skin-sync" || squadsEnabled),
     );
     return searchSettings(query, (key) => t(key), sections, platform());
-  }, [query, t, pluginsEnabled, autoexecEnabled, skinsEnabled]);
+  }, [query, t, pluginsEnabled, autoexecEnabled, skinsEnabled, squadsEnabled]);
 
   useEffect(() => {
     const focusOnFind = (event: KeyboardEvent) => {

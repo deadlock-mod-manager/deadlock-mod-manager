@@ -246,6 +246,15 @@ impl VpkArchive {
             .collect()
     }
 
+    /// An entry's unpacked size, read from the directory without touching its data.
+    pub fn entry_size(&self, entry_path: &str) -> Option<u64> {
+        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        self.entry_index
+            .get(&key)
+            .and_then(|index| self.entries.get(*index))
+            .map(|entry| entry.preload.len() as u64 + u64::from(entry.entry_length))
+    }
+
     pub fn contains_entry(&self, entry_path: &str) -> bool {
         self.overlay_path(entry_path).is_some()
             || self
