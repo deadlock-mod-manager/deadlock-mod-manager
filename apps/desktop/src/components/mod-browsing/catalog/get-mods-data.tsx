@@ -26,9 +26,12 @@ import {
 import { platform } from "@tauri-apps/plugin-os";
 import { useTranslation } from "react-i18next";
 import { CatalogRefreshButton } from "@/components/mod-browsing/catalog-refresh-button";
+import CatalogListModCard from "@/components/mod-browsing/catalog-list-mod-card";
+import { CatalogViewToggle } from "@/components/mod-browsing/catalog-view-toggle";
 import ModCard from "@/components/mod-browsing/mod-card";
 import { AuthorSearchResults } from "@/components/mod-browsing/author-search-results";
 import SearchBar from "@/components/mod-browsing/search-bar";
+import { ViewMode } from "@/lib/view-mode";
 import { type CatalogFilterSelection } from "@/components/mod-browsing/catalog-categories";
 import {
   catalogQueryFilterSelection,
@@ -79,6 +82,8 @@ const MAPS_STORE_PAGE_KEY = "/maps:page";
 const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 
 const MOD_ROW_ESTIMATED_HEIGHT = 340;
+
+const LIST_ROW_ESTIMATED_HEIGHT = 80;
 
 // Filters each store page last ran with, kept across unmounts so filters set
 // from elsewhere (dashboard "See all", skins) reset the page on the next visit.
@@ -135,6 +140,13 @@ export const GetModsData = ({
   const updateFilters = usePersistedStore((state) =>
     mapsOnly ? state.updateMapsFilters : state.updateModsFilters,
   );
+  const viewMode = usePersistedStore(
+    (state) => state.catalogViewModes[contentType],
+  );
+  const setCatalogViewMode = usePersistedStore(
+    (state) => state.setCatalogViewMode,
+  );
+  const isListView = viewMode === ViewMode.LIST;
   const {
     selectedCategories: savedCategories,
     selectedCategoryKeys: savedCategoryKeys,
@@ -324,7 +336,8 @@ export const GetModsData = ({
   const deferredData = useDeferredValue(data ?? []);
   const { restoreScrollPosition, setScrollElement, scrollY } =
     useScrollPosition(scrollKey);
-  const columnsPerRow = useResponsiveColumns();
+  const responsiveColumns = useResponsiveColumns();
+  const columnsPerRow = isListView ? 1 : responsiveColumns;
 
   useEffect(() => {
     if (!parentRef.current) return;
@@ -379,12 +392,17 @@ export const GetModsData = ({
   const rowVirtualizer = useVirtualizer({
     count: modRows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => MOD_ROW_ESTIMATED_HEIGHT,
+    estimateSize: () =>
+      isListView ? LIST_ROW_ESTIMATED_HEIGHT : MOD_ROW_ESTIMATED_HEIGHT,
     overscan: 3,
     initialOffset: scrollY,
   });
   const virtualRows = rowVirtualizer.getVirtualItems();
   const lastVirtualRowIndex = virtualRows.at(-1)?.index ?? -1;
+
+  useEffect(() => {
+    rowVirtualizer.measure();
+  }, [rowVirtualizer, viewMode]);
 
   useEffect(() => {
     if (
@@ -555,6 +573,9 @@ export const GetModsData = ({
     isDateFilterActive(updatedFilter) ||
     isDateFilterActive(addedFilter);
 
+  const CatalogCard = isListView ? CatalogListModCard : ModCard;
+  const collection = mapsOnly ? "maps" : "mods";
+
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-4'>
       <SearchBar
@@ -564,7 +585,15 @@ export const GetModsData = ({
           selectedHeroes,
           onSelectionChange: handleCategorySelectionChange,
         }}
-        trailingActions={<CatalogRefreshButton />}
+        trailingActions={
+          <>
+            <CatalogViewToggle
+              value={viewMode}
+              onChange={(mode) => setCatalogViewMode(contentType, mode)}
+            />
+            <CatalogRefreshButton />
+          </>
+        }
         filterMode={filterMode}
         mods={filterOptions}
         onCategoriesChange={handleCategoriesChange}
@@ -655,12 +684,17 @@ export const GetModsData = ({
                     totalPages={totalPages}
                   />
                 )}
-                <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'>
+                <div
+                  className={
+                    isListView
+                      ? "flex flex-col gap-2"
+                      : "grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+                  }>
                   {displayedMods.map((mod) => (
-                    <ModCard
+                    <CatalogCard
                       key={mod.id}
                       mod={mod}
-                      collection={mapsOnly ? "maps" : "mods"}
+                      collection={collection}
                     />
                   ))}
                 </div>
@@ -675,6 +709,7 @@ export const GetModsData = ({
               </div>
             ) : (
               <div
+                key={viewMode}
                 className='will-change-transform'
                 style={{
                   height: `${rowVirtualizer.getTotalSize()}px`,
@@ -695,12 +730,17 @@ export const GetModsData = ({
                       transform: `translateY(${virtualRow.start}px)`,
                       width: "100%",
                     }}>
-                    <div className='grid grid-cols-1 gap-4 px-1 pr-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'>
+                    <div
+                      className={
+                        isListView
+                          ? "flex flex-col gap-2 px-1 pr-2"
+                          : "grid grid-cols-1 gap-4 px-1 pr-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+                      }>
                       {modRows[virtualRow.index]?.map((mod) => (
-                        <ModCard
+                        <CatalogCard
                           key={mod.id}
                           mod={mod}
-                          collection={mapsOnly ? "maps" : "mods"}
+                          collection={collection}
                         />
                       ))}
                     </div>

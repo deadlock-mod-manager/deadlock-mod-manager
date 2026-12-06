@@ -2,6 +2,7 @@ import type { StateCreator } from "zustand";
 import { EXPERIMENTAL_FEATURES, SortType } from "@/lib/constants";
 import type { OptionalFeature } from "@/lib/features";
 import type { KeybindOverrides } from "@/lib/keybinds";
+import { ViewMode } from "@/lib/view-mode";
 import type { State } from "..";
 import {
   applyPluginSettings,
@@ -17,6 +18,9 @@ export type AudioQuickFilter = "off" | "only" | "exclude";
 // map flag set; collections are GameBanana collections; the rest map onto
 // submission types.
 export type ContentType = "mod" | "sound" | "map" | "wip" | "collection";
+// Collections use a different catalog surface; view mode only covers
+// GameBanana submission tabs rendered by GetModsData.
+export type CatalogViewContentType = Exclude<ContentType, "collection">;
 export type DatePeriod = "any" | "24h" | "7d" | "14d" | "28d" | "1y" | "custom";
 
 // The "Updated" and "Added" filters: a rolling window or a custom range.
@@ -111,6 +115,8 @@ export type UIState = {
   modsFilters: ModsFilters;
   mapsFilters: ModsFilters;
   crosshairFilters: CrosshairFilters;
+  // Sounds default to list: GameBanana sound mods rarely have image previews.
+  catalogViewModes: Record<CatalogViewContentType, ViewMode>;
   hasCompletedOnboarding: boolean;
   // Sidebar entries marked "New" that the user has opened at least once.
   seenNavItems: Record<string, true>;
@@ -137,6 +143,10 @@ export type UIState = {
   resetMapsFilters: () => void;
   updateCrosshairFilters: (filters: Partial<CrosshairFilters>) => void;
   resetCrosshairFilters: () => void;
+  setCatalogViewMode: (
+    contentType: CatalogViewContentType,
+    mode: ViewMode,
+  ) => void;
   setHasCompletedOnboarding: (completed: boolean) => void;
   markNavItemSeen: (id: string) => void;
   setExperimentalFeature: (
@@ -176,10 +186,18 @@ const DEFAULT_CROSSHAIR_FILTERS: CrosshairFilters = {
   searchQuery: "",
 };
 
+const DEFAULT_CATALOG_VIEW_MODES = {
+  mod: ViewMode.GRID,
+  sound: ViewMode.LIST,
+  map: ViewMode.GRID,
+  wip: ViewMode.GRID,
+} satisfies Record<CatalogViewContentType, ViewMode>;
+
 export const uiDeepMergeKeys = [
   "modsFilters",
   "mapsFilters",
   "crosshairFilters",
+  "catalogViewModes",
   "experimentalFeatures",
   "features",
   "appBackground",
@@ -194,6 +212,7 @@ export const createUISlice: StateCreator<State, [], [], UIState> = (set) => ({
   modsFilters: DEFAULT_MODS_FILTERS,
   mapsFilters: DEFAULT_MODS_FILTERS,
   crosshairFilters: DEFAULT_CROSSHAIR_FILTERS,
+  catalogViewModes: DEFAULT_CATALOG_VIEW_MODES,
   hasCompletedOnboarding: false,
   seenNavItems: {},
   experimentalFeatures: DEFAULT_EXPERIMENTAL_FEATURES,
@@ -254,6 +273,14 @@ export const createUISlice: StateCreator<State, [], [], UIState> = (set) => ({
   resetCrosshairFilters: () =>
     set(() => ({
       crosshairFilters: DEFAULT_CROSSHAIR_FILTERS,
+    })),
+
+  setCatalogViewMode: (contentType, mode) =>
+    set((state) => ({
+      catalogViewModes: {
+        ...state.catalogViewModes,
+        [contentType]: mode,
+      },
     })),
 
   setHasCompletedOnboarding: (completed: boolean) =>
