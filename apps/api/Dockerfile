@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.4 AS builder
+FROM oven/bun:1.4.5 AS builder
 
 WORKDIR /usr/src/app
 
@@ -48,7 +48,7 @@ RUN cd packages/kv-parser && \
     cd ../..
 
 # Runtime stage - Minimal image with only runtime dependencies
-FROM oven/bun:1.4.4-slim AS runtime
+FROM oven/bun:1.4.5-slim AS runtime
 
 # Create non-root user first
 RUN groupadd -r appuser && useradd -r -g appuser appuser

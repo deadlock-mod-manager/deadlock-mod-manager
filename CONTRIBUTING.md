@@ -35,7 +35,7 @@ Before you begin, ensure you have the following installed:
 **Option 1: Traditional Setup**
 
 - **Node.js** (>= 26.13.1) - [Download here](https://nodejs.org/) or use nvm
-- **Bun** (>= 1.4.4) - [Install here](https://bun.sh/)
+- **Bun** (>= 1.4.5) - [Install here](https://bun.sh/)
 - **pnpm** (12.26.0) - Install the version pinned in `package.json` with `npm install -g pnpm@12.26.0`
 - **Docker** - For local database development
 - **Rust** - For desktop app development (install via [rustup](https://rustup.rs/))
