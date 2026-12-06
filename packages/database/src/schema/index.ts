@@ -9,6 +9,7 @@ export * from "./feature-flags";
 export * from "./job-locks";
 export * from "./message-pattern-embeddings";
 export * from "./mirrored-files";
+export * from "./mod-licenses";
 export * from "./mods";
 export * from "./policy-rules";
 export * from "./profiles";
