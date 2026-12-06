@@ -70,7 +70,15 @@ export class PolicyRuleRepository {
     return rule ?? null;
   }
 
-  async upsert(rule: NewPolicyRule): Promise<PolicyRule> {
+  /**
+   * Creates or replaces the rule. With `ownedBy`, an existing rule is replaced
+   * only if that owner still holds it when the write commits; otherwise
+   * nothing changes and this returns null.
+   */
+  async upsert(
+    rule: NewPolicyRule,
+    { ownedBy }: { ownedBy?: string } = {},
+  ): Promise<PolicyRule | null> {
     const [saved] = await this.db
       .insert(policyRules)
       .values({ ...rule, active: true })
@@ -89,16 +97,23 @@ export class PolicyRuleRepository {
           active: true,
           updatedAt: new Date(),
         },
+        setWhere:
+          ownedBy === undefined
+            ? undefined
+            : eq(policyRules.createdBy, ownedBy),
       })
       .returning();
-    return saved;
+    return saved ?? null;
   }
 
-  /** Switches the rule off; `reason` replaces its reason when given. */
+  /**
+   * Switches the rule off; `reason` replaces its reason when given. With
+   * `ownedBy`, only a rule that owner still holds is switched off.
+   */
   async delete(
     identity: PolicyIdentity,
     kind: PolicyRuleKind,
-    reason?: string,
+    { reason, ownedBy }: { reason?: string; ownedBy?: string } = {},
   ): Promise<boolean> {
     const deleted = await this.db
       .update(policyRules)
@@ -110,6 +125,9 @@ export class PolicyRuleRepository {
           eq(policyRules.submissionId, identity.submissionId),
           eq(policyRules.kind, kind),
           eq(policyRules.active, true),
+          ownedBy === undefined
+            ? undefined
+            : eq(policyRules.createdBy, ownedBy),
         ),
       )
       .returning({ id: policyRules.id });

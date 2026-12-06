@@ -99,15 +99,21 @@ const syncEditRestriction = async (
     if (rule?.active && isDeepStrictEqual(rule.restriction, restriction)) {
       return;
     }
-    await policyRepository.upsert({
-      ...identity,
-      kind: "edit_restricted",
-      reason: RESTRICTED_REASON,
-      restriction,
-      createdBy: LICENSE_CLASSIFIER,
-    });
+    await policyRepository.upsert(
+      {
+        ...identity,
+        kind: "edit_restricted",
+        reason: RESTRICTED_REASON,
+        restriction,
+        createdBy: LICENSE_CLASSIFIER,
+      },
+      { ownedBy: LICENSE_CLASSIFIER },
+    );
   } else if (rule?.active) {
-    await policyRepository.delete(identity, "edit_restricted", LIFTED_REASON);
+    await policyRepository.delete(identity, "edit_restricted", {
+      reason: LIFTED_REASON,
+      ownedBy: LICENSE_CLASSIFIER,
+    });
   }
 };
 
