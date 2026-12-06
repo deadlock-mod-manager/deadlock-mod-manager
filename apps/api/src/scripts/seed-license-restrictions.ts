@@ -3,7 +3,7 @@
 /**
  * Imports manually reviewed license verdicts as `edit_restricted` policy rules.
  * Rules are owned by `license-audit-2026-12`, so the classifier never replaces them.
- * Classifier rules are taken over; rules a person made are left alone.
+ * Classifier rules are taken over; rules a person made, or switched off, are left alone.
  * Pass --dry-run to preview.
  *
  * Usage:
@@ -23,7 +23,11 @@ import {
 } from "@deadlock-mods/shared";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
-import { LICENSE_CLASSIFIER } from "@/services/mod-license";
+import {
+  isSwitchedOffByPerson,
+  LICENSE_CLASSIFIER,
+  RESTRICTED_REASON,
+} from "@/services/license-classifier";
 
 const SEED_OWNER = "license-audit-2026-12";
 
@@ -37,9 +41,15 @@ const verdictsSchema = z.array(
 );
 
 const seedLicenseRestrictions = async () => {
-  const [path, flag] = process.argv.slice(2);
-  if (!path) {
-    console.error(
+  const args = process.argv.slice(2);
+  const [path, flag] = args;
+  if (
+    !path ||
+    path.startsWith("-") ||
+    args.length > 2 ||
+    (flag !== undefined && flag !== "--dry-run")
+  ) {
+    logger.error(
       "Usage: seed-license-restrictions <verdicts.json> [--dry-run]",
     );
     process.exit(1);
@@ -58,23 +68,29 @@ const seedLicenseRestrictions = async () => {
     );
     if (
       existing &&
-      existing.createdBy !== SEED_OWNER &&
-      existing.createdBy !== LICENSE_CLASSIFIER
+      (isSwitchedOffByPerson(existing) ||
+        (existing.createdBy !== SEED_OWNER &&
+          existing.createdBy !== LICENSE_CLASSIFIER))
     ) {
       skipped += 1;
-      console.log(
-        `skip ${submission.submissionId} (${name}): owned by ${existing.createdBy}`,
-      );
+      logger
+        .withMetadata({
+          ...submission,
+          name,
+          owner: existing.createdBy,
+          active: existing.active,
+        })
+        .info("Skipped a rule a person owns or switched off");
       continue;
     }
-    console.log(
-      `${level.padEnd(10)} ${submission.submissionId} ${author}: ${name}`,
-    );
+    logger
+      .withMetadata({ ...submission, level, author, name, dryRun })
+      .info("Seeding license restriction");
     if (!dryRun) {
       await policyRepository.upsert({
         ...identity,
         kind: "edit_restricted",
-        reason: "The author's license restricts edits",
+        reason: RESTRICTED_REASON,
         restriction: { level, excerpt },
         createdBy: SEED_OWNER,
       });

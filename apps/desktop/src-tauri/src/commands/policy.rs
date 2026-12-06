@@ -500,7 +500,8 @@ fn load_best_manifest(path: &Path) -> Result<PolicyManifest, Error> {
     .filter_map(|candidate| fs::read(candidate).ok())
     .filter_map(|bytes| parse_manifest(&bytes).ok())
     .collect::<Vec<_>>();
-  candidates.sort_by_key(|manifest| manifest.revision);
+  // Same order as `should_replace`: a newer version wins over a higher revision.
+  candidates.sort_by_key(|manifest| (manifest.version, manifest.revision));
   Ok(candidates.pop().unwrap_or_default())
 }
 
@@ -637,6 +638,23 @@ mod tests {
     let state = PolicyState::open(path);
     assert!(state.ensure_download_allowed("snd-42").is_err());
     assert_eq!(state.manifest.read().unwrap().revision, 8);
+  }
+
+  #[test]
+  fn crash_pending_manifest_of_a_newer_version_wins_over_a_higher_revision() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("policy.json");
+    write_manifest(&path, &manifest(8, PolicyRuleKind::Blacklisted)).unwrap();
+    let mut v2 = manifest(7, PolicyRuleKind::EmergencyDisable);
+    v2.version = 2;
+    fs::write(
+      path.with_extension("json.next"),
+      serde_json::to_vec(&v2).unwrap(),
+    )
+    .unwrap();
+
+    let state = PolicyState::open(path);
+    assert_eq!(state.manifest.read().unwrap().version, 2);
   }
 
   #[test]

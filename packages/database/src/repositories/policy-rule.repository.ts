@@ -94,13 +94,15 @@ export class PolicyRuleRepository {
     return saved;
   }
 
+  /** Switches the rule off; `reason` replaces its reason when given. */
   async delete(
     identity: PolicyIdentity,
     kind: PolicyRuleKind,
+    reason?: string,
   ): Promise<boolean> {
     const deleted = await this.db
       .update(policyRules)
-      .set({ active: false, updatedAt: new Date() })
+      .set({ active: false, updatedAt: new Date(), ...(reason && { reason }) })
       .where(
         and(
           eq(policyRules.provider, identity.provider),

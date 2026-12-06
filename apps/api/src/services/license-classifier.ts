@@ -1,5 +1,5 @@
 import { ProviderError } from "@deadlock-mods/common";
-import type { EditRestriction } from "@deadlock-mods/database";
+import type { EditRestriction, PolicyRule } from "@deadlock-mods/database";
 import {
   type LicenseChecklist,
   type LicenseClassification,
@@ -26,6 +26,16 @@ const CREATIVE_COMMONS_PATTERNS = [
   /^this work is licensed under (a|the) creative commons [a-z -]+ \d\.\d( [a-z]+)? license ?\.?$/i,
   /^(cc|creative commons) (by|0)(-(nc|nd|sa))*( \d\.\d)?( (international|unported))?\.?$/i,
 ];
+
+/** `createdBy` on rules the classifier owns. Rules by anyone else are never touched. */
+export const LICENSE_CLASSIFIER = "license-classifier";
+export const RESTRICTED_REASON = "The author's license restricts edits";
+/** Marks a rule the classifier switched off itself, so a later verdict may restore it. */
+export const LIFTED_REASON = "The author's license no longer restricts edits";
+
+/** A rule switched off by a person stays off; one the classifier lifted may return. */
+export const isSwitchedOffByPerson = (rule: PolicyRule) =>
+  !rule.active && rule.reason !== LIFTED_REASON;
 
 export interface LicenseResult {
   verdict: LicenseVerdict;

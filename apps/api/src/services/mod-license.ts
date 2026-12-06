@@ -3,6 +3,7 @@ import {
   db,
   type EditRestriction,
   type LicenseChecklist,
+  type ModLicense,
   ModLicenseRepository,
   type PolicyIdentity,
   PolicyRuleRepository,
@@ -11,16 +12,25 @@ import {
 import type { GameBanana } from "@deadlock-mods/shared";
 import { env } from "@/lib/env";
 import { generateHash } from "@/lib/utils";
+import { featureFlagsService } from "./feature-flags";
 import {
   classifyWithJev,
+  isSwitchedOffByPerson,
+  LICENSE_CLASSIFIER,
+  LIFTED_REASON,
   type LicenseResult,
   licensePlainText,
+  RESTRICTED_REASON,
   restrictionFor,
   settleInCode,
 } from "./license-classifier";
 
-/** `createdBy` on rules the classifier owns. Rules by anyone else are never touched. */
-export const LICENSE_CLASSIFIER = "license-classifier";
+/**
+ * Lets the classifier write `edit_restricted` rules. Stays off until every API
+ * pod serves manifest v2, because older pods reject the kind and fail the
+ * whole manifest.
+ */
+const RESTRICTIONS_FLAG = "license-edit-restrictions";
 
 const licenseRepository = new ModLicenseRepository(db);
 const policyRepository = new PolicyRuleRepository(db);
@@ -43,6 +53,16 @@ const toChecklist = (
         ask: checklist.ask ?? [],
         onlyIfSame: checklist.only_if_same ?? [],
         no: checklist.no ?? [],
+      };
+
+const storedResult = (license: ModLicense): LicenseResult | null =>
+  license.verdict === null
+    ? null
+    : {
+        verdict: license.verdict,
+        confidence: license.confidence ?? 1,
+        classification: license.classification,
+        modelVersion: license.modelVersion ?? "rule",
       };
 
 const classify = async (
@@ -69,26 +89,34 @@ const syncEditRestriction = async (
     identity,
     "edit_restricted",
   );
-  // Rules someone else made, and rules switched off (by a moderator or an
-  // earlier allowed verdict), stay as they are.
-  if (rule && (rule.createdBy !== LICENSE_CLASSIFIER || !rule.active)) return;
+  if (
+    rule &&
+    (rule.createdBy !== LICENSE_CLASSIFIER || isSwitchedOffByPerson(rule))
+  ) {
+    return;
+  }
   if (restriction) {
-    if (rule && isDeepStrictEqual(rule.restriction, restriction)) return;
+    if (rule?.active && isDeepStrictEqual(rule.restriction, restriction)) {
+      return;
+    }
     await policyRepository.upsert({
       ...identity,
       kind: "edit_restricted",
-      reason: "The author's license restricts edits",
+      reason: RESTRICTED_REASON,
       restriction,
       createdBy: LICENSE_CLASSIFIER,
     });
-  } else if (rule) {
-    await policyRepository.delete(identity, "edit_restricted");
+  } else if (rule?.active) {
+    await policyRepository.delete(identity, "edit_restricted", LIFTED_REASON);
   }
 };
 
 /**
- * Stores a submission's license and classifies it when its text is new.
- * Unclassified texts (no API key, or Jev failed) retry on the next sync.
+ * Stores a submission's license, classifies it when its text is new, and keeps
+ * the classifier's rule in step with the verdict on every sync, so a failed
+ * rule write or a flag switched on later catches up.
+ * Unclassified texts (no API key, or Jev failed) retry on the next sync; until
+ * then an older restriction stays as it was.
  */
 export const recordModLicense = async (
   input: ModLicenseInput,
@@ -101,11 +129,14 @@ export const recordModLicense = async (
   };
   const checklist = toChecklist(input.checklist);
   const textHash = generateHash(input.license);
+  const text = licensePlainText(input.license);
   const stored = await licenseRepository.find(identity);
   const sameText = stored?.textHash === textHash;
   const sameChecklist =
     sameText && isDeepStrictEqual(stored?.checklist, checklist);
-  if (sameText && stored?.verdict !== null) {
+
+  let result = stored && sameText ? storedResult(stored) : null;
+  if (result) {
     if (!sameChecklist) {
       await licenseRepository.upsert({
         ...identity,
@@ -114,24 +145,29 @@ export const recordModLicense = async (
         textHash,
       });
     }
-    return;
+  } else {
+    result = await classify(input.modName, text, checklist, signal);
+    if (result || !sameChecklist) {
+      await licenseRepository.upsert({
+        ...identity,
+        license: input.license,
+        checklist,
+        textHash,
+        verdict: result?.verdict ?? null,
+        confidence: result?.confidence ?? null,
+        classification: result?.classification ?? null,
+        modelVersion: result?.modelVersion ?? null,
+        classifiedAt: result ? new Date() : null,
+      });
+    }
   }
 
-  const text = licensePlainText(input.license);
-  const result = await classify(input.modName, text, checklist, signal);
-  if (!result && sameChecklist) return;
-  await licenseRepository.upsert({
-    ...identity,
-    license: input.license,
-    checklist,
-    textHash,
-    verdict: result?.verdict ?? null,
-    confidence: result?.confidence ?? null,
-    classification: result?.classification ?? null,
-    modelVersion: result?.modelVersion ?? null,
-    classifiedAt: result ? new Date() : null,
-  });
-  if (result) {
+  if (
+    result &&
+    (await featureFlagsService
+      .isFeatureEnabled(RESTRICTIONS_FLAG)
+      .unwrapOr(false))
+  ) {
     await syncEditRestriction(identity, restrictionFor(result, text));
   }
 };

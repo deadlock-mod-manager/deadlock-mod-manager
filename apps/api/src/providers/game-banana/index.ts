@@ -619,7 +619,6 @@ export class GameBananaProvider extends Provider<GameBananaSubmission> {
         // A license failure must not fail the mod; an unclassified text retries next sync.
         await recordModLicense(license, options?.signal).catch(
           (error: unknown) => {
-            options?.signal?.throwIfAborted();
             wide.set("licenseError", true);
             this.logger
               .withError(error)
