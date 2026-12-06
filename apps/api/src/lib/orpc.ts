@@ -46,12 +46,16 @@ export const adminProcedure = protectedProcedure.use(requireAdmin);
 interface RateLimitOptions {
   maxRequests: number;
   windowSeconds: number;
+  /** `user` counts per signed-in user, falling back to the client IP without a session. */
+  per?: "ip" | "user";
 }
 
-/** Per-client rate limit keyed by procedure path and client IP. */
+/** Per-client rate limit keyed by procedure path and client IP or user. */
 export function createRateLimitMiddleware(options: RateLimitOptions) {
   return o.middleware(async ({ path, context, next }) => {
-    const key = `${path.join(".")}:${context.clientIp}`;
+    const userId = options.per === "user" ? context.session?.user.id : null;
+    const client = userId ? `user:${userId}` : context.clientIp;
+    const key = `${path.join(".")}:${client}`;
 
     const result = await checkRateLimit(key, {
       maxRequests: options.maxRequests,

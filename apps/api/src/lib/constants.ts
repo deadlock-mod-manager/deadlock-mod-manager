@@ -49,6 +49,10 @@ export const CACHE_TTL = {
   RELAYS_HEALTH: 24 * 60 * 60 * 1000,
   /** Source directory listing - 5 minutes */
   SOURCE_DIRECTORY: 5 * 60 * 1000,
+  /** Steam custom profile name to SteamID64 - 1 hour */
+  STEAM_VANITY: 60 * 60 * 1000,
+  /** Steam persona name and avatar - 6 hours */
+  STEAM_PERSONA: 6 * 60 * 60 * 1000,
   /** Default cache TTL (1 hour) */
   DEFAULT: 60 * 60 * 1000,
 } as const;

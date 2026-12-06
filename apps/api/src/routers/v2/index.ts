@@ -17,6 +17,7 @@ import { reportsRouter } from "./reports";
 import { serversRouter } from "./servers";
 import { sourceDirectoryRouter } from "./source-directory";
 import { squadsSyncRouter } from "./squads-sync";
+import { steamProfilesRouter } from "./steam-profiles";
 import { vpkRouter } from "./vpk";
 
 export const v2Router = {
@@ -39,5 +40,6 @@ export const v2Router = {
   ...serversRouter,
   ...sourceDirectoryRouter,
   ...squadsSyncRouter,
+  ...steamProfilesRouter,
   ...featureFlagsRouter,
 };

@@ -30,6 +30,7 @@ export * from "./schemas/report.schemas";
 export * from "./schemas/server-browser.schemas";
 export * from "./schemas/source-directory.schemas";
 export * from "./schemas/squad.schemas";
+export * from "./schemas/steam-profile.schemas";
 export * from "./schemas/sync-login.schemas";
 export * from "./taxonomy";
 export * from "./types/crosshair";
