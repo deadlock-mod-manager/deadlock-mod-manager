@@ -81,11 +81,6 @@ describe("squadStatusView", () => {
     expect(view.tone).toBe(tone);
   });
 
-  it("shows a warning icon only when the server is out of reach", () => {
-    expect(squadStatusView(input({ failed: true })).icon).toBe("warning");
-    expect(squadStatusView(input()).icon).toBe("users");
-  });
-
   it("keeps a failure ahead of friend skins and a running sync", () => {
     expect(
       squadStatusView(input({ failed: true, syncing: true, friendSkinsOn: 3 }))

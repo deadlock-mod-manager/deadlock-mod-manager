@@ -34,7 +34,6 @@ const invokeParsed = async <T>(
   return parsed.data;
 };
 
-/** Starts a Steam sign-in on the sync server and opens its page in the browser. */
 const startSyncLogin = async (serverOrigin: string): Promise<void> => {
   const { url } = await invokeParsed(
     startLoginResponseSchema,

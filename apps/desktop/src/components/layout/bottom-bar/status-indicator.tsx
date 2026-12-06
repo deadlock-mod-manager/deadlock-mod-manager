@@ -17,7 +17,6 @@ export function StatusIndicator({
   icon: PhosphorIcon;
   tooltip: ReactNode;
   className?: string;
-  /** Makes the indicator a link to this route. */
   to?: string;
 }) {
   const icon = <Icon className={cn("h-3.5 w-3.5", className)} />;

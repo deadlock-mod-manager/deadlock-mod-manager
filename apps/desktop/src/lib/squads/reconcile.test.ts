@@ -1,10 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createProfileId } from "@/types/profiles";
-import {
-  friendPlacedModIds,
-  type ProvenanceRecord,
-  sameRecord,
-} from "./provenance";
+import { type ProvenanceRecord, sameRecord } from "./provenance";
 import { squadOffers } from "./offers";
 import {
   dismissedKey,
@@ -1332,17 +1328,6 @@ describe("planReconciliation", () => {
       "install:yamato",
       "skip:vindicta",
     ]);
-  });
-});
-
-describe("friendPlacedModIds", () => {
-  it("lists the mods friends placed", () => {
-    expect(
-      friendPlacedModIds([
-        record("haze", "alice", "h1"),
-        record("seven", "bob", "s1"),
-      ]),
-    ).toEqual(new Set(["h1", "s1"]));
   });
 });
 

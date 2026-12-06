@@ -1,4 +1,3 @@
-/** Field boxes of the Squads dialogs, from the Pencil Field, Input and Notice frames. */
 export const SQUAD_FIELD = "flex flex-col gap-1.5";
 
 const LABEL = "font-semibold text-xs";

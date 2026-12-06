@@ -92,7 +92,6 @@ export type SquadsState = {
     steamId: string,
     mode: ReceptionMode,
   ) => void;
-  /** Returns the member to the user's default. */
   clearMemberReception: (squadId: string, steamId: string) => void;
   /** Marks the squad ask-only and turns its members already on auto to ask, so nothing there installs unasked. */
   askBeforeReceiving: (squadId: string) => void;

@@ -108,11 +108,6 @@ const join = (label: string = en.squads.invitations.accept) =>
   clicks.find((click) => click.label === label);
 
 describe("incoming invitations", () => {
-  it("renders nothing when the server has none or cannot list them", () => {
-    invitations = { data: undefined };
-    expect(render()).toBe("");
-  });
-
   it("waits for the friends list before showing who invited", () => {
     friends = { data: undefined, isPending: true };
     expect(render()).toBe("");

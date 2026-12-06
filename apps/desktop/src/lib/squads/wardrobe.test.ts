@@ -5,7 +5,6 @@ import {
   loadedLook,
   type OwnSkinSource,
   pickApplyProblem,
-  pickIconsKey,
   pickNowOutcome,
   pickStatus,
   pickWaitsForClose,
@@ -317,20 +316,6 @@ describe("pickWaitsForClose", () => {
     expect(waits(applied(["Haze"]))).toBe(false);
     expect(waits({ kind: "inUse" })).toBe(false);
     expect(waits(null)).toBe(false);
-  });
-});
-
-describe("pickIconsKey", () => {
-  it("says the icons follow the pick while the Squads icon HUD is loaded", () => {
-    expect(pickIconsKey("ready", true)).toBe("wardrobe.status.withIconHud");
-    expect(pickIconsKey("live", true)).toBe("wardrobe.status.withIconHud");
-  });
-
-  it("keeps the next-launch wording without it", () => {
-    expect(pickIconsKey("ready", false)).toBe("wardrobe.status.whenShown");
-    expect(pickIconsKey("refused", false)).toBe(
-      "wardrobe.status.iconsNextLaunch",
-    );
   });
 });
 

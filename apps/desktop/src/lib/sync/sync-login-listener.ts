@@ -56,7 +56,6 @@ const initSyncLoginListener = () => {
   });
 };
 
-/** Calls `subscriber` with each finished browser sign-in; returns the unsubscribe. */
 export const subscribeSyncLoginResults = (
   subscriber: SyncLoginSubscriber,
 ): (() => void) => {

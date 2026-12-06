@@ -24,11 +24,3 @@ export const memberStatus = (
   const presence = memberPresence(lastSeenAt, now);
   return presence === "online" && inGame === true ? "playing" : presence;
 };
-
-/** The dot before a member's name; a playing member's controller is in their activity badge. */
-export const presenceDot = (
-  status: MemberStatus,
-): Exclude<Presence, "unknown"> | null => {
-  if (status === "unknown") return null;
-  return status === "playing" ? "online" : status;
-};

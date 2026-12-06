@@ -12,6 +12,7 @@ import {
 } from "../schema/squads";
 
 const STEAM_PROVIDER = "steam";
+const steamAccount = alias(account, "steam_account");
 
 export type SquadPerson = {
   userId: string;
@@ -102,8 +103,6 @@ const befriend = async (
 export class SquadRepository {
   constructor(private readonly db: Database) {}
 
-  private readonly steamAccount = alias(account, "steam_account");
-
   async steamIdOf(userId: string): Promise<string | null> {
     const [row] = await this.db
       .select({ steamId: account.accountId })
@@ -145,7 +144,6 @@ export class SquadRepository {
   }
 
   async listFriends(userId: string): Promise<SquadFriendRow[]> {
-    const steamAccount = this.steamAccount;
     return await this.db
       .select({
         userId: user.id,
@@ -172,7 +170,6 @@ export class SquadRepository {
   async listRequests(
     userId: string,
   ): Promise<{ incoming: SquadRequestRow[]; outgoing: SquadRequestRow[] }> {
-    const steamAccount = this.steamAccount;
     const columns = {
       id: squadFriendRequests.id,
       createdAt: squadFriendRequests.createdAt,

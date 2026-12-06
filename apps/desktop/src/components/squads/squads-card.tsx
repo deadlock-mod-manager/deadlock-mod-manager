@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const PADDING_CLASS = {
   none: "",
   compact: "p-[15px]",
-  /** Pencil pads 18px inside a 1px stroke; the CSS border sits outside the padding. */
+  /** The 1px border sits outside the padding, so 17px reads as 18px. */
   regular: "p-[17px]",
   roomy: "p-[18px]",
 } as const;
@@ -18,9 +18,7 @@ type SquadsCardProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   as?: "section" | "div";
   padding?: keyof typeof PADDING_CLASS;
   border?: keyof typeof BORDER_CLASS;
-  /** Lays the content out as a column with 12px gaps. */
   stacked?: boolean;
-  /** An uppercase label above the content. */
   heading?: ReactNode;
 };
 

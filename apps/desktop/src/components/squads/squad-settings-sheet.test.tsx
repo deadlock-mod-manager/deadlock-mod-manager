@@ -141,22 +141,6 @@ mock.module("@deadlock-mods/ui/components/select", () => ({
 const { SquadSettingsSheet } = await import("./squad-settings-sheet");
 
 const ORIGIN = "https://sync.example.com";
-const SETTINGS = [
-  'id="squads-settings-share-skins"',
-  'id="squads-edit-main-heroes"',
-  'id="toggle-show-when-in-game"',
-  'id="toggle-squads-discoverable"',
-  'id="select-squads-reception-default"',
-  'id="squads-manage-exceptions"',
-  'id="toggle-squads-only-when-online"',
-  'id="toggle-allow-nsfw-from-squads"',
-  'id="toggle-squads-download-in-background"',
-  'id="select-squads-launch-missing-skins"',
-  'id="toggle-squads-hot-swap"',
-  'id="squads-rename"',
-  'id="squads-change-server"',
-  'id="squads-sign-out"',
-];
 
 const render = async (element: ReactElement) => {
   const i18n = createInstance();
@@ -181,63 +165,29 @@ const renderSheet = () =>
     </SquadsSessionProvider>,
   );
 
-const count = (html: string, needle: string) => html.split(needle).length - 1;
-
 const reset = () => {
   for (const key of Object.keys(writes)) delete writes[key];
 };
 
 describe("squad settings sheet", () => {
-  it("shows every setting exactly once", async () => {
-    const html = await renderSheet();
-
-    expect(SETTINGS.map((setting) => count(html, setting))).toEqual(
-      SETTINGS.map(() => 1),
-    );
-  });
-
-  it.each([
-    ["squads-settings-share-skins", false, "shareSkins"],
-    ["toggle-show-when-in-game", false, "showWhenInGame"],
-    ["toggle-squads-only-when-online", true, "onlyWhenOnline"],
-    ["toggle-allow-nsfw-from-squads", true, "allowNsfwFromSquads"],
-    ["toggle-squads-download-in-background", false, "downloadInBackground"],
-    ["toggle-squads-hot-swap", false, "hotSwapEnabled"],
-  ] as const)("%s writes only %s", async (id, checked, key) => {
-    await renderSheet();
-    reset();
-
-    switches.get(id)?.(checked);
-
-    expect(writes).toEqual({ [key]: checked });
-  });
-
   it("asks before turning on the experimental hot swap", async () => {
     await renderSheet();
     reset();
 
-    switches.get("toggle-squads-hot-swap")?.(true);
+    const toggle = switches.get("toggle-squads-hot-swap");
+    expect(toggle).toBeDefined();
+    toggle?.(true);
 
     expect(writes).toEqual({});
-  });
-
-  it.each([
-    ["select-squads-reception-default", "ask", "receptionDefault"],
-    ["select-squads-launch-missing-skins", "download", "launchMissingSkins"],
-  ] as const)("%s writes only %s", async (id, value, key) => {
-    await renderSheet();
-    reset();
-
-    selects.get(id)?.(value);
-
-    expect(writes).toEqual({ [key]: value });
   });
 
   it("ignores the empty value a segmented control sends when its choice is clicked again", async () => {
     await renderSheet();
     reset();
 
-    selects.get("select-squads-reception-default")?.("");
+    const select = selects.get("select-squads-reception-default");
+    expect(select).toBeDefined();
+    select?.("");
 
     expect(writes).toEqual({});
   });

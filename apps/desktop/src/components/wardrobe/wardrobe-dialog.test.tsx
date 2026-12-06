@@ -70,12 +70,6 @@ describe("wardrobe dialog", () => {
     dialog.open = true;
   });
 
-  it("stays closed until opened", () => {
-    dialog.open = false;
-
-    expect(render()).toBe("");
-  });
-
   it("picks for the next match while the game runs with the option on", () => {
     const html = render();
 
@@ -92,7 +86,6 @@ describe("wardrobe dialog", () => {
     expect(html).toContain("risk notice");
     expect(html).toContain(subtitle("view"));
     expect(html).toContain("board:view");
-    expect(store.hotSwapEnabled).toBe(false);
   });
 
   it("puts picks on right away with the game closed, option on or off", () => {

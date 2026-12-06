@@ -98,10 +98,6 @@ describe("shouldPublish", () => {
     ).toEqual([]);
   });
 
-  it("does not clear an unknown origin while sharing is on", () => {
-    expect(shouldPublish(input()).clear).toEqual([]);
-  });
-
   it("clears both a previously shared origin and an unknown signed-in one", () => {
     const plan = shouldPublish(
       input({

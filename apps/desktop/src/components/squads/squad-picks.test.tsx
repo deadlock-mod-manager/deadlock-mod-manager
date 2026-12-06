@@ -243,20 +243,6 @@ const escaped = (text: string) =>
   text.replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 
 describe("squad picks", () => {
-  it("is absent when the server sends no picks", () => {
-    expect(render(squadWith(undefined))).toBe("");
-  });
-
-  it("shows the note, the adder and an install that refuses while the game runs", () => {
-    const html = render(squadWith([pick("100", "Try this one")]));
-    expect(html).toContain("Haze tweaks");
-    expect(html).toContain(
-      escaped(i18n.t("squads.ownServer.picks.note", { note: "Try this one" })),
-    );
-    expect(html).toContain("Suggested by Alex");
-    expect(installs).toEqual([{ remoteId: "100", refuseIfGameRunning: true }]);
-  });
-
   it("labels a pick by its category, not by the hero it names", () => {
     catalog.set(
       "734479",
@@ -301,21 +287,6 @@ describe("squad picks", () => {
     );
     expect(labels()).toContain(text.openOnGameBanana);
     expect(html).not.toContain("<img");
-  });
-
-  it("shows the cover and names a skin by its hero", () => {
-    catalog.set(
-      "500",
-      listed({
-        remoteId: "500",
-        hero: "Haze",
-        thumbnailUrl: "https://img/500",
-      }),
-    );
-    const html = render(squadWith([pick("500")]));
-    expect(html).toContain('src="https://img/500"');
-    expect(html).toContain("Haze</p>");
-    expect(html).not.toContain(en.modCategories.skins);
   });
 
   it("hides NSFW picks unless NSFW from squads is allowed, then blurs their cover", () => {

@@ -80,7 +80,6 @@ type SquadButtonOptions = {
   variant: SquadButtonVariant;
 };
 
-/** Button boxes of the Squads screens, from the Pencil Button components. */
 export const squadButtonVariants = ({ size, variant }: SquadButtonOptions) => {
   const { base, variants }: SizeClass = SIZE_CLASS[size];
   return [base, variants[variant], VARIANT_CLASS[variant]]

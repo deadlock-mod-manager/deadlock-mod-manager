@@ -15,7 +15,6 @@ type WardrobePickStatusInput = {
   hotSwapStatus: HotSwapStatus | null;
 };
 
-/** What the Wardrobe says about the picked hero's skin, if anything. */
 export const wardrobePickStatus = ({
   mode,
   hero,

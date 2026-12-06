@@ -5,7 +5,6 @@ import type { LocalMod, ModFileTree } from "@/types/mods";
 import type { HotSwapStatus, OverlayPicks } from "./hot-swap";
 import type { MatchmakingPause } from "./matchmaking-guard";
 
-/** What a wardrobe card shows of one of the user's skins. */
 export type WardrobeSkin = Pick<
   LocalMod,
   "remoteId" | "name" | "author" | "images" | "thumbnailUrl" | "isNSFW"

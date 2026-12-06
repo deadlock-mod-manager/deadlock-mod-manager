@@ -11,7 +11,7 @@ const TITLE = "min-w-0 break-words font-bold text-[17px] tracking-normal";
 const BODY = "flex flex-col px-[21px] pt-3.5 pb-[18px]";
 const FOOTER = "gap-2 border-t bg-black/10 px-[21px] pb-[13px] sm:space-x-0";
 
-/** Sections are padded 21px a side: 22px in the design, less the 1px dialog border. */
+/** Sections pad 21px a side, which with the 1px dialog border makes 22px. */
 export const SQUAD_DIALOG = {
   content: `${CONTENT} rounded-[14px] sm:max-w-[437px]`,
   header: `${HEADER} gap-1.5 space-y-0`,

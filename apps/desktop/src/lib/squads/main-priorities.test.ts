@@ -4,7 +4,6 @@ import {
   addSuggestedHeroes,
   heroesByTier,
   type MainRoster,
-  pruneMainPriorities,
   setHeroTier,
 } from "./main-priorities";
 
@@ -65,14 +64,6 @@ describe("setHeroTier", () => {
     expect(setHeroTier(full, "Hero 0", null)).toEqual(
       roster(full.heroes.slice(1)),
     );
-  });
-});
-
-describe("pruneMainPriorities", () => {
-  it("keeps tiers of mains only", () => {
-    expect(
-      pruneMainPriorities(["Haze"], { Haze: "top", Wraith: "high" }),
-    ).toEqual({ Haze: "top" });
   });
 });
 

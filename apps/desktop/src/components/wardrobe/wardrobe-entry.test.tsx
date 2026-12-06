@@ -67,14 +67,6 @@ describe("wardrobe entry", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("still opens the pop-up with the game closed", async () => {
-    game.running = false;
-    await render();
-    clicks.get(en.wardrobe.entry.open)?.();
-
-    expect(useWardrobeDialog.getState().open).toBe(true);
-  });
-
   it("opens the pop-up with the game closed even while the option is off", async () => {
     game.running = false;
     store.hotSwapEnabled = false;

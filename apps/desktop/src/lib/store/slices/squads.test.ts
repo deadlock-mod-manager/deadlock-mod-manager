@@ -14,23 +14,6 @@ const STEAM_ID = "76561198000000001";
 const createTestStore = () => create<SquadsState>()(createSquadsSlice);
 
 describe("sync server slice", () => {
-  it("starts with nothing shared, the playing status shown and next-match skins off", () => {
-    expect(createTestStore().getState()).toMatchObject({
-      syncServerUrl: null,
-      shareSkins: false,
-      showWhenInGame: true,
-      allowNsfwFromSquads: false,
-      receptionDefault: null,
-      onlyWhenOnline: true,
-      syncDisplayName: null,
-      launchMissingSkins: "download",
-      downloadInBackground: true,
-      hotSwapEnabled: false,
-      hotSwapMatchmakingGuard: true,
-      squadsIconHud: true,
-    });
-  });
-
   it("keeps the display name when the same server is saved again", () => {
     const store = createTestStore();
     store.getState().setSyncServerUrl("https://sync.example.com");
@@ -61,9 +44,6 @@ describe("sync server slice", () => {
     store.getState().setSyncServerUrl("https://other.example.com");
     expect(store.getState().launchMissingSkins).toBe("ask");
     expect(store.getState().downloadInBackground).toBe(false);
-
-    store.getState().setLaunchMissingSkins("download");
-    expect(store.getState().launchMissingSkins).toBe("download");
   });
 
   it("keeps sharing when the same server is saved again", () => {

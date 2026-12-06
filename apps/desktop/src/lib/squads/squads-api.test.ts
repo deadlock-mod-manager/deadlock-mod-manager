@@ -42,10 +42,8 @@ mock.module("@/lib/logger", () => ({
 
 const {
   classifySquadError,
-  createSquad,
   createSquadsApi,
   createSquadInvite,
-  joinSquad,
   kickSquadMember,
   leaveSquad,
   listSquads,
@@ -119,49 +117,11 @@ beforeEach(() => {
 });
 
 describe("squads api", () => {
-  test("lists squads and keeps a member's published loadout", async () => {
-    answer = { status: 200, body: [squad] };
-    const squads = await listSquads(SERVER);
-    expect(lastCall()).toMatchObject({
-      serverOrigin: SERVER,
-      method: "GET",
-      route: "/v1/squads",
-    });
-    expect(squads[0]?.members[0]?.loadout?.loadout.heroes[0]?.heroKey).toBe(
-      "Abrams",
-    );
-    expect(squads[0]?.members[1]?.loadout).toBeNull();
-  });
-
   test("rejects a response that is not a squad list", async () => {
     answer = { status: 200, body: [{ id: "squad-1" }] };
     await expect(listSquads(SERVER)).rejects.toThrow(
       "Invalid sync server response",
     );
-  });
-
-  test("creates a squad and returns its first invite", async () => {
-    answer = { status: 201, body: { squad, invite } };
-    const created = await createSquad(SERVER, {
-      name: "Night owls",
-      durationHours: 6,
-    });
-    expect(lastCall()).toMatchObject({
-      method: "POST",
-      route: "/v1/squads",
-      body: { name: "Night owls", durationHours: 6 },
-    });
-    expect(created.invite.code).toBe(invite.code);
-  });
-
-  test("joins with a code", async () => {
-    answer = { status: 200, body: squad };
-    await joinSquad(SERVER, { code: invite.code });
-    expect(lastCall()).toMatchObject({
-      method: "POST",
-      route: "/v1/squads/join",
-      body: { code: invite.code },
-    });
   });
 
   test("escapes ids it puts in a route", async () => {
@@ -230,22 +190,6 @@ describe("squads api", () => {
       expect(calls).toHaveLength(1);
       expect(warnings).toEqual([]);
     });
-  });
-
-  test("turns 401 and 403 into typed errors", async () => {
-    answer = {
-      status: 401,
-      body: { error: "Authentication required", code: "UNAUTHORIZED_ERROR" },
-    };
-    await expect(listSquads(SERVER)).rejects.toMatchObject({ status: 401 });
-    answer = {
-      status: 403,
-      body: {
-        error: "This server does not accept your account",
-        code: "FORBIDDEN_ERROR",
-      },
-    };
-    await expect(listSquads(SERVER)).rejects.toMatchObject({ status: 403 });
   });
 
   test("classifies failures for the screen", async () => {

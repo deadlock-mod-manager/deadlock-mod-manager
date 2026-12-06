@@ -130,9 +130,7 @@ const toMember = (
  * It never expires and has no picks or invitations, which the DMM backend does not offer.
  */
 export const toFriendsSquad = (
-  caller: Pick<SquadPerson, "steamId" | "name"> & {
-    profile: SquadProfileRow | null;
-  },
+  caller: Person,
   friends: readonly SquadFriendRow[],
   now: Date,
 ): Squad => ({

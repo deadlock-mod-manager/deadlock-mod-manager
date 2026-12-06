@@ -31,7 +31,6 @@ type AuthModalProps = {
   prominent?: boolean;
   className?: string;
   label?: string;
-  /** Runs before the browser sign-in opens. */
   onSignInStart?: () => void;
 };
 
