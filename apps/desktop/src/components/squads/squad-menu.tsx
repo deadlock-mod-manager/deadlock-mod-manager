@@ -23,24 +23,19 @@ import {
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { SquadConfirmDialog } from "./squad-confirm-dialog";
+import { useSquadsSession } from "./squads-session-context";
 
 const ITEM_CLASS =
   "gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] leading-[1.21] [&>svg]:size-[15px]";
 
 type SquadMenuProps = {
-  serverOrigin: string;
   squad: Squad;
-  steamId: string;
   isOwner: boolean;
 };
 
-export const SquadMenu = ({
-  serverOrigin,
-  squad,
-  steamId,
-  isOwner,
-}: SquadMenuProps) => {
+export const SquadMenu = ({ squad, isOwner }: SquadMenuProps) => {
   const { t } = useTranslation();
+  const { serverOrigin, steamId } = useSquadsSession();
   const setSharing = useSetSquadSharing(serverOrigin);
   const leave = useLeaveSquad(serverOrigin);
   const remove = useDeleteSquad(serverOrigin);
@@ -61,7 +56,7 @@ export const SquadMenu = ({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            aria-label={t("squads.redesign.e.menu.label", { name: squad.name })}
+            aria-label={t("squads.ownServer.menu.label", { name: squad.name })}
             className='size-[34px] rounded-[8px]'
             size='icon'
             variant='outline'>
@@ -85,17 +80,17 @@ export const SquadMenu = ({
               <span>
                 {t(
                   sharesHere
-                    ? "squads.redesign.e.menu.stopSharing"
-                    : "squads.redesign.e.menu.shareHere",
+                    ? "squads.ownServer.menu.stopSharing"
+                    : "squads.ownServer.menu.shareHere",
                 )}
               </span>
               <span className='text-[#A39C90] text-[11px]'>
                 {t(
                   !shareSkins
-                    ? "squads.redesign.e.menu.masterOffHint"
+                    ? "squads.ownServer.menu.masterOffHint"
                     : sharesHere
-                      ? "squads.redesign.e.menu.stopSharingHint"
-                      : "squads.redesign.e.menu.shareHereHint",
+                      ? "squads.ownServer.menu.stopSharingHint"
+                      : "squads.ownServer.menu.shareHereHint",
                 )}
               </span>
             </span>

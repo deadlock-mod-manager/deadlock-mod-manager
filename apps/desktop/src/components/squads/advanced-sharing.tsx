@@ -7,14 +7,11 @@ import { AdvancedGroup } from "./advanced-group";
 import { AdvancedRow } from "./advanced-row";
 import { AdvancedSwitchRow } from "./advanced-switch-row";
 import { EditMainHeroesDialog } from "./edit-main-heroes-dialog";
+import { useSquadsSession } from "./squads-session-context";
 
-type AdvancedSharingProps = {
-  /** Null while signed out. */
-  steamId: string | null;
-};
-
-export const AdvancedSharing = ({ steamId }: AdvancedSharingProps) => {
+export const AdvancedSharing = () => {
   const { t } = useTranslation();
+  const { steamId } = useSquadsSession();
   const shareSkins = usePersistedStore((state) => state.shareSkins);
   const setShareSkins = usePersistedStore((state) => state.setShareSkins);
   const mainHeroes = usePersistedStore((state) => state.mainHeroes);
@@ -24,17 +21,17 @@ export const AdvancedSharing = ({ steamId }: AdvancedSharingProps) => {
   return (
     <AdvancedGroup
       id='squads-settings-sharing'
-      title={t("squads.redesign.c.groups.sharing")}>
+      title={t("squads.settings.groups.sharing")}>
       <AdvancedSwitchRow
         checked={shareSkins}
         description={t(
           noMains
-            ? "squads.redesign.c.shareSkins.descriptionAll"
-            : "squads.redesign.c.shareSkins.description",
+            ? "squads.settings.shareSkins.descriptionAll"
+            : "squads.settings.shareSkins.description",
         )}
         id='squads-settings-share-skins'
         onCheckedChange={setShareSkins}
-        title={t("squads.redesign.c.shareSkins.title")}
+        title={t("squads.settings.shareSkins.title")}
       />
       <AdvancedRow
         control={
@@ -42,15 +39,13 @@ export const AdvancedSharing = ({ steamId }: AdvancedSharingProps) => {
             icon={PencilSimpleIcon}
             id='squads-edit-main-heroes'
             onClick={() => setEditOpen(true)}>
-            {t("squads.redesign.c.mainHeroes.edit")}
+            {t("squads.settings.mainHeroes.edit")}
           </AdvancedButton>
         }
         description={
-          noMains
-            ? t("squads.redesign.c.mainHeroes.none")
-            : mainHeroes.join(", ")
+          noMains ? t("squads.settings.mainHeroes.none") : mainHeroes.join(", ")
         }
-        title={t("squads.redesign.c.mainHeroes.title")}
+        title={t("squads.settings.mainHeroes.title")}
       />
       <EditMainHeroesDialog
         onOpenChange={setEditOpen}

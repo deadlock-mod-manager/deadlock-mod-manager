@@ -23,8 +23,10 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::live_bridge::protocol::{self, BridgeLine, BridgeState, LiveScoreboard};
+pub use matchmaking::MatchmakingState;
+use matchmaking::MatchmakingTracker;
 
-pub mod guard;
+mod matchmaking;
 
 /// Where the match is. The game logs its state as it moves through them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -50,24 +52,6 @@ impl GamePhase {
       _ => Self::Ended,
     }
   }
-}
-
-/// Whether the player may be in matchmaking or in a match it found. Next-match
-/// skins stay off while it is anything but `Idle`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "camelCase")]
-pub enum MatchmakingGuard {
-  Idle,
-  /// Queued, or in a match this client did not start, until back in the hideout.
-  Active,
-  /// In a party someone else leads: its matches start without a line in this
-  /// client's log, so the skins stay off until the player leaves it.
-  Member,
-  /// The log cannot tell: missing, unreadable, or left from an earlier run
-  /// because the running game does not write it.
-  #[default]
-  Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -109,7 +93,7 @@ pub struct LiveMatchStatus {
   pub scoreboard: Option<LiveScoreboard>,
   /// The match played last, until matchmaking starts again.
   pub last_match: Option<FinishedMatch>,
-  pub matchmaking: MatchmakingGuard,
+  pub matchmaking: MatchmakingState,
 }
 
 fn console_log_path(game_path: &Path) -> PathBuf {
@@ -136,97 +120,10 @@ pub fn cached_game_path(resolve: impl FnOnce() -> Option<PathBuf>) -> Option<Pat
   cached.clone()
 }
 
-static GAME_RUNNING_SINCE: LazyLock<Mutex<Option<SystemTime>>> = LazyLock::new(Mutex::default);
-
-/// Records whether the game runs, from the process scans the app already does.
-/// `started` is the process start when the OS tells it; otherwise the first
-/// scan that saw the game stands in.
-pub fn note_game_running(running: bool, started: Option<SystemTime>) {
-  let mut since = GAME_RUNNING_SINCE
-    .lock()
-    .unwrap_or_else(|error| error.into_inner());
-  *since = running.then(|| started.or(*since).unwrap_or_else(SystemTime::now));
-}
-
-fn game_running_since() -> Option<SystemTime> {
-  *GAME_RUNNING_SINCE
-    .lock()
-    .unwrap_or_else(|error| error.into_inner())
-}
-
-/// Without `-condebug` the game leaves the log of an earlier run in place,
-/// which would read as "not in matchmaking".
-fn written_by_running_game(path: &Path, since: Option<SystemTime>) -> bool {
-  let modified = std::fs::metadata(path)
-    .and_then(|metadata| metadata.modified())
-    .ok();
-  written_since(since, modified)
-}
-
-fn written_since(game_started: Option<SystemTime>, modified: Option<SystemTime>) -> bool {
-  matches!((game_started, modified), (Some(started), Some(modified)) if modified >= started)
-}
-
 /// Matches from this session are worth remembering even after the lobby closes:
 /// deadlock-api ingests with a day of delay, so they are exactly the ones its
 /// history is missing.
 const RECENT_LIMIT: usize = 20;
-
-/// How far matchmaking got, for [`MatchmakingGuard`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Matchmaking {
-  #[default]
-  Off,
-  Queued,
-  /// A lobby this client did not start exists. Only the hideout loading after
-  /// it ends this: the queue's stop lines may come as the match is found.
-  Matched,
-}
-
-/// The player's party, from the party messages this client sends. A member's
-/// queue and match-found states reach it without a log line.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Party {
-  #[default]
-  Solo,
-  Leader,
-  /// Joined someone's party, or sent a party message without a create or join
-  /// this run, so whoever leads it is unknown.
-  Member,
-}
-
-impl Party {
-  /// The party after the GC message `name` (without `k_EMsg`), which the
-  /// client sent or, when `sent` is false, received.
-  fn after_message(self, sent: bool, name: &str) -> Self {
-    // Guild invites, not parties.
-    if name.contains("Cabal") {
-      return self;
-    }
-    match (sent, name) {
-      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => Self::Solo,
-      (
-        true,
-        "ClientToGCPartyJoin"
-        | "ClientToGCPartyJoinViaCode"
-        | "GCPartyInviteResponse"
-        | "GCLobbyInviteResponse",
-      ) => Self::Member,
-      // Only the leader starts a party's match or invites into it.
-      (
-        true,
-        "ClientToGCPartyCreate" | "ClientToGCPartyStartMatch" | "ClientToGCPartyInviteUser",
-      ) => Self::Leader,
-      (false, "GCToClientPartyEvent") if self != Self::Leader => Self::Member,
-      (true, _) => match name.strip_prefix("ClientToGCParty") {
-        Some(rest) if rest.starts_with("Join") => Self::Member,
-        Some(_) if self == Self::Solo => Self::Member,
-        _ => self,
-      },
-      _ => self,
-    }
-  }
-}
 
 /// What the log says the player is doing right now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -241,23 +138,7 @@ pub struct LivePhase {
   /// Taken from the bridge when a started match's lobby closes, and dropped
   /// once the player queues or joins another lobby.
   last_match: Option<FinishedMatch>,
-  matchmaking: Matchmaking,
-  /// This client started the match about to load: a private lobby it leads or
-  /// a bot match. Cleared when the hideout loads.
-  own_match_start: bool,
-  party: Party,
-}
-
-impl LivePhase {
-  fn guard(&self) -> MatchmakingGuard {
-    if self.party == Party::Member {
-      MatchmakingGuard::Member
-    } else if self.matchmaking == Matchmaking::Off {
-      MatchmakingGuard::Idle
-    } else {
-      MatchmakingGuard::Active
-    }
-  }
+  matchmaking: MatchmakingTracker,
 }
 
 #[cfg(feature = "plugins")]
@@ -402,39 +283,17 @@ fn fold_observing(
       LogEvent::QueueStarted(at) => {
         phase.queued_since = Some(at);
         phase.last_match = None;
-        phase.matchmaking = Matchmaking::Queued;
-        // A private start that led nowhere does not cover the queue's match.
-        phase.own_match_start = false;
+        phase.matchmaking.queue_started();
       }
       LogEvent::QueueStopped => {
         phase.queued_since = None;
-        if phase.matchmaking == Matchmaking::Queued {
-          phase.matchmaking = Matchmaking::Off;
-        }
+        phase.matchmaking.queue_stopped();
       }
-      LogEvent::PartyMessage { sent, name } => {
-        phase.party = phase.party.after_message(sent, name);
-        if sent && name == "ClientToGCPartyStartMatch" {
-          phase.own_match_start = true;
-        }
-      }
-      LogEvent::BotMatch => phase.own_match_start = true,
-      LogEvent::Map(name) => {
-        phase.matchmaking = match (phase.matchmaking, name) {
-          (Matchmaking::Matched, "dl_hideout") => Matchmaking::Off,
-          // A match whose lobby line was missed still holds.
-          (_, "start") if !phase.own_match_start => Matchmaking::Matched,
-          (unchanged, _) => unchanged,
-        };
-        if name == "dl_hideout" {
-          phase.own_match_start = false;
-        }
-      }
+      LogEvent::PartyMessage { sent, name } => phase.matchmaking.party_message(sent, name),
+      LogEvent::BotMatch => phase.matchmaking.bot_match(),
+      LogEvent::Map(name) => phase.matchmaking.map_loaded(name),
       LogEvent::LobbyCreated { lobby_id, match_id } => {
-        // Holds even after a stop line: the queue may stop as the match is found.
-        if !phase.own_match_start {
-          phase.matchmaking = Matchmaking::Matched;
-        }
+        phase.matchmaking.lobby_created();
         if !phase.recent_match_ids.iter().any(|id| id == match_id) {
           phase.recent_match_ids.push(match_id.to_owned());
           if phase.recent_match_ids.len() > RECENT_LIMIT {
@@ -529,8 +388,8 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
     return LiveMatchStatus::default();
   }
 
-  let since = game_running_since();
-  let written = written_by_running_game(&path, since);
+  let since = crate::game_session::running_since();
+  let written = crate::game_session::current_run_log(&path);
   let Some(phase) = phase(&path, since, written) else {
     return LiveMatchStatus {
       console_log_available: true,
@@ -538,9 +397,9 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
     };
   };
   let matchmaking = if written {
-    phase.guard()
+    phase.matchmaking.state()
   } else {
-    MatchmakingGuard::Unknown
+    MatchmakingState::Unknown
   };
   LiveMatchStatus {
     console_log_available: true,
@@ -731,271 +590,6 @@ mod tests {
     assert_eq!(cancelled.queued_since, None);
   }
 
-  fn matchmaking_after(log: &str) -> Matchmaking {
-    fold_phase(log, LivePhase::default()).matchmaking
-  }
-
-  const STOPPED_BY_GC: &str =
-    "12/01 10:20:00 [GCClient] Recv msg 9097 (k_EMsgGCToClientMatchmakingStopped), 6 bytes";
-  const MATCH_MAP: &str = "12/01 10:13:03 [Client] Map: \"start\"";
-  const HIDEOUT_MAP: &str = "12/01 10:14:01 [Client] Map: \"dl_hideout\"";
-
-  #[test]
-  fn only_a_log_written_since_the_game_started_can_tell() {
-    let started = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000);
-    let before = started - std::time::Duration::from_secs(1);
-    let after = started + std::time::Duration::from_secs(1);
-
-    assert!(written_since(Some(started), Some(after)));
-    // Left from an earlier run: the game does not write it this time.
-    assert!(!written_since(Some(started), Some(before)));
-    assert!(!written_since(None, Some(after)));
-    assert!(!written_since(Some(started), None));
-  }
-
-  #[test]
-  fn starting_matchmaking_holds_the_guard() {
-    assert_eq!(matchmaking_after(QUEUED), Matchmaking::Queued);
-  }
-
-  #[test]
-  fn cancelling_or_the_gc_stopping_the_queue_releases_the_guard() {
-    let cancel = "[GCClient] Send msg 9012 (k_EMsgClientToGCStopMatchmaking), 8 bytes";
-    assert_eq!(
-      matchmaking_after(&format!("{QUEUED}\n{cancel}\n")),
-      Matchmaking::Off
-    );
-    assert_eq!(
-      matchmaking_after(&format!("{QUEUED}\n{STOPPED_BY_GC}\n")),
-      Matchmaking::Off
-    );
-    // The receive line's exact shape is unseen; the bare name is enough.
-    assert_eq!(
-      matchmaking_after(&format!("{QUEUED}\nk_EMsgGCToClientMatchmakingStopped\n")),
-      Matchmaking::Off
-    );
-  }
-
-  #[test]
-  fn a_found_match_holds_the_guard_until_the_hideout_loads_after_it() {
-    let in_match = matchmaking_after(&format!("{QUEUED}\n{HIDEOUT_MAP}\n{MATCH_MAP}\n"));
-    assert_eq!(in_match, Matchmaking::Matched);
-    // A stop line as the match is found must not release it.
-    let stopped = fold_phase(
-      &format!("{QUEUED}\n{CREATED}\n{STOPPED_BY_GC}\n{MATCH_MAP}\n"),
-      LivePhase::default(),
-    );
-    assert_eq!(stopped.matchmaking, Matchmaking::Matched);
-
-    assert_eq!(
-      fold_phase(HIDEOUT_MAP, stopped).matchmaking,
-      Matchmaking::Off
-    );
-  }
-
-  /// A private lobby this client leads, in the order a real log wrote it.
-  const PRIVATE_MATCH: &str =
-    "12/01 16:03:51 Local bot match: Init. -citadel_local_lobby='', -citadel_local_report_port=0
-12/01 16:03:59 [Client] Map: \"dl_hideout\"
-12/01 16:08:53 [GCClient] Send msg 9123 (k_EMsgClientToGCPartyCreate), 269 bytes
-12/01 16:08:54 [GCClient] Recv msg 9124 (k_EMsgClientToGCPartyCreateResponse), 28 bytes
-12/01 16:08:55 [GCClient] Send msg 9129 (k_EMsgClientToGCPartyAction), 30 bytes
-12/01 16:09:07 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes
-12/01 16:09:09 [GCClient] Send msg 9131 (k_EMsgClientToGCPartyStartMatch), 26 bytes
-12/01 16:09:09 [GCClient] Recv msg 9132 (k_EMsgClientToGCPartyStartMatchResponse), 21 bytes
-12/01 16:09:10 Lobby 7 for Match 70 created
-12/01 16:09:11 [Client] Map: \"start\"
-";
-  const BACK_IN_HIDEOUT: &str = "12/01 16:12:57 [Client] Map: \"<empty>\"
-12/01 16:12:57 Lobby 7 for Match 70 destroyed
-12/01 16:12:57 [GCClient] Send msg 10023 (k_EMsgServerToGCEnterMatchmaking), 43 bytes
-12/01 16:12:58 [Client] Map: \"dl_hideout\"
-";
-  const LEAVE: &str =
-    "12/01 16:13:01 [GCClient] Send msg 9125 (k_EMsgClientToGCPartyLeave), 26 bytes";
-  const JOIN: &str =
-    "12/01 16:13:05 [GCClient] Send msg 9127 (k_EMsgClientToGCPartyJoinViaCode), 30 bytes";
-  const CANCEL: &str = "[GCClient] Send msg 9012 (k_EMsgClientToGCStopMatchmaking), 8 bytes";
-
-  fn guard_after(log: &str) -> MatchmakingGuard {
-    fold_phase(log, LivePhase::default()).guard()
-  }
-
-  #[test]
-  fn a_private_lobby_the_player_starts_never_holds_the_guard() {
-    let in_match = fold_phase(PRIVATE_MATCH, LivePhase::default());
-    assert_eq!(in_match.guard(), MatchmakingGuard::Idle);
-    assert_eq!(
-      fold_phase(BACK_IN_HIDEOUT, in_match).guard(),
-      MatchmakingGuard::Idle
-    );
-  }
-
-  #[test]
-  fn a_lobby_the_player_did_not_start_holds_the_guard() {
-    // The bot line at boot comes before the first hideout and starts nothing.
-    let boot =
-      "12/01 16:03:51 Local bot match: Init.\n12/01 16:03:59 [Client] Map: \"dl_hideout\"\n";
-    assert_eq!(
-      guard_after(&format!("{boot}{CREATED}\n")),
-      MatchmakingGuard::Active
-    );
-    // A start from before the last hideout does not cover the next lobby.
-    assert_eq!(
-      guard_after(&format!("{PRIVATE_MATCH}{BACK_IN_HIDEOUT}{CREATED}\n")),
-      MatchmakingGuard::Active
-    );
-    // A missed lobby line: the match's map still holds it.
-    assert_eq!(
-      guard_after(&format!("{HIDEOUT_MAP}\n{MATCH_MAP}\n")),
-      MatchmakingGuard::Active
-    );
-  }
-
-  #[test]
-  fn a_queue_after_a_private_start_that_led_nowhere_still_holds() {
-    let start = "[GCClient] Send msg 9131 (k_EMsgClientToGCPartyStartMatch), 26 bytes";
-    let log = format!(
-      "{HIDEOUT_MAP}
-{start}
-{QUEUED}
-{CREATED}
-{CANCEL}
-{MATCH_MAP}
-"
-    );
-    assert_eq!(guard_after(&log), MatchmakingGuard::Active);
-  }
-
-  #[test]
-  fn a_bot_match_never_holds_the_guard() {
-    let log =
-      format!("{HIDEOUT_MAP}\n12/01 10:20:00 Local bot match: Init.\n{CREATED}\n{MATCH_MAP}\n");
-    assert_eq!(guard_after(&log), MatchmakingGuard::Idle);
-  }
-
-  #[test]
-  fn a_stop_before_the_lobby_line_does_not_release_the_match() {
-    for stop in [CANCEL, STOPPED_BY_GC] {
-      let found = fold_phase(&format!("{QUEUED}\n{stop}\n"), LivePhase::default());
-      // Queued only: the stop may release.
-      assert_eq!(found.guard(), MatchmakingGuard::Idle, "{stop}");
-      let lobby = fold_phase(CREATED, found);
-      assert_eq!(lobby.guard(), MatchmakingGuard::Active, "{stop}");
-      // Only the hideout releases it.
-      let stopped_again = fold_phase(stop, lobby);
-      assert_eq!(stopped_again.guard(), MatchmakingGuard::Active, "{stop}");
-      assert_eq!(
-        fold_phase(HIDEOUT_MAP, stopped_again).guard(),
-        MatchmakingGuard::Idle
-      );
-    }
-  }
-
-  #[test]
-  fn a_party_member_holds_the_guard_until_leaving() {
-    let member = fold_phase(&format!("{HIDEOUT_MAP}\n{JOIN}\n"), LivePhase::default());
-    assert_eq!(member.guard(), MatchmakingGuard::Member);
-    // The leader's match reaches the member as a lobby line and a map load.
-    let in_match = fold_phase(&format!("{CREATED}\n{MATCH_MAP}\n{HIDEOUT_MAP}\n"), member);
-    assert_eq!(in_match.guard(), MatchmakingGuard::Member);
-    assert_eq!(fold_phase(LEAVE, in_match).guard(), MatchmakingGuard::Idle);
-  }
-
-  #[test]
-  fn a_party_whose_leader_is_unknown_holds_the_guard() {
-    let ready = "[GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes";
-    assert_eq!(guard_after(ready), MatchmakingGuard::Member);
-    // The leader's own party messages keep it the leader.
-    let create = "[GCClient] Send msg 9123 (k_EMsgClientToGCPartyCreate), 269 bytes";
-    assert_eq!(
-      guard_after(&format!("{create}\n{ready}\n")),
-      MatchmakingGuard::Idle
-    );
-    // A reply is not something the player did.
-    let reply = "[GCClient] Recv msg 9128 (k_EMsgClientToGCPartyJoinResponse), 19 bytes";
-    assert_eq!(guard_after(reply), MatchmakingGuard::Idle);
-  }
-
-  fn gc(direction: &str, name: &str) -> String {
-    format!("12/01 16:20:00 [GCClient] {direction} msg 9000 (k_EMsg{name}), 20 bytes\n")
-  }
-
-  fn party_after(log: &str) -> Party {
-    fold_phase(log, LivePhase::default()).party
-  }
-
-  #[test]
-  fn joining_or_accepting_an_invite_makes_a_member() {
-    for name in [
-      "ClientToGCPartyJoin",
-      "ClientToGCPartyJoinViaCode",
-      "GCPartyInviteResponse",
-      "GCLobbyInviteResponse",
-      "ClientToGCPartyJoinSomethingNew",
-    ] {
-      assert_eq!(party_after(&gc("Send", name)), Party::Member, "{name}");
-    }
-    // A leader who joins another party follows its leader.
-    let create = gc("Send", "ClientToGCPartyCreate");
-    assert_eq!(
-      party_after(&format!("{create}{}", gc("Send", "ClientToGCPartyJoin"))),
-      Party::Member
-    );
-  }
-
-  #[test]
-  fn a_party_event_makes_a_member_unless_the_player_leads() {
-    let event = gc("Recv", "GCToClientPartyEvent");
-    assert_eq!(party_after(&event), Party::Member);
-    for lead in ["ClientToGCPartyCreate", "ClientToGCPartyStartMatch"] {
-      assert_eq!(
-        party_after(&format!("{}{event}", gc("Send", lead))),
-        Party::Leader,
-        "{lead}"
-      );
-    }
-  }
-
-  #[test]
-  fn inviting_someone_marks_the_leader() {
-    assert_eq!(
-      party_after(&gc("Send", "ClientToGCPartyInviteUser")),
-      Party::Leader
-    );
-  }
-
-  #[test]
-  fn leaving_or_being_kicked_makes_the_player_solo_again() {
-    let join = gc("Send", "ClientToGCPartyJoin");
-    for name in ["ClientToGCPartyLeave", "GCLeaveParty", "GCKickFromParty"] {
-      for direction in ["Send", "Recv"] {
-        assert_eq!(
-          party_after(&format!("{join}{}", gc(direction, name))),
-          Party::Solo,
-          "{direction} {name}"
-        );
-      }
-    }
-  }
-
-  #[test]
-  fn invitations_alone_and_guild_messages_change_nothing() {
-    for (direction, name) in [
-      ("Recv", "GCInviteToParty"),
-      ("Recv", "GCInviteToLobby"),
-      ("Send", "ClientToGCCabalPartyJoin"),
-      ("Send", "GCCabalInviteResponse"),
-      ("Recv", "GCToClientCabalPartyEvent"),
-    ] {
-      assert_eq!(
-        party_after(&gc(direction, name)),
-        Party::Solo,
-        "{direction} {name}"
-      );
-    }
-  }
-
   #[test]
   fn a_new_game_process_starts_the_log_over() {
     let path = Path::new("console.log");
@@ -1004,7 +598,10 @@ mod tests {
       path: Some(path.to_path_buf()),
       created: at(1),
       offset: 100,
-      phase: fold_phase(JOIN, LivePhase::default()),
+      phase: fold_phase(
+        "12/01 16:13:05 [GCClient] Send msg 9127 (k_EMsgClientToGCPartyJoinViaCode), 30 bytes",
+        LivePhase::default(),
+      ),
       game_since: at(10),
       written: true,
     };
@@ -1019,18 +616,6 @@ mod tests {
     };
     assert!(!previous_run.is_stale(path, at(1), 200, at(10), false));
     assert!(previous_run.is_stale(path, at(1), 200, at(10), true));
-  }
-
-  #[test]
-  fn lines_that_only_look_like_matchmaking_are_ignored() {
-    let garbage = "[GCClient] Send msg (k_EMsgClientToGCStartMatchmakingX)
-k_EMsgServerToGCMatchmakingStopped
-[Client] Map: \"start
-Map: \"start\"
-";
-    assert_eq!(matchmaking_after(garbage), Matchmaking::Off);
-    let queued = fold_phase(QUEUED, LivePhase::default());
-    assert_eq!(fold_phase(garbage, queued).matchmaking, Matchmaking::Queued);
   }
 
   const FRIENDLY: &str = r#"10/28 00:41:07 [PanoramaScript] [DMM-LIVE] {"v":2,"side":"friendly","clock":"12:34","players":[{"n":"Okaza","hid":13,"hn":"Haze","s":"12.3k","l":14,"k":5,"d":1,"a":7,"o":4210,"me":true,"dead":false}]}"#;

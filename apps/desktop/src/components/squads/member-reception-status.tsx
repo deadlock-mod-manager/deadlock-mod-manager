@@ -11,21 +11,17 @@ import { Link } from "react-router";
 import { isDownloadComplete } from "@/lib/download/status";
 import { skinDownload } from "@/lib/squads/download-progress";
 import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
+import { useNeedsFileChoice } from "@/lib/squads/file-choice-store";
 import { loadoutSkins } from "@/lib/squads/loadout-skins";
-import { memberReception } from "@/lib/squads/member-reception";
+import { dismissFriendSkin } from "@/lib/squads/proposals";
 import type { ProvenanceRecord } from "@/lib/squads/provenance";
-import {
-  isProposalAccepted,
-  requestReception,
-  useNeedsFileChoice,
-  useSquadProposals,
-} from "@/lib/squads/reception";
-import { dismissedKey } from "@/lib/squads/reconcile";
+import { requestReception } from "@/lib/squads/reception";
+import { useOpenOffers } from "@/lib/squads/use-open-offers";
 import { usePersistedStore } from "@/lib/store";
 import { ChooseSharedVariantButton } from "./choose-shared-variant-button";
 import { MemberReceptionLine } from "./member-reception-line";
 import { MemberReceptionOfferLine } from "./member-reception-offer-line";
-import { RECEPTION_LINE_BUTTON } from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 
 type MemberReceptionStatusProps = {
   steamId: string;
@@ -36,11 +32,7 @@ type MemberReceptionStatusProps = {
 };
 
 const takeOff = (record: ProvenanceRecord) => {
-  usePersistedStore
-    .getState()
-    .dismissFriendSkin(
-      dismissedKey(record.memberId, record.heroKey, record.placedRemoteId),
-    );
+  dismissFriendSkin({ ...record, remoteId: record.placedRemoteId });
   void requestReception("change");
 };
 
@@ -55,16 +47,13 @@ export const MemberReceptionStatus = ({
   const records = usePersistedStore((state) => state.friendSkinRecords);
   const localMods = usePersistedStore((state) => state.localMods);
   const modProgress = usePersistedStore((state) => state.modProgress);
-  const proposals = useSquadProposals((state) => state.proposals);
-  const accepted = useSquadProposals((state) => state.accepted);
   const fileChoices = useNeedsFileChoice((state) => state.mods);
+  const offers = useOpenOffers(steamId);
 
-  const { placed, offered } = memberReception({
-    profileId: activeProfileId,
-    memberId: steamId,
-    records,
-    proposals,
-  });
+  const placed = records.filter(
+    (record) =>
+      record.profileId === activeProfileId && record.memberId === steamId,
+  );
   const inLibrary = new Set(localMods.map((mod) => mod.remoteId));
   const choosing = loadoutSkins(loadout).flatMap(({ heroKey, mod }) => {
     const choice = fileChoices.get(mod.remoteId);
@@ -74,7 +63,8 @@ export const MemberReceptionStatus = ({
       ? [{ heroKey, remoteId: mod.remoteId, choice }]
       : [];
   });
-  if (placed.length === 0 && offered.length === 0 && choosing.length === 0) {
+  const answered = offers.filter((offer) => offer.status !== "snoozed");
+  if (placed.length === 0 && answered.length === 0 && choosing.length === 0) {
     return null;
   }
 
@@ -84,38 +74,36 @@ export const MemberReceptionStatus = ({
 
   return (
     <ul className='flex flex-col divide-y divide-white/[0.06]'>
-      {offered.map((proposal) => {
-        if (!isProposalAccepted(accepted, proposal)) {
-          return (
-            <MemberReceptionOfferLine key={proposal.key} proposal={proposal} />
-          );
+      {answered.map((offer) => {
+        if (offer.status === "offered") {
+          return <MemberReceptionOfferLine key={offer.id} offer={offer} />;
         }
-        const mod = localMod(proposal.remoteId);
-        const names = { hero: proposal.heroKey, mod: proposal.modName };
+        const mod = localMod(offer.remoteId);
+        const names = { hero: offer.heroKey, mod: offer.modName };
         if (mod && isDownloadComplete(mod.status)) {
           return (
             <MemberReceptionLine
               icon={<ClockIcon />}
-              key={proposal.key}
-              line={t("squads.redesign.f.status.nextLaunch.downloaded", names)}
-              title={t("squads.redesign.f.status.nextLaunch.title")}
+              key={offer.id}
+              line={t("squads.states.status.nextLaunch.downloaded", names)}
+              title={t("squads.states.status.nextLaunch.title")}
               tone='pending'
             />
           );
         }
         const percent = Math.floor(
-          skinDownload(mod, modProgress[proposal.remoteId]?.percentage).percent,
+          skinDownload(mod, modProgress[offer.remoteId]?.percentage).percent,
         );
         return (
           <MemberReceptionLine
             icon={<DownloadSimpleIcon />}
-            key={proposal.key}
-            line={t("squads.redesign.f.status.downloading.line", {
+            key={offer.id}
+            line={t("squads.states.status.downloading.line", {
               ...names,
               percent,
             })}
             progress={percent}
-            title={t("squads.redesign.f.status.downloading.title")}
+            title={t("squads.states.status.downloading.title")}
             tone='info'
           />
         );
@@ -126,29 +114,32 @@ export const MemberReceptionStatus = ({
           mod: modName(record.placedRemoteId),
         };
         const key = `${record.heroKey}:${record.placedRemoteId}`;
-        return record.swapPending ? (
+        return record.state !== "settled" ? (
           <MemberReceptionLine
             icon={<ClockIcon />}
             key={key}
-            line={t("squads.redesign.f.status.nextLaunch.finishing", names)}
-            title={t("squads.redesign.f.status.nextLaunch.title")}
+            line={t("squads.states.status.nextLaunch.finishing", names)}
+            title={t("squads.states.status.nextLaunch.title")}
             tone='pending'
           />
         ) : (
           <MemberReceptionLine
             actions={
               <Button
-                className={RECEPTION_LINE_BUTTON.outline}
+                className={squadButtonVariants({
+                  size: "line",
+                  variant: "outline",
+                })}
                 onClick={() => takeOff(record)}
                 size='sm'
                 variant='outline'>
-                {t("squads.redesign.f.status.on.takeOff")}
+                {t("squads.states.status.on.takeOff")}
               </Button>
             }
             icon={<CheckCircleIcon />}
             key={key}
-            line={t("squads.redesign.f.status.on.line", names)}
-            title={t("squads.redesign.f.status.on.title")}
+            line={t("squads.states.status.on.line", names)}
+            title={t("squads.states.status.on.title")}
             tone='success'
           />
         );
@@ -158,7 +149,10 @@ export const MemberReceptionStatus = ({
           actions={
             choice.kind === "variant" ? (
               <ChooseSharedVariantButton
-                className={RECEPTION_LINE_BUTTON.outline}
+                className={squadButtonVariants({
+                  size: "line",
+                  variant: "outline",
+                })}
                 memberName={memberName}
                 modName={choice.name}
                 remoteId={remoteId}
@@ -168,22 +162,25 @@ export const MemberReceptionStatus = ({
             ) : (
               <Button
                 asChild
-                className={RECEPTION_LINE_BUTTON.outline}
+                className={squadButtonVariants({
+                  size: "line",
+                  variant: "outline",
+                })}
                 size='sm'
                 variant='outline'>
                 <Link to={`/mods/${remoteId}`}>
-                  {t("squads.redesign.f.status.fileChoice.choose")}
+                  {t("squads.states.status.fileChoice.choose")}
                 </Link>
               </Button>
             )
           }
           icon={<FilesIcon />}
           key={remoteId}
-          line={t("squads.redesign.f.status.fileChoice.line", {
+          line={t("squads.states.status.fileChoice.line", {
             hero: heroKey,
             mod: choice.name,
           })}
-          title={t("squads.redesign.f.status.fileChoice.title")}
+          title={t("squads.states.status.fileChoice.title")}
           tone='primary'
         />
       ))}

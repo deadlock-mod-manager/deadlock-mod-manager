@@ -12,6 +12,9 @@ mock.module("@/hooks/use-install-with-collection", () => ({
 }));
 mock.module("@/lib/sync/use-sync-auth", () => ({
   subscribeSyncLoginResults: () => () => undefined,
+  syncLoginStatusQuery: (origin: string) => ({
+    queryKey: ["sync", "login-status", origin],
+  }),
   useSyncLogout: () => undefined,
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({

@@ -16,13 +16,13 @@ export const SquadsIntroOwnServer = ({
     <div className='flex flex-col gap-4'>
       <p className='flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground'>
         <HardDrivesIcon aria-hidden className='size-4' />
-        {t("squads.redesign.a.intro.ownServer.lead")}
+        {t("squads.onboarding.intro.ownServer.lead")}
         <Button
           aria-expanded={open}
           className='h-auto p-0 font-semibold text-[13px]'
           onClick={() => setOpen((shown) => !shown)}
           variant='link'>
-          {t("squads.redesign.a.intro.ownServer.link")}
+          {t("squads.onboarding.intro.ownServer.link")}
         </Button>
       </p>
       {open && <SquadsSetup savedAddressInvalid={savedAddressInvalid} />}

@@ -8,7 +8,7 @@ export const SquadsSetupHeader = ({ name }: { name: string }) => {
         {t("squads.page.title")}
       </h1>
       <p className='text-muted-foreground text-sm leading-[17px]'>
-        {t("squads.redesign.a.setup.subtitle", { name })}
+        {t("squads.onboarding.setup.subtitle", { name })}
       </p>
     </div>
   );

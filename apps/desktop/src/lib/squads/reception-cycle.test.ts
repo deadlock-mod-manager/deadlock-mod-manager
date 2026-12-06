@@ -37,7 +37,7 @@ mock.module("@/lib/store", () => ({
 }));
 mock.module("@/lib/store/storage", () => ({
   storageReady: async () => ({ ok: true }),
-  confirmPendingWrites: async () => {},
+  flushPendingWrites: async () => true,
 }));
 mock.module("@/lib/tauri-commands", () => ({
   isGameRunning: async () => gameRunning,
@@ -48,25 +48,21 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({
 }));
 mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 mock.module("@/hooks/use-download", () => ({ queueModDownload: () => {} }));
-mock.module("@/lib/sync/sync-client", () => ({
-  syncLoginStatusKey: (origin: string) => ["sync-login", origin],
-}));
-mock.module("@/lib/sync/squads-backends", () => ({
-  squadsBackend: {
-    loginStatus: async (origin: string) => {
+mock.module("@/lib/sync/use-sync-auth", () => ({
+  syncLoginStatusQuery: (origin: string) => ({
+    queryKey: ["sync-login", origin],
+    queryFn: async () => {
       loginChecks.push(origin);
       return { signedIn: false, steamId: null };
     },
-  },
+  }),
 }));
-mock.module("./squads-api", () => ({ listSquads: async () => [] }));
 mock.module("./use-squads", () => ({
   SQUADS_POLL_INTERVAL_MS: 60_000,
-  squadsKey: (origin: string) => ["squads", origin],
-}));
-mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  dependentsOf: () => [],
-  silentFileTreeOrDisabled: async () => null,
+  squadsQuery: (origin: string) => ({
+    queryKey: ["squads", origin],
+    queryFn: async () => [],
+  }),
 }));
 mock.module("./hot-swap", () => ({
   NO_FRIEND_SKINS: { skins: { ready: [], notDownloaded: [] } },
@@ -102,11 +98,10 @@ mock.module("./own-skin-picks", () => ({
 
 const { receptionCycle, squadDownloadOptions } =
   await import("./reception-cycle");
-const { requestReception, setReceptionCycle, useSquadProposals } =
-  await import("./reception");
+const { requestReception, setReceptionCycle } = await import("./reception");
+const { listProposals, useSquadProposals } = await import("./proposals");
 
-const proposal = {
-  key: "friend:Haze:42",
+const offer = {
   profileId: createProfileId("default"),
   memberId: "friend",
   memberName: "Friend",
@@ -115,6 +110,11 @@ const proposal = {
   modName: "Skin",
   replacesOwnSkin: false,
 };
+
+const listed = () =>
+  [...useSquadProposals.getState().proposals.values()].filter(
+    (proposal) => proposal.listed,
+  );
 
 describe("receptionCycle", () => {
   beforeEach(() => {
@@ -125,7 +125,7 @@ describe("receptionCycle", () => {
     gameRunning = false;
     removalWorks = true;
     isSwitching = false;
-    useSquadProposals.getState().setProposals([proposal]);
+    listProposals([offer]);
   });
 
   it("asks the server nothing and drops its questions while the Squads switch is off", async () => {
@@ -134,7 +134,7 @@ describe("receptionCycle", () => {
     await receptionCycle("poll", undefined, swap);
 
     expect(loginChecks).toEqual([]);
-    expect(useSquadProposals.getState().proposals).toEqual([]);
+    expect(listed()).toEqual([]);
     expect(swapCalls).toEqual([]);
   });
 
@@ -142,7 +142,7 @@ describe("receptionCycle", () => {
     await receptionCycle("poll", undefined, swap);
 
     expect(loginChecks).toEqual(["https://sync.example"]);
-    expect(useSquadProposals.getState().proposals).toEqual([]);
+    expect(listed()).toEqual([]);
     expect(swapCalls).toEqual([]);
   });
 
@@ -212,6 +212,7 @@ describe("receptionCycle", () => {
     const cycles: string[] = [];
     setReceptionCycle(async (trigger) => {
       cycles.push(trigger);
+      return { kind: "blocked" };
     });
     const midGame = squadDownloadOptions([], "profile", true);
     const closed = squadDownloadOptions([], "profile", false);

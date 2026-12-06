@@ -1,5 +1,5 @@
-import type { GameActivity } from "@deadlock-mods/shared";
 import { invoke } from "@tauri-apps/api/core";
+import type { GameActivityDto } from "@/types/generated/GameActivityDto";
 import type { AnalyzeAddonsResult } from "@/types/mods";
 import type { ProfileVpkSnapshot } from "@/types/profiles";
 import { BASE_URL } from "./api-client";
@@ -28,11 +28,7 @@ export const isGameRunning = async () => {
   return !!(await invoke("is_game_running"));
 };
 
-/** "unknown" while the game watcher is off or the console log is not written (no -condebug). */
-export type GameActivitySnapshot = {
-  phase: GameActivity["phase"] | "notRunning" | "unknown";
-  heroKey: string | null;
-};
+export type GameActivitySnapshot = GameActivityDto;
 
 export const getGameActivity = () =>
   invoke<GameActivitySnapshot>("get_game_activity");

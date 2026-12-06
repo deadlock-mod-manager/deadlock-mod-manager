@@ -46,18 +46,23 @@ export const squadsKey = (serverOrigin: string): QueryKey => [
   serverOrigin,
 ];
 
+export const squadsQuery = (serverOrigin: string) =>
+  queryOptions({
+    queryKey: squadsKey(serverOrigin),
+    queryFn: () => listSquads(serverOrigin),
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  });
+
 /** Polls while the component using it is mounted, so it stops when the Squads page closes; `poll: false` only reads and refreshes the cache. */
 export const useSquads = (
   serverOrigin: string,
   { enabled = true, poll = true }: { enabled?: boolean; poll?: boolean } = {},
 ) =>
   useQuery({
-    queryKey: squadsKey(serverOrigin),
-    queryFn: () => listSquads(serverOrigin),
+    ...squadsQuery(serverOrigin),
     enabled,
     refetchInterval: poll ? SQUADS_POLL_INTERVAL_MS : false,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
   });
 
 const useSquadMutation = <TVariables, TData>(

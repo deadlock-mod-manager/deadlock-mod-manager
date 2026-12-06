@@ -1035,18 +1035,14 @@ export const createModsSlice: StateCreator<
   setSkinRandomizerEnabled: (enabled) =>
     set({ skinRandomizerEnabled: enabled }),
 
-  setRandomizerSkins: (remoteIds, included) => {
-    if (included) {
-      for (const remoteId of remoteIds) get().keepSquadDownload(remoteId);
-    }
+  setRandomizerSkins: (remoteIds, included) =>
     set((state) => ({
       randomizerSkins: toggleRecordKeys(
         state.randomizerSkins,
         remoteIds,
         included,
       ),
-    }));
-  },
+    })),
 
   setRandomizerDefaultHeroes: (heroes, included) =>
     set((state) => ({

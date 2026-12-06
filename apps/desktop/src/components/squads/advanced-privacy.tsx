@@ -4,15 +4,7 @@ import { AdvancedDiscoverable } from "./advanced-discoverable";
 import { AdvancedGroup } from "./advanced-group";
 import { AdvancedSwitchRow } from "./advanced-switch-row";
 
-type AdvancedPrivacyProps = {
-  serverOrigin: string;
-  signedIn: boolean;
-};
-
-export const AdvancedPrivacy = ({
-  serverOrigin,
-  signedIn,
-}: AdvancedPrivacyProps) => {
+export const AdvancedPrivacy = () => {
   const { t } = useTranslation();
   const showWhenInGame = usePersistedStore((state) => state.showWhenInGame);
   const setShowWhenInGame = usePersistedStore(
@@ -22,15 +14,15 @@ export const AdvancedPrivacy = ({
   return (
     <AdvancedGroup
       id='squads-settings-privacy'
-      title={t("squads.redesign.c.groups.privacy")}>
+      title={t("squads.settings.groups.privacy")}>
       <AdvancedSwitchRow
         checked={showWhenInGame}
-        description={t("squads.redesign.c.showWhenPlaying.description")}
+        description={t("squads.settings.showWhenPlaying.description")}
         id='toggle-show-when-in-game'
         onCheckedChange={setShowWhenInGame}
-        title={t("squads.redesign.c.showWhenPlaying.title")}
+        title={t("squads.settings.showWhenPlaying.title")}
       />
-      {signedIn && <AdvancedDiscoverable serverOrigin={serverOrigin} />}
+      <AdvancedDiscoverable />
     </AdvancedGroup>
   );
 };

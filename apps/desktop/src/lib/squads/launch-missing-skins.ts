@@ -1,9 +1,15 @@
 import type { LoadoutMod, ModDto } from "@deadlock-mods/shared";
-import { isDownloadInProgress } from "@/lib/download/status";
+import {
+  awaitsDownload,
+  isDownloadInProgress,
+  isDownloadRunning,
+  isOnDisk,
+} from "@/lib/download/status";
 import { createLogger } from "@/lib/logger";
-import type { LaunchMissingSkins } from "@/lib/store/slices/sync-server";
-import { type ModDownloadItem, ModStatus } from "@/types/mods";
+import type { LaunchMissingSkins } from "@/lib/store/slices/squads";
+import type { ModDownloadItem, ModStatus } from "@/types/mods";
 import { filesToDownload } from "./reception-input";
+import { within } from "./within";
 import type { ReconciliationPlan } from "./reconcile.types";
 
 const logger = createLogger("squad-reception");
@@ -74,16 +80,6 @@ type ResolveDeps = {
   timeoutMs: number;
 };
 
-const within = <T>(work: Promise<T>, ms: number): Promise<T | null> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    work,
-    new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), ms);
-    }),
-  ]).finally(() => clearTimeout(timer));
-};
-
 /**
  * The files each skin would download; a skin whose files cannot be had is left
  * out. `unlisted` counts those whose files could not be listed in time.
@@ -147,24 +143,8 @@ export const groupByMember = (
   return [...groups.values()];
 };
 
-const DONE_STATUSES: ReadonlySet<ModStatus> = new Set([
-  ModStatus.Downloaded,
-  ModStatus.Installed,
-  ModStatus.FailedToInstall,
-]);
-/** Nothing resumes a paused download, so the launch neither offers nor waits for it. */
-const DOWNLOADING_STATUSES: ReadonlySet<ModStatus> = new Set([
-  ModStatus.Downloading,
-  ModStatus.Extracting,
-]);
-
-/** A cancelled or failed download leaves the mod in the library, so the launch downloads it again. */
-export const awaitsDownload = (status: ModStatus | undefined): boolean =>
-  status === undefined || status === ModStatus.FailedToDownload;
-
 export const offeredAtLaunch = (status: ModStatus | undefined): boolean =>
-  awaitsDownload(status) ||
-  (status !== undefined && DOWNLOADING_STATUSES.has(status));
+  awaitsDownload(status) || (status !== undefined && isDownloadRunning(status));
 
 type DownloadControl = {
   cancel: (remoteId: string) => Promise<void>;
@@ -231,12 +211,13 @@ export const downloadMissingSkins = async <T extends SkinRef>(
   const remoteIds = skins.map((skin) => skin.mod.remoteId);
   const statuses = () => remoteIds.map((remoteId) => deps.statusOf(remoteId));
   const countDone = () =>
-    statuses().filter((status) => status && DONE_STATUSES.has(status)).length;
+    statuses().filter((status) => status !== undefined && isOnDisk(status))
+      .length;
 
   const finished = () =>
     deps.cancelled() ||
     deps.deadline.aborted ||
-    statuses().every((status) => !status || !DOWNLOADING_STATUSES.has(status));
+    statuses().every((status) => !status || !isDownloadRunning(status));
 
   await new Promise<void>((resolve) => {
     const stops: Array<() => void> = [];

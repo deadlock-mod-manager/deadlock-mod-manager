@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { SquadSkinsOutcome } from "@/lib/launch-progress";
+import type { SquadSkinsOutcome } from "@/lib/squads/squads-launch.types";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import type { MissingSquadSkin } from "@/lib/squads/reception";
 
@@ -77,14 +77,8 @@ mock.module("@/hooks/use-hero-detection", () => ({ stopHeroDetection }));
 mock.module("@/hooks/use-launch-fixes", () => ({
   useLaunchFixes: () => prepareModFixes,
 }));
-mock.module("@/hooks/use-squads-hud", () => ({
+mock.module("@/lib/squads/use-squads-hud-launch", () => ({
   useSquadsHudLaunch: () => prepareSquadsHud,
-}));
-const scheduleSquadsHudCleanup = mock(() => undefined);
-const actualHudLibrary = await import("@/lib/squads/squads-hud-library");
-mock.module("@/lib/squads/squads-hud-library", () => ({
-  ...actualHudLibrary,
-  scheduleSquadsHudCleanup,
 }));
 mock.module("@/hooks/use-launch-randomizer", () => ({
   useLaunchRandomizer: () => ({ randomize: async () => undefined }),
@@ -247,7 +241,6 @@ describe("useLaunch cancel", () => {
 describe("useLaunch icon HUD", () => {
   beforeEach(() => {
     order.length = 0;
-    scheduleSquadsHudCleanup.mockClear();
     prepareModFixes.mockClear();
     usePersistedStore.setState({ syncServerUrl: null });
   });
@@ -263,16 +256,14 @@ describe("useLaunch icon HUD", () => {
       "finishSquadsHud",
       "startGame",
     ]);
-    expect(scheduleSquadsHudCleanup).not.toHaveBeenCalled();
   });
 
-  it("takes a prepared HUD back out when the launch stops before the game starts", async () => {
+  it("does not finish the icon HUD when the launch stops before the game starts", async () => {
     budgets.push(budget(async () => ({ kind: "none" })));
     prepareModFixes.mockImplementationOnce(async () => false);
 
     await renderLaunch()();
 
     expect(order).toEqual(["prepareSquadsHud"]);
-    expect(scheduleSquadsHudCleanup).toHaveBeenCalledTimes(1);
   });
 });

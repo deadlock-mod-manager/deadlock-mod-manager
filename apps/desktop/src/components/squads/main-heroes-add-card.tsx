@@ -15,10 +15,10 @@ export const MainHeroesAddCard = ({ onAdd }: { onAdd: () => void }) => {
           <PlusIcon aria-hidden className='size-[18px]' weight='bold' />
         </span>
         <span className='font-semibold text-[13px] text-foreground'>
-          {t("squads.redesign.heroes.mains.add.title")}
+          {t("squads.heroes.mains.add.title")}
         </span>
         <span className='text-[11px] text-muted-foreground'>
-          {t("squads.redesign.heroes.mains.add.hint")}
+          {t("squads.heroes.mains.add.hint")}
         </span>
       </button>
     </li>

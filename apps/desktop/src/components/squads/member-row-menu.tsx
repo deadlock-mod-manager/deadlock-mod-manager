@@ -31,7 +31,7 @@ export const MemberRowMenu = ({
   onRemove,
 }: MemberRowMenuProps) => {
   const { t } = useTranslation();
-  const label = t("squads.redesign.b.row.menu", { name: memberName });
+  const label = t("squads.home.row.menu", { name: memberName });
 
   return (
     <DropdownMenu>
@@ -50,8 +50,8 @@ export const MemberRowMenu = ({
           {expanded ? <CaretUpIcon /> : <CaretDownIcon />}
           {t(
             expanded
-              ? "squads.redesign.b.row.hideDetails"
-              : "squads.redesign.b.row.showDetails",
+              ? "squads.home.row.hideDetails"
+              : "squads.home.row.showDetails",
           )}
         </DropdownMenuItem>
         {onRemove && removeLabel && (

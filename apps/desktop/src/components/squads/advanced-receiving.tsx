@@ -5,11 +5,7 @@ import { AdvancedGroup } from "./advanced-group";
 import { AdvancedReception } from "./advanced-reception";
 import { AdvancedSwitchRow } from "./advanced-switch-row";
 
-export const AdvancedReceiving = ({
-  serverOrigin,
-}: {
-  serverOrigin: string;
-}) => {
+export const AdvancedReceiving = () => {
   const { t } = useTranslation();
   const onlyWhenOnline = usePersistedStore((state) => state.onlyWhenOnline);
   const setOnlyWhenOnline = usePersistedStore(
@@ -23,23 +19,23 @@ export const AdvancedReceiving = ({
   return (
     <AdvancedGroup
       id='squads-settings-accept'
-      title={t("squads.redesign.c.groups.accept")}>
+      title={t("squads.settings.groups.accept")}>
       <AdvancedReception />
-      <AdvancedExceptions serverOrigin={serverOrigin} />
+      <AdvancedExceptions />
       <AdvancedSwitchRow
         checked={onlyWhenOnline}
-        description={t("squads.redesign.c.onlyWhenOnline.description")}
+        description={t("squads.settings.onlyWhenOnline.description")}
         id='toggle-squads-only-when-online'
         onCheckedChange={setOnlyWhenOnline}
-        title={t("squads.redesign.c.onlyWhenOnline.title")}
+        title={t("squads.settings.onlyWhenOnline.title")}
       />
       <AdvancedSwitchRow
         checked={allowNsfw}
-        description={t("squads.redesign.c.allowNsfw.description")}
+        description={t("squads.settings.allowNsfw.description")}
         id='toggle-allow-nsfw-from-squads'
         onCheckedChange={setAllowNsfw}
         snugDescription
-        title={t("squads.redesign.c.allowNsfw.title")}
+        title={t("squads.settings.allowNsfw.title")}
       />
     </AdvancedGroup>
   );

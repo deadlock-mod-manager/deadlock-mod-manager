@@ -16,27 +16,22 @@ import { memberLabel } from "@/lib/squads/member-label";
 import { useRemoveSquadPick } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
-import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
+import { selectAllowNsfwFromSquads } from "@/lib/store/slices/squads";
 import { SquadPickMenu } from "./squad-pick-menu";
 import { SquadPickModLabel } from "./squad-pick-mod-label";
 import { SquadPickNoteEditor } from "./squad-pick-note-editor";
 import { SquadPickThumb } from "./squad-pick-thumb";
 import { SquadPickUsers } from "./squad-pick-users";
+import { useSquadsSession } from "./squads-session-context";
 
 type SquadPickRowProps = {
-  serverOrigin: string;
   squad: Squad;
   pick: SquadPick;
-  steamId: string;
 };
 
-export const SquadPickRow = ({
-  serverOrigin,
-  squad,
-  pick,
-  steamId,
-}: SquadPickRowProps) => {
+export const SquadPickRow = ({ squad, pick }: SquadPickRowProps) => {
   const { t } = useTranslation();
+  const { serverOrigin, steamId } = useSquadsSession();
   const { mod, isError } = useMod(pick.remoteId);
   const allowNsfw = usePersistedStore(selectAllowNsfwFromSquads);
   const inLibrary = usePersistedStore(
@@ -80,7 +75,7 @@ export const SquadPickRow = ({
           )}
           <p className='text-[11px] text-muted-foreground leading-[1.33]'>
             {adder === null
-              ? t("squads.redesign.e.picks.addedByYou")
+              ? t("squads.ownServer.picks.addedByYou")
               : t("squads.picks.addedBy", { name: adder })}
           </p>
           {mod && <SquadPickModLabel mod={mod} />}
@@ -89,11 +84,11 @@ export const SquadPickRow = ({
           {inLibrary && (
             <span className='flex items-center gap-[5px] rounded-full bg-[#7DD3A0]/[0.078] px-2 py-[3px] font-semibold text-[#7DD3A0] text-[11px] leading-[1.33]'>
               <CheckIcon className='size-[11px]' />
-              {t("squads.redesign.e.picks.inLibrary")}
+              {t("squads.ownServer.picks.inLibrary")}
             </span>
           )}
           {!inLibrary && unavailable && (
-            <span className='flex items-center gap-[5px] rounded-full bg-[#F87171]/[0.07] px-2 py-[3px] font-semibold text-[#F87171] text-[11px] leading-[1.33]'>
+            <span className='flex items-center gap-[5px] rounded-full bg-[rgb(var(--squad-danger)/0.07)] px-2 py-[3px] font-semibold text-[rgb(var(--squad-danger))] text-[11px] leading-[1.33]'>
               <ProhibitIcon className='size-[11px]' />
               {t("squads.picks.unavailable")}
             </span>
@@ -106,7 +101,7 @@ export const SquadPickRow = ({
                 icon={<DownloadSimpleIcon className='size-4' />}
                 size='sm'
                 variant='outline'>
-                {t("squads.redesign.e.picks.install")}
+                {t("squads.ownServer.picks.install")}
               </Button>
               <span className='text-[#CFC8BC] text-xs leading-[1.33]'>
                 {t("squads.picks.closeGame")}
@@ -136,23 +131,18 @@ export const SquadPickRow = ({
         <SquadPickNoteEditor
           onClose={() => setEditingNote(false)}
           pick={pick}
-          serverOrigin={serverOrigin}
           squadId={squad.id}
         />
       ) : (
         pick.note && (
           <p className='break-words text-[#CFC8BC] text-xs leading-[1.45]'>
-            {t("squads.redesign.e.picks.note", { note: pick.note })}
+            {t("squads.ownServer.picks.note", { note: pick.note })}
           </p>
         )
       )}
       <div className='flex flex-wrap items-center gap-1.5'>
         {pick.usedBy !== undefined && (
-          <SquadPickUsers
-            members={squad.members}
-            steamId={steamId}
-            usedBy={pick.usedBy}
-          />
+          <SquadPickUsers members={squad.members} usedBy={pick.usedBy} />
         )}
         <div className='ml-auto flex items-center gap-1.5'>
           <Button
@@ -160,7 +150,7 @@ export const SquadPickRow = ({
             onClick={() => dismiss(squad.id, pick.remoteId)}
             size='sm'
             variant='outline'>
-            {t("squads.redesign.e.picks.hide")}
+            {t("squads.ownServer.picks.hide")}
           </Button>
           {canManage && (
             <SquadPickMenu
@@ -179,8 +169,8 @@ export const SquadPickRow = ({
       {unavailable && (
         <p className='text-muted-foreground text-xs leading-[1.33]'>
           {adder === null
-            ? t("squads.redesign.e.picks.unavailableHintOwn")
-            : t("squads.redesign.e.picks.unavailableHint", { name: adder })}
+            ? t("squads.ownServer.picks.unavailableHintOwn")
+            : t("squads.ownServer.picks.unavailableHint", { name: adder })}
         </p>
       )}
     </li>

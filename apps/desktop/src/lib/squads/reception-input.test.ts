@@ -6,9 +6,10 @@ import {
   memberReceptionKey,
   type ReceptionMode,
   selectAllowNsfwFromSquads,
-} from "@/lib/store/slices/sync-server";
+} from "@/lib/store/slices/squads";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
+import { squadOffers } from "./offers";
 import type { ProvenanceRecord } from "./provenance";
 import {
   type CatalogEntry,
@@ -199,10 +200,11 @@ describe("squadMembers", () => {
     const plan = planReconciliation({
       profileId: createProfileId("p"),
       members: bob,
+      offers: squadOffers(bob),
       activeSkins: new Map(),
       records: [],
       verdicts: receiverVerdicts(
-        friendSkinHeroes(bob, []),
+        friendSkinHeroes(squadOffers(bob), []),
         [],
         [],
         new Map([listed(`${BOB}-skin`)]),
@@ -211,8 +213,9 @@ describe("squadMembers", () => {
       gameRunning: false,
       launching: false,
       keepOwnSkinHeroes: new Set(),
-      reportedKeys: new Set(),
       dismissed: new Set(),
+      accepted: new Map(),
+      downloadAhead: new Set(),
     });
     expect(plan.map((action) => action.kind)).toEqual(["propose"]);
   });
@@ -458,7 +461,7 @@ describe("NSFW friend skins", () => {
       NOW,
     );
     const verdicts = receiverVerdicts(
-      friendSkinHeroes(members, []),
+      friendSkinHeroes(squadOffers(members), []),
       [],
       [library("unlisted")],
       new Map([listed("nsfw", { isNSFW: true })]),
@@ -466,6 +469,7 @@ describe("NSFW friend skins", () => {
     return planReconciliation({
       profileId: createProfileId("p"),
       members,
+      offers: squadOffers(members),
       activeSkins: new Map(),
       records: [],
       verdicts,
@@ -476,8 +480,9 @@ describe("NSFW friend skins", () => {
       gameRunning: false,
       launching: false,
       keepOwnSkinHeroes: new Set(),
-      reportedKeys: new Set(),
       dismissed: new Set(),
+      accepted: new Map(),
+      downloadAhead: new Set(),
     }).map(
       (action) => `${action.kind}:${"reason" in action ? action.reason : ""}`,
     );
@@ -517,12 +522,11 @@ describe("staleDismissals", () => {
       dismissedKey(SELF, "Haze", "old"),
     ];
 
-    expect(
-      staleDismissals(dismissed, [
-        publishing(ALICE, "current"),
-        publishing(BOB, null),
-      ]),
-    ).toEqual([dismissedKey(ALICE, "Haze", "old")]);
+    const members = [publishing(ALICE, "current"), publishing(BOB, null)];
+
+    expect(staleDismissals(dismissed, members, squadOffers(members))).toEqual([
+      dismissedKey(ALICE, "Haze", "old"),
+    ]);
   });
 });
 
@@ -573,7 +577,7 @@ describe("outdatedRecords", () => {
     memberId: ALICE,
     placedRemoteId,
     displacedRemoteIds: ["mine"],
-    swapPending: false,
+    state: "settled",
     ...overrides,
   });
 
@@ -583,7 +587,7 @@ describe("outdatedRecords", () => {
       record("deleted"),
       record("on"),
       record("updating"),
-      record("mid-swap", { swapPending: true }),
+      record("mid-swap", { state: "pending" }),
       record("gone-profile", { profileId: createProfileId("deleted") }),
     ];
     const mods = [
@@ -614,7 +618,7 @@ describe("friendSkinsToInstall", () => {
     memberId: ALICE,
     placedRemoteId,
     displacedRemoteIds,
-    swapPending: false,
+    state: "settled",
   });
   const install = (
     heroKey: string,
@@ -636,13 +640,7 @@ describe("friendSkinsToInstall", () => {
     const plan: ReconciliationPlan = [
       friendSkin,
       install("Wraith", "own-haze", []),
-      {
-        kind: "propose",
-        key: "propose",
-        install: install("Mina", "displaced-earlier", []),
-        needsDownload: false,
-        replacesOwnSkin: false,
-      },
+      install("Mina", "displaced-earlier", []),
       {
         kind: "restore",
         record: record("Seven", "gone", ["restored"]),

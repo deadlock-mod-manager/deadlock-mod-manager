@@ -77,7 +77,7 @@ export const InviteFriendRow = ({
             disabled={invited.cancelling}
             onClick={invited.onCancel}
             type='button'>
-            {t("squads.redesign.e.inviteFriends.cancelInvite")}
+            {t("squads.ownServer.inviteFriends.cancelInvite")}
           </button>
         </>
       )}

@@ -1,17 +1,13 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { ModCategory } from "@/lib/constants";
-import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
+import type { OwnSkinPick } from "@/lib/store/slices/squads";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
-import {
-  createProfileId,
-  type ProfileVpkSnapshot,
-  type VpkManifestEntry,
-} from "@/types/profiles";
+import { createProfileId, type VpkManifestEntry } from "@/types/profiles";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
-import type { SquadProposal } from "./reception";
+import { squadOffers } from "./offers";
 
 const PROFILE = createProfileId("default");
 const OTHER = createProfileId("other");
@@ -45,7 +41,6 @@ type FakeState = {
 };
 
 let state: FakeState;
-let proposals: SquadProposal[] = [];
 const calls: string[] = [];
 let failingInstalls = new Set<string>();
 let gameRunning = false;
@@ -90,36 +85,40 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({
     warning: (message: string) => {
       toasts.push(message);
     },
+    dismiss: () => undefined,
   },
 }));
 mock.module("@/lib/i18n", () => ({
   default: { t: (key: string) => key },
 }));
-mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  // Like the real one: a download that was cleaned up resolves through the snapshot.
-  silentFileTreeOrDisabled: async (
-    mod: LocalMod,
-    snapshot: ProfileVpkSnapshot | undefined,
-    _friend: undefined,
-    chosen?: ModFileTree,
-  ) =>
-    !snapshot
-      ? null
-      : mod.remoteId === "needs-a-pick"
-        ? (chosen ?? null)
-        : { files: [], total_files: 0, has_multiple_files: false },
+mock.module("@/lib/mods/silent-file-tree", () => ({
   dependentsOf: () => [],
 }));
 const chosen = new Map<string, ModFileTree>();
+mock.module("./squad-skin-tree", () => ({
+  // Like the real one: a download that was cleaned up resolves through the snapshot, and the user's pick wins.
+  squadSkinResolver: () => {
+    const snapshot = async () =>
+      snapshotFails ? undefined : { manifest: undefined };
+    return {
+      snapshot,
+      resolveSquadSkinTree: async (mod: LocalMod) =>
+        !(await snapshot())
+          ? null
+          : mod.remoteId === "needs-a-pick"
+            ? (chosen.get(mod.remoteId) ?? null)
+            : { files: [], total_files: 0, has_multiple_files: false },
+    };
+  },
+}));
 mock.module("./reception", () => ({
-  receptionSession: { chosen },
   changingFiles: (unit: () => Promise<void>) => unit(),
-  settleProposal: () => {},
-  useSquadProposals: { getState: () => ({ proposals }) },
+  requestReception: async () => null,
 }));
 
 const { applyOwnSkinPicks, releaseHeldOffers } =
   await import("./own-skin-picks");
+const { listProposals, useSquadProposals } = await import("./proposals");
 
 const swap = {
   uninstallMod: async (mod: LocalMod) => {
@@ -163,7 +162,7 @@ const friendRecord: ProvenanceRecord = {
   memberId: "alice",
   placedRemoteId: "friend-haze",
   displacedRemoteIds: ["haze-launch"],
-  swapPending: true,
+  state: "pending",
 };
 
 describe("applyOwnSkinPicks", () => {
@@ -176,7 +175,7 @@ describe("applyOwnSkinPicks", () => {
     kept.length = 0;
     toasts.length = 0;
     releaseHeldOffers([]);
-    proposals = [];
+    useSquadProposals.setState({ proposals: new Map() });
     state = {
       activeProfileId: PROFILE,
       ownSkinPicks: [],
@@ -208,9 +207,8 @@ describe("applyOwnSkinPicks", () => {
   it("takes the hero's skin off for the game's own look and lets no friend skin take it back", async () => {
     state.ownSkinPicks = [pick(null)];
     state.friendSkinRecords = [friendRecord];
-    proposals = [
+    listProposals([
       {
-        key: "propose",
         profileId: PROFILE,
         memberId: "bob",
         memberName: "Bob",
@@ -219,7 +217,7 @@ describe("applyOwnSkinPicks", () => {
         modName: "Bob's Haze",
         replacesOwnSkin: false,
       },
-    ];
+    ]);
 
     await applyOwnSkinPicks(swap, () => true);
 
@@ -234,10 +232,10 @@ describe("applyOwnSkinPicks", () => {
   it("keeps the record of a friend's skin the user picks back", async () => {
     state.localMods = [skin("friend-haze", ModStatus.Installed)];
     state.ownSkinPicks = [pick("friend-haze")];
-    state.friendSkinRecords = [{ ...friendRecord, swapPending: false }];
+    state.friendSkinRecords = [{ ...friendRecord, state: "settled" }];
 
     await applyOwnSkinPicks(swap, () => true);
-    releaseHeldOffers([offering("alice", ["friend-haze"])]);
+    releaseHeldOffers(squadOffers([offering("alice", ["friend-haze"])]));
 
     expect(calls).toEqual([]);
     expect(state.friendSkinRecords).toHaveLength(1);
@@ -280,8 +278,8 @@ describe("applyOwnSkinPicks", () => {
     state.ownSkinPicks = [pick(null)];
 
     await applyOwnSkinPicks(swap, () => true);
-    releaseHeldOffers([offering("carol", ["carol-haze"])]);
-    releaseHeldOffers([offering("dave", ["dave-haze"])]);
+    releaseHeldOffers(squadOffers([offering("carol", ["carol-haze"])]));
+    releaseHeldOffers(squadOffers([offering("dave", ["dave-haze"])]));
 
     expect(state.dismissed).toEqual([
       dismissedKey("carol", "Haze", "carol-haze"),

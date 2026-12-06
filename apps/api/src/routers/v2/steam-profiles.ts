@@ -7,22 +7,23 @@ import {
 } from "@deadlock-mods/shared";
 import { CACHE_TTL } from "../../lib/constants";
 import { env } from "../../lib/env";
-import { createRateLimitMiddleware, protectedProcedure } from "../../lib/orpc";
+import {
+  createUserRateLimitMiddleware,
+  protectedProcedure,
+} from "../../lib/orpc";
 import { cache } from "../../lib/redis";
 import {
   fetchSteamPersona,
   resolveSteamVanity,
 } from "../../services/steam-profiles";
 
-const vanityRateLimit = createRateLimitMiddleware({
+const vanityRateLimit = createUserRateLimitMiddleware({
   maxRequests: 30,
   windowSeconds: 600,
-  per: "user",
 });
-const personaRateLimit = createRateLimitMiddleware({
+const personaRateLimit = createUserRateLimitMiddleware({
   maxRequests: 120,
   windowSeconds: 600,
-  per: "user",
 });
 
 /** Steam Web API lookups for Squads, so the desktop never holds the key; answers carry nothing beyond the ID, name and avatar. */

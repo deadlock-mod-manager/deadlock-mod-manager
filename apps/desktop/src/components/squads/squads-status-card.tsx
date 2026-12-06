@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { SquadsCard } from "./squads-card";
 
 type SquadsStatusCardProps = {
   icon?: ReactNode;
@@ -18,12 +18,7 @@ export const SquadsStatusCard = ({
   role,
   className,
 }: SquadsStatusCardProps) => (
-  <section
-    className={cn(
-      "flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-card p-[18px]",
-      className,
-    )}
-    role={role}>
+  <SquadsCard className={className} padding='roomy' role={role} stacked>
     <div className='flex items-start gap-2.5'>
       {icon && (
         <span
@@ -40,5 +35,5 @@ export const SquadsStatusCard = ({
       </div>
     </div>
     {actions && <div className='flex flex-wrap gap-2'>{actions}</div>}
-  </section>
+  </SquadsCard>
 );

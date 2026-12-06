@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { analytics } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
-import { isSquadsHud } from "@/lib/constants";
 import { downloadManager } from "@/lib/download/manager";
 import logger from "@/lib/logger";
+import { noteSquadsHudTurnedOff } from "@/lib/squads/squads-hud-library";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import { isTauriError } from "@/types/tauri";
@@ -96,10 +96,7 @@ const useUninstall = () => {
         queryClient.invalidateQueries({ queryKey: PROFILE_VPKS_QUERY_KEY });
       }
 
-      // The user turned the icon HUD off; launches stop adding it back.
-      if (isSquadsHud(mod)) {
-        usePersistedStore.getState().setSquadsIconHud(false);
-      }
+      noteSquadsHudTurnedOff(mod);
       attempt.finish("completed");
       toast.success(
         remove ? t("mods.deleteSuccess") : t("mods.disableSuccess"),

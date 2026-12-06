@@ -4,13 +4,10 @@ import { Input } from "@deadlock-mods/ui/components/input";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateSquadPickNote } from "@/lib/squads/use-squads";
-import {
-  PROMPT_GHOST_BUTTON,
-  ROW_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
+import { useSquadsSession } from "./squads-session-context";
 
 type SquadPickNoteEditorProps = {
-  serverOrigin: string;
   squadId: string;
   pick: SquadPick;
   onClose: () => void;
@@ -18,12 +15,12 @@ type SquadPickNoteEditorProps = {
 
 /** Enter saves and Escape cancels; a blank note clears it. */
 export const SquadPickNoteEditor = ({
-  serverOrigin,
   squadId,
   pick,
   onClose,
 }: SquadPickNoteEditorProps) => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const update = useUpdateSquadPickNote(serverOrigin, squadId);
   const [note, setNote] = useState(pick.note ?? "");
 
@@ -62,14 +59,14 @@ export const SquadPickNoteEditor = ({
         value={note}
       />
       <Button
-        className={PROMPT_GHOST_BUTTON}
+        className={squadButtonVariants({ size: "prompt", variant: "ghost" })}
         onClick={onClose}
         size='sm'
         variant='ghost'>
         {t("squads.picks.cancelNote")}
       </Button>
       <Button
-        className={ROW_PRIMARY_BUTTON}
+        className={squadButtonVariants({ size: "row", variant: "primary" })}
         disabled={update.isPending}
         onClick={save}
         size='sm'>

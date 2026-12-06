@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { squadsBackend as backend } from "./squads-backends";
 import { syncLoginStatusKey } from "./sync-client";
 
@@ -7,15 +12,16 @@ export {
   subscribeSyncLoginResults,
 } from "./sync-login-listener";
 
+export const syncLoginStatusQuery = (serverOrigin: string) =>
+  queryOptions({
+    queryKey: syncLoginStatusKey(serverOrigin),
+    queryFn: () => backend.loginStatus(serverOrigin),
+  });
+
 export const useSyncLoginStatus = (
   serverOrigin: string,
   { enabled = true }: { enabled?: boolean } = {},
-) =>
-  useQuery({
-    queryKey: syncLoginStatusKey(serverOrigin),
-    queryFn: () => backend.loginStatus(serverOrigin),
-    enabled,
-  });
+) => useQuery({ ...syncLoginStatusQuery(serverOrigin), enabled });
 
 export const useSyncServerInfo = (serverOrigin: string) =>
   useQuery({

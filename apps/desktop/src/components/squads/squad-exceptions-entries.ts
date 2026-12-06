@@ -3,7 +3,8 @@ import { memberLabel } from "@/lib/squads/member-label";
 import { parseDismissedKey } from "@/lib/squads/reconcile";
 import { useSquads } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
-import { memberReceptionKey } from "@/lib/store/slices/sync-server";
+import { memberReceptionKey } from "@/lib/store/slices/squads";
+import { useSquadsSession } from "./squads-session-context";
 
 /** The name of the skin on a hero in the active profile, skipping `except` (a friend's skin on its way). */
 export const activeSkinName = (
@@ -16,7 +17,8 @@ export const activeSkinName = (
     ?.activeSkins.find((mod) => mod.remoteId !== except)?.name ?? null;
 
 /** Every lasting choice about friends' skins: kept heroes, skins never worn, and friends set to Off. */
-export const useSquadExceptions = (serverOrigin: string) => {
+export const useSquadExceptions = () => {
+  const { serverOrigin } = useSquadsSession();
   const kept = usePersistedStore((state) => state.keepOwnSkinHeroes);
   const dismissed = usePersistedStore((state) => state.dismissedFriendSkins);
   const memberReception = usePersistedStore((state) => state.memberReception);

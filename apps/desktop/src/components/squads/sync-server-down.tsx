@@ -1,10 +1,14 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { ArrowClockwiseIcon } from "@phosphor-icons/react";
+import {
+  ArrowClockwiseIcon,
+  ArrowsLeftRightIcon,
+  PlugsIcon,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChangeServerDialog } from "./change-server-dialog";
-import { SQUADS_CARD_CLASS } from "./squads-card-class";
-import { PROMPT_OUTLINE_BUTTON } from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
+import { SquadConfirmDialog } from "./squad-confirm-dialog";
+import { SquadsCard } from "./squads-card";
 
 type SyncServerDownProps = {
   host: string;
@@ -27,15 +31,15 @@ export const SyncServerDown = ({
   const { t } = useTranslation();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const copy = incompatible
-    ? "squads.redesign.f.connect.incompatible"
-    : "squads.redesign.f.connect.down";
+    ? "squads.states.connect.incompatible"
+    : "squads.states.connect.down";
 
   return (
-    <section className={SQUADS_CARD_CLASS} role='alert'>
+    <SquadsCard padding='regular' role='alert' stacked>
       <div className='flex items-center gap-2'>
         <span
           aria-hidden
-          className='size-[7px] shrink-0 rounded-full bg-[#F87171]'
+          className='size-[7px] shrink-0 rounded-full bg-[rgb(var(--squad-danger))]'
         />
         <p className='font-semibold text-[13px] leading-[1.21]'>
           {t(`${copy}.title`, { host })}
@@ -46,26 +50,38 @@ export const SyncServerDown = ({
       </p>
       <div className='flex flex-wrap gap-2'>
         <Button
-          className={PROMPT_OUTLINE_BUTTON}
+          className={squadButtonVariants({
+            size: "prompt",
+            variant: "outline",
+          })}
           disabled={checking}
           icon={<ArrowClockwiseIcon />}
           onClick={onRetry}
           variant='outline'>
-          {t("squads.redesign.f.connect.down.tryAgain")}
+          {t("squads.states.connect.down.tryAgain")}
         </Button>
         <Button
-          className={PROMPT_OUTLINE_BUTTON}
+          className={squadButtonVariants({
+            size: "prompt",
+            variant: "outline",
+          })}
           disabled={changingServer}
           onClick={() => setConfirmOpen(true)}
           variant='outline'>
-          {t("squads.redesign.f.connect.changeServer")}
+          {t("squads.states.connect.changeServer")}
         </Button>
       </div>
-      <ChangeServerDialog
+      <SquadConfirmDialog
+        actionIcon={<ArrowsLeftRightIcon />}
+        actionLabel={t("squads.advanced.changeServerAction")}
+        description={t("squads.advanced.changeServerDescription")}
+        icon={<PlugsIcon />}
         onConfirm={onChangeServer}
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
+        title={t("squads.advanced.changeServerTitle")}
+        tone='danger'
       />
-    </section>
+    </SquadsCard>
   );
 };

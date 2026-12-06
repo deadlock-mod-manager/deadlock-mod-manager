@@ -5,12 +5,14 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import en from "@/locales/en.json";
+import { SquadsSessionProvider } from "./squads-session-provider";
 
 const idle = () => ({ mutate: () => {}, isPending: false });
 const none = () => null;
 
 mock.module("@/lib/squads/use-squads", () => ({
   useCreateInvite: idle,
+  useKickMember: idle,
 }));
 mock.module("./squad-menu", () => ({ SquadMenu: none }));
 mock.module("./invite-code-dialog", () => ({ InviteCodeDialog: none }));
@@ -18,6 +20,7 @@ mock.module("./invite-steam-friends-dialog", () => ({
   InviteSteamFriendsDialog: none,
 }));
 mock.module("./squad-member-row", () => ({ SquadMemberRow: none }));
+mock.module("./member-row-self", () => ({ MemberRowSelf: none }));
 mock.module("./squad-picks", () => ({ SquadPicks: none }));
 mock.module("@deadlock-mods/ui/components/button", () => ({
   Button: ({ children }: { children: ReactNode }) => (
@@ -52,11 +55,9 @@ beforeAll(async () => {
 const render = (squad: Squad, steamId = OWNER) =>
   renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <SquadCard
-        serverOrigin='https://sync.test'
-        squad={squad}
-        steamId={steamId}
-      />
+      <SquadsSessionProvider serverOrigin='https://sync.test' steamId={steamId}>
+        <SquadCard squad={squad} />
+      </SquadsSessionProvider>
     </I18nextProvider>,
   );
 

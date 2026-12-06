@@ -54,7 +54,7 @@ await i18n.init({
   interpolation: { escapeValue: false },
 });
 const subtitle = (mode: string) =>
-  i18n.t(`squads.redesign.heroes.wardrobe.subtitle.${mode}`);
+  i18n.t(`squads.heroes.wardrobe.subtitle.${mode}`);
 
 const render = () =>
   renderToStaticMarkup(

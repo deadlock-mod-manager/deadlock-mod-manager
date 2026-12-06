@@ -1,9 +1,11 @@
 import type { LoadoutMod } from "@deadlock-mods/shared";
+import type { ProfileId } from "@/types/profiles";
 import { heroTier, TIER_RANK } from "./main-priorities";
 import type { ProvenanceRecord } from "./provenance";
 import type {
   InstallAction,
   ModVerdict,
+  Offer,
   ReconcileAction,
   ReconciliationInput,
   ReconciliationPlan,
@@ -29,6 +31,15 @@ type PlanContext = ReconciliationInput & {
   filedUnderSeveralHeroes: ReadonlySet<string>;
 };
 
+/** Session identity of a friend's skin in one profile; also its offer toast's id. */
+export const friendSkinId = (
+  profileId: ProfileId,
+  memberId: string,
+  heroKey: string,
+  remoteId: string,
+): string => [profileId, memberId, heroKey, remoteId].join(":");
+
+/** The persisted form: a dismissal holds in every profile. */
 export const dismissedKey = (
   memberId: string,
   heroKey: string,
@@ -47,19 +58,15 @@ export const parseDismissedKey = (key: string) => {
 };
 
 const idsFiledUnderSeveralHeroes = (
-  members: readonly SquadMemberState[],
+  offers: readonly Offer[],
 ): ReadonlySet<string> => {
   const heroOf = new Map<string, string>();
   const shared = new Set<string>();
-  for (const member of members) {
+  for (const { member, heroKey, mod } of offers) {
     if (member.mode === "ignore") continue;
-    for (const hero of member.published?.loadout.heroes ?? []) {
-      for (const { remoteId } of hero.mods) {
-        const seen = heroOf.get(remoteId) ?? hero.heroKey;
-        heroOf.set(remoteId, seen);
-        if (seen !== hero.heroKey) shared.add(remoteId);
-      }
-    }
+    const seen = heroOf.get(mod.remoteId) ?? heroKey;
+    heroOf.set(mod.remoteId, seen);
+    if (seen !== heroKey) shared.add(mod.remoteId);
   }
   return shared;
 };
@@ -92,11 +99,14 @@ const memberSkins = (
   if (member.mode === "ignore" || input.keepOwnSkinHeroes.has(heroKey)) {
     return skins;
   }
-  const mods =
-    member.published?.loadout.heroes.find((hero) => hero.heroKey === heroKey)
-      ?.mods ?? [];
-  for (const mod of mods) {
-    if (mod.submissionType === "sound") continue;
+  for (const offer of input.offers) {
+    if (
+      offer.member.memberId !== member.memberId ||
+      offer.heroKey !== heroKey
+    ) {
+      continue;
+    }
+    const { mod } = offer;
     const verdict = input.verdicts.get(mod.remoteId);
     const reason =
       blockReason(
@@ -118,14 +128,6 @@ const memberSkins = (
 const tierOf = (member: SquadMemberState | undefined, heroKey: string) =>
   member ? TIER_RANK[heroTier(member.priorities, heroKey)] : -1;
 
-/** Not tied to the loadout revision: a friend changing another skin does not make this notice new. */
-const noticeKey = (
-  kind: string,
-  memberId: string,
-  heroKey: string,
-  remoteId: string,
-) => [kind, dismissedKey(memberId, heroKey, remoteId)].join(":");
-
 class PlanBuilder {
   readonly actions: ReconcileAction[] = [];
   private readonly downloads = new Set<string>();
@@ -138,11 +140,8 @@ class PlanBuilder {
     remoteId: string,
     reason: SkipReason,
   ) {
-    const key = noticeKey(`skip-${reason}`, member.memberId, heroKey, remoteId);
-    if (this.input.reportedKeys.has(key)) return;
     this.actions.push({
       kind: "skip",
-      key,
       heroKey,
       memberId: member.memberId,
       remoteId,
@@ -150,16 +149,20 @@ class PlanBuilder {
     });
   }
 
-  needsDownload(remoteId: string) {
-    return this.input.verdicts.get(remoteId)?.downloaded !== true;
+  download(mod: LoadoutMod) {
+    const { remoteId } = mod;
+    if (
+      this.input.verdicts.get(remoteId)?.downloaded === true ||
+      this.downloads.has(remoteId)
+    ) {
+      return;
+    }
+    this.downloads.add(remoteId);
+    this.actions.push({ kind: "download", mod });
   }
 
   install(action: InstallAction) {
-    const { remoteId } = action.mod;
-    if (this.needsDownload(remoteId) && !this.downloads.has(remoteId)) {
-      this.downloads.add(remoteId);
-      this.actions.push({ kind: "download", mod: action.mod });
-    }
+    this.download(action.mod);
     this.actions.push(action);
   }
 }
@@ -212,17 +215,18 @@ const planHero = (
     const placed = isInstalled(record.placedRemoteId);
     const userOverride =
       !placed &&
-      (!record.swapPending ||
+      (record.state === "settled" ||
         [...active].some((id) => !record.displacedRemoteIds.includes(id)));
     if (userOverride) {
       plan.actions.push({ kind: "release", record });
       continue;
     }
 
-    const offered = record.restoreOnly ? undefined : stillOffered(record);
+    const offered =
+      record.state === "undoing" ? undefined : stillOffered(record);
     if (!kept && offered && !outranked(record)) {
       kept = record;
-      if (record.swapPending) {
+      if (record.state !== "settled") {
         plan.install({
           kind: "install",
           mod: offered,
@@ -267,7 +271,7 @@ const planHero = (
         memberId: member.memberId,
         placedRemoteId: pick.remoteId,
         displacedRemoteIds: ownSkins,
-        swapPending: true,
+        state: "pending",
       },
       uninstall: ownSkins,
     };
@@ -281,22 +285,19 @@ const planHero = (
     }
 
     const replacesOwnSkin = ownSkins.length > 0;
-    // Taking the user's own skin off is a new question: asked again, answered again.
-    const key = noticeKey(
-      replacesOwnSkin ? "propose-own" : "propose",
-      member.memberId,
+    plan.actions.push({
+      kind: "propose",
+      memberId: member.memberId,
       heroKey,
-      pick.remoteId,
+      mod: pick,
+      replacesOwnSkin,
+    });
+    // Taking the user's own skin off is a new question: an answer given without it does not cover it.
+    const answer = input.accepted.get(
+      friendSkinId(input.profileId, member.memberId, heroKey, pick.remoteId),
     );
-    if (!input.reportedKeys.has(key)) {
-      plan.actions.push({
-        kind: "propose",
-        key,
-        install,
-        needsDownload: plan.needsDownload(pick.remoteId),
-        replacesOwnSkin,
-      });
-    }
+    if (answer === replacesOwnSkin) plan.install(install);
+    else if (input.downloadAhead.has(member.memberId)) plan.download(pick);
     return;
   }
 };
@@ -311,16 +312,14 @@ export function planReconciliation(
   const records = input.records.filter(
     (record) => record.profileId === input.profileId,
   );
-  const heroKeys = new Set(records.map((record) => record.heroKey));
-  for (const member of input.members) {
-    for (const hero of member.published?.loadout.heroes ?? []) {
-      heroKeys.add(hero.heroKey);
-    }
-  }
+  const heroKeys = new Set([
+    ...records.map((record) => record.heroKey),
+    ...input.offers.map((offer) => offer.heroKey),
+  ]);
 
   const context: PlanContext = {
     ...input,
-    filedUnderSeveralHeroes: idsFiledUnderSeveralHeroes(input.members),
+    filedUnderSeveralHeroes: idsFiledUnderSeveralHeroes(input.offers),
   };
   const plan = new PlanBuilder(input);
   for (const heroKey of [...heroKeys].sort()) {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
-import type { WardrobeLook } from "./types";
+import type { WardrobeLook } from "@/lib/squads/wardrobe.types";
 import { WardrobeStageLook } from "./wardrobe-stage-look";
 
 const lookOf = (mod: WardrobeSkin | null): WardrobeLook => ({

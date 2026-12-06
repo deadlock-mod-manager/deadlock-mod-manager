@@ -79,6 +79,7 @@ pub async fn find_game_path() -> Result<String, Error> {
   match (mod_manager.find_steam(), mod_manager.find_game()) {
     (Ok(_), Ok(game_path)) => {
       log::info!("Found game at: {game_path:?}");
+      crate::squads::overlay::sweep_leftovers_once();
       Ok(game_path.to_string_lossy().to_string())
     }
     (Err(e), _) => {
@@ -100,6 +101,7 @@ pub async fn set_game_path(path: String) -> Result<String, Error> {
     .map_err(Error::UnauthorizedPath)?;
   let game_path = mod_manager.set_game_path(path_buf)?;
   log::info!("Game path manually set to: {game_path:?}");
+  crate::squads::overlay::sweep_leftovers_once();
   Ok(game_path.to_string_lossy().to_string())
 }
 
@@ -161,7 +163,7 @@ pub async fn start_game(
   let cancel = CancellationToken::new();
   *LAUNCH_CANCEL.lock().unwrap() = Some(cancel.clone());
 
-  crate::squads_overlay::remove_before_launch(&app_handle).await;
+  crate::squads::overlay::remove_before_launch().await;
   let request = prepare_game_launch(vanilla, additional_args, profile_folder).await?;
 
   // Preparation can't be interrupted, but Steam must not be asked to start
@@ -213,13 +215,10 @@ async fn prepare_game_launch(
 /// the server's required mods would never load. The performance config, which
 /// never touches search paths, is still re-applied.
 #[tauri::command]
-pub async fn launch_game_direct(
-  app_handle: AppHandle,
-  additional_args: String,
-) -> Result<(), Error> {
+pub async fn launch_game_direct(additional_args: String) -> Result<(), Error> {
   let _gameinfo_launch = GAMEINFO_LAUNCH.lock().await;
   log::info!("Launching game without search path changes, args: {additional_args:?}");
-  crate::squads_overlay::remove_before_launch(&app_handle).await;
+  crate::squads::overlay::remove_before_launch().await;
   crate::game_session::note_launch_requested(&additional_args);
   crate::match_sync::release_for_game_launch().await;
 
@@ -270,19 +269,12 @@ pub async fn is_game_running() -> Result<bool, Error> {
         log::warn!("Could not check for the game on the host: {error}");
         crate::flatpak::game_process::last_known_running()
       });
-    crate::live_match::note_game_running(running, None);
+    crate::game_session::note_running(running, None);
     return Ok(running);
   }
   // In E2E builds the scan sees only the world's stand-in game.
   let processes = MANAGER.lock().unwrap().game_processes()?;
   crate::game_session::observe(&processes);
-  let started = processes
-    .iter()
-    .map(|process| process.start_time)
-    .filter(|start| *start > 0)
-    .min()
-    .map(|start| std::time::UNIX_EPOCH + Duration::from_secs(start));
-  crate::live_match::note_game_running(!processes.is_empty(), started);
   Ok(!processes.is_empty())
 }
 

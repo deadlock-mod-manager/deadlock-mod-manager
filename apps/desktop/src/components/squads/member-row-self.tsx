@@ -29,10 +29,10 @@ export const MemberRowSelf = ({ member }: { member: SquadMember }) => {
     view === "ownSharingOff"
       ? t("squads.member.ownSharingOff")
       : view === "notSharing"
-        ? t("squads.redesign.b.row.selfNotSharingHere")
+        ? t("squads.home.row.selfNotSharingHere")
         : names.length === 0
-          ? t("squads.redesign.b.row.selfNoSkins")
-          : t("squads.redesign.b.row.selfSharing", {
+          ? t("squads.home.row.selfNoSkins")
+          : t("squads.home.row.selfSharing", {
               skins: names.join(", "),
             });
 

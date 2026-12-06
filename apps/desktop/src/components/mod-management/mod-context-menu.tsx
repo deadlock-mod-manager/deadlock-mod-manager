@@ -14,15 +14,14 @@ import { toast } from "@deadlock-mods/ui/components/sonner";
 import { FolderOpen, SquareCheck } from "@deadlock-mods/ui/icons";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
-import { useHasOpened } from "@deadlock-mods/ui/hooks/use-has-opened";
-import { type ReactElement, useState } from "react";
+import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { FaShare } from "react-icons/fa";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { ModHealthMenuItems } from "@/components/mod-health/mod-health-menu-items";
-import { SuggestToSquadDialog } from "@/components/squads/suggest-to-squad-dialog";
 import { SuggestToSquadMenuItem } from "@/components/squads/suggest-to-squad-menu-item";
 import { useReinstallAction } from "@/hooks/use-reinstall-action";
+import { useSuggestToSquadDialog } from "@/lib/squads/suggest-to-squad-dialog";
 import { usePersistedStore } from "@/lib/store";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
 import { useMoveModsToGroup } from "@/hooks/use-move-mods-to-group";
@@ -76,8 +75,7 @@ export const ModContextMenu = ({
     isBusy: isReinstallBusy,
     canReinstall,
   } = useReinstallAction(mod);
-  const [suggesting, setSuggesting] = useState(false);
-  const suggestOpened = useHasOpened(suggesting);
+  const openSuggestDialog = useSuggestToSquadDialog((state) => state.open);
 
   const handleShareMod = async () => {
     if (mod.remoteUrl) {
@@ -117,92 +115,81 @@ export const ModContextMenu = ({
   };
 
   return (
-    <>
-      <ContextMenu
-        onOpenChange={(open) => open && markFeatureUsed("mod-context-menu")}>
-        <ContextMenuTrigger asChild>
-          {hint ? (
-            <HintAnchor
-              hintId='mod-context-menu'
-              onShowMe={openContextMenuOn}
-              side='bottom'>
-              {children}
-            </HintAnchor>
-          ) : (
-            children
-          )}
-        </ContextMenuTrigger>
-        <ContextMenuContent className='w-60'>
-          {onSelect && (
-            <>
-              <ContextMenuItem onClick={onSelect}>
-                <SquareCheck className='mr-2 h-4 w-4' />
-                {selected ? t("contextMenu.deselect") : t("contextMenu.select")}
-              </ContextMenuItem>
-              {mod.remoteUrl && <ContextMenuSeparator />}
-            </>
-          )}
-          {mod.remoteUrl && (
-            <ContextMenuItem onClick={handleShareMod}>
-              <FaShare className='mr-2 h-4 w-4' />
-              {t("contextMenu.shareUrl")}
+    <ContextMenu
+      onOpenChange={(open) => open && markFeatureUsed("mod-context-menu")}>
+      <ContextMenuTrigger asChild>
+        {hint ? (
+          <HintAnchor
+            hintId='mod-context-menu'
+            onShowMe={openContextMenuOn}
+            side='bottom'>
+            {children}
+          </HintAnchor>
+        ) : (
+          children
+        )}
+      </ContextMenuTrigger>
+      <ContextMenuContent className='w-60'>
+        {onSelect && (
+          <>
+            <ContextMenuItem onClick={onSelect}>
+              <SquareCheck className='mr-2 h-4 w-4' />
+              {selected ? t("contextMenu.deselect") : t("contextMenu.select")}
             </ContextMenuItem>
-          )}
-          <SuggestToSquadMenuItem
-            mod={mod}
-            onSuggest={() => setSuggesting(true)}
-          />
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={handleOpenInGame}>
-            <FolderOpen className='mr-2 h-4 w-4' />
-            {t("contextMenu.openInGame")}
+            {mod.remoteUrl && <ContextMenuSeparator />}
+          </>
+        )}
+        {mod.remoteUrl && (
+          <ContextMenuItem onClick={handleShareMod}>
+            <FaShare className='mr-2 h-4 w-4' />
+            {t("contextMenu.shareUrl")}
           </ContextMenuItem>
-          {canReinstall && (
-            <ContextMenuItem
-              disabled={isReinstallBusy}
-              onClick={handleReinstall}>
-              <ArrowClockwiseIcon
-                className={cn("mr-2 h-4 w-4", isReinstalling && "animate-spin")}
-              />
-              {t("reinstall.action")}
-            </ContextMenuItem>
-          )}
-          <ModHealthMenuItems mod={mod} />
-          {groups.length > 0 && (
-            <>
-              <ContextMenuSeparator />
-              <ContextMenuSub>
-                <ContextMenuSubTrigger>
-                  {t("myMods.groups.moveTo")}
-                </ContextMenuSubTrigger>
-                <ContextMenuSubContent>
-                  <ContextMenuRadioGroup
-                    value={groupId}
-                    onValueChange={(id) =>
-                      assignGroup(profileId, [mod.remoteId], id || null)
-                    }>
-                    {groups.map((group) => (
-                      <ContextMenuRadioItem key={group.id} value={group.id}>
-                        {group.name}
-                      </ContextMenuRadioItem>
-                    ))}
-                    <ContextMenuRadioItem value=''>
-                      {t("myMods.groups.ungrouped")}
-                    </ContextMenuRadioItem>
-                  </ContextMenuRadioGroup>
-                </ContextMenuSubContent>
-              </ContextMenuSub>
-            </>
-          )}
-        </ContextMenuContent>
-      </ContextMenu>
-      {suggestOpened && (
-        <SuggestToSquadDialog
+        )}
+        <SuggestToSquadMenuItem
           mod={mod}
-          onOpenChange={setSuggesting}
-          open={suggesting}
+          onSuggest={() => openSuggestDialog(mod)}
         />
-      )}
-    </>
+        <ContextMenuSeparator />
+        <ContextMenuItem onClick={handleOpenInGame}>
+          <FolderOpen className='mr-2 h-4 w-4' />
+          {t("contextMenu.openInGame")}
+        </ContextMenuItem>
+        {canReinstall && (
+          <ContextMenuItem disabled={isReinstallBusy} onClick={handleReinstall}>
+            <ArrowClockwiseIcon
+              className={cn("mr-2 h-4 w-4", isReinstalling && "animate-spin")}
+            />
+            {t("reinstall.action")}
+          </ContextMenuItem>
+        )}
+        <ModHealthMenuItems mod={mod} />
+        {groups.length > 0 && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                {t("myMods.groups.moveTo")}
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <ContextMenuRadioGroup
+                  value={groupId}
+                  onValueChange={(id) =>
+                    assignGroup(profileId, [mod.remoteId], id || null)
+                  }>
+                  {groups.map((group) => (
+                    <ContextMenuRadioItem key={group.id} value={group.id}>
+                      {group.name}
+                    </ContextMenuRadioItem>
+                  ))}
+                  <ContextMenuRadioItem value=''>
+                    {t("myMods.groups.ungrouped")}
+                  </ContextMenuRadioItem>
+                </ContextMenuRadioGroup>
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          </>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 };

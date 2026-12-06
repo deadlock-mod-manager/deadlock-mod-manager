@@ -42,12 +42,12 @@ export const SquadsSetupCardPreview = ({
   return (
     <aside className='flex w-[300px] shrink-0 flex-col gap-3 self-start rounded-[14px] border border-white/[0.08] bg-background-dark p-[17px]'>
       <p className='font-bold text-[11px] text-muted-foreground leading-[13px] tracking-[1px]'>
-        {t("squads.redesign.a.setup.preview.label")}
+        {t("squads.onboarding.setup.preview.label")}
       </p>
       {!sharing && (
         <span className='flex items-center gap-1.5 self-start rounded-full bg-white/[0.06] px-[9px] py-1 font-semibold text-[11px] text-foreground/80 leading-[13px]'>
           <EyeSlashIcon aria-hidden className='size-3' />
-          {t("squads.redesign.a.setup.preview.hidden")}
+          {t("squads.onboarding.setup.preview.hidden")}
         </span>
       )}
       {heroes.length > 0 && (
@@ -75,7 +75,7 @@ export const SquadsSetupCardPreview = ({
                   </span>
                   <span className='truncate text-[11px] text-muted-foreground leading-[13px]'>
                     {remoteId === null
-                      ? t("squads.redesign.a.setup.preview.noSkin")
+                      ? t("squads.onboarding.setup.preview.noSkin")
                       : (modName(remoteId) ?? t("squads.member.unknownSkin"))}
                   </span>
                 </div>
@@ -88,10 +88,10 @@ export const SquadsSetupCardPreview = ({
         <HintIcon aria-hidden className='size-3.5 shrink-0' />
         {t(
           heroes.length === 0
-            ? "squads.redesign.a.setup.preview.noMains"
+            ? "squads.onboarding.setup.preview.noMains"
             : sharing
-              ? "squads.redesign.a.setup.preview.shared"
-              : "squads.redesign.a.setup.preview.hint",
+              ? "squads.onboarding.setup.preview.shared"
+              : "squads.onboarding.setup.preview.hint",
         )}
       </p>
     </aside>

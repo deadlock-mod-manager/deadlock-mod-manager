@@ -1,9 +1,7 @@
 import { create } from "zustand";
-import { silentFileTreeOrDisabled } from "@/hooks/use-unattended-mod-swap";
 import { createLogger } from "@/lib/logger";
 import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { usePersistedStore } from "@/lib/store";
-import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
@@ -26,7 +24,7 @@ import {
   removalCount,
   removeSquadsOverlays,
 } from "./next-match-commands";
-import { receptionSession } from "./reception";
+import { type SquadSkinResolver, squadSkinResolver } from "./squad-skin-tree";
 import { activeSkinsByHero } from "./reception-input";
 import { useSquadActivity } from "./squad-activity";
 import { type OwnSkinSource, unavailableReason } from "./wardrobe";
@@ -43,28 +41,29 @@ const isHideoutRefusal = (
   kind: SquadsOverlayRefusal["kind"],
 ): kind is HideoutRefusal => kind === "lowDiskSpace" || kind === "tooLarge";
 
+/** The hideout's copy of the next-match skins. */
+type HideoutState =
+  | { kind: "ready" }
+  /** It waits for the game to let go of the hideout's map, during the next match. */
+  | { kind: "pending" }
+  /** It cannot go in for a reason the user can act on. */
+  | { kind: "refusal"; reason: HideoutRefusal };
+
 export type HotSwapStatus =
-  | {
-      kind: "applied";
-      heroes: string[];
-      at: number;
-      /** The hideout's copy waits for the game to let go of it, during the next match. */
-      hideoutPending?: boolean;
-      /** Why the hideout's copy cannot go in, when the user can act on it. */
-      hideoutRefused?: HideoutRefusal;
-    }
+  | { kind: "applied"; heroes: string[]; at: number; hideout: HideoutState }
   | { kind: "inUse" }
   /** A removal waits for the game to let go of a map, the hideout's for a whole hideout stay. */
   | { kind: "removing" }
   | { kind: "refused"; reason: SquadsOverlayRefusal["kind"] }
   | { kind: "nothing" }
   | { kind: "needsDownload" }
-  /** Off from the start of matchmaking until back in the hideout after the match. */
-  | { kind: "paused" }
-  /** Off because the console log cannot tell matchmaking from a private match. */
-  | { kind: "pausedNoLog" }
-  /** Off while in a party someone else leads, whose matches start without a log line. */
-  | { kind: "pausedMember" }
+  /**
+   * Off from the start of matchmaking until back in the hideout after the
+   * match, while in a party someone else leads (whose matches start without a
+   * log line), or because the console log cannot tell matchmaking from a
+   * private match.
+   */
+  | { kind: "paused"; reason: MatchmakingPause }
   | { kind: "failed" };
 
 /** What the latest attempt left for the next match; null before any this session. */
@@ -121,17 +120,6 @@ let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
 const knownFriendSkins = (): NextMatchSkins | null =>
   lastFriendSkins?.removals === removalCount() ? lastFriendSkins.skins : null;
 
-const readSnapshot = (folder: string | null) =>
-  getProfileVpkSnapshot(folder).catch((error) => {
-    logger
-      .withMetadata({ profileFolder: folder })
-      .withError(error)
-      .warn("Could not read the profile's files for next-match skins");
-    return undefined;
-  });
-
-type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
-
 const findLocal = (remoteId: string) =>
   usePersistedStore
     .getState()
@@ -140,7 +128,7 @@ const findLocal = (remoteId: string) =>
 /** The VPKs an install would pick; null when they cannot be picked without asking. */
 const overlaySkin = async (
   remoteId: string,
-  snapshot: Snapshot,
+  resolver: SquadSkinResolver,
   friend: HotSwapSkin | null,
 ): Promise<SquadsOverlaySkin | null> => {
   const local = findLocal(remoteId);
@@ -148,18 +136,7 @@ const overlaySkin = async (
   if (local.status === ModStatus.Installed) {
     return { modId: local.remoteId, vpkNames: [] };
   }
-  const tree = await silentFileTreeOrDisabled(
-    local,
-    snapshot,
-    friend
-      ? {
-          selectedFiles: friend.mod.selectedFiles,
-          selectedVpks: friend.mod.selectedVpks,
-          chosen: receptionSession.chosen.get(remoteId),
-        }
-      : undefined,
-    receptionSession.chosen.get(remoteId),
-  );
+  const tree = await resolver.resolveSquadSkinTree(local, friend?.mod);
   return (
     tree && {
       modId: local.remoteId,
@@ -169,6 +146,11 @@ const overlaySkin = async (
     }
   );
 };
+
+const activeProfileResolver = () =>
+  squadSkinResolver(
+    usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
+  );
 
 /** Why `overlaySkin` found no files for one of the user's own skins. */
 const unresolved = async (remoteId: string): Promise<OwnSkinSource> => {
@@ -188,11 +170,9 @@ const unresolved = async (remoteId: string): Promise<OwnSkinSource> => {
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, OwnSkinSource> | null> => {
-  const snapshot = await readSnapshot(
-    usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
-  );
+  const resolver = activeProfileResolver();
   const skins = await Promise.all(
-    remoteIds.map((remoteId) => overlaySkin(remoteId, snapshot, null)),
+    remoteIds.map((remoteId) => overlaySkin(remoteId, resolver, null)),
   );
   const resolvable = skins.flatMap((skin) => (skin ? [skin] : []));
   const found =
@@ -227,9 +207,7 @@ export const swappableOwnSkins = async (
 export const ownSkinSourcesWhileClosed = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, OwnSkinSource>> => {
-  const snapshot = await readSnapshot(
-    usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
-  );
+  const resolver = activeProfileResolver();
   const installed = new Set(
     usePersistedStore
       .getState()
@@ -243,7 +221,7 @@ export const ownSkinSourcesWhileClosed = async (
           remoteId,
           installed.has(remoteId)
             ? { source: "mounted" }
-            : (await overlaySkin(remoteId, snapshot, null))
+            : (await overlaySkin(remoteId, resolver, null))
               ? { source: "profile" }
               : await unresolved(remoteId),
         ],
@@ -266,7 +244,7 @@ const recordOutcome = (
         kind: "applied",
         heroes,
         at: Date.now(),
-        hideoutPending: true,
+        hideout: { kind: "pending" },
       });
       for (const { friend: skin } of shown) {
         if (!skin) continue;
@@ -281,7 +259,12 @@ const recordOutcome = (
     case "unchanged": {
       const { status } = useHotSwapStatus.getState();
       if (status?.kind !== "applied") {
-        setStatus({ kind: "applied", heroes, at: Date.now() });
+        setStatus({
+          kind: "applied",
+          heroes,
+          at: Date.now(),
+          hideout: { kind: "ready" },
+        });
       }
       return;
     }
@@ -341,18 +324,12 @@ const readMatchmakingPause = async (): Promise<MatchmakingPause | null> => {
   return matchmakingPause(guard);
 };
 
-const PAUSE_STATUS = {
-  matchmaking: { kind: "paused" },
-  partyMember: { kind: "pausedMember" },
-  noConsoleLog: { kind: "pausedNoLog" },
-} satisfies Record<MatchmakingPause, HotSwapStatus>;
-
 /**
  * Says the skins are out for the pause. The backend's guard removes them and
  * retries while the game holds a file, so a removal that waits keeps the notice.
  */
 export const showPause = (pause: MatchmakingPause) => {
-  setStatus(PAUSE_STATUS[pause]);
+  setStatus({ kind: "paused", reason: pause });
   useOverlayPicks.setState({ picks: {} });
 };
 
@@ -377,14 +354,7 @@ const pausedForMatchmaking = async (): Promise<boolean> => {
     await pauseNextMatch(pause);
     return true;
   }
-  const { status } = useHotSwapStatus.getState();
-  if (
-    status?.kind === "paused" ||
-    status?.kind === "pausedNoLog" ||
-    status?.kind === "pausedMember"
-  ) {
-    setStatus(null);
-  }
+  if (useHotSwapStatus.getState().status?.kind === "paused") setStatus(null);
   return false;
 };
 
@@ -399,18 +369,23 @@ const showNoSkins = async (next: NextMatchSkins | null) => {
 
 type ResolvedHero = { hero: NextMatchHero; skin: SquadsOverlaySkin | null };
 
-const setHideoutState = (
-  hideoutPending: boolean,
-  hideoutRefused?: HideoutRefusal,
-) => {
+const sameHideout = (a: HideoutState, b: HideoutState) =>
+  a.kind === b.kind &&
+  (a.kind !== "refusal" || (b.kind === "refusal" && a.reason === b.reason));
+
+const setHideout = (hideout: HideoutState) => {
   const { status } = useHotSwapStatus.getState();
-  if (
-    status?.kind === "applied" &&
-    (status.hideoutPending !== hideoutPending ||
-      status.hideoutRefused !== hideoutRefused)
-  ) {
-    setStatus({ ...status, hideoutPending, hideoutRefused });
+  if (status?.kind === "applied" && !sameHideout(status.hideout, hideout)) {
+    setStatus({ ...status, hideout });
   }
+};
+
+/** What the hideout's apply left, as the status shows it. */
+const hideoutState = (outcome: SquadsOverlayOutcome): HideoutState => {
+  if (outcome.status === "deferred") return { kind: "pending" };
+  return outcome.status === "refused" && isHideoutRefusal(outcome.reason.kind)
+    ? { kind: "refusal", reason: outcome.reason.kind }
+    : { kind: "ready" };
 };
 
 /**
@@ -430,7 +405,7 @@ const updateHideout = async (
     outcome = await applyHideoutOverlay(skins, hidden);
   } catch (error) {
     logger.withError(error).warn("Could not prepare skins for the hideout");
-    setHideoutState(false);
+    setHideout({ kind: "ready" });
     return false;
   }
   if (await pausedForMatchmaking()) return false;
@@ -444,12 +419,7 @@ const updateHideout = async (
       .info("Skins cannot show in the hideout");
   }
   setOverlayPicks("dlHideout", outcome, heroes);
-  setHideoutState(
-    outcome.status === "deferred",
-    outcome.status === "refused" && isHideoutRefusal(outcome.reason.kind)
-      ? outcome.reason.kind
-      : undefined,
-  );
+  setHideout(hideoutState(outcome));
   return outcome.status === "deferred";
 };
 
@@ -562,10 +532,13 @@ export const updateNextMatch = async (
       memberName: memberName(skin.memberId),
       key: `hotSwapSkinWaits:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
     });
-  const snapshot = await readSnapshot(
+  const resolver = squadSkinResolver(
     state.getActiveProfile()?.folderName ?? null,
   );
-  if (!snapshot && heroes.some((hero) => hero.show !== null)) {
+  if (
+    !(await resolver.snapshot()) &&
+    heroes.some((hero) => hero.show !== null)
+  ) {
     // Without it a pick whose download was cleaned up would drop from the set,
     // and the next cycle that reads it would put it back.
     logger.info(
@@ -579,7 +552,7 @@ export const updateNextMatch = async (
     const skin =
       hero.show === null
         ? null
-        : await overlaySkin(hero.show, snapshot, hero.friend);
+        : await overlaySkin(hero.show, resolver, hero.friend);
     if (hero.show !== null && !skin) {
       if (hero.friend) skinWaits(hero.friend);
       continue;

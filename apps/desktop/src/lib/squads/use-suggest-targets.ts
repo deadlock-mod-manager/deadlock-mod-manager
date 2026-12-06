@@ -1,15 +1,13 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { usePersistedStore } from "@/lib/store";
-import { syncLoginStatusKey } from "@/lib/sync/sync-client";
-import { squadsBackend } from "@/lib/sync/squads-backends";
+import { syncLoginStatusQuery } from "@/lib/sync/use-sync-auth";
 import { activeSyncServerUrl } from "./active-sync-server";
-import { listSquads } from "./squads-api";
 import {
   type SuggestableMod,
   type SuggestTarget,
   suggestTargets,
 } from "./suggest-targets";
-import { SQUADS_POLL_INTERVAL_MS, squadsKey } from "./use-squads";
+import { SQUADS_POLL_INTERVAL_MS, squadsQuery } from "./use-squads";
 
 type SuggestContext = {
   serverOrigin: string;
@@ -22,19 +20,14 @@ export const useSuggestTargets = (
 ): SuggestContext | null => {
   const serverOrigin = usePersistedStore(activeSyncServerUrl);
   const login = useQuery({
-    queryKey: syncLoginStatusKey(serverOrigin ?? ""),
-    queryFn: serverOrigin
-      ? () => squadsBackend.loginStatus(serverOrigin)
-      : skipToken,
+    ...syncLoginStatusQuery(serverOrigin ?? ""),
+    enabled: serverOrigin !== null,
   });
   const signedIn = login.data?.signedIn === true;
   const squads = useQuery({
-    queryKey: squadsKey(serverOrigin ?? ""),
-    queryFn:
-      serverOrigin && signedIn ? () => listSquads(serverOrigin) : skipToken,
+    ...squadsQuery(serverOrigin ?? ""),
+    enabled: serverOrigin !== null && signedIn,
     staleTime: SQUADS_POLL_INTERVAL_MS,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
   });
   const targets = suggestTargets({ signedIn, squads: squads.data, mod });
   return serverOrigin && targets ? { serverOrigin, targets } : null;

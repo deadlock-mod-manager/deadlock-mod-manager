@@ -1,7 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { ROW_OUTLINE_BUTTON } from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 
 type SquadExceptionsItemProps = {
   visual: ReactNode;
@@ -29,7 +29,7 @@ export const SquadExceptionsItem = ({
       </span>
     </div>
     <Button
-      className={`${ROW_OUTLINE_BUTTON} shrink-0 gap-2`}
+      className={`${squadButtonVariants({ size: "row", variant: "outline" })} shrink-0 gap-2`}
       onClick={onAction}
       variant='outline'>
       <ArrowCounterClockwiseIcon className='h-4 w-4' />

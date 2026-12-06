@@ -33,8 +33,8 @@ export const SquadsIntroMainsVisual = () => {
               <Icon className='size-[11px]' />
               {t(
                 shared
-                  ? "squads.redesign.a.intro.steps.shared"
-                  : "squads.redesign.a.intro.steps.private",
+                  ? "squads.onboarding.intro.steps.shared"
+                  : "squads.onboarding.intro.steps.private",
               )}
             </span>
           </div>

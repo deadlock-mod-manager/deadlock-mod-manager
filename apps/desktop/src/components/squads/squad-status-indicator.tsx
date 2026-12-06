@@ -42,7 +42,8 @@ export function SquadStatusIndicator({ serverUrl }: { serverUrl: string }) {
     (state) =>
       state.friendSkinRecords.filter(
         (record) =>
-          record.profileId === state.activeProfileId && !record.swapPending,
+          record.profileId === state.activeProfileId &&
+          record.state === "settled",
       ).length,
   );
 

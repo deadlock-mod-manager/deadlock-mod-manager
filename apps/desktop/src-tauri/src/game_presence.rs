@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use crate::app_runtime::AppHandle;
 use serde::Serialize;
 use tauri::{Emitter, Manager};
+use ts_rs::TS;
 
 pub(crate) use deadlock_discord_presence::GamePresenceWatcher;
 use deadlock_discord_presence::{
@@ -80,36 +81,48 @@ static OBSERVED_ACTIVITY: Mutex<Option<ObservedActivity>> = Mutex::new(None);
 // The sync server rejects longer hero keys, and with them the whole status.
 const MAX_HERO_KEY_LEN: usize = 64;
 
+/// Where the player is, as squads may see it. `Unknown` while the game watcher
+/// is off or the console log is not written (no `-condebug`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum GameActivityPhase {
+  NotRunning,
+  Menu,
+  Hideout,
+  Queue,
+  Match,
+  Unknown,
+}
+
 /// What squads may see of the game: the phase and, in a match, the hero. Nothing else.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct GameActivityDto {
-  pub phase: &'static str,
+  pub phase: GameActivityPhase,
   pub hero_key: Option<String>,
 }
 
 impl GameActivityDto {
-  const UNKNOWN: &'static str = "unknown";
-  const NOT_RUNNING: &'static str = "notRunning";
-
   fn unknown() -> Self {
     Self {
-      phase: Self::UNKNOWN,
+      phase: GameActivityPhase::Unknown,
       hero_key: None,
     }
   }
 
   fn from_state(state: &GameState) -> Self {
     let (phase, in_match) = match state.phase {
-      GamePhase::NotRunning => (Self::NOT_RUNNING, false),
-      GamePhase::MainMenu => ("menu", false),
-      GamePhase::Hideout | GamePhase::PartyHideout => ("hideout", false),
-      GamePhase::InQueue => ("queue", false),
+      GamePhase::NotRunning => (GameActivityPhase::NotRunning, false),
+      GamePhase::MainMenu => (GameActivityPhase::Menu, false),
+      GamePhase::Hideout | GamePhase::PartyHideout => (GameActivityPhase::Hideout, false),
+      GamePhase::InQueue => (GameActivityPhase::Queue, false),
       // The intro still carries the previous match's hero until the new one is picked.
-      GamePhase::MatchIntro => ("match", false),
-      GamePhase::InMatch | GamePhase::PostMatch => ("match", true),
+      GamePhase::MatchIntro => (GameActivityPhase::Match, false),
+      GamePhase::InMatch | GamePhase::PostMatch => (GameActivityPhase::Match, true),
       // Watching someone else's match is not playing one.
-      GamePhase::Spectating => (Self::UNKNOWN, false),
+      GamePhase::Spectating => (GameActivityPhase::Unknown, false),
     };
     let hero_key = state
       .hero_key
@@ -122,17 +135,13 @@ impl GameActivityDto {
 struct ObservedActivity {
   activity: GameActivityDto,
   console_log: PathBuf,
-  /// Log size when the game was first seen running. Without -condebug the log never
-  /// changes, and the watcher's state is only its main-menu default or a past session.
-  log_len_when_seen: Option<u64>,
 }
 
 impl ObservedActivity {
-  fn snapshot(&self) -> GameActivityDto {
-    let log_written = self
-      .log_len_when_seen
-      .is_some_and(|len| file_len(&self.console_log) != len);
-    if self.activity.phase == GameActivityDto::NOT_RUNNING || log_written {
+  /// Without -condebug the log is a past session's, and the watcher's state is
+  /// only its main-menu default or that session's.
+  fn snapshot(&self, log_is_current: impl FnOnce(&Path) -> bool) -> GameActivityDto {
+    if self.activity.phase == GameActivityPhase::NotRunning || log_is_current(&self.console_log) {
       self.activity.clone()
     } else {
       GameActivityDto::unknown()
@@ -140,27 +149,12 @@ impl ObservedActivity {
   }
 }
 
-fn file_len(path: &Path) -> u64 {
-  std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)
-}
-
 fn record_activity(console_log: &Path, state: &GameState) {
-  let activity = GameActivityDto::from_state(state);
-  let mut slot = OBSERVED_ACTIVITY
+  *OBSERVED_ACTIVITY
     .lock()
-    .unwrap_or_else(PoisonError::into_inner);
-  let log_len_when_seen = if activity.phase == GameActivityDto::NOT_RUNNING {
-    None
-  } else {
-    slot
-      .as_ref()
-      .and_then(|observed| observed.log_len_when_seen)
-      .or_else(|| Some(file_len(console_log)))
-  };
-  *slot = Some(ObservedActivity {
-    activity,
+    .unwrap_or_else(PoisonError::into_inner) = Some(ObservedActivity {
+    activity: GameActivityDto::from_state(state),
     console_log: console_log.to_path_buf(),
-    log_len_when_seen,
   });
 }
 
@@ -378,7 +372,9 @@ pub async fn get_game_activity() -> Result<GameActivityDto, Error> {
       .lock()
       .unwrap_or_else(PoisonError::into_inner)
       .as_ref()
-      .map_or_else(GameActivityDto::unknown, ObservedActivity::snapshot),
+      .map_or_else(GameActivityDto::unknown, |observed| {
+        observed.snapshot(crate::game_session::current_run_log)
+      }),
   )
 }
 
@@ -452,7 +448,7 @@ mod tests {
     }
   }
 
-  fn activity(phase: &'static str, hero_key: Option<&str>) -> GameActivityDto {
+  fn activity(phase: GameActivityPhase, hero_key: Option<&str>) -> GameActivityDto {
     GameActivityDto {
       phase,
       hero_key: hero_key.map(str::to_string),
@@ -462,15 +458,36 @@ mod tests {
   #[test]
   fn maps_every_game_phase_and_keeps_the_hero_only_in_a_match() {
     let cases = [
-      (GamePhase::NotRunning, activity("notRunning", None)),
-      (GamePhase::MainMenu, activity("menu", None)),
-      (GamePhase::Hideout, activity("hideout", None)),
-      (GamePhase::PartyHideout, activity("hideout", None)),
-      (GamePhase::InQueue, activity("queue", None)),
-      (GamePhase::MatchIntro, activity("match", None)),
-      (GamePhase::InMatch, activity("match", Some("haze"))),
-      (GamePhase::PostMatch, activity("match", Some("haze"))),
-      (GamePhase::Spectating, activity("unknown", None)),
+      (
+        GamePhase::NotRunning,
+        activity(GameActivityPhase::NotRunning, None),
+      ),
+      (GamePhase::MainMenu, activity(GameActivityPhase::Menu, None)),
+      (
+        GamePhase::Hideout,
+        activity(GameActivityPhase::Hideout, None),
+      ),
+      (
+        GamePhase::PartyHideout,
+        activity(GameActivityPhase::Hideout, None),
+      ),
+      (GamePhase::InQueue, activity(GameActivityPhase::Queue, None)),
+      (
+        GamePhase::MatchIntro,
+        activity(GameActivityPhase::Match, None),
+      ),
+      (
+        GamePhase::InMatch,
+        activity(GameActivityPhase::Match, Some("haze")),
+      ),
+      (
+        GamePhase::PostMatch,
+        activity(GameActivityPhase::Match, Some("haze")),
+      ),
+      (
+        GamePhase::Spectating,
+        activity(GameActivityPhase::Unknown, None),
+      ),
     ];
     for (phase, expected) in cases {
       assert_eq!(
@@ -493,18 +510,24 @@ mod tests {
   }
 
   #[test]
-  fn reports_unknown_until_the_console_log_changes_after_the_game_is_seen() {
-    let dir = tempfile::tempdir().unwrap();
-    let log = dir.path().join("console.log");
-    std::fs::write(&log, "past session\n").unwrap();
+  fn reports_unknown_until_the_running_game_writes_the_console_log() {
     let observed = ObservedActivity {
-      activity: activity("match", Some("haze")),
-      console_log: log.clone(),
-      log_len_when_seen: Some(file_len(&log)),
+      activity: activity(GameActivityPhase::Match, Some("haze")),
+      console_log: PathBuf::from("console.log"),
     };
+    assert_eq!(observed.snapshot(|_| false), GameActivityDto::unknown());
+    assert_eq!(
+      observed.snapshot(|_| true),
+      activity(GameActivityPhase::Match, Some("haze"))
+    );
 
-    assert_eq!(observed.snapshot(), GameActivityDto::unknown());
-    std::fs::write(&log, "past session\nthis session\n").unwrap();
-    assert_eq!(observed.snapshot(), activity("match", Some("haze")));
+    let closed = ObservedActivity {
+      activity: activity(GameActivityPhase::NotRunning, None),
+      console_log: PathBuf::from("console.log"),
+    };
+    assert_eq!(
+      closed.snapshot(|_| false),
+      activity(GameActivityPhase::NotRunning, None)
+    );
   }
 }

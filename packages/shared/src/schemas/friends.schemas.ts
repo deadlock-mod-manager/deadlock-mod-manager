@@ -2,27 +2,6 @@ import { z } from "zod";
 import { steamId64Schema } from "./loadout.schemas";
 import { gameActivitySchema } from "./squad.schemas";
 
-export const MAX_FRIENDS = 100;
-export const MAX_PENDING_FRIEND_REQUESTS = 50;
-
-/**
- * Squads over the DMM API answer the self-hosted sync routes under this prefix, so the desktop
- * reuses `SYNC_ROUTES` against either backend.
- */
-export const DMM_SQUADS_SYNC_PREFIX = "/v2/squads-sync";
-/** The one squad the DMM backend lists: the caller and their accepted friends. */
-export const DMM_FRIENDS_SQUAD_ID = "dmm-friends";
-
-/** Friends are managed from the friends panel, so this squad has no owner, invites or picks. */
-export const isFriendsSquad = (squad: { id: string }): boolean =>
-  squad.id === DMM_FRIENDS_SQUAD_ID;
-
-export const FRIEND_ROUTES = {
-  me: "/v2/friends/me",
-  friends: "/v2/friends",
-  requests: "/v2/friends/requests",
-} as const;
-
 export const sendFriendRequestInputSchema = z.object({
   steamId: steamId64Schema,
 });
@@ -78,6 +57,8 @@ export const friendsMeResponseSchema = z.object({
 export const sendFriendRequestResponseSchema = z.object({
   result: z.enum(["sent", "accepted", "alreadyFriends"]),
 });
+
+export const successResponseSchema = z.object({ success: z.boolean() });
 
 export type Friend = z.infer<typeof friendSchema>;
 export type FriendRequest = z.infer<typeof friendRequestSchema>;

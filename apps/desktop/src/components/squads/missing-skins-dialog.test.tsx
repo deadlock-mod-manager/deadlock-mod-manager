@@ -84,7 +84,7 @@ describe("missing skins dialog", () => {
         />
       </I18nextProvider>,
     );
-    const copy = en.squads.redesign.f.missing;
+    const copy = en.squads.states.missing;
     closeDialog();
     clicks.get(copy.skip)?.();
     clicks.get(copy.download)?.();

@@ -15,14 +15,12 @@ import { SquadPickAddForm } from "./squad-pick-add-form";
 type SquadPickAddDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  serverOrigin: string;
   squad: Squad;
 };
 
 export const SquadPickAddDialog = ({
   open,
   onOpenChange,
-  serverOrigin,
   squad,
 }: SquadPickAddDialogProps) => {
   const { t } = useTranslation();
@@ -36,17 +34,16 @@ export const SquadPickAddDialog = ({
               <PlusIcon />
             </SquadDialogIcon>
             <DialogTitle className={PICK_DIALOG.title}>
-              {t("squads.redesign.e.picks.suggestMod")}
+              {t("squads.ownServer.picks.suggestMod")}
             </DialogTitle>
           </div>
           <DialogDescription className='sr-only'>
-            {t("squads.redesign.e.picks.subtitle")}
+            {t("squads.ownServer.picks.subtitle")}
           </DialogDescription>
         </DialogHeader>
         <SquadPickAddForm
           onAdded={() => onOpenChange(false)}
           onCancel={() => onOpenChange(false)}
-          serverOrigin={serverOrigin}
           squad={squad}
         />
       </DialogContent>

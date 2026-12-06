@@ -1,4 +1,4 @@
-import { WarningIcon } from "@phosphor-icons/react";
+import { LightningIcon, WarningIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { AdvancedGroup } from "./advanced-group";
 import { AdvancedHotSwapStatus } from "./advanced-hot-swap-status";
 import { AdvancedSwitchRow } from "./advanced-switch-row";
-import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
+import { SquadConfirmDialog } from "./squad-confirm-dialog";
 
 export const AdvancedHotSwap = () => {
   const { t } = useTranslation();
@@ -43,28 +43,28 @@ export const AdvancedHotSwap = () => {
   return (
     <AdvancedGroup
       id='squads-settings-experimental'
-      title={t("squads.redesign.c.groups.experimental")}>
+      title={t("squads.settings.groups.experimental")}>
       <div
         className={
           enabled
-            ? "mt-2 rounded-xl border border-[#E3B35A33] px-[17px] pt-[3px] pb-[15px]"
+            ? "mt-2 rounded-xl border border-[rgb(var(--squad-warning)/0.2)] px-[17px] pt-[3px] pb-[15px]"
             : undefined
         }>
         <AdvancedSwitchRow
           badge={
             <span
               className={cn(
-                "rounded-full bg-[#E3B35A1F] px-[7px] py-0.5 font-extrabold text-[#E3B35A] text-[9px] uppercase leading-[1.2]",
+                "rounded-full bg-[rgb(var(--squad-warning)/0.122)] px-[7px] py-0.5 font-extrabold text-[rgb(var(--squad-warning))] text-[9px] uppercase leading-[1.2]",
                 enabled && "tracking-[0.6px]",
               )}>
-              {t("squads.redesign.c.hotSwap.pill")}
+              {t("squads.settings.hotSwap.pill")}
             </span>
           }
           checked={enabled}
           description={t(
             enabled
-              ? "squads.redesign.c.hotSwap.descriptionOn"
-              : "squads.redesign.c.hotSwap.descriptionOff",
+              ? "squads.settings.hotSwap.descriptionOn"
+              : "squads.settings.hotSwap.descriptionOff",
           )}
           id={HOT_SWAP_TOGGLE_ID}
           onCheckedChange={(checked) => {
@@ -75,7 +75,7 @@ export const AdvancedHotSwap = () => {
             setEnabled(false);
             remove.mutate();
           }}
-          title={t("squads.redesign.c.hotSwap.title")}
+          title={t("squads.settings.hotSwap.title")}
           variant={enabled ? "feature" : "default"}>
           <AdvancedHotSwapStatus
             enabled={enabled}
@@ -87,37 +87,38 @@ export const AdvancedHotSwap = () => {
           <>
             <AdvancedSwitchRow
               checked={guard}
-              description={t("squads.redesign.c.hotSwap.guard.description")}
+              description={t("squads.settings.hotSwap.guard.description")}
               id='toggle-squads-hot-swap-matchmaking-guard'
               indented
               onCheckedChange={setGuard}
-              title={t("squads.redesign.c.hotSwap.guard.title")}
+              title={t("squads.settings.hotSwap.guard.title")}
               variant='featureSub'
             />
             <AdvancedSwitchRow
               checked={iconHud}
-              description={t("squads.redesign.c.hotSwap.iconHud.description")}
+              description={t("squads.settings.hotSwap.iconHud.description")}
               divider={false}
               id='toggle-squads-icon-hud'
               indented
               onCheckedChange={setIconHud}
-              title={t("squads.redesign.c.hotSwap.iconHud.title")}
+              title={t("squads.settings.hotSwap.iconHud.title")}
               variant='featureSub'
             />
             {iconHud && (
-              <div className='flex items-center gap-2.5 rounded-[10px] border border-[#E3B35A40] bg-[#E3B35A12] px-[11px] py-[9px]'>
-                <WarningIcon className='h-4 w-4 shrink-0 text-[#E3B35A]' />
+              <div className='flex items-center gap-2.5 rounded-[10px] border border-[rgb(var(--squad-warning)/0.251)] bg-[rgb(var(--squad-warning)/0.071)] px-[11px] py-[9px]'>
+                <WarningIcon className='h-4 w-4 shrink-0 text-[rgb(var(--squad-warning))]' />
                 <p className='text-[#F3E3BF] text-xs leading-[1.45]'>
-                  {t("squads.redesign.c.hotSwap.iconHud.ranked")}
+                  {t("squads.settings.hotSwap.iconHud.ranked")}
                 </p>
               </div>
             )}
           </>
         )}
       </div>
-      <ConfirmSquadActionDialog
+      <SquadConfirmDialog
         actionLabel={t("squads.advanced.hotSwapConfirmAction")}
         description={t("squads.advanced.hotSwapConfirmDescription")}
+        icon={<LightningIcon />}
         onConfirm={() => setEnabled(true)}
         onOpenChange={setConfirming}
         open={confirming}

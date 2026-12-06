@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdvancedButton } from "./advanced-button";
 import { AdvancedRow } from "./advanced-row";
+import { useSquadsSession } from "./squads-session-context";
 
 const SERVER_KNOWS = [
   "steamId",
@@ -18,12 +19,9 @@ const SERVER_KNOWS = [
 
 const LIST_ID = "squads-server-knows";
 
-export const AdvancedServerKnows = ({
-  serverOrigin,
-}: {
-  serverOrigin: string;
-}) => {
+export const AdvancedServerKnows = () => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const [open, setOpen] = useState(false);
   const ToggleIcon = open ? EyeSlashIcon : EyeIcon;
 
@@ -37,13 +35,13 @@ export const AdvancedServerKnows = ({
           onClick={() => setOpen(!open)}>
           {t(
             open
-              ? "squads.redesign.c.serverKnows.hide"
-              : "squads.redesign.c.serverKnows.details",
+              ? "squads.settings.serverKnows.hide"
+              : "squads.settings.serverKnows.details",
           )}
         </AdvancedButton>
       }
-      description={t("squads.redesign.c.serverKnows.summary")}
-      title={t("squads.redesign.c.serverKnows.title")}>
+      description={t("squads.settings.serverKnows.summary")}
+      title={t("squads.settings.serverKnows.title")}>
       {open && (
         <div className='space-y-1' id={LIST_ID}>
           <p className='font-semibold text-xs'>

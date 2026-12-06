@@ -1,12 +1,11 @@
-import { useEffect } from "react";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
-import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { activeSyncServerUrl } from "./active-sync-server";
 import type { MainRoster } from "./main-priorities";
 import { shouldSendMains } from "./should-send-mains";
 import { updateProfile } from "./squads-api";
 import { isSignedIn } from "./use-publish-loadout";
+import { useServerSync } from "./use-server-sync";
 
 const logger = createLogger("squads");
 
@@ -40,65 +39,45 @@ export const clearRemoteMains = async (origin: string): Promise<void> => {
 };
 
 /** Keeps the main heroes the saved server shows to squads in step with the user's pick. */
-export const usePublishMains = () => {
-  useEffect(() => {
+export const usePublishMains = () =>
+  useServerSync(() => {
     const lastSent = new Map<string, MainRoster>();
     let clearedThisSession = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let queue = Promise.resolve();
-
-    const sync = async () => {
-      const state = usePersistedStore.getState();
-      const syncServerUrl = activeSyncServerUrl(state);
-      const { mainHeroes, mainPriorities } = state;
-      const roster = { heroes: mainHeroes, priorities: mainPriorities };
-      if (
-        syncServerUrl === null ||
-        !shouldSendMains(
-          roster,
-          lastSent.get(syncServerUrl),
-          clearedThisSession,
-        ) ||
-        !(await isSignedIn(syncServerUrl))
-      ) {
-        return;
-      }
-      if (await sendMains(syncServerUrl, roster)) {
-        lastSent.set(syncServerUrl, roster);
-        clearedThisSession = false;
-      }
+    return {
+      debounceMs: DEBOUNCE_MS,
+      failure: "Publishing the main heroes failed",
+      sync: async () => {
+        const state = usePersistedStore.getState();
+        const syncServerUrl = activeSyncServerUrl(state);
+        const { mainHeroes, mainPriorities } = state;
+        const roster = { heroes: mainHeroes, priorities: mainPriorities };
+        if (
+          syncServerUrl === null ||
+          !shouldSendMains(
+            roster,
+            lastSent.get(syncServerUrl),
+            clearedThisSession,
+          ) ||
+          !(await isSignedIn(syncServerUrl))
+        ) {
+          return;
+        }
+        if (await sendMains(syncServerUrl, roster)) {
+          lastSent.set(syncServerUrl, roster);
+          clearedThisSession = false;
+        }
+      },
+      changed: (state, previous) => {
+        if (state.mainHeroes.length === 0 && previous.mainHeroes.length > 0) {
+          clearedThisSession = true;
+        }
+        return (
+          state.mainHeroes !== previous.mainHeroes ||
+          state.mainPriorities !== previous.mainPriorities ||
+          state.syncServerUrl !== previous.syncServerUrl ||
+          state.experimentalFeatures !== previous.experimentalFeatures
+        );
+      },
+      signedIn: (server) => lastSent.delete(server),
     };
-
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        queue = queue.then(sync);
-      }, DEBOUNCE_MS);
-    };
-
-    const unsubscribeStore = usePersistedStore.subscribe((state, previous) => {
-      if (state.mainHeroes.length === 0 && previous.mainHeroes.length > 0) {
-        clearedThisSession = true;
-      }
-      if (
-        state.mainHeroes !== previous.mainHeroes ||
-        state.mainPriorities !== previous.mainPriorities ||
-        state.syncServerUrl !== previous.syncServerUrl ||
-        state.experimentalFeatures !== previous.experimentalFeatures
-      ) {
-        schedule();
-      }
-    });
-    const unsubscribeLogin = subscribeSyncLoginResults((result) => {
-      lastSent.delete(result.server);
-      schedule();
-    });
-    schedule();
-
-    return () => {
-      clearTimeout(timer);
-      unsubscribeStore();
-      unsubscribeLogin();
-    };
-  }, []);
-};
+  });

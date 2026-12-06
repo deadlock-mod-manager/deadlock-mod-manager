@@ -47,8 +47,8 @@ export const MainHeroesPrivateHeroes = ({
         id='main-heroes-private-title'>
         <span className='uppercase tracking-[1px]'>
           {roster.heroes.length === 0
-            ? t("squads.redesign.heroes.mains.others")
-            : t("squads.redesign.heroes.mains.private")}
+            ? t("squads.heroes.mains.others")
+            : t("squads.heroes.mains.private")}
         </span>
         <span className='font-mono'>{heroes.length}</span>
       </h3>
@@ -56,7 +56,7 @@ export const MainHeroesPrivateHeroes = ({
         {shown.map((hero) => {
           const label = full
             ? t("squads.advanced.rosterFull", { hero })
-            : t("squads.redesign.heroes.mains.addHero", { hero });
+            : t("squads.heroes.mains.addHero", { hero });
           return (
             <li key={hero}>
               <button
@@ -87,8 +87,8 @@ export const MainHeroesPrivateHeroes = ({
               onClick={() => onExpandedChange(!expanded)}
               type='button'>
               {expanded
-                ? t("squads.redesign.heroes.mains.showFewer")
-                : t("squads.redesign.heroes.mains.showAll", {
+                ? t("squads.heroes.mains.showFewer")
+                : t("squads.heroes.mains.showAll", {
                     count: heroes.length,
                   })}
             </button>

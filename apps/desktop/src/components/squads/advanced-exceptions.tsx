@@ -6,13 +6,9 @@ import { AdvancedRow } from "./advanced-row";
 import { useSquadExceptions } from "./squad-exceptions-entries";
 import { SquadExceptionsDialog } from "./squad-exceptions-dialog";
 
-export const AdvancedExceptions = ({
-  serverOrigin,
-}: {
-  serverOrigin: string;
-}) => {
+export const AdvancedExceptions = () => {
   const { t } = useTranslation();
-  const { kept, refused, off } = useSquadExceptions(serverOrigin);
+  const { kept, refused, off } = useSquadExceptions();
   const [open, setOpen] = useState(false);
   const counts = [
     { kind: "kept", count: kept.length },
@@ -21,7 +17,7 @@ export const AdvancedExceptions = ({
   ]
     .filter(({ count }) => count > 0)
     .map(({ kind, count }) =>
-      t(`squads.redesign.c.exceptions.${kind}`, { count }),
+      t(`squads.settings.exceptions.${kind}`, { count }),
     );
 
   return (
@@ -32,21 +28,17 @@ export const AdvancedExceptions = ({
             icon={ListBulletsIcon}
             id='squads-manage-exceptions'
             onClick={() => setOpen(true)}>
-            {t("squads.redesign.c.exceptions.manage")}
+            {t("squads.settings.exceptions.manage")}
           </AdvancedButton>
         }
         description={
           counts.length > 0
             ? counts.join(", ")
-            : t("squads.redesign.c.exceptions.none")
+            : t("squads.settings.exceptions.none")
         }
-        title={t("squads.redesign.c.exceptions.title")}
+        title={t("squads.settings.exceptions.title")}
       />
-      <SquadExceptionsDialog
-        onOpenChange={setOpen}
-        open={open}
-        serverOrigin={serverOrigin}
-      />
+      <SquadExceptionsDialog onOpenChange={setOpen} open={open} />
     </>
   );
 };

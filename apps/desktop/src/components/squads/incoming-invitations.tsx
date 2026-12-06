@@ -6,19 +6,15 @@ import {
   useIncomingInvitations,
 } from "@/lib/squads/use-squads";
 import { IncomingInvitationRow } from "./incoming-invitation-row";
-
-type IncomingInvitationsProps = {
-  serverOrigin: string;
-  steamId: string;
-  onAccepted: (squad: Squad) => void;
-};
+import { useSquadsSession } from "./squads-session-context";
 
 /** Holds the mutations itself, so an accepted row leaving the list still calls `onAccepted`. */
 export const IncomingInvitations = ({
-  serverOrigin,
-  steamId,
   onAccepted,
-}: IncomingInvitationsProps) => {
+}: {
+  onAccepted: (squad: Squad) => void;
+}) => {
+  const { serverOrigin, steamId } = useSquadsSession();
   const invitations = useIncomingInvitations(serverOrigin);
   const friends = useSteamFriends(steamId);
   const accept = useAcceptFriendInvitation(serverOrigin);

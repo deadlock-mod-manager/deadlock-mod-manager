@@ -10,9 +10,7 @@ import { SquadTabsTrigger } from "./squad-tabs-trigger";
 const STRIP_BUTTON_CLASS = "h-7 rounded-[8px] px-2.5 font-semibold text-[13px]";
 
 type SquadTabsProps = {
-  serverOrigin: string;
   squads: readonly Squad[];
-  steamId: string;
   /** Hidden when absent, as on a server where friends replace squads. */
   onJoinSquad?: () => void;
   onCreateSquad?: () => void;
@@ -24,9 +22,7 @@ type SquadTabsProps = {
 };
 
 export const SquadTabs = ({
-  serverOrigin,
   squads,
-  steamId,
   onJoinSquad,
   onCreateSquad,
   renderAside,
@@ -48,7 +44,7 @@ export const SquadTabs = ({
       <div className='flex flex-wrap items-center gap-1.5 border-b'>
         <TabsList className='h-auto flex-wrap justify-start gap-1.5 rounded-none bg-transparent p-0'>
           {squads.map((squad) => (
-            <SquadTabsTrigger key={squad.id} squad={squad} steamId={steamId} />
+            <SquadTabsTrigger key={squad.id} squad={squad} />
           ))}
         </TabsList>
         <div className='ml-auto flex items-center gap-1.5'>
@@ -58,7 +54,7 @@ export const SquadTabs = ({
               icon={<SignInIcon className='size-4' />}
               onClick={onJoinSquad}
               variant='ghost'>
-              {t("squads.redesign.e.tabs.joinWithCode")}
+              {t("squads.ownServer.tabs.joinWithCode")}
             </Button>
           )}
           {onCreateSquad && (
@@ -67,19 +63,14 @@ export const SquadTabs = ({
               icon={<PlusIcon className='size-4' />}
               onClick={onCreateSquad}
               variant='ghost'>
-              {t("squads.redesign.e.tabs.newSquad")}
+              {t("squads.ownServer.tabs.newSquad")}
             </Button>
           )}
         </div>
       </div>
       {squads.map((squad) => (
         <TabsContent className='mt-0' key={squad.id} value={squad.id}>
-          <SquadCard
-            aside={renderAside?.(squad)}
-            serverOrigin={serverOrigin}
-            squad={squad}
-            steamId={steamId}
-          />
+          <SquadCard aside={renderAside?.(squad)} squad={squad} />
         </TabsContent>
       ))}
     </Tabs>

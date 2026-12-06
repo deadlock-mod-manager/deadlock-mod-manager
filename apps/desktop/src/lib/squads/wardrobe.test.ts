@@ -244,7 +244,7 @@ const applied = (heroes: string[], hideoutPending = false): HotSwapStatus => ({
   kind: "applied",
   heroes,
   at: 0,
-  hideoutPending,
+  hideout: { kind: hideoutPending ? "pending" : "ready" },
 });
 
 describe("pickStatus", () => {
@@ -275,10 +275,11 @@ describe("pickStatus", () => {
   });
 
   it("says a pick waits out a matchmaking pause", () => {
-    expect(pickStatus("Haze", { kind: "paused" }, false).kind).toBe("paused");
-    expect(pickStatus("Haze", { kind: "pausedNoLog" }, false).kind).toBe(
-      "pausedNoLog",
-    );
+    expect(
+      (["matchmaking", "noConsoleLog", "partyMember"] as const).map(
+        (reason) => pickStatus("Haze", { kind: "paused", reason }, false).kind,
+      ),
+    ).toEqual(["paused", "pausedNoLog", "pausedMember"]);
   });
 
   it("tells why the hideout's copy cannot go in when the user can fix it", () => {
@@ -286,7 +287,7 @@ describe("pickStatus", () => {
       kind: "applied",
       heroes: ["Haze"],
       at: 0,
-      hideoutRefused: "lowDiskSpace",
+      hideout: { kind: "refusal", reason: "lowDiskSpace" },
     };
     expect(pickStatus("Haze", status, false)).toEqual({
       kind: "refused",
@@ -310,7 +311,7 @@ describe("pickWaitsForClose", () => {
         kind: "applied",
         heroes: ["Haze"],
         at: 0,
-        hideoutRefused: "tooLarge",
+        hideout: { kind: "refusal", reason: "tooLarge" },
       }),
     ).toBe(false);
     expect(waits(applied(["Haze"]))).toBe(false);

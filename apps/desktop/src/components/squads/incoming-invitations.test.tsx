@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import en from "@/locales/en.json";
+import { SquadsSessionProvider } from "./squads-session-provider";
 
 type Friend = { steamId64: string; name: string; avatarUrl?: string };
 type Persona = { name: string; avatarUrl: string | null };
@@ -90,11 +91,9 @@ const render = () => {
   clicks.length = 0;
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <IncomingInvitations
-        onAccepted={() => {}}
-        serverOrigin='https://sync.test'
-        steamId={ME}
-      />
+      <SquadsSessionProvider serverOrigin='https://sync.test' steamId={ME}>
+        <IncomingInvitations onAccepted={() => {}} />
+      </SquadsSessionProvider>
     </I18nextProvider>,
   );
 };
@@ -104,7 +103,7 @@ const escaped = (text: string) =>
   text.replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 
 const title = (name: string) =>
-  i18n.t("squads.redesign.e.invitation.title", { name, squad: "Night owls" });
+  i18n.t("squads.ownServer.invitation.title", { name, squad: "Night owls" });
 const join = (label: string = en.squads.invitations.accept) =>
   clicks.find((click) => click.label === label);
 
@@ -123,11 +122,11 @@ describe("incoming invitations", () => {
     const html = render();
     expect(html).toContain(title(INVITER));
     expect(html).toContain(
-      escaped(i18n.t("squads.redesign.e.invitation.strangerWarning")),
+      escaped(i18n.t("squads.ownServer.invitation.strangerWarning")),
     );
     expect(html).not.toContain("Trusted Name");
 
-    join(i18n.t("squads.redesign.e.invitation.joinAnyway"))?.onClick();
+    join(i18n.t("squads.ownServer.invitation.joinAnyway"))?.onClick();
     expect(accept.mock.calls[0]?.[0]).toEqual({
       squadId: "squad-1",
       inviterIsFriend: false,
@@ -153,7 +152,7 @@ describe("incoming invitations", () => {
     expect(html).toContain(title("Local Name"));
     expect(html).not.toContain("Trusted Name");
     expect(html).not.toContain(
-      i18n.t("squads.redesign.e.invitation.strangerWarning"),
+      i18n.t("squads.ownServer.invitation.strangerWarning"),
     );
 
     join()?.onClick();

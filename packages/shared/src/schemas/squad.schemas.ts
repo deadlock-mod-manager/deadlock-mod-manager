@@ -6,11 +6,10 @@ import {
 } from "./loadout.schemas";
 
 export const MAX_SQUAD_MEMBERS = 20;
-export const MAX_SQUADS_PER_USER = 8;
 export const MAX_SQUAD_NAME_LENGTH = 40;
-export const MAX_SQUAD_DURATION_HOURS = 24 * 365;
-export const MAX_INVITE_EXPIRY_HOURS = 24 * 30;
-export const MIN_INVITE_CODE_LENGTH = 16;
+const MAX_SQUAD_DURATION_HOURS = 24 * 365;
+const MAX_INVITE_EXPIRY_HOURS = 24 * 30;
+const MIN_INVITE_CODE_LENGTH = 16;
 export const MAX_DISPLAY_NAME_LENGTH = 32;
 
 /** Chosen by the member and never verified: only the Steam ID proves who someone is. */
@@ -23,13 +22,13 @@ export const displayNameSchema = z
 export const MAX_MAIN_HEROES = 12;
 
 /** A hero key as it appears in loadouts; the server does not check it against the hero list. */
-export const heroKeySchema = z.string().trim().min(1).max(64);
+const heroKeySchema = z.string().trim().min(1).max(64);
 
 /** The heroes a member plays most, chosen by the member; an empty list means no preference. */
 export const mainHeroesSchema = z.array(heroKeySchema).max(MAX_MAIN_HEROES);
 
 export const MAIN_HERO_PRIORITIES = ["high", "top"] as const;
-export const mainHeroPrioritySchema = z.enum(MAIN_HERO_PRIORITIES);
+const mainHeroPrioritySchema = z.enum(MAIN_HERO_PRIORITIES);
 
 /**
  * Raises some of the member's mains above the default tier; a main not listed is at the default,
@@ -48,7 +47,9 @@ export const mainPrioritiesSchema = z
 export const updateProfileInputSchema = z
   .object({
     displayName: displayNameSchema.optional(),
-    mains: mainHeroesSchema.optional(),
+    mains: mainHeroesSchema
+      .transform((heroes) => [...new Set(heroes)])
+      .optional(),
     mainPriorities: mainPrioritiesSchema.optional(),
     discoverable: z.boolean().optional(),
   })
@@ -88,12 +89,7 @@ export const lookupUsersResponseSchema = z.object({
 /** A team has six players, so a member has at most five teammates. */
 export const MAX_TEAMMATES = 5;
 
-export const GAME_ACTIVITY_PHASES = [
-  "menu",
-  "hideout",
-  "queue",
-  "match",
-] as const;
+const GAME_ACTIVITY_PHASES = ["menu", "hideout", "queue", "match"] as const;
 
 /** What the member is doing in the game; `heroKey` is the game's own hero key, set while in a match. */
 export const gameActivitySchema = z.object({
@@ -115,11 +111,7 @@ export const updateStatusInputSchema = z.object({
   coPlayers: z.array(steamId64Schema).max(MAX_TEAMMATES).optional(),
 });
 
-export const squadNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(MAX_SQUAD_NAME_LENGTH);
+const squadNameSchema = z.string().trim().min(1).max(MAX_SQUAD_NAME_LENGTH);
 
 /** `durationHours: null` keeps the squad until its owner deletes it. */
 export const createSquadInputSchema = z.object({
@@ -137,7 +129,7 @@ export const joinSquadInputSchema = z.object({
 });
 
 /** `maxUses: null` lets the invite be used until it expires or the squad is full. */
-export const createInviteInputSchema = z.object({
+const createInviteInputSchema = z.object({
   expiresInHours: z.number().int().positive().max(MAX_INVITE_EXPIRY_HOURS),
   maxUses: z.number().int().positive().max(MAX_SQUAD_MEMBERS).nullable(),
 });
@@ -145,6 +137,14 @@ export const createInviteInputSchema = z.object({
 export const updateSquadMembershipInputSchema = z.object({
   sharesSkins: z.boolean(),
 });
+
+/** The `{squadId}` segment of the squad routes. */
+export const squadIdParamSchema = z.object({
+  squadId: z.string().min(1).max(64),
+});
+
+/** The answer of every sync route that returns nothing. */
+export const noContentResponseSchema = z.null();
 
 export const squadInviteSchema = z.object({
   code: z.string(),
@@ -199,7 +199,7 @@ export const setPickUsesInputSchema = z.object({
 });
 
 /** A mod a member recommends to the squad; installing it is always manual. */
-export const squadPickSchema = z.object({
+const squadPickSchema = z.object({
   remoteId: z.string().min(1).max(32),
   note: z.string().nullable(),
   addedBy: steamId64Schema,
@@ -208,7 +208,6 @@ export const squadPickSchema = z.object({
   usedBy: z.array(steamId64Schema).optional(),
 });
 
-export const FRIEND_INVITATION_EXPIRY_HOURS = 24 * 7;
 export const MAX_FRIEND_INVITATION_BATCH = 20;
 
 export const createFriendInvitationsInputSchema = z.object({
@@ -216,13 +215,13 @@ export const createFriendInvitationsInputSchema = z.object({
 });
 
 /** An invitation the owner sent; a declined one looks the same as one not answered yet. */
-export const friendInvitationSchema = z.object({
+const friendInvitationSchema = z.object({
   steamId: steamId64Schema,
   expiresAt: z.string(),
 });
 
 /** An invitation sent to the caller; the squad name and inviter name are chosen by the inviter and never verified. */
-export const incomingFriendInvitationSchema = z.object({
+const incomingFriendInvitationSchema = z.object({
   squadId: z.string(),
   squadName: z.string(),
   inviterSteamId: steamId64Schema,
@@ -260,13 +259,8 @@ export const createSquadResponseSchema = z.object({
 export type CreateSquadInput = z.infer<typeof createSquadInputSchema>;
 export type JoinSquadInput = z.infer<typeof joinSquadInputSchema>;
 export type CreateInviteInput = z.infer<typeof createInviteInputSchema>;
-export type UpdateSquadMembershipInput = z.infer<
-  typeof updateSquadMembershipInputSchema
->;
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
 export type OwnProfile = z.infer<typeof ownProfileSchema>;
-export type LookupUsersInput = z.input<typeof lookupUsersInputSchema>;
-export type LookupUsersResponse = z.infer<typeof lookupUsersResponseSchema>;
 export type UpdateStatusInput = z.infer<typeof updateStatusInputSchema>;
 export type GameActivity = z.infer<typeof gameActivitySchema>;
 export type SquadInvite = z.infer<typeof squadInviteSchema>;

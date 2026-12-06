@@ -1,17 +1,14 @@
-import { Button } from "@deadlock-mods/ui/components/button";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/utils";
-import {
-  PROMPT_GHOST_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 import { SquadPromptDialog } from "./squad-prompt-dialog";
 
 type SquadConfirmDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   icon: ReactNode;
+  /** The action button's icon when it differs from the dialog's. */
+  actionIcon?: ReactNode;
   title: string;
   description: string;
   actionLabel: string;
@@ -24,6 +21,7 @@ export const SquadConfirmDialog = ({
   open,
   onOpenChange,
   icon,
+  actionIcon = icon,
   title,
   description,
   actionLabel,
@@ -36,27 +34,17 @@ export const SquadConfirmDialog = ({
     <SquadPromptDialog
       description={description}
       footer={
-        <>
-          <Button
-            className={PROMPT_GHOST_BUTTON}
-            onClick={() => onOpenChange(false)}
-            variant='ghost'>
-            {t("squads.confirm.cancel")}
-          </Button>
-          <Button
-            className={cn(
-              PROMPT_PRIMARY_BUTTON,
-              tone === "danger" &&
-                "bg-[#F87171] text-[#1A0B0B] hover:bg-[#F87171]/90",
-            )}
-            icon={icon}
-            onClick={() => {
-              onOpenChange(false);
-              onConfirm();
-            }}>
-            {actionLabel}
-          </Button>
-        </>
+        <SquadDialogActions
+          actionIcon={actionIcon}
+          actionLabel={actionLabel}
+          cancelLabel={t("squads.confirm.cancel")}
+          onAction={() => {
+            onOpenChange(false);
+            onConfirm();
+          }}
+          onCancel={() => onOpenChange(false)}
+          tone={tone === "danger" ? "danger" : "primary"}
+        />
       }
       icon={icon}
       onOpenChange={onOpenChange}

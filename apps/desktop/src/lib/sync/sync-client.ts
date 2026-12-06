@@ -4,10 +4,10 @@ import { type InvokeArgs, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { z } from "zod";
 import { queryClient } from "@/lib/client";
+import type { SyncServerInfo } from "@/types/generated/SyncServerInfo";
 import {
   type JsonValue,
   type SyncLoginStatus,
-  type SyncServerCheck,
   syncJoinLinkSchema,
   syncLoginStatusSchema,
   syncResponseSchema,
@@ -48,7 +48,7 @@ const getSyncLoginStatus = (serverOrigin: string): Promise<SyncLoginStatus> =>
   invokeParsed(syncLoginStatusSchema, "sync_login_status", { serverOrigin });
 
 /** Asks the server's public `/info` whether it is a compatible sync server. */
-const checkSyncServer = (serverOrigin: string): Promise<SyncServerCheck> =>
+const checkSyncServer = (serverOrigin: string): Promise<SyncServerInfo> =>
   invokeParsed(syncServerCheckSchema, "sync_server_info", { serverOrigin });
 
 /** The invite link a deep link left waiting, handed out once. */

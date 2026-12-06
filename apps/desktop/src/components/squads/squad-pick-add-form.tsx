@@ -5,7 +5,6 @@ import {
   type ModDto,
   type Squad,
 } from "@deadlock-mods/shared";
-import { Button } from "@deadlock-mods/ui/components/button";
 import { DialogFooter } from "@deadlock-mods/ui/components/dialog";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
@@ -19,15 +18,12 @@ import { STALE_TIME_API } from "@/lib/query-constants";
 import { parsePickQuery, pickRemoteId } from "@/lib/squads/pick-search";
 import { useAddSquadPick } from "@/lib/squads/use-squads";
 import { cn } from "@/lib/utils";
-import {
-  PROMPT_GHOST_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 import { PICK_DIALOG } from "./squad-dialog-classes";
 import { SquadPickSearch } from "./squad-pick-search";
+import { useSquadsSession } from "./squads-session-context";
 
 type SquadPickAddFormProps = {
-  serverOrigin: string;
   squad: Squad;
   onCancel: () => void;
   onAdded: () => void;
@@ -42,12 +38,12 @@ type AddProblem =
   | "unavailable";
 
 export const SquadPickAddForm = ({
-  serverOrigin,
   squad,
   onCancel,
   onAdded,
 }: SquadPickAddFormProps) => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const queryClient = useQueryClient();
   const noteId = useId();
   const add = useAddSquadPick(serverOrigin, squad.id);
@@ -123,7 +119,7 @@ export const SquadPickAddForm = ({
             {t(
               problem === "chooseResult"
                 ? "squads.picks.chooseResult"
-                : "squads.redesign.e.picks.pasteHint",
+                : "squads.ownServer.picks.pasteHint",
             )}
           </p>
         ) : (
@@ -134,7 +130,7 @@ export const SquadPickAddForm = ({
             )}
             role='alert'>
             {problem === "full"
-              ? t("squads.redesign.e.picks.full", { max: MAX_SQUAD_PICKS })
+              ? t("squads.ownServer.picks.full", { max: MAX_SQUAD_PICKS })
               : t(`squads.picks.${problem}`)}
           </p>
         )}
@@ -154,26 +150,19 @@ export const SquadPickAddForm = ({
         </div>
       </div>
       <DialogFooter className={PICK_DIALOG.footer}>
-        <Button
-          className={PROMPT_GHOST_BUTTON}
-          onClick={onCancel}
-          type='button'
-          variant='ghost'>
-          {t("squads.suggest.cancel")}
-        </Button>
-        <Button
-          className={PROMPT_PRIMARY_BUTTON}
-          disabled={
+        <SquadDialogActions
+          actionDisabled={
             full ||
             !input.success ||
             alreadyAdded ||
             resolve.isPending ||
             add.isPending
           }
-          icon={<PlusIcon className='size-4' />}
-          type='submit'>
-          {t("squads.suggest.submit")}
-        </Button>
+          actionIcon={<PlusIcon className='size-4' />}
+          actionLabel={t("squads.suggest.submit")}
+          cancelLabel={t("squads.suggest.cancel")}
+          onCancel={onCancel}
+        />
       </DialogFooter>
     </form>
   );

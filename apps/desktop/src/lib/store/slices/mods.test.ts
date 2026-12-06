@@ -557,14 +557,6 @@ describe("squad downloads", () => {
     store.getState().setInstalledVpks("2", ["pak02_dir.vpk"]);
     expect(marked("2")).toBeUndefined();
   });
-
-  it("keeps a squad download the user puts in a randomizer pool", () => {
-    store.getState().setRandomizerSkins(["1"], false);
-    expect(marked("1")).toBe(true);
-    store.getState().setRandomizerSkins(["1"], true);
-    expect(marked("1")).toBeUndefined();
-    expect(marked("2")).toBe(true);
-  });
 });
 
 describe("setInstalledVpks", () => {

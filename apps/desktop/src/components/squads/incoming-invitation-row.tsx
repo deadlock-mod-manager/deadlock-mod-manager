@@ -10,10 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useSteamPersona } from "@/lib/squads/steam-profile-lookup";
 import { cn } from "@/lib/utils";
 import { formatSquadDate } from "./format-squad-date";
-import {
-  PROMPT_OUTLINE_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 import { SteamFriendAvatar } from "./steam-friend-avatar";
 
 type IncomingInvitationRowProps = {
@@ -47,7 +44,9 @@ export const IncomingInvitationRow = ({
     <li
       className={cn(
         "flex flex-col gap-3 rounded-[12px] border bg-card p-[15px]",
-        isFriend ? "border-[#6FA8F540]" : "border-[#E3B35A40]",
+        isFriend
+          ? "border-[#6FA8F540]"
+          : "border-[rgb(var(--squad-warning)/0.251)]",
       )}>
       <div className='flex items-center gap-3'>
         <SteamFriendAvatar
@@ -58,7 +57,7 @@ export const IncomingInvitationRow = ({
         />
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
           <p className='break-words font-semibold text-sm leading-[1.21]'>
-            {t("squads.redesign.e.invitation.title", {
+            {t("squads.ownServer.invitation.title", {
               name: name ?? invitation.inviterSteamId,
               squad: invitation.squadName,
             })}
@@ -66,8 +65,8 @@ export const IncomingInvitationRow = ({
           <p className='text-muted-foreground text-xs leading-[1.21]'>
             {t(
               isFriend
-                ? "squads.redesign.e.invitation.metaFriend"
-                : "squads.redesign.e.invitation.metaStranger",
+                ? "squads.ownServer.invitation.metaFriend"
+                : "squads.ownServer.invitation.metaStranger",
               meta,
             )}
           </p>
@@ -81,27 +80,34 @@ export const IncomingInvitationRow = ({
               }
               type='button'>
               <ArrowSquareOutIcon className='size-3' />
-              {t("squads.redesign.e.invitation.viewProfile")}
+              {t("squads.ownServer.invitation.viewProfile")}
             </button>
           )}
         </div>
       </div>
       {!isFriend && (
-        <p className='flex items-start gap-2.5 rounded-[10px] bg-[#E3B35A10] px-3 py-2.5 text-[#E8D3A8] text-xs leading-[1.45]'>
-          <WarningIcon className='size-[15px] shrink-0 text-[#E3B35A]' />
-          {t("squads.redesign.e.invitation.strangerWarning")}
+        <p className='flex items-start gap-2.5 rounded-[10px] bg-[rgb(var(--squad-warning)/0.063)] px-3 py-2.5 text-[#E8D3A8] text-xs leading-[1.45]'>
+          <WarningIcon className='size-[15px] shrink-0 text-[rgb(var(--squad-warning))]' />
+          {t("squads.ownServer.invitation.strangerWarning")}
         </p>
       )}
       <div className='flex justify-end gap-2'>
         <Button
-          className={PROMPT_OUTLINE_BUTTON}
+          className={squadButtonVariants({
+            size: "prompt",
+            variant: "outline",
+          })}
           disabled={disabled}
           onClick={onDecline}
           variant='outline'>
           {t("squads.invitations.decline")}
         </Button>
         <Button
-          className={isFriend ? PROMPT_PRIMARY_BUTTON : PROMPT_OUTLINE_BUTTON}
+          className={
+            isFriend
+              ? squadButtonVariants({ size: "prompt", variant: "primary" })
+              : squadButtonVariants({ size: "prompt", variant: "outline" })
+          }
           disabled={disabled}
           icon={<CheckIcon className='size-4' />}
           onClick={onAccept}
@@ -109,7 +115,7 @@ export const IncomingInvitationRow = ({
           {t(
             isFriend
               ? "squads.invitations.accept"
-              : "squads.redesign.e.invitation.joinAnyway",
+              : "squads.ownServer.invitation.joinAnyway",
           )}
         </Button>
       </div>

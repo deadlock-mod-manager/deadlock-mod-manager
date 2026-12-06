@@ -17,6 +17,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { HotSwapStatus } from "@/lib/squads/hot-swap";
+import type { MatchmakingPause } from "@/lib/squads/matchmaking-guard";
 import { requestReception } from "@/lib/squads/reception";
 import { cn } from "@/lib/utils";
 
@@ -55,13 +56,13 @@ const TONE_CLASSES = {
     text: "text-foreground",
   },
   warning: {
-    box: `${FRAMED} border-[#E3B35A26] bg-[#E3B35A10]`,
-    icon: "h-4 w-4 text-[#E3B35A]",
+    box: `${FRAMED} border-[rgb(var(--squad-warning)/0.149)] bg-[rgb(var(--squad-warning)/0.063)]`,
+    icon: "h-4 w-4 text-[rgb(var(--squad-warning))]",
     text: "text-foreground",
   },
   danger: {
-    box: `${FRAMED} border-[#F8717126] bg-[#F8717110]`,
-    icon: "h-4 w-4 text-[#F87171]",
+    box: `${FRAMED} border-[rgb(var(--squad-danger)/0.149)] bg-[rgb(var(--squad-danger)/0.063)]`,
+    icon: "h-4 w-4 text-[rgb(var(--squad-danger))]",
     text: "text-foreground",
   },
   plain: {
@@ -76,7 +77,22 @@ const TONE_CLASSES = {
   },
 } satisfies Record<Tone, { box: string; icon: string; text: string }>;
 
-const STATUS = "squads.redesign.c.hotSwap.status";
+const STATUS = "squads.settings.hotSwap.status";
+
+const PAUSED_LINE = {
+  matchmaking: {
+    tone: "warning",
+    icon: PauseCircleIcon,
+    key: `${STATUS}.paused`,
+  },
+  partyMember: { tone: "plain", icon: InfoIcon, key: `${STATUS}.pausedMember` },
+  noConsoleLog: {
+    tone: "warning",
+    icon: WarningIcon,
+    key: `${STATUS}.pausedNoLog`,
+    action: "settings",
+  },
+} satisfies Record<MatchmakingPause, StatusLine>;
 
 const statusLine = (
   enabled: boolean,
@@ -104,9 +120,10 @@ const statusLine = (
       return {
         tone: "success",
         icon: CheckCircleIcon,
-        key: status.hideoutPending
-          ? `${STATUS}.appliedHideoutLater`
-          : `${STATUS}.applied`,
+        key:
+          status.hideout.kind === "pending"
+            ? `${STATUS}.appliedHideoutLater`
+            : `${STATUS}.applied`,
       };
     case "inUse":
       return {
@@ -121,20 +138,7 @@ const statusLine = (
         key: "squads.advanced.hotSwapStatus.needsDownload",
       };
     case "paused":
-      return {
-        tone: "warning",
-        icon: PauseCircleIcon,
-        key: `${STATUS}.paused`,
-      };
-    case "pausedMember":
-      return { tone: "plain", icon: InfoIcon, key: `${STATUS}.pausedMember` };
-    case "pausedNoLog":
-      return {
-        tone: "warning",
-        icon: WarningIcon,
-        key: `${STATUS}.pausedNoLog`,
-        action: "settings",
-      };
+      return PAUSED_LINE[status.reason];
     case "refused":
       return {
         tone: "warning",

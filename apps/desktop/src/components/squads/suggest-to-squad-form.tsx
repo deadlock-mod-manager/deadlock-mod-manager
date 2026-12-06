@@ -2,7 +2,6 @@ import {
   addSquadPickInputSchema,
   MAX_PICK_NOTE_LENGTH,
 } from "@deadlock-mods/shared";
-import { Button } from "@deadlock-mods/ui/components/button";
 import { DialogFooter } from "@deadlock-mods/ui/components/dialog";
 import { Label } from "@deadlock-mods/ui/components/label";
 import {
@@ -18,10 +17,7 @@ import type { SuggestTarget } from "@/lib/squads/suggest-targets";
 import { useAddSquadPick, useRemoveSquadPick } from "@/lib/squads/use-squads";
 import { cn } from "@/lib/utils";
 import { PICK_DIALOG } from "./squad-dialog-classes";
-import {
-  PROMPT_GHOST_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 
 type SuggestToSquadFormProps = {
   remoteId: string;
@@ -70,7 +66,7 @@ export const SuggestToSquadForm = ({
                     "!h-auto !bg-transparent !px-0 !text-[13px] !font-semibold !text-primary",
                 },
                 action: {
-                  label: t("squads.redesign.e.suggest.undo"),
+                  label: t("squads.ownServer.suggest.undo"),
                   onClick: () => undo.mutate(remoteId),
                 },
               },
@@ -153,20 +149,15 @@ export const SuggestToSquadForm = ({
         </div>
       </div>
       <DialogFooter className={PICK_DIALOG.footer}>
-        <Button
-          className={PROMPT_GHOST_BUTTON}
-          onClick={onDone}
-          type='button'
-          variant='ghost'>
-          {t("squads.suggest.cancel")}
-        </Button>
-        <Button
-          className={PROMPT_PRIMARY_BUTTON}
-          disabled={!input.success || target.blocked !== null || add.isPending}
-          icon={<PaperPlaneTiltIcon className='size-4' />}
-          type='submit'>
-          {t("squads.suggest.submit")}
-        </Button>
+        <SquadDialogActions
+          actionDisabled={
+            !input.success || target.blocked !== null || add.isPending
+          }
+          actionIcon={<PaperPlaneTiltIcon className='size-4' />}
+          actionLabel={t("squads.suggest.submit")}
+          cancelLabel={t("squads.suggest.cancel")}
+          onCancel={onDone}
+        />
       </DialogFooter>
     </form>
   );

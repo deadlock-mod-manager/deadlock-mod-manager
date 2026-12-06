@@ -1,10 +1,11 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { ArrowRight } from "@deadlock-mods/ui/icons";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ConfirmSquadActionDialog } from "@/components/squads/confirm-squad-action-dialog";
+import { SquadConfirmDialog } from "@/components/squads/squad-confirm-dialog";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { StatusCallout } from "./status-callout";
 import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
@@ -54,9 +55,10 @@ export const FriendsSquadsStatus = ({
           size='sm'>
           {t("friends.squads.use")}
         </Button>
-        <ConfirmSquadActionDialog
+        <SquadConfirmDialog
           actionLabel={t("friends.squads.use")}
           description={t("squads.advanced.changeServerDescription")}
+          icon={<ArrowsLeftRightIcon />}
           onConfirm={switchToDmm}
           onOpenChange={setConfirming}
           open={confirming}

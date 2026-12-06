@@ -46,7 +46,7 @@ import { useGameBananaCatalogSync } from "./hooks/use-gamebanana-catalog-sync";
 import { useRemoteInstallPoll } from "./hooks/use-remote-install";
 import { useSourceInstall } from "./hooks/use-source-install";
 import { NativeSourceLinkHandler } from "./components/mod-sources/native-source-link-handler";
-import { SquadReceptionRenderer } from "./components/squads/squad-reception-renderer";
+import { SquadsRuntime } from "./components/layout/squads-runtime";
 import { Layout } from "./layout";
 import { queryClient } from "./lib/client";
 import { downloadManager } from "./lib/download/manager";
@@ -58,11 +58,7 @@ import type { StorageReadyStatus } from "./lib/store/storage";
 import type { FontInfo } from "./types/mods";
 import { usePerfBackgroundSync } from "@/hooks/performance/use-perf-background-sync";
 import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
-import { usePublishGameStatus } from "@/lib/squads/use-publish-game-status";
-import { usePublishMains } from "@/lib/squads/use-publish-mains";
-import { useDmmSquadsLoginSync } from "@/lib/squads/use-friends";
-import { usePublishLoadout } from "@/lib/squads/use-publish-loadout";
-import { useReportPickUses } from "@/lib/squads/use-report-pick-uses";
+import { useSquadsRuntimeActive } from "@/lib/squads/use-squads-runtime-active";
 import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
 
 interface PendingFontInstall {
@@ -94,12 +90,9 @@ const App = ({ runtime, storage }: AppProps) => {
   useGameBananaCatalogSync();
   usePerfBackgroundSync();
   useHostedSourcesSync();
-  usePublishLoadout();
-  usePublishGameStatus();
-  usePublishMains();
-  useDmmSquadsLoginSync();
-  useReportPickUses();
+  // Outside SquadsRuntime, so a link that arrives while Squads is off is dropped.
   useSyncJoinLinks();
+  const squadsRuntimeActive = useSquadsRuntimeActive();
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();
   const hasReportedStorageFailure = useRef(false);
@@ -247,7 +240,7 @@ const App = ({ runtime, storage }: AppProps) => {
                           <LiveBridgeRenderer />
                           <GameGuardRenderer />
                           <DeepLinkListener />
-                          <SquadReceptionRenderer />
+                          {squadsRuntimeActive && <SquadsRuntime />}
                           <NativeSourceLinkHandler />
                           <RemoteInstallPairDialog />
                           <FilePermissionsRenderer />

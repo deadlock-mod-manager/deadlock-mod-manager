@@ -12,10 +12,7 @@ import { MOD_PATHS_KEY } from "@/hooks/use-game-config-alert";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
-import { useLaunchMissingSkins } from "@/hooks/use-launch-missing-skins";
 import { SKIN_MODEL_PREVIEW_QUERY_KEY } from "@/hooks/use-skin-model-preview";
-import { useSquadsHudLaunch } from "@/hooks/use-squads-hud";
-import { scheduleSquadsHudCleanup } from "@/lib/squads/squads-hud-library";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
@@ -28,8 +25,7 @@ import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import logger from "@/lib/logger";
-import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
-import { launchReceptionBudget } from "@/lib/squads/reception";
+import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
 import { ModStatus } from "@/types/mods";
@@ -66,14 +62,12 @@ export const useLaunch = () => {
   const { randomize } = useLaunchRandomizer();
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
-  const offerMissingSkins = useLaunchMissingSkins();
-  const prepareSquadsHud = useSquadsHudLaunch();
+  const squadsLaunch = useSquadsLaunch();
   const {
     begin: beginLaunch,
     finish: finishLaunch,
     start: startProgress,
     setModCount,
-    setSquadSkins,
     advance,
     clear,
   } = useLaunchProgress();
@@ -180,8 +174,6 @@ export const useLaunch = () => {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
     const resumeAutoReset = pauseGameinfoAutoReset();
-    // A HUD prepared for a game that never started must not wait for a close.
-    let squadsHudUnstarted = false;
     try {
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
@@ -202,12 +194,14 @@ export const useLaunch = () => {
       const randomizerStep = vanilla
         ? null
         : launchRandomizerStep(usePersistedStore.getState());
+      const squads = squadsLaunch.begin({
+        launchId,
+        cancelled: cancel.signal,
+        modded: !vanilla,
+      });
       const preparingSteps: LaunchStep[] = randomizerStep
-        ? [randomizerStep]
-        : [];
-      if (!vanilla && activeSyncServerUrl(usePersistedStore.getState())) {
-        preparingSteps.push("checkingSquadSkins");
-      }
+        ? [randomizerStep, ...squads.steps]
+        : squads.steps;
       startProgress([...preparingSteps, ...backendSteps], modCount);
       await releasePreviewBeforeLaunch();
       if (isCancelled()) {
@@ -216,28 +210,12 @@ export const useLaunch = () => {
         attempt.finish("cancelled");
         return;
       }
-      const squadSkins = launchReceptionBudget(cancel.signal);
-      await squadSkins.settle();
+      await squads.settle();
       if (randomizerStep) {
-        await randomize();
+        await randomize(squads.lockedForRoll());
       }
       if (!vanilla) {
-        advance("checkingSquadSkins");
-        const outcome = await squadSkins.receive();
-        setSquadSkins(outcome);
-        if (outcome.kind === "placed") {
-          toast.success(
-            t("squadStatus.launch.toast", { count: outcome.count }),
-          );
-        }
-        if (
-          !(await offerMissingSkins(
-            squadSkins.missing(),
-            backendSteps,
-            launchId,
-            cancel.signal,
-          ))
-        ) {
+        if (!(await squads.receive(backendSteps))) {
           clearProgress();
           logger.info("Launch cancelled at the missing squad skins prompt");
           attempt.finish("cancelled");
@@ -259,10 +237,7 @@ export const useLaunch = () => {
         : (activeProfile?.folderName ?? null);
 
       // After squad skins, which may add mods the HUD must load after.
-      squadsHudUnstarted = !vanilla;
-      const finishSquadsHud = vanilla
-        ? null
-        : await prepareSquadsHud(profileFolder);
+      await squads.prepare(profileFolder);
 
       // Dialogs replace the checklist; starting the game brings it back.
       if (!vanilla && !(await prepareModFixes(profileFolder, clearProgress))) {
@@ -298,11 +273,7 @@ export const useLaunch = () => {
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
             }
-            // A squad swap still running must finish before the game starts.
-            await squadSkins.settle();
-            if (isCancelled()) return false;
-            // Last, so mods enabled by any step above still win over it.
-            await finishSquadsHud?.();
+            if (!(await squads.beforeStart())) return false;
             return startGame(args);
           },
           () => {
@@ -323,7 +294,6 @@ export const useLaunch = () => {
         attempt.finish("cancelled");
         return;
       }
-      squadsHudUnstarted = false;
 
       const state = usePersistedStore.getState();
       const enabledModCount = vanilla
@@ -369,7 +339,6 @@ export const useLaunch = () => {
         ),
       );
     } finally {
-      if (squadsHudUnstarted) scheduleSquadsHudCleanup();
       stopWatchingCancel();
       resumeAutoReset();
     }

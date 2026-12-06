@@ -1,29 +1,32 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { randomUUID } from "node:crypto";
 import {
+  createTestDatabase,
+  type TestDatabase,
+  testDatabaseUrl,
+} from "@deadlock-mods/database/testing";
+import {
   DMM_FRIENDS_SQUAD_ID,
   DMM_SQUADS_SYNC_PREFIX,
   FRIEND_ROUTES,
+  fillRoute,
   friendRequestsResponseSchema,
   friendsMeResponseSchema,
   friendsResponseSchema,
   type Loadout,
+  noContentResponseSchema,
   ownLoadoutSchema,
   type PublishLoadoutInput,
   sendFriendRequestInputSchema,
   sendFriendRequestResponseSchema,
   squadsResponseSchema,
   SYNC_ROUTES,
+  successResponseSchema,
   type UpdateProfileInput,
   type UpdateStatusInput,
 } from "@deadlock-mods/shared";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Client, Pool } from "pg";
-import { z } from "zod";
-
-const testDatabaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
+import type { z } from "zod";
 
 const HAZE_SKIN: Loadout = {
   version: "1",
@@ -34,9 +37,6 @@ const HAZE_SKIN: Loadout = {
     },
   ],
 };
-
-const noContent = z.null();
-const successSchema = z.object({ success: z.boolean() });
 
 type Player = { userId: string; steamId: string; name: string };
 type RequestBody =
@@ -55,12 +55,9 @@ type Handler = OpenAPIHandler<{
 // Drives the friends and Squads routes over HTTP, the way the desktop calls them,
 // on a fresh database of the explicitly supplied test server, never DATABASE_URL.
 describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
-  const databaseName = `squads_api_test_${randomUUID().replaceAll("-", "")}`;
-  const admin = new Client({ connectionString: testDatabaseUrl });
-  let pool: Pool;
+  let testDatabase: TestDatabase;
   let handler: Handler;
   let createPlayer: (withSteam?: boolean) => Promise<Player>;
-  let databaseCreated = false;
 
   const call = async <T>(
     player: Player,
@@ -114,7 +111,7 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
     return squad;
   };
   const reportMatch = (player: Player, teammates: readonly Player[]) =>
-    call(player, "PUT", sync(SYNC_ROUTES.myStatus), noContent, {
+    call(player, "PUT", sync(SYNC_ROUTES.myStatus), noContentResponseSchema, {
       inGame: true,
       activity: { phase: "match", heroKey: "hero_haze" },
       coPlayers: teammates.map((teammate) => teammate.steamId),
@@ -138,37 +135,25 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
     await call(
       to,
       "POST",
-      `${FRIEND_ROUTES.requests}/${request.id}/accept`,
-      successSchema,
+      fillRoute(FRIEND_ROUTES.acceptRequest, { id: request.id }),
+      successResponseSchema,
     );
   };
 
   beforeAll(async () => {
     if (!testDatabaseUrl)
       throw new Error("An explicit test server is required");
-    await admin.connect();
-    await admin.query(`CREATE DATABASE "${databaseName}"`);
-    databaseCreated = true;
-    const url = new URL(testDatabaseUrl);
-    url.pathname = `/${databaseName}`;
     // Only lets the database package load; its client is replaced below.
     process.env.DATABASE_URL ||= testDatabaseUrl;
-    pool = new Pool({ connectionString: url.toString() });
-
     const actual = await import("@deadlock-mods/database");
-    const database = drizzle(pool, { schema: actual.schema });
-    for (const statement of await generateMigration(
-      generateDrizzleJson({}),
-      generateDrizzleJson({
-        user: actual.user,
-        account: actual.account,
-        squadFriendRequests: actual.squadFriendRequests,
-        squadFriendships: actual.squadFriendships,
-        squadProfiles: actual.squadProfiles,
-      }),
-    )) {
-      await pool.query(statement);
-    }
+    testDatabase = await createTestDatabase({
+      user: actual.user,
+      account: actual.account,
+      squadFriendRequests: actual.squadFriendRequests,
+      squadFriendships: actual.squadFriendships,
+      squadProfiles: actual.squadProfiles,
+    });
+    const database = testDatabase.db;
     let playerCount = 0;
     createPlayer = async (withSteam = true) => {
       playerCount += 1;
@@ -201,6 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
         resetSeconds: 1,
         retryAfterSeconds: 0,
       }),
+      checkDistinctLimit: async () => true,
     }));
     const { friendsRouter } = await import("./friends");
     const { squadsSyncRouter } = await import("./squads-sync");
@@ -208,70 +194,7 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
   });
 
   afterAll(async () => {
-    await pool?.end();
-    if (databaseCreated) {
-      await admin.query(`DROP DATABASE "${databaseName}"`);
-    }
-    await admin.end();
-  });
-
-  it("makes friends through a request the other side accepts", async () => {
-    const alice = await createPlayer();
-    const bob = await createPlayer();
-
-    expect(
-      await call(alice, "GET", FRIEND_ROUTES.me, friendsMeResponseSchema),
-    ).toEqual({ steamId: alice.steamId });
-    expect(
-      await call(
-        alice,
-        "POST",
-        FRIEND_ROUTES.requests,
-        sendFriendRequestResponseSchema,
-        { steamId: bob.steamId },
-      ),
-    ).toEqual({ result: "sent" });
-
-    const aliceRequests = await call(
-      alice,
-      "GET",
-      FRIEND_ROUTES.requests,
-      friendRequestsResponseSchema,
-    );
-    expect(aliceRequests.outgoing.map((request) => request.steamId)).toEqual([
-      bob.steamId,
-    ]);
-    const { incoming } = await call(
-      bob,
-      "GET",
-      FRIEND_ROUTES.requests,
-      friendRequestsResponseSchema,
-    );
-    expect(incoming.map((request) => [request.steamId, request.name])).toEqual([
-      [alice.steamId, alice.name],
-    ]);
-    const [request] = incoming;
-    if (!request) throw new Error("The friend request did not arrive");
-    await call(
-      bob,
-      "POST",
-      `${FRIEND_ROUTES.requests}/${request.id}/accept`,
-      successSchema,
-    );
-
-    expect((await friendsOf(alice)).friends.map((f) => f.steamId)).toEqual([
-      bob.steamId,
-    ]);
-    expect((await friendsOf(bob)).friends.map((f) => f.steamId)).toEqual([
-      alice.steamId,
-    ]);
-    const after = await call(
-      bob,
-      "GET",
-      FRIEND_ROUTES.requests,
-      friendRequestsResponseSchema,
-    );
-    expect(after).toEqual({ incoming: [], outgoing: [] });
+    await testDatabase?.drop();
   });
 
   it("answers a request to a Steam ID without DMM as if it were sent", async () => {
@@ -300,8 +223,15 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
   });
 
   it("refuses Squads to a DMM account without a linked Steam account", async () => {
+    const linked = await createPlayer();
     const unlinked = await createPlayer(false);
 
+    expect(
+      await call(linked, "GET", FRIEND_ROUTES.me, friendsMeResponseSchema),
+    ).toEqual({ steamId: linked.steamId });
+    expect(
+      await call(unlinked, "GET", FRIEND_ROUTES.me, friendsMeResponseSchema),
+    ).toEqual({ steamId: null });
     expect((await send(unlinked, "GET", sync(SYNC_ROUTES.squads))).status).toBe(
       403,
     );
@@ -317,7 +247,7 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
     await call(bob, "PUT", sync(SYNC_ROUTES.loadout), ownLoadoutSchema, {
       loadout: HAZE_SKIN,
     });
-    await call(bob, "PUT", sync(SYNC_ROUTES.me), noContent, {
+    await call(bob, "PUT", sync(SYNC_ROUTES.me), noContentResponseSchema, {
       mains: ["hero_haze"],
     });
 
@@ -357,9 +287,13 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
       (await friendsOf(bob)).friends.map((f) => [f.steamId, f.playingWithMe]),
     ).toEqual([[alice.steamId, true]]);
 
-    await call(bob, "PUT", sync(SYNC_ROUTES.myStatus), noContent, {
-      inGame: false,
-    });
+    await call(
+      bob,
+      "PUT",
+      sync(SYNC_ROUTES.myStatus),
+      noContentResponseSchema,
+      { inGame: false },
+    );
     const afterMatch = await friendsSquadOf(alice);
     expect(
       afterMatch.members.find((m) => m.steamId === bob.steamId)?.playingWithMe,
@@ -377,8 +311,8 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
     await call(
       bob,
       "PATCH",
-      sync(`${SYNC_ROUTES.squads}/${DMM_FRIENDS_SQUAD_ID}/me`),
-      noContent,
+      sync(fillRoute(SYNC_ROUTES.squadMe, { squadId: DMM_FRIENDS_SQUAD_ID })),
+      noContentResponseSchema,
       { sharesSkins: false },
     );
     const hidden = (await friendsSquadOf(alice)).members.find(
@@ -390,8 +324,8 @@ describe.skipIf(!testDatabaseUrl)("Squads over the DMM API", () => {
     await call(
       alice,
       "DELETE",
-      `${FRIEND_ROUTES.friends}/${bob.steamId}`,
-      successSchema,
+      fillRoute(FRIEND_ROUTES.friend, { steamId: bob.steamId }),
+      successResponseSchema,
     );
     expect(
       (await friendsSquadOf(alice)).members.map((member) => member.steamId),

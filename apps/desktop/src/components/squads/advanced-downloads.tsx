@@ -10,7 +10,7 @@ import { usePersistedStore } from "@/lib/store";
 import {
   isLaunchMissingSkins,
   LAUNCH_MISSING_SKINS,
-} from "@/lib/store/slices/sync-server";
+} from "@/lib/store/slices/squads";
 import { AdvancedGroup } from "./advanced-group";
 import { AdvancedRow } from "./advanced-row";
 import { AdvancedSwitchRow } from "./advanced-switch-row";
@@ -36,13 +36,13 @@ export const AdvancedDownloads = () => {
   return (
     <AdvancedGroup
       id='squads-settings-downloads'
-      title={t("squads.redesign.c.groups.downloads")}>
+      title={t("squads.settings.groups.downloads")}>
       <AdvancedSwitchRow
         checked={downloadInBackground}
-        description={t("squads.redesign.c.downloadInBackground.description")}
+        description={t("squads.settings.downloadInBackground.description")}
         id='toggle-squads-download-in-background'
         onCheckedChange={setDownloadInBackground}
-        title={t("squads.redesign.c.downloadInBackground.title")}
+        title={t("squads.settings.downloadInBackground.title")}
       />
       <AdvancedRow
         control={
@@ -53,7 +53,7 @@ export const AdvancedDownloads = () => {
             value={launchMissingSkins}>
             <SelectTrigger
               aria-describedby={LAUNCH_MISSING_DESCRIPTION_ID}
-              aria-label={t("squads.redesign.c.launchMissing.title")}
+              aria-label={t("squads.settings.launchMissing.title")}
               className='h-8 w-[170px] gap-2 rounded-[6px] bg-background px-2.5 py-0 font-normal text-[13px] normal-case shadow-none [&>svg]:size-3 [&>svg]:text-muted-foreground [&>svg]:opacity-100'
               id='select-squads-launch-missing-skins'>
               <SelectValue />
@@ -67,10 +67,10 @@ export const AdvancedDownloads = () => {
             </SelectContent>
           </Select>
         }
-        description={t("squads.redesign.c.launchMissing.description")}
+        description={t("squads.settings.launchMissing.description")}
         descriptionId={LAUNCH_MISSING_DESCRIPTION_ID}
         indented
-        title={t("squads.redesign.c.launchMissing.title")}
+        title={t("squads.settings.launchMissing.title")}
       />
     </AdvancedGroup>
   );

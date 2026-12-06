@@ -43,7 +43,7 @@ export const WardrobeHeroRail = ({
       className='flex flex-wrap items-center gap-2.5 border-b px-6 pt-3.5 pb-[13px]'>
       {mains.length > 0 && (
         <span className='font-bold text-[#A39C90] text-[11px] uppercase leading-[14px] tracking-[1px]'>
-          {t("squads.redesign.heroes.wardrobe.mainHeroes")}
+          {t("squads.heroes.wardrobe.mainHeroes")}
         </span>
       )}
       {mains.map(({ hero, tier }) => {
@@ -68,10 +68,8 @@ export const WardrobeHeroRail = ({
                 {hero}
               </span>
               <span className='flex items-center gap-[5px] text-[#CFC8BC] text-[11px] leading-[14px]'>
-                {tier !== "default" && (
-                  <MainHeroTierBadge size='menu' tier={tier} />
-                )}
-                {t(`squads.redesign.heroes.mains.tier.${tier}`)}
+                <MainHeroTierBadge tier={tier} />
+                {t(`squads.heroes.mains.tier.${tier}`)}
               </span>
             </span>
             {picked.has(hero) && <WardrobePickedDot />}
@@ -93,8 +91,8 @@ export const WardrobeHeroRail = ({
               {otherSelected
                 ? selected
                 : mains.length > 0
-                  ? t("squads.redesign.heroes.wardrobe.otherHeroes")
-                  : t("squads.redesign.heroes.wardrobe.allHeroes")}
+                  ? t("squads.heroes.wardrobe.otherHeroes")
+                  : t("squads.heroes.wardrobe.allHeroes")}
               {others.some(({ hero }) => picked.has(hero)) && (
                 <WardrobePickedDot />
               )}

@@ -1,11 +1,11 @@
-import type { MatchmakingGuard } from "@/types/generated/MatchmakingGuard";
+import type { MatchmakingState } from "@/types/generated/MatchmakingState";
 
 /** Why next-match skins are paused: matchmaking, someone else's party, or a console log that cannot tell. */
 export type MatchmakingPause = "matchmaking" | "partyMember" | "noConsoleLog";
 
 /** Anything but a log that says "not in matchmaking" pauses; null is a failed read. */
 export const matchmakingPause = (
-  guard: MatchmakingGuard | null,
+  guard: MatchmakingState | null,
 ): MatchmakingPause | null => {
   if (guard === "idle") return null;
   if (guard === "active") return "matchmaking";

@@ -3,10 +3,10 @@ import { cn } from "@/lib/utils";
 import { SquadsIntroPortrait } from "./squads-intro-portrait";
 
 const SLOTS = [
-  { hero: "Haze", label: "squads.redesign.a.intro.steps.lobbyFriendTwo" },
-  { hero: "Infernus", label: "squads.redesign.a.intro.steps.lobbyFriendOne" },
-  { hero: "Lady Geist", label: "squads.redesign.a.intro.steps.lobbyYou" },
-  { hero: "Abrams", label: "squads.redesign.a.intro.steps.lobbyOthers" },
+  { hero: "Haze", label: "squads.onboarding.intro.steps.lobbyFriendTwo" },
+  { hero: "Infernus", label: "squads.onboarding.intro.steps.lobbyFriendOne" },
+  { hero: "Lady Geist", label: "squads.onboarding.intro.steps.lobbyYou" },
+  { hero: "Abrams", label: "squads.onboarding.intro.steps.lobbyOthers" },
   { hero: "Vindicta", label: null },
 ] as const;
 

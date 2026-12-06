@@ -9,7 +9,7 @@ export const SquadsIntroSignIn = () => {
 
   return (
     <AuthModal
-      label={t("squads.redesign.a.intro.signIn")}
+      label={t("squads.onboarding.intro.signIn")}
       onSignInStart={() => setSyncServerUrl(dmmSquadsOrigin())}
       className='h-[33px] px-3.5 font-semibold text-sm leading-[17px]'
       prominent

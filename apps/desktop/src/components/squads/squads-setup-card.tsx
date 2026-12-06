@@ -13,17 +13,16 @@ import {
 import { useSetSquadSharing } from "@/lib/squads/use-squads";
 import { useSuggestedMainHeroes } from "@/lib/squads/use-suggested-main-heroes";
 import { usePersistedStore } from "@/lib/store";
-import type { ReceptionMode } from "@/lib/store/slices/sync-server";
+import type { ReceptionMode } from "@/lib/store/slices/squads";
 import { EditMainHeroesDialog } from "./edit-main-heroes-dialog";
+import { ReceptionModeToggle } from "./reception-mode-toggle";
 import { SquadsSetupCardMains } from "./squads-setup-card-mains";
 import { SquadsSetupCardPreview } from "./squads-setup-card-preview";
-import { SquadsSetupCardReception } from "./squads-setup-card-reception";
 import { SquadsSetupCardRow } from "./squads-setup-card-row";
+import { useSquadsSession } from "./squads-session-context";
 
 type SquadsSetupCardProps = {
-  serverOrigin: string;
   squads: readonly Squad[];
-  steamId: string;
   onDone?: () => void;
 };
 
@@ -33,13 +32,9 @@ const RECEPTION_ID = "squads-setup-reception";
 const MAINS_ID = "squads-setup-mains";
 
 /** Asked once after sign-in: nothing is shared or put on by itself before it is saved. */
-export const SquadsSetupCard = ({
-  serverOrigin,
-  squads,
-  steamId,
-  onDone,
-}: SquadsSetupCardProps) => {
+export const SquadsSetupCard = ({ squads, onDone }: SquadsSetupCardProps) => {
   const { t } = useTranslation();
+  const { serverOrigin, steamId } = useSquadsSession();
   const setShareSkins = usePersistedStore((state) => state.setShareSkins);
   const setShowWhenInGame = usePersistedStore(
     (state) => state.setShowWhenInGame,
@@ -90,7 +85,7 @@ export const SquadsSetupCard = ({
         <h2
           className='pb-1.5 font-bold text-[18px] leading-[22px]'
           id='squads-setup-card-title'>
-          {t("squads.redesign.a.setup.title")}
+          {t("squads.onboarding.setup.title")}
         </h2>
         <SquadsSetupCardRow
           control={
@@ -102,9 +97,9 @@ export const SquadsSetupCard = ({
               onCheckedChange={setShare}
             />
           }
-          description={t("squads.redesign.a.setup.share.description")}
+          description={t("squads.onboarding.setup.share.description")}
           id={SHARE_ID}
-          title={t("squads.redesign.a.setup.share.title")}
+          title={t("squads.onboarding.setup.share.title")}
         />
         <SquadsSetupCardRow
           control={
@@ -116,22 +111,23 @@ export const SquadsSetupCard = ({
               onCheckedChange={setShowInGame}
             />
           }
-          description={t("squads.redesign.a.setup.inGame.description")}
+          description={t("squads.onboarding.setup.inGame.description")}
           id={IN_GAME_ID}
-          title={t("squads.redesign.a.setup.inGame.title")}
+          title={t("squads.onboarding.setup.inGame.title")}
         />
         <SquadsSetupCardRow
           control={
-            <SquadsSetupCardReception
-              describedBy={`${RECEPTION_ID}-description`}
-              labelledBy={`${RECEPTION_ID}-title`}
+            <ReceptionModeToggle
+              aria-describedby={`${RECEPTION_ID}-description`}
+              aria-labelledby={`${RECEPTION_ID}-title`}
+              look='setup'
               onChange={setReception}
               value={reception}
             />
           }
-          description={t("squads.redesign.a.setup.reception.description")}
+          description={t("squads.onboarding.setup.reception.description")}
           id={RECEPTION_ID}
-          title={t("squads.redesign.a.setup.reception.title")}
+          title={t("squads.onboarding.setup.reception.title")}
         />
         <SquadsSetupCardRow
           control={
@@ -144,23 +140,23 @@ export const SquadsSetupCard = ({
                 setEditOpen(true);
               }}
               variant='outline'>
-              {t("squads.redesign.a.setup.mains.edit")}
+              {t("squads.onboarding.setup.mains.edit")}
             </Button>
           }
           description={t(
             offerSuggestions && heroes.length > 0
-              ? "squads.redesign.a.setup.mains.suggested"
-              : "squads.redesign.a.setup.mains.description",
+              ? "squads.onboarding.setup.mains.suggested"
+              : "squads.onboarding.setup.mains.description",
           )}
           divided={false}
           id={MAINS_ID}
-          title={t("squads.redesign.a.setup.mains.title")}
+          title={t("squads.onboarding.setup.mains.title")}
         />
         <SquadsSetupCardMains
           emptyLabel={t(
             suggestion.isFetching
-              ? "squads.redesign.a.setup.mains.loading"
-              : "squads.redesign.a.setup.mains.none",
+              ? "squads.onboarding.setup.mains.loading"
+              : "squads.onboarding.setup.mains.none",
           )}
           heroes={heroes}
         />
@@ -168,15 +164,15 @@ export const SquadsSetupCard = ({
           <p className='text-foreground/80 text-xs leading-[15px]'>
             {t(
               share
-                ? "squads.redesign.a.setup.footer.sharing"
-                : "squads.redesign.a.setup.footer.notSharing",
+                ? "squads.onboarding.setup.footer.sharing"
+                : "squads.onboarding.setup.footer.notSharing",
             )}
           </p>
           <Button
             className='h-[33px] px-3.5 font-semibold leading-[17px]'
             icon={<CheckIcon />}
             onClick={save}>
-            {t("squads.redesign.a.setup.save")}
+            {t("squads.onboarding.setup.save")}
           </Button>
         </div>
       </section>

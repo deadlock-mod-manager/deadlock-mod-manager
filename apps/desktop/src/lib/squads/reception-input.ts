@@ -1,20 +1,21 @@
 import type { LoadoutMod, ModDto, Squad } from "@deadlock-mods/shared";
-import { isDownloadInProgress } from "@/lib/download/status";
-import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
+import { isDownloadInProgress, isOnDisk } from "@/lib/download/status";
+import type { HeroSelectableMod } from "@/lib/mods/hero-mods";
 import {
   selectMemberReception,
   selectReceptionAnswered,
-  type SyncServerState,
-} from "@/lib/store/slices/sync-server";
+  type SquadsState,
+} from "@/lib/store/slices/squads";
 import { type LocalMod, ModStatus } from "@/types/mods";
+import { heroActiveSkins } from "./hero-active-skins";
 import { type MainPriorities, pruneMainPriorities } from "./main-priorities";
 import { memberPresence, type Presence } from "./presence";
 import type { ProvenanceRecord } from "./provenance";
-import { dismissedKey } from "./reconcile";
+import { dismissedKey, parseDismissedKey } from "./reconcile";
 import type {
-  InstallAction,
   MemberMode,
   ModVerdict,
+  Offer,
   ReconciliationPlan,
   SquadMemberState,
 } from "./reconcile.types";
@@ -44,7 +45,7 @@ const memberPriorities = (
 };
 
 export type ReceptionSettings = Pick<
-  SyncServerState,
+  SquadsState,
   "memberReception" | "receptionDefault" | "askOnlySquads" | "onlyWhenOnline"
 >;
 
@@ -138,70 +139,61 @@ export const downloadAheadMembers = (
   return new Set([...answered].filter((steamId) => !unanswered.has(steamId)));
 };
 
-export type PublishedOffers = {
-  /** Members who publish a loadout. */
-  publishing: ReadonlySet<string>;
-  /** Every skin they list, by `dismissedKey`. */
-  offered: ReadonlySet<string>;
-};
-
-export const publishedOffers = (
+/** Members who publish a loadout, even an empty one. */
+export const publishingMembers = (
   members: readonly SquadMemberState[],
-): PublishedOffers => {
-  const publishing = new Set<string>();
-  const offered = new Set<string>();
-  for (const member of members) {
-    if (!member.published) continue;
-    publishing.add(member.memberId);
-    for (const hero of member.published.loadout.heroes) {
-      for (const mod of hero.mods) {
-        offered.add(dismissedKey(member.memberId, hero.heroKey, mod.remoteId));
-      }
-    }
-  }
-  return { publishing, offered };
+): ReadonlySet<string> =>
+  new Set(
+    members
+      .filter((member) => member.published)
+      .map((member) => member.memberId),
+  );
+
+/** Whether `offers` still list the friend's skin for the hero. */
+export const offersInclude = (
+  offers: readonly Offer[],
+): ((skin: {
+  memberId: string;
+  heroKey: string;
+  remoteId: string;
+}) => boolean) => {
+  const listed = new Set(
+    offers.map(({ member, heroKey, mod }) =>
+      dismissedKey(member.memberId, heroKey, mod.remoteId),
+    ),
+  );
+  return ({ memberId, heroKey, remoteId }) =>
+    listed.has(dismissedKey(memberId, heroKey, remoteId));
 };
 
 /** Dismissals whose member now publishes something else for that hero. */
 export const staleDismissals = (
   dismissed: Iterable<string>,
   members: readonly SquadMemberState[],
+  offers: readonly Offer[],
 ): string[] => {
-  const { publishing, offered } = publishedOffers(members);
-  return [...dismissed].filter(
-    (key) =>
-      !offered.has(key) &&
-      [...publishing].some((memberId) => key.startsWith(`${memberId}:`)),
-  );
+  const publishing = publishingMembers(members);
+  const offered = offersInclude(offers);
+  return [...dismissed].filter((key) => {
+    const skin = parseDismissedKey(key);
+    return skin !== null && publishing.has(skin.memberId) && !offered(skin);
+  });
 };
 
 /** The hero each friend skin is filed under; these are what the catalog must vouch for. */
 export const friendSkinHeroes = (
-  members: readonly SquadMemberState[],
+  offers: readonly Offer[],
   records: readonly ProvenanceRecord[],
 ): Map<string, string> => {
   const heroes = new Map<string, string>();
   for (const record of records) {
     heroes.set(record.placedRemoteId, record.heroKey);
   }
-  for (const member of members) {
-    if (member.mode === "ignore") continue;
-    for (const hero of member.published?.loadout.heroes ?? []) {
-      for (const mod of hero.mods) {
-        if (mod.submissionType !== "sound") {
-          heroes.set(mod.remoteId, hero.heroKey);
-        }
-      }
-    }
+  for (const { member, heroKey, mod } of offers) {
+    if (member.mode !== "ignore") heroes.set(mod.remoteId, heroKey);
   }
   return heroes;
 };
-
-const DOWNLOADED_STATUSES: ReadonlySet<ModStatus> = new Set([
-  ModStatus.Downloaded,
-  ModStatus.Installed,
-  ModStatus.FailedToInstall,
-]);
 
 export type CatalogEntry = Pick<
   ModDto,
@@ -234,7 +226,7 @@ export const receiverVerdicts = (
       nsfw: listed?.isNSFW,
       policyBlocked: listed !== undefined && !listed.downloadable,
       installed: local?.status === ModStatus.Installed,
-      downloaded: local !== undefined && DOWNLOADED_STATUSES.has(local.status),
+      downloaded: local !== undefined && isOnDisk(local.status),
     });
   };
   for (const remoteId of ownSkinIds) judge(remoteId, null);
@@ -256,14 +248,9 @@ export const activeSkinsByHero = (
   localMods: HeroSelectableMod[],
 ): Map<string, string[]> =>
   new Map(
-    [
-      ...groupModsByHero(localMods, {
-        includeExtras: false,
-        hidden: new Set(),
-      }),
-    ].map(([heroKey, group]) => [
+    [...heroActiveSkins(localMods)].map(([heroKey, skins]) => [
       heroKey,
-      group.activeSkins.map((mod) => mod.remoteId),
+      skins.map((mod) => mod.remoteId),
     ]),
   );
 
@@ -300,7 +287,7 @@ export const outdatedRecords = (
       orphaned.push(record);
       continue;
     }
-    if (record.swapPending) continue;
+    if (record.state !== "settled") continue;
     const placed = profile.mods.find(
       (mod) => mod.remoteId === record.placedRemoteId,
     );
@@ -321,7 +308,7 @@ export const friendSkinsToInstall = (
   records: readonly ProvenanceRecord[],
 ): Map<string, LoadoutMod> => {
   const own = new Set(records.flatMap((record) => record.displacedRemoteIds));
-  const installs: InstallAction[] = [];
+  const installs = new Map<string, LoadoutMod>();
   for (const action of plan) {
     if (action.kind === "restore") {
       for (const remoteId of [
@@ -331,22 +318,15 @@ export const friendSkinsToInstall = (
         own.add(remoteId);
       }
     }
-    const install =
-      action.kind === "propose"
-        ? action.install
-        : action.kind === "install"
-          ? action
-          : null;
-    if (install) installs.push(install);
-  }
-  for (const { uninstall, record } of installs) {
-    for (const remoteId of [...uninstall, ...record.displacedRemoteIds]) {
+    if (action.kind !== "install") continue;
+    installs.set(action.mod.remoteId, action.mod);
+    for (const remoteId of [
+      ...action.uninstall,
+      ...action.record.displacedRemoteIds,
+    ]) {
       own.add(remoteId);
     }
   }
-  return new Map(
-    installs
-      .filter(({ mod }) => !own.has(mod.remoteId))
-      .map(({ mod }) => [mod.remoteId, mod]),
-  );
+  for (const remoteId of own) installs.delete(remoteId);
+  return installs;
 };

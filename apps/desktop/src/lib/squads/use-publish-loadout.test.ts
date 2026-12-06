@@ -12,6 +12,9 @@ mock.module("@/hooks/use-install-with-collection", () => ({
 }));
 mock.module("@/lib/sync/use-sync-auth", () => ({
   subscribeSyncLoginResults: () => () => undefined,
+  syncLoginStatusQuery: (origin: string) => ({
+    queryKey: ["sync", "login-status", origin],
+  }),
   useSyncLogout: () => undefined,
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
@@ -204,7 +207,12 @@ describe("loadoutInput with a skin picked in game", () => {
     const profileId = setUp(true);
     const state = usePersistedStore.getState();
     useHotSwapStatus.setState({
-      status: { kind: "applied", heroes: ["Mina"], at: 1 },
+      status: {
+        kind: "applied",
+        heroes: ["Mina"],
+        at: 1,
+        hideout: { kind: "ready" },
+      },
     });
     expect(publishedSkins()).toEqual(["Mina=43"]);
     useHotSwapStatus.setState({ status: { kind: "removing" } });

@@ -3,6 +3,7 @@ import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { LocalMod, ModFileTree } from "@/types/mods";
 import type { HotSwapStatus, OverlayPicks } from "./hot-swap";
+import type { MatchmakingPause } from "./matchmaking-guard";
 
 /** What a wardrobe card shows of one of the user's skins. */
 export type WardrobeSkin = Pick<
@@ -279,6 +280,12 @@ export const pickNowOutcome = (
 /** One toast per hero, shared by the wardrobe and the apply at game close. */
 export const pickToastId = (heroKey: string) => `wardrobe-pick:${heroKey}`;
 
+const PAUSED_PICK = {
+  matchmaking: "paused",
+  noConsoleLog: "pausedNoLog",
+  partyMember: "pausedMember",
+} satisfies Record<MatchmakingPause, PickStatus["kind"]>;
+
 /**
  * How far a pending pick got. Only an apply that names the hero confirms it:
  * a skin the profile cannot provide is dropped from the set without a refusal.
@@ -292,16 +299,16 @@ export const pickStatus = (
   switch (status.kind) {
     case "applied":
       if (!status.heroes.includes(heroKey)) return { kind: "waitsForClose" };
-      if (status.hideoutRefused) {
-        return { kind: "refused", reason: status.hideoutRefused };
+      if (status.hideout.kind === "refusal") {
+        return { kind: "refused", reason: status.hideout.reason };
       }
-      return { kind: status.hideoutPending ? "readyHideoutLater" : "ready" };
+      return {
+        kind: status.hideout.kind === "pending" ? "readyHideoutLater" : "ready",
+      };
     case "inUse":
       return { kind: "inMatch" };
     case "paused":
-    case "pausedNoLog":
-    case "pausedMember":
-      return { kind: status.kind };
+      return { kind: PAUSED_PICK[status.reason] };
     case "refused":
       return { kind: "refused", reason: status.reason };
     case "failed":

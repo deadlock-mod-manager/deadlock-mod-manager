@@ -22,6 +22,9 @@ import {
 } from "@/lib/squads/main-priorities";
 import { MainHeroTierBadge } from "./main-hero-tier-badge";
 
+const ITEM_CLASS =
+  "rounded-[3px] border-transparent border-l-2 px-2 py-[5px] text-[13px] data-[current]:border-[hsl(var(--main-tier-priority))] data-[current]:bg-[hsl(var(--main-tier-priority)/0.14)] data-[highlighted]:border-[hsl(var(--main-tier-priority))] data-[highlighted]:bg-[hsl(var(--main-tier-priority)/0.14)]";
+
 type MainHeroTierMenuProps = {
   hero: string;
   roster: MainRoster;
@@ -42,7 +45,7 @@ export const MainHeroTierMenu = ({
   const choose = (next: MainHeroTier | null) =>
     onChange(setHeroTier(roster, hero, next));
   const current = (
-    <span className='main-tier-menu-check'>
+    <span className='ml-auto text-[hsl(var(--main-tier-priority))]'>
       <CheckIcon aria-hidden className='size-3.5' weight='bold' />
       <span className='sr-only'>{t("squads.advanced.currentTier")}</span>
     </span>
@@ -58,14 +61,14 @@ export const MainHeroTierMenu = ({
           {hero}
         </DropdownMenuLabel>
         <DropdownMenuItem
-          className='main-tier-menu-item'
+          className={ITEM_CLASS}
           disabled={picked}
           onSelect={() => choose("default")}>
           <PlusIcon aria-hidden />
           {t("squads.advanced.addToRoster")}
         </DropdownMenuItem>
         <DropdownMenuItem
-          className='main-tier-menu-item'
+          className={ITEM_CLASS}
           disabled={!picked}
           onSelect={() => choose(null)}>
           <MinusIcon aria-hidden />
@@ -73,23 +76,23 @@ export const MainHeroTierMenu = ({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className='main-tier-menu-item'
+          className={ITEM_CLASS}
           data-current={tier === "high" || undefined}
           onSelect={() => choose("high")}>
-          <MainHeroTierBadge size='menu' tier='high' />
+          <MainHeroTierBadge tier='high' />
           {t("squads.advanced.setPriority")}
           {tier === "high" && current}
         </DropdownMenuItem>
         <DropdownMenuItem
-          className='main-tier-menu-item'
+          className={ITEM_CLASS}
           data-current={tier === "top" || undefined}
           onSelect={() => choose("top")}>
-          <MainHeroTierBadge size='menu' tier='top' />
+          <MainHeroTierBadge tier='top' />
           {t("squads.advanced.setTopPriority")}
           {tier === "top" && current}
         </DropdownMenuItem>
         <DropdownMenuItem
-          className='main-tier-menu-item'
+          className={ITEM_CLASS}
           disabled={tier === "default"}
           onSelect={() => choose("default")}>
           <CircleIcon aria-hidden />

@@ -2,9 +2,7 @@ import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  dependentsOf,
   type SwapProfile,
-  silentFileTree,
   useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
 import { createLogger } from "@/lib/logger";
@@ -16,6 +14,7 @@ import {
 } from "@/lib/mods/group-randomizer";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { applyHeroSelection } from "@/lib/mods/hero-selection";
+import { dependentsOf, silentFileTree } from "@/lib/mods/silent-file-tree";
 import {
   currentOutcome,
   isRandomizedPool,
@@ -24,7 +23,6 @@ import {
   randomizerPool,
 } from "@/lib/mods/skin-randomizer";
 import { isFeatureEnabled } from "@/lib/features";
-import { friendPlacedModIds } from "@/lib/squads/provenance";
 import { type State, usePersistedStore } from "@/lib/store";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
 import { syncInstalledVpksFromManifest } from "@/lib/mods/sync-installed-vpks";
@@ -41,17 +39,6 @@ const randomizedGroups = (state: State) =>
 // Turning Hero Skins off hides the randomizer switch, so it stops rolling too.
 const skinRandomizerActive = (state: State) =>
   state.skinRandomizerEnabled && isFeatureEnabled(state, "skins");
-
-/**
- * Skins a squad friend put on: a roll never picks them, and leaves alone what
- * wears one, since taking it off would read as the user turning it down.
- */
-const friendSkinsOn = (state: State) =>
-  friendPlacedModIds(
-    state.friendSkinRecords.filter(
-      (record) => record.profileId === state.activeProfileId,
-    ),
-  );
 
 /** The checklist step for what the next launch rolls, or null when nothing. */
 export const launchRandomizerStep = (state: State): LaunchStep | null => {
@@ -165,99 +152,105 @@ export const useLaunchRandomizer = () => {
     [installMod, uninstallMod],
   );
 
-  const randomize = useCallback(async () => {
-    let failed = false;
+  /**
+   * A roll never picks a `locked` mod, and leaves alone what wears one, since
+   * taking it off would read as the user turning it down.
+   */
+  const randomize = useCallback(
+    async (locked: ReadonlySet<string>) => {
+      let failed = false;
 
-    const start = usePersistedStore.getState();
-    const folder = start.getActiveProfile()?.folderName ?? null;
-    const profile: SwapProfile = {
-      id: start.activeProfileId,
-      folder,
-      // It only lets more variant mods roll, so a failed read leaves them out.
-      manifest: await getProfileVpkSnapshot(folder)
-        .then((snapshot) => snapshot.manifest)
-        .catch((error) => {
-          logger
-            .withMetadata({ profileFolder: folder })
-            .withError(error)
-            .warn("Rolling without the profile manifest");
-          return undefined;
-        }),
-    };
-    const friendSkins = friendSkinsOn(start);
-    const notFriendSkin = (outcome: RandomizerOutcome<LocalMod>) =>
-      outcome === null || !friendSkins.has(outcome.remoteId);
-    const wearsFriendSkin = (active: readonly LocalMod[]) =>
-      active.some((mod) => friendSkins.has(mod.remoteId));
-    const pools = groupRandomizerPools(
-      randomizedGroups(start),
-      usePersistedStore.getState().localMods,
-      profile.manifest,
-    );
-    for (const { group, pool, active } of pools) {
-      const rollable = pool.filter(notFriendSkin);
-      if (wearsFriendSkin(active) || !isRandomizedPool(rollable)) continue;
-      try {
-        failed = !(await roll(rollable, active, "library", profile)) || failed;
-      } catch (error) {
-        logger
-          .withMetadata({ groupId: group.id })
-          .withError(error)
-          .error("Randomizing a mod group failed");
-        failed = true;
-      }
-    }
-
-    const state = usePersistedStore.getState();
-    if (skinRandomizerActive(state)) {
-      // A hero with a skin in a randomized group already got its roll there,
-      // and a second roll would take that skin straight back off. Hidden skins
-      // count too: the hero list leaves them out but they still get installed.
-      const rolled = randomizedGroupModIds(pools.map(({ group }) => group));
-      const rolledHeroes = groupModsByHero(
-        state.localMods.filter((mod) => rolled.has(mod.remoteId)),
-        { includeExtras: false, hidden: new Set() },
-      );
-      const heroes = groupModsByHero(state.localMods, {
-        includeExtras: false,
-        hidden: new Set(Object.keys(state.hiddenHeroMods)),
-      });
-      const selection = {
-        skins: state.randomizerSkins,
-        defaultHeroes: state.randomizerDefaultHeroes,
+      const start = usePersistedStore.getState();
+      const folder = start.getActiveProfile()?.folderName ?? null;
+      const profile: SwapProfile = {
+        id: start.activeProfileId,
+        folder,
+        // It only lets more variant mods roll, so a failed read leaves them out.
+        manifest: await getProfileVpkSnapshot(folder)
+          .then((snapshot) => snapshot.manifest)
+          .catch((error) => {
+            logger
+              .withMetadata({ profileFolder: folder })
+              .withError(error)
+              .warn("Rolling without the profile manifest");
+            return undefined;
+          }),
       };
-      for (const [hero, group] of heroes) {
-        const pool = randomizerPool(hero, group, selection).filter(
-          notFriendSkin,
-        );
-        if (
-          !isRandomizedPool(pool) ||
-          rolledHeroes.has(hero) ||
-          wearsFriendSkin(group.activeSkins)
-        ) {
-          continue;
-        }
+      const unlocked = (outcome: RandomizerOutcome<LocalMod>) =>
+        outcome === null || !locked.has(outcome.remoteId);
+      const wearsLocked = (active: readonly LocalMod[]) =>
+        active.some((mod) => locked.has(mod.remoteId));
+      const pools = groupRandomizerPools(
+        randomizedGroups(start),
+        usePersistedStore.getState().localMods,
+        profile.manifest,
+      );
+      for (const { group, pool, active } of pools) {
+        const rollable = pool.filter(unlocked);
+        if (wearsLocked(active) || !isRandomizedPool(rollable)) continue;
         try {
           failed =
-            !(await roll(pool, group.activeSkins, "skins", profile)) || failed;
+            !(await roll(rollable, active, "library", profile)) || failed;
         } catch (error) {
           logger
-            .withMetadata({ hero })
+            .withMetadata({ groupId: group.id })
             .withError(error)
-            .error("Randomizing a hero failed");
+            .error("Randomizing a mod group failed");
           failed = true;
         }
       }
-    }
 
-    // Swaps skip their own manifest read; this one covers the whole roll,
-    // failed swaps included, for the profile the roll installed into.
-    await syncInstalledVpksFromManifest(profile.folder, profile.id);
+      const state = usePersistedStore.getState();
+      if (skinRandomizerActive(state)) {
+        // A hero with a skin in a randomized group already got its roll there,
+        // and a second roll would take that skin straight back off. Hidden skins
+        // count too: the hero list leaves them out but they still get installed.
+        const rolled = randomizedGroupModIds(pools.map(({ group }) => group));
+        const rolledHeroes = groupModsByHero(
+          state.localMods.filter((mod) => rolled.has(mod.remoteId)),
+          { includeExtras: false, hidden: new Set() },
+        );
+        const heroes = groupModsByHero(state.localMods, {
+          includeExtras: false,
+          hidden: new Set(Object.keys(state.hiddenHeroMods)),
+        });
+        const selection = {
+          skins: state.randomizerSkins,
+          defaultHeroes: state.randomizerDefaultHeroes,
+        };
+        for (const [hero, group] of heroes) {
+          const pool = randomizerPool(hero, group, selection).filter(unlocked);
+          if (
+            !isRandomizedPool(pool) ||
+            rolledHeroes.has(hero) ||
+            wearsLocked(group.activeSkins)
+          ) {
+            continue;
+          }
+          try {
+            failed =
+              !(await roll(pool, group.activeSkins, "skins", profile)) ||
+              failed;
+          } catch (error) {
+            logger
+              .withMetadata({ hero })
+              .withError(error)
+              .error("Randomizing a hero failed");
+            failed = true;
+          }
+        }
+      }
 
-    if (failed) {
-      toast.warning(t("launch.randomizerFailed"));
-    }
-  }, [roll, t]);
+      // Swaps skip their own manifest read; this one covers the whole roll,
+      // failed swaps included, for the profile the roll installed into.
+      await syncInstalledVpksFromManifest(profile.folder, profile.id);
+
+      if (failed) {
+        toast.warning(t("launch.randomizerFailed"));
+      }
+    },
+    [roll, t],
+  );
 
   return { randomize };
 };

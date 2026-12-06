@@ -1,7 +1,7 @@
 import type { GameActivity } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
-import { useLiveTeammates } from "@/hooks/use-live-match";
+import { useRef } from "react";
+import { useLiveTeammates } from "./use-live-teammates";
 import logger from "@/lib/logger";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
@@ -17,6 +17,7 @@ import {
   shouldSendGameStatus,
 } from "./should-send-game-status";
 import { isSignedIn } from "./use-publish-loadout";
+import { useServerSync } from "./use-server-sync";
 
 // Checked well inside the heartbeat, or a send stamped just after a tick waits a second period.
 const HEARTBEAT_CHECK_MS = GAME_STATUS_HEARTBEAT_MS / 4;
@@ -74,14 +75,14 @@ export const usePublishGameStatus = () => {
     gameRunning && showWhenInGame && isDmmSquadsOrigin(syncServerUrl),
   );
   const lastSent = useRef<SentGameStatus | null>(null);
-  const queue = useRef<Promise<void>>(Promise.resolve());
 
-  useEffect(() => {
-    if (syncServerUrl === null && lastSent.current === null) return;
+  useServerSync(() => {
+    if (syncServerUrl === null && lastSent.current === null) return null;
     const activity = knownActivity({ phase, heroKey });
-
-    const sync = async () => {
-      try {
+    return {
+      debounceMs: GAME_STATUS_DEBOUNCE_MS,
+      failure: "Publishing the game status failed",
+      sync: async () => {
         const signedIn =
           syncServerUrl !== null && (await isSignedIn(syncServerUrl));
         const plan = shouldSendGameStatus({
@@ -111,22 +112,12 @@ export const usePublishGameStatus = () => {
         ) {
           lastSent.current = { ...plan.send, at: Date.now() };
         }
-      } catch (error) {
-        logger.withError(error).error("Publishing the game status failed");
-      }
-    };
-    const enqueue = () => {
-      queue.current = queue.current.then(sync);
-    };
-
-    const debounce = setTimeout(enqueue, GAME_STATUS_DEBOUNCE_MS);
-    const heartbeat =
-      gameRunning && showWhenInGame
-        ? setInterval(enqueue, HEARTBEAT_CHECK_MS)
-        : undefined;
-    return () => {
-      clearTimeout(debounce);
-      clearInterval(heartbeat);
+      },
+      subscribe: (schedule) => {
+        if (!gameRunning || !showWhenInGame) return () => undefined;
+        const heartbeat = setInterval(schedule, HEARTBEAT_CHECK_MS);
+        return () => clearInterval(heartbeat);
+      },
     };
   }, [syncServerUrl, showWhenInGame, gameRunning, phase, heroKey, coPlayers]);
 };

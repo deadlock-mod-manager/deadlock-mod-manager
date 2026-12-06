@@ -8,7 +8,7 @@ const record: ProvenanceRecord = {
   memberId: "alice",
   placedRemoteId: "1",
   displacedRemoteIds: [],
-  swapPending: false,
+  state: "settled",
 };
 
 describe("hasSquadWork", () => {

@@ -2,11 +2,17 @@ import { describe, expect, it } from "bun:test";
 import { createProfileId, type ProfileId } from "@/types/profiles";
 import {
   type ExecutionResult,
-  type ExecutorDeps,
+  type ExecutorPort,
   executePlan,
 } from "./execute-plan";
+import { squadOffers } from "./offers";
 import { type ProvenanceRecord, sameRecord } from "./provenance";
-import { dismissedKey, planReconciliation } from "./reconcile";
+import {
+  dismissedKey,
+  friendSkinId,
+  parseDismissedKey,
+  planReconciliation,
+} from "./reconcile";
 import type {
   MemberMode,
   ModVerdict,
@@ -54,14 +60,14 @@ const record = (
   memberId: string,
   placedRemoteId: string,
   displacedRemoteIds: string[] = [],
-  swapPending = false,
+  pending = false,
 ): ProvenanceRecord => ({
   profileId,
   heroKey,
   memberId,
   placedRemoteId,
   displacedRemoteIds,
-  swapPending,
+  state: pending ? "pending" : "settled",
 });
 
 type World = {
@@ -72,6 +78,7 @@ type World = {
   disk: ProvenanceRecord[];
   dismissed: Set<string>;
   failed: Set<string>;
+  /** Answers as `propose:` or `propose-own:` plus the skin's `dismissedKey`, the latter covering the own skin coming off. */
   accepted: Set<string>;
   gameRunning: boolean;
   log: string[];
@@ -110,9 +117,31 @@ const world = (overrides: Partial<World> = {}): World => {
 
 const here = (w: World) => w.installed[w.profileId];
 
+const answersOf = (w: World): Map<string, boolean> =>
+  new Map(
+    [...w.accepted].flatMap((key) => {
+      const own = key.startsWith("propose-own:");
+      const skin = parseDismissedKey(key.slice(key.indexOf(":") + 1));
+      return skin
+        ? [
+            [
+              friendSkinId(
+                w.profileId,
+                skin.memberId,
+                skin.heroKey,
+                skin.remoteId,
+              ),
+              own,
+            ],
+          ]
+        : [];
+    }),
+  );
+
 const inputOf = (
   w: World,
   members: SquadMemberState[],
+  downloadAhead: (memberId: string) => boolean = () => false,
 ): ReconciliationInput => {
   const activeSkins = new Map<string, string[]>();
   for (const id of here(w)) {
@@ -135,6 +164,7 @@ const inputOf = (
   return {
     profileId: w.profileId,
     members,
+    offers: squadOffers(members),
     activeSkins,
     records: w.memory,
     verdicts,
@@ -142,8 +172,13 @@ const inputOf = (
     gameRunning: w.gameRunning,
     launching: false,
     keepOwnSkinHeroes: new Set(),
-    reportedKeys: new Set(),
     dismissed: new Set([...w.dismissed, ...w.failed]),
+    accepted: answersOf(w),
+    downloadAhead: new Set(
+      members
+        .map((m) => m.memberId)
+        .filter((memberId) => downloadAhead(memberId)),
+    ),
   };
 };
 
@@ -163,7 +198,7 @@ const assertOwnSkinsRecoverable = (w: World) => {
 };
 
 const pending = (r: ProvenanceRecord) =>
-  r.swapPending ? "pending" : "settled";
+  r.state === "settled" ? "settled" : "pending";
 
 type FakeOptions = {
   crashAtStep?: number;
@@ -177,7 +212,7 @@ type FakeOptions = {
   stuckOff?: string[];
 };
 
-const fakeDeps = (w: World, options: FakeOptions = {}): ExecutorDeps => {
+const fakeDeps = (w: World, options: FakeOptions = {}): ExecutorPort => {
   let step = 0;
   const sideEffect = (label: string) => {
     assertOwnSkinsRecoverable(w);
@@ -211,9 +246,7 @@ const fakeDeps = (w: World, options: FakeOptions = {}): ExecutorDeps => {
       here(w).add(id);
       return true;
     },
-    ownSkinStuckOff: (id) => options.stuckOff?.push(id),
     fileUnit: (unit) => unit(),
-    downloadAhead: options.downloadAhead ?? (() => false),
     download:
       options.downloads === false
         ? null
@@ -235,24 +268,55 @@ const fakeDeps = (w: World, options: FakeOptions = {}): ExecutorDeps => {
       w.disk = structuredClone(w.memory);
       return true;
     },
-    dismiss: (key) => w.dismissed.add(key),
-    fail: (key) => w.failed.add(key),
-    forgetAnswer: (r) => {
-      const skin = dismissedKey(r.memberId, r.heroKey, r.placedRemoteId);
-      w.accepted.delete(`propose:${skin}`);
-      w.accepted.delete(`propose-own:${skin}`);
-    },
-    isAccepted: (key) => w.accepted.has(key),
-    notify: () => undefined,
   };
 };
 
-const cycle = (
+/** Applies the events the way the reception cycle does. */
+const report = (w: World, result: ExecutionResult, options: FakeOptions) => {
+  for (const event of result.events) {
+    switch (event.kind) {
+      case "released": {
+        const { memberId, heroKey, placedRemoteId } = event.record;
+        w.memory = w.memory.filter((m) => !sameRecord(m, event.record));
+        w.dismissed.add(dismissedKey(memberId, heroKey, placedRemoteId));
+        break;
+      }
+      case "restoring": {
+        const { memberId, heroKey, placedRemoteId } = event.record;
+        const skin = dismissedKey(memberId, heroKey, placedRemoteId);
+        w.accepted.delete(`propose:${skin}`);
+        w.accepted.delete(`propose-own:${skin}`);
+        break;
+      }
+      case "failed": {
+        const { record: r, mod } = event.install;
+        w.failed.add(dismissedKey(r.memberId, r.heroKey, mod.remoteId));
+        break;
+      }
+      case "ownSkinStuckOff":
+        options.stuckOff?.push(event.remoteId);
+        break;
+      case "placed":
+      case "restored":
+        break;
+    }
+  }
+  return result;
+};
+
+const cycle = async (
   w: World,
   members: SquadMemberState[],
-  options?: FakeOptions,
+  options: FakeOptions = {},
 ): Promise<ExecutionResult> =>
-  executePlan(planReconciliation(inputOf(w, members)), fakeDeps(w, options));
+  report(
+    w,
+    await executePlan(
+      planReconciliation(inputOf(w, members, options.downloadAhead)),
+      fakeDeps(w, options),
+    ),
+    options,
+  );
 
 /** Plans and executes until nothing is left to change, like the reception loop. */
 const converge = async (w: World, members: SquadMemberState[]) => {
@@ -263,11 +327,10 @@ const converge = async (w: World, members: SquadMemberState[]) => {
         action.kind === "install" ||
         action.kind === "restore" ||
         action.kind === "download" ||
-        action.kind === "release" ||
-        (action.kind === "propose" && w.accepted.has(action.key)),
+        action.kind === "release",
     );
     if (!pendingWork) return;
-    await executePlan(plan, fakeDeps(w));
+    report(w, await executePlan(plan, fakeDeps(w)), {});
   }
   throw new Error("Reception did not converge");
 };
@@ -552,8 +615,8 @@ describe("executePlan", () => {
     await converge(w, [alice, carol]);
     const profileA = structuredClone(w.memory);
     expect(profileA).toEqual([
-      record(A, "seven", "carol", "s1"),
       record(A, "haze", "alice", "h1", ["mine"]),
+      record(A, "seven", "carol", "s1"),
     ]);
 
     // An answer to a proposal holds for the profile it was given in.
@@ -587,8 +650,8 @@ describe("executePlan", () => {
       });
     };
     const settledEnd = [
-      record(A, "seven", "carol", "s1"),
       record(A, "haze", "alice", "h1", ["mine"]),
+      record(A, "seven", "carol", "s1"),
     ];
 
     it("converges without a crash", async () => {
@@ -599,7 +662,7 @@ describe("executePlan", () => {
     });
 
     // Steps of the first cycle: restore (persist, uninstall, install), the
-    // bare hero (persist, install), the accepted swap (persist, uninstall, install).
+    // accepted swap (persist, uninstall, install), the bare hero (persist, install).
     it.each(Array.from({ length: 8 }, (_, step) => step))(
       "repairs a crash before side effect %d by planning again from disk",
       async (step) => {

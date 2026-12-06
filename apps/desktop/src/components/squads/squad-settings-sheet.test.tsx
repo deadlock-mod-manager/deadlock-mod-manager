@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
 import en from "@/locales/en.json";
+import { SquadsSessionProvider } from "./squads-session-provider";
 
 const noop = () => undefined;
 const writes: Record<string, boolean | string> = {};
@@ -71,14 +72,11 @@ mock.module("@/lib/squads/use-change-sync-server", () => ({
 mock.module("./edit-main-heroes-dialog", () => ({
   EditMainHeroesDialog: () => null,
 }));
-mock.module("./confirm-squad-action-dialog", () => ({
-  ConfirmSquadActionDialog: () => null,
+mock.module("./squad-confirm-dialog", () => ({
+  SquadConfirmDialog: () => null,
 }));
 mock.module("./squad-exceptions-dialog", () => ({
   SquadExceptionsDialog: () => null,
-}));
-mock.module("./change-server-dialog", () => ({
-  ChangeServerDialog: () => null,
 }));
 
 type ControlProps = { id?: string; children?: ReactNode };
@@ -141,7 +139,6 @@ mock.module("@deadlock-mods/ui/components/select", () => ({
 }));
 
 const { SquadSettingsSheet } = await import("./squad-settings-sheet");
-const { AdvancedAccount } = await import("./advanced-account");
 
 const ORIGIN = "https://sync.example.com";
 const SETTINGS = [
@@ -179,12 +176,9 @@ const render = async (element: ReactElement) => {
 
 const renderSheet = () =>
   render(
-    <SquadSettingsSheet
-      onOpenChange={noop}
-      open
-      serverOrigin={ORIGIN}
-      steamId='me'
-    />,
+    <SquadsSessionProvider serverOrigin={ORIGIN} steamId='me'>
+      <SquadSettingsSheet onOpenChange={noop} open />
+    </SquadsSessionProvider>,
   );
 
 const count = (html: string, needle: string) => html.split(needle).length - 1;
@@ -257,17 +251,5 @@ describe("squad settings sheet", () => {
     const html = await renderSheet();
     ownProfile = { discoverable: true };
     expect(html).not.toContain('id="toggle-squads-discoverable"');
-  });
-
-  it("keeps the server choice but drops account actions while signed out", async () => {
-    const html = await render(
-      <AdvancedAccount serverOrigin={ORIGIN} signedIn={false} />,
-    );
-
-    expect(
-      ["squads-rename", "squads-sign-out", "squads-change-server"].map((id) =>
-        count(html, `id="${id}"`),
-      ),
-    ).toEqual([0, 0, 1]);
   });
 });

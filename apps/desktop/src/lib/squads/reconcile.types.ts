@@ -32,6 +32,14 @@ export interface ModVerdict {
   downloaded: boolean;
 }
 
+/** One skin a member publishes for one hero; derived once per cycle, every loadout walk filters these. */
+export type Offer = {
+  member: SquadMemberState;
+  /** As published in the loadout. */
+  heroKey: string;
+  mod: LoadoutMod;
+};
+
 export interface ReconciliationInput {
   profileId: ProfileId;
   /**
@@ -39,6 +47,8 @@ export interface ReconciliationInput {
    * wins by the hero's tier, then by already having it on, then by this order.
    */
   members: readonly SquadMemberState[];
+  /** `squadOffers(members)`. */
+  offers: readonly Offer[];
   /** Installed skins per hero in the active profile. */
   activeSkins: ReadonlyMap<string, readonly string[]>;
   records: readonly ProvenanceRecord[];
@@ -54,13 +64,18 @@ export interface ReconciliationInput {
   launching: boolean;
   /** Heroes whose friend skins are never offered or put on; one already on comes off. */
   keepOwnSkinHeroes: ReadonlySet<string>;
-  /** Keys of skip and propose notices already shown; they are not repeated. */
-  reportedKeys: ReadonlySet<string>;
   /**
    * `dismissedKey`s of friend skins the user took off. The caller drops an
    * entry once that member publishes another mod for the hero.
    */
   dismissed: ReadonlySet<string>;
+  /**
+   * Offers the user accepted, by `friendSkinId`, with whether the answer
+   * covered taking the user's own skin off. They go on like an auto member's.
+   */
+  accepted: ReadonlyMap<string, boolean>;
+  /** Members whose offers download before the user answers them. */
+  downloadAhead: ReadonlySet<string>;
 }
 
 export type SkipReason =
@@ -72,9 +87,8 @@ export type SkipReason =
   | "dismissed"
   | "offline";
 
-export interface SkipAction {
+interface SkipAction {
   kind: "skip";
-  key: string;
   heroKey: string;
   memberId: string;
   remoteId: string;
@@ -87,7 +101,7 @@ interface DownloadAction {
 }
 
 /**
- * Persist `record` (swapPending) first, uninstall `uninstall`, install `mod`,
+ * Persist `record` as pending first, uninstall `uninstall`, install `mod`,
  * then persist the record settled. Steps already done after a crash are no-ops.
  */
 export interface InstallAction {
@@ -97,16 +111,16 @@ export interface InstallAction {
   uninstall: string[];
 }
 
-/** Accepting runs `install`, after a download when `needsDownload`. */
-export interface ProposeAction {
+/** A notice only: an ask member's pick waits for the user's answer. */
+interface ProposeAction {
   kind: "propose";
-  key: string;
-  install: InstallAction;
-  needsDownload: boolean;
+  memberId: string;
+  heroKey: string;
+  mod: LoadoutMod;
   replacesOwnSkin: boolean;
 }
 
-/** Persist `record` as swapPending, uninstall `uninstall`, install `reinstall`, and only then drop it. */
+/** Persist `record` as pending, uninstall `uninstall`, install `reinstall`, and only then drop it. */
 export interface RestoreAction {
   kind: "restore";
   record: ProvenanceRecord;

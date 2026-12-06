@@ -1,6 +1,6 @@
 import { Button, type ButtonProps } from "@deadlock-mods/ui/components/button";
 import type { Icon } from "@phosphor-icons/react";
-import { ADVANCED_BUTTON } from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 
 type AdvancedButtonProps = Omit<
   ButtonProps,
@@ -14,7 +14,10 @@ export const AdvancedButton = ({
   children,
   ...props
 }: AdvancedButtonProps) => (
-  <Button className={ADVANCED_BUTTON} variant='outline' {...props}>
+  <Button
+    className={squadButtonVariants({ size: "advanced", variant: "outline" })}
+    variant='outline'
+    {...props}>
     <ButtonIcon className='h-4 w-4' />
     {children}
   </Button>

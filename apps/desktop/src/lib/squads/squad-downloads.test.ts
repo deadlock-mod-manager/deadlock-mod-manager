@@ -1,13 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
+import { mayTouchProfile } from "./profile-gate";
+import { squadOffers } from "./offers";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
-import {
-  mayQueueSquadDownload,
-  mayStartSquadDownload,
-  unusedSquadDownloads,
-} from "./squad-downloads";
+import { mayStartSquadDownload, unusedSquadDownloads } from "./squad-downloads";
 
 const ACTIVE = createProfileId("active");
 const OTHER = createProfileId("other");
@@ -103,7 +101,7 @@ describe("squad downloads", () => {
     expect(
       unusedSquadDownloads({
         squadCount: 1,
-        members,
+        offers: squadOffers(members),
         library,
         accepted: new Set(["accepted"]),
       }).sort(),
@@ -120,7 +118,7 @@ describe("squad downloads", () => {
     expect(
       unusedSquadDownloads({
         squadCount: 0,
-        members: [],
+        offers: [],
         library,
         accepted: new Set(),
       }),
@@ -136,18 +134,14 @@ describe("squad downloads", () => {
       experimentalFeatures: experimental(true),
       localMods: [{ remoteId: "placeholder" }],
     };
-    expect(mayQueueSquadDownload(state, ACTIVE, false)).toBe(true);
+    expect(mayTouchProfile(state, ACTIVE, false)).toBe(true);
     expect(
-      mayQueueSquadDownload(
-        { ...state, activeProfileId: OTHER },
-        ACTIVE,
-        false,
-      ),
+      mayTouchProfile({ ...state, activeProfileId: OTHER }, ACTIVE, false),
     ).toBe(false);
     expect(
-      mayQueueSquadDownload({ ...state, isSwitching: true }, ACTIVE, false),
+      mayTouchProfile({ ...state, isSwitching: true }, ACTIVE, false),
     ).toBe(false);
-    expect(mayQueueSquadDownload(state, ACTIVE, true)).toBe(false);
+    expect(mayTouchProfile(state, ACTIVE, true)).toBe(false);
     expect(mayStartSquadDownload(state, ACTIVE, false, "new", false)).toBe(
       true,
     );

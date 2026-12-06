@@ -1,5 +1,4 @@
 import { joinSquadInputSchema, type Squad } from "@deadlock-mods/shared";
-import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
 import { ShieldWarningIcon, SignInIcon } from "@phosphor-icons/react";
@@ -9,16 +8,14 @@ import { classifySquadError } from "@/lib/squads/squads-api";
 import { useJoinSquad } from "@/lib/squads/use-squads";
 import { parseInviteInput } from "@/lib/sync/invite-link";
 import { cn } from "@/lib/utils";
-import {
-  PROMPT_GHOST_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 import {
   SQUAD_FIELD_INPUT,
   SQUAD_FIELD_LABEL,
   SQUAD_FIELD_NOTICE,
 } from "./squad-dialog-field-classes";
 import { SquadPromptDialog } from "./squad-prompt-dialog";
+import { useSquadsSession } from "./squads-session-context";
 
 const FORM_ID = "join-squad-form";
 const CODE_INPUT_ID = "join-squad-code";
@@ -27,7 +24,6 @@ const CODE_ERROR_ID = "join-squad-code-error";
 type JoinSquadDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  serverOrigin: string;
   onJoined: (squad: Squad) => void;
 };
 
@@ -41,10 +37,10 @@ const codeFrom = (value: string, serverOrigin: string): string | null => {
 export const JoinSquadDialog = ({
   open,
   onOpenChange,
-  serverOrigin,
   onJoined,
 }: JoinSquadDialogProps) => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const join = useJoinSquad(serverOrigin);
   const [code, setCode] = useState("");
   const input = joinSquadInputSchema.safeParse({
@@ -60,23 +56,14 @@ export const JoinSquadDialog = ({
     <SquadPromptDialog
       description={t("squads.join.description")}
       footer={
-        <>
-          <Button
-            className={PROMPT_GHOST_BUTTON}
-            onClick={close}
-            type='button'
-            variant='ghost'>
-            {t("squads.join.cancel")}
-          </Button>
-          <Button
-            className={PROMPT_PRIMARY_BUTTON}
-            disabled={!input.success || join.isPending}
-            form={FORM_ID}
-            icon={<SignInIcon className='size-4' />}
-            type='submit'>
-            {t("squads.join.submit")}
-          </Button>
-        </>
+        <SquadDialogActions
+          actionDisabled={!input.success || join.isPending}
+          actionIcon={<SignInIcon className='size-4' />}
+          actionLabel={t("squads.join.submit")}
+          cancelLabel={t("squads.join.cancel")}
+          form={FORM_ID}
+          onCancel={close}
+        />
       }
       icon={<SignInIcon />}
       onOpenChange={(next) => {
@@ -84,7 +71,7 @@ export const JoinSquadDialog = ({
         else close();
       }}
       open={open}
-      title={t("squads.redesign.e.join.title")}>
+      title={t("squads.ownServer.join.title")}>
       <form
         className='flex flex-col gap-3.5'
         id={FORM_ID}
@@ -126,14 +113,14 @@ export const JoinSquadDialog = ({
               id={CODE_ERROR_ID}
               role='alert'>
               {errorKind === "notFound"
-                ? t("squads.redesign.e.join.notFound")
+                ? t("squads.ownServer.join.notFound")
                 : t(`squads.errors.${errorKind}`)}
             </p>
           )}
         </div>
         <p className={SQUAD_FIELD_NOTICE}>
           <ShieldWarningIcon />
-          {t("squads.redesign.e.join.rateLimit")}
+          {t("squads.ownServer.join.rateLimit")}
         </p>
       </form>
     </SquadPromptDialog>

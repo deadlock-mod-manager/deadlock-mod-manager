@@ -1,6 +1,7 @@
 import type { LoadoutMod } from "@deadlock-mods/shared";
-import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
-import { type LocalMod, ModStatus } from "@/types/mods";
+import type { OwnSkinPick } from "@/lib/store/slices/squads";
+import { isOnDisk } from "@/lib/download/status";
+import type { LocalMod } from "@/types/mods";
 import type { InstallAction, ReconciliationPlan } from "./reconcile.types";
 
 export type HotSwapSkin = {
@@ -17,16 +18,10 @@ export type HotSwapSkins = {
   notDownloaded: HotSwapSkin[];
 };
 
-const ON_DISK: ReadonlySet<ModStatus> = new Set([
-  ModStatus.Downloaded,
-  ModStatus.Installed,
-  ModStatus.FailedToInstall,
-]);
-
 /**
  * The friend skins this session would put on if the game were closed: its
- * deferred installs and the proposals the user accepted, which wait without a
- * defer. Skins installed before launch are already loaded and are left out.
+ * deferred installs, accepted offers included. Skins installed before launch
+ * are already loaded and are left out.
  *
  * shortcut: deferred restores are ignored, so a friend's skin removed
  * mid-session stays until the game closes. Showing the user's skin again is a
@@ -34,7 +29,6 @@ const ON_DISK: ReadonlySet<ModStatus> = new Set([
  */
 export const hotSwapSkins = (
   plan: ReconciliationPlan,
-  isAccepted: (proposeKey: string) => boolean,
   localMods: readonly Pick<
     LocalMod,
     "remoteId" | "status" | "usesCriticalPaths"
@@ -42,13 +36,9 @@ export const hotSwapSkins = (
 ): HotSwapSkins => {
   const byHero = new Map<string, InstallAction>();
   for (const action of plan) {
-    const install =
-      action.kind === "defer" && action.action.kind === "install"
-        ? action.action
-        : action.kind === "propose" && isAccepted(action.key)
-          ? action.install
-          : null;
-    if (install && !byHero.has(install.record.heroKey)) {
+    if (action.kind !== "defer" || action.action.kind !== "install") continue;
+    const install = action.action;
+    if (!byHero.has(install.record.heroKey)) {
       byHero.set(install.record.heroKey, install);
     }
   }
@@ -58,7 +48,7 @@ export const hotSwapSkins = (
     // Such a mod never goes on unattended, so it is not shown either.
     if (local?.usesCriticalPaths) continue;
     const skin = { heroKey, memberId: record.memberId, mod };
-    if (local && ON_DISK.has(local.status)) skins.ready.push(skin);
+    if (local && isOnDisk(local.status)) skins.ready.push(skin);
     else skins.notDownloaded.push(skin);
   }
   return skins;

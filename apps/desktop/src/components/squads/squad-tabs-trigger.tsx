@@ -2,14 +2,11 @@ import type { Squad } from "@deadlock-mods/shared";
 import { TabsTrigger } from "@deadlock-mods/ui/components/tabs";
 import { EyeSlashIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import { useSquadsSession } from "./squads-session-context";
 
-type SquadTabsTriggerProps = {
-  squad: Squad;
-  steamId: string;
-};
-
-export const SquadTabsTrigger = ({ squad, steamId }: SquadTabsTriggerProps) => {
+export const SquadTabsTrigger = ({ squad }: { squad: Squad }) => {
   const { t } = useTranslation();
+  const { steamId } = useSquadsSession();
   const notSharing =
     squad.members.find((member) => member.steamId === steamId)?.sharesSkins ===
     false;
@@ -27,7 +24,7 @@ export const SquadTabsTrigger = ({ squad, steamId }: SquadTabsTriggerProps) => {
       {notSharing && (
         <span className='flex items-center gap-1 rounded-full border border-white/20 px-[7px] py-0.5 font-semibold text-[#CFC8BC] text-[11px] leading-none'>
           <EyeSlashIcon className='size-[11px]' />
-          {t("squads.redesign.e.tabs.notSharing")}
+          {t("squads.ownServer.tabs.notSharing")}
         </span>
       )}
     </TabsTrigger>

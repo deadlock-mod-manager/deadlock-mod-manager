@@ -18,7 +18,7 @@ export const MemberRowSkinChip = ({ state }: { state: SkinState }) => {
         "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 font-bold text-[11px] leading-[14px]",
         CHIP_CLASS[state],
       )}>
-      {t(`squads.redesign.b.skinState.${state}`)}
+      {t(`squads.home.skinState.${state}`)}
     </span>
   );
 };

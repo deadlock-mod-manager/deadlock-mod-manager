@@ -19,9 +19,6 @@ pub const EVENT_FORGE_LAUNCH: &str = "forge-launch-requested";
 pub const EVENT_REMOTE_INSTALL_PAIR: &str = "remote-install-pair-requested";
 pub const EVENT_SOURCE_INSTALL_REQUESTED: &str = "source-install-requested";
 pub const EVENT_NATIVE_SOURCE_LINK: &str = "native-source-link-requested";
-pub const EVENT_SYNC_LOGIN_COMPLETED: &str = "sync-login-completed";
-pub const EVENT_SYNC_LOGIN_FAILED: &str = "sync-login-failed";
-pub const EVENT_SYNC_JOIN_REQUESTED: &str = "sync-join-requested";
 
 pub const PATH_OIDC_CALLBACK: &str = "//auth/callback";
 pub const PATH_LEGACY_AUTH_CALLBACK: &str = "//auth-callback";
@@ -195,13 +192,13 @@ pub fn handle_deep_link_url(
     return Ok(());
   }
 
-  if let Some(query) = crate::commands::sync::callback_query(data_part) {
-    crate::commands::sync::handle_callback(app_handle, &parse_query_params(query));
+  if let Some(query) = crate::sync::links::callback_query(data_part) {
+    crate::sync::login::handle_callback(app_handle, &parse_query_params(query));
     return Ok(());
   }
 
-  if let Some(query) = crate::commands::sync::join_query(data_part) {
-    crate::commands::sync::handle_join(app_handle, &parse_query_params(query));
+  if let Some(query) = crate::sync::links::join_query(data_part) {
+    crate::sync::links::handle_join(app_handle, &parse_query_params(query));
     return Ok(());
   }
 
@@ -347,7 +344,7 @@ mod tests {
     PATH_FORGE_LAUNCH, parse_query_params, parse_remote_install_pair, strip_scheme,
     validate_mod_deep_link,
   };
-  use crate::commands::sync::join_query;
+  use crate::sync::links::join_query;
 
   #[test]
   fn recognises_the_forge_launch_url_the_site_fires() {

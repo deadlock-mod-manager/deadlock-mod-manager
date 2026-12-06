@@ -1,6 +1,6 @@
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
 import { useTranslation } from "react-i18next";
-import { SQUADS_CARD_CLASS } from "./squads-card-class";
+import { SquadsCard } from "./squads-card";
 
 const ROWS = 3;
 
@@ -8,8 +8,8 @@ export const SquadsLoading = () => {
   const { t } = useTranslation();
 
   return (
-    <div aria-busy className={SQUADS_CARD_CLASS} role='status'>
-      <span className='sr-only'>{t("squads.redesign.f.loading")}</span>
+    <SquadsCard aria-busy as='div' padding='regular' role='status' stacked>
+      <span className='sr-only'>{t("squads.states.loading")}</span>
       {Array.from({ length: ROWS }, (_, row) => (
         <div aria-hidden className='flex items-center gap-3' key={row}>
           <Skeleton className='size-9 shrink-0 rounded-full bg-white/5' />
@@ -20,6 +20,6 @@ export const SquadsLoading = () => {
           <Skeleton className='h-7 w-[120px] shrink-0 rounded-lg bg-white/[0.04]' />
         </div>
       ))}
-    </div>
+    </SquadsCard>
   );
 };

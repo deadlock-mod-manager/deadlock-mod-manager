@@ -63,7 +63,7 @@ export const WardrobeDialog = () => {
               {t("wardrobe.title")}
             </DialogTitle>
             <DialogDescription className='text-[13px] leading-[17px]'>
-              {t(`squads.redesign.heroes.wardrobe.subtitle.${mode}`)}
+              {t(`squads.heroes.wardrobe.subtitle.${mode}`)}
             </DialogDescription>
           </div>
         </header>
@@ -80,7 +80,7 @@ export const WardrobeDialog = () => {
             className='h-[34px] px-3.5 leading-[18px]'
             icon={<CheckIcon />}
             onClick={hide}>
-            {t("squads.redesign.heroes.wardrobe.done")}
+            {t("squads.heroes.wardrobe.done")}
           </Button>
         </footer>
       </DialogContent>

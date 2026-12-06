@@ -11,15 +11,13 @@ import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { useSyncLogin } from "@/lib/sync/use-sync-auth";
 import { SquadListNotAllowed } from "./squad-list-not-allowed";
 import { SquadsBanner } from "./squads-banner";
-import { SQUADS_CARD_CLASS } from "./squads-card-class";
+import { SquadsCard } from "./squads-card";
 import { SquadsStateButton } from "./squads-state-button";
+import { useSquadsSession } from "./squads-session-context";
 
 type SquadListErrorProps = {
   kind: SquadErrorKind;
   onRetry: () => void;
-  serverOrigin: string;
-  /** Offered to copy when the server does not accept the account. */
-  steamId?: string;
   /** When the squads still shown were last loaded; the error then reads as out of date, not empty. */
   cachedAt?: number;
 };
@@ -27,11 +25,10 @@ type SquadListErrorProps = {
 export const SquadListError = ({
   kind,
   onRetry,
-  serverOrigin,
-  steamId,
   cachedAt,
 }: SquadListErrorProps) => {
   const { t, i18n } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const login = useSyncLogin();
   const server = isDmmSquadsOrigin(serverOrigin) ? "builtIn" : "own";
   const host = new URL(serverOrigin).host;
@@ -40,7 +37,7 @@ export const SquadListError = ({
       icon={<ArrowClockwiseIcon />}
       onClick={onRetry}
       variant='outline'>
-      {t("squads.redesign.f.list.tryAgain")}
+      {t("squads.states.list.tryAgain")}
     </SquadsStateButton>
   );
 
@@ -52,20 +49,19 @@ export const SquadListError = ({
             disabled={login.isPending}
             icon={<SignInIcon />}
             onClick={() => login.mutate(serverOrigin)}>
-            {t("squads.redesign.f.list.sessionEnded.signIn")}
+            {t("squads.states.list.sessionEnded.signIn")}
           </SquadsStateButton>
         }
-        body={t(`squads.redesign.f.list.sessionEnded.${server}`, { host })}
+        body={t(`squads.states.list.sessionEnded.${server}`, { host })}
         icon={<KeyIcon />}
-        title={t("squads.redesign.f.list.sessionEnded.title")}
+        title={t("squads.states.list.sessionEnded.title")}
       />
     );
   }
   if (kind === "forbidden") {
     return (
       <SquadListNotAllowed
-        body={t(`squads.redesign.f.list.notAllowed.${server}`, { host })}
-        steamId={steamId}
+        body={t(`squads.states.list.notAllowed.${server}`, { host })}
       />
     );
   }
@@ -73,24 +69,27 @@ export const SquadListError = ({
     return (
       <SquadsBanner
         action={retry}
-        body={t("squads.redesign.f.list.stale.body", {
+        body={t("squads.states.list.stale.body", {
           time: new Date(cachedAt).toLocaleTimeString(i18n.language, {
             timeStyle: "short",
           }),
         })}
         icon={<CloudSlashIcon />}
-        title={t("squads.redesign.f.list.stale.title")}
+        title={t("squads.states.list.stale.title")}
       />
     );
   }
   const copy =
     kind === "notFound"
-      ? "squads.redesign.f.list.notFound"
-      : "squads.redesign.f.list.failed";
+      ? "squads.states.list.notFound"
+      : "squads.states.list.failed";
 
   return (
-    <section className={`${SQUADS_CARD_CLASS} items-center`} role='alert'>
-      <WarningCircleIcon aria-hidden className='size-7 text-[#F87171]' />
+    <SquadsCard className='items-center' padding='regular' role='alert' stacked>
+      <WarningCircleIcon
+        aria-hidden
+        className='size-7 text-[rgb(var(--squad-danger))]'
+      />
       <p className='font-bold text-[15px] leading-[1.2]'>
         {t(`${copy}.title`)}
       </p>
@@ -98,6 +97,6 @@ export const SquadListError = ({
         {t(`${copy}.${server}`, { host })}
       </p>
       {retry}
-    </section>
+    </SquadsCard>
   );
 };

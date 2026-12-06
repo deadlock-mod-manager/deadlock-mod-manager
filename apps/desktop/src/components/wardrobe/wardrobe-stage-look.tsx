@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { cn } from "@/lib/utils";
-import type { WardrobeLook } from "./types";
+import type { WardrobeLook } from "@/lib/squads/wardrobe.types";
 import { WardrobeLookImage } from "./wardrobe-look-image";
 
 /**

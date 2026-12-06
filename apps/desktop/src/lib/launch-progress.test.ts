@@ -228,24 +228,3 @@ describe("one launch at a time", () => {
     expect(useLaunchProgress.getState().progress).toBeNull();
   });
 });
-
-describe("launching without friends' skins", () => {
-  it("stops only the current wait, and leaves the launch itself going", () => {
-    const store = useLaunchProgress.getState();
-    store.start(["downloadingSquadSkins", "verifyingMods"], 1);
-    const stale = store.waitForSquadSkins(["old"]);
-    store.start(["downloadingSquadSkins", "verifyingMods"], 1);
-    const current = store.waitForSquadSkins(["1", "2"]);
-    expect(useLaunchProgress.getState().progress?.squadWait?.remoteIds).toEqual(
-      ["1", "2"],
-    );
-
-    store.launchWithoutSquadSkins();
-    expect(current.aborted).toBe(true);
-    expect(stale.aborted).toBe(false);
-    expect(useLaunchProgress.getState().cancelled).toBe(false);
-    expect(useLaunchProgress.getState().progress?.current).toBe(
-      "downloadingSquadSkins",
-    );
-  });
-});

@@ -8,9 +8,9 @@ import { SquadExceptionsSection } from "./squad-exceptions-section";
 
 const PORTRAIT_CLASS = "h-[34px] w-[26px] rounded-[5px]";
 
-export const SquadExceptions = ({ serverOrigin }: { serverOrigin: string }) => {
+export const SquadExceptions = () => {
   const { t } = useTranslation();
-  const { kept, refused, off } = useSquadExceptions(serverOrigin);
+  const { kept, refused, off } = useSquadExceptions();
   const localMods = usePersistedStore((state) => state.localMods);
   const setKeepOwnSkin = usePersistedStore((state) => state.setKeepOwnSkin);
   const forget = usePersistedStore((state) => state.forgetFriendSkinDismissals);
@@ -22,7 +22,7 @@ export const SquadExceptions = ({ serverOrigin }: { serverOrigin: string }) => {
   if (kept.length === 0 && refused.length === 0 && off.length === 0) {
     return (
       <p className='px-4 pt-3 text-muted-foreground text-sm'>
-        {t("squads.redesign.c.exceptions.none")}
+        {t("squads.settings.exceptions.none")}
       </p>
     );
   }
@@ -31,16 +31,16 @@ export const SquadExceptions = ({ serverOrigin }: { serverOrigin: string }) => {
     <>
       {kept.length > 0 && (
         <SquadExceptionsSection
-          title={t("squads.redesign.c.exceptions.keptTitle")}>
+          title={t("squads.settings.exceptions.keptTitle")}>
           {kept.map((hero) => {
             const skin = activeSkinName(localMods, hero);
             return (
               <SquadExceptionsItem
-                actionLabel={t("squads.redesign.c.exceptions.allowFriends")}
+                actionLabel={t("squads.settings.exceptions.allowFriends")}
                 detail={
                   skin
-                    ? t("squads.redesign.c.exceptions.keptDetail", { skin })
-                    : t("squads.redesign.c.exceptions.keptDetailNoSkin")
+                    ? t("squads.settings.exceptions.keptDetail", { skin })
+                    : t("squads.settings.exceptions.keptDetailNoSkin")
                 }
                 key={hero}
                 name={hero}
@@ -59,16 +59,16 @@ export const SquadExceptions = ({ serverOrigin }: { serverOrigin: string }) => {
       )}
       {refused.length > 0 && (
         <SquadExceptionsSection
-          title={t("squads.redesign.c.exceptions.refusedTitle")}>
+          title={t("squads.settings.exceptions.refusedTitle")}>
           {refused.map((entry) => {
             const mod =
               modName(entry.remoteId) ?? t("squads.member.unknownSkin");
             return (
               <SquadExceptionsItem
-                actionLabel={t("squads.redesign.c.exceptions.allowAgain")}
+                actionLabel={t("squads.settings.exceptions.allowAgain")}
                 detail={
                   entry.memberName
-                    ? t("squads.redesign.c.exceptions.refusedDetail", {
+                    ? t("squads.settings.exceptions.refusedDetail", {
                         mod,
                         name: entry.memberName,
                       })
@@ -91,11 +91,11 @@ export const SquadExceptions = ({ serverOrigin }: { serverOrigin: string }) => {
       )}
       {off.length > 0 && (
         <SquadExceptionsSection
-          title={t("squads.redesign.c.exceptions.offTitle")}>
+          title={t("squads.settings.exceptions.offTitle")}>
           {off.map((friend) => (
             <SquadExceptionsItem
-              actionLabel={t("squads.redesign.c.exceptions.backToAsk")}
-              detail={t("squads.redesign.c.exceptions.offDetail")}
+              actionLabel={t("squads.settings.exceptions.backToAsk")}
+              detail={t("squads.settings.exceptions.offDetail")}
               key={friend.steamId}
               name={friend.name}
               onAction={() => {

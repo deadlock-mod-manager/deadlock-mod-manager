@@ -21,7 +21,7 @@ export const SYNC_PROTOCOL_VERSION = 1;
 /** How the self-hosted server signs users in; servers that predate the field use it too. */
 export const SYNC_AUTH_STEAM_OPENID = "steam-openid";
 
-/** Paths of the sync API, shared by the desktop client and the self-hosted server. */
+/** Paths of the sync API, shared by the desktop client and the self-hosted server; `{name}` segments are filled with `fillRoute`. */
 export const SYNC_ROUTES = {
   info: "/info",
   me: "/v1/me",
@@ -29,7 +29,19 @@ export const SYNC_ROUTES = {
   loadout: "/v1/loadout",
   squads: "/v1/squads",
   joinSquad: "/v1/squads/join",
+  squad: "/v1/squads/{squadId}",
+  squadInvites: "/v1/squads/{squadId}/invites",
+  squadLeave: "/v1/squads/{squadId}/leave",
+  squadMember: "/v1/squads/{squadId}/members/{steamId}",
+  squadMe: "/v1/squads/{squadId}/me",
+  squadPicks: "/v1/squads/{squadId}/picks",
+  squadPick: "/v1/squads/{squadId}/picks/{remoteId}",
+  squadPickUses: "/v1/squads/{squadId}/picks/uses",
+  squadInvitations: "/v1/squads/{squadId}/invitations",
+  squadInvitation: "/v1/squads/{squadId}/invitations/{steamId}",
   invitations: "/v1/invitations",
+  invitation: "/v1/invitations/{squadId}",
+  acceptInvitation: "/v1/invitations/{squadId}/accept",
   users: "/v1/users",
   userLookup: "/v1/users/lookup",
 } as const;

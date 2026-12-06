@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use crate::app_runtime::AppHandle;
 use crate::errors::Error;
-use crate::mod_manager::{ModManager, mods_store};
-use crate::squads_hud::{self, SQUADS_HUD_FILE, SquadsHudCheck};
+use crate::mod_manager::mods_store;
+use crate::squads::hud::{self as squads_hud, SQUADS_HUD_FILE, SquadsHudCheck};
 
 use super::state::MANAGER;
 
@@ -12,13 +12,7 @@ const LAYOUT_CACHE_FILE: &str = "squads-hud-layout.json";
 
 /// The HUD's file in the mods store, inside the folder of mod `mod_id`.
 fn library_copy(app_handle: &AppHandle, mod_id: &str) -> Result<PathBuf, Error> {
-  ModManager::ensure_safe_mod_id(mod_id)?;
-  Ok(
-    mods_store::dir(app_handle)?
-      .join(mod_id)
-      .join("files")
-      .join(SQUADS_HUD_FILE),
-  )
+  mods_store::library_file(app_handle, mod_id, SQUADS_HUD_FILE)
 }
 
 /// Writes the bundled icon HUD into the `files` folder of mod `mod_id` in the

@@ -27,6 +27,7 @@ const {
   skinsAwaitingDownload,
 } = await import("./launch-missing-skins");
 const { planReconciliation } = await import("./reconcile");
+const { squadOffers } = await import("./offers");
 
 type MissingSkin = {
   memberId: string;
@@ -91,40 +92,42 @@ const notDownloaded = {
 
 describe("launch missing skins", () => {
   it("lists only skins an auto friend would put on, never an ask friend's, one over the user's own skin or one on a hero the user keeps", () => {
+    const members: SquadMemberState[] = [
+      {
+        memberId: "alice",
+        mode: "auto",
+        online: true,
+        published: published({ haze: "1" }),
+      },
+      {
+        memberId: "bob",
+        mode: "ask",
+        online: true,
+        published: published({ wraith: "2" }),
+      },
+      {
+        memberId: "carol",
+        mode: "auto",
+        online: true,
+        published: published({ mina: "3" }),
+      },
+      {
+        memberId: "dave",
+        mode: "auto",
+        online: true,
+        published: published({ vindicta: "4" }),
+      },
+      {
+        memberId: "erin",
+        mode: "auto",
+        online: true,
+        published: published({ yamato: "5" }),
+      },
+    ];
     const plan = planReconciliation({
       profileId: createProfileId("profile-a"),
-      members: [
-        {
-          memberId: "alice",
-          mode: "auto",
-          online: true,
-          published: published({ haze: "1" }),
-        },
-        {
-          memberId: "bob",
-          mode: "ask",
-          online: true,
-          published: published({ wraith: "2" }),
-        },
-        {
-          memberId: "carol",
-          mode: "auto",
-          online: true,
-          published: published({ mina: "3" }),
-        },
-        {
-          memberId: "dave",
-          mode: "auto",
-          online: true,
-          published: published({ vindicta: "4" }),
-        },
-        {
-          memberId: "erin",
-          mode: "auto",
-          online: true,
-          published: published({ yamato: "5" }),
-        },
-      ],
+      members,
+      offers: squadOffers(members),
       activeSkins: new Map([["mina", ["own"]]]),
       records: [],
       verdicts: new Map([
@@ -138,8 +141,9 @@ describe("launch missing skins", () => {
       gameRunning: false,
       launching: true,
       keepOwnSkinHeroes: new Set(["yamato"]),
-      reportedKeys: new Set(),
       dismissed: new Set(["dave:vindicta:4"]),
+      accepted: new Map(),
+      downloadAhead: new Set(),
     });
 
     expect(skinsAwaitingDownload(plan)).toEqual([

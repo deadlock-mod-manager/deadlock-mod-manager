@@ -1,21 +1,12 @@
-import type { Squad } from "@deadlock-mods/shared";
 import { CheckCircleIcon, InfoIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { useReadyChecks } from "./squads-ready-card-checks";
 
-type SquadsReadyCardSummaryProps = {
-  squads: readonly Squad[];
-  steamId: string;
-};
-
 /** One line for the compact You card: ready, or the first thing still in the way. Changing skins between matches is optional, so it never is. */
-export const SquadsReadyCardSummary = ({
-  squads,
-  steamId,
-}: SquadsReadyCardSummaryProps) => {
+export const SquadsReadyCardSummary = () => {
   const { t } = useTranslation();
-  const blocking = useReadyChecks(squads, steamId).find(
+  const blocking = useReadyChecks().find(
     (check) => check.tone !== "ok" && check.id !== "betweenMatches",
   );
   const Icon = blocking ? InfoIcon : CheckCircleIcon;
@@ -30,7 +21,7 @@ export const SquadsReadyCardSummary = ({
       )}
       title={blocking?.detail}>
       <Icon aria-hidden className='size-3.5 shrink-0' />
-      {blocking ? blocking.title : t("squads.redesign.b.ready.allReady")}
+      {blocking ? blocking.title : t("squads.home.ready.allReady")}
     </p>
   );
 };

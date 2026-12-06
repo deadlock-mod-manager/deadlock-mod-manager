@@ -5,8 +5,8 @@ import { usePersistedStore } from "@/lib/store";
 import {
   memberReceptionKey,
   selectMemberReception,
-} from "@/lib/store/slices/sync-server";
-import { RECEPTION_LINE_BUTTON } from "./prompt-button-classes";
+} from "@/lib/store/slices/squads";
+import { squadButtonVariants } from "./squad-button-variants";
 
 const NO_CHOICES: Record<string, never> = {};
 
@@ -42,31 +42,34 @@ export const MemberRowSetting = ({
   const clearMemberReception = usePersistedStore(
     (state) => state.clearMemberReception,
   );
-  const modeName = (value: string) => t(`squads.redesign.b.modes.${value}`);
+  const modeName = (value: string) => t(`squads.reception.modes.${value}`);
 
   return (
     <div className='flex min-w-0 flex-col gap-1.5'>
       <p className='font-bold text-[10px] text-muted-foreground uppercase leading-[13px] tracking-wide'>
-        {t("squads.redesign.b.row.settingFor", { name: memberName })}
+        {t("squads.home.row.settingFor", { name: memberName })}
       </p>
       <div className='flex flex-wrap items-center gap-2.5'>
         <p className='text-foreground/80 text-xs'>
           {chosen
-            ? t("squads.redesign.b.row.settingChosen", {
+            ? t("squads.home.row.settingChosen", {
                 mode: modeName(mode),
                 fallback: modeName(fallback),
               })
-            : t("squads.redesign.b.row.settingDefault", {
+            : t("squads.home.row.settingDefault", {
                 mode: modeName(mode),
               })}
         </p>
         {chosen && (
           <Button
-            className={RECEPTION_LINE_BUTTON.primary}
+            className={squadButtonVariants({
+              size: "line",
+              variant: "primary",
+            })}
             icon={<ArrowCounterClockwiseIcon />}
             onClick={() => clearMemberReception(squadId, steamId)}
             variant='outline'>
-            {t("squads.redesign.b.row.useDefault")}
+            {t("squads.home.row.useDefault")}
           </Button>
         )}
       </div>

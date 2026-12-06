@@ -11,16 +11,14 @@ import { useUpdateDisplayName } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { AdvancedButton } from "./advanced-button";
 import { AdvancedRow } from "./advanced-row";
+import { useSquadsSession } from "./squads-session-context";
 
 const NAME_INPUT_ID = "squads-display-name";
 const NAME_DESCRIPTION_ID = "squads-display-name-description";
 
-export const AdvancedDisplayName = ({
-  serverOrigin,
-}: {
-  serverOrigin: string;
-}) => {
+export const AdvancedDisplayName = () => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const sent = usePersistedStore((state) => state.syncDisplayName);
   const update = useUpdateDisplayName(serverOrigin);
   const [draft, setDraft] = useState<string | null>(null);
@@ -34,7 +32,7 @@ export const AdvancedDisplayName = ({
             icon={PencilSimpleIcon}
             id='squads-rename'
             onClick={() => setDraft(sent ?? "")}>
-            {t("squads.redesign.c.displayName.rename")}
+            {t("squads.settings.displayName.rename")}
           </AdvancedButton>
         )
       }
@@ -42,7 +40,7 @@ export const AdvancedDisplayName = ({
         draft === null ? sent : t("squads.advanced.displayNameDescription")
       }
       descriptionId={NAME_DESCRIPTION_ID}
-      title={t("squads.redesign.c.displayName.title")}>
+      title={t("squads.settings.displayName.title")}>
       {draft !== null && (
         <form
           className='flex gap-2'
@@ -53,7 +51,7 @@ export const AdvancedDisplayName = ({
           }}>
           <Input
             aria-describedby={NAME_DESCRIPTION_ID}
-            aria-label={t("squads.redesign.c.displayName.title")}
+            aria-label={t("squads.settings.displayName.title")}
             autoComplete='off'
             autoFocus
             className='h-9 min-w-0 flex-1'
@@ -63,7 +61,7 @@ export const AdvancedDisplayName = ({
             value={draft}
           />
           <Button onClick={() => setDraft(null)} type='button' variant='ghost'>
-            {t("squads.redesign.c.displayName.cancel")}
+            {t("squads.settings.displayName.cancel")}
           </Button>
           <Button
             disabled={!name.success || name.data === sent || update.isPending}

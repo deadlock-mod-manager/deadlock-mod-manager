@@ -11,19 +11,16 @@ export interface ProvenanceRecord {
   placedRemoteId: string;
   displacedRemoteIds: string[];
   /**
-   * True from before any file change for this record until its install
-   * completes. A placed mod that is off on a settled record was taken off by
+   * `pending` from before any file change for this record until its install
+   * completes. A placed mod that is off on a `settled` record was taken off by
    * the user, not by a crash, so it is released instead of put back on.
+   * `undoing`: the server changed under a pending swap; the approval was for
+   * the old server, so the swap is undone, never finished.
    */
-  swapPending: boolean;
-  /**
-   * Set when the server changed under a pending swap: the approval was for the
-   * old server, so the swap is undone, never finished.
-   */
-  restoreOnly?: boolean;
+  state: "settled" | "pending" | "undoing";
 }
 
-/** One record per profile, hero, member and placed mod; `swapPending` is its state, not its identity. */
+/** One record per profile, hero, member and placed mod; `state` is not part of its identity. */
 export const sameRecord = (a: ProvenanceRecord, b: ProvenanceRecord) =>
   a.profileId === b.profileId &&
   a.heroKey === b.heroKey &&
@@ -41,3 +38,9 @@ export const hasSquadWork = (
   syncServerUrl: string | null,
   records: readonly ProvenanceRecord[],
 ): boolean => syncServerUrl !== null || records.length > 0;
+
+/** Saved before a file change: an undo stays an undo. */
+export const pendingRecord = (record: ProvenanceRecord): ProvenanceRecord => ({
+  ...record,
+  state: record.state === "undoing" ? "undoing" : "pending",
+});

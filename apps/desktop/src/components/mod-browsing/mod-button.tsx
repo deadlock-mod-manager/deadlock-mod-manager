@@ -287,12 +287,11 @@ const InstallModButton = ({
               }
             }
           }
-          await performInstall(
-            localMod,
-            analyticsEntryPoint,
+          await performInstall(localMod, {
+            entryPoint: analyticsEntryPoint,
             keepBothWith,
             refuseIfGameRunning,
-          );
+          });
           break;
         }
         case ModStatus.Installed:

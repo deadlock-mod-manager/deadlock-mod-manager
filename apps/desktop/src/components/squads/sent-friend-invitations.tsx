@@ -2,9 +2,9 @@ import type { FriendInvitation } from "@deadlock-mods/shared";
 import { useRevokeFriendInvitation } from "@/lib/squads/use-squads";
 import type { SteamFriendDto } from "@/types/generated/SteamFriendDto";
 import { InviteFriendRow } from "./invite-friend-row";
+import { useSquadsSession } from "./squads-session-context";
 
 type SentFriendInvitationsProps = {
-  serverOrigin: string;
   squadId: string;
   invitations: FriendInvitation[];
   friends: ReadonlyMap<string, SteamFriendDto>;
@@ -14,12 +14,12 @@ type SentFriendInvitationsProps = {
 
 /** Rows for the friend list of the invite dialog, one per invitation still out. */
 export const SentFriendInvitations = ({
-  serverOrigin,
   squadId,
   invitations,
   friends,
   search,
 }: SentFriendInvitationsProps) => {
+  const { serverOrigin } = useSquadsSession();
   const revoke = useRevokeFriendInvitation(serverOrigin, squadId);
 
   return invitations

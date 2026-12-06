@@ -2,9 +2,10 @@ import type { State } from "@/lib/store";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { ModGroup, ModProfileEntry, ProfileId } from "@/types/profiles";
 import { nextMatchSkinsOn } from "./active-sync-server";
+import { mayTouchProfile } from "./profile-gate";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
-import type { SquadMemberState } from "./reconcile.types";
+import type { Offer } from "./reconcile.types";
 
 type LibraryState = {
   activeProfileId: ProfileId;
@@ -33,23 +34,19 @@ type LibraryState = {
 
 /** Skins a friend still lists that the user neither ignores, dismissed nor keeps off the hero; an offline friend's count. */
 const offeredSkins = (
-  members: readonly SquadMemberState[],
+  offers: readonly Offer[],
   { dismissedFriendSkins: dismissed, keepOwnSkinHeroes }: LibraryState,
-): Set<string> => {
-  const offered = new Set<string>();
-  for (const member of members) {
-    if (member.mode === "ignore") continue;
-    for (const hero of member.published?.loadout.heroes ?? []) {
-      if (keepOwnSkinHeroes.includes(hero.heroKey)) continue;
-      for (const { remoteId } of hero.mods) {
-        if (!dismissed[dismissedKey(member.memberId, hero.heroKey, remoteId)]) {
-          offered.add(remoteId);
-        }
-      }
-    }
-  }
-  return offered;
-};
+): Set<string> =>
+  new Set(
+    offers
+      .filter(
+        ({ member, heroKey, mod }) =>
+          member.mode !== "ignore" &&
+          !keepOwnSkinHeroes.includes(heroKey) &&
+          !dismissed[dismissedKey(member.memberId, heroKey, mod.remoteId)],
+      )
+      .map(({ mod }) => mod.remoteId),
+  );
 
 /** Anything the user did with a mod, in any profile, keeps it. */
 const touchedByUser = (
@@ -84,17 +81,17 @@ const touchedByUser = (
  */
 export const unusedSquadDownloads = ({
   squadCount,
-  members,
+  offers,
   library,
   accepted,
 }: {
   squadCount: number;
-  members: readonly SquadMemberState[];
+  offers: readonly Offer[];
   library: LibraryState;
   accepted: ReadonlySet<string>;
 }): string[] => {
   if (squadCount === 0) return [];
-  const offered = offeredSkins(members, library);
+  const offered = offeredSkins(offers, library);
   const kept = touchedByUser(library, accepted);
   return library.localMods
     .filter(
@@ -106,17 +103,6 @@ export const unusedSquadDownloads = ({
     )
     .map((mod) => mod.remoteId);
 };
-
-/** A download or removal goes to the profile it was planned for, and never while a launch waits. */
-export const mayQueueSquadDownload = (
-  state: Pick<State, "activeProfileId" | "isSwitching" | "bisectSession">,
-  profileId: ProfileId,
-  launchHolds: boolean,
-): boolean =>
-  !launchHolds &&
-  state.activeProfileId === profileId &&
-  !state.isSwitching &&
-  state.bisectSession === null;
 
 /**
  * A download only adds disabled copies the game never loads, but it stays for
@@ -141,5 +127,5 @@ export const mayStartSquadDownload = (
   gameRunning: boolean,
 ): boolean =>
   (!gameRunning || nextMatchSkinsOn(state)) &&
-  mayQueueSquadDownload(state, profileId, launchHolds) &&
+  mayTouchProfile(state, profileId, launchHolds) &&
   !state.localMods.some((mod) => mod.remoteId === remoteId);

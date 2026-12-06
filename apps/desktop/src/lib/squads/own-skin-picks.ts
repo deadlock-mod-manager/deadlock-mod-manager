@@ -1,28 +1,27 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import {
-  dependentsOf,
-  type SwapAnalytics,
-  type SwapProfile,
-  silentFileTreeOrDisabled,
-  type useUnattendedModSwap,
+import type {
+  SwapAnalytics,
+  SwapProfile,
+  useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
 import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { applyHeroSelection } from "@/lib/mods/hero-selection";
+import { dependentsOf } from "@/lib/mods/silent-file-tree";
 import { usePersistedStore } from "@/lib/store";
-import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
-import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
+import type { OwnSkinPick } from "@/lib/store/slices/squads";
+import { isGameRunning } from "@/lib/tauri-commands";
 import type { LocalMod } from "@/types/mods";
 import type { ProfileId } from "@/types/profiles";
+import { type SquadSkinResolver, squadSkinResolver } from "./squad-skin-tree";
 import {
-  changingFiles,
-  receptionSession,
-  settleProposal,
+  dismissFriendSkin,
+  releaseFriendSkin,
   useSquadProposals,
-} from "./reception";
+} from "./proposals";
+import { changingFiles } from "./reception";
 import { activeSkinsByHero } from "./reception-input";
-import { dismissedKey } from "./reconcile";
-import type { SquadMemberState } from "./reconcile.types";
+import type { Offer } from "./reconcile.types";
 import { pickToastId } from "./wardrobe";
 
 const logger = createLogger("own-skin-picks");
@@ -47,30 +46,28 @@ const findMod = (remoteId: string) =>
 
 /**
  * Picks that went on at close, until the squads are known: an auto friend's
- * skin waiting for the game to close has no record or proposal yet, so only
- * the offers themselves can be dismissed.
+ * skin waiting for the game to close has no record or offer yet, so only the
+ * offers themselves can be dismissed.
  */
-let heldPicks: Pick<OwnSkinPick, "heroKey" | "remoteId">[] = [];
+let heldPicks: OwnSkinPick[] = [];
 
 /**
  * Dismisses what each member offers for a hero the user dressed at close, so
  * no friend's skin takes it back and nobody asks again. A friend's skin the
  * user picked stays offered.
  */
-export const releaseHeldOffers = (members: readonly SquadMemberState[]) => {
-  const state = usePersistedStore.getState();
-  for (const { heroKey, remoteId } of heldPicks) {
-    for (const member of members) {
-      const offered =
-        member.published?.loadout.heroes.find(
-          (hero) => hero.heroKey === heroKey,
-        )?.mods ?? [];
-      for (const mod of offered) {
-        if (mod.remoteId === remoteId) continue;
-        state.dismissFriendSkin(
-          dismissedKey(member.memberId, heroKey, mod.remoteId),
-        );
+export const releaseHeldOffers = (offers: readonly Offer[]) => {
+  for (const { profileId, heroKey, remoteId } of heldPicks) {
+    for (const offer of offers) {
+      if (offer.heroKey !== heroKey || offer.mod.remoteId === remoteId) {
+        continue;
       }
+      dismissFriendSkin({
+        profileId,
+        memberId: offer.member.memberId,
+        heroKey,
+        remoteId: offer.mod.remoteId,
+      });
     }
   }
   heldPicks = [];
@@ -86,59 +83,38 @@ const releaseFriendSkins = (
   heroKey: string,
   picked: string | null,
 ) => {
-  const state = usePersistedStore.getState();
-  for (const record of state.friendSkinRecords) {
+  for (const record of usePersistedStore.getState().friendSkinRecords) {
     if (
-      record.profileId !== profileId ||
-      record.heroKey !== heroKey ||
-      record.placedRemoteId === picked
+      record.profileId === profileId &&
+      record.heroKey === heroKey &&
+      record.placedRemoteId !== picked
     ) {
-      continue;
+      releaseFriendSkin(record);
     }
-    state.dropFriendSkinRecord(record);
-    state.dismissFriendSkin(
-      dismissedKey(record.memberId, heroKey, record.placedRemoteId),
-    );
-    settleProposal({ ...record, remoteId: record.placedRemoteId });
   }
-  for (const proposal of useSquadProposals.getState().proposals) {
-    if (proposal.profileId !== profileId || proposal.heroKey !== heroKey) {
-      continue;
+  for (const proposal of useSquadProposals.getState().proposals.values()) {
+    if (
+      proposal.listed &&
+      proposal.status !== "failed" &&
+      proposal.profileId === profileId &&
+      proposal.heroKey === heroKey
+    ) {
+      dismissFriendSkin(proposal);
     }
-    state.dismissFriendSkin(
-      dismissedKey(proposal.memberId, heroKey, proposal.remoteId),
-    );
-    settleProposal(proposal);
   }
 };
-
-const readSnapshot = (folder: string | null) =>
-  getProfileVpkSnapshot(folder).catch((error) => {
-    logger
-      .withMetadata({ profileFolder: folder })
-      .withError(error)
-      .warn("Could not read the profile's files for skins picked in game");
-    return undefined;
-  });
 
 /** Puts back the skins a failed pick took off, as they were. */
 const putBack = async (
   removed: readonly LocalMod[],
   swap: Swap,
   profile: SwapProfile,
+  resolver: SquadSkinResolver,
   onProfile: () => boolean,
 ) => {
-  const snapshot = readSnapshot(profile.folder);
   for (const { remoteId } of removed) {
     const mod = findMod(remoteId);
-    const tree =
-      mod &&
-      (await silentFileTreeOrDisabled(
-        mod,
-        await snapshot,
-        undefined,
-        receptionSession.chosen.get(remoteId),
-      ));
+    const tree = mod && (await resolver.resolveSquadSkinTree(mod));
     if (!mod || !tree || !onProfile()) continue;
     await swap.installMod(mod, tree, ANALYTICS, profile);
   }
@@ -173,7 +149,8 @@ export const applyOwnSkinPicks = async (
   const onProfile = () =>
     mayChangeFiles() &&
     usePersistedStore.getState().activeProfileId === profile.id;
-  const snapshot = await readSnapshot(profile.folder);
+  const resolver = squadSkinResolver(profile.folder);
+  const snapshot = await resolver.snapshot();
   // Without it a pick whose download was cleaned up would read as needing the
   // user and be dropped; the picks wait for the next cycle instead.
   if (!snapshot && picks.some((pick) => pick.remoteId !== null)) {
@@ -190,14 +167,7 @@ export const applyOwnSkinPicks = async (
       drop(pick);
       continue;
     }
-    const tree =
-      target &&
-      (await silentFileTreeOrDisabled(
-        target,
-        snapshot,
-        undefined,
-        receptionSession.chosen.get(target.remoteId),
-      ));
+    const tree = target && (await resolver.resolveSquadSkinTree(target));
     const { localMods } = usePersistedStore.getState();
     const active = (activeSkinsByHero(localMods).get(heroKey) ?? []).flatMap(
       (id) => findMod(id) ?? [],
@@ -233,7 +203,7 @@ export const applyOwnSkinPicks = async (
           usePersistedStore.getState().keepSquadDownload(remoteId);
         }
         releaseFriendSkins(profile.id, heroKey, remoteId);
-        heldPicks.push({ heroKey, remoteId });
+        heldPicks.push(pick);
         return;
       }
       stopped = !onProfile() || (await isGameRunning().catch(() => true));
@@ -244,7 +214,7 @@ export const applyOwnSkinPicks = async (
         return;
       }
       drop(pick);
-      await putBack(removed, swap, profile, onProfile);
+      await putBack(removed, swap, profile, resolver, onProfile);
       logger
         .withMetadata({ heroKey, remoteId })
         .warn("Could not put on a skin picked in game");

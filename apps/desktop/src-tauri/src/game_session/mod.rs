@@ -18,10 +18,15 @@ pub mod classify;
 pub mod console;
 pub mod dumps;
 pub mod fingerprint;
+mod running;
 pub mod steam_log;
 pub mod store;
 pub mod types;
 pub(crate) mod waiter;
+
+#[cfg(target_os = "linux")]
+pub use running::note_running;
+pub use running::{current_run_log, note_processes, running_since};
 
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -202,6 +207,7 @@ pub fn on_launch_confirmed() {
 /// Called with every process scan the app does anyway (the frontend polls
 /// `is_game_running`), so sessions started outside the app are tracked too.
 pub fn observe(processes: &[GameProcess]) {
+  note_processes(processes);
   let Some(process) = processes
     .iter()
     .min_by_key(|process| (process.start_time, process.pid))

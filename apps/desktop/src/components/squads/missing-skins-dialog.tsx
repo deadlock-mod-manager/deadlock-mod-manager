@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import type { MissingSkinsGroup } from "@/lib/squads/launch-missing-skins";
 import type { MissingSkinsAnswer } from "@/lib/squads/missing-skins-prompt";
 import { cn, formatSize } from "@/lib/utils";
-import { SKIN_DIALOG_BUTTON } from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 import { SKIN_DIALOG } from "./squad-dialog-classes";
 import { SquadDialogIcon } from "./squad-dialog-icon";
 import { SteamFriendAvatar } from "./steam-friend-avatar";
@@ -50,11 +50,11 @@ export const MissingSkinsDialog = ({
               <DownloadSimpleIcon />
             </SquadDialogIcon>
             <DialogTitle className={SKIN_DIALOG.title}>
-              {t("squads.redesign.f.missing.title")}
+              {t("squads.states.missing.title")}
             </DialogTitle>
           </div>
           <DialogDescription className={SKIN_DIALOG.description}>
-            {t("squads.redesign.f.missing.description")}
+            {t("squads.states.missing.description")}
           </DialogDescription>
         </DialogHeader>
         <div className={SKIN_DIALOG.body}>
@@ -93,29 +93,35 @@ export const MissingSkinsDialog = ({
             <Label
               className='font-normal text-muted-foreground text-xs leading-[1.21]'
               htmlFor={checkboxId}>
-              {t("squads.redesign.f.missing.remember")}
+              {t("squads.states.missing.remember")}
             </Label>
           </div>
         </div>
         <DialogFooter className={cn(SKIN_DIALOG.footer, "sm:justify-between")}>
           <Button
-            className={SKIN_DIALOG_BUTTON.ghost}
+            className={squadButtonVariants({ size: "skin", variant: "ghost" })}
             onClick={() => onAnswer({ choice: "cancel", remember: false })}
             variant='ghost'>
-            {t("squads.redesign.f.missing.cancel")}
+            {t("squads.states.missing.cancel")}
           </Button>
           <div className='flex gap-2'>
             <Button
-              className={SKIN_DIALOG_BUTTON.outline}
+              className={squadButtonVariants({
+                size: "skin",
+                variant: "outline",
+              })}
               onClick={() => onAnswer({ choice: "skip", remember })}
               variant='outline'>
-              {t("squads.redesign.f.missing.skip")}
+              {t("squads.states.missing.skip")}
             </Button>
             <Button
-              className={SKIN_DIALOG_BUTTON.primary}
+              className={squadButtonVariants({
+                size: "skin",
+                variant: "primary",
+              })}
               icon={<DownloadSimpleIcon />}
               onClick={() => onAnswer({ choice: "download", remember })}>
-              {t("squads.redesign.f.missing.download")}
+              {t("squads.states.missing.download")}
             </Button>
           </div>
         </DialogFooter>

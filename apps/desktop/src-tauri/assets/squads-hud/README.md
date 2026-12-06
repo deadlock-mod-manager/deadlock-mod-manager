@@ -1,6 +1,6 @@
 # Squads icon HUD
 
-`squads_hud_icons_dir.vpk` is a small addon that shows Squads hero portraits in the game's top bar and kill feed. The desktop app embeds it (`src-tauri/src/squads_hud.rs`) and installs it as a managed mod named "Squads icon HUD" while next-match skins are on.
+`squads_hud_icons_dir.vpk` is a small addon that shows Squads hero portraits in the game's top bar and kill feed. The desktop app embeds it (`src-tauri/src/squads/hud.rs`) and installs it as a managed mod named "Squads icon HUD" while next-match skins are on.
 
 It holds two files:
 
@@ -29,7 +29,7 @@ When a game update changes `panorama/layout/hud.vxml_c`:
 
    The script compiles into the tools' addon staging folders, packs the result over `squads_hud_icons_dir.vpk` and removes the staging folders. It never writes into the game folder.
 
-3. Update `BUILT_FROM` in `src-tauri/src/squads_hud.rs` with the CRC32 and size of the game's new `hud.vxml_c` entry, as `pak01_dir.vpk`'s directory lists them (size is preload bytes plus entry length).
+3. Update `BUILT_FROM` in `src-tauri/src/squads/hud.rs` with the CRC32 and size of the game's new `hud.vxml_c` entry, as `pak01_dir.vpk`'s directory lists them (size is preload bytes plus entry length).
 4. Check the constants against an installed game: `DMM_GAME_PATH=<game folder> cargo test --lib squads_hud -- --ignored`.
 
 ## Reference

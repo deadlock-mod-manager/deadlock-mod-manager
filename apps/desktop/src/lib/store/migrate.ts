@@ -806,6 +806,27 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete features["conflict-detection"];
     },
   },
+  {
+    to: 50,
+    label: "friend-skin-record-state",
+    apply: (state) => {
+      const records = state.friendSkinRecords;
+      if (!Array.isArray(records)) return;
+      for (const record of records) {
+        if (!isPlainObject(record) || typeof record.state === "string") {
+          continue;
+        }
+        record.state =
+          record.swapPending !== true
+            ? "settled"
+            : record.restoreOnly === true
+              ? "undoing"
+              : "pending";
+        delete record.swapPending;
+        delete record.restoreOnly;
+      }
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;

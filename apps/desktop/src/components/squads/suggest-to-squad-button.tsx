@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SuggestableMod } from "@/lib/squads/suggest-targets";
 import { useSuggestTargets } from "@/lib/squads/use-suggest-targets";
-import { PROMPT_OUTLINE_BUTTON } from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 import { SuggestToSquadDialog } from "./suggest-to-squad-dialog";
 
 export const SuggestToSquadButton = ({
@@ -20,7 +20,7 @@ export const SuggestToSquadButton = ({
   return (
     <>
       <Button
-        className={PROMPT_OUTLINE_BUTTON}
+        className={squadButtonVariants({ size: "prompt", variant: "outline" })}
         icon={<UsersThreeIcon className='h-4 w-4' />}
         onClick={() => setOpen(true)}
         variant='outline'>

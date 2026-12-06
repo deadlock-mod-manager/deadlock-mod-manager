@@ -10,7 +10,7 @@ folders (removed afterwards) and to -OutDir. Never writes into the game folder.
 Before a rebuild after a game update, refresh src\panorama\layout\hud.vxml from the game's
 current pak01 (Source2Viewer-CLI -i <game>\game\citadel\pak01_dir.vpk
 -f panorama/layout/hud.vxml_c -d -o <folder>), keep its <scripts> include of
-squads_icons.vjs, then update the CRC and size in src-tauri/src/squads_hud.rs.
+squads_icons.vjs, then update the CRC and size in src-tauri/src/squads/hud.rs.
 
 .PARAMETER ToolsRoot
 Root of the Deadlock workshop tools: the folder holding game\bin\win64\resourcecompiler.exe.

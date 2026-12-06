@@ -17,16 +17,16 @@ const offlineLabel = (
   if (!lastSeenAt) return t("squads.member.offline");
   const away = Math.max(0, now - Date.parse(lastSeenAt));
   if (away >= DAY_MS) {
-    return t("squads.redesign.b.presence.offlineDays", {
+    return t("squads.home.presence.offlineDays", {
       count: Math.floor(away / DAY_MS),
     });
   }
   if (away >= HOUR_MS) {
-    return t("squads.redesign.b.presence.offlineHours", {
+    return t("squads.home.presence.offlineHours", {
       count: Math.floor(away / HOUR_MS),
     });
   }
-  return t("squads.redesign.b.presence.offlineMinutes", {
+  return t("squads.home.presence.offlineMinutes", {
     count: Math.max(1, Math.floor(away / MINUTE_MS)),
   });
 };

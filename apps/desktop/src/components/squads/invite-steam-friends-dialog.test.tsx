@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import en from "@/locales/en.json";
+import { SquadsSessionProvider } from "./squads-session-provider";
 import type { SteamFriendDto } from "@/types/generated/SteamFriendDto";
 
 const Plain = ({
@@ -101,14 +102,16 @@ beforeAll(async () => {
 const render = () =>
   renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <InviteSteamFriendsDialog
-        invitations={[]}
-        onOpenChange={() => {}}
-        open
+      <SquadsSessionProvider
         serverOrigin='https://sync.test'
-        squad={squad}
-        steamId='76561198000000001'
-      />
+        steamId='76561198000000001'>
+        <InviteSteamFriendsDialog
+          invitations={[]}
+          onOpenChange={() => {}}
+          open
+          squad={squad}
+        />
+      </SquadsSessionProvider>
     </I18nextProvider>,
   );
 

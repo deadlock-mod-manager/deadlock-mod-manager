@@ -1,4 +1,4 @@
-import type { Squad, SquadInvite } from "@deadlock-mods/shared";
+import type { Squad, SquadMember } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   CrownSimpleIcon,
@@ -8,38 +8,51 @@ import {
 } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCreateInvite } from "@/lib/squads/use-squads";
+import { memberLabel } from "@/lib/squads/member-label";
+import { useCreateInvite, useKickMember } from "@/lib/squads/use-squads";
 import { formatSquadDate } from "./format-squad-date";
-import { InviteCodeDialog } from "./invite-code-dialog";
-import { InviteSteamFriendsDialog } from "./invite-steam-friends-dialog";
-import { SQUAD_BUTTON } from "./prompt-button-classes";
+import { MemberRowSelf } from "./member-row-self";
+import type { MemberRemoval } from "./member-row-types";
+import { squadButtonVariants } from "./squad-button-variants";
+import { SquadInviteFlow } from "./squad-invite-flow";
+import type { SquadInviteStep } from "./squad-invite-step";
 import { SquadMemberRow } from "./squad-member-row";
 import { SquadMenu } from "./squad-menu";
 import { SquadPicks } from "./squad-picks";
+import { SquadsCard } from "./squads-card";
+import { useSquadsSession } from "./squads-session-context";
 
 const INVITE_EXPIRY_HOURS = 24;
 
 type SquadCardProps = {
-  serverOrigin: string;
   squad: Squad;
-  steamId: string;
   /** Rendered above the squad picks in the right-hand column. */
   aside?: ReactNode;
 };
 
-export const SquadCard = ({
-  serverOrigin,
-  squad,
-  steamId,
-  aside,
-}: SquadCardProps) => {
+export const SquadCard = ({ squad, aside }: SquadCardProps) => {
   const { t, i18n } = useTranslation();
+  const { serverOrigin, steamId } = useSquadsSession();
   const isOwner = squad.ownerSteamId === steamId;
   const canInviteFriends = isOwner && squad.invitations !== undefined;
   const createInvite = useCreateInvite(serverOrigin, squad.id);
-  const [invite, setInvite] = useState<SquadInvite | null>(null);
-  const [invitingFriends, setInvitingFriends] = useState(false);
+  const kick = useKickMember(serverOrigin, squad.id);
+  const [inviteStep, setInviteStep] = useState<SquadInviteStep>(null);
   const showPicks = squad.picks !== undefined;
+
+  const removalOf = (member: SquadMember): MemberRemoval | undefined =>
+    isOwner
+      ? {
+          label: t("squads.home.row.removeMember"),
+          title: t("squads.confirm.kickTitle"),
+          description: t("squads.confirm.kickDescription", {
+            member: memberLabel(member),
+            name: squad.name,
+          }),
+          action: t("squads.confirm.kickAction"),
+          onConfirm: () => kick.mutate(member.steamId),
+        }
+      : undefined;
 
   return (
     <div
@@ -49,7 +62,7 @@ export const SquadCard = ({
           : "flex flex-col"
       }>
       <div className='flex min-w-0 flex-col gap-3.5'>
-        <section className='flex flex-wrap items-center gap-x-2.5 gap-y-3 rounded-xl border border-white/[0.06] bg-card px-4 py-3.5'>
+        <SquadsCard className='flex flex-wrap items-center gap-x-2.5 gap-y-3 px-4 py-3.5'>
           <div className='min-w-0 flex-1 space-y-[3px]'>
             <div className='flex min-w-0 items-center gap-2'>
               <h3 className='truncate font-bold text-[17px] leading-[22px]'>
@@ -58,17 +71,17 @@ export const SquadCard = ({
               {isOwner && (
                 <span className='flex shrink-0 items-center gap-[5px] rounded-full bg-primary/[0.078] px-2 py-[3px] font-semibold text-[11px] text-primary leading-[1.21]'>
                   <CrownSimpleIcon className='size-[11px]' />
-                  {t("squads.redesign.e.header.owner")}
+                  {t("squads.ownServer.header.owner")}
                 </span>
               )}
             </div>
             <p className='text-muted-foreground text-xs leading-[15px]'>
               {squad.expiresAt
-                ? t("squads.redesign.e.header.metaEnds", {
+                ? t("squads.ownServer.header.metaEnds", {
                     count: squad.members.length,
                     date: formatSquadDate(squad.expiresAt, i18n.language),
                   })
-                : t("squads.redesign.e.header.metaNoExpiry", {
+                : t("squads.ownServer.header.metaNoExpiry", {
                     count: squad.members.length,
                   })}
             </p>
@@ -76,13 +89,19 @@ export const SquadCard = ({
           <div className='flex flex-wrap items-center gap-2.5'>
             {isOwner && (
               <Button
-                className={SQUAD_BUTTON}
+                className={squadButtonVariants({
+                  size: "card",
+                  variant: "plain",
+                })}
                 disabled={createInvite.isPending}
                 icon={<LinkIcon className='size-4' />}
                 onClick={() =>
                   createInvite.mutate(
                     { expiresInHours: INVITE_EXPIRY_HOURS, maxUses: null },
-                    { onSuccess: setInvite },
+                    {
+                      onSuccess: (invite) =>
+                        setInviteStep({ kind: "code", invite }),
+                    },
                   )
                 }
                 variant='outline'>
@@ -91,84 +110,56 @@ export const SquadCard = ({
             )}
             {canInviteFriends && (
               <Button
-                className={SQUAD_BUTTON}
+                className={squadButtonVariants({
+                  size: "card",
+                  variant: "plain",
+                })}
                 icon={<UserPlusIcon className='size-4' />}
-                onClick={() => setInvitingFriends(true)}
+                onClick={() => setInviteStep({ kind: "friends" })}
                 variant='outline'>
                 {t("squads.inviteFriends.button")}
               </Button>
             )}
-            <SquadMenu
-              isOwner={isOwner}
-              serverOrigin={serverOrigin}
-              squad={squad}
-              steamId={steamId}
-            />
+            <SquadMenu isOwner={isOwner} squad={squad} />
           </div>
-        </section>
+        </SquadsCard>
 
-        <section className='rounded-xl border border-white/[0.06] bg-card'>
-          <h4 className='px-4 pt-3 pb-[11px] font-bold text-[11px] text-muted-foreground uppercase leading-[14px] tracking-[1px]'>
-            {t("squads.redesign.e.members.title")}
-          </h4>
+        <SquadsCard heading={t("squads.ownServer.members.title")}>
           <ul className='divide-y border-t'>
-            {squad.members.map((member) => (
-              <SquadMemberRow
-                canKick={isOwner && member.steamId !== steamId}
-                isSelf={member.steamId === steamId}
-                key={member.steamId}
-                member={member}
-                ownSteamId={steamId}
-                serverOrigin={serverOrigin}
-                squad={squad}
-              />
-            ))}
+            {squad.members.map((member) =>
+              member.steamId === steamId ? (
+                <MemberRowSelf key={member.steamId} member={member} />
+              ) : (
+                <SquadMemberRow
+                  isOwner={member.steamId === squad.ownerSteamId}
+                  key={member.steamId}
+                  member={member}
+                  removal={removalOf(member)}
+                  squad={squad}
+                />
+              ),
+            )}
           </ul>
-        </section>
+        </SquadsCard>
         <p className='flex items-start gap-1.5 text-muted-foreground text-xs'>
           <InfoIcon className='mt-px size-[13px] shrink-0' />
-          {t("squads.redesign.e.members.legend")}
+          {t("squads.ownServer.members.legend")}
         </p>
       </div>
 
       {(aside || showPicks) && (
         <div className='flex min-w-0 flex-col gap-3'>
           {aside}
-          {showPicks && (
-            <SquadPicks
-              serverOrigin={serverOrigin}
-              squad={squad}
-              steamId={steamId}
-            />
-          )}
+          {showPicks && <SquadPicks squad={squad} />}
         </div>
       )}
 
-      <InviteCodeDialog
-        invite={invite}
-        onInviteSteamFriends={
-          canInviteFriends
-            ? () => {
-                setInvite(null);
-                setInvitingFriends(true);
-              }
-            : undefined
-        }
-        onOpenChange={(open) => {
-          if (!open) setInvite(null);
-        }}
-        squadName={squad.name}
+      <SquadInviteFlow
+        canInviteFriends={canInviteFriends}
+        onStepChange={setInviteStep}
+        squad={squad}
+        step={inviteStep}
       />
-      {canInviteFriends && squad.invitations !== undefined && (
-        <InviteSteamFriendsDialog
-          invitations={squad.invitations}
-          onOpenChange={setInvitingFriends}
-          open={invitingFriends}
-          serverOrigin={serverOrigin}
-          squad={squad}
-          steamId={steamId}
-        />
-      )}
     </div>
   );
 };

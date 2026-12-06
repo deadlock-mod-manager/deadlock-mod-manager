@@ -32,7 +32,7 @@ export const SquadPickMenu = ({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label={t("squads.redesign.e.picks.menu", { name: modName })}
+          aria-label={t("squads.ownServer.picks.menu", { name: modName })}
           className='size-8 rounded-[8px]'
           size='icon'
           variant='outline'>
@@ -51,7 +51,7 @@ export const SquadPickMenu = ({
           disabled={removing}
           onSelect={onRemove}>
           <TrashIcon className='size-4' />
-          {t("squads.redesign.e.picks.removeForEveryone")}
+          {t("squads.ownServer.picks.removeForEveryone")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

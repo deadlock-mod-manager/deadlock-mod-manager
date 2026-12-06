@@ -15,7 +15,8 @@ export type FileChoice =
       tree: ModFileTree;
     };
 
-type SharedSelection = {
+/** The archives and VPKs a friend shared with their copy of a skin. */
+export type SharedSelection = {
   selectedFiles?: readonly string[];
   selectedVpks?: LoadoutMod["selectedVpks"];
 };

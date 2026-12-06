@@ -69,12 +69,12 @@ export const EditMainHeroesDialog = ({
           </div>
           <div className='flex min-w-0 flex-1 flex-col gap-1'>
             <DialogTitle className='font-bold text-xl leading-[26px]'>
-              {t("squads.redesign.heroes.mains.title")}
+              {t("squads.heroes.mains.title")}
             </DialogTitle>
             <DialogDescription className='text-[13px] leading-[17px]'>
               {roster.heroes.length === 0
-                ? t("squads.redesign.heroes.mains.subtitleEmpty")
-                : t("squads.redesign.heroes.mains.subtitle")}
+                ? t("squads.heroes.mains.subtitleEmpty")
+                : t("squads.heroes.mains.subtitle")}
             </DialogDescription>
           </div>
           <MainHeroesSuggestButton
@@ -92,10 +92,10 @@ export const EditMainHeroesDialog = ({
                 className='flex items-center gap-2 font-bold text-[#A39C90] text-[11px] leading-[14px]'
                 id='main-heroes-shared-title'>
                 <span className='uppercase tracking-[1px]'>
-                  {t("squads.redesign.heroes.mains.shared")}
+                  {t("squads.heroes.mains.shared")}
                 </span>
                 <span aria-live='polite' className='font-mono'>
-                  {t("squads.redesign.heroes.mains.count", {
+                  {t("squads.heroes.mains.count", {
                     picked: roster.heroes.length,
                     max: MAX_MAIN_HEROES,
                   })}
@@ -104,7 +104,7 @@ export const EditMainHeroesDialog = ({
               {roster.heroes.length > 0 && (
                 <p className='ml-auto flex items-center gap-1.5 text-muted-foreground text-xs leading-4'>
                   <CaretDownIcon aria-hidden className='size-3.5' />
-                  {t("squads.redesign.heroes.mains.hint")}
+                  {t("squads.heroes.mains.hint")}
                 </p>
               )}
             </div>
@@ -115,7 +115,7 @@ export const EditMainHeroesDialog = ({
               </p>
             )}
             <ul
-              aria-label={t("squads.redesign.heroes.mains.shared")}
+              aria-label={t("squads.heroes.mains.shared")}
               className='flex flex-wrap gap-4'>
               {heroesByTier(roster.heroes, roster.priorities).map((hero) => (
                 <MainHeroSharedCard
@@ -144,7 +144,7 @@ export const EditMainHeroesDialog = ({
             className='size-3.5 shrink-0 text-muted-foreground'
           />
           <p className='flex-1 text-muted-foreground text-xs leading-4'>
-            {t("squads.redesign.heroes.mains.footer")}
+            {t("squads.heroes.mains.footer")}
           </p>
           <Button
             className='h-[34px] px-3.5 leading-[18px]'

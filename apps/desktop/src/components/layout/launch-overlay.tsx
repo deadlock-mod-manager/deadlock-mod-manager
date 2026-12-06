@@ -2,11 +2,33 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { X } from "@deadlock-mods/ui/icons";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
-import { useEffect } from "react";
+import { type ComponentType, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
+import { LaunchSquadCheckLabel } from "./launch-squad-check-label";
 import { LaunchSquadDownload } from "./launch-squad-download";
+import { LaunchSquadDownloadLabel } from "./launch-squad-download-label";
 import Logo from "./logo";
+
+/** A step that renders its own label, or more below the checklist while current. */
+type StepRenderer = { Label: ComponentType; Detail?: ComponentType };
+
+const SQUAD_CHECK: StepRenderer = { Label: LaunchSquadCheckLabel };
+const SQUAD_DOWNLOAD: StepRenderer = {
+  Label: LaunchSquadDownloadLabel,
+  Detail: LaunchSquadDownload,
+};
+
+const stepRenderer = (step: LaunchStep): StepRenderer | null => {
+  switch (step) {
+    case "checkingSquadSkins":
+      return SQUAD_CHECK;
+    case "downloadingSquadSkins":
+      return SQUAD_DOWNLOAD;
+    default:
+      return null;
+  }
+};
 
 /** Covers the sidebar and content while a launch is being prepared. */
 export const LaunchOverlay = () => {
@@ -27,19 +49,17 @@ export const LaunchOverlay = () => {
 
   if (!progress || progress.hidden) return null;
 
-  const { steps, current, squadSkins, squadDownload, squadWait } = progress;
+  const { steps, current } = progress;
   const currentIndex = current === null ? steps.length : steps.indexOf(current);
   const stepLabel = (step: LaunchStep) => {
-    if (step === "checkingSquadSkins") {
-      return t(`squadStatus.launch.${squadSkins?.kind ?? "checking"}`, {
-        count: squadSkins?.kind === "placed" ? squadSkins.count : 0,
-      });
-    }
-    if (step === "downloadingSquadSkins") {
-      return t("launch.steps.downloadingSquadSkins", squadDownload);
-    }
-    return t(`launch.steps.${step}`, { count: progress.modCount });
+    const Label = stepRenderer(step)?.Label;
+    return Label ? (
+      <Label />
+    ) : (
+      t(`launch.steps.${step}`, { count: progress.modCount })
+    );
   };
+  const CurrentDetail = current === null ? null : stepRenderer(current)?.Detail;
 
   return (
     <div
@@ -98,9 +118,7 @@ export const LaunchOverlay = () => {
             );
           })}
         </ol>
-        {current === "downloadingSquadSkins" && squadWait && (
-          <LaunchSquadDownload remoteIds={squadWait.remoteIds} />
-        )}
+        {CurrentDetail && <CurrentDetail />}
         <div className='mt-5 h-0.5 w-full overflow-hidden rounded-full bg-muted'>
           <div
             className='h-full origin-left bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none'

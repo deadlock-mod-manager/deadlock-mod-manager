@@ -344,7 +344,12 @@ describe("shownOwnPicks", () => {
     expect(heroesOf(picks, null)).toEqual(["Haze", "Wraith"]);
     expect(heroesOf(picks, { kind: "inUse" })).toEqual(["Haze", "Wraith"]);
     expect(
-      heroesOf(picks, { kind: "applied", heroes: ["Wraith"], at: 1 }),
+      heroesOf(picks, {
+        kind: "applied",
+        heroes: ["Wraith"],
+        at: 1,
+        hideout: { kind: "ready" },
+      }),
     ).toEqual(["Wraith"]);
   });
 

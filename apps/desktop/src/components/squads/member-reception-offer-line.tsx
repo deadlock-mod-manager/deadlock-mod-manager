@@ -1,57 +1,35 @@
-import { Button } from "@deadlock-mods/ui/components/button";
 import { EyeIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
-import { acceptProposal, type SquadProposal } from "@/lib/squads/reception";
+import type { OpenOffer } from "@/lib/squads/use-open-offers";
 import { MemberReceptionLine } from "./member-reception-line";
-import { RECEPTION_LINE_BUTTON } from "./prompt-button-classes";
-import {
-  snoozeOffer,
-  useIsOfferSnoozed,
-} from "@/lib/squads/reception-offer-actions";
-import { SquadOfferMenu } from "./squad-reception-offer-menu";
+import { OfferActions } from "./offer-actions";
 
 /** A friend's skin waiting for your answer; Not now hides it for this session. */
-export const MemberReceptionOfferLine = ({
-  proposal,
-}: {
-  proposal: SquadProposal;
-}) => {
+export const MemberReceptionOfferLine = ({ offer }: { offer: OpenOffer }) => {
   const { t } = useTranslation();
-  const snoozed = useIsOfferSnoozed(proposal);
-  if (snoozed) return null;
 
   return (
     <MemberReceptionLine
       actions={
-        <>
-          <Button
-            className={RECEPTION_LINE_BUTTON.outline}
-            onClick={() => snoozeOffer(proposal)}
-            size='sm'
-            variant='outline'>
-            {t("squads.redesign.f.status.notNow")}
-          </Button>
-          <Button
-            className={RECEPTION_LINE_BUTTON.primary}
-            onClick={() => acceptProposal(proposal)}
-            size='sm'>
-            {t("squads.redesign.f.status.wearIt")}
-          </Button>
-          <SquadOfferMenu proposal={proposal} />
-        </>
+        <OfferActions
+          layout='line'
+          notNowLabel={t("squads.states.status.notNow")}
+          offer={offer}
+          wearLabel={t("squads.states.status.wearIt")}
+        />
       }
       detail={
-        proposal.replacesOwnSkin
-          ? t("squads.reception.replacesOwnSkin", { hero: proposal.heroKey })
+        offer.replacesOwnSkin
+          ? t("squads.reception.replacesOwnSkin", { hero: offer.heroKey })
           : undefined
       }
       icon={<EyeIcon />}
-      line={t("squads.redesign.f.status.waiting.line", {
-        name: proposal.memberName,
-        hero: proposal.heroKey,
-        mod: proposal.modName,
+      line={t("squads.states.status.waiting.line", {
+        name: offer.memberName,
+        hero: offer.heroKey,
+        mod: offer.modName,
       })}
-      title={t("squads.redesign.f.status.waiting.title")}
+      title={t("squads.states.status.waiting.title")}
       tone='primary'
     />
   );

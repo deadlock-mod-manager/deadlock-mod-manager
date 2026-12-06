@@ -1,4 +1,4 @@
-import type { SyncServerCheck } from "./sync-schemas";
+import type { SyncServerInfo } from "@/types/generated/SyncServerInfo";
 
 export type SyncServerStatus =
   | "checking"
@@ -8,7 +8,7 @@ export type SyncServerStatus =
   | "incompatibleProtocol";
 
 type SyncServerCheckState = {
-  data: SyncServerCheck | undefined;
+  data: SyncServerInfo | undefined;
   isError: boolean;
 };
 

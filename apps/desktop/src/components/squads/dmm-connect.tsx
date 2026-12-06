@@ -6,11 +6,8 @@ import AuthModal from "@/components/user/auth-modal";
 import { useAuth } from "@/hooks/use-auth";
 import { dmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { useSyncLogin } from "@/lib/sync/use-sync-auth";
-import { SQUADS_CARD_CLASS } from "./squads-card-class";
-import {
-  PROMPT_OUTLINE_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadsCard } from "./squads-card";
+import { squadButtonVariants } from "./squad-button-variants";
 
 /** Squads over the DMM API need a DMM sign-in with a linked Steam account. */
 export const DmmConnect = () => {
@@ -31,39 +28,45 @@ export const DmmConnect = () => {
   }
 
   return (
-    <section className={SQUADS_CARD_CLASS}>
+    <SquadsCard padding='regular' stacked>
       <div className='flex items-start gap-3'>
         <span
           aria-hidden
-          className='flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-[#E3B35A]/[0.094] text-[#E3B35A]'>
+          className='flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-[rgb(var(--squad-warning)/0.094)] text-[rgb(var(--squad-warning))]'>
           <LinkBreakIcon className='size-5' />
         </span>
         <div className='flex min-w-0 flex-col gap-1'>
           <p className='font-bold text-[15px] leading-[1.21]'>
-            {t("squads.redesign.f.dmm.noSteam.title")}
+            {t("squads.states.dmm.noSteam.title")}
           </p>
           <p className='text-[13px] text-muted-foreground leading-[1.45]'>
-            {t("squads.redesign.f.dmm.noSteam.body")}
+            {t("squads.states.dmm.noSteam.body")}
           </p>
         </div>
       </div>
       <div className='flex flex-wrap items-center gap-2'>
         <Button
-          className={PROMPT_PRIMARY_BUTTON}
+          className={squadButtonVariants({
+            size: "prompt",
+            variant: "primary",
+          })}
           disabled={login.isPending}
           icon={<SignInIcon />}
           onClick={() =>
             void logout().then(() => login.mutate(dmmSquadsOrigin()))
           }>
-          {t("squads.redesign.f.dmm.noSteam.action")}
+          {t("squads.states.dmm.noSteam.action")}
         </Button>
         <Button
-          className={PROMPT_OUTLINE_BUTTON}
+          className={squadButtonVariants({
+            size: "prompt",
+            variant: "outline",
+          })}
           onClick={() => navigate(-1)}
           variant='outline'>
-          {t("squads.redesign.f.dmm.noSteam.notNow")}
+          {t("squads.states.dmm.noSteam.notNow")}
         </Button>
       </div>
-    </section>
+    </SquadsCard>
   );
 };

@@ -15,7 +15,7 @@ export const MemberMains = ({ mains, priorities }: MemberMainsProps) => {
   if (heroes.length === 0) {
     return (
       <p className='text-muted-foreground text-xs'>
-        {t("squads.redesign.b.row.noMains")}
+        {t("squads.home.row.noMains")}
       </p>
     );
   }
@@ -29,13 +29,9 @@ export const MemberMains = ({ mains, priorities }: MemberMainsProps) => {
             hero={hero}
             variant='card'
           />
+          <MainHeroTierBadge tier={tier} />
           {tier !== "default" && (
-            <>
-              <MainHeroTierBadge size='menu' tier={tier} />
-              <span className='sr-only'>
-                {t(`squads.redesign.b.tier.${tier}`)}
-              </span>
-            </>
+            <span className='sr-only'>{t(`squads.home.tier.${tier}`)}</span>
           )}
           <span className='font-semibold text-xs'>{hero}</span>
         </li>

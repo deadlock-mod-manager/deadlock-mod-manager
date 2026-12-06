@@ -73,17 +73,14 @@ const libraryOf = (state: State, profile: ModProfile): LocalMod[] =>
 
 /**
  * Takes every copy of the icon HUD out of every profile, for callers that
- * know the game is closed. Writes nothing when no profile has it. False when
- * a copy could not be removed.
+ * know the game is closed. Writes nothing when no profile has it.
  */
-const removeSquadsHudFromProfiles = async (): Promise<boolean> => {
-  let removedAll = true;
+const removeSquadsHudFromProfiles = async (): Promise<void> => {
   const state = usePersistedStore.getState();
   for (const profile of Object.values(state.profiles)) {
     for (const mod of libraryOf(state, profile).filter(isSquadsHud)) {
       await purgeSquadsHud(mod, profile.folderName, profile.id).catch(
         (error) => {
-          removedAll = false;
           logger
             .withMetadata({ profileId: profile.id })
             .withError(error)
@@ -92,7 +89,6 @@ const removeSquadsHudFromProfiles = async (): Promise<boolean> => {
       );
     }
   }
-  return removedAll;
 };
 
 /**
@@ -106,33 +102,18 @@ export const removeSquadsHud = async (): Promise<void> => {
 };
 
 /**
- * The HUD only loads for the DMM launch that checked it. Set at startup and
- * when the game closes; a launch preparing the HUD clears it.
- */
-let closeCleanupPending = true;
-
-export const scheduleSquadsHudCleanup = () => {
-  closeCleanupPending = true;
-};
-
-/** Launch preparation owns the HUD until the game it starts closes. */
-export const claimSquadsHudForLaunch = () => {
-  closeCleanupPending = false;
-};
-
-/**
- * After the game closes or the app starts, takes the icon HUD out of every
- * profile, so a launch from Steam never loads a layout a game update made
- * stale. Also takes it out whenever it is not wanted. Waits while a launch
- * runs, and retries on the next call when a copy could not be removed. A
- * failed game probe still tries, and the backend refuses if the game runs.
+ * The HUD only loads for the DMM launch that checked it: whenever no launch
+ * runs and the game is closed, takes it out of every profile, so a launch from
+ * Steam never loads a layout a game update made stale.
  */
 export const cleanUpSquadsHud = async (): Promise<void> => {
-  const state = usePersistedStore.getState();
-  if (!closeCleanupPending && squadsHudWanted(state)) return;
   if (launchHoldsReception(useLaunchProgress.getState())) return;
-  if ((await isGameRunning().catch(() => null)) === true) return;
-  if (await removeSquadsHudFromProfiles()) closeCleanupPending = false;
+  await removeSquadsHud();
+};
+
+/** Taking the icon HUD off by hand stops launches adding it back. */
+export const noteSquadsHudTurnedOff = (mod: LocalMod): void => {
+  if (isSquadsHud(mod)) usePersistedStore.getState().setSquadsIconHud(false);
 };
 
 /**

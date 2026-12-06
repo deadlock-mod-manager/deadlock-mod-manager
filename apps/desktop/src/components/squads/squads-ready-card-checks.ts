@@ -1,82 +1,17 @@
-import type { Squad } from "@deadlock-mods/shared";
 import type { TFunction } from "i18next";
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { useLiveBridge } from "@/hooks/use-live-bridge";
-import { isDownloadInProgress } from "@/lib/download/status";
 import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
 import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
-import { awaitsDownload } from "@/lib/squads/launch-missing-skins";
-import { loadoutSkins } from "@/lib/squads/loadout-skins";
 import {
-  isProposalAccepted,
-  type SquadProposal,
-  useSquadProposals,
-} from "@/lib/squads/reception";
-import { dismissedKey } from "@/lib/squads/reconcile";
+  type SquadDownloadCounts,
+  useSquadDownloadCounts,
+} from "@/lib/squads/readiness";
 import { type State, usePersistedStore } from "@/lib/store";
-import { selectMemberReception } from "@/lib/store/slices/sync-server";
 import type { BridgeStatus } from "@/types/generated/BridgeStatus";
 import type { ReadyCheck } from "./squads-ready-card-types";
-
-type Answers = {
-  proposals: readonly SquadProposal[];
-  accepted: ReadonlySet<string>;
-};
-
-type ReceptionSettings = Pick<
-  State,
-  | "memberReception"
-  | "receptionDefault"
-  | "askOnlySquads"
-  | "keepOwnSkinHeroes"
-  | "dismissedFriendSkins"
->;
-
-const answerKey = (memberId: string, remoteId: string) =>
-  `${memberId}:${remoteId}`;
-
-/** Friends' skins that go on without asking: auto members' picks and the offers the user accepted. */
-const skinsToHave = (
-  squads: readonly Squad[],
-  steamId: string,
-  settings: ReceptionSettings,
-  { proposals, accepted }: Answers,
-): string[] => {
-  const keptHeroes = new Set(settings.keepOwnSkinHeroes);
-  const acceptedOffers = new Set(
-    proposals
-      .filter((proposal) => isProposalAccepted(accepted, proposal))
-      .map((proposal) => answerKey(proposal.memberId, proposal.remoteId)),
-  );
-  const ids = new Set<string>();
-  for (const squad of squads) {
-    for (const member of squad.members) {
-      if (member.steamId === steamId || !member.sharesSkins) continue;
-      const mode = selectMemberReception(settings, squad.id, member.steamId);
-      if (mode === "ignore") continue;
-      for (const { heroKey, mod } of loadoutSkins(member.loadout?.loadout)) {
-        if (
-          keptHeroes.has(heroKey) ||
-          settings.dismissedFriendSkins[
-            dismissedKey(member.steamId, heroKey, mod.remoteId)
-          ]
-        ) {
-          continue;
-        }
-        if (
-          mode === "auto" ||
-          acceptedOffers.has(answerKey(member.steamId, mod.remoteId))
-        ) {
-          ids.add(mod.remoteId);
-        }
-      }
-    }
-  }
-  return [...ids].sort();
-};
 
 const matchTrackingCheck = (
   t: TFunction,
@@ -85,7 +20,7 @@ const matchTrackingCheck = (
   installing: boolean,
 ): ReadyCheck => {
   const id = "matchTracking";
-  const prefix = "squads.redesign.b.ready.matchTracking";
+  const prefix = "squads.home.ready.matchTracking";
   switch (status) {
     case null:
       return {
@@ -130,15 +65,13 @@ const matchTrackingCheck = (
   }
 };
 
-type DownloadCounts = { total: number; downloading: number; missing: number };
-
 const downloadsCheck = (
   t: TFunction,
-  { total, downloading, missing }: DownloadCounts,
+  { total, downloading, missing }: SquadDownloadCounts,
   state: Pick<State, "downloadInBackground" | "launchMissingSkins">,
 ): ReadyCheck => {
   const id = "downloads";
-  const prefix = "squads.redesign.b.ready.downloads";
+  const prefix = "squads.home.ready.downloads";
   if (total === 0) {
     return {
       id,
@@ -177,15 +110,10 @@ const downloadsCheck = (
 };
 
 /** What stands between the user and friends' skins in their next match. */
-export const useReadyChecks = (
-  squads: readonly Squad[],
-  steamId: string,
-): ReadyCheck[] => {
+export const useReadyChecks = (): ReadyCheck[] => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const bridge = useLiveBridge();
-  const proposals = useSquadProposals((s) => s.proposals);
-  const accepted = useSquadProposals((s) => s.accepted);
   const betweenMatches = usePersistedStore(nextMatchSkinsOn);
   const preferences = usePersistedStore(
     useShallow((state) => ({
@@ -193,53 +121,8 @@ export const useReadyChecks = (
       launchMissingSkins: state.launchMissingSkins,
     })),
   );
-  const memberReception = usePersistedStore((state) => state.memberReception);
-  const receptionDefault = usePersistedStore((state) => state.receptionDefault);
-  const askOnlySquads = usePersistedStore((state) => state.askOnlySquads);
-  const keepOwnSkinHeroes = usePersistedStore(
-    (state) => state.keepOwnSkinHeroes,
-  );
-  const dismissedFriendSkins = usePersistedStore(
-    (state) => state.dismissedFriendSkins,
-  );
-  const localMods = usePersistedStore((state) => state.localMods);
-  const counts = useMemo((): DownloadCounts => {
-    const ids = skinsToHave(
-      squads,
-      steamId,
-      {
-        memberReception,
-        receptionDefault,
-        askOnlySquads,
-        keepOwnSkinHeroes,
-        dismissedFriendSkins,
-      },
-      { proposals, accepted },
-    );
-    const statuses = new Map(
-      localMods.map((mod) => [mod.remoteId, mod.status]),
-    );
-    let downloading = 0;
-    let missing = 0;
-    for (const remoteId of ids) {
-      const status = statuses.get(remoteId);
-      if (status !== undefined && isDownloadInProgress(status)) downloading++;
-      if (awaitsDownload(status)) missing++;
-    }
-    return { total: ids.length, downloading, missing };
-  }, [
-    squads,
-    steamId,
-    memberReception,
-    receptionDefault,
-    askOnlySquads,
-    keepOwnSkinHeroes,
-    dismissedFriendSkins,
-    localMods,
-    proposals,
-    accepted,
-  ]);
-  const prefix = "squads.redesign.b.ready.betweenMatches";
+  const counts = useSquadDownloadCounts();
+  const prefix = "squads.home.ready.betweenMatches";
 
   return [
     matchTrackingCheck(

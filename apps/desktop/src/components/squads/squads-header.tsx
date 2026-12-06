@@ -11,6 +11,7 @@ import type { OnlineFriends } from "./online-friends";
 import { RecheckServerButton } from "./recheck-server-button";
 import { ShareSkinsSwitch } from "./share-skins-switch";
 import { SquadSettingsSheet } from "./squad-settings-sheet";
+import { useSquadsSession } from "./squads-session-context";
 
 const DOT_CLASS = {
   checking: "bg-muted-foreground/40",
@@ -23,21 +24,18 @@ const DOT_CLASS = {
 const HEADER_BUTTON_CLASS = "px-3.5 font-semibold shadow-none";
 
 type SquadsHeaderProps = {
-  serverOrigin: string;
   host: string;
   connection: SyncServerStatus;
-  steamId: string;
   onlineFriends?: OnlineFriends | null;
 };
 
 export const SquadsHeader = ({
-  serverOrigin,
   host,
   connection,
-  steamId,
   onlineFriends,
 }: SquadsHeaderProps) => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const { user, logout } = useAuth();
   const dmm = isDmmSquadsOrigin(serverOrigin);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -46,9 +44,9 @@ export const SquadsHeader = ({
   const status =
     connection === "connected"
       ? dmm
-        ? t("squads.redesign.b.header.connectedDmm")
-        : t("squads.redesign.b.header.connectedOwn", { host })
-      : t("squads.redesign.b.header.status", {
+        ? t("squads.home.header.connectedDmm")
+        : t("squads.home.header.connectedOwn", { host })
+      : t("squads.home.header.status", {
           status: t(`squads.server.${connection}`),
           host,
         });
@@ -78,10 +76,10 @@ export const SquadsHeader = ({
                 onlineFriends.playing > 0
                   ? dmm
                     ? "squads.header.friendsOnlinePlaying"
-                    : "squads.redesign.b.header.membersOnlinePlaying"
+                    : "squads.home.header.membersOnlinePlaying"
                   : dmm
                     ? "squads.header.friendsOnline"
-                    : "squads.redesign.b.header.membersOnline",
+                    : "squads.home.header.membersOnline",
                 {
                   online: onlineFriends.online,
                   playing: onlineFriends.playing,
@@ -90,7 +88,7 @@ export const SquadsHeader = ({
               )}
             </p>
           )}
-          <RecheckServerButton serverOrigin={serverOrigin} />
+          <RecheckServerButton />
         </div>
       </div>
       <div className='ml-auto flex flex-wrap items-center justify-end gap-2.5'>
@@ -101,7 +99,7 @@ export const SquadsHeader = ({
             icon={<UserPlusIcon />}
             onClick={() => setFriendsOpen(true)}
             variant='outline'>
-            {t("squads.redesign.b.header.addFriends")}
+            {t("squads.home.header.addFriends")}
           </Button>
         )}
         <Button
@@ -109,15 +107,10 @@ export const SquadsHeader = ({
           icon={<GearSixIcon />}
           onClick={() => setSettingsOpen(true)}
           variant='outline'>
-          {t("squads.redesign.b.header.settings")}
+          {t("squads.home.header.settings")}
         </Button>
       </div>
-      <SquadSettingsSheet
-        onOpenChange={setSettingsOpen}
-        open={settingsOpen}
-        serverOrigin={serverOrigin}
-        steamId={steamId}
-      />
+      <SquadSettingsSheet onOpenChange={setSettingsOpen} open={settingsOpen} />
       {dmm && user && (
         <FriendsSheet
           onOpenChange={setFriendsOpen}

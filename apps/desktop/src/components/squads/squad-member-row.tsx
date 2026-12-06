@@ -1,8 +1,4 @@
-import {
-  isFriendsSquad,
-  type Squad,
-  type SquadMember,
-} from "@deadlock-mods/shared";
+import type { Squad, SquadMember } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   CaretDownIcon,
@@ -12,8 +8,6 @@ import {
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { memberLabel } from "@/lib/squads/member-label";
-import { useRemoveFriend } from "@/lib/squads/use-friends";
-import { useKickMember } from "@/lib/squads/use-squads";
 import { MemberLoadout } from "./member-loadout";
 import { MemberMains } from "./member-mains";
 import { MemberReceptionSelect } from "./member-reception-select";
@@ -22,75 +16,40 @@ import { MemberRowFriendAvatar } from "./member-row-friend-avatar";
 import { MemberRowMenu } from "./member-row-menu";
 import { MemberRowPill } from "./member-row-pill";
 import { MemberRowPresence } from "./member-row-presence";
-import { MemberRowSelf } from "./member-row-self";
 import { MemberRowSetting } from "./member-row-setting";
+import type { MemberRemoval } from "./member-row-types";
 import { SquadConfirmDialog } from "./squad-confirm-dialog";
 import { SquadsEmptyMemberState } from "./squads-empty-member-state";
 
 type SquadMemberRowProps = {
-  serverOrigin: string;
   squad: Squad;
   member: SquadMember;
-  /** The signed-in user's SteamID64. */
-  ownSteamId: string;
-  isSelf: boolean;
-  canKick: boolean;
+  isOwner: boolean;
+  /** Absent when the user cannot remove this member. */
+  removal?: MemberRemoval;
 };
 
+/** Another member's row; the user's own is `MemberRowSelf`. */
 export const SquadMemberRow = ({
-  serverOrigin,
   squad,
   member,
-  ownSteamId,
-  isSelf,
-  canKick,
+  isOwner,
+  removal,
 }: SquadMemberRowProps) => {
   const { t } = useTranslation();
-  const kick = useKickMember(serverOrigin, squad.id);
-  const unfriend = useRemoveFriend();
   const detailsId = useId();
   const [expanded, setExpanded] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const friendsSquad = isFriendsSquad(squad);
-  const isOwner = member.steamId === squad.ownerSteamId && !friendsSquad;
-
-  if (isSelf) return <MemberRowSelf member={member} />;
 
   const name = memberLabel(member);
   const toggleLabel = t(
-    expanded
-      ? "squads.redesign.b.row.hideDetails"
-      : "squads.redesign.b.row.showDetails",
+    expanded ? "squads.home.row.hideDetails" : "squads.home.row.showDetails",
   );
-  const removal = friendsSquad
-    ? {
-        label: t("friends.remove", { name }),
-        title: t("friends.removeConfirm.title", { name }),
-        description: t("friends.removeConfirm.description"),
-        action: t("friends.removeConfirm.action"),
-        confirm: () => unfriend.mutate(member.steamId),
-      }
-    : canKick
-      ? {
-          label: t("squads.redesign.b.row.removeMember"),
-          title: t("squads.confirm.kickTitle"),
-          description: t("squads.confirm.kickDescription", {
-            member: name,
-            name: squad.name,
-          }),
-          action: t("squads.confirm.kickAction"),
-          confirm: () => kick.mutate(member.steamId),
-        }
-      : null;
 
   return (
     <li className='flex flex-col'>
       <div className='flex items-center gap-x-3.5 px-4 py-3.5'>
-        <MemberRowFriendAvatar
-          name={name}
-          ownSteamId={ownSteamId}
-          steamId={member.steamId}
-        />
+        <MemberRowFriendAvatar name={name} steamId={member.steamId} />
         <div className='flex w-[220px] min-w-0 flex-col gap-[3px]'>
           <div className='flex min-w-0 items-center gap-2'>
             <span
@@ -149,7 +108,7 @@ export const SquadMemberRow = ({
           <div className='flex flex-wrap gap-x-7 gap-y-3'>
             <div className='flex flex-col gap-1.5'>
               <p className='font-bold text-[10px] text-muted-foreground uppercase leading-[13px] tracking-wide'>
-                {t("squads.redesign.b.row.mainsOf", { name })}
+                {t("squads.home.row.mainsOf", { name })}
               </p>
               <MemberMains
                 mains={member.mains}
@@ -174,7 +133,7 @@ export const SquadMemberRow = ({
           actionLabel={removal.action}
           description={removal.description}
           icon={<UserMinusIcon />}
-          onConfirm={removal.confirm}
+          onConfirm={removal.onConfirm}
           onOpenChange={setConfirmOpen}
           open={confirmOpen}
           title={removal.title}

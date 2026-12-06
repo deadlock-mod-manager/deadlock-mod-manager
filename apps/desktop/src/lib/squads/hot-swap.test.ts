@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, jest, mock } from "bun:test";
-import type { LoadoutMod } from "@deadlock-mods/shared";
-import type { MatchmakingGuard } from "@/types/generated/MatchmakingGuard";
+import type { MatchmakingState } from "@/types/generated/MatchmakingState";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 import { ModCategory } from "@/lib/constants";
-import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
+import type { OwnSkinPick } from "@/lib/store/slices/squads";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
-import { createProfileId, type ProfileVpkSnapshot } from "@/types/profiles";
+import { createProfileId } from "@/types/profiles";
+import type { HotSwapStatus } from "./hot-swap";
 import type { HotSwapSkin } from "./hot-swap-skins";
 
 const applied: string[][] = [];
@@ -41,7 +41,7 @@ const VARIANTS = {
   total_files: 2,
   has_multiple_files: true,
 };
-let matchmaking: MatchmakingGuard | "unreadable" = "idle";
+let matchmaking: MatchmakingState | "unreadable" = "idle";
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
@@ -109,7 +109,7 @@ mock.module("./next-match-commands", () => ({
     if (unmounted) return null;
     return skins.map((skin) => ({ modId: skin.modId, source: "mounted" }));
   },
-  getMatchmakingGuard: async (): Promise<MatchmakingGuard> => {
+  getMatchmakingGuard: async (): Promise<MatchmakingState> => {
     if (matchmaking === "unreadable") throw new Error("console log");
     return matchmaking;
   },
@@ -121,28 +121,22 @@ mock.module("./next-match-commands", () => ({
     return { status: removalDeferred ? "deferred" : "removed" };
   },
 }));
-mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  // Like the real one: a download that was cleaned up resolves through the snapshot.
-  silentFileTreeOrDisabled: async (
-    _mod: LocalMod,
-    snapshot: ProfileVpkSnapshot | undefined,
-    _friend: Pick<LoadoutMod, "selectedFiles" | "selectedVpks"> | undefined,
-    chosen?: ModFileTree,
-  ) => (snapshot ? (chosen ?? silentTree) : null),
-}));
 mock.module("@/lib/mods/read-mod-file-tree", () => ({
   readModFileTree: async () => {
     throw new Error("cleaned up");
   },
 }));
 const chosen = new Map<string, ModFileTree>();
-mock.module("./reception", () => ({
-  receptionSession: { chosen },
-}));
-mock.module("@/lib/tauri-commands", () => ({
-  getProfileVpkSnapshot: async () => {
-    if (snapshotFails) throw new Error("snapshot");
-    return { manifest: undefined };
+mock.module("./squad-skin-tree", () => ({
+  // Like the real one: a download that was cleaned up resolves through the snapshot, and the user's pick wins.
+  squadSkinResolver: () => {
+    const snapshot = async () =>
+      snapshotFails ? undefined : { manifest: undefined };
+    return {
+      snapshot,
+      resolveSquadSkinTree: async (mod: LocalMod) =>
+        (await snapshot()) ? (chosen.get(mod.remoteId) ?? silentTree) : null,
+    };
   },
 }));
 
@@ -158,6 +152,8 @@ const {
   useOverlayPicks,
 } = await import("./hot-swap");
 const { useSquadActivity } = await import("./squad-activity");
+
+const PAUSED: HotSwapStatus = { kind: "paused", reason: "matchmaking" };
 
 const skin = (heroKey: string, remoteId: string): HotSwapSkin => ({
   heroKey,
@@ -241,7 +237,7 @@ describe("updateNextMatch", () => {
       expect(hideoutApplied).toEqual([["a"], ["a"], ["a"]]);
       expect(useHotSwapStatus.getState().status).toMatchObject({
         kind: "applied",
-        hideoutPending: false,
+        hideout: { kind: "ready" },
       });
     } finally {
       jest.useRealTimers();
@@ -303,7 +299,7 @@ describe("updateNextMatch", () => {
     expect(hideoutApplied).toEqual([["a"]]);
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
-      hideoutPending: false,
+      hideout: { kind: "ready" },
     });
   });
 
@@ -313,7 +309,7 @@ describe("updateNextMatch", () => {
     await hideoutSettled();
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
-      hideoutPending: true,
+      hideout: { kind: "pending" },
     });
 
     hideoutOutcome = async () => ({ status: "applied" });
@@ -321,7 +317,7 @@ describe("updateNextMatch", () => {
     await hideoutSettled();
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
-      hideoutPending: false,
+      hideout: { kind: "ready" },
     });
   });
 
@@ -337,7 +333,7 @@ describe("updateNextMatch", () => {
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
       heroes: ["Haze"],
-      hideoutRefused: "lowDiskSpace",
+      hideout: { kind: "refusal", reason: "lowDiskSpace" },
     });
 
     hideoutOutcome = async () => ({ status: "applied" });
@@ -345,7 +341,7 @@ describe("updateNextMatch", () => {
     await hideoutSettled();
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
-      hideoutRefused: undefined,
+      hideout: { kind: "ready" },
     });
   });
 
@@ -360,7 +356,7 @@ describe("updateNextMatch", () => {
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
       heroes: ["Haze"],
-      hideoutPending: false,
+      hideout: { kind: "ready" },
     });
   });
 
@@ -385,14 +381,14 @@ describe("updateNextMatch", () => {
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
-      hideoutPending: true,
+      hideout: { kind: "pending" },
     });
 
     hideout.resolve({ status: "applied" });
     await hideoutSettled();
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
-      hideoutPending: false,
+      hideout: { kind: "ready" },
     });
   });
 
@@ -614,7 +610,7 @@ describe("updateNextMatch", () => {
     expect(applied).toEqual([]);
     expect(hideoutApplied).toEqual([]);
     expect(removals).toBe(1);
-    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+    expect(useHotSwapStatus.getState().status).toEqual(PAUSED);
   });
 
   it("pauses when the console log cannot tell or cannot be read", async () => {
@@ -624,7 +620,8 @@ describe("updateNextMatch", () => {
 
       expect(applied).toEqual([]);
       expect(useHotSwapStatus.getState().status).toEqual({
-        kind: "pausedNoLog",
+        kind: "paused",
+        reason: "noConsoleLog",
       });
     }
   });
@@ -636,12 +633,18 @@ describe("updateNextMatch", () => {
 
     expect(applied).toEqual([]);
     expect(useHotSwapStatus.getState().status).toEqual({
-      kind: "pausedMember",
+      kind: "paused",
+      reason: "partyMember",
     });
   });
 
   it("keeps an apply that finished during the pause's removal", async () => {
-    const fresh = { kind: "applied" as const, heroes: ["Haze"], at: 1 };
+    const fresh: HotSwapStatus = {
+      kind: "applied",
+      heroes: ["Haze"],
+      at: 1,
+      hideout: { kind: "ready" },
+    };
     duringRemoval = () => useHotSwapStatus.setState({ status: fresh });
 
     await pauseNextMatch("matchmaking");
@@ -649,7 +652,7 @@ describe("updateNextMatch", () => {
 
     duringRemoval = () => {};
     await pauseNextMatch("matchmaking");
-    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+    expect(useHotSwapStatus.getState().status).toEqual(PAUSED);
   });
 
   it("stays paused over a removal the game makes wait", async () => {
@@ -658,7 +661,7 @@ describe("updateNextMatch", () => {
 
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
 
-    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+    expect(useHotSwapStatus.getState().status).toEqual(PAUSED);
   });
 
   it("takes the skins back out when matchmaking starts during the apply", async () => {
@@ -672,7 +675,7 @@ describe("updateNextMatch", () => {
     expect(applied).toEqual([["a"]]);
     expect(hideoutApplied).toEqual([]);
     expect(removals).toBe(1);
-    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+    expect(useHotSwapStatus.getState().status).toEqual(PAUSED);
   });
 
   it("stops copying the hideout once matchmaking starts", async () => {
@@ -690,7 +693,7 @@ describe("updateNextMatch", () => {
       await hideoutSettled();
 
       expect(hideoutApplied).toEqual([["a"]]);
-      expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+      expect(useHotSwapStatus.getState().status).toEqual(PAUSED);
     } finally {
       jest.useRealTimers();
     }
@@ -699,7 +702,7 @@ describe("updateNextMatch", () => {
   it("drops the paused status once the pause ends, even with nothing to apply", async () => {
     matchmaking = "active";
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
-    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+    expect(useHotSwapStatus.getState().status).toEqual(PAUSED);
 
     matchmaking = "idle";
     await updateNextMatch(true, true, null, false);

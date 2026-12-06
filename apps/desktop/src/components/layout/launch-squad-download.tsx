@@ -2,25 +2,20 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { Progress } from "@deadlock-mods/ui/components/progress";
 import { RocketLaunchIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
-import { RECEPTION_LINE_BUTTON } from "@/components/squads/prompt-button-classes";
-import { useLaunchProgress } from "@/lib/launch-progress";
+import { squadButtonVariants } from "@/components/squads/squad-button-variants";
 import { combineDownloads, skinDownload } from "@/lib/squads/download-progress";
+import { useSquadsLaunchProgress } from "@/lib/squads/squads-launch-progress";
 import { usePersistedStore } from "@/lib/store";
 import { formatSize } from "@/lib/utils";
 
-type LaunchSquadDownloadProps = {
-  remoteIds: readonly string[];
-};
-
-export const LaunchSquadDownload = ({
-  remoteIds,
-}: LaunchSquadDownloadProps) => {
+/** The friends' skins a launch waits for; nothing once no launch waits. */
+export const LaunchSquadDownload = () => {
   const { t } = useTranslation();
   const localMods = usePersistedStore((state) => state.localMods);
   const modProgress = usePersistedStore((state) => state.modProgress);
-  const launchWithout = useLaunchProgress(
-    (state) => state.launchWithoutSquadSkins,
-  );
+  const remoteIds = useSquadsLaunchProgress((state) => state.wait?.remoteIds);
+  const launchWithout = useSquadsLaunchProgress((state) => state.launchWithout);
+  if (!remoteIds) return null;
   const skins = remoteIds.map((remoteId) => {
     const mod = localMods.find((local) => local.remoteId === remoteId);
     return {
@@ -42,21 +37,21 @@ export const LaunchSquadDownload = ({
       className='mt-5 flex w-full flex-col items-center gap-3.5 text-center'>
       <RocketLaunchIcon aria-hidden className='size-7 text-primary' />
       <p className='font-bold text-base leading-[1.21]'>
-        {t("squads.redesign.f.launchDownload.title")}
+        {t("squads.states.launchDownload.title")}
       </p>
       {current?.name && (
         <p className='text-muted-foreground text-xs leading-[1.21]'>
           {skins.length > 1
-            ? t("squads.redesign.f.launchDownload.oneOfSeveral", {
+            ? t("squads.states.launchDownload.oneOfSeveral", {
                 name: current.name,
                 index: currentIndex + 1,
                 total: skins.length,
               })
-            : t("squads.redesign.f.launchDownload.one", { name: current.name })}
+            : t("squads.states.launchDownload.one", { name: current.name })}
         </p>
       )}
       <Progress
-        aria-label={t("squads.redesign.f.launchDownload.title")}
+        aria-label={t("squads.states.launchDownload.title")}
         className='h-2 rounded-full bg-[#1E1A18] [&>div]:duration-200 [&>div]:ease-out'
         value={percent}
       />
@@ -70,7 +65,7 @@ export const LaunchSquadDownload = ({
           : t("squads.member.download.percent", { percent })}
       </p>
       <Button
-        className={RECEPTION_LINE_BUTTON.outline}
+        className={squadButtonVariants({ size: "line", variant: "outline" })}
         onClick={launchWithout}
         size='sm'
         variant='outline'>

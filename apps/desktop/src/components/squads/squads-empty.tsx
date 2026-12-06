@@ -5,7 +5,7 @@ import { FriendsSheet } from "@/components/friends/friends-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { heroCardImage, portraitHeroes } from "@/lib/foundry-default-skins";
 import { usePersistedStore } from "@/lib/store";
-import { SQUADS_CARD_CLASS } from "./squads-card-class";
+import { SquadsCard } from "./squads-card";
 import { SquadsStateButton } from "./squads-state-button";
 
 const PORTRAITS = 3;
@@ -18,7 +18,7 @@ export const SquadsEmpty = () => {
   const [friendsOpen, setFriendsOpen] = useState(false);
 
   return (
-    <section className={`${SQUADS_CARD_CLASS} items-center`}>
+    <SquadsCard className='items-center' padding='regular' stacked>
       <div aria-hidden className='flex -space-x-2.5'>
         {portraitHeroes(mains, PORTRAITS).map((hero) => (
           <img
@@ -30,15 +30,15 @@ export const SquadsEmpty = () => {
         ))}
       </div>
       <p className='font-bold text-[15px] leading-[1.2]'>
-        {t("squads.redesign.f.empty.title")}
+        {t("squads.states.empty.title")}
       </p>
       <p className='w-full max-w-[300px] text-muted-foreground text-xs leading-[1.45]'>
-        {t("squads.redesign.f.empty.body")}
+        {t("squads.states.empty.body")}
       </p>
       <SquadsStateButton
         icon={<UserPlusIcon />}
         onClick={() => setFriendsOpen(true)}>
-        {t("squads.redesign.f.empty.addFriends")}
+        {t("squads.states.empty.addFriends")}
       </SquadsStateButton>
       <FriendsSheet
         onOpenChange={setFriendsOpen}
@@ -50,6 +50,6 @@ export const SquadsEmpty = () => {
         open={friendsOpen}
         userName={user?.name ?? user?.email ?? ""}
       />
-    </section>
+    </SquadsCard>
   );
 };

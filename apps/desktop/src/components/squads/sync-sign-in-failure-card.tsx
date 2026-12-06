@@ -6,8 +6,8 @@ import {
 } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { SQUADS_CARD_CLASS } from "./squads-card-class";
-import { PROMPT_OUTLINE_BUTTON } from "./prompt-button-classes";
+import { SquadsCard } from "./squads-card";
+import { squadButtonVariants } from "./squad-button-variants";
 import type { SignInFailureReason } from "./use-sign-in-failure";
 
 type SyncSignInFailureCardProps = {
@@ -26,40 +26,46 @@ export const SyncSignInFailureCard = ({
   const { t } = useTranslation();
 
   return (
-    <section className={SQUADS_CARD_CLASS} role='alert'>
+    <SquadsCard padding='regular' role='alert' stacked>
       <div className='flex items-start gap-2.5'>
         <WarningCircleIcon
           aria-hidden
-          className='size-[18px] shrink-0 text-[#F87171]'
+          className='size-[18px] shrink-0 text-[rgb(var(--squad-danger))]'
         />
         <div className='flex min-w-0 flex-col gap-[3px]'>
           <p className='font-bold text-[13px] leading-[1.21]'>
-            {t(`squads.redesign.f.connect.failed.${reason}.title`)}
+            {t(`squads.states.connect.failed.${reason}.title`)}
           </p>
           <p className='text-muted-foreground text-xs leading-[1.45]'>
-            {t(`squads.redesign.f.connect.failed.${reason}.body`)}
+            {t(`squads.states.connect.failed.${reason}.body`)}
           </p>
         </div>
       </div>
       {reason === "invalidResponse" ? (
         <Button
-          className={cn(PROMPT_OUTLINE_BUTTON, "self-start")}
+          className={cn(
+            squadButtonVariants({ size: "prompt", variant: "outline" }),
+            "self-start",
+          )}
           disabled={busy}
           icon={<PencilSimpleIcon />}
           onClick={onChangeAddress}
           variant='outline'>
-          {t("squads.redesign.f.connect.failed.changeAddress")}
+          {t("squads.states.connect.failed.changeAddress")}
         </Button>
       ) : (
         <Button
-          className={cn(PROMPT_OUTLINE_BUTTON, "self-start")}
+          className={cn(
+            squadButtonVariants({ size: "prompt", variant: "outline" }),
+            "self-start",
+          )}
           disabled={busy}
           icon={<ArrowClockwiseIcon />}
           onClick={onRetry}
           variant='outline'>
-          {t("squads.redesign.f.connect.failed.tryAgain")}
+          {t("squads.states.connect.failed.tryAgain")}
         </Button>
       )}
-    </section>
+    </SquadsCard>
   );
 };

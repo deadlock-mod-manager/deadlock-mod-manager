@@ -5,13 +5,11 @@ import { useTranslation } from "react-i18next";
 import { squadsKey } from "@/lib/squads/use-squads";
 import { cn } from "@/lib/utils";
 import { useSyncServerInfo } from "@/lib/sync/use-sync-auth";
+import { useSquadsSession } from "./squads-session-context";
 
-export const RecheckServerButton = ({
-  serverOrigin,
-}: {
-  serverOrigin: string;
-}) => {
+export const RecheckServerButton = () => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const queryClient = useQueryClient();
   const check = useSyncServerInfo(serverOrigin);
   const label = t("squads.server.recheck");

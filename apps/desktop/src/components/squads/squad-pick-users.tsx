@@ -2,25 +2,22 @@ import type { SquadMember } from "@deadlock-mods/shared";
 import { UsersIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { memberLabel } from "@/lib/squads/member-label";
+import { useSquadsSession } from "./squads-session-context";
 
 type SquadPickUsersProps = {
   usedBy: readonly string[];
   members: readonly SquadMember[];
-  steamId: string;
 };
 
 /** The members using a pick, the user first as "you". */
-export const SquadPickUsers = ({
-  usedBy,
-  members,
-  steamId,
-}: SquadPickUsersProps) => {
+export const SquadPickUsers = ({ usedBy, members }: SquadPickUsersProps) => {
   const { t } = useTranslation();
+  const { steamId } = useSquadsSession();
   const names = [...usedBy]
     .sort((a, b) => Number(b === steamId) - Number(a === steamId))
     .map((id) =>
       id === steamId
-        ? t("squads.redesign.e.picks.you")
+        ? t("squads.ownServer.picks.you")
         : memberLabel(
             members.find((member) => member.steamId === id) ?? {
               steamId: id,

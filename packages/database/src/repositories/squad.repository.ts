@@ -1,5 +1,5 @@
 import { RuntimeError } from "@deadlock-mods/common";
-import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "../client";
 import { account, user } from "../schema/auth";
@@ -49,6 +49,54 @@ type StatusFields = Pick<
   SquadProfileRow,
   "inGameAt" | "activity" | "coPlayers" | "coPlayersAt"
 >;
+
+export type PublishedLoadout = { revision: number; updatedAt: Date };
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Locks both users in a fixed order, so crossing calls can't deadlock or both pass a check. */
+const lockPair = async (
+  tx: Transaction,
+  firstUserId: string,
+  secondUserId: string,
+): Promise<void> => {
+  await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(inArray(user.id, [firstUserId, secondUserId]))
+    .orderBy(user.id)
+    .for("update");
+};
+
+const friendCounts = async (
+  tx: Transaction,
+  userIds: string[],
+): Promise<Map<string, number>> => {
+  const rows = await tx
+    .select({
+      userId: squadFriendships.userId,
+      value: sql<number>`count(*)::int`,
+    })
+    .from(squadFriendships)
+    .where(inArray(squadFriendships.userId, userIds))
+    .groupBy(squadFriendships.userId);
+  return new Map(rows.map((row) => [row.userId, row.value]));
+};
+
+const befriend = async (
+  tx: Transaction,
+  firstUserId: string,
+  secondUserId: string,
+  now: Date,
+): Promise<void> => {
+  await tx
+    .insert(squadFriendships)
+    .values([
+      { userId: firstUserId, friendUserId: secondUserId, createdAt: now },
+      { userId: secondUserId, friendUserId: firstUserId, createdAt: now },
+    ])
+    .onConflictDoNothing();
+};
 
 /** Friends, requests and shared state of Squads over the DMM backend, keyed by DMM user and Steam ID. */
 export class SquadRepository {
@@ -137,20 +185,22 @@ export class SquadRepository {
       eq(steamAccount.userId, user.id),
       eq(steamAccount.providerId, STEAM_PROVIDER),
     );
-    const incoming = await this.db
-      .select(columns)
-      .from(squadFriendRequests)
-      .innerJoin(user, eq(user.id, squadFriendRequests.fromUserId))
-      .innerJoin(steamAccount, steamJoin)
-      .where(eq(squadFriendRequests.toUserId, userId))
-      .orderBy(squadFriendRequests.createdAt);
-    const outgoing = await this.db
-      .select(columns)
-      .from(squadFriendRequests)
-      .innerJoin(user, eq(user.id, squadFriendRequests.toUserId))
-      .innerJoin(steamAccount, steamJoin)
-      .where(eq(squadFriendRequests.fromUserId, userId))
-      .orderBy(squadFriendRequests.createdAt);
+    const [incoming, outgoing] = await Promise.all([
+      this.db
+        .select(columns)
+        .from(squadFriendRequests)
+        .innerJoin(user, eq(user.id, squadFriendRequests.fromUserId))
+        .innerJoin(steamAccount, steamJoin)
+        .where(eq(squadFriendRequests.toUserId, userId))
+        .orderBy(squadFriendRequests.createdAt),
+      this.db
+        .select(columns)
+        .from(squadFriendRequests)
+        .innerJoin(user, eq(user.id, squadFriendRequests.toUserId))
+        .innerJoin(steamAccount, steamJoin)
+        .where(eq(squadFriendRequests.fromUserId, userId))
+        .orderBy(squadFriendRequests.createdAt),
+    ]);
     return { incoming, outgoing };
   }
 
@@ -165,15 +215,10 @@ export class SquadRepository {
       pendingLimit,
       friendLimit,
     }: { pendingLimit: number; friendLimit: number },
+    now: Date,
   ): Promise<SendFriendRequestResult> {
     return await this.db.transaction(async (tx) => {
-      // Locks both users in a fixed order, so two crossing requests can't both insert.
-      await tx
-        .select({ id: user.id })
-        .from(user)
-        .where(inArray(user.id, [fromUserId, toUserId]))
-        .orderBy(user.id)
-        .for("update");
+      await lockPair(tx, fromUserId, toUserId);
 
       const [friendship] = await tx
         .select({ userId: squadFriendships.userId })
@@ -187,18 +232,8 @@ export class SquadRepository {
         .limit(1);
       if (friendship) return "alreadyFriends";
 
-      const friendCounts = await tx
-        .select({
-          userId: squadFriendships.userId,
-          value: sql<number>`count(*)::int`,
-        })
-        .from(squadFriendships)
-        .where(inArray(squadFriendships.userId, [fromUserId, toUserId]))
-        .groupBy(squadFriendships.userId);
-      const isFull = (id: string) =>
-        friendCounts.some(
-          (row) => row.userId === id && row.value >= friendLimit,
-        );
+      const counts = await friendCounts(tx, [fromUserId, toUserId]);
+      const isFull = (id: string) => (counts.get(id) ?? 0) >= friendLimit;
       if (isFull(fromUserId)) return "limitReached";
       if (isFull(toUserId)) return "targetFull";
 
@@ -212,10 +247,7 @@ export class SquadRepository {
         )
         .returning({ id: squadFriendRequests.id });
       if (reverse) {
-        await tx.insert(squadFriendships).values([
-          { userId: fromUserId, friendUserId: toUserId },
-          { userId: toUserId, friendUserId: fromUserId },
-        ]);
+        await befriend(tx, fromUserId, toUserId, now);
         return "accepted";
       }
 
@@ -227,7 +259,7 @@ export class SquadRepository {
 
       await tx
         .insert(squadFriendRequests)
-        .values({ fromUserId, toUserId })
+        .values({ fromUserId, toUserId, createdAt: now })
         .onConflictDoNothing();
       return "sent";
     });
@@ -237,6 +269,7 @@ export class SquadRepository {
     userId: string,
     requestId: string,
     friendLimit: number,
+    now: Date,
   ): Promise<"accepted" | "notFound" | "limitReached"> {
     return await this.db.transaction(async (tx) => {
       const addressed = and(
@@ -248,14 +281,7 @@ export class SquadRepository {
         .from(squadFriendRequests)
         .where(addressed);
       if (!found) return "notFound";
-      // Locks both users in the order sendRequest does, so crossing calls can't deadlock and
-      // two acceptances for the same user see each other's friendship before the limit check.
-      await tx
-        .select({ id: user.id })
-        .from(user)
-        .where(inArray(user.id, [found.fromUserId, userId]))
-        .orderBy(user.id)
-        .for("update");
+      await lockPair(tx, found.fromUserId, userId);
       const [request] = await tx
         .select()
         .from(squadFriendRequests)
@@ -263,28 +289,15 @@ export class SquadRepository {
         .for("update");
       if (!request) return "notFound";
 
-      const friendCounts = await tx
-        .select({
-          userId: squadFriendships.userId,
-          value: sql<number>`count(*)::int`,
-        })
-        .from(squadFriendships)
-        .where(inArray(squadFriendships.userId, [request.fromUserId, userId]))
-        .groupBy(squadFriendships.userId);
-      if (friendCounts.some((row) => row.value >= friendLimit)) {
+      const counts = await friendCounts(tx, [request.fromUserId, userId]);
+      if ([...counts.values()].some((count) => count >= friendLimit)) {
         return "limitReached";
       }
 
       await tx
         .delete(squadFriendRequests)
         .where(eq(squadFriendRequests.id, request.id));
-      await tx
-        .insert(squadFriendships)
-        .values([
-          { userId, friendUserId: request.fromUserId },
-          { userId: request.fromUserId, friendUserId: userId },
-        ])
-        .onConflictDoNothing();
+      await befriend(tx, userId, request.fromUserId, now);
       return "accepted";
     });
   }
@@ -332,8 +345,12 @@ export class SquadRepository {
       .onConflictDoUpdate({ target: squadProfiles.userId, set: fields });
   }
 
-  async setStatus(userId: string, status: StatusFields): Promise<void> {
-    const fields = { ...status, lastSeenAt: new Date() };
+  async setStatus(
+    userId: string,
+    status: StatusFields,
+    now: Date,
+  ): Promise<void> {
+    const fields = { ...status, lastSeenAt: now };
     await this.db
       .insert(squadProfiles)
       .values({ userId, ...fields })
@@ -368,7 +385,7 @@ export class SquadRepository {
     userId: string,
     loadout: StoredLoadout,
     now: Date,
-  ): Promise<SquadProfileRow> {
+  ): Promise<PublishedLoadout> {
     const [row] = await this.db
       .insert(squadProfiles)
       .values({
@@ -389,7 +406,7 @@ export class SquadRepository {
       })
       .returning();
     if (!row) throw new RuntimeError("Loadout upsert returned no row");
-    return row;
+    return { revision: row.loadoutRevision, updatedAt: now };
   }
 
   /** The ids among `steamIds` whose owner lets friends find them, other than `userId`. */
@@ -406,7 +423,7 @@ export class SquadRepository {
           eq(account.providerId, STEAM_PROVIDER),
           inArray(account.accountId, [...steamIds]),
           eq(squadProfiles.discoverable, true),
-          sql`${account.userId} <> ${userId}`,
+          ne(account.userId, userId),
         ),
       );
     return rows.map((row) => row.steamId);

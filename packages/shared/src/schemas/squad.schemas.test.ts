@@ -224,6 +224,14 @@ describe("updateProfileInputSchema", () => {
     ).toBe(false);
   });
 
+  it("keeps each main once", () => {
+    expect(
+      updateProfileInputSchema.parse({
+        mains: ["hero_haze", "hero_wraith", "hero_haze"],
+      }).mains,
+    ).toEqual(["hero_haze", "hero_wraith"]);
+  });
+
   it("is stripped of discoverable by a sync.10 server, which refuses it alone", () => {
     expect(
       sync10UpdateProfileSchema.parse({

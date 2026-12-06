@@ -21,16 +21,11 @@ import { AdvancedSharing } from "./advanced-sharing";
 type SquadSettingsSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  serverOrigin: string;
-  /** Null while signed out. */
-  steamId: string | null;
 };
 
 export const SquadSettingsSheet = ({
   open,
   onOpenChange,
-  serverOrigin,
-  steamId,
 }: SquadSettingsSheetProps) => {
   const { t } = useTranslation();
   const { hash, key } = useLocation();
@@ -63,10 +58,10 @@ export const SquadSettingsSheet = ({
         side='right'>
         <SheetHeader className='flex-row items-center justify-between space-y-0 border-border border-b px-6 py-5'>
           <SheetTitle className='font-bold text-lg leading-[1.2]'>
-            {t("squads.redesign.c.sheet.title")}
+            {t("squads.settings.sheet.title")}
           </SheetTitle>
           <SheetDescription className='sr-only'>
-            {t("squads.redesign.c.sheet.description")}
+            {t("squads.settings.sheet.description")}
           </SheetDescription>
           <SheetClose
             aria-label={t("common.close")}
@@ -75,18 +70,12 @@ export const SquadSettingsSheet = ({
           </SheetClose>
         </SheetHeader>
         <div className='flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-6 pt-2 pb-6 [&>*]:shrink-0'>
-          <AdvancedSharing steamId={steamId} />
-          <AdvancedPrivacy
-            serverOrigin={serverOrigin}
-            signedIn={steamId !== null}
-          />
-          <AdvancedReceiving serverOrigin={serverOrigin} />
+          <AdvancedSharing />
+          <AdvancedPrivacy />
+          <AdvancedReceiving />
           <AdvancedDownloads />
           <AdvancedHotSwap />
-          <AdvancedAccount
-            serverOrigin={serverOrigin}
-            signedIn={steamId !== null}
-          />
+          <AdvancedAccount />
         </div>
       </SheetContent>
     </Sheet>

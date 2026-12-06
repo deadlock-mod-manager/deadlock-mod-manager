@@ -1,6 +1,6 @@
 import { Button, type ButtonProps } from "@deadlock-mods/ui/components/button";
 import { cn } from "@/lib/utils";
-import { STATE_BUTTON } from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 
 /** The state-card button of the Squads designs. */
 export const SquadsStateButton = ({
@@ -10,8 +10,10 @@ export const SquadsStateButton = ({
 }: ButtonProps) => (
   <Button
     className={cn(
-      STATE_BUTTON,
-      variant === "outline" ? "px-[13px]" : "px-3.5",
+      squadButtonVariants({
+        size: "state",
+        variant: variant === "outline" ? "outline" : "primary",
+      }),
       className,
     )}
     variant={variant}

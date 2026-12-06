@@ -41,11 +41,11 @@ pub use mod_manager::vdata_history::encode_history_index;
 pub mod proxy;
 mod reports;
 pub mod runtime_environment;
-mod squads_hud;
-mod squads_overlay;
+mod squads;
 mod staged_files;
 mod state_file;
 mod steam_user;
+mod sync;
 #[cfg_attr(target_os = "linux", path = "tray_linux.rs")]
 mod tray;
 mod updater_channel;
@@ -167,7 +167,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   builder
     .manage(game_presence::DiscordState::new())
     .manage(commands::remote_install::PendingPairing::default())
-    .manage(commands::sync::PendingSyncLogins::default())
+    .manage(sync::login::PendingSyncLogins::default())
     .on_window_event(tray::handle_window_event)
     .setup(|app| {
       #[cfg(feature = "e2e-harness")]
@@ -209,7 +209,10 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         app.add_capability(capability)?;
       }
 
-      live_match::guard::spawn(app.handle().clone());
+      if let Err(error) = squads::overlay::init(app.handle()) {
+        log::warn!("Squads overlays cannot be removed this run: {error}");
+      }
+      squads::guard::spawn();
 
       let model_assets = commands::foundry::ModelAssets::open()?;
       app
@@ -464,10 +467,10 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       hero_detector::clear_vpk_entry_cache,
       commands::vpk::check_addons_exist,
       commands::vpk::analyze_local_addons,
-      squads_overlay::apply_squads_overlay,
-      squads_overlay::remove_squads_overlays,
-      squads_overlay::get_squads_overlay_status,
-      squads_overlay::get_squads_swappable_skins,
+      commands::squads_overlay::apply_squads_overlay,
+      commands::squads_overlay::remove_squads_overlays,
+      commands::squads_overlay::get_squads_overlay_status,
+      commands::squads_overlay::get_squads_swappable_skins,
       commands::foundry::foundry_analyze_vpk,
       commands::foundry::foundry_analyze_default_hero,
       commands::foundry::foundry_resolve_mod_vpk,
@@ -575,7 +578,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::steam_user::get_steam_accounts,
       commands::steam_user::get_steam_friends,
       commands::live_match::get_live_match,
-      commands::live_match::set_matchmaking_guard,
+      commands::squads_overlay::set_matchmaking_guard,
       commands::live_match::build_live_bridge,
       commands::live_match::live_bridge_status,
       commands::live_match::update_live_bridge,
@@ -685,9 +688,9 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     ])
     .build(context)
     .expect("error while building tauri application")
-    .run(|app, event| {
+    .run(|_, event| {
       if let tauri::RunEvent::Exit = event {
-        squads_overlay::remove_on_exit(app);
+        squads::overlay::remove_on_exit();
       }
     });
 }

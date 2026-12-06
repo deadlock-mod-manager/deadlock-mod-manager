@@ -1,5 +1,6 @@
 import type { Platform } from "@tauri-apps/plugin-os";
 import { EXPERIMENTAL_FEATURES, OPTIONAL_FEATURES } from "@/lib/constants";
+import type { ExperimentalFeature } from "@/lib/store/slices/ui";
 
 export const SETTINGS_TAB_LABEL_KEYS = {
   "launch-options": "settings.launchOptions",
@@ -42,6 +43,8 @@ export type SettingsSearchSection = SearchableText & {
   id?: string;
   tab: SettingsTab;
   settings?: SearchableText[];
+  /** Hidden while this experimental feature is off. */
+  experimental?: ExperimentalFeature;
 };
 
 export type SettingsSearchResult = {
@@ -551,6 +554,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
     tab: "integrations",
     titleKey: "settings.skinSync",
     descriptionKey: "settings.skinSyncDescription",
+    experimental: "squads",
   },
   {
     tab: "match-data",

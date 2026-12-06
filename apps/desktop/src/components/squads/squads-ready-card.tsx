@@ -1,27 +1,22 @@
-import type { Squad } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
+import { SquadsCard } from "./squads-card";
 import { SquadsReadyCardCheck } from "./squads-ready-card-check";
 import { useReadyChecks } from "./squads-ready-card-checks";
 
-type SquadsReadyCardProps = {
-  squads: readonly Squad[];
-  steamId: string;
-};
-
-export const SquadsReadyCard = ({ squads, steamId }: SquadsReadyCardProps) => {
+export const SquadsReadyCard = () => {
   const { t } = useTranslation();
-  const checks = useReadyChecks(squads, steamId);
+  const checks = useReadyChecks();
 
   return (
-    <section className='flex flex-col gap-3 rounded-xl border border-foreground/5 bg-card p-[15px]'>
+    <SquadsCard border='foreground' padding='compact' stacked>
       <h2 className='font-bold text-[11px] text-muted-foreground uppercase leading-[14px] tracking-[1px]'>
-        {t("squads.redesign.b.ready.title")}
+        {t("squads.home.ready.title")}
       </h2>
       <ul className='flex flex-col gap-3'>
         {checks.map((check) => (
           <SquadsReadyCardCheck check={check} key={check.id} />
         ))}
       </ul>
-    </section>
+    </SquadsCard>
   );
 };

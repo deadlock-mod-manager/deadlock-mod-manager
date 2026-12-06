@@ -5,12 +5,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
-import { useSquadsHudLaunch } from "@/hooks/use-squads-hud";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { useLaunchProgress } from "@/lib/launch-progress";
-import { scheduleSquadsHudCleanup } from "@/lib/squads/squads-hud-library";
 import logger from "@/lib/logger";
+import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
 
@@ -21,7 +20,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
   const queryClient = useQueryClient();
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
-  const prepareSquadsHud = useSquadsHudLaunch();
+  const squadsLaunch = useSquadsLaunch();
 
   const launchMapMutation = useMutation({
     mutationFn: async (mapName: string) => {
@@ -31,7 +30,6 @@ export const useLaunchMap = (onSuccess?: () => void) => {
         logger.info("Map launch ignored: another launch is in flight");
         return false;
       }
-      let launched = false;
       try {
         await invoke("add_map_command_to_autoexec", { mapName });
 
@@ -40,9 +38,9 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
         const additionalArgs = await getAdditionalArgs();
 
-        const finishSquadsHud = await prepareSquadsHud(profileFolder);
+        const finishSquadsHud = await squadsLaunch.prepareHud(profileFolder);
         if (!(await prepareModFixes(profileFolder, () => {}))) return false;
-        launched = await launchWithCompatibilityReview(
+        const launched = await launchWithCompatibilityReview(
           async () => {
             if (isCancelled(launchId)) return false;
             await finishSquadsHud();
@@ -63,8 +61,6 @@ export const useLaunchMap = (onSuccess?: () => void) => {
         });
         return true;
       } finally {
-        // A HUD prepared for a game that never started must not wait for a close.
-        if (!launched) scheduleSquadsHudCleanup();
         finish(launchId);
       }
     },

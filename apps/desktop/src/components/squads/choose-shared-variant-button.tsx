@@ -1,7 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { chooseSharedVariant } from "@/lib/squads/reception";
+import { chooseSharedVariant } from "@/lib/squads/file-choice-store";
 import type { ModFileTree } from "@/types/mods";
 import { ChooseSharedVariantDialog } from "./choose-shared-variant-dialog";
 

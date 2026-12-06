@@ -8,7 +8,7 @@ export const SquadsEmptyMemberState = ({ reason }: { reason: EmptyReason }) => {
 
   return (
     <span className='text-muted-foreground text-xs'>
-      {t(`squads.redesign.f.memberEmpty.${reason}`)}
+      {t(`squads.states.memberEmpty.${reason}`)}
     </span>
   );
 };

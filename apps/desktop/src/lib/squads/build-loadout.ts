@@ -7,11 +7,12 @@ import {
   MAX_LOADOUT_MODS_PER_HERO,
   normalizeHero,
 } from "@deadlock-mods/shared";
-import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
+import type { HeroSelectableMod } from "@/lib/mods/hero-mods";
 import { vpkPathInArchive, vpksPerArchive } from "@/lib/mods/mod-variants";
 import { parseSubmissionSlug } from "@/lib/mods/submission-ref";
-import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
+import type { OwnSkinPick } from "@/lib/store/slices/squads";
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
+import { heroActiveSkins } from "./hero-active-skins";
 import type { HotSwapStatus } from "./hot-swap";
 
 const MAX_SELECTED_FILES = 20;
@@ -160,14 +161,7 @@ export function buildLoadout({
     ...mods,
     ...displacedMods.map((mod) => ({ ...mod, status: ModStatus.Installed })),
   ].filter(isShareable);
-  const skinsByHero = new Map(
-    [
-      ...groupModsByHero(shareable, {
-        includeExtras: false,
-        hidden: new Set(),
-      }),
-    ].map(([heroKey, group]) => [heroKey, group.activeSkins]),
-  );
+  const skinsByHero = heroActiveSkins(shareable);
   for (const [heroKey, pick] of ownPicks) {
     skinsByHero.set(heroKey, pick && isShareable(pick) ? [pick] : []);
   }

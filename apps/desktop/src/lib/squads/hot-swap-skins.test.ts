@@ -21,7 +21,7 @@ const install = (
     memberId,
     placedRemoteId: remoteId,
     displacedRemoteIds: [],
-    swapPending: true,
+    state: "pending",
   },
   uninstall: [],
 });
@@ -31,22 +31,14 @@ const defer = (action: InstallAction): ReconcileAction => ({
   action,
 });
 
-const propose = (key: string, action: InstallAction): ReconcileAction => ({
-  kind: "propose",
-  key,
-  install: action,
-  needsDownload: false,
-  replacesOwnSkin: false,
-});
-
 const downloaded = (remoteId: string, usesCriticalPaths = false) => ({
   remoteId,
   status: ModStatus.Downloaded,
   usesCriticalPaths,
 });
 
-const heroes = (plan: ReconciliationPlan, accepted: string[] = []) => {
-  const skins = hotSwapSkins(plan, (key) => accepted.includes(key), [
+const heroes = (plan: ReconciliationPlan) => {
+  const skins = hotSwapSkins(plan, [
     downloaded("haze-skin"),
     downloaded("vindicta-skin"),
     downloaded("critical-skin", true),
@@ -69,16 +61,6 @@ describe("hotSwapSkins", () => {
 
   it("leaves out installs that are not deferred, which run before launch", () => {
     expect(heroes([install("Haze", "haze-skin")]).ready).toEqual([]);
-  });
-
-  it("shows accepted proposals and leaves unanswered ones out", () => {
-    const plan = [
-      propose("p-haze", install("Haze", "haze-skin")),
-      propose("p-vindicta", install("Vindicta", "vindicta-skin")),
-    ];
-    expect(heroes(plan, ["p-vindicta"]).ready).toEqual([
-      "Vindicta:vindicta-skin",
-    ]);
   });
 
   it("keeps one skin per hero", () => {

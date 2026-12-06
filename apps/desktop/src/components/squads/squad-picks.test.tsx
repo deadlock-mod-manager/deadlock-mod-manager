@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import { ModCategory } from "@/lib/constants";
 import en from "@/locales/en.json";
+import { SquadsSessionProvider } from "./squads-session-provider";
 
 type CatalogMod = {
   remoteId: string;
@@ -226,18 +227,16 @@ const render = (squad: Squad, steamId = OTHER) => {
   installs.length = 0;
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <SquadPicks
-        serverOrigin='https://sync.test'
-        squad={squad}
-        steamId={steamId}
-      />
+      <SquadsSessionProvider serverOrigin='https://sync.test' steamId={steamId}>
+        <SquadPicks squad={squad} />
+      </SquadsSessionProvider>
     </I18nextProvider>,
   );
 };
 
 const labels = () => clicks.map((click) => click.label);
-const HIDE = "squads.redesign.e.picks.hide";
-const REMOVE_FOR_EVERYONE = "squads.redesign.e.picks.removeForEveryone";
+const HIDE = "squads.ownServer.picks.hide";
+const REMOVE_FOR_EVERYONE = "squads.ownServer.picks.removeForEveryone";
 
 /** renderToStaticMarkup escapes quotes and apostrophes in text. */
 const escaped = (text: string) =>
@@ -252,7 +251,7 @@ describe("squad picks", () => {
     const html = render(squadWith([pick("100", "Try this one")]));
     expect(html).toContain("Haze tweaks");
     expect(html).toContain(
-      escaped(i18n.t("squads.redesign.e.picks.note", { note: "Try this one" })),
+      escaped(i18n.t("squads.ownServer.picks.note", { note: "Try this one" })),
     );
     expect(html).toContain("Suggested by Alex");
     expect(installs).toEqual([{ remoteId: "100", refuseIfGameRunning: true }]);
@@ -276,7 +275,7 @@ describe("squad picks", () => {
     state.localMods = [{ remoteId: "100" }];
     const html = render(squadWith([pick("100")]));
     expect(installs).toEqual([]);
-    expect(html).toContain(i18n.t("squads.redesign.e.picks.inLibrary"));
+    expect(html).toContain(i18n.t("squads.ownServer.picks.inLibrary"));
   });
 
   it("offers no install while the game runs", () => {
@@ -298,7 +297,7 @@ describe("squad picks", () => {
     expect(installs).toEqual([]);
     expect(html).toContain(">404</p>");
     expect(html).toContain(
-      escaped(i18n.t("squads.redesign.e.picks.note", { note: "Trust me" })),
+      escaped(i18n.t("squads.ownServer.picks.note", { note: "Trust me" })),
     );
     expect(labels()).toContain(text.openOnGameBanana);
     expect(html).not.toContain("<img");
@@ -368,7 +367,7 @@ describe("squad picks", () => {
   it("lists who uses a pick with the user first, and nothing from older servers", () => {
     expect(render(squadWith([pick("100", null, [ADDER, OTHER])]))).toContain(
       i18n.t("squads.picks.usedBy", {
-        names: `${i18n.t("squads.redesign.e.picks.you")}, Alex`,
+        names: `${i18n.t("squads.ownServer.picks.you")}, Alex`,
       }),
     );
     expect(render(squadWith([pick("100", null, [])]))).toContain(
@@ -399,12 +398,13 @@ describe("squad pick note editor", () => {
     updateNote.mockClear();
     renderToStaticMarkup(
       <I18nextProvider i18n={i18n}>
-        <SquadPickNoteEditor
-          onClose={onClose}
-          pick={pick("100", note, [])}
-          serverOrigin='https://sync.test'
-          squadId='squad-1'
-        />
+        <SquadsSessionProvider serverOrigin='https://sync.test' steamId={OTHER}>
+          <SquadPickNoteEditor
+            onClose={onClose}
+            pick={pick("100", note, [])}
+            squadId='squad-1'
+          />
+        </SquadsSessionProvider>
       </I18nextProvider>,
     );
   };

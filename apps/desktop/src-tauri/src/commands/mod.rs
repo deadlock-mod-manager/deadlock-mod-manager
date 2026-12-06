@@ -50,6 +50,7 @@ pub mod server_profiles;
 pub mod shards;
 pub mod source_install;
 pub mod squads_hud;
+pub mod squads_overlay;
 pub mod staged_files;
 pub mod steam_user;
 pub mod sync;

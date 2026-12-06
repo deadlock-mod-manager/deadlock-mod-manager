@@ -10,6 +10,7 @@ import {
   type CreateSquadInput,
   type CreateSquadResponse,
   createSquadResponseSchema,
+  fillRoute,
   type IncomingFriendInvitation,
   incomingFriendInvitationsResponseSchema,
   type JoinSquadInput,
@@ -38,19 +39,14 @@ import type { SquadsBackend } from "@/lib/sync/squads-backend";
 import { squadsBackend } from "@/lib/sync/squads-backends";
 
 const logger = createLogger("squads");
-const SQUADS_ROUTE = SYNC_ROUTES.squads;
-const INVITATIONS_ROUTE = SYNC_ROUTES.invitations;
 const noContent = z.null();
-
-const squadRoute = (squadId: string) =>
-  `${SQUADS_ROUTE}/${encodeURIComponent(squadId)}`;
 
 /** The Squads calls over `backend`, so another backend can stand in for the self-hosted server. */
 export const createSquadsApi = ({
   request,
 }: Pick<SquadsBackend, "request">) => {
   const listSquads = (serverOrigin: string): Promise<Squad[]> =>
-    request(serverOrigin, "GET", SQUADS_ROUTE, squadsResponseSchema);
+    request(serverOrigin, "GET", SYNC_ROUTES.squads, squadsResponseSchema);
 
   const createSquad = (
     serverOrigin: string,
@@ -59,7 +55,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "POST",
-      SQUADS_ROUTE,
+      SYNC_ROUTES.squads,
       createSquadResponseSchema,
       input,
     );
@@ -78,16 +74,26 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "POST",
-      `${squadRoute(squadId)}/invites`,
+      fillRoute(SYNC_ROUTES.squadInvites, { squadId }),
       squadInviteSchema,
       input,
     );
 
   const leaveSquad = (serverOrigin: string, squadId: string): Promise<null> =>
-    request(serverOrigin, "POST", `${squadRoute(squadId)}/leave`, noContent);
+    request(
+      serverOrigin,
+      "POST",
+      fillRoute(SYNC_ROUTES.squadLeave, { squadId }),
+      noContent,
+    );
 
   const deleteSquad = (serverOrigin: string, squadId: string): Promise<null> =>
-    request(serverOrigin, "DELETE", squadRoute(squadId), noContent);
+    request(
+      serverOrigin,
+      "DELETE",
+      fillRoute(SYNC_ROUTES.squad, { squadId }),
+      noContent,
+    );
 
   const kickSquadMember = (
     serverOrigin: string,
@@ -97,7 +103,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "DELETE",
-      `${squadRoute(squadId)}/members/${encodeURIComponent(steamId)}`,
+      fillRoute(SYNC_ROUTES.squadMember, { squadId, steamId }),
       noContent,
     );
 
@@ -106,9 +112,13 @@ export const createSquadsApi = ({
     squadId: string,
     sharesSkins: boolean,
   ): Promise<null> =>
-    request(serverOrigin, "PATCH", `${squadRoute(squadId)}/me`, noContent, {
-      sharesSkins,
-    });
+    request(
+      serverOrigin,
+      "PATCH",
+      fillRoute(SYNC_ROUTES.squadMe, { squadId }),
+      noContent,
+      { sharesSkins },
+    );
 
   const addSquadPick = (
     serverOrigin: string,
@@ -118,7 +128,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "POST",
-      `${squadRoute(squadId)}/picks`,
+      fillRoute(SYNC_ROUTES.squadPicks, { squadId }),
       squadSchema,
       input,
     );
@@ -131,7 +141,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "DELETE",
-      `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
+      fillRoute(SYNC_ROUTES.squadPick, { squadId, remoteId }),
       noContent,
     );
 
@@ -144,7 +154,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "PATCH",
-      `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
+      fillRoute(SYNC_ROUTES.squadPick, { squadId, remoteId }),
       noContent,
       input,
     );
@@ -157,7 +167,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "PUT",
-      `${squadRoute(squadId)}/picks/uses`,
+      fillRoute(SYNC_ROUTES.squadPickUses, { squadId }),
       noContent,
       input,
     );
@@ -170,7 +180,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "POST",
-      `${squadRoute(squadId)}/invitations`,
+      fillRoute(SYNC_ROUTES.squadInvitations, { squadId }),
       noContent,
       input,
     );
@@ -183,12 +193,9 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "DELETE",
-      `${squadRoute(squadId)}/invitations/${encodeURIComponent(steamId)}`,
+      fillRoute(SYNC_ROUTES.squadInvitation, { squadId, steamId }),
       noContent,
     );
-
-  const invitationRoute = (squadId: string) =>
-    `${INVITATIONS_ROUTE}/${encodeURIComponent(squadId)}`;
 
   const listIncomingInvitations = (
     serverOrigin: string,
@@ -196,7 +203,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "GET",
-      INVITATIONS_ROUTE,
+      SYNC_ROUTES.invitations,
       incomingFriendInvitationsResponseSchema,
     );
 
@@ -207,7 +214,7 @@ export const createSquadsApi = ({
     request(
       serverOrigin,
       "POST",
-      `${invitationRoute(squadId)}/accept`,
+      fillRoute(SYNC_ROUTES.acceptInvitation, { squadId }),
       squadSchema,
     );
 
@@ -215,7 +222,12 @@ export const createSquadsApi = ({
     serverOrigin: string,
     squadId: string,
   ): Promise<null> =>
-    request(serverOrigin, "DELETE", invitationRoute(squadId), noContent);
+    request(
+      serverOrigin,
+      "DELETE",
+      fillRoute(SYNC_ROUTES.invitation, { squadId }),
+      noContent,
+    );
 
   const updateProfile = (
     serverOrigin: string,

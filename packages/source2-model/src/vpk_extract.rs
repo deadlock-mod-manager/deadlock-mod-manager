@@ -178,7 +178,7 @@ impl VpkArchive {
 
     /// Return the actual byte source without reading it. A present corrupt override still wins.
     pub fn entry_source(&self, entry_path: &str) -> Option<PreviewDependency> {
-        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        let key = entry_key(entry_path);
         let overlay = self.overlay_path(entry_path).is_some();
         if overlay || self.entry_index.contains_key(&key) {
             return Some(PreviewDependency {
@@ -248,7 +248,7 @@ impl VpkArchive {
 
     /// An entry's unpacked size, read from the directory without touching its data.
     pub fn entry_size(&self, entry_path: &str) -> Option<u64> {
-        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        let key = entry_key(entry_path);
         self.entry_index
             .get(&key)
             .and_then(|index| self.entries.get(*index))
@@ -257,9 +257,7 @@ impl VpkArchive {
 
     pub fn contains_entry(&self, entry_path: &str) -> bool {
         self.overlay_path(entry_path).is_some()
-            || self
-                .entry_index
-                .contains_key(&entry_path.replace('\\', "/").to_ascii_lowercase())
+            || self.entry_index.contains_key(&entry_key(entry_path))
             || self.fallback_for(entry_path).is_some()
     }
 
@@ -272,7 +270,7 @@ impl VpkArchive {
 
     /// Whether an entry stores a prefix in the directory tree. Extraction includes this prefix.
     pub fn has_preload_bytes(&self, entry_path: &str) -> bool {
-        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        let key = entry_key(entry_path);
         self.entry_index
             .get(&key)
             .and_then(|index| self.entries.get(*index))
@@ -289,7 +287,7 @@ impl VpkArchive {
         if let Some(overlay) = self.overlay_path(entry_path) {
             return Ok(fs::read(overlay)?);
         }
-        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        let key = entry_key(entry_path);
         let Some(entry) = self
             .entry_index
             .get(&key)
@@ -326,7 +324,7 @@ impl VpkArchive {
             }
             return Ok(bytes);
         }
-        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        let key = entry_key(entry_path);
         if let Some(entry) = self
             .entry_index
             .get(&key)
@@ -360,7 +358,7 @@ impl VpkArchive {
             file.take(max_len).read_to_end(&mut bytes)?;
             return Ok((bytes, size));
         }
-        let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+        let key = entry_key(entry_path);
         let Some(entry) = self
             .entry_index
             .get(&key)
@@ -459,7 +457,7 @@ impl VpkArchive {
     pub fn extract_entries_to(&self, dest_dir: &Path, entry_paths: &[String]) -> Result<usize> {
         let mut written = 0usize;
         for entry_path in entry_paths {
-            let key = entry_path.replace('\\', "/").to_ascii_lowercase();
+            let key = entry_key(entry_path);
             if let Some(entry) = self
                 .entry_index
                 .get(&key)
@@ -485,6 +483,12 @@ impl VpkArchive {
         fs::write(&out_path, &data)?;
         Ok(1)
     }
+}
+
+/// The key an entry is looked up by: forward slashes, ASCII lowercase, as the
+/// game matches VPK paths.
+pub fn entry_key(entry_path: &str) -> String {
+    entry_path.replace('\\', "/").to_ascii_lowercase()
 }
 
 /// Normalize resource separators, rejecting empty, dot, parent, drive, stream,

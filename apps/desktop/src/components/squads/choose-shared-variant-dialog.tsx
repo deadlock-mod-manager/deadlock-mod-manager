@@ -1,4 +1,3 @@
-import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Dialog,
   DialogContent,
@@ -20,7 +19,7 @@ import type { ModFile, ModFileTree } from "@/types/mods";
 import { ChooseSharedVariantCheckboxRow } from "./choose-shared-variant-checkbox-row";
 import { VARIANT_RADIO } from "./choose-shared-variant-control-classes";
 import { ChooseSharedVariantFileRow } from "./choose-shared-variant-file-row";
-import { SKIN_DIALOG_BUTTON } from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 import { SKIN_DIALOG } from "./squad-dialog-classes";
 import { SquadDialogIcon } from "./squad-dialog-icon";
 import {
@@ -115,24 +114,24 @@ export const ChooseSharedVariantDialog = ({
               <FilesIcon />
             </SquadDialogIcon>
             <DialogTitle className={SKIN_DIALOG.title}>
-              {t("squads.redesign.f.chooseFiles.title", { mod: modName })}
+              {t("squads.states.chooseFiles.title", { mod: modName })}
             </DialogTitle>
           </div>
           <DialogDescription className={SKIN_DIALOG.description}>
             {versions
               ? memberName
-                ? t("squads.redesign.f.chooseFiles.versionsFromFriend", {
+                ? t("squads.states.chooseFiles.versionsFromFriend", {
                     name: memberName,
                   })
-                : t("squads.redesign.f.chooseFiles.versions")
-              : t("squads.redesign.f.chooseFiles.files")}
+                : t("squads.states.chooseFiles.versions")
+              : t("squads.states.chooseFiles.files")}
           </DialogDescription>
         </DialogHeader>
         <div className={cn(SKIN_DIALOG.body, "min-h-0 overflow-y-auto")}>
           {versions && (
             <>
               <p className={SQUAD_FIELD_LABEL}>
-                {t("squads.redesign.f.chooseFiles.versionLabel")}
+                {t("squads.states.chooseFiles.versionLabel")}
               </p>
               <RadioGroup
                 className='gap-3'
@@ -158,7 +157,7 @@ export const ChooseSharedVariantDialog = ({
               </RadioGroup>
               {extraEntries.length > 0 && (
                 <p className={SQUAD_FIELD_LABEL}>
-                  {t("squads.redesign.f.chooseFiles.extrasLabel")}
+                  {t("squads.states.chooseFiles.extrasLabel")}
                 </p>
               )}
             </>
@@ -175,22 +174,17 @@ export const ChooseSharedVariantDialog = ({
           {memberName && (
             <p className={SQUAD_FIELD_NOTICE}>
               <InfoIcon aria-hidden />
-              {t("squads.redesign.f.chooseFiles.onlyYourPc")}
+              {t("squads.states.chooseFiles.onlyYourPc")}
             </p>
           )}
         </div>
         <DialogFooter className={SKIN_DIALOG.footer}>
-          <Button
-            className={SKIN_DIALOG_BUTTON.ghost}
-            onClick={() => onOpenChange(false)}
-            variant='ghost'>
-            {t("squads.redesign.f.chooseFiles.cancel")}
-          </Button>
-          <Button
-            className={SKIN_DIALOG_BUTTON.primary}
-            disabled={selected.size === 0}
-            icon={<CheckIcon />}
-            onClick={() =>
+          <SquadDialogActions
+            actionDisabled={selected.size === 0}
+            actionIcon={<CheckIcon />}
+            actionLabel={t("squads.states.chooseFiles.confirm")}
+            cancelLabel={t("squads.states.chooseFiles.cancel")}
+            onAction={() =>
               onConfirm({
                 ...tree,
                 files: tree.files.map((file, index) => ({
@@ -198,9 +192,10 @@ export const ChooseSharedVariantDialog = ({
                   is_selected: selected.has(index),
                 })),
               })
-            }>
-            {t("squads.redesign.f.chooseFiles.confirm")}
-          </Button>
+            }
+            onCancel={() => onOpenChange(false)}
+            size='skin'
+          />
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -4,16 +4,20 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import useInstallWithCollection from "@/hooks/use-install-with-collection";
-import { isSquadsHud } from "@/lib/constants";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
+
+type PerformInstallOptions = {
+  entryPoint?: ModEntryPoint;
+  keepBothWith?: string[];
+  /** Fail instead of offering the game guard override while the game runs. */
+  refuseIfGameRunning?: boolean;
+};
 
 export type UseInstallActionReturn = {
   performInstall: (
     mod: LocalMod,
-    entryPoint?: ModEntryPoint,
-    keepBothWith?: string[],
-    refuseIfGameRunning?: boolean,
+    options?: PerformInstallOptions,
   ) => Promise<void>;
   isAnalyzing: boolean;
   currentFileTree: ModFileTree | null;
@@ -31,9 +35,6 @@ export const useInstallAction = (): UseInstallActionReturn => {
   const setModEnabledInCurrentProfile = usePersistedStore(
     (state) => state.setModEnabledInCurrentProfile,
   );
-  const keepSquadDownload = usePersistedStore(
-    (state) => state.keepSquadDownload,
-  );
   const {
     install,
     isAnalyzing,
@@ -47,9 +48,11 @@ export const useInstallAction = (): UseInstallActionReturn => {
   const performInstall = useCallback(
     async (
       mod: LocalMod,
-      entryPoint: ModEntryPoint = "library",
-      keepBothWith?: string[],
-      refuseIfGameRunning?: boolean,
+      {
+        entryPoint = "library",
+        keepBothWith,
+        refuseIfGameRunning,
+      }: PerformInstallOptions = {},
     ) => {
       if (mod.usesCriticalPaths) {
         const confirmed = await confirm({
@@ -75,10 +78,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setModStatus(m.remoteId, ModStatus.Installed);
           setInstalledVpks(m.remoteId, result.installed_vpks, result.file_tree);
           setModEnabledInCurrentProfile(m.remoteId, true);
-          keepSquadDownload(m.remoteId);
-          if (!isSquadsHud(m)) {
-            toast.success(t("notifications.modInstalledSuccessfully"));
-          }
+          toast.success(t("notifications.modInstalledSuccessfully"));
         },
         onError: (m, error) => {
           setModStatus(m.remoteId, ModStatus.Downloaded);
@@ -106,7 +106,6 @@ export const useInstallAction = (): UseInstallActionReturn => {
       setModStatus,
       setInstalledVpks,
       setModEnabledInCurrentProfile,
-      keepSquadDownload,
       t,
       confirm,
     ],

@@ -1,14 +1,10 @@
 import type { Loadout } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
 import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
+import { useNeedsFileChoice } from "@/lib/squads/file-choice-store";
 import { loadoutSkins } from "@/lib/squads/loadout-skins";
-import { memberReception } from "@/lib/squads/member-reception";
-import {
-  isProposalAccepted,
-  useNeedsFileChoice,
-  useSquadProposals,
-} from "@/lib/squads/reception";
 import { useModNames } from "@/lib/squads/use-mod-names";
+import { useOpenOffers } from "@/lib/squads/use-open-offers";
 import { usePersistedStore } from "@/lib/store";
 import { MemberRowSkinChip } from "./member-row-skin-chip";
 import type { SkinState } from "./member-row-types";
@@ -27,8 +23,7 @@ export const MemberLoadout = ({ memberId, loadout }: MemberLoadoutProps) => {
   const localMods = usePersistedStore((state) => state.localMods);
   const activeProfileId = usePersistedStore((state) => state.activeProfileId);
   const records = usePersistedStore((state) => state.friendSkinRecords);
-  const proposals = useSquadProposals((state) => state.proposals);
-  const accepted = useSquadProposals((state) => state.accepted);
+  const offers = useOpenOffers(memberId);
   const skins = loadoutSkins(loadout);
   const modName = useModNames(skins.map(({ mod }) => mod.remoteId));
 
@@ -36,12 +31,10 @@ export const MemberLoadout = ({ memberId, loadout }: MemberLoadoutProps) => {
     return <SquadsEmptyMemberState reason='noSkinsForMains' />;
   }
 
-  const { placed, offered } = memberReception({
-    profileId: activeProfileId,
-    memberId,
-    records,
-    proposals,
-  });
+  const placed = records.filter(
+    (record) =>
+      record.profileId === activeProfileId && record.memberId === memberId,
+  );
   const inLibrary = new Set(localMods.map((mod) => mod.remoteId));
   const choosing = new Set(
     skinsNeedingFileChoice(
@@ -60,11 +53,11 @@ export const MemberLoadout = ({ memberId, loadout }: MemberLoadoutProps) => {
     ) {
       return "onHero";
     }
-    const proposal = offered.find(
+    const offer = offers.find(
       (entry) => entry.heroKey === heroKey && entry.remoteId === remoteId,
     );
-    if (!proposal) return null;
-    return isProposalAccepted(accepted, proposal) ? "goingOn" : "waiting";
+    if (!offer) return null;
+    return offer.status === "accepted" ? "goingOn" : "waiting";
   };
   return (
     <ul className='flex min-w-0 flex-col gap-1'>

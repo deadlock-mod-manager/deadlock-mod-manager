@@ -3,6 +3,7 @@ import * as tauriCore from "@tauri-apps/api/core";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
 import { SortType } from "@/lib/constants";
+import type { ProvenanceRecord } from "@/lib/squads/provenance";
 import type { ProxyConfig } from "./slices/network";
 import type {
   ModsFilters,
@@ -230,26 +231,26 @@ describe("persisted store integration with real production fixture", () => {
     expect(restored.proxyConfig).toEqual(before.proxyConfig);
   });
 
-  it("has a squad skin record in the state file once confirmPendingWrites says so", async () => {
+  it("has a squad skin record in the state file once flushPendingWrites says so", async () => {
     seedFromVersion(15, seededState);
     const { usePersistedStore } = await importStoreFreshly();
     await usePersistedStore.persist.rehydrate();
-    const record = {
+    const record: ProvenanceRecord = {
       profileId: createProfileId("default"),
       heroKey: "Haze",
       memberId: "76561198000000001",
       placedRemoteId: "100",
       displacedRemoteIds: ["2"],
-      swapPending: true,
+      state: "pending",
     };
 
-    const { confirmPendingWrites } = await import("./storage");
+    const { flushPendingWrites } = await import("./storage");
     const slowDisk = Promise.withResolvers<void>();
     writeGate = slowDisk.promise;
 
     usePersistedStore.getState().saveFriendSkinRecord(record);
     let onDisk: string | undefined;
-    const confirmed = confirmPendingWrites().then((saved) => {
+    const confirmed = flushPendingWrites().then((saved) => {
       onDisk = memory.get("local-config");
       return saved;
     });

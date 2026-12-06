@@ -13,29 +13,29 @@ export const SquadsIntroSteps = () => {
     <section aria-labelledby={TITLE_ID} className='flex flex-col gap-[18px]'>
       <div className='flex flex-col gap-1'>
         <p className='font-bold text-[11px] text-primary tracking-[1.5px]'>
-          {t("squads.redesign.a.intro.steps.eyebrow")}
+          {t("squads.onboarding.intro.steps.eyebrow")}
         </p>
         <h3 className='font-bold text-[22px]' id={TITLE_ID}>
-          {t("squads.redesign.a.intro.steps.title")}
+          {t("squads.onboarding.intro.steps.title")}
         </h3>
       </div>
       <ol className='grid gap-4 lg:grid-cols-3'>
         <SquadsIntroStepCard
-          body={t("squads.redesign.a.intro.steps.mainsBody")}
+          body={t("squads.onboarding.intro.steps.mainsBody")}
           number={1}
-          title={t("squads.redesign.a.intro.steps.mainsTitle")}
+          title={t("squads.onboarding.intro.steps.mainsTitle")}
           visual={<SquadsIntroMainsVisual />}
         />
         <SquadsIntroStepCard
-          body={t("squads.redesign.a.intro.steps.downloadBody")}
+          body={t("squads.onboarding.intro.steps.downloadBody")}
           number={2}
-          title={t("squads.redesign.a.intro.steps.downloadTitle")}
+          title={t("squads.onboarding.intro.steps.downloadTitle")}
           visual={<SquadsIntroDownloadVisual />}
         />
         <SquadsIntroStepCard
-          body={t("squads.redesign.a.intro.steps.lobbyBody")}
+          body={t("squads.onboarding.intro.steps.lobbyBody")}
           number={3}
-          title={t("squads.redesign.a.intro.steps.lobbyTitle")}
+          title={t("squads.onboarding.intro.steps.lobbyTitle")}
           visual={<SquadsIntroLobbyVisual />}
         />
       </ol>

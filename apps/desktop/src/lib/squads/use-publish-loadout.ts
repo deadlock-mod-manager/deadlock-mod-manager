@@ -6,16 +6,14 @@ import {
 } from "@deadlock-mods/common/client-errors";
 import type { Loadout } from "@deadlock-mods/shared";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { getEnabledMods } from "@/hooks/use-bisect";
 import { queryClient } from "@/lib/client";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
-import { syncLoginStatusKey } from "@/lib/sync/sync-client";
-import { squadsBackend } from "@/lib/sync/squads-backends";
+import { syncLoginStatusQuery } from "@/lib/sync/use-sync-auth";
 import type { SyncLoginStatus } from "@/lib/sync/sync-schemas";
-import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { ModStatus } from "@/types/mods";
 import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
 import {
@@ -28,6 +26,7 @@ import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
 import { putLoadout } from "./squads-api";
 import { squadsKey } from "./use-squads";
+import { useServerSync } from "./use-server-sync";
 
 const DEBOUNCE_MS = 5000;
 const MAX_RETRIES = 5;
@@ -95,11 +94,7 @@ const isRetryable = (error: Error): boolean =>
 
 const readLoginStatus = (origin: string): Promise<SyncLoginStatus | null> =>
   queryClient
-    .fetchQuery({
-      queryKey: syncLoginStatusKey(origin),
-      queryFn: () => squadsBackend.loginStatus(origin),
-      staleTime: 0,
-    })
+    .fetchQuery({ ...syncLoginStatusQuery(origin), staleTime: 0 })
     .catch((error) => {
       logger
         .withMetadata({ origin })
@@ -177,11 +172,7 @@ export const usePublishLoadout = () => {
     retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS),
   });
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let running = false;
-    let stale = false;
-
+  useServerSync(() => {
     const publish = async (variables: PublishVariables) => {
       try {
         await mutateAsync(variables);
@@ -193,33 +184,11 @@ export const usePublishLoadout = () => {
           .warn("Could not publish the loadout");
       }
     };
-
-    const run = async () => {
-      if (running) {
-        stale = true;
-        return;
-      }
-      running = true;
-      try {
-        await syncLoadout(lastPublished.current, publish);
-      } catch (error) {
-        logger.withError(error).error("Publishing the loadout failed");
-      } finally {
-        running = false;
-        if (stale) {
-          stale = false;
-          schedule();
-        }
-      }
-    };
-
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => void run(), DEBOUNCE_MS);
-    };
-
-    const unsubscribeStore = usePersistedStore.subscribe((state, previous) => {
-      if (
+    return {
+      debounceMs: DEBOUNCE_MS,
+      failure: "Publishing the loadout failed",
+      sync: () => syncLoadout(lastPublished.current, publish),
+      changed: (state, previous) =>
         state.localMods !== previous.localMods ||
         state.profiles !== previous.profiles ||
         state.activeProfileId !== previous.activeProfileId ||
@@ -229,31 +198,22 @@ export const usePublishLoadout = () => {
         state.mainHeroes !== previous.mainHeroes ||
         state.experimentalFeatures !== previous.experimentalFeatures ||
         state.ownSkinPicks !== previous.ownSkinPicks ||
-        state.hotSwapEnabled !== previous.hotSwapEnabled
-      ) {
-        schedule();
-      }
-    });
-    // A pick counts once the next match is known to show it.
-    const unsubscribeHotSwap = useHotSwapStatus.subscribe(schedule);
-    const unsubscribeLaunch = useLaunchProgress.subscribe((state, previous) => {
-      if (isRandomizerPending(previous) && !isRandomizerPending(state)) {
-        schedule();
-      }
-    });
-    const unsubscribeLogin = subscribeSyncLoginResults((result) => {
+        state.hotSwapEnabled !== previous.hotSwapEnabled,
+      subscribe: (schedule) => {
+        // A pick counts once the next match is known to show it.
+        const stopHotSwap = useHotSwapStatus.subscribe(schedule);
+        const stopLaunch = useLaunchProgress.subscribe((state, previous) => {
+          if (isRandomizerPending(previous) && !isRandomizerPending(state)) {
+            schedule();
+          }
+        });
+        return () => {
+          stopHotSwap();
+          stopLaunch();
+        };
+      },
       // A new sign-in may be another account, so the old publish says nothing about it.
-      lastPublished.current.delete(result.server);
-      schedule();
-    });
-    schedule();
-
-    return () => {
-      clearTimeout(timer);
-      unsubscribeStore();
-      unsubscribeHotSwap();
-      unsubscribeLaunch();
-      unsubscribeLogin();
+      signedIn: (server) => lastPublished.current.delete(server),
     };
   }, [mutateAsync]);
 };

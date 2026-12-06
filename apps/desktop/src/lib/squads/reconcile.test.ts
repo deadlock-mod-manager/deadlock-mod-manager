@@ -5,8 +5,10 @@ import {
   type ProvenanceRecord,
   sameRecord,
 } from "./provenance";
+import { squadOffers } from "./offers";
 import {
   dismissedKey,
+  friendSkinId,
   parseDismissedKey,
   planReconciliation,
 } from "./reconcile";
@@ -66,21 +68,20 @@ const record = (
   memberId: string,
   placedRemoteId: string,
   displacedRemoteIds: string[] = [],
-  swapPending = false,
+  pending = false,
 ): ProvenanceRecord => ({
   profileId: PROFILE,
   heroKey,
   memberId,
   placedRemoteId,
   displacedRemoteIds,
-  swapPending,
+  state: pending ? "pending" : "settled",
 });
 
 type World = {
   activeSkins: Record<string, string[]>;
   records: ProvenanceRecord[];
   verdicts: Record<string, ModVerdict>;
-  reportedKeys: string[];
   dismissed?: [memberId: string, heroKey: string, remoteId: string][];
 };
 
@@ -90,6 +91,14 @@ type Scenario = World & {
   gameRunning?: boolean;
   launching?: boolean;
   kept?: string[];
+  /** Answered offers, with whether the answer covered taking the user's own skin off. */
+  accepted?: [
+    memberId: string,
+    heroKey: string,
+    remoteId: string,
+    replacesOwnSkin: boolean,
+  ][];
+  downloadAhead?: string[];
 };
 
 const toInput = (scenario: Scenario): ReconciliationInput => {
@@ -103,6 +112,7 @@ const toInput = (scenario: Scenario): ReconciliationInput => {
   return {
     profileId: PROFILE,
     members: scenario.members,
+    offers: squadOffers(scenario.members),
     activeSkins: new Map(Object.entries(scenario.activeSkins)),
     records: scenario.records,
     verdicts,
@@ -110,10 +120,18 @@ const toInput = (scenario: Scenario): ReconciliationInput => {
     gameRunning: scenario.gameRunning ?? false,
     launching: scenario.launching ?? false,
     keepOwnSkinHeroes: new Set(scenario.kept),
-    reportedKeys: new Set(scenario.reportedKeys),
     dismissed: new Set(
       (scenario.dismissed ?? []).map((entry) => dismissedKey(...entry)),
     ),
+    accepted: new Map(
+      (scenario.accepted ?? []).map(
+        ([memberId, heroKey, remoteId, replacesOwnSkin]) => [
+          friendSkinId(PROFILE, memberId, heroKey, remoteId),
+          replacesOwnSkin,
+        ],
+      ),
+    ),
+    downloadAhead: new Set(scenario.downloadAhead),
   };
 };
 
@@ -124,7 +142,6 @@ const apply = (scenario: Scenario, plan: ReconciliationPlan): Scenario => {
   );
   let records = [...scenario.records];
   const verdicts = { ...scenario.verdicts };
-  const reportedKeys = [...scenario.reportedKeys];
   const setSkins = (hero: string, remove: string[], add: string[]) => {
     const kept = (activeSkins[hero] ?? []).filter((id) => !remove.includes(id));
     activeSkins[hero] = [...kept, ...add.filter((id) => !kept.includes(id))];
@@ -135,7 +152,7 @@ const apply = (scenario: Scenario, plan: ReconciliationPlan): Scenario => {
   const install = (action: InstallAction) => {
     drop(action.record);
     setSkins(action.record.heroKey, action.uninstall, [action.mod.remoteId]);
-    records.push({ ...action.record, swapPending: false });
+    records.push({ ...action.record, state: "settled" });
   };
   const restore = (action: RestoreAction) => {
     setSkins(action.record.heroKey, action.uninstall, action.reinstall);
@@ -162,16 +179,20 @@ const apply = (scenario: Scenario, plan: ReconciliationPlan): Scenario => {
         break;
       case "skip":
       case "propose":
-        reportedKeys.push(action.key);
-        break;
       case "defer":
         break;
     }
   }
-  return { ...scenario, activeSkins, records, verdicts, reportedKeys };
+  return { ...scenario, activeSkins, records, verdicts };
 };
 
 const plan = (scenario: Scenario) => planReconciliation(toInput(scenario));
+
+/** The file and record changes of a plan, without the notices every plan repeats. */
+const changes = (scenario: Scenario) =>
+  plan(scenario).filter(
+    (action) => action.kind !== "skip" && action.kind !== "propose",
+  );
 
 const reversed = <T>(items: readonly T[]): T[] =>
   items.map((_, index) => items[items.length - 1 - index]);
@@ -186,7 +207,6 @@ const scenario = (overrides: Partial<Scenario>): Scenario => ({
   activeSkins: {},
   records: [],
   verdicts: {},
-  reportedKeys: [],
   ...overrides,
 });
 
@@ -238,7 +258,6 @@ describe("planReconciliation", () => {
         ).toEqual([
           {
             kind: "skip",
-            key: "skip-offline:alice:haze:h1",
             heroKey: "haze",
             memberId: "alice",
             remoteId: "h1",
@@ -269,7 +288,6 @@ describe("planReconciliation", () => {
         },
         {
           kind: "skip",
-          key: "skip-offline:alice:haze:h1",
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",
@@ -278,7 +296,7 @@ describe("planReconciliation", () => {
       ]);
       const restored = apply(launch, plan(launch));
       expect(restored.activeSkins).toEqual({ haze: ["mine"] });
-      expect(plan({ ...restored, launching: false })).toEqual([]);
+      expect(changes({ ...restored, launching: false })).toEqual([]);
     });
 
     it("leaves an online member's skin on at launch", () => {
@@ -313,7 +331,6 @@ describe("planReconciliation", () => {
       expect(actions).toEqual([
         {
           kind: "skip",
-          key: "skip-own-skin:alice:haze:h1",
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",
@@ -323,61 +340,79 @@ describe("planReconciliation", () => {
     });
 
     it("proposes the swap in ask mode, flagged as replacing the own skin", () => {
-      const propose = findAction(
-        plan(
-          scenario({
-            ...ownSkin,
-            members: [member("alice", "ask", { haze: ["h1"] })],
-          }),
-        ),
-        "propose",
+      const actions = plan(
+        scenario({
+          ...ownSkin,
+          members: [member("alice", "ask", { haze: ["h1"] })],
+        }),
       );
 
-      expect(propose.replacesOwnSkin).toBe(true);
-      expect(propose.install.uninstall).toEqual(["mine"]);
-      expect(propose.install.record).toEqual(
-        record("haze", "alice", "h1", ["mine"], true),
-      );
+      expect(actions).toEqual([
+        {
+          kind: "propose",
+          memberId: "alice",
+          heroKey: "haze",
+          mod: { remoteId: "h1", submissionType: "mod" },
+          replacesOwnSkin: true,
+        },
+      ]);
     });
 
-    it("proposes without the flag on a bare hero", () => {
-      const propose = findAction(
-        plan(
-          scenario({
-            members: [member("alice", "ask", { haze: ["h1"] })],
-            verdicts: { h1: allowed({ downloaded: false }) },
-          }),
-        ),
-        "propose",
+    it("proposes without the flag on a bare hero and downloads nothing unasked", () => {
+      const actions = plan(
+        scenario({
+          members: [member("alice", "ask", { haze: ["h1"] })],
+          verdicts: { h1: allowed({ downloaded: false }) },
+        }),
       );
 
-      expect(propose.replacesOwnSkin).toBe(false);
-      expect(propose.needsDownload).toBe(true);
+      expect(kinds(actions)).toEqual(["propose"]);
+      expect(findAction(actions, "propose").replacesOwnSkin).toBe(false);
     });
 
-    it("asks again once the shown proposal starts replacing the own skin", () => {
-      const alice = member("alice", "ask", { haze: ["h1"] });
-      const shown = findAction(
-        plan(scenario({ members: [alice], verdicts: { h1: allowed() } })),
-        "propose",
-      );
+    it("downloads an unanswered offer ahead only for members answered everywhere", () => {
+      const start = scenario({
+        members: [member("alice", "ask", { haze: ["h1"] })],
+        verdicts: { h1: allowed({ downloaded: false }) },
+        downloadAhead: ["alice"],
+      });
 
-      const again = findAction(
-        plan(
-          scenario({
-            ...ownSkin,
-            members: [alice],
-            reportedKeys: [shown.key],
-          }),
-        ),
-        "propose",
-      );
-
-      expect(again.replacesOwnSkin).toBe(true);
-      expect(again.key).not.toBe(shown.key);
+      expect(kinds(plan(start))).toEqual(["download", "propose"]);
+      expect(kinds(plan(apply(start, plan(start))))).toEqual(["propose"]);
     });
 
-    it("leaves an already shown proposal as the hero's pick instead of falling through", () => {
+    it("puts an accepted offer on like an auto member's skin, downloading it first", () => {
+      const actions = plan(
+        scenario({
+          ...ownSkin,
+          members: [member("alice", "ask", { haze: ["h1"] })],
+          verdicts: { ...ownSkin.verdicts, h1: allowed({ downloaded: false }) },
+          accepted: [["alice", "haze", "h1", true]],
+        }),
+      );
+
+      expect(kinds(actions)).toEqual(["download", "install", "propose"]);
+      expect(findAction(actions, "install")).toEqual({
+        kind: "install",
+        mod: { remoteId: "h1", submissionType: "mod" },
+        record: record("haze", "alice", "h1", ["mine"], true),
+        uninstall: ["mine"],
+      });
+    });
+
+    it("asks again once an accepted offer starts replacing the own skin", () => {
+      const actions = plan(
+        scenario({
+          ...ownSkin,
+          members: [member("alice", "ask", { haze: ["h1"] })],
+          accepted: [["alice", "haze", "h1", false]],
+        }),
+      );
+
+      expect(kinds(actions)).toEqual(["propose"]);
+    });
+
+    it("leaves a proposal as the hero's pick instead of falling through", () => {
       const actions = plan(
         scenario({
           members: [
@@ -385,55 +420,10 @@ describe("planReconciliation", () => {
             member("bob", "auto", { haze: ["h2"] }),
           ],
           verdicts: { h1: allowed(), h2: allowed() },
-          reportedKeys: ["propose:alice:haze:h1"],
         }),
       );
 
-      expect(actions).toEqual([]);
-    });
-
-    it("stays silent about unchanged proposals and skips after the friend changes another skin", () => {
-      const before = scenario({
-        members: [
-          member("alice", "ask", { haze: ["h1"], vindicta: ["v1"] }, 1),
-          member("bob", "auto", { paradox: ["p1"] }, 1),
-        ],
-        activeSkins: { paradox: ["mine"] },
-        verdicts: { h1: allowed(), v1: allowed(), p1: allowed() },
-      });
-      const shown = apply(before, plan(before));
-
-      const actions = plan({
-        ...shown,
-        members: [
-          member("alice", "ask", { haze: ["h1"], vindicta: ["v2"] }, 2),
-          member("bob", "auto", { paradox: ["p1"] }, 2),
-        ],
-        verdicts: { ...shown.verdicts, v2: allowed() },
-      });
-
-      expect(
-        actions.map((action) =>
-          action.kind === "propose" ? action.install.mod.remoteId : action.kind,
-        ),
-      ).toEqual(["v2"]);
-    });
-
-    it("announces a changed pick once", () => {
-      const start = scenario({
-        members: [member("alice", "ask", { haze: ["h1"] }, 1)],
-        verdicts: { h1: allowed(), h2: allowed() },
-      });
-      const first = findAction(plan(start), "propose");
-      const changed = {
-        ...apply(start, [first]),
-        members: [member("alice", "ask", { haze: ["h2"] }, 2)],
-      };
-
-      const again = plan(changed);
-
-      expect(findAction(again, "propose").install.mod.remoteId).toBe("h2");
-      expect(plan(apply(changed, again))).toEqual([]);
+      expect(kinds(actions)).toEqual(["propose"]);
     });
 
     it("does nothing when the friend's skin is already the user's own", () => {
@@ -671,7 +661,6 @@ describe("planReconciliation", () => {
       expect(actions).toEqual([
         {
           kind: "skip",
-          key: `skip-${reason}:alice:haze:h1`,
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",
@@ -799,7 +788,6 @@ describe("planReconciliation", () => {
         expect(plan(dismissedH1(mode))).toEqual([
           {
             kind: "skip",
-            key: "skip-dismissed:alice:haze:h1",
             heroKey: "haze",
             memberId: "alice",
             remoteId: "h1",
@@ -836,7 +824,7 @@ describe("planReconciliation", () => {
       const actions = plan(removed);
 
       expect(kinds(actions)).toEqual(["release", "skip"]);
-      expect(plan(apply(removed, actions))).toEqual([]);
+      expect(changes(apply(removed, actions))).toEqual([]);
     });
   });
 
@@ -948,9 +936,9 @@ describe("planReconciliation", () => {
     });
 
     it("restores an interrupted swap approved on a server the user has left", () => {
-      const abandoned = {
+      const abandoned: ProvenanceRecord = {
         ...record("haze", "alice", "h1", ["mine"], true),
-        restoreOnly: true,
+        state: "undoing",
       };
       const restored = plan(
         scenario({
@@ -1048,7 +1036,6 @@ describe("planReconciliation", () => {
         { kind: "release", record: stale },
         {
           kind: "skip",
-          key: "skip-own-skin:alice:haze:h1",
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",
@@ -1187,9 +1174,22 @@ describe("planReconciliation", () => {
 
     it("replans to the same deferred changes once the downloads are done", () => {
       const first = plan(running);
-      const second = plan(apply(running, first));
+      const second = changes(apply(running, first));
 
       expect(second).toEqual(first.filter((action) => action.kind === "defer"));
+    });
+
+    it("defers an accepted offer, so it can show from the next match", () => {
+      expect(
+        kinds(
+          changes({ ...running, accepted: [["bob", "paradox", "p1", false]] }),
+        ),
+      ).toEqual([
+        "defer:restore",
+        "download",
+        "defer:install",
+        "defer:install",
+      ]);
     });
   });
 
@@ -1245,10 +1245,10 @@ describe("planReconciliation", () => {
       ],
     ];
 
-    it.each(scenarios)("replans %s to an empty plan", (_, start) => {
+    it.each(scenarios)("replans %s to no changes", (_, start) => {
       const first = plan(start);
       expect(first.length).toBeGreaterThan(0);
-      expect(plan(apply(start, first))).toEqual([]);
+      expect(changes(apply(start, first))).toEqual([]);
     });
 
     it("an accepted proposal stays put on the next plan", () => {
@@ -1256,9 +1256,9 @@ describe("planReconciliation", () => {
         members: [member("alice", "ask", { haze: ["h1"] })],
         activeSkins: { haze: ["mine"] },
         verdicts: { h1: allowed(), mine: allowed() },
+        accepted: [["alice", "haze", "h1", true]],
       });
-      const propose = findAction(plan(start), "propose");
-      const accepted = apply(start, [propose, propose.install]);
+      const accepted = apply(start, plan(start));
 
       expect(plan(accepted)).toEqual([]);
       expect(accepted.activeSkins.haze).toEqual(["h1"]);

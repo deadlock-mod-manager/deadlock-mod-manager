@@ -8,15 +8,14 @@ import { didGameExit } from "@/lib/gameinfo-auto-reset";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
 import { watchFriendLoadouts } from "@/lib/squads/friend-loadouts";
+import { setModPageOpener } from "@/lib/squads/file-choice-store";
+import { setProposalToastRenderer } from "@/lib/squads/proposals";
 import {
   isReceptionRunning,
   requestReception,
-  setModPageOpener,
-  setProposalToastRenderer,
   setReceptionCycle,
 } from "@/lib/squads/reception";
 import { receptionCycle } from "@/lib/squads/reception-cycle";
-import { scheduleSquadsHudCleanup } from "@/lib/squads/squads-hud-library";
 import { useMatchmakingGuard } from "@/lib/squads/use-matchmaking-guard";
 import { squadsKey } from "@/lib/squads/use-squads";
 import { type State, usePersistedStore } from "@/lib/store";
@@ -145,7 +144,6 @@ export const SquadReceptionRenderer = () => {
     const previous = wasRunning.current;
     wasRunning.current = gameRunning;
     if (didGameExit(previous, gameRunning)) {
-      scheduleSquadsHudCleanup();
       void requestReception("gameClosed");
     }
   }, [gameRunning]);

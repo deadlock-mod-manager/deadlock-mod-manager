@@ -5,7 +5,7 @@ import { planSquadsHud, withLast } from "./squads-hud";
 const current: SquadsHudCheck = {
   base: "current",
   libraryCopyCurrent: true,
-  hudMods: [],
+  hudMods: { mods: [], unmanaged: [] },
 };
 
 const plan = (

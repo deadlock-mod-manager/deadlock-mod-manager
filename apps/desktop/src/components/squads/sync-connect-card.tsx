@@ -6,11 +6,8 @@ import {
 } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { SQUADS_CARD_CLASS } from "./squads-card-class";
-import {
-  PROMPT_OUTLINE_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadsCard } from "./squads-card";
+import { squadButtonVariants } from "./squad-button-variants";
 
 type SyncConnectCardProps = {
   host: string;
@@ -34,7 +31,7 @@ export const SyncConnectCard = ({
   const { t } = useTranslation();
 
   return (
-    <section className={SQUADS_CARD_CLASS}>
+    <SquadsCard padding='regular' stacked>
       <div className='flex items-center gap-2.5'>
         <span
           aria-hidden
@@ -55,14 +52,14 @@ export const SyncConnectCard = ({
             />
             {t(
               online
-                ? "squads.redesign.f.connect.online"
-                : "squads.redesign.f.connect.checking",
+                ? "squads.states.connect.online"
+                : "squads.states.connect.checking",
             )}
           </p>
         </div>
       </div>
       <p className='text-[13px] text-muted-foreground leading-[1.45]'>
-        {t("squads.redesign.f.connect.body")}
+        {t("squads.states.connect.body")}
       </p>
       {joining && (
         <p className='flex items-start gap-2.5 rounded-[10px] bg-[#6FA8F5]/[0.07] px-3 py-2.5 text-[#C6DBF8] text-xs leading-[1.45]'>
@@ -70,28 +67,34 @@ export const SyncConnectCard = ({
             aria-hidden
             className='size-[15px] shrink-0 text-[#9CC3F7]'
           />
-          {t("squads.redesign.f.connect.joinAfterSignIn")}
+          {t("squads.states.connect.joinAfterSignIn")}
         </p>
       )}
       <div className='flex flex-wrap items-center gap-2'>
         <Button
-          className={PROMPT_PRIMARY_BUTTON}
+          className={squadButtonVariants({
+            size: "prompt",
+            variant: "primary",
+          })}
           disabled={signInDisabled}
           icon={<SignInIcon />}
           onClick={onSignIn}>
-          {t("squads.redesign.f.connect.signIn")}
+          {t("squads.states.connect.signIn")}
         </Button>
         <Button
-          className={PROMPT_OUTLINE_BUTTON}
+          className={squadButtonVariants({
+            size: "prompt",
+            variant: "outline",
+          })}
           disabled={changingServer}
           onClick={onChangeServer}
           variant='outline'>
-          {t("squads.redesign.f.connect.changeServer")}
+          {t("squads.states.connect.changeServer")}
         </Button>
       </div>
       <p className='text-[#A39C90] text-xs leading-[1.21]'>
-        {t("squads.redesign.f.connect.oneServerRule")}
+        {t("squads.states.connect.oneServerRule")}
       </p>
-    </section>
+    </SquadsCard>
   );
 };

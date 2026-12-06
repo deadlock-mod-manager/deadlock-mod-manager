@@ -1,45 +1,45 @@
-import { db, SquadRepository } from "@deadlock-mods/database";
 import {
   DMM_SQUADS_SYNC_PREFIX,
   incomingFriendInvitationsResponseSchema,
   lookupUsersInputSchema,
   lookupUsersResponseSchema,
+  MAX_USER_LOOKUP_IDS,
+  noContentResponseSchema,
   ownLoadoutSchema,
   ownProfileSchema,
   publishLoadoutInputSchema,
   setPickUsesInputSchema,
+  squadIdParamSchema,
   squadsResponseSchema,
   SYNC_ROUTES,
   updateProfileInputSchema,
+  updateSquadMembershipInputSchema,
   updateStatusInputSchema,
+  USER_LOOKUP_WINDOW_MS,
 } from "@deadlock-mods/shared";
-import { z } from "zod";
-import { createRateLimitMiddleware, protectedProcedure } from "../../lib/orpc";
-import { toFriendsSquad } from "../../lib/squads/friends-squad";
+import { ORPCError } from "@orpc/server";
 import {
-  loadFriendsView,
-  requireSquadCaller,
-} from "../../lib/squads/squad-caller";
-
-const squads = new SquadRepository(db);
+  createUserRateLimitMiddleware,
+  protectedProcedure,
+} from "../../lib/orpc";
+import { checkDistinctLimit } from "../../lib/rate-limiter";
+import { toFriendsSquad } from "../../services/squads/friends-squad";
+import { squads } from "../../services/squads/repository";
+import { loadFriendsView } from "../../services/squads/squad-caller";
+import { squadProcedure } from "../../services/squads/squad-procedure";
 
 const route = (path: string): `/${string}` =>
   `${DMM_SQUADS_SYNC_PREFIX}${path}`;
-const squadRoute = (suffix: string): `/${string}` =>
-  route(`${SYNC_ROUTES.squads}/{squadId}${suffix}`);
 
-const noContent = z.null();
-const squadIdParam = z.object({ squadId: z.string().min(1).max(64) });
-
-const profileRateLimit = createRateLimitMiddleware({
+const profileRateLimit = createUserRateLimitMiddleware({
   maxRequests: 20,
   windowSeconds: 600,
 });
-const statusRateLimit = createRateLimitMiddleware({
+const statusRateLimit = createUserRateLimitMiddleware({
   maxRequests: 12,
   windowSeconds: 60,
 });
-const loadoutRateLimit = createRateLimitMiddleware({
+const loadoutRateLimit = createUserRateLimitMiddleware({
   maxRequests: 60,
   windowSeconds: 600,
 });
@@ -49,102 +49,81 @@ const loadoutRateLimit = createRateLimitMiddleware({
  * through the same `SYNC_ROUTES`. Squad management, invites and picks are not offered.
  */
 export const squadsSyncRouter = {
-  getSquadsSyncProfile: protectedProcedure
+  getSquadsSyncProfile: squadProcedure
     .route({ method: "GET", path: route(SYNC_ROUTES.me) })
     .output(ownProfileSchema)
-    .handler(async ({ context }) => {
-      const caller = await requireSquadCaller(squads, context.session.user.id);
-      const profile = await squads.findProfile(caller.userId);
+    .handler(async ({ context: { squadCaller } }) => {
+      const profile = await squads.findProfile(squadCaller.userId);
       return { discoverable: profile?.discoverable ?? false };
     }),
 
-  updateSquadsSyncProfile: protectedProcedure
+  updateSquadsSyncProfile: squadProcedure
     .use(profileRateLimit)
     .route({ method: "PUT", path: route(SYNC_ROUTES.me) })
     .input(updateProfileInputSchema)
-    .output(noContent)
-    .handler(async ({ input, context }) => {
-      const caller = await requireSquadCaller(squads, context.session.user.id);
-      const mains = input.mains && [...new Set(input.mains)];
-      await squads.updateProfile(caller.userId, {
-        ...(input.displayName !== undefined && {
-          displayName: input.displayName,
-        }),
-        ...(input.discoverable !== undefined && {
-          discoverable: input.discoverable,
-        }),
-        ...(mains !== undefined && {
-          mains: mains.length > 0 ? mains : null,
-        }),
-        ...(input.mainPriorities !== undefined && {
-          mainPriorities: input.mainPriorities,
-        }),
-      });
+    .output(noContentResponseSchema)
+    .handler(async ({ input, context: { squadCaller } }) => {
+      await squads.updateProfile(squadCaller.userId, input);
       return null;
     }),
 
-  updateSquadsSyncStatus: protectedProcedure
+  updateSquadsSyncStatus: squadProcedure
     .use(statusRateLimit)
     .route({ method: "PUT", path: route(SYNC_ROUTES.myStatus) })
     .input(updateStatusInputSchema)
-    .output(noContent)
-    .handler(async ({ input, context }) => {
-      const caller = await requireSquadCaller(squads, context.session.user.id);
+    .output(noContentResponseSchema)
+    .handler(async ({ input, context: { squadCaller } }) => {
       const now = new Date();
-      const coPlayers = input.inGame
-        ? (input.coPlayers ?? []).filter(
-            (steamId) => steamId !== caller.steamId,
-          )
-        : [];
-      await squads.setStatus(caller.userId, {
-        inGameAt: input.inGame ? now : null,
-        activity: input.inGame ? (input.activity ?? null) : null,
-        coPlayers: coPlayers.length > 0 ? coPlayers : null,
-        coPlayersAt: coPlayers.length > 0 ? now : null,
-      });
+      await squads.setStatus(
+        squadCaller.userId,
+        {
+          inGameAt: input.inGame ? now : null,
+          activity: input.inGame ? (input.activity ?? null) : null,
+          coPlayers: input.inGame ? (input.coPlayers ?? null) : null,
+          coPlayersAt: input.inGame && input.coPlayers ? now : null,
+        },
+        now,
+      );
       return null;
     }),
 
-  publishSquadsSyncLoadout: protectedProcedure
+  publishSquadsSyncLoadout: squadProcedure
     .use(loadoutRateLimit)
     .route({ method: "PUT", path: route(SYNC_ROUTES.loadout) })
     .input(publishLoadoutInputSchema)
     .output(ownLoadoutSchema)
-    .handler(async ({ input, context }) => {
-      const caller = await requireSquadCaller(squads, context.session.user.id);
-      const row = await squads.publishLoadout(
-        caller.userId,
+    .handler(async ({ input, context: { squadCaller } }) => {
+      const { revision, updatedAt } = await squads.publishLoadout(
+        squadCaller.userId,
         input.loadout,
         new Date(),
       );
       return {
-        revision: row.loadoutRevision,
-        updatedAt: (row.loadoutUpdatedAt ?? new Date()).toISOString(),
+        revision,
+        updatedAt: updatedAt.toISOString(),
         loadout: input.loadout,
       };
     }),
 
-  listSquadsSyncSquads: protectedProcedure
+  listSquadsSyncSquads: squadProcedure
     .route({ method: "GET", path: route(SYNC_ROUTES.squads) })
     .output(squadsResponseSchema)
-    .handler(async ({ context }) => {
-      const caller = await requireSquadCaller(squads, context.session.user.id);
+    .handler(async ({ context: { squadCaller, session } }) => {
       const { profile, friends, now } = await loadFriendsView(
         squads,
-        caller.userId,
+        squadCaller.userId,
       );
-      const name = context.session.user.name ?? caller.steamId;
-      return [toFriendsSquad({ ...caller, name, profile }, friends, now)];
+      const name = session.user.name ?? squadCaller.steamId;
+      return [toFriendsSquad({ ...squadCaller, name, profile }, friends, now)];
     }),
 
-  setSquadsSyncSharesSkins: protectedProcedure
+  setSquadsSyncSharesSkins: squadProcedure
     .use(profileRateLimit)
-    .route({ method: "PATCH", path: squadRoute("/me") })
-    .input(squadIdParam.extend({ sharesSkins: z.boolean() }))
-    .output(noContent)
-    .handler(async ({ input, context }) => {
-      const caller = await requireSquadCaller(squads, context.session.user.id);
-      await squads.updateProfile(caller.userId, {
+    .route({ method: "PATCH", path: route(SYNC_ROUTES.squadMe) })
+    .input(squadIdParamSchema.merge(updateSquadMembershipInputSchema))
+    .output(noContentResponseSchema)
+    .handler(async ({ input, context: { squadCaller } }) => {
+      await squads.updateProfile(squadCaller.userId, {
         sharesSkins: input.sharesSkins,
       });
       return null;
@@ -152,9 +131,9 @@ export const squadsSyncRouter = {
 
   /** Friends have no squad picks; accepted so the desktop's report does not fail. */
   setSquadsSyncPickUses: protectedProcedure
-    .route({ method: "PUT", path: squadRoute("/picks/uses") })
-    .input(squadIdParam.merge(setPickUsesInputSchema))
-    .output(noContent)
+    .route({ method: "PUT", path: route(SYNC_ROUTES.squadPickUses) })
+    .input(squadIdParamSchema.merge(setPickUsesInputSchema))
+    .output(noContentResponseSchema)
     .handler(() => null),
 
   /** Friend requests replace squad invitations on the DMM backend. */
@@ -168,10 +147,22 @@ export const squadsSyncRouter = {
     .input(lookupUsersInputSchema)
     .output(lookupUsersResponseSchema)
     .handler(async ({ input, context }) => {
-      const squadUsers = await squads.findDiscoverable(
-        context.session.user.id,
+      const userId = context.session.user.id;
+      const admitted = await checkDistinctLimit(
+        `squads.lookup:${userId}`,
+        {
+          maxDistinct: MAX_USER_LOOKUP_IDS,
+          windowSeconds: USER_LOOKUP_WINDOW_MS / 1000,
+        },
         input.steamIds,
       );
-      return { squadUsers };
+      if (!admitted) {
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: "Too many different Steam IDs looked up, try again later",
+        });
+      }
+      return {
+        squadUsers: await squads.findDiscoverable(userId, input.steamIds),
+      };
     }),
 };

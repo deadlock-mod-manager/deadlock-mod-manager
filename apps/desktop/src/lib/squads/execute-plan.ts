@@ -1,13 +1,11 @@
 import type { LoadoutMod } from "@deadlock-mods/shared";
 import { createLogger } from "@/lib/logger";
-import type { ProvenanceRecord } from "./provenance";
+import { pendingRecord, type ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
 import type {
   InstallAction,
-  ProposeAction,
   ReconciliationPlan,
   RestoreAction,
-  SkipAction,
 } from "./reconcile.types";
 
 const logger = createLogger("squad-reception");
@@ -15,7 +13,8 @@ const logger = createLogger("squad-reception");
 /** Whether a mod can go on now without asking the user anything. */
 export type Readiness = "ready" | "notYet" | "never";
 
-export interface ExecutorDeps {
+/** The executor's only way to the files and the records. */
+export interface ExecutorPort {
   /** True once no new swap may start, as past the launch deadline. */
   stopped: () => boolean;
   /** Checked afresh: the plan's profile is still active and the game is closed. */
@@ -30,32 +29,37 @@ export interface ExecutorDeps {
   uninstall: (remoteId: string) => Promise<boolean>;
   /** Refuses once the plan's profile is no longer active. */
   install: (remoteId: string) => Promise<boolean>;
-  /** The user's own skin cannot go back on without asking; its record stays for a later cycle. */
-  ownSkinStuckOff: (remoteId: string) => void;
   /** Runs one swap or restore, so a launch can let the one in flight finish. */
   fileUnit: (unit: () => Promise<void>) => Promise<void>;
   /** Null while downloads wait for a later cycle, as during a launch. */
   download: ((mod: LoadoutMod) => Promise<void>) | null;
-  /** Whether this member's proposed skin downloads before the answer, so Install puts it on at once. */
-  downloadAhead: (memberId: string) => boolean;
   saveRecord: (record: ProvenanceRecord) => void;
   dropRecord: (record: ProvenanceRecord) => void;
   /** Resolves true once every record saved so far is on disk. */
   persist: () => Promise<boolean>;
-  dismiss: (key: string) => void;
-  /** A friend skin that cannot go on this session; planning counts it as dismissed. */
-  fail: (key: string) => void;
-  /** The friend's skin comes off without the user: offered again, it is asked again. */
-  forgetAnswer: (record: ProvenanceRecord) => void;
-  isAccepted: (proposeKey: string) => boolean;
-  notify: (action: SkipAction | ProposeAction) => void;
 }
+
+/** What happened to the squad's skins, for the caller to tell the user. */
+export type ExecutionEvent =
+  /** A friend's skin is on. */
+  | { kind: "placed"; record: ProvenanceRecord }
+  /** A friend's skin came off and the user's own skins are back. */
+  | { kind: "restored"; record: ProvenanceRecord }
+  /** The user put their own skin on since: the caller drops the record and dismisses the friend's skin. */
+  | { kind: "released"; record: ProvenanceRecord }
+  /** Coming off without the user: offered again, the friend's skin is asked again. */
+  | { kind: "restoring"; record: ProvenanceRecord }
+  /** The friend's skin cannot go on this session; planning counts it as dismissed. */
+  | { kind: "failed"; install: InstallAction }
+  /** The user's own skin cannot go back on without asking; its record stays for a later cycle. */
+  | { kind: "ownSkinStuckOff"; remoteId: string };
 
 export type ExecutionResult = {
   /** The game started, the profile changed or a record could not be saved: file changes wait for a later cycle. */
   halted: boolean;
   /** A swap failed and was undone; planning again picks what goes on instead. */
   failed: boolean;
+  events: ExecutionEvent[];
 };
 
 type Run = ExecutionResult & {
@@ -64,7 +68,7 @@ type Run = ExecutionResult & {
 };
 
 const haltIfBlocked = async (
-  deps: ExecutorDeps,
+  deps: ExecutorPort,
   run: ExecutionResult,
 ): Promise<boolean> => {
   if (!run.halted && (await deps.canChangeFiles())) return false;
@@ -73,7 +77,7 @@ const haltIfBlocked = async (
 };
 
 const mayStartSwap = async (
-  deps: ExecutorDeps,
+  deps: ExecutorPort,
   run: ExecutionResult,
 ): Promise<boolean> => {
   if (deps.stopped()) run.halted = true;
@@ -82,10 +86,10 @@ const mayStartSwap = async (
 
 const saveBeforeFileChange = async (
   record: ProvenanceRecord,
-  deps: ExecutorDeps,
+  deps: ExecutorPort,
   run: ExecutionResult,
 ): Promise<boolean> => {
-  deps.saveRecord({ ...record, swapPending: true });
+  deps.saveRecord(pendingRecord(record));
   if (!(await deps.persist())) {
     logger
       .withMetadata({
@@ -102,7 +106,7 @@ const saveBeforeFileChange = async (
 
 const takeOff = async (
   remoteIds: readonly string[],
-  deps: ExecutorDeps,
+  deps: ExecutorPort,
 ): Promise<boolean> => {
   for (const remoteId of remoteIds) {
     if (deps.isInstalled(remoteId) && !(await deps.uninstall(remoteId))) {
@@ -117,8 +121,8 @@ const putBack = async (
   record: ProvenanceRecord,
   uninstall: readonly string[],
   reinstall: readonly string[],
-  deps: ExecutorDeps,
-  run: ExecutionResult,
+  deps: ExecutorPort,
+  run: Run,
 ): Promise<void> => {
   if (!(await takeOff(uninstall, deps))) {
     await haltIfBlocked(deps, run);
@@ -129,7 +133,7 @@ const putBack = async (
     if (deps.isInstalled(remoteId)) continue;
     const readiness = await deps.readiness(remoteId, []);
     if (readiness === "never") {
-      deps.ownSkinStuckOff(remoteId);
+      run.events.push({ kind: "ownSkinStuckOff", remoteId });
       stuckOff = true;
       continue;
     }
@@ -138,14 +142,17 @@ const putBack = async (
       return;
     }
   }
-  if (!stuckOff) deps.dropRecord(record);
+  if (stuckOff) return;
+  deps.dropRecord(record);
+  run.events.push({ kind: "restored", record });
 };
 
 const swap = async (
-  { mod, record, uninstall }: InstallAction,
-  deps: ExecutorDeps,
+  install: InstallAction,
+  deps: ExecutorPort,
   run: Run,
 ): Promise<void> => {
+  const { mod, record, uninstall } = install;
   const key = dismissedKey(record.memberId, record.heroKey, mod.remoteId);
   if (run.released.has(key) || !(await mayStartSwap(deps, run))) return;
   const readiness = await deps.readiness(mod.remoteId, uninstall);
@@ -154,7 +161,7 @@ const swap = async (
     logger
       .withMetadata({ heroKey: record.heroKey, remoteId: mod.remoteId })
       .info("A squad skin cannot go on without asking, so it is left off");
-    deps.fail(key);
+    run.events.push({ kind: "failed", install });
     run.failed = true;
     return;
   }
@@ -169,7 +176,9 @@ const swap = async (
   }
   const done = tookOff && (placed || (await deps.install(mod.remoteId)));
   if (done) {
-    deps.saveRecord({ ...record, swapPending: false });
+    const placed: ProvenanceRecord = { ...record, state: "settled" };
+    deps.saveRecord(placed);
+    run.events.push({ kind: "placed", record: placed });
     return;
   }
   // Blocked by the game: planning again once it closes finishes or undoes the swap.
@@ -177,17 +186,17 @@ const swap = async (
   logger
     .withMetadata({ heroKey: record.heroKey, remoteId: mod.remoteId })
     .warn("A squad skin failed to go on; putting the previous skin back");
-  deps.fail(key);
+  run.events.push({ kind: "failed", install });
   run.failed = true;
   await putBack(record, [mod.remoteId], record.displacedRemoteIds, deps, run);
 };
 
 const restore = async (
   { record, uninstall, reinstall }: RestoreAction,
-  deps: ExecutorDeps,
-  run: ExecutionResult,
+  deps: ExecutorPort,
+  run: Run,
 ): Promise<void> => {
-  deps.forgetAnswer(record);
+  run.events.push({ kind: "restoring", record });
   if (!(await mayStartSwap(deps, run))) return;
   if (!(await saveBeforeFileChange(record, deps, run))) return;
   await putBack(record, uninstall, reinstall, deps, run);
@@ -200,17 +209,20 @@ const restore = async (
  */
 export async function executePlan(
   plan: ReconciliationPlan,
-  deps: ExecutorDeps,
+  deps: ExecutorPort,
 ): Promise<ExecutionResult> {
-  const run: Run = { halted: false, failed: false, released: new Set() };
+  const run: Run = {
+    halted: false,
+    failed: false,
+    events: [],
+    released: new Set(),
+  };
   for (const action of plan) {
     switch (action.kind) {
       case "release": {
         const { memberId, heroKey, placedRemoteId } = action.record;
-        const key = dismissedKey(memberId, heroKey, placedRemoteId);
-        deps.dropRecord(action.record);
-        deps.dismiss(key);
-        run.released.add(key);
+        run.released.add(dismissedKey(memberId, heroKey, placedRemoteId));
+        run.events.push({ kind: "released", record: action.record });
         break;
       }
       case "restore":
@@ -222,25 +234,11 @@ export async function executePlan(
       case "install":
         await deps.fileUnit(() => swap(action, deps, run));
         break;
-      case "propose": {
-        deps.notify(action);
-        const accepted = deps.isAccepted(action.key);
-        if (
-          action.needsDownload &&
-          (accepted || deps.downloadAhead(action.install.record.memberId))
-        ) {
-          await deps.download?.(action.install.mod);
-        } else if (accepted) {
-          await deps.fileUnit(() => swap(action.install, deps, run));
-        }
-        break;
-      }
+      case "propose":
       case "skip":
-        deps.notify(action);
-        break;
       case "defer":
         break;
     }
   }
-  return { halted: run.halted, failed: run.failed };
+  return { halted: run.halted, failed: run.failed, events: run.events };
 }

@@ -7,10 +7,7 @@ import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
 import { formatSquadDate } from "./format-squad-date";
 import { InviteShareField } from "./invite-share-field";
-import {
-  PROMPT_OUTLINE_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { squadButtonVariants } from "./squad-button-variants";
 import { SQUAD_FIELD_NOTICE } from "./squad-dialog-field-classes";
 import { SquadPromptDialog } from "./squad-prompt-dialog";
 
@@ -48,8 +45,8 @@ export const InviteCodeDialog = ({
         invite
           ? t(
               invite.link
-                ? "squads.redesign.e.invite.linkDescription"
-                : "squads.redesign.e.invite.codeDescription",
+                ? "squads.ownServer.invite.linkDescription"
+                : "squads.ownServer.invite.codeDescription",
               { date: formatSquadDate(invite.expiresAt, i18n.language) },
             )
           : ""
@@ -58,7 +55,10 @@ export const InviteCodeDialog = ({
         <>
           {onInviteSteamFriends && (
             <Button
-              className={PROMPT_OUTLINE_BUTTON}
+              className={squadButtonVariants({
+                size: "prompt",
+                variant: "outline",
+              })}
               icon={<UserPlusIcon className='size-4' />}
               onClick={onInviteSteamFriends}
               variant='outline'>
@@ -66,7 +66,10 @@ export const InviteCodeDialog = ({
             </Button>
           )}
           <Button
-            className={PROMPT_PRIMARY_BUTTON}
+            className={squadButtonVariants({
+              size: "prompt",
+              variant: "primary",
+            })}
             onClick={() => onOpenChange(false)}>
             {t("squads.invite.done")}
           </Button>
@@ -95,7 +98,7 @@ export const InviteCodeDialog = ({
             copying={copy.isPending}
             label={
               invite.link
-                ? t("squads.redesign.e.invite.codeOnly")
+                ? t("squads.ownServer.invite.codeOnly")
                 : t("squads.invite.code")
             }
             onCopy={copy.mutate}
@@ -109,7 +112,7 @@ export const InviteCodeDialog = ({
           {onInviteSteamFriends && (
             <p className={SQUAD_FIELD_NOTICE}>
               <UserPlusIcon />
-              {t("squads.redesign.e.invite.steamFriendsHint")}
+              {t("squads.ownServer.invite.steamFriendsHint")}
             </p>
           )}
         </div>

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import logger from "@/lib/logger";
 import type { LiveMatchStatus } from "@/types/generated/LiveMatchStatus";
-import type { MatchmakingGuard } from "@/types/generated/MatchmakingGuard";
+import type { MatchmakingState } from "@/types/generated/MatchmakingState";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
@@ -10,11 +10,13 @@ import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin"
 
 const applyOverlay =
   (map: SquadsOverlayMap) => (skins: SquadsOverlaySkin[], hidden: string[]) =>
-    invoke<SquadsOverlayOutcome>("apply_squads_overlay", {
-      map,
-      skins,
-      hidden,
-    });
+    skins.length === 0 && hidden.length === 0
+      ? invoke<SquadsOverlayOutcome>("remove_squads_overlays")
+      : invoke<SquadsOverlayOutcome>("apply_squads_overlay", {
+          map,
+          skins,
+          hidden,
+        });
 
 /**
  * Skins the running game shows from its next match, and mounted skins whose
@@ -39,7 +41,7 @@ export const getSquadsOverlayStatus = () =>
   invoke<SquadsOverlayStatus>("get_squads_overlay_status");
 
 /** Whether matchmaking may be under way, read fresh from the game's console log. */
-export const getMatchmakingGuard = async (): Promise<MatchmakingGuard> =>
+export const getMatchmakingGuard = async (): Promise<MatchmakingState> =>
   (await invoke<LiveMatchStatus>("get_live_match")).matchmaking;
 
 /** Turns the backend's guard on while hot swap and its matchmaking pause are both on. */

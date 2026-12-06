@@ -1,16 +1,15 @@
 import { NotFoundError } from "@deadlock-mods/common/client-errors";
 import type { Squad } from "@deadlock-mods/shared";
 import { hashKey } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { getEnabledMods } from "@/hooks/use-bisect";
 import { queryClient } from "@/lib/client";
 import { createLogger } from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
-import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { pickUsesToSend, type SentPickUses } from "./pick-uses";
 import { setPickUses } from "./squads-api";
 import { signedInSteamId } from "./use-publish-loadout";
+import { useServerSync } from "./use-server-sync";
 import { squadsKey } from "./use-squads";
 
 const logger = createLogger("squads");
@@ -70,56 +69,37 @@ export const reportPickUses = async (
  * after the library or sharing changes and whenever the squads list is fetched.
  * A failed report is retried on the next change or fetch.
  */
-export const useReportPickUses = () => {
-  useEffect(() => {
+export const useReportPickUses = () =>
+  useServerSync(() => {
     const sent = new Map<string, SentPickUses>();
     let sentOrigin: string | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let queue = Promise.resolve();
-
-    const report = async () => {
-      const origin = activeSyncServerUrl(usePersistedStore.getState());
-      if (origin !== sentOrigin) {
-        sent.clear();
-        sentOrigin = origin;
-      }
-      if (origin !== null) await reportPickUses(origin, sent, setPickUses);
+    return {
+      debounceMs: DEBOUNCE_MS,
+      failure: "Reporting squad picks in use failed",
+      sync: async () => {
+        const origin = activeSyncServerUrl(usePersistedStore.getState());
+        if (origin !== sentOrigin) {
+          sent.clear();
+          sentOrigin = origin;
+        }
+        if (origin !== null) await reportPickUses(origin, sent, setPickUses);
+      },
+      changed: (state, previous) =>
+        USE_INPUTS.some((key) => state[key] !== previous[key]),
+      subscribe: (schedule) =>
+        queryClient.getQueryCache().subscribe((event) => {
+          const origin = activeSyncServerUrl(usePersistedStore.getState());
+          if (
+            origin !== null &&
+            event.type === "updated" &&
+            event.action.type === "success" &&
+            event.query.queryHash === hashKey(squadsKey(origin))
+          ) {
+            schedule();
+          }
+        }),
+      signedIn: (server) => {
+        if (server === sentOrigin) sent.clear();
+      },
     };
-
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        queue = queue.then(report).catch((error) => {
-          logger.withError(error).error("Reporting squad picks in use failed");
-        });
-      }, DEBOUNCE_MS);
-    };
-
-    const unsubscribeStore = usePersistedStore.subscribe((state, previous) => {
-      if (USE_INPUTS.some((key) => state[key] !== previous[key])) schedule();
-    });
-    const unsubscribeSquads = queryClient.getQueryCache().subscribe((event) => {
-      const origin = activeSyncServerUrl(usePersistedStore.getState());
-      if (
-        origin !== null &&
-        event.type === "updated" &&
-        event.action.type === "success" &&
-        event.query.queryHash === hashKey(squadsKey(origin))
-      ) {
-        schedule();
-      }
-    });
-    const unsubscribeLogin = subscribeSyncLoginResults((result) => {
-      if (result.server === sentOrigin) sent.clear();
-      schedule();
-    });
-    schedule();
-
-    return () => {
-      clearTimeout(timer);
-      unsubscribeStore();
-      unsubscribeSquads();
-      unsubscribeLogin();
-    };
-  }, []);
-};
+  });

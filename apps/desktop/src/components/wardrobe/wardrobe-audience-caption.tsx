@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { WardrobeAudience } from "./types";
+import type { WardrobeAudience } from "@/lib/squads/wardrobe.types";
 
 /** Names past this many are counted instead of listed. */
 const MAX_NAMED = 3;
@@ -15,7 +15,7 @@ export const WardrobeAudienceCaption = ({
   audience,
 }: WardrobeAudienceCaptionProps) => {
   const { t, i18n } = useTranslation();
-  const key = "squads.redesign.heroes.wardrobe.audience";
+  const key = "squads.heroes.wardrobe.audience";
   const list = (names: readonly string[]) =>
     new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(names);
 

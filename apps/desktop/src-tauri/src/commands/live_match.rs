@@ -49,22 +49,9 @@ pub async fn get_live_match() -> Result<LiveMatchStatus, Error> {
   Ok(status)
 }
 
-/// Mirrors "hot swap and its matchmaking pause are on" into the guard thread.
-#[tauri::command]
-pub async fn set_matchmaking_guard(enabled: bool) -> Result<(), Error> {
-  live_match::guard::set_watching(enabled);
-  Ok(())
-}
-
 /// The bridge's file in the mods store, inside the folder of mod `mod_id`.
 fn library_copy(app_handle: &AppHandle, mod_id: &str) -> Result<PathBuf, Error> {
-  ModManager::ensure_safe_mod_id(mod_id)?;
-  Ok(
-    mods_store::dir(app_handle)?
-      .join(mod_id)
-      .join("files")
-      .join(LIVE_BRIDGE_FILE),
-  )
+  mods_store::library_file(app_handle, mod_id, LIVE_BRIDGE_FILE)
 }
 
 /// Builds the live bridge HUD mod from the installed game into the `files`

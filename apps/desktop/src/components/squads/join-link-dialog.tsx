@@ -1,4 +1,3 @@
-import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowRightIcon, LinkIcon, WarningIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { setPendingJoin, usePendingJoin } from "@/lib/squads/pending-join";
@@ -6,10 +5,7 @@ import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
 import { usePersistedStore } from "@/lib/store";
 import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { syncServerHost } from "@/lib/sync/server-url";
-import {
-  PROMPT_GHOST_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 import { SquadPromptDialog } from "./squad-prompt-dialog";
 
 /** Asks before an invite opened from outside the app makes it contact that invite's server. */
@@ -25,8 +21,8 @@ export const JoinLinkDialog = () => {
   const leavingNotice = !leaving
     ? null
     : isDmmSquadsOrigin(current)
-      ? t("squads.redesign.f.joinLink.leavingBuiltIn")
-      : t("squads.redesign.f.joinLink.leavingOwn", {
+      ? t("squads.states.joinLink.leavingBuiltIn")
+      : t("squads.states.joinLink.leavingOwn", {
           host: syncServerHost(current),
         });
   const cancel = () => {
@@ -35,45 +31,37 @@ export const JoinLinkDialog = () => {
 
   return (
     <SquadPromptDialog
-      description={t("squads.redesign.f.joinLink.description")}
+      description={t("squads.states.joinLink.description")}
       footer={
-        <>
-          <Button
-            className={PROMPT_GHOST_BUTTON}
-            disabled={changeServer.isPending}
-            onClick={cancel}
-            variant='ghost'>
-            {t("squads.redesign.f.joinLink.cancel")}
-          </Button>
-          <Button
-            className={PROMPT_PRIMARY_BUTTON}
-            disabled={changeServer.isPending}
-            icon={<ArrowRightIcon />}
-            onClick={() =>
-              changeServer.mutate(pending.origin, {
-                onSuccess: () =>
-                  setPendingJoin({ ...pending, confirmed: true }),
-              })
-            }>
-            {t(
-              leaving
-                ? "squads.redesign.f.joinLink.changeAndJoin"
-                : "squads.redesign.f.joinLink.join",
-            )}
-          </Button>
-        </>
+        <SquadDialogActions
+          actionDisabled={changeServer.isPending}
+          actionIcon={<ArrowRightIcon />}
+          actionLabel={t(
+            leaving
+              ? "squads.states.joinLink.changeAndJoin"
+              : "squads.states.joinLink.join",
+          )}
+          cancelDisabled={changeServer.isPending}
+          cancelLabel={t("squads.states.joinLink.cancel")}
+          onAction={() =>
+            changeServer.mutate(pending.origin, {
+              onSuccess: () => setPendingJoin({ ...pending, confirmed: true }),
+            })
+          }
+          onCancel={cancel}
+        />
       }
       icon={<LinkIcon />}
       onOpenChange={(open) => {
         if (!open) cancel();
       }}
       open
-      title={t("squads.redesign.f.joinLink.title", { host })}>
+      title={t("squads.states.joinLink.title", { host })}>
       {leavingNotice && (
-        <p className='flex items-start gap-2.5 rounded-[10px] bg-[#E3B35A]/[0.063] px-3 py-2.5 text-[#E8D3A8] text-xs leading-[1.45]'>
+        <p className='flex items-start gap-2.5 rounded-[10px] bg-[rgb(var(--squad-warning)/0.063)] px-3 py-2.5 text-[#E8D3A8] text-xs leading-[1.45]'>
           <WarningIcon
             aria-hidden
-            className='size-[15px] shrink-0 text-[#E3B35A]'
+            className='size-[15px] shrink-0 text-[rgb(var(--squad-warning))]'
           />
           {leavingNotice}
         </p>

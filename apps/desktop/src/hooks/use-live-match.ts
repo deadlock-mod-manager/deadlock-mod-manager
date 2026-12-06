@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import {
   type SoulsPoint,
@@ -8,7 +8,6 @@ import {
   useLiveSession,
 } from "@/lib/stats/live-session";
 import { type LiveBoard, liveBoard } from "@/lib/stats/live-view";
-import { teammatesOf } from "@/lib/squads/teammates";
 import type { LiveMatchStatus } from "@/types/generated/LiveMatchStatus";
 
 /**
@@ -40,9 +39,8 @@ const DETECT_INTERVAL_MS = 5_000;
 const QUEUED_INTERVAL_MS = 2_000;
 /** The bridge reports every couple of seconds while numbers change. */
 const IN_MATCH_INTERVAL_MS = 2_000;
-const NO_TEAMMATES: readonly string[] = [];
 
-const liveMatchOptions = (enabled: boolean) => ({
+export const liveMatchOptions = (enabled: boolean) => ({
   queryKey: ["live-match"],
   queryFn: () => invoke<LiveMatchStatus>("get_live_match"),
   refetchInterval: (query: {
@@ -63,24 +61,6 @@ const liveMatchOptions = (enabled: boolean) => ({
 
 export const useLiveMatchDetection = (enabled: boolean) =>
   useQuery(liveMatchOptions(enabled));
-
-/**
- * The user's teammates from the live board. The last team is kept while `enabled`, so it
- * still counts in the queue before the next match. Only re-renders when the team changes,
- * and keeps polling while the app is minimized, as it usually is in a match.
- */
-export const useLiveTeammates = (enabled: boolean): readonly string[] => {
-  const seen =
-    useQuery({
-      ...liveMatchOptions(enabled),
-      select: teammatesOf,
-      refetchIntervalInBackground: true,
-    }).data ?? NO_TEAMMATES;
-  const [kept, setKept] = useState(NO_TEAMMATES);
-  const team = !enabled ? NO_TEAMMATES : seen.length > 0 ? seen : kept;
-  if (team !== kept) setKept(team);
-  return team;
-};
 
 /**
  * The board the bridge reports, for the parts of the Stats page outside the Live

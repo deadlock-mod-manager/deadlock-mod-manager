@@ -4,7 +4,6 @@ import {
   MAX_SQUAD_MEMBERS,
   type Squad,
 } from "@deadlock-mods/shared";
-import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import {
   MagnifyingGlassIcon,
@@ -25,41 +24,36 @@ import { useInviteSteamFriends, useSquadUsers } from "@/lib/squads/use-squads";
 import { cn } from "@/lib/utils";
 import { InviteFriendRow } from "./invite-friend-row";
 import { InvitePasteField } from "./invite-paste-field";
-import {
-  PROMPT_GHOST_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 import { SentFriendInvitations } from "./sent-friend-invitations";
 import { SQUAD_FIELD_INPUT } from "./squad-dialog-field-classes";
 import { SquadPromptDialog } from "./squad-prompt-dialog";
+import { useSquadsSession } from "./squads-session-context";
 
 const FORM_ID = "invite-steam-friends-form";
 
 type InviteSteamFriendsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  serverOrigin: string;
   squad: Squad;
   invitations: FriendInvitation[];
-  steamId: string;
 };
 
 export const InviteSteamFriendsDialog = ({
   open,
   onOpenChange,
-  serverOrigin,
   squad,
   invitations,
-  steamId,
 }: InviteSteamFriendsDialogProps) => {
   const { t } = useTranslation();
+  const { serverOrigin, steamId } = useSquadsSession();
   const friends = useSteamFriends(steamId);
   const invite = useInviteSteamFriends(serverOrigin, squad.id);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [pasted, setPasted] = useState("");
   const resolve = useResolveSteamProfile(
-    t("squads.redesign.e.inviteFriends.lookupFailed"),
+    t("squads.ownServer.inviteFriends.lookupFailed"),
   );
 
   const taken = new Set([
@@ -100,11 +94,11 @@ export const InviteSteamFriendsDialog = ({
     pasted.trim() === ""
       ? null
       : pastedVanity !== null && !hasTokens()
-        ? t("squads.redesign.e.inviteFriends.vanitySignIn")
+        ? t("squads.ownServer.inviteFriends.vanitySignIn")
         : pastedId === null && pastedVanity === null
-          ? t("squads.redesign.e.inviteFriends.invalidId")
+          ? t("squads.ownServer.inviteFriends.invalidId")
           : resolve.data?.kind === "unknown" && resolve.variables === pasted
-            ? t("squads.redesign.e.inviteFriends.unknownName")
+            ? t("squads.ownServer.inviteFriends.unknownName")
             : null;
 
   const toggle = (friendId: string, checked: boolean) =>
@@ -130,27 +124,18 @@ export const InviteSteamFriendsDialog = ({
     <SquadPromptDialog
       description={t("squads.inviteFriends.description")}
       footer={
-        <>
-          <Button
-            className={PROMPT_GHOST_BUTTON}
-            onClick={() => onOpenChange(false)}
-            type='button'
-            variant='ghost'>
-            {t("squads.inviteFriends.close")}
-          </Button>
-          <Button
-            className={PROMPT_PRIMARY_BUTTON}
-            disabled={
-              steamIds.length === 0 ||
-              steamIds.length > room ||
-              invite.isPending
-            }
-            form={FORM_ID}
-            icon={<PaperPlaneTiltIcon className='size-4' />}
-            type='submit'>
-            {t("squads.inviteFriends.submit", { count: steamIds.length })}
-          </Button>
-        </>
+        <SquadDialogActions
+          actionDisabled={
+            steamIds.length === 0 || steamIds.length > room || invite.isPending
+          }
+          actionIcon={<PaperPlaneTiltIcon className='size-4' />}
+          actionLabel={t("squads.inviteFriends.submit", {
+            count: steamIds.length,
+          })}
+          cancelLabel={t("squads.inviteFriends.close")}
+          form={FORM_ID}
+          onCancel={() => onOpenChange(false)}
+        />
       }
       icon={<UserPlusIcon />}
       onOpenChange={onOpenChange}
@@ -214,7 +199,6 @@ export const InviteSteamFriendsDialog = ({
             friends={friendsById}
             invitations={invitations}
             search={search}
-            serverOrigin={serverOrigin}
             squadId={squad.id}
           />
           {candidates.length === 0 &&
@@ -226,7 +210,7 @@ export const InviteSteamFriendsDialog = ({
             )}
         </ul>
         <p className='shrink-0 text-muted-foreground text-xs leading-[1.21]'>
-          {t("squads.redesign.e.inviteFriends.firstSignIn")}
+          {t("squads.ownServer.inviteFriends.firstSignIn")}
         </p>
         <InvitePasteField
           canAdd={canAdd && pasteError === null}

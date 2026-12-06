@@ -4,7 +4,7 @@ import { SQUAD_TONE_CLASS } from "./squad-tone-classes";
 
 const TONE_CLASS = {
   default: "bg-primary/[0.078] text-primary",
-  danger: "bg-[#F87171]/[0.094] text-[#F87171]",
+  danger: "bg-[rgb(var(--squad-danger)/0.094)] text-[rgb(var(--squad-danger))]",
   primary: SQUAD_TONE_CLASS.primary,
   pending: SQUAD_TONE_CLASS.pending,
 } as const;

@@ -24,10 +24,7 @@ export const createFavoritesSlice: StateCreator<
   favorites: [],
   pendingSoundFavoriteChecks: [],
 
-  toggleFavorite: (remoteId) => {
-    if (!get().favorites.includes(remoteId)) {
-      get().keepSquadDownload(remoteId);
-    }
+  toggleFavorite: (remoteId) =>
     set((state) => {
       const isFav = state.favorites.includes(remoteId);
       return {
@@ -35,17 +32,14 @@ export const createFavoritesSlice: StateCreator<
           ? state.favorites.filter((id) => id !== remoteId)
           : [...state.favorites, remoteId],
       };
-    });
-  },
+    }),
 
-  addFavorite: (remoteId) => {
-    get().keepSquadDownload(remoteId);
+  addFavorite: (remoteId) =>
     set((state) =>
       state.favorites.includes(remoteId)
         ? state
         : { favorites: [...state.favorites, remoteId] },
-    );
-  },
+    ),
 
   removeFavorite: (remoteId) =>
     set((state) => ({

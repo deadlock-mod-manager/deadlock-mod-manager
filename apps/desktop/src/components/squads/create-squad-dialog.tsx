@@ -4,7 +4,6 @@ import {
   type Squad,
   type SquadInvite,
 } from "@deadlock-mods/shared";
-import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
 import {
@@ -15,15 +14,13 @@ import { PlusIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateSquad } from "@/lib/squads/use-squads";
-import {
-  PROMPT_GHOST_BUTTON,
-  PROMPT_PRIMARY_BUTTON,
-} from "./prompt-button-classes";
+import { SquadDialogActions } from "./squad-dialog-actions";
 import {
   SQUAD_FIELD_INPUT,
   SQUAD_FIELD_LABEL,
 } from "./squad-dialog-field-classes";
 import { SquadPromptDialog } from "./squad-prompt-dialog";
+import { useSquadsSession } from "./squads-session-context";
 
 const FORM_ID = "create-squad-form";
 const NAME_INPUT_ID = "create-squad-name";
@@ -38,17 +35,16 @@ const DURATION_OPTIONS = [
 type CreateSquadDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  serverOrigin: string;
   onCreated: (squad: Squad, invite: SquadInvite) => void;
 };
 
 export const CreateSquadDialog = ({
   open,
   onOpenChange,
-  serverOrigin,
   onCreated,
 }: CreateSquadDialogProps) => {
   const { t } = useTranslation();
+  const { serverOrigin } = useSquadsSession();
   const create = useCreateSquad(serverOrigin);
   const [name, setName] = useState("");
   const [durationKey, setDurationKey] = useState<string>("always");
@@ -63,25 +59,16 @@ export const CreateSquadDialog = ({
 
   return (
     <SquadPromptDialog
-      description={t("squads.redesign.e.create.description")}
+      description={t("squads.ownServer.create.description")}
       footer={
-        <>
-          <Button
-            className={PROMPT_GHOST_BUTTON}
-            onClick={() => onOpenChange(false)}
-            type='button'
-            variant='ghost'>
-            {t("squads.create.cancel")}
-          </Button>
-          <Button
-            className={PROMPT_PRIMARY_BUTTON}
-            disabled={!input.success || create.isPending}
-            form={FORM_ID}
-            icon={<PlusIcon className='size-4' />}
-            type='submit'>
-            {t("squads.create.submit")}
-          </Button>
-        </>
+        <SquadDialogActions
+          actionDisabled={!input.success || create.isPending}
+          actionIcon={<PlusIcon className='size-4' />}
+          actionLabel={t("squads.create.submit")}
+          cancelLabel={t("squads.create.cancel")}
+          form={FORM_ID}
+          onCancel={() => onOpenChange(false)}
+        />
       }
       icon={<UsersThreeIcon />}
       onOpenChange={onOpenChange}
@@ -116,7 +103,7 @@ export const CreateSquadDialog = ({
         </div>
         <div className='flex flex-col gap-1.5'>
           <Label className={SQUAD_FIELD_LABEL} id={DURATION_LABEL_ID}>
-            {t("squads.redesign.e.create.duration")}
+            {t("squads.ownServer.create.duration")}
           </Label>
           <ToggleGroup
             aria-labelledby={DURATION_LABEL_ID}
@@ -136,7 +123,7 @@ export const CreateSquadDialog = ({
             ))}
           </ToggleGroup>
           <p className='text-muted-foreground text-xs leading-[1.21]'>
-            {t("squads.redesign.e.create.inviteExpiry")}
+            {t("squads.ownServer.create.inviteExpiry")}
           </p>
         </div>
       </form>

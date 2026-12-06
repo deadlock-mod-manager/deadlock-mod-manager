@@ -28,7 +28,6 @@ mock.module("@/hooks/use-install-with-collection", () => ({
 }));
 
 const { useInstallAction } = await import("./use-install-action");
-const { usePersistedStore } = await import("@/lib/store");
 
 const renderAction = () => {
   const actions: ReturnType<typeof useInstallAction>[] = [];
@@ -58,28 +57,12 @@ const squadDownload: LocalMod = {
   downloadedForSquad: true,
 };
 
-const seedMods = (mods: LocalMod[]) => {
-  const { activeProfileId, profiles } = usePersistedStore.getState();
-  const profile = profiles[activeProfileId];
-  if (!profile) throw new Error("No active profile");
-  usePersistedStore.setState({
-    localMods: mods,
-    profiles: { ...profiles, [activeProfileId]: { ...profile, mods } },
-  });
-};
-
 describe("useInstallAction", () => {
   it("passes a refusal to override the game guard through to the install", async () => {
-    await renderAction()(squadDownload, "other", undefined, true);
+    await renderAction()(squadDownload, {
+      entryPoint: "other",
+      refuseIfGameRunning: true,
+    });
     expect(install.mock.calls[0]?.[1].refuseIfGameRunning).toBe(true);
-  });
-
-  it("makes a squad download the user installs by hand their own", async () => {
-    seedMods([squadDownload]);
-    await renderAction()(squadDownload, "other");
-    const stored = usePersistedStore
-      .getState()
-      .localMods.find((entry) => entry.remoteId === squadDownload.remoteId);
-    expect(stored?.downloadedForSquad).toBeUndefined();
   });
 });

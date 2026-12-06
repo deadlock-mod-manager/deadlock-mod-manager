@@ -4,23 +4,14 @@ import { LightbulbIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
-import { squadPickKey } from "@/lib/store/slices/sync-server";
-import { SQUAD_BUTTON } from "./prompt-button-classes";
+import { squadPickKey } from "@/lib/store/slices/squads";
+import { squadButtonVariants } from "./squad-button-variants";
 import { SquadPickAddDialog } from "./squad-pick-add-dialog";
 import { SquadPickRow } from "./squad-pick-row";
-
-type SquadPicksProps = {
-  serverOrigin: string;
-  squad: Squad;
-  steamId: string;
-};
+import { SquadsCard } from "./squads-card";
 
 /** Mods members recommend for the squad; each member installs them or hides them. */
-export const SquadPicks = ({
-  serverOrigin,
-  squad,
-  steamId,
-}: SquadPicksProps) => {
+export const SquadPicks = ({ squad }: { squad: Squad }) => {
   const { t } = useTranslation();
   const dismissed = usePersistedStore((state) => state.dismissedSquadPicks);
   const [adding, setAdding] = useState(false);
@@ -31,25 +22,25 @@ export const SquadPicks = ({
   );
 
   return (
-    <section className='flex flex-col rounded-xl border border-white/[0.06] bg-card'>
+    <SquadsCard className='flex flex-col'>
       <div className='flex items-center gap-3 border-b px-4 py-3.5'>
         <div className='min-w-0 flex-1 space-y-0.5'>
           <h3 className='font-bold text-[15px] leading-5'>
-            {t("squads.redesign.e.picks.title", {
+            {t("squads.ownServer.picks.title", {
               picks: squad.picks.length,
               max: MAX_SQUAD_PICKS,
             })}
           </h3>
           <p className='text-muted-foreground text-xs leading-[14px]'>
-            {t("squads.redesign.e.picks.subtitle")}
+            {t("squads.ownServer.picks.subtitle")}
           </p>
         </div>
         <Button
-          className={SQUAD_BUTTON}
+          className={squadButtonVariants({ size: "card", variant: "plain" })}
           icon={<PlusIcon className='size-4' />}
           onClick={() => setAdding(true)}
           variant='outline'>
-          {t("squads.redesign.e.picks.suggestMod")}
+          {t("squads.ownServer.picks.suggestMod")}
         </Button>
       </div>
       {visible.length === 0 ? (
@@ -59,26 +50,19 @@ export const SquadPicks = ({
       ) : (
         <ul className='divide-y border-b'>
           {visible.map((pick) => (
-            <SquadPickRow
-              key={pick.remoteId}
-              pick={pick}
-              serverOrigin={serverOrigin}
-              squad={squad}
-              steamId={steamId}
-            />
+            <SquadPickRow key={pick.remoteId} pick={pick} squad={squad} />
           ))}
         </ul>
       )}
       <p className='flex items-start gap-2 px-4 py-3 text-muted-foreground text-xs leading-[1.21]'>
         <LightbulbIcon className='size-3.5 shrink-0' />
-        {t("squads.redesign.e.picks.tip")}
+        {t("squads.ownServer.picks.tip")}
       </p>
       <SquadPickAddDialog
         onOpenChange={setAdding}
         open={adding}
-        serverOrigin={serverOrigin}
         squad={squad}
       />
-    </section>
+    </SquadsCard>
   );
 };

@@ -20,13 +20,13 @@ export const SquadsBanner = ({
 }: SquadsBannerProps) => (
   <div
     className={cn(
-      "flex gap-3 rounded-xl border border-[#E3B35A]/25 bg-[#E3B35A]/[0.07] px-[13px] py-[11px]",
+      "flex gap-3 rounded-xl border border-[rgb(var(--squad-warning)/0.25)] bg-[rgb(var(--squad-warning)/0.07)] px-[13px] py-[11px]",
       actions ? "items-start" : "items-center",
     )}
     role='alert'>
     <span
       aria-hidden
-      className='flex shrink-0 text-[#E3B35A] [&_svg]:size-[18px]'>
+      className='flex shrink-0 text-[rgb(var(--squad-warning))] [&_svg]:size-[18px]'>
       {icon}
     </span>
     <div className='flex min-w-0 flex-1 flex-col gap-0.5'>

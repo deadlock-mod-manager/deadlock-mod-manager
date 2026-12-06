@@ -27,19 +27,17 @@ export const SquadsYouCardMain = ({
       <div className='flex min-w-0 flex-1 flex-col gap-px'>
         <div className='flex min-w-0 items-center gap-1.5'>
           <span className='truncate font-semibold text-[13px]'>{hero}</span>
+          <MainHeroTierBadge tier={tier} />
           {tier !== "default" && (
-            <>
-              <MainHeroTierBadge size='menu' tier={tier} />
-              <span className='shrink-0 font-medium text-[11px] text-foreground/80'>
-                {t(`squads.redesign.b.tier.${tier}`)}
-              </span>
-            </>
+            <span className='shrink-0 font-medium text-[11px] text-foreground/80'>
+              {t(`squads.home.tier.${tier}`)}
+            </span>
           )}
         </div>
         <span className='truncate text-muted-foreground text-xs'>
           {skins.length > 0
             ? skins.join(", ")
-            : t("squads.redesign.b.you.noSkinForHero")}
+            : t("squads.home.you.noSkinForHero")}
         </span>
       </div>
     </li>

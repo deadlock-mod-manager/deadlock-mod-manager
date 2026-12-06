@@ -135,7 +135,7 @@ export const SquadPickSearch = ({
                 <SquadPickResult dimmed={picked} mod={mod} />
                 {picked && (
                   <span className='shrink-0 text-[#CFC8BC] text-[11px] leading-[1.33]'>
-                    {t("squads.redesign.e.picks.alreadyPick")}
+                    {t("squads.ownServer.picks.alreadyPick")}
                   </span>
                 )}
               </CommandItem>

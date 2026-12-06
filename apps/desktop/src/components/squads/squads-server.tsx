@@ -7,6 +7,7 @@ import {
 } from "@/lib/sync/use-sync-auth";
 import { DmmConnect } from "./dmm-connect";
 import { SquadList } from "./squad-list";
+import { SquadsSessionProvider } from "./squads-session-provider";
 import { SyncConnect } from "./sync-connect";
 
 export const SquadsServer = ({ serverOrigin }: { serverOrigin: string }) => {
@@ -19,12 +20,9 @@ export const SquadsServer = ({ serverOrigin }: { serverOrigin: string }) => {
 
   if (steamId !== null) {
     return (
-      <SquadList
-        connection={server}
-        host={host}
-        serverOrigin={serverOrigin}
-        steamId={steamId}
-      />
+      <SquadsSessionProvider serverOrigin={serverOrigin} steamId={steamId}>
+        <SquadList connection={server} host={host} />
+      </SquadsSessionProvider>
     );
   }
 

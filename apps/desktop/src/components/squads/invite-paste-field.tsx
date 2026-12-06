@@ -29,7 +29,7 @@ export const InvitePasteField = ({
   return (
     <div className='flex shrink-0 flex-col gap-1.5'>
       <Label className={SQUAD_FIELD_LABEL} htmlFor={PASTE_INPUT_ID}>
-        {t("squads.redesign.e.inviteFriends.pasteLabel")}
+        {t("squads.ownServer.inviteFriends.pasteLabel")}
       </Label>
       <div className='relative'>
         <Input
@@ -70,7 +70,7 @@ export const InvitePasteField = ({
         <p
           className='text-muted-foreground text-xs leading-[1.45]'
           id={PASTE_HINT_ID}>
-          {t("squads.redesign.e.inviteFriends.pasteHint")}
+          {t("squads.ownServer.inviteFriends.pasteHint")}
         </p>
       )}
     </div>

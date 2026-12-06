@@ -184,18 +184,14 @@ const storage: StateStorage = {
 
 export default storage;
 
-// Resolves once every queued write has reached the store, or after the timeout
-// so a stuck write cannot block the app from exiting.
-export const flushPendingWrites = (timeoutMs = 2000): Promise<void> =>
-  Promise.race([pendingWrite, sleep(timeoutMs)]);
-
 /**
- * Waits for every write queued so far. True only when the newest one reached
- * the state file, so the state set before this call is on disk; false when that
- * write failed, the write gate is closed, or the writes outlast `timeoutMs`.
+ * Waits for every write queued so far, or `timeoutMs` so a stuck write cannot
+ * block the app from exiting. True only when the newest write reached the state
+ * file, so the state set before this call is on disk; false when that write
+ * failed, the write gate is closed, or the writes outlast `timeoutMs`.
  */
-export const confirmPendingWrites = async (
-  timeoutMs = 10_000,
+export const flushPendingWrites = async (
+  timeoutMs = 2000,
 ): Promise<boolean> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
