@@ -1,12 +1,12 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "다운로드 실패",
+    "title": "Deadlock Mod Manager 다운로드 실패 또는 속도 저하 해결 방법",
+    "description": "Deadlock Mod Manager에서 모드 다운로드 실패하거나 다운로드가 느린가요? 내장 되어있는 연결 상태 검사를 실행하고, GameBanana 요청 제한이 풀리기를 기다리고, 백신 프로그램, VPN, DNS 문제를 해결하세요."
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
+    "eyebrow": "오류 해결",
+    "title": "모드 다운로드가 실패하거나 느릴 때",
     "intro": "",
     "errorSource": ""
   },
@@ -65,16 +65,16 @@
       "answer": ""
     },
     "slow": {
-      "question": "",
-      "answer": ""
+      "question": "다운로드 속도가 왜 이렇게 느린가요?",
+      "answer": "다운로드 속도는 GameBanana 파일 서버의 상태와, 사용자와 서버 사이의 네트워크 경로에 따라 달라집니다. 용량이 큰 모드를 받거나 Deadlock 패치 직후처럼 이용자가 몰리는 시간에는 느려집니다. VPN이나 프록시를 끄면 도움이 되는 경우가 많으며, 앱 자체는 속도를 제한하지 않습니다."
     },
     "rateLimit": {
-      "question": "",
-      "answer": ""
+      "question": "\"GameBanana 요청 제한 도달\"은 무슨 뜻인가요?",
+      "answer": "짧은 시간에 너무 많은 요청을 보냈습니다. 보통 여러 모드를 한번에 다운로드할 때 발생합니다. 메세지에 표시된 시간(초)만큼 기다린 후 다시 시도하세요."
     },
     "down": {
-      "question": "",
-      "answer": ""
+      "question": "서비스 장애가 발생했나요?",
+      "answer": "deadlockmods.app/status 에서 서비스 상태를 확인하세요. 만약 서비스가 정상이라면 앱 설정에서 연결 진단을 사용하여 GameBanana 또는 네트워크가 문제인지 확인하세요."
     }
   }
 }
