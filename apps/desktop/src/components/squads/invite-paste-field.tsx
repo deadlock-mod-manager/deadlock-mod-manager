@@ -1,13 +1,18 @@
-import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
+import {
+  SQUAD_FIELD_INPUT,
+  SQUAD_FIELD_LABEL,
+} from "./squad-dialog-field-classes";
 
 const PASTE_INPUT_ID = "invite-steam-friend-id";
+const PASTE_HINT_ID = "invite-steam-friend-hint";
 
 type InvitePasteFieldProps = {
   value: string;
-  invalid: boolean;
+  error: string | null;
   canAdd: boolean;
   onChange: (value: string) => void;
   onAdd: () => void;
@@ -15,19 +20,27 @@ type InvitePasteFieldProps = {
 
 export const InvitePasteField = ({
   value,
-  invalid,
+  error,
   canAdd,
   onChange,
   onAdd,
 }: InvitePasteFieldProps) => {
   const { t } = useTranslation();
   return (
-    <div className='shrink-0 space-y-2'>
-      <Label htmlFor={PASTE_INPUT_ID}>{t("squads.inviteFriends.paste")}</Label>
-      <div className='flex gap-2'>
+    <div className='flex shrink-0 flex-col gap-1.5'>
+      <Label className={SQUAD_FIELD_LABEL} htmlFor={PASTE_INPUT_ID}>
+        {t("squads.redesign.e.inviteFriends.pasteLabel")}
+      </Label>
+      <div className='relative'>
         <Input
+          aria-describedby={PASTE_HINT_ID}
+          aria-invalid={error !== null}
           autoComplete='off'
-          className='font-mono'
+          className={cn(
+            SQUAD_FIELD_INPUT,
+            "pr-16 font-mono",
+            error !== null && "border-red-400 focus-visible:border-red-400",
+          )}
           id={PASTE_INPUT_ID}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -38,17 +51,26 @@ export const InvitePasteField = ({
           spellCheck={false}
           value={value}
         />
-        <Button
+        <button
+          className='-translate-y-1/2 absolute top-1/2 right-3 font-semibold text-primary text-xs leading-[1.21] disabled:opacity-40'
           disabled={!canAdd}
           onClick={onAdd}
-          type='button'
-          variant='secondary'>
+          type='button'>
           {t("squads.inviteFriends.add")}
-        </Button>
+        </button>
       </div>
-      {invalid && (
-        <p className='text-destructive text-sm' role='alert'>
-          {t("squads.inviteFriends.invalidId")}
+      {error !== null ? (
+        <p
+          className='text-red-400 text-xs leading-[1.45]'
+          id={PASTE_HINT_ID}
+          role='alert'>
+          {error}
+        </p>
+      ) : (
+        <p
+          className='text-muted-foreground text-xs leading-[1.45]'
+          id={PASTE_HINT_ID}>
+          {t("squads.redesign.e.inviteFriends.pasteHint")}
         </p>
       )}
     </div>

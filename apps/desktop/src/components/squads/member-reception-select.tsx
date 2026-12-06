@@ -1,72 +1,56 @@
-import { Label } from "@deadlock-mods/ui/components/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@deadlock-mods/ui/components/select";
-import { useId } from "react";
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@deadlock-mods/ui/components/toggle-group";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import {
   isReceptionMode,
-  memberReceptionKey,
-  RECEPTION_MODES,
+  type ReceptionMode,
   selectMemberReception,
 } from "@/lib/store/slices/sync-server";
+
+const SEGMENTS: readonly ReceptionMode[] = ["auto", "ask", "ignore"];
 
 type MemberReceptionSelectProps = {
   squadId: string;
   steamId: string;
+  memberName: string;
 };
 
 export const MemberReceptionSelect = ({
   squadId,
   steamId,
+  memberName,
 }: MemberReceptionSelectProps) => {
   const { t } = useTranslation();
-  const id = useId();
   const mode = usePersistedStore((state) =>
     selectMemberReception(state, squadId, steamId),
-  );
-  const inherited = usePersistedStore(
-    (state) => !(memberReceptionKey(squadId, steamId) in state.memberReception),
   );
   const setMemberReception = usePersistedStore(
     (state) => state.setMemberReception,
   );
 
   return (
-    <div className='flex items-center gap-2'>
-      <Label className='text-muted-foreground text-xs' htmlFor={id}>
-        {t("squads.member.reception")}
-      </Label>
-      <Select
-        onValueChange={(value) => {
-          if (isReceptionMode(value))
-            setMemberReception(squadId, steamId, value);
-        }}
-        value={mode}>
-        <SelectTrigger
-          className='h-8 w-auto max-w-full gap-2 normal-case'
-          id={id}>
-          <SelectValue>
-            {inherited
-              ? t("squads.member.receptionInherited", {
-                  mode: t(`squads.member.receptionModes.${mode}`),
-                })
-              : t(`squads.member.receptionModes.${mode}`)}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {RECEPTION_MODES.map((option) => (
-            <SelectItem key={option} value={option}>
-              {t(`squads.member.receptionModes.${option}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <ToggleGroup
+      aria-label={t("squads.redesign.b.row.receptionLabel", {
+        name: memberName,
+      })}
+      className='shrink-0 gap-0.5 rounded-lg bg-secondary/60 p-[3px]'
+      onValueChange={(value) => {
+        if (isReceptionMode(value)) setMemberReception(squadId, steamId, value);
+      }}
+      type='single'
+      value={mode}>
+      {SEGMENTS.map((option) => (
+        <ToggleGroupItem
+          className='h-auto min-w-0 rounded-md px-2.5 py-1 font-medium text-foreground/80 text-xs leading-[15px] hover:bg-foreground/5 hover:text-foreground data-[state=on]:bg-primary data-[state=on]:font-bold data-[state=on]:text-primary-foreground'
+          key={option}
+          title={t(`squads.member.receptionModes.${option}`)}
+          value={option}>
+          {t(`squads.redesign.b.modes.${option}`)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 };

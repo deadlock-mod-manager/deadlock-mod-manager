@@ -53,6 +53,17 @@ mock.module("@deadlock-mods/ui/components/label", () => ({
   ),
 }));
 mock.module("@deadlock-mods/ui/components/badge", () => ({ Badge: Plain }));
+mock.module("@deadlock-mods/ui/components/sonner", () => ({
+  toast: { error: () => undefined },
+}));
+mock.module("@/lib/squads/steam-profile-lookup", () => ({
+  useResolveSteamProfile: () => ({
+    mutate: () => {},
+    reset: () => {},
+    isPending: false,
+  }),
+}));
+mock.module("@/lib/auth/token", () => ({ hasTokens: () => true }));
 mock.module("@/hooks/use-steam-friends", () => ({
   useSteamFriends: () => ({ data: friends }),
 }));

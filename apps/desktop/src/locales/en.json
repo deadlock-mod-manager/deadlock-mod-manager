@@ -4497,28 +4497,9 @@
   },
   "squads": {
     "page": {
-      "title": "Squads",
-      "subtitle": "Wear your friends' skins in your game, and let them wear yours."
-    },
-    "steps": {
-      "title": "Get started",
-      "done": "Done",
-      "connect": {
-        "title": "Connect",
-        "description": "Open an invite link, or a sync server you or a friend runs, then sign in with Steam."
-      },
-      "squad": {
-        "title": "Create or join a squad",
-        "description": "Start your own squad, or join a friend's with their invite link."
-      },
-      "invite": {
-        "title": "Invite friends",
-        "description": "Send your squad's invite link. Friends who share their skins show up here."
-      }
+      "title": "Squads"
     },
     "header": {
-      "signedInAs": "Signed in as {{name}}",
-      "shareSkins": "Share my skins with my squads",
       "shareSkinsDescription": "Your active skins are sent to the sync server so your squads can see and use them. Turn this off to stop sharing in every squad.",
       "friendsOnline_one": "{{online}} of {{count}} friend online",
       "friendsOnline_other": "{{online}} of {{count}} friends online",
@@ -4530,11 +4511,7 @@
       "continue": "Continue",
       "invalid": "That is not an invite link or a server address. It looks like https://sync.example.com/join/… or https://sync.example.com. Plain http works only for localhost.",
       "noServer": "No server?",
-      "learnHosting": "Learn how to host one",
-      "dmmTitle": "Use your Deadlock Mod Manager account",
-      "dmmDescription": "No server needed. Sign in with Steam, add friends from your avatar at the top right, and their skins show in your game while you play together.",
-      "dmmUse": "Use my DMM account",
-      "ownServer": "Or use your own sync server"
+      "learnHosting": "Learn how to host one"
     },
     "server": {
       "checking": "Checking…",
@@ -4545,69 +4522,10 @@
       "incompatibleProtocol": "Version mismatch: update the app or the server",
       "recheck": "Check again"
     },
-    "connect": {
-      "description": "Sign in with Steam to create squads and join your friends' squads on {{host}}.",
-      "joinAfterSignIn": "You join the squad from your invite as soon as you are signed in.",
-      "signIn": "Sign in with Steam",
-      "serverNotReady": "Sign-in is available once the server can be reached.",
-      "waiting": "Finish signing in in your browser, then come back here.",
-      "failed": {
-        "rejected": "The server did not accept the Steam sign-in. Try again, or ask the operator to add your account.",
-        "unavailable": "The sync server did not answer. Check the address and try again.",
-        "invalidResponse": "The server answered in a way this app does not understand. Check that the address is a Deadlock Mod Manager sync server.",
-        "storageFailed": "You signed in, but this app could not store the session. Try again."
-      }
-    },
-    "consent": {
-      "title": "Sign in to {{host}}",
-      "description": "This server is run by someone else, not by Deadlock Mod Manager. Once you sign in, its operator can see:",
-      "steamId": "Your Steam ID",
-      "skins": "Your active skins, while you share them",
-      "squads": "The squads you belong to and who is in them",
-      "name": "The name your squads see, taken from your Steam profile name (you can change it)",
-      "activity": "When your app last talked to the server, so your squads can see you are online",
-      "continue": "Continue in browser",
-      "cancel": "Cancel"
-    },
-    "account": {
-      "signOut": "Sign out"
-    },
     "list": {
       "create": "Create squad",
       "join": "Join with a link or code",
-      "loading": "Loading squads…",
-      "joining": "Joining the squad…",
-      "retry": "Try again"
-    },
-    "firstUse": {
-      "title": "How should squads handle skins?",
-      "description": "Answer once: it applies to every squad, and you can change it any time on the Squads page.",
-      "shareQuestion": "Share your skins with your squads?",
-      "share": {
-        "share": "Yes, my squads can see and use my active skins",
-        "keep": "No, keep my skins to myself"
-      },
-      "receiveQuestion": "When a friend's skin is available",
-      "receive": {
-        "ask": "Ask me each time",
-        "auto": "Put it on automatically"
-      },
-      "changeLater": "Until you answer, nothing of yours is shared and the app asks before putting a friend's skin on.",
-      "later": "Not now",
-      "save": "Save",
-      "reminder": "Choose whether to share your skins and how to get your friends'. Until then nothing of yours is shared and the app asks first.",
-      "choose": "Choose",
-      "mainsQuestion": "Your most played heroes",
-      "mainsDescription": "Only skins for these heroes are shared. When two friends main the same hero, the higher priority wears it first. You can change this any time.",
-      "chooseOthers": "Choose others",
-      "removeHero": "Remove {{hero}}"
-    },
-    "joinLink": {
-      "title": "Join a squad on {{host}}?",
-      "description": "An invite link opened the app. It uses the sync server {{host}}, which someone else runs. Nothing is sent to it until you continue. Then you sign in with Steam if needed and join the squad.",
-      "leaving": "You leave your current server {{host}}: your shared skins are removed from it and you are signed out.",
-      "cancel": "Cancel",
-      "continue": "Continue"
+      "joining": "Joining the squad…"
     },
     "errors": {
       "unauthorized": "Your session on this server ended. Sign in again.",
@@ -4615,17 +4533,9 @@
       "notFound": "Not found. The invite code may be wrong or expired, or the squad no longer exists.",
       "unavailable": "The sync server did not answer or could not do that. Check the address and try again."
     },
-    "listErrors": {
-      "unauthorized": "Your session on this server ended. Sign in again.",
-      "forbidden": "This server does not accept your account yet. If a friend sent you an invite code, join with it. Otherwise ask the server operator to add your account.",
-      "notFound": "The server could not find your squads. Check that its address is a Deadlock Mod Manager sync server.",
-      "unavailable": "The sync server did not answer. Check the address and your connection."
-    },
     "create": {
       "title": "Create a squad",
-      "description": "Friends who have the invite code can join. Members can see each other's skins when they choose to share them.",
       "name": "Squad name",
-      "duration": "How long it lasts",
       "durationAlways": "Until I delete it",
       "duration6": "6 hours",
       "duration24": "24 hours",
@@ -4633,16 +4543,13 @@
       "cancel": "Cancel"
     },
     "join": {
-      "title": "Join with a code",
-      "description": "Paste the invite link or code a squad owner sent you.",
+      "description": "Paste the invite link or code the squad owner sent you.",
       "code": "Invite link or code",
       "submit": "Join squad",
       "cancel": "Cancel"
     },
     "invite": {
       "title": "Invite friends to {{name}}",
-      "description": "Send this code to the friends you want in the squad. It stops working on {{date}}. Keep it private: anyone with it can join.",
-      "linkDescription": "Send this link to the friends you want in the squad. It stops working on {{date}}. Keep it private: anyone with it can join.",
       "code": "Invite code",
       "link": "Invite link",
       "copy": "Copy",
@@ -4659,31 +4566,19 @@
       "empty": "No Steam friends found on this PC. Paste a profile link instead.",
       "invited": "Invited",
       "usesSquads": "Uses Squads",
-      "cancel": "Cancel invitation",
-      "paste": "Steam profile link or SteamID64",
       "add": "Add",
-      "invalidId": "Paste a steamcommunity.com/profiles/ link or a 17-digit SteamID64. Custom profile names do not work here.",
       "full": "This squad has as many invitations out as it can hold.",
       "close": "Close",
       "submit_one": "Send {{count}} invitation",
       "submit_other": "Send {{count}} invitations"
     },
     "invitations": {
-      "title": "Invitations",
-      "from": "From {{name}}",
-      "notFriend": "From {{steamId}}, who is not in your Steam friends on this PC. Skins from this squad will wait for your OK.",
-      "expires": "Expires {{date}}",
       "accept": "Join",
       "decline": "Decline"
     },
     "squad": {
       "members_one": "{{count}} member",
       "members_other": "{{count}} members",
-      "endsOn": "Ends {{date}}",
-      "noExpiry": "Stays until its owner deletes it",
-      "shareInThisSquad": "Share my skins in this squad",
-      "shareMasterOff": "Turn on Share my skins with my squads at the top of the page to share here.",
-      "leave": "Leave",
       "delete": "Delete squad"
     },
     "picks": {
@@ -4730,7 +4625,7 @@
       "hideout": "In the hideout",
       "queue": "In queue",
       "match": "In a match",
-      "matchAs": "In a match as {{hero}}"
+      "matchAs": "In match as {{hero}}"
     },
     "member": {
       "owner": "Owner",
@@ -4739,30 +4634,15 @@
       "online": "Online",
       "offline": "Offline",
       "playing": "In game",
-      "kick": "Remove",
-      "notSharing": "Not sharing skins",
-      "noLoadout": "Shares skins but has none on yet",
-      "noSkins": "Shares no hero skins right now",
       "ownSharingOff": "You are not sharing your skins",
       "shareMySkins": "Share my skins",
       "unknownSkin": "a skin this app does not know",
-      "mains": "Mains: {{heroes}}",
-      "mainWithTier": "{{hero}} ({{tier}})",
-      "mainTier": {
-        "high": "priority",
-        "top": "top priority"
-      },
-      "editHeroes": "Edit heroes",
-      "changeSkin": "Change skin",
-      "needsFileChoice": "{{mod}} needs a file choice",
       "chooseVariant": "Choose files",
-      "reception": "Their skins",
       "receptionModes": {
         "ignore": "Do not use their skins",
         "ask": "Ask me before wearing their skins",
         "auto": "Wear their skins automatically"
       },
-      "receptionInherited": "{{mode}} (default)",
       "download": {
         "progress": "{{percent}}%, {{done}} of {{total}}",
         "percent": "{{percent}}%",
@@ -4777,36 +4657,12 @@
       "replacesOwnSkin": "It replaces your current {{hero}} skin, which goes back on when they stop sharing theirs.",
       "install": "Install",
       "ignore": "Ignore",
-      "offered": "{{hero}}: {{mod}}",
-      "waiting": "{{hero}}: {{mod}} goes on once it is downloaded and the game is closed",
-      "applied": "On your {{hero}}: {{mod}}",
-      "finishing": "{{hero}}: {{mod}} finishes changing once the game is closed",
       "ownSkinStuckOff": "{{mod}} could not go back on by itself. Turn it back on in My Mods.",
       "needsFileChoice_one": "A friend's skin has several files and no choice was shared",
       "needsFileChoice_other": "{{count}} friends' skins have several files and no choice was shared",
       "needsFileChoiceBody_one": "{{mod}} is not downloaded. Open it to pick its files yourself.",
       "needsFileChoiceBody_other": "{{mod}} are not downloaded. Open each from your friend's row on the Squads page to pick its files.",
-      "openMod": "Open",
-      "keepMine": "Always keep mine on {{hero}}"
-    },
-    "sharing": {
-      "offRoster": {
-        "title_one": "Your squads do not get your skin on this hero, because it is not in your roster.",
-        "title_other": "Your squads do not get your skins on these {{count}} heroes, because they are not in your roster.",
-        "addToRoster": "Add to roster",
-        "rosterFull": "Your roster is full. Remove a hero to add another.",
-        "dismiss": "Dismiss"
-      }
-    },
-    "launchMissing": {
-      "title": "Friends' skins are missing",
-      "description": "These skins would go on for this game, but they are not on this PC yet.",
-      "line": "{{name}}: {{mods}}",
-      "size": "({{size}})",
-      "dontAskAgain": "Don't ask again",
-      "download": "Download and launch",
-      "skip": "Launch without them",
-      "cancel": "Cancel launch"
+      "openMod": "Open"
     },
     "confirm": {
       "cancel": "Cancel",
@@ -4814,47 +4670,19 @@
       "leaveDescription": "You stop seeing this squad's skins and it stops seeing yours. You can join again with a new invite.",
       "leaveAction": "Leave squad",
       "deleteTitle": "Delete {{name}}?",
-      "deleteDescription": "The squad is removed for all its members. This cannot be undone.",
+      "deleteDescription": "The squad is removed for all its members. This can't be undone.",
       "deleteAction": "Delete squad",
       "kickTitle": "Remove this member?",
       "kickDescription": "{{member}} leaves {{name}} and needs a new invite to come back. Every invite the squad has now stops working.",
       "kickAction": "Remove member"
     },
     "advanced": {
-      "title": "Advanced",
-      "sharing": {
-        "title": "Sharing",
-        "description": "What your squads get from you."
-      },
-      "receiving": {
-        "title": "Receiving",
-        "description": "What happens to your friends' skins on your heroes."
-      },
-      "account": {
-        "title": "Account & server",
-        "description": "The sync server you sign in to."
-      },
-      "mainHeroesSummary": "Squads see these next to your name and get their skins.",
       "mainHeroesNone": "None picked, so your squads get all your active skins.",
-      "server": "Sync server",
-      "changeServer": "Use another server",
-      "changeServerAction": "Leave server",
-      "changeServerDescription": "Your shared skins are removed from this server and you are signed out. Friends' skins come off your heroes and your own come back. Your squads stay there, so you can return with the same address.",
-      "changeServerTitle": "Leave {{host}}?",
-      "displayName": "Your name in squads",
+      "changeServerAction": "Change server",
+      "changeServerDescription": "You leave this Squads server: your shared skins and in-game status are removed from it and you're signed out there. Sharing and receiving choices reset, since another server needs its own consent. Your DMM friends list stays.",
+      "changeServerTitle": "Change Squads server?",
       "displayNameDescription": "What your squads see next to your skins. It starts as your Steam profile name.",
       "saveName": "Save",
-      "discoverable": "Let my Steam friends see that I use Squads",
-      "discoverableDescription": "Friends who use Squads see a badge next to your name when they invite people. Turn it off to appear like someone who doesn't use it.",
-      "mainHeroes": "Your main heroes",
-      "mainHeroesIntro": "Your squads get your main heroes' skins, or all your active skins while the roster is empty. When two friends main the same hero, the higher priority wears it first.",
-      "mainHeroesInfoLabel": "How main heroes work",
-      "mainHeroesInfo": "Your squads see these heroes next to your name. Leave the roster empty to share all your active skins instead. Top priority beats priority, and priority beats a main without one. Click a hero to add it or change its priority.",
-      "mainHeroesPicked": "{{picked}} of {{max}} picked",
-      "mainHeroesClear": "Clear",
-      "mainHeroesSuggest": "Suggest from my games",
-      "mainHeroesSuggesting": "Checking your games…",
-      "mainHeroesNoHistory": "No match history found",
       "mainHeroesDone": "Done",
       "roster": "Your roster",
       "rosterEmpty": "No heroes yet. Pick one below or suggest from your games.",
@@ -4871,55 +4699,26 @@
         "top": "{{hero}}, top priority"
       },
       "currentTier": "(current)",
-      "receptionDefault": "When a friend's skin is available",
-      "notChosen": "Ask me (not chosen yet)",
-      "onlyWhenOnline": "Only from friends who are online",
-      "onlyWhenOnlineDescription": "A friend's skins go on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.",
-      "downloadInBackground": "Download friends' skins in the background",
-      "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, so they are ready when you want them. While the game is running, they wait unless \"Change skins without restarting the game\" is on. Nothing is put on until you say so, or automatically if you chose that. Uses disk space and bandwidth: turn it off on a metered connection.",
-      "hotSwap": "Change skins without restarting the game (experimental)",
-      "hotSwapDescription": "While you play, a friend's new skin and the skins you pick for yourself in the Wardrobe apply from your next match instead of when you close the game. Your own picks stay after you close the game, and friends see them as soon as you pick. A friend's skin that still needs a download is downloaded while you play and shows from a later match once it's ready.",
-      "hotSwapApplyNow": "Apply now",
       "hotSwapConfirmTitle": "Turn on an experimental option?",
       "hotSwapConfirmDescription": "New skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
       "hotSwapConfirmAction": "Turn on",
-      "hotSwapMatchmakingGuard": "Pause while matchmaking (recommended)",
-      "hotSwapMatchmakingGuardDescription": "New skins come off as soon as you start matchmaking and stay off until you're back in the hideout after that match. Skins swap in custom and private lobbies. Games found through the matchmaking queue, bots included, use the skins you launched with. This reads the game's console log: keep \"Automatically add -condebug when needed\" on in Settings, or add -condebug to the game's launch options.",
-      "iconHudNote": "The icon HUD is a mod: it stays loaded until you restart the game. Turn off next-match skins and restart before ranked if you want an unmodified game.",
       "iconHud": {
         "title": "Icon HUD",
         "description": "Shows your squad's hero portraits in the top bar and kill feed. Loaded only for games launched from the app, and only while the game's HUD matches the one it was built for. Disabling or deleting the Squads icon HUD mod turns this off.",
-        "modDescription": "Shows your squad's hero portraits from next-match skins in the top bar and kill feed. Added and removed by next-match skins.",
-        "outdated": "The Squads icon HUD is off: a game update changed the HUD, and it stays off until an app update rebuilds it. Next-match skins still work.",
-        "unchecked": "The Squads icon HUD is off for this launch: the game's HUD couldn't be checked. Next-match skins still work.",
+        "modDescription": "Shows your squad's hero portraits in the top bar and kill feed when you change skins between matches. Added and removed with that option.",
+        "outdated": "The Squads icon HUD is off: a game update changed the HUD, and it stays off until an app update rebuilds it. Changing skins between matches still works.",
+        "unchecked": "The Squads icon HUD is off for this launch: the game's HUD couldn't be checked. Changing skins between matches still works.",
         "overridden": "The Squads icon HUD is inactive because {{mods}} changes the HUD."
       },
       "hotSwapStatus": {
-        "gameClosed": "Works while the game is running.",
-        "waiting": "Waiting for a new skin.",
-        "applied": "{{heroes}}: from your next match (ready at {{time}})",
-        "appliedHideoutLater": "{{heroes}}: from your next match (ready at {{time}}), and back in the hideout after your next match",
         "inUse": "Waiting for you to be back in the hideout to get your next match ready.",
-        "nothing": "No new skin for your next match.",
-        "needsDownload": "A friend's new skin is still downloading. It shows from a later match once it's ready.",
-        "failed": "Couldn't get your next match ready. Try again in a moment.",
-        "removing": "New skins come off once the game lets go of them, in a match or in the hideout, or when you close the game.",
-        "paused": "Paused while you are in matchmaking.",
-        "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on \"Automatically add -condebug when needed\" in Settings, or add -condebug to the game's Steam launch options, then restart the game.",
-        "pausedMember": "Next-match skins work when you host the lobby. As a party member they stay off until you leave the party."
+        "needsDownload": "A friend's new skin is still downloading. It shows from a later match once it's ready."
       },
-      "launchMissingSkins": "When friends' skins are missing at launch",
       "launchMissingOptions": {
         "ask": "Ask me",
         "download": "Download them",
         "skip": "Launch without them"
       },
-      "refused": "Skins you turned down",
-      "refusedEmpty": "None. Skins you ignore or take off show up here.",
-      "allowAgain": "Allow again",
-      "keptHeroes": "Heroes where you keep your own skin",
-      "keptHeroesEmpty": "None. Friends' skins can go on any hero.",
-      "allowFriendsSkins": "Allow friends' skins",
       "serverKnows": "What {{host}} knows about you:",
       "known": {
         "steamId": "Your Steam ID",
@@ -4935,19 +4734,679 @@
     },
     "dmm": {
       "host": "Deadlock Mod Manager",
-      "connectDescription": "Sign in to Deadlock Mod Manager with Steam to add friends and share skins with them.",
-      "steamRequired": "Squads identify friends by their Steam account, and yours is not linked. Sign out, then sign in again with Steam.",
-      "friendsSquad": "Friends",
-      "friendsCount_one": "{{count}} friend",
-      "friendsCount_other": "{{count}} friends",
-      "manageFriends": "Add and remove friends from your avatar at the top right."
+      "connectDescription": "Sign in to Deadlock Mod Manager with Steam to add friends and share skins with them."
+    },
+    "redesign": {
+      "a": {
+        "intro": {
+          "eyebrow": "SQUADS",
+          "headline": "Wear your squad's skins. Share yours.",
+          "lead": "Friends see the skins on your main heroes, and theirs show up in your game when you allow it.",
+          "finePrint": "Uses your Deadlock Mod Manager account, created the first time you sign in. Your skins aren't shared until you say so.",
+          "cards": {
+            "friendOne": "Kev's skin",
+            "friendOneInitial": "K",
+            "friendTwo": "Mina's skin",
+            "friendTwoInitial": "M",
+            "yours": "Your skin",
+            "yoursInitial": "Y",
+            "infernusSkin": "Inferno Noir",
+            "geistSkin": "Widow's Veil",
+            "hazeSkin": "Monochrome Haze",
+            "caption": "What you see in a match with Kev and Mina"
+          },
+          "steps": {
+            "eyebrow": "HOW IT WORKS",
+            "title": "Three things happen. You only choose what you share and what you accept.",
+            "mainsTitle": "You pick your main heroes",
+            "mainsBody": "Friends get the skin you wear on each one. Every other hero stays private.",
+            "shared": "Shared",
+            "private": "Private",
+            "downloadTitle": "Your squad gets them",
+            "downloadBody": "Each friend's app downloads your skins from GameBanana. Skins travel as mod names, never files.",
+            "downloadInitial": "M",
+            "downloadWhere": "On Mina's PC",
+            "downloadWhat": "Getting your Monochrome Haze",
+            "downloadProgress": "64%, ready before your next game",
+            "lobbyTitle": "Play together",
+            "lobbyBody": "Set friends' skins to Auto, Ask or Off. An allowed skin replaces yours on that hero while you play together.",
+            "lobbyFriendOne": "Kev",
+            "lobbyFriendTwo": "Mina",
+            "lobbyYou": "You",
+            "lobbyOthers": "Other players"
+          },
+          "signIn": "Sign in with Steam",
+          "ownServer": {
+            "lead": "Your group runs its own Squads server?",
+            "link": "Connect to it or paste an invite link"
+          }
+        },
+        "setup": {
+          "subtitle": "Signed in as {{name}}. One last thing before your squad gets going.",
+          "title": "How should your squad handle skins?",
+          "share": {
+            "title": "Share my skins with my squad",
+            "description": "Friends get the skins you wear on your main heroes. Off until you turn it on."
+          },
+          "inGame": {
+            "title": "Show friends when I'm playing",
+            "description": "Friends see that you're in a match, and on which hero. Off: you only show as online."
+          },
+          "reception": {
+            "title": "Default for friends",
+            "description": "Auto wears them, Ask checks with you first, Off never uses them. You can set each friend later.",
+            "auto": "Auto",
+            "ask": "Ask",
+            "ignore": "Off"
+          },
+          "mains": {
+            "title": "Your main heroes",
+            "suggested": "Suggested from your most played heroes. Only these heroes' skins are shared.",
+            "description": "Only these heroes' skins are shared.",
+            "edit": "Edit",
+            "loading": "Looking up your most played heroes…",
+            "none": "None yet. Without main heroes, the skins on every hero are shared."
+          },
+          "preview": {
+            "label": "WHAT YOUR SQUAD SEES",
+            "hidden": "Hidden until you share",
+            "noSkin": "No skin, the game's own look",
+            "hint": "Turn on sharing and these light up for your squad.",
+            "shared": "Friends in your squad get these skins.",
+            "noMains": "Pick your main heroes to choose which skins friends get."
+          },
+          "footer": {
+            "notSharing": "Sharing is off: you can still get friends' skins, but share none.",
+            "sharing": "Sharing is on: friends get the skins on your main heroes."
+          },
+          "save": "Save and add friends"
+        }
+      },
+      "b": {
+        "header": {
+          "connectedDmm": "Connected to the Squads server",
+          "connectedOwn": "Connected to your Squads server, {{host}}",
+          "status": "{{status}}, {{host}}",
+          "membersOnline_one": "{{online}} of {{count}} member online",
+          "membersOnline_other": "{{online}} of {{count}} members online",
+          "membersOnlinePlaying_one": "{{online}} of {{count}} member online, {{playing}} playing",
+          "membersOnlinePlaying_other": "{{online}} of {{count}} members online, {{playing}} playing",
+          "addFriends": "Add friends",
+          "settings": "Squad settings"
+        },
+        "modes": {
+          "auto": "Auto",
+          "ask": "Ask",
+          "ignore": "Off"
+        },
+        "tier": {
+          "top": "Top priority",
+          "high": "Priority"
+        },
+        "skinState": {
+          "onHero": "On your hero",
+          "waiting": "Waiting for you",
+          "goingOn": "Going on",
+          "needsFiles": "Needs a file choice"
+        },
+        "presence": {
+          "offlineMinutes_one": "Offline for {{count}} min",
+          "offlineMinutes_other": "Offline for {{count}} min",
+          "offlineHours_one": "Offline for {{count}} h",
+          "offlineHours_other": "Offline for {{count}} h",
+          "offlineDays_one": "Offline for {{count}} day",
+          "offlineDays_other": "Offline for {{count}} days"
+        },
+        "list": {
+          "yourSquad": "Your squad",
+          "legend": "Auto wears their skins, Ask checks with you first, Off never uses them.",
+          "noSquads": "No squads yet",
+          "noSquadsBody": "Create a squad and send its link to friends, or join one with a link or code."
+        },
+        "row": {
+          "receptionLabel": "Their skins: how {{name}}'s skins reach you",
+          "menu": "More for {{name}}",
+          "showDetails": "Show details",
+          "hideDetails": "Hide details",
+          "removeMember": "Remove member",
+          "mainsOf": "{{name}}'s main heroes",
+          "noMains": "No main heroes picked yet",
+          "settingFor": "Your setting for {{name}}",
+          "settingChosen": "{{mode}}, set by you. Your default is {{fallback}}.",
+          "settingDefault": "{{mode}}, from your default.",
+          "useDefault": "Use default",
+          "selfSharing": "Sharing {{skins}}",
+          "selfNoSkins": "You share no skins yet",
+          "selfNotSharingHere": "Not sharing in this squad"
+        },
+        "offer": {
+          "title": "{{name}}'s {{hero}} skin: {{mod}}",
+          "bodyReplacesNamed": "Replaces your {{skin}}. Yours comes back when {{name}} stops sharing.",
+          "bodyReplaces": "Replaces your {{hero}} skin. Yours comes back when {{name}} stops sharing.",
+          "bodyNew": "Goes on your {{hero}} until {{name}} stops sharing.",
+          "notNow": "Not now",
+          "wear": "Wear it"
+        },
+        "you": {
+          "sharing_one": "You share this skin",
+          "sharing_other": "You share these {{count}} skins",
+          "sharingHere_one": "You share {{count}} skin here",
+          "sharingHere_other": "You share {{count}} skins here",
+          "notSharingHere": "You don't share in this squad",
+          "noSkinForHero": "No skin shared",
+          "helper": "Wardrobe sets your skin per hero. Main heroes sets which of your skins friends get."
+        },
+        "ready": {
+          "title": "Before your next match",
+          "allReady": "Ready for your next match",
+          "matchTracking": {
+            "checking": "Checking match tracking",
+            "on": "Match tracking is on",
+            "off": "Match tracking is off",
+            "detail": "Lets the app see who's in your match",
+            "outdated": "Match tracking updates when the game closes",
+            "outdatedDetail": "It was built for an older game version",
+            "incompatible": "Match tracking doesn't work with this game version",
+            "incompatibleDetail": "The app can't see who's in your match until it's updated",
+            "turnOn": "Turn on match tracking"
+          },
+          "downloads": {
+            "none": "No friends' skins to download",
+            "noneDetail": "They download here once friends share skins you'll wear",
+            "downloading_one": "Downloading {{count}} friend's skin",
+            "downloading_other": "Downloading {{count}} friends' skins",
+            "progress": "{{ready}} of {{count}} ready",
+            "missing_one": "{{count}} friend's skin isn't downloaded",
+            "missing_other": "{{count}} friends' skins aren't downloaded",
+            "missingBackground": "They download in the background",
+            "missingLaunch": {
+              "ask": "You're asked about them when you launch",
+              "download": "They download when you launch",
+              "skip": "Games start without them until they're downloaded"
+            },
+            "ready": "Friends' skins are downloaded",
+            "readyDetail": "Ready before you launch"
+          },
+          "betweenMatches": {
+            "on": "Friends' skins change between matches",
+            "onDetail": "Experimental: new skins go on from your next match",
+            "off": "Friends' skins go on at your next launch",
+            "offDetail": "Changing skins between matches is off (experimental)",
+            "turnOn": "Turn on changing skins between matches"
+          }
+        }
+      },
+      "c": {
+        "sheet": {
+          "title": "Squad settings",
+          "description": "What you share, what you accept from friends, downloads, and your account."
+        },
+        "groups": {
+          "sharing": "Sharing",
+          "privacy": "Privacy",
+          "accept": "What you accept",
+          "downloads": "Downloads",
+          "experimental": "Experimental",
+          "account": "Account"
+        },
+        "shareSkins": {
+          "title": "Share my skins",
+          "description": "Friends get your skins for your main heroes.",
+          "descriptionAll": "Friends get all your active skins. Pick main heroes to share only theirs."
+        },
+        "mainHeroes": {
+          "title": "Main heroes",
+          "none": "None picked, so friends get all your active skins.",
+          "edit": "Edit"
+        },
+        "showWhenPlaying": {
+          "title": "Show when I'm playing",
+          "description": "Friends see that you're in a match, and on which hero."
+        },
+        "discoverable": {
+          "title": "Let Steam friends see I use Squads",
+          "description": "Friends who use Squads see a badge next to your name when they invite people."
+        },
+        "receptionDefault": {
+          "title": "Default for friends",
+          "description": "Used for every friend you haven't set yourself.",
+          "modes": {
+            "auto": "Auto",
+            "ask": "Ask",
+            "ignore": "Off"
+          }
+        },
+        "exceptions": {
+          "title": "Exceptions",
+          "manage": "Manage",
+          "dialogDescription": "Lasting choices about friends' skins, each with the way back.",
+          "none": "None yet. Heroes that keep your skin, skins you never wear and friends set to Off show up here.",
+          "kept_one": "{{count}} hero keeps your skin",
+          "kept_other": "{{count}} heroes keep your skin",
+          "refused_one": "{{count}} skin you never wear",
+          "refused_other": "{{count}} skins you never wear",
+          "off_one": "{{count}} friend set to Off",
+          "off_other": "{{count}} friends set to Off",
+          "keptTitle": "Heroes that keep your skin",
+          "keptDetail": "Your {{skin}} stays on",
+          "keptDetailNoSkin": "Your own skin stays on",
+          "allowFriends": "Allow friends' skins",
+          "refusedTitle": "Skins you never wear",
+          "refusedDetail": "{{mod}} from {{name}}",
+          "allowAgain": "Allow again",
+          "offTitle": "Friends set to Off",
+          "offDetail": "Set to Off",
+          "backToAsk": "Back to Ask"
+        },
+        "onlyWhenOnline": {
+          "title": "Take friends' skins off when they go offline",
+          "description": "Your own skin comes back the next time you launch."
+        },
+        "allowNsfw": {
+          "title": "Allow NSFW skins",
+          "description": "Off by default. Also needs NSFW shown in app settings."
+        },
+        "downloadInBackground": {
+          "title": "Download friends' skins in the background",
+          "description": "Ready before you launch. Uses disk space and bandwidth."
+        },
+        "launchMissing": {
+          "title": "If friends' skins are missing at launch",
+          "description": "For skins that didn't finish downloading in the background."
+        },
+        "hotSwap": {
+          "title": "Change skins between matches",
+          "pill": "Experimental",
+          "descriptionOff": "Friends' skins go on from your next match instead of at your next launch. Risky: read the warning before turning it on.",
+          "descriptionOn": "New skins apply from your next match, including skins you choose in the Wardrobe.",
+          "guard": {
+            "title": "Pause while matchmaking (recommended)",
+            "description": "No new skins go on while you're queued for matchmaking; changes resume in the hideout. Custom and private lobbies keep changing."
+          },
+          "iconHud": {
+            "title": "Squad icons in the HUD",
+            "description": "Shows your squad's hero portraits in the top bar and kill feed. Off by default.",
+            "ranked": "The icon HUD stays loaded until you restart the game. Before ranked, turn it off and restart for an unmodified game."
+          },
+          "status": {
+            "gameClosed": "Starts working when you launch the game.",
+            "waiting": "Nothing new yet. A friend's new skin or your Wardrobe pick goes on from your next match.",
+            "applied": "{{heroes}}: ready from your next match",
+            "appliedHideoutLater": "{{heroes}}: ready from your next match, and in the hideout after it.",
+            "paused": "Paused while you're in matchmaking.",
+            "pausedMember": "Works when you host the lobby. As a party member, it waits until you leave the party.",
+            "pausedNoLog": "Paused: needs a game setting. Turn it on, then restart the game.",
+            "turnOn": "Turn it on",
+            "failed": "Couldn't get your next match ready. Try again in a moment.",
+            "tryAgain": "Try again",
+            "removing": "Friends' skins come off at your next match or when you close the game."
+          }
+        },
+        "displayName": {
+          "title": "Your name for friends",
+          "rename": "Rename",
+          "cancel": "Cancel"
+        },
+        "server": {
+          "title": "Server",
+          "builtIn": "Built-in Squads server",
+          "change": "Change server"
+        },
+        "serverKnows": {
+          "title": "What this server knows about you",
+          "summary": "Your Steam ID, name, shared skins and main heroes, and when you're online or in a match",
+          "details": "Details",
+          "hide": "Hide details"
+        },
+        "signOut": "Sign out of Squads",
+        "offer": {
+          "title": "{{name}}'s {{hero}} skin: {{mod}}",
+          "replaces": "Replaces your {{skin}} in games with {{name}}. Yours comes back when {{name}} stops sharing.",
+          "replacesUnnamed": "Replaces your {{hero}} skin in games with {{name}}. Yours comes back when {{name}} stops sharing.",
+          "goesOn": "Goes on your {{hero}} until {{name}} stops sharing.",
+          "notNow": "Not now",
+          "wearIt": "Wear it",
+          "more": "More choices",
+          "alwaysWear": "Always wear {{name}}'s skins (sets {{name}} to Auto)",
+          "keepOwn": "Keep my own {{hero}} skin (from all friends)",
+          "neverWear": "Never wear this skin"
+        }
+      },
+      "e": {
+        "tabs": {
+          "notSharing": "Not sharing here",
+          "joinWithCode": "Join with code",
+          "newSquad": "New squad"
+        },
+        "header": {
+          "owner": "Owner",
+          "metaNoExpiry_one": "{{count}} member. The squad stays until you delete it.",
+          "metaNoExpiry_other": "{{count}} members. The squad stays until you delete it.",
+          "metaEnds_one": "{{count}} member. The squad ends {{date}}.",
+          "metaEnds_other": "{{count}} members. The squad ends {{date}}."
+        },
+        "members": {
+          "title": "Members",
+          "legend": "A member's setting follows the default in Squad settings until you set one. Owners remove members from the row menu."
+        },
+        "menu": {
+          "label": "More actions for {{name}}",
+          "stopSharing": "Don't share here",
+          "stopSharingHint": "Keep your skins out of this squad only",
+          "shareHere": "Share here",
+          "shareHereHint": "Show your skins in this squad again",
+          "masterOffHint": "Turn on Share my skins to share in any squad"
+        },
+        "invitation": {
+          "title": "{{name}} invited you to {{squad}}",
+          "metaFriend_one": "{{count}} member. Expires {{date}}.",
+          "metaFriend_other": "{{count}} members. Expires {{date}}.",
+          "metaStranger_one": "Not in your Steam friends on this PC. {{count}} member. Expires {{date}}.",
+          "metaStranger_other": "Not in your Steam friends on this PC. {{count}} members. Expires {{date}}.",
+          "viewProfile": "View Steam profile",
+          "strangerWarning": "This person isn't in your Steam friends on this PC. If you join, their skins wait for your OK, whatever your default is.",
+          "joinAnyway": "Join anyway"
+        },
+        "create": {
+          "description": "Friends with the invite link can join. Everyone chooses whether to share their skins.",
+          "duration": "Squad lasts",
+          "inviteExpiry": "Invite links expire after 24 hours, or when the squad ends."
+        },
+        "invite": {
+          "linkDescription": "Anyone with this link can join, so send it only to friends. The link stops working on {{date}}.",
+          "codeDescription": "Anyone with this code can join, so send it only to friends. The code stops working on {{date}}.",
+          "codeOnly": "Or share just the code",
+          "steamFriendsHint": "Friends with Squads on their PC can also get an invitation in the app: use Invite Steam friends."
+        },
+        "join": {
+          "title": "Join a squad",
+          "notFound": "Not found. The code may be wrong or expired, or the squad no longer exists. Ask the owner for a new link.",
+          "rateLimit": "Failed tries are limited by the server, so check the code before trying again."
+        },
+        "inviteFriends": {
+          "cancelInvite": "Cancel invite",
+          "firstSignIn": "Friends who don't use Squads yet see the invitation when they first sign in.",
+          "pasteLabel": "Not in the list?",
+          "pasteHint": "Paste any Steam profile link, including custom names like steamcommunity.com/id/vex, or a SteamID64.",
+          "invalidId": "Paste a Steam profile link or a 17-digit SteamID64.",
+          "unknownName": "No Steam profile uses that custom name.",
+          "vanitySignIn": "Sign in to Deadlock Mod Manager to use custom profile links, or paste a SteamID64.",
+          "lookupFailed": "Could not look up that Steam profile. Try again in a moment."
+        },
+        "picks": {
+          "title": "Squad picks ({{picks}} of {{max}})",
+          "subtitle": "Mods your squad suggests",
+          "suggestMod": "Suggest a mod",
+          "tip": "Suggest any mod from its page with \"Suggest to squad\".",
+          "addedByYou": "Suggested by you",
+          "note": "\"{{note}}\"",
+          "inLibrary": "In your library",
+          "install": "Install",
+          "hide": "Hide for me",
+          "menu": "More actions for {{name}}",
+          "removeForEveryone": "Remove for everyone",
+          "you": "you",
+          "unavailableHint": "It can't be installed. Hide it, or ask {{name}} for another link.",
+          "unavailableHintOwn": "It can't be installed. Remove it, or suggest another link.",
+          "alreadyPick": "Already a pick",
+          "pasteHint": "You can also paste a GameBanana link into the search.",
+          "full": "This squad has {{max}} of {{max}} picks. Remove one to add another."
+        },
+        "suggest": {
+          "undo": "Undo"
+        }
+      },
+      "f": {
+        "connect": {
+          "online": "Online",
+          "checking": "Checking the server",
+          "body": "Sign in with Steam to create squads and join friends' squads on this Squads server.",
+          "joinAfterSignIn": "You join the squad from your invite as soon as you're signed in.",
+          "signIn": "Sign in with Steam",
+          "changeServer": "Change server",
+          "oneServerRule": "You can use one Squads server at a time. Switching signs you out of the other.",
+          "down": {
+            "title": "{{host}} doesn't answer",
+            "body": "Sign-in is available once the server can be reached. Check the address, or ask whoever runs it.",
+            "tryAgain": "Try again"
+          },
+          "incompatible": {
+            "title": "{{host}} runs a different version",
+            "body": "This app and the server don't speak the same version. Update the app, or ask whoever runs the server to update it."
+          },
+          "waiting": {
+            "body": "Finish in your browser, then come back here.",
+            "cancel": "Cancel sign-in",
+            "reopen": "Open browser again"
+          },
+          "failed": {
+            "tryAgain": "Try again",
+            "changeAddress": "Change address",
+            "rejected": {
+              "title": "Steam sign-in not accepted",
+              "body": "The server did not accept the Steam sign-in. Try again, or ask the operator to add your account."
+            },
+            "unavailable": {
+              "title": "The server stopped answering",
+              "body": "Sign-in started, but the server didn't answer. Try again in a moment."
+            },
+            "invalidResponse": {
+              "title": "Not a Squads server",
+              "body": "The server answered in a way this app doesn't understand. Check that the address is a Squads server."
+            },
+            "storageFailed": {
+              "title": "Couldn't save your session",
+              "body": "Signed in, but couldn't save it on this PC. Try again."
+            }
+          }
+        },
+        "consent": {
+          "title": "Sign in to {{host}}",
+          "description": "Someone else runs this server, not Deadlock Mod Manager. Once you sign in, its operator can see:",
+          "steamId": "Your Steam ID",
+          "skins": "Your shared skins and main heroes, while you share them",
+          "squads": "The squads you belong to and who is in them",
+          "name": "The name your squads see (from your Steam name, you can change it)",
+          "activity": "When you're online or in a match, if you show it",
+          "cancel": "Cancel",
+          "continue": "Continue in browser"
+        },
+        "joinLink": {
+          "title": "Join a squad on {{host}}?",
+          "description": "An invite link opened the app. Someone else runs this Squads server. Nothing is sent to it until you continue; then you sign in with Steam if needed and join.",
+          "leavingBuiltIn": "You leave the built-in Squads server: your shared skins are removed from it and you're signed out of Squads there. Your DMM friends list stays.",
+          "leavingOwn": "You leave {{host}}: your shared skins are removed from it and you're signed out there.",
+          "cancel": "Cancel",
+          "join": "Join",
+          "changeAndJoin": "Change server and join"
+        },
+        "dmm": {
+          "noSteam": {
+            "title": "Sign in with Steam to use Squads",
+            "body": "You'll be signed out of your DMM account first, then sign in with Steam. Your mods and profiles stay on this PC.",
+            "action": "Sign in with Steam instead",
+            "notNow": "Not now"
+          }
+        },
+        "list": {
+          "tryAgain": "Try again",
+          "stale": {
+            "title": "Can't reach the Squads server",
+            "body": "Showing your squad as of {{time}}. Changes from friends can't reach you until the server answers."
+          },
+          "failed": {
+            "title": "Couldn't load your squad yet",
+            "builtIn": "Nothing is saved from before, so there's nothing to show. Try again in a moment.",
+            "own": "Nothing is saved from before, so there's nothing to show. Try again in a moment, and check that {{host}} is the right address."
+          },
+          "notFound": {
+            "title": "Couldn't find your squads",
+            "builtIn": "The Squads service didn't find your squad. Try again in a moment.",
+            "own": "{{host}} answered, but not like a Squads server. Check its address."
+          },
+          "sessionEnded": {
+            "title": "Sign in again",
+            "builtIn": "Your Deadlock Mod Manager session ended. Sign in again to keep sharing with your squad.",
+            "own": "Your session on {{host}} ended. Sign in again to keep sharing with your squad.",
+            "signIn": "Sign in"
+          },
+          "notAllowed": {
+            "title": "Not allowed",
+            "builtIn": "Squads aren't open to your account yet. Try again later.",
+            "own": "{{host}} doesn't let your account create squads. Ask whoever runs it to add you.",
+            "changeServer": "Change server",
+            "copySteamId": "Copy my Steam ID",
+            "copied": "Steam ID copied"
+          }
+        },
+        "loading": "Loading your squad",
+        "empty": {
+          "title": "Your squad is just you for now",
+          "body": "Add friends by their Steam profile. Once they accept, they show up here with their skins.",
+          "addFriends": "Add friends"
+        },
+        "memberEmpty": {
+          "notSharing": "Not sharing skins",
+          "noLoadout": "Sharing, but not wearing any skins yet",
+          "noSkinsForMains": "Shares skins, none for heroes you play"
+        },
+        "status": {
+          "notNow": "Not now",
+          "wearIt": "Wear it",
+          "waiting": {
+            "title": "Waiting for you",
+            "line": "{{name}}'s {{hero}} skin: {{mod}}"
+          },
+          "downloading": {
+            "title": "Downloading",
+            "line": "{{hero}}: {{mod}}, {{percent}}%. On at your next launch once downloaded."
+          },
+          "nextLaunch": {
+            "title": "On at your next launch",
+            "downloaded": "{{hero}}: {{mod}} is downloaded",
+            "finishing": "{{hero}}: {{mod}} finishes going on once the game is closed"
+          },
+          "on": {
+            "title": "On your hero",
+            "line": "{{hero}}: {{mod}}",
+            "takeOff": "Take off"
+          },
+          "fileChoice": {
+            "title": "Needs a file choice",
+            "line": "{{hero}}: {{mod}} has several files and no choice was shared",
+            "choose": "Choose files"
+          }
+        },
+        "chooseFiles": {
+          "title": "Choose files for {{mod}}",
+          "versionsFromFriend": "This skin comes in several versions and {{name}} didn't share which one they use. Pick a version, and any extras you want.",
+          "versions": "This skin comes in several versions. Pick a version, and any extras you want.",
+          "files": "This skin has several files. Pick the ones to use.",
+          "versionLabel": "Version (pick one)",
+          "extrasLabel": "Extras (optional)",
+          "onlyYourPc": "Your choice is only for your PC. It's downloaded, then goes on like any other friend's skin.",
+          "cancel": "Cancel",
+          "confirm": "Use these files"
+        },
+        "missing": {
+          "title": "Friends' skins are missing",
+          "description": "These skins would go on for this game, but they're not on this PC yet.",
+          "remember": "Remember my choice",
+          "cancel": "Cancel launch",
+          "skip": "Launch without them",
+          "download": "Download and launch"
+        },
+        "launchDownload": {
+          "title": "Getting your squad's skins ready",
+          "one": "Downloading {{name}}",
+          "oneOfSeveral": "Downloading {{name}}, {{index}} of {{total}}"
+        }
+      },
+      "heroes": {
+        "mains": {
+          "title": "Main heroes",
+          "subtitle": "Your squad gets the skin you wear on each main hero. Every other hero stays private.",
+          "subtitleEmpty": "Pick the heroes your squad gets skins for. Until you do, they get the skin you wear on every hero.",
+          "shared": "Shared with your squad",
+          "count": "{{picked}} of {{max}}",
+          "hint": "Click a card's tier to change it",
+          "legend": {
+            "beats": "beats",
+            "rest": "beats no tier, when friends share a skin for the same hero."
+          },
+          "tier": {
+            "top": "Top priority",
+            "high": "Priority",
+            "default": "No tier"
+          },
+          "remove": "Remove {{hero}} from your main heroes",
+          "defaultLook": "Default look",
+          "changeInWardrobe": "Change in Wardrobe",
+          "changeInWardrobeLabel": "Change your {{hero}} skin in the Wardrobe",
+          "add": {
+            "title": "Add a main",
+            "hint": "Or click any hero below"
+          },
+          "private": "Private, not shared",
+          "others": "Other heroes",
+          "addHero": "Add {{hero}} as a main",
+          "showAll": "Show all {{count}}",
+          "showFewer": "Show fewer",
+          "footer": "Your tier decides whose skin friends get when several of you share one for the same hero. On a tie, the skin already on stays."
+        },
+        "wardrobe": {
+          "subtitle": {
+            "now": "Your skins from My Mods, one per hero. The game is closed, so a pick goes on right away.",
+            "nextMatch": "Your skins from My Mods, one per hero. A pick shows from your next match, no restart needed.",
+            "view": "Your skins from My Mods, one per hero. While the game runs you can only look until changing skins between matches is on."
+          },
+          "mainHeroes": "Main heroes",
+          "otherHeroes": "Other heroes",
+          "allHeroes": "All heroes",
+          "skinCount_one": "{{count}} skin in your library, plus Default",
+          "skinCount_other": "{{count}} skins in your library, plus Default",
+          "wear": "Wear",
+          "wearing": "Wearing",
+          "done": "Done",
+          "audience": {
+            "seen_one": "{{names}} sees this on your {{hero}}",
+            "seen_other": "{{names}} see this on your {{hero}}",
+            "seenCount": "{{count}} friends see this on your {{hero}}",
+            "nobody": "Friends get another skin on {{hero}}",
+            "outranked": "{{name}} sees {{by}}'s {{hero}} skin ({{by}} ranks {{hero}} higher).",
+            "shared": {
+              "title": "Your squad sees this on your {{hero}}",
+              "body": "Unless a friend shares a {{hero}} skin at a higher tier."
+            },
+            "alone": {
+              "title": "Only you see this for now",
+              "body": "Friends who join your squads will see it on your {{hero}}."
+            },
+            "private": {
+              "title": "Only you see this",
+              "body": "{{hero}} isn't one of your main heroes, so this skin stays private."
+            },
+            "notSharing": {
+              "title": "Only you see this",
+              "body": "You aren't sharing your skins with your squads."
+            },
+            "defaultLook": {
+              "title": "You wear the default look",
+              "body": "Friends keep their own {{hero}} skin."
+            }
+          },
+          "risk": {
+            "title": "Changing skins between matches is experimental",
+            "description": "Valve can check game files, so your account could be penalised. It works when you host the lobby, pauses while you matchmake, and was tested only in private matches.",
+            "notNow": "Not now",
+            "turnOn": "Turn on anyway"
+          }
+        }
+      }
     }
   },
   "wardrobe": {
     "title": "Wardrobe",
-    "subtitle": "Change your own look while you play. A skin you pick here shows from your next match, no restart needed.",
-    "subtitleNow": "Pick your own look for each hero. The game is closed, so a skin you pick here goes on right away.",
-    "subtitleView": "Your own skins for each hero. While the game runs, you can only look until the option below is on.",
     "heroes": "Heroes",
     "skinCount_one": "{{count}} skin",
     "skinCount_other": "{{count}} skins",
@@ -4958,7 +5417,6 @@
     "atClose": "At game close",
     "installed": "Installed",
     "wearing": "Wearing now",
-    "fromNextMatch": "From your next match",
     "unavailable": {
       "chooseVersion_one": "This skin needs a version picked before you can wear it.",
       "chooseVersion_other": "This skin comes in {{count}} versions. Choose one to wear it.",
@@ -4979,8 +5437,8 @@
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
       "paused": "Paused while you are in matchmaking. It applies once you're back in the hideout.",
       "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on -condebug in Settings, then restart the game.",
-      "pausedMember": "Next-match skins work when you host the lobby. As a party member they stay off until you leave the party.",
-      "waitsForClose": "This one can't show mid-game. It goes on when you close the game.",
+      "pausedMember": "Changing skins between matches works when you host the lobby. As a party member it stays off until you leave the party.",
+      "waitsForClose": "This one can't change between matches. It goes on when you close the game.",
       "failed": "Couldn't get your next match ready. Try again in a moment.",
       "live": "Showing in game now.",
       "keeps": "Kept after you close the game.",
@@ -4994,8 +5452,6 @@
       "action": "Find skins"
     },
     "off": {
-      "title": "Changing skins mid-game needs an experimental option",
-      "description": "Turn on \"Change skins without restarting the game\" in Squads, under Advanced. Then, while the game runs, the skins you pick here show from your next match. Until then you can only look.",
       "action": "Show the option"
     },
     "unmounted": {
@@ -5011,7 +5467,7 @@
     "entry": {
       "ready": "Pick your own skins for your next match, without restarting the game.",
       "closed": "Pick your own skins. With the game closed, they go on right away.",
-      "off": "Turn on \"Change skins without restarting the game\" to change your own skins between matches.",
+      "off": "Turn on \"Change skins between matches\" in Squad settings to change your own skins while you play.",
       "open": "Open wardrobe"
     }
   },
@@ -5031,7 +5487,7 @@
     "launchOptions": "Launch Options",
     "launchOptionsDescription": "Customize the launch options for the game. These are applied regardless of the game mode selected (Vanilla or Modded).",
     "autoCondebug": "Automatically add -condebug when needed",
-    "autoCondebugDescription": "Discord Game Presence, the Live Scoreboard Bridge and the matchmaking pause of next-match skins need the console debug log. Turn this off if you already set -condebug in Steam's launch options.",
+    "autoCondebugDescription": "Discord Game Presence, the Live Scoreboard Bridge and the matchmaking pause when changing skins between matches need the console debug log. Turn this off if you already set -condebug in Steam's launch options.",
     "game": "Game",
     "application": "Application",
     "network": "Network",
@@ -9783,7 +10239,9 @@
       "label": "Add a friend",
       "placeholder": "Steam profile link or SteamID64",
       "submit": "Send friend request",
-      "invalid": "Paste a steamcommunity.com/profiles/… link or a 17-digit SteamID64.",
+      "invalid": "Paste a Steam profile link, including custom names like steamcommunity.com/id/…, or a 17-digit SteamID64.",
+      "vanitySignIn": "Sign in to use custom profile links",
+      "lookupFailed": "Could not look up that Steam profile. Try again in a moment.",
       "self": "That is your own Steam account.",
       "sent": "Request sent. If they use Deadlock Mod Manager, they can accept it from their friends panel.",
       "accepted": "They had already asked you, so you are friends now.",

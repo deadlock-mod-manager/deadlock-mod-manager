@@ -24,6 +24,12 @@ mock.module("@/components/squads/squads-server", () => ({
 mock.module("@/components/squads/join-link-dialog", () => ({
   JoinLinkDialog: () => null,
 }));
+mock.module("@/hooks/use-auth", () => ({
+  useAuth: () => ({ isAuthenticated: false, isLoading: false }),
+}));
+mock.module("@/components/user/auth-modal", () => ({
+  default: () => <button data-sign-in type='button' />,
+}));
 
 type ControlProps = { id?: string; children?: ReactNode };
 mock.module("@deadlock-mods/ui/components/button", () => ({
@@ -62,10 +68,10 @@ describe("squads experimental switch", () => {
     expect(await render()).not.toContain(en.squads.page.title);
   });
 
-  it("shows the server setup once on", async () => {
+  it("offers the sign-in once on", async () => {
     squadsEnabled = true;
     const html = await render();
     expect(html).toContain(en.squads.page.title);
-    expect(html).toContain('id="squads-setup-input"');
+    expect(html).toContain("data-sign-in");
   });
 });

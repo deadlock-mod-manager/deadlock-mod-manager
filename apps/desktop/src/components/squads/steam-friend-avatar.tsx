@@ -7,6 +7,7 @@ type SteamFriendAvatarProps = {
   name?: string;
   avatarUrl?: string | null;
   className?: string;
+  fallbackClassName?: string;
 };
 
 /**
@@ -17,12 +18,14 @@ export const SteamFriendAvatar = ({
   name,
   avatarUrl,
   className,
+  fallbackClassName,
 }: SteamFriendAvatarProps) => {
   const [failedUrl, setFailedUrl] = useState<string>();
 
   return (
     <Avatar className={cn("h-8 w-8", className)}>
-      <AvatarFallback className='text-muted-foreground text-xs'>
+      <AvatarFallback
+        className={cn("text-muted-foreground text-xs", fallbackClassName)}>
         {name ? (
           Array.from(name)[0]?.toUpperCase()
         ) : (

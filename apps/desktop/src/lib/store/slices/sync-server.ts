@@ -8,7 +8,7 @@ import {
 import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
 import type { ProfileId } from "@/types/profiles";
 
-export const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
+const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
 export type ReceptionMode = (typeof RECEPTION_MODES)[number];
 
 const DEFAULT_RECEPTION_MODE: ReceptionMode = "ask";
@@ -85,6 +85,8 @@ export type SyncServerState = {
     steamId: string,
     mode: ReceptionMode,
   ) => void;
+  /** Returns the member to the user's default. */
+  clearMemberReception: (squadId: string, steamId: string) => void;
   /** Marks the squad ask-only and turns its members already on auto to ask, so nothing there installs unasked. */
   askBeforeReceiving: (squadId: string) => void;
   /** Adds the record or replaces the one with the same identity. */
@@ -290,6 +292,13 @@ export const createSyncServerSlice: StateCreator<
         [memberReceptionKey(squadId, steamId)]: mode,
       },
     })),
+
+  clearMemberReception: (squadId, steamId) =>
+    set((state) => {
+      const { [memberReceptionKey(squadId, steamId)]: _dropped, ...rest } =
+        state.memberReception;
+      return { memberReception: rest };
+    }),
 
   askBeforeReceiving: (squadId) =>
     set((state) => {

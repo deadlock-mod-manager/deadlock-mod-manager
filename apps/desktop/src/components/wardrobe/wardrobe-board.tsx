@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import { isSquadsHud } from "@/lib/constants";
+import { heroesByTier, heroTier } from "@/lib/squads/main-priorities";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { filterHiddenNSFWItems } from "@/lib/mods/nsfw-visibility";
 import {
@@ -41,6 +42,9 @@ import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { ModStatus } from "@/types/mods";
 import { WardrobeHeroRail } from "./wardrobe-hero-rail";
 import { WardrobeNotice } from "./wardrobe-notice";
+import { useWardrobeSquads } from "./use-wardrobe-squads";
+import { wardrobeAudience } from "./wardrobe-audience";
+import { WardrobeAudienceCaption } from "./wardrobe-audience-caption";
 import { pickStatusText, WardrobePickStatus } from "./wardrobe-pick-status";
 import { WardrobeSkinCard } from "./wardrobe-skin-card";
 import { WardrobeStage } from "./wardrobe-stage";
@@ -73,6 +77,10 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   const updateModsFilters = usePersistedStore(
     (state) => state.updateModsFilters,
   );
+  const mainHeroes = usePersistedStore((state) => state.mainHeroes);
+  const mainPriorities = usePersistedStore((state) => state.mainPriorities);
+  const shareSkins = usePersistedStore((state) => state.shareSkins);
+  const { squads, selfSteamId } = useWardrobeSquads();
   // The launch takes the HUD out of the profile while it does not match the game's layout.
   const iconHudLoaded = usePersistedStore((state) =>
     state.localMods.some(
@@ -166,8 +174,17 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     [picks, groups, loaded, overlayPicks],
   );
 
+  const mains = useMemo(
+    () =>
+      heroesByTier(mainHeroes, mainPriorities)
+        .filter((main) => heroes.some((entry) => entry.hero === main))
+        .map((main) => ({ hero: main, tier: heroTier(mainPriorities, main) })),
+    [mainHeroes, mainPriorities, heroes],
+  );
+
   const hero =
     heroes.find((entry) => entry.hero === chosenHero)?.hero ??
+    mains[0]?.hero ??
     heroes[0]?.hero ??
     null;
   const group = hero ? groups.get(hero) : undefined;
@@ -299,57 +316,91 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     navigate("/mods");
   };
 
+  const visibleSkinCount = skins.filter((mod) =>
+    visible.has(mod.remoteId),
+  ).length;
+  const audience = wardrobeAudience({
+    hero,
+    roster: { heroes: mainHeroes, priorities: mainPriorities },
+    shareSkins,
+    wearsSkin: selected !== null,
+    squads,
+    selfSteamId,
+  });
+
   return (
-    <div className='flex flex-col gap-5 *:shrink-0'>
+    <div className='flex flex-col'>
       <WardrobeHeroRail
         heroes={heroes}
+        mains={mains}
         onSelect={setChosenHero}
         picked={pickedHeroes}
         selected={hero}
       />
-      <WardrobeStage
-        hero={hero}
-        selected={selected}
-        status={
-          status && (
-            <WardrobePickStatus
-              // A pick that waits for the close changes no icon this session.
-              iconHudLoaded={iconHudLoaded && !waitsForClose}
-              status={status}
+      <div className='flex flex-col gap-6 px-6 pt-6 pb-[23px] md:flex-row md:items-start'>
+        <WardrobeStage
+          caption={<WardrobeAudienceCaption audience={audience} hero={hero} />}
+          hero={hero}
+          selected={selected}
+        />
+        <div className='flex min-w-0 flex-1 flex-col gap-3'>
+          <div className='flex flex-col gap-0.5'>
+            <h3 className='truncate font-extrabold text-2xl text-foreground leading-[31px]'>
+              {hero}
+            </h3>
+            <p className='text-muted-foreground text-xs leading-4'>
+              {t("squads.redesign.heroes.wardrobe.skinCount", {
+                count: visibleSkinCount,
+              })}
+            </p>
+            {wearingNow !== null && (
+              <p className='flex min-w-0 items-baseline gap-2 text-muted-foreground text-xs'>
+                {t("wardrobe.wearing")}
+                <span className='truncate text-foreground'>{wearingNow}</span>
+              </p>
+            )}
+          </div>
+          <div aria-live='polite' role='status'>
+            {status && (
+              <WardrobePickStatus
+                // A pick that waits for the close changes no icon this session.
+                iconHudLoaded={iconHudLoaded && !waitsForClose}
+                status={status}
+              />
+            )}
+          </div>
+          {sources.data === null ? (
+            <WardrobeNotice
+              description={t("wardrobe.unmounted.description")}
+              icon={<Unplug />}
+              title={t("wardrobe.unmounted.title")}
             />
-          )
-        }
-        wearingNow={wearingNow}
-      />
-      <div className='flex flex-col gap-5 pt-1 pb-6'>
-        {sources.data === null ? (
-          <WardrobeNotice
-            description={t("wardrobe.unmounted.description")}
-            icon={<Unplug className='h-6 w-6' />}
-            title={t("wardrobe.unmounted.title")}
-          />
-        ) : sources.isError ? (
-          <WardrobeNotice
-            action={
-              <Button
-                icon={<RefreshCw />}
-                isLoading={sources.isFetching}
-                onClick={() => sources.refetch()}>
-                {t("wardrobe.checkFailed.action")}
-              </Button>
-            }
-            description={t("wardrobe.checkFailed.description")}
-            icon={<AlertTriangle className='h-6 w-6' />}
-            title={t("wardrobe.checkFailed.title")}
-          />
-        ) : (
-          <>
-            {(hasVisibleSkin || wearsSkin) && (
-              <div className='grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3'>
-                {state.cards
+          ) : sources.isError ? (
+            <WardrobeNotice
+              action={
+                <Button
+                  icon={<RefreshCw />}
+                  isLoading={sources.isFetching}
+                  onClick={() => sources.refetch()}
+                  size='sm'>
+                  {t("wardrobe.checkFailed.action")}
+                </Button>
+              }
+              description={t("wardrobe.checkFailed.description")}
+              icon={<AlertTriangle />}
+              title={t("wardrobe.checkFailed.title")}
+            />
+          ) : (
+            <>
+              {(hasVisibleSkin || wearsSkin) &&
+                state.cards
                   .filter(
                     (card) =>
                       card.remoteId === null || visible.has(card.remoteId),
+                  )
+                  .sort(
+                    (a, b) =>
+                      Number(a.remoteId === null) - Number(b.remoteId === null),
                   )
                   .map((card) => (
                     <WardrobeSkinCard
@@ -370,22 +421,21 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                       waitsForClose={waitsForClose}
                     />
                   ))}
-              </div>
-            )}
-            {!hasVisibleSkin && (
-              <WardrobeNotice
-                action={
-                  <Button icon={<Plus />} onClick={browseSkins}>
-                    {t("wardrobe.emptyHero.action")}
-                  </Button>
-                }
-                description={t("wardrobe.emptyHero.description", { hero })}
-                icon={<Plus className='h-6 w-6' />}
-                title={t("wardrobe.emptyHero.title", { hero })}
-              />
-            )}
-          </>
-        )}
+              {!hasVisibleSkin && (
+                <WardrobeNotice
+                  action={
+                    <Button icon={<Plus />} onClick={browseSkins} size='sm'>
+                      {t("wardrobe.emptyHero.action")}
+                    </Button>
+                  }
+                  description={t("wardrobe.emptyHero.description", { hero })}
+                  icon={<Plus />}
+                  title={t("wardrobe.emptyHero.title", { hero })}
+                />
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -12,32 +12,34 @@ type MemberMainsProps = {
 export const MemberMains = ({ mains, priorities }: MemberMainsProps) => {
   const { t } = useTranslation();
   const heroes = memberMains(mains, priorities);
-  if (heroes.length === 0) return null;
-  const label = t("squads.member.mains", {
-    heroes: heroes
-      .map(({ hero, tier }) =>
-        tier === "default"
-          ? hero
-          : t("squads.member.mainWithTier", {
-              hero,
-              tier: t(`squads.member.mainTier.${tier}`),
-            }),
-      )
-      .join(", "),
-  });
+  if (heroes.length === 0) {
+    return (
+      <p className='text-muted-foreground text-xs'>
+        {t("squads.redesign.b.row.noMains")}
+      </p>
+    );
+  }
 
   return (
-    <span
-      aria-label={label}
-      className='flex shrink-0 items-center gap-2.5 pl-1.5'
-      role='img'
-      title={label}>
+    <ul className='flex flex-wrap gap-x-3 gap-y-2'>
       {heroes.map(({ hero, tier }) => (
-        <span className='relative shrink-0' key={hero}>
-          <HeroIcon className='size-4' hero={hero} />
-          {tier !== "default" && <MainHeroTierBadge size='icon' tier={tier} />}
-        </span>
+        <li className='flex items-center gap-1.5' key={hero}>
+          <HeroIcon
+            className='h-8 w-6 rounded-[5px]'
+            hero={hero}
+            variant='card'
+          />
+          {tier !== "default" && (
+            <>
+              <MainHeroTierBadge size='menu' tier={tier} />
+              <span className='sr-only'>
+                {t(`squads.redesign.b.tier.${tier}`)}
+              </span>
+            </>
+          )}
+          <span className='font-semibold text-xs'>{hero}</span>
+        </li>
       ))}
-    </span>
+    </ul>
   );
 };

@@ -63,9 +63,11 @@ const render = (value: string) =>
   renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
       <SquadPickSearch
-        chosen={false}
+        chosenId={null}
+        invalid={false}
         onChoose={() => undefined}
         onValueChange={() => undefined}
+        pickedIds={new Set()}
         value={value}
       />
     </I18nextProvider>,

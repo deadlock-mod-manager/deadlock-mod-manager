@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { parseSteamProfileReference } from "./steam-profile-reference";
+import {
+  parseSteamProfileReference,
+  parseSteamVanityName,
+} from "./steam-profile-reference";
 
 const ID = "76561198000000042";
 
@@ -24,5 +27,26 @@ describe("parseSteamProfileReference", () => {
     `https://example.com/profiles/${ID}`,
   ])("refuses %p", (value) => {
     expect(parseSteamProfileReference(value)).toBeNull();
+  });
+});
+
+describe("parseSteamVanityName", () => {
+  it.each([
+    ["https://steamcommunity.com/id/gabe_n-1", "gabe_n-1"],
+    ["steamcommunity.com/id/gaben/", "gaben"],
+    [" http://www.steamcommunity.com/id/GabeN ", "GabeN"],
+  ])("reads %p", (value, name) => {
+    expect(parseSteamVanityName(value)).toBe(name);
+  });
+
+  it.each([
+    "gaben",
+    "https://steamcommunity.com/id/gaben/games",
+    "https://steamcommunity.com/id/gabe%2Fn",
+    "https://steamcommunity.com/id/a",
+    `https://steamcommunity.com/id/${"a".repeat(33)}`,
+    "https://steamcommunity.com.example.com/id/gaben",
+  ])("refuses %p", (value) => {
+    expect(parseSteamVanityName(value)).toBeNull();
   });
 });

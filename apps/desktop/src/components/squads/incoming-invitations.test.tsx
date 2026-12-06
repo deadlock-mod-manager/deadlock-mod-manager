@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import en from "@/locales/en.json";
 
-type Friend = { steamId64: string; name: string };
+type Friend = { steamId64: string; name: string; avatarUrl?: string };
+type Persona = { name: string; avatarUrl: string | null };
 type AcceptInput = {
   squadId: string;
   inviterIsFriend: boolean;
@@ -20,6 +21,8 @@ type FriendsQuery = { data: Friend[] | undefined; isPending: boolean };
 
 let invitations: InvitationsQuery;
 let friends: FriendsQuery;
+let persona: Persona | undefined;
+const personaLookups: (string | null | undefined)[] = [];
 const accept = mock((_input: AcceptInput) => undefined);
 const clicks: { label: string; onClick: () => void }[] = [];
 
@@ -27,6 +30,16 @@ mock.module("@/lib/squads/use-squads", () => ({
   useIncomingInvitations: () => invitations,
   useAcceptFriendInvitation: () => ({ mutate: accept, isPending: false }),
   useDeclineFriendInvitation: () => ({ mutate: () => {}, isPending: false }),
+}));
+mock.module("@/lib/squads/steam-profile-lookup", () => ({
+  useSteamPersona: (steamId: string | null | undefined) => {
+    personaLookups.push(steamId);
+    return steamId ? persona : undefined;
+  },
+}));
+mock.module("@deadlock-mods/ui/components/avatar", () => ({
+  Avatar: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  AvatarFallback: ({ children }: { children: ReactNode }) => <i>{children}</i>,
 }));
 mock.module("@/hooks/use-steam-friends", () => ({
   useSteamFriends: () => friends,
@@ -68,6 +81,8 @@ beforeAll(async () => {
 beforeEach(() => {
   invitations = { data: [invitation] };
   friends = { data: [], isPending: false };
+  persona = undefined;
+  personaLookups.length = 0;
   accept.mockClear();
 });
 
@@ -84,8 +99,14 @@ const render = () => {
   );
 };
 
-const join = () =>
-  clicks.find((click) => click.label === en.squads.invitations.accept);
+/** renderToStaticMarkup escapes quotes and apostrophes in text. */
+const escaped = (text: string) =>
+  text.replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+
+const title = (name: string) =>
+  i18n.t("squads.redesign.e.invitation.title", { name, squad: "Night owls" });
+const join = (label: string = en.squads.invitations.accept) =>
+  clicks.find((click) => click.label === label);
 
 describe("incoming invitations", () => {
   it("renders nothing when the server has none or cannot list them", () => {
@@ -100,16 +121,26 @@ describe("incoming invitations", () => {
 
   it("shows a stranger by SteamID with a warning, never by the name they chose, and asks on join", () => {
     const html = render();
-    expect(html).toContain("Night owls");
-    expect(html).toContain(INVITER);
-    expect(html).toContain("not in your Steam friends");
+    expect(html).toContain(title(INVITER));
+    expect(html).toContain(
+      escaped(i18n.t("squads.redesign.e.invitation.strangerWarning")),
+    );
     expect(html).not.toContain("Trusted Name");
 
-    join()?.onClick();
+    join(i18n.t("squads.redesign.e.invitation.joinAnyway"))?.onClick();
     expect(accept.mock.calls[0]?.[0]).toEqual({
       squadId: "squad-1",
       inviterIsFriend: false,
     });
+  });
+
+  it("names a stranger by the persona Steam reports, with Steam's avatar", () => {
+    persona = { name: "Steam Persona", avatarUrl: "https://avatars/vex.jpg" };
+    const html = render();
+    expect(personaLookups).toEqual([INVITER]);
+    expect(html).toContain(title("Steam Persona"));
+    expect(html).toContain('src="https://avatars/vex.jpg"');
+    expect(html).not.toContain("Trusted Name");
   });
 
   it("names a Steam friend from the local friends list", () => {
@@ -118,9 +149,12 @@ describe("incoming invitations", () => {
       isPending: false,
     };
     const html = render();
-    expect(html).toContain("From Local Name");
+    expect(personaLookups).toEqual([null]);
+    expect(html).toContain(title("Local Name"));
     expect(html).not.toContain("Trusted Name");
-    expect(html).not.toContain("not in your Steam friends");
+    expect(html).not.toContain(
+      i18n.t("squads.redesign.e.invitation.strangerWarning"),
+    );
 
     join()?.onClick();
     expect(accept.mock.calls[0]?.[0]?.inviterIsFriend).toBe(true);

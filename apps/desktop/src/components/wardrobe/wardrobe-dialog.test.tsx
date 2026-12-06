@@ -38,25 +38,30 @@ mock.module("react-router", () => ({
   useLocation: () => ({ key: "default" }),
   useNavigate: () => () => undefined,
 }));
+mock.module("./wardrobe-risk-notice", () => ({
+  WardrobeRiskNotice: () => <p>risk notice</p>,
+}));
 mock.module("./wardrobe-board", () => ({
   WardrobeBoard: ({ mode }: { mode: string }) => <p>board:{mode}</p>,
 }));
 
 const { WardrobeDialog } = await import("./wardrobe-dialog");
 
-const render = async () => {
-  const i18n = createInstance();
-  await i18n.init({
-    lng: "en",
-    resources: { en: { translation: en } },
-    interpolation: { escapeValue: false },
-  });
-  return renderToStaticMarkup(
+const i18n = createInstance();
+await i18n.init({
+  lng: "en",
+  resources: { en: { translation: en } },
+  interpolation: { escapeValue: false },
+});
+const subtitle = (mode: string) =>
+  i18n.t(`squads.redesign.heroes.wardrobe.subtitle.${mode}`);
+
+const render = () =>
+  renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
       <WardrobeDialog />
     </I18nextProvider>,
   );
-};
 
 describe("wardrobe dialog", () => {
   beforeEach(() => {
@@ -65,41 +70,40 @@ describe("wardrobe dialog", () => {
     dialog.open = true;
   });
 
-  it("stays closed until opened", async () => {
+  it("stays closed until opened", () => {
     dialog.open = false;
 
-    expect(await render()).toBe("");
+    expect(render()).toBe("");
   });
 
-  it("picks for the next match while the game runs with the option on", async () => {
-    const html = await render();
+  it("picks for the next match while the game runs with the option on", () => {
+    const html = render();
 
     expect(html).toContain(en.wardrobe.title);
-    expect(html).toContain(en.wardrobe.subtitle);
+    expect(html).toContain(subtitle("nextMatch"));
     expect(html).toContain("board:nextMatch");
-    expect(html).not.toContain(en.wardrobe.off.title);
+    expect(html).not.toContain("risk notice");
   });
 
-  it("only shows the skins and explains the option while it is off in game", async () => {
+  it("only shows the skins and explains the option while it is off in game", () => {
     store.hotSwapEnabled = false;
-    const html = await render();
+    const html = render();
 
-    expect(html).toContain(en.wardrobe.off.title);
-    expect(html).toContain(en.wardrobe.subtitleView);
-    expect(html).not.toContain(en.wardrobe.subtitle);
+    expect(html).toContain("risk notice");
+    expect(html).toContain(subtitle("view"));
     expect(html).toContain("board:view");
     expect(store.hotSwapEnabled).toBe(false);
   });
 
-  it("puts picks on right away with the game closed, option on or off", async () => {
+  it("puts picks on right away with the game closed, option on or off", () => {
     game.running = false;
     for (const enabled of [true, false]) {
       store.hotSwapEnabled = enabled;
-      const html = await render();
+      const html = render();
 
-      expect(html).toContain(en.wardrobe.subtitleNow);
+      expect(html).toContain(subtitle("now"));
       expect(html).toContain("board:now");
-      expect(html).not.toContain(en.wardrobe.off.title);
+      expect(html).not.toContain("risk notice");
     }
   });
 });

@@ -1,90 +1,134 @@
-import type { ReactNode } from "react";
+import { Button } from "@deadlock-mods/ui/components/button";
+import { GearSixIcon, UserPlusIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { memberLabel } from "@/lib/squads/member-label";
+import { FriendsSheet } from "@/components/friends/friends-sheet";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import type { SyncServerStatus } from "@/lib/sync/server-status";
-import { MemberActivity } from "./member-activity";
 import type { OnlineFriends } from "./online-friends";
+import { RecheckServerButton } from "./recheck-server-button";
 import { ShareSkinsSwitch } from "./share-skins-switch";
-
-export type SquadsConnection = SyncServerStatus | "signedOut";
+import { SquadSettingsSheet } from "./squad-settings-sheet";
 
 const DOT_CLASS = {
   checking: "bg-muted-foreground/40",
-  connected: "bg-green-500",
-  signedOut: "bg-yellow-400",
+  connected: "bg-signal-good",
   unreachable: "bg-destructive",
   notASyncServer: "bg-destructive",
   incompatibleProtocol: "bg-destructive",
-} satisfies Record<SquadsConnection, string>;
+} satisfies Record<SyncServerStatus, string>;
+
+const HEADER_BUTTON_CLASS = "px-3.5 font-semibold shadow-none";
 
 type SquadsHeaderProps = {
+  serverOrigin: string;
   host: string;
-  connection: SquadsConnection;
-  displayName?: string | null;
+  connection: SyncServerStatus;
+  steamId: string;
   onlineFriends?: OnlineFriends | null;
-  children?: ReactNode;
 };
 
 export const SquadsHeader = ({
+  serverOrigin,
   host,
   connection,
-  displayName,
+  steamId,
   onlineFriends,
-  children,
 }: SquadsHeaderProps) => {
   const { t } = useTranslation();
+  const { user, logout } = useAuth();
+  const dmm = isDmmSquadsOrigin(serverOrigin);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+
+  const status =
+    connection === "connected"
+      ? dmm
+        ? t("squads.redesign.b.header.connectedDmm")
+        : t("squads.redesign.b.header.connectedOwn", { host })
+      : t("squads.redesign.b.header.status", {
+          status: t(`squads.server.${connection}`),
+          host,
+        });
 
   return (
-    <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-border/50 bg-card/50 px-4 py-3'>
-      <div className='flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 text-sm'>
-        <p className='flex min-w-0 items-center gap-2' role='status'>
-          <span
-            aria-hidden='true'
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              DOT_CLASS[connection],
-            )}
-          />
-          <span className='shrink-0 font-semibold'>
-            {t(`squads.server.${connection}`)}
-          </span>
-          <span
-            className='truncate font-mono text-muted-foreground'
-            title={host}>
-            {host}
-          </span>
-        </p>
-        {displayName && (
-          <p className='min-w-0 truncate text-muted-foreground'>
-            {t("squads.header.signedInAs", { name: displayName })}
+    <div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-3'>
+      <div className='flex min-w-0 flex-col gap-1.5'>
+        <h1 className='font-bold text-[26px] leading-8'>
+          {t("squads.page.title")}
+        </h1>
+        <div className='flex min-h-5 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground'>
+          <p className='flex min-w-0 items-center gap-2.5' role='status'>
+            <span
+              aria-hidden='true'
+              className={cn(
+                "size-[7px] shrink-0 rounded-full",
+                DOT_CLASS[connection],
+              )}
+            />
+            <span className='truncate' title={host}>
+              {status}
+            </span>
           </p>
-        )}
-        {onlineFriends && (
-          <p className='text-muted-foreground'>
-            {t(
-              onlineFriends.playing > 0
-                ? "squads.header.friendsOnlinePlaying"
-                : "squads.header.friendsOnline",
-              {
-                online: onlineFriends.online,
-                playing: onlineFriends.playing,
-                count: onlineFriends.total,
-              },
-            )}
-          </p>
-        )}
-        {onlineFriends?.playingMembers.map((member) => (
-          <p className='flex min-w-0 items-center gap-2' key={member.steamId}>
-            <span className='truncate'>{memberLabel(member)}</span>
-            <MemberActivity activity={member.activity} />
-          </p>
-        ))}
+          {onlineFriends && (
+            <p>
+              {t(
+                onlineFriends.playing > 0
+                  ? dmm
+                    ? "squads.header.friendsOnlinePlaying"
+                    : "squads.redesign.b.header.membersOnlinePlaying"
+                  : dmm
+                    ? "squads.header.friendsOnline"
+                    : "squads.redesign.b.header.membersOnline",
+                {
+                  online: onlineFriends.online,
+                  playing: onlineFriends.playing,
+                  count: onlineFriends.total,
+                },
+              )}
+            </p>
+          )}
+          <RecheckServerButton serverOrigin={serverOrigin} />
+        </div>
       </div>
-      <div className='ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
+      <div className='ml-auto flex flex-wrap items-center justify-end gap-2.5'>
         <ShareSkinsSwitch />
-        <div className='flex flex-wrap gap-2 empty:hidden'>{children}</div>
+        {dmm && user && (
+          <Button
+            className={HEADER_BUTTON_CLASS}
+            icon={<UserPlusIcon />}
+            onClick={() => setFriendsOpen(true)}
+            variant='outline'>
+            {t("squads.redesign.b.header.addFriends")}
+          </Button>
+        )}
+        <Button
+          className={HEADER_BUTTON_CLASS}
+          icon={<GearSixIcon />}
+          onClick={() => setSettingsOpen(true)}
+          variant='outline'>
+          {t("squads.redesign.b.header.settings")}
+        </Button>
       </div>
+      <SquadSettingsSheet
+        onOpenChange={setSettingsOpen}
+        open={settingsOpen}
+        serverOrigin={serverOrigin}
+        steamId={steamId}
+      />
+      {dmm && user && (
+        <FriendsSheet
+          onOpenChange={setFriendsOpen}
+          onSignOut={() => {
+            setFriendsOpen(false);
+            void logout();
+          }}
+          open={friendsOpen}
+          userName={user.name ?? user.email ?? ""}
+        />
+      )}
     </div>
   );
 };

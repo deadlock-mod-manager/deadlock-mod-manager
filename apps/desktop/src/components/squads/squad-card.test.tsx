@@ -11,17 +11,12 @@ const none = () => null;
 
 mock.module("@/lib/squads/use-squads", () => ({
   useCreateInvite: idle,
-  useDeleteSquad: idle,
-  useLeaveSquad: idle,
 }));
-mock.module("./confirm-squad-action-dialog", () => ({
-  ConfirmSquadActionDialog: none,
-}));
+mock.module("./squad-menu", () => ({ SquadMenu: none }));
 mock.module("./invite-code-dialog", () => ({ InviteCodeDialog: none }));
 mock.module("./invite-steam-friends-dialog", () => ({
   InviteSteamFriendsDialog: none,
 }));
-mock.module("./squad-sharing-switch", () => ({ SquadSharingSwitch: none }));
 mock.module("./squad-member-row", () => ({ SquadMemberRow: none }));
 mock.module("./squad-picks", () => ({ SquadPicks: none }));
 mock.module("@deadlock-mods/ui/components/button", () => ({

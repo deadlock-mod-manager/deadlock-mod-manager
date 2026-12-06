@@ -1,12 +1,15 @@
 import {
   addSquadPickInputSchema,
   MAX_PICK_NOTE_LENGTH,
+  MAX_SQUAD_PICKS,
   type ModDto,
   type Squad,
 } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
+import { DialogFooter } from "@deadlock-mods/ui/components/dialog";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,16 +18,34 @@ import { modDetailQueryKey } from "@/lib/mods/mod-query-cache";
 import { STALE_TIME_API } from "@/lib/query-constants";
 import { parsePickQuery, pickRemoteId } from "@/lib/squads/pick-search";
 import { useAddSquadPick } from "@/lib/squads/use-squads";
+import { cn } from "@/lib/utils";
+import {
+  PROMPT_GHOST_BUTTON,
+  PROMPT_PRIMARY_BUTTON,
+} from "./prompt-button-classes";
+import { PICK_DIALOG } from "./squad-dialog-classes";
 import { SquadPickSearch } from "./squad-pick-search";
 
 type SquadPickAddFormProps = {
   serverOrigin: string;
   squad: Squad;
+  onCancel: () => void;
+  onAdded: () => void;
 };
+
+type AddProblem =
+  | "full"
+  | "chooseResult"
+  | "invalidLink"
+  | "alreadyAdded"
+  | "notFound"
+  | "unavailable";
 
 export const SquadPickAddForm = ({
   serverOrigin,
   squad,
+  onCancel,
+  onAdded,
 }: SquadPickAddFormProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -43,16 +64,18 @@ export const SquadPickAddForm = ({
   const [chosen, setChosen] = useState<ModDto | null>(null);
   const [note, setNote] = useState("");
 
+  const picks = squad.picks ?? [];
+  const pickedIds = new Set(picks.map((pick) => pick.remoteId));
+  const full = picks.length >= MAX_SQUAD_PICKS;
   const remoteId = pickRemoteId(text, chosen?.remoteId ?? null);
   const input = addSquadPickInputSchema.safeParse({
     remoteId,
     note: note.trim() || null,
   });
-  const alreadyAdded =
-    input.success &&
-    (squad.picks ?? []).some((pick) => pick.remoteId === input.data.remoteId);
-  const problem =
-    remoteId === null && parsePickQuery(text).kind === "search"
+  const alreadyAdded = input.success && pickedIds.has(input.data.remoteId);
+  const problem: AddProblem | null = full
+    ? "full"
+    : remoteId === null && parsePickQuery(text).kind === "search"
       ? "chooseResult"
       : remoteId !== null && !input.success
         ? "invalidLink"
@@ -63,49 +86,65 @@ export const SquadPickAddForm = ({
             : resolve.data?.downloadable === false
               ? "unavailable"
               : null;
+  const invalid = problem !== null && problem !== "chooseResult";
+  const listOpen = parsePickQuery(text).kind === "search";
 
   return (
     <form
-      className='flex flex-col gap-2'
       onSubmit={(event) => {
         event.preventDefault();
-        if (!input.success || alreadyAdded) return;
+        if (!input.success || alreadyAdded || full) return;
         const pick = input.data;
         resolve.mutate(pick.remoteId, {
           onSuccess: (mod) => {
             if (!mod.downloadable) return;
-            add.mutate(pick, {
-              onSuccess: () => {
-                setText("");
-                setChosen(null);
-                setNote("");
-                resolve.reset();
-              },
-            });
+            add.mutate(pick, { onSuccess: onAdded });
           },
         });
       }}>
-      <div className='grid items-end gap-2 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto]'>
-        <div className='space-y-1'>
-          <SquadPickSearch
-            chosen={chosen !== null}
-            onChoose={(mod) => {
-              setChosen(mod);
-              setText(mod.name);
-              resolve.reset();
-            }}
-            onValueChange={(next) => {
-              setText(next);
-              setChosen(null);
-              resolve.reset();
-            }}
-            value={text}
-          />
-        </div>
-        <div className='space-y-1'>
-          <Label htmlFor={noteId}>{t("squads.picks.note")}</Label>
+      <div className={PICK_DIALOG.body}>
+        <SquadPickSearch
+          chosenId={chosen?.remoteId ?? null}
+          invalid={invalid}
+          onChoose={(mod) => {
+            setChosen(mod);
+            resolve.reset();
+          }}
+          onValueChange={(next) => {
+            setText(next);
+            setChosen(null);
+            resolve.reset();
+          }}
+          pickedIds={pickedIds}
+          value={text}
+        />
+        {problem === null || problem === "chooseResult" ? (
+          <p className='text-muted-foreground text-xs leading-[1.33]'>
+            {t(
+              problem === "chooseResult"
+                ? "squads.picks.chooseResult"
+                : "squads.redesign.e.picks.pasteHint",
+            )}
+          </p>
+        ) : (
+          <p
+            className={cn(
+              "text-red-400 text-xs leading-[1.45]",
+              !listOpen && "-mt-2",
+            )}
+            role='alert'>
+            {problem === "full"
+              ? t("squads.redesign.e.picks.full", { max: MAX_SQUAD_PICKS })
+              : t(`squads.picks.${problem}`)}
+          </p>
+        )}
+        <div className={PICK_DIALOG.field}>
+          <Label className={PICK_DIALOG.label} htmlFor={noteId}>
+            {t("squads.picks.note")}
+          </Label>
           <Input
             autoComplete='off'
+            className={PICK_DIALOG.input}
             id={noteId}
             maxLength={MAX_PICK_NOTE_LENGTH}
             onChange={(event) => setNote(event.target.value)}
@@ -113,20 +152,29 @@ export const SquadPickAddForm = ({
             value={note}
           />
         </div>
-        <Button
-          disabled={
-            !input.success || alreadyAdded || resolve.isPending || add.isPending
-          }
-          size='sm'
-          type='submit'>
-          {t("squads.picks.add")}
-        </Button>
       </div>
-      {problem && (
-        <p className='text-muted-foreground text-xs'>
-          {t(`squads.picks.${problem}`)}
-        </p>
-      )}
+      <DialogFooter className={PICK_DIALOG.footer}>
+        <Button
+          className={PROMPT_GHOST_BUTTON}
+          onClick={onCancel}
+          type='button'
+          variant='ghost'>
+          {t("squads.suggest.cancel")}
+        </Button>
+        <Button
+          className={PROMPT_PRIMARY_BUTTON}
+          disabled={
+            full ||
+            !input.success ||
+            alreadyAdded ||
+            resolve.isPending ||
+            add.isPending
+          }
+          icon={<PlusIcon className='size-4' />}
+          type='submit'>
+          {t("squads.suggest.submit")}
+        </Button>
+      </DialogFooter>
     </form>
   );
 };

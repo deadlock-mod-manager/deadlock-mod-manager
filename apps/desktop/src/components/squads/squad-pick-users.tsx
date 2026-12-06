@@ -1,9 +1,7 @@
 import type { SquadMember } from "@deadlock-mods/shared";
+import { UsersIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { memberLabel } from "@/lib/squads/member-label";
-import { SteamFriendAvatar } from "./steam-friend-avatar";
-
-const MAX_AVATARS = 5;
 
 type SquadPickUsersProps = {
   usedBy: readonly string[];
@@ -11,50 +9,32 @@ type SquadPickUsersProps = {
   steamId: string;
 };
 
-/** The members using a pick, the user first as "You". */
+/** The members using a pick, the user first as "you". */
 export const SquadPickUsers = ({
   usedBy,
   members,
   steamId,
 }: SquadPickUsersProps) => {
   const { t } = useTranslation();
-  if (usedBy.length === 0) {
-    return (
-      <p className='text-muted-foreground text-xs'>
-        {t("squads.picks.usedByNobody")}
-      </p>
-    );
-  }
-
-  const users = [...usedBy]
+  const names = [...usedBy]
     .sort((a, b) => Number(b === steamId) - Number(a === steamId))
-    .map((id) => ({
-      id,
-      name: memberLabel(
-        members.find((member) => member.steamId === id) ?? {
-          steamId: id,
-          displayName: null,
-        },
-      ),
-    }));
-  const names = users.map((user) =>
-    user.id === steamId ? t("squads.picks.you") : user.name,
-  );
+    .map((id) =>
+      id === steamId
+        ? t("squads.redesign.e.picks.you")
+        : memberLabel(
+            members.find((member) => member.steamId === id) ?? {
+              steamId: id,
+              displayName: null,
+            },
+          ),
+    );
 
   return (
-    <div className='flex items-center gap-1.5'>
-      <div aria-hidden className='-space-x-1 flex'>
-        {users.slice(0, MAX_AVATARS).map((user) => (
-          <SteamFriendAvatar
-            className='size-5 border border-background'
-            key={user.id}
-            name={user.name}
-          />
-        ))}
-      </div>
-      <p className='text-muted-foreground text-xs'>
-        {t("squads.picks.usedBy", { names: names.join(", ") })}
-      </p>
-    </div>
+    <p className='flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground leading-[1.33]'>
+      <UsersIcon className='size-3 shrink-0' />
+      {names.length === 0
+        ? t("squads.picks.usedByNobody")
+        : t("squads.picks.usedBy", { names: names.join(", ") })}
+    </p>
   );
 };

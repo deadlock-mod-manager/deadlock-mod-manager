@@ -7,6 +7,7 @@ import type { MissingSkinsAnswer } from "@/lib/squads/missing-skins-prompt";
 import en from "@/locales/en.json";
 
 const clicks = new Map<string, () => void>();
+let closeDialog: () => void = () => {};
 const Plain = ({
   children,
   className,
@@ -16,7 +17,16 @@ const Plain = ({
 }) => <div className={className}>{children}</div>;
 
 mock.module("@deadlock-mods/ui/components/dialog", () => ({
-  Dialog: Plain,
+  Dialog: ({
+    children,
+    onOpenChange,
+  }: {
+    children?: ReactNode;
+    onOpenChange: (open: boolean) => void;
+  }) => {
+    closeDialog = () => onOpenChange(false);
+    return <div>{children}</div>;
+  },
   DialogContent: Plain,
   DialogDescription: Plain,
   DialogFooter: Plain,
@@ -27,6 +37,7 @@ mock.module("@deadlock-mods/ui/components/checkbox", () => ({
   Checkbox: () => <input type='checkbox' />,
 }));
 mock.module("@deadlock-mods/ui/components/label", () => ({ Label: Plain }));
+mock.module("./steam-friend-avatar", () => ({ SteamFriendAvatar: () => null }));
 mock.module("@deadlock-mods/ui/components/button", () => ({
   Button: ({
     children,
@@ -73,16 +84,15 @@ describe("missing skins dialog", () => {
         />
       </I18nextProvider>,
     );
-    clicks.get(en.squads.launchMissing.cancel)?.();
-    clicks.get(en.squads.launchMissing.skip)?.();
-    clicks.get(en.squads.launchMissing.download)?.();
+    const copy = en.squads.redesign.f.missing;
+    closeDialog();
+    clicks.get(copy.skip)?.();
+    clicks.get(copy.download)?.();
 
-    expect(html).toContain("Alice: Haze, Monochrome Haze");
-    expect(html).toContain("(44.00 MB)");
-    expect(html).toContain("Bob: Vindicta</li>");
-    expect(html).toContain(
-      `<div class="flex-col gap-2 sm:flex-col sm:space-x-0"><button type="button">${en.squads.launchMissing.cancel}</button><button type="button">${en.squads.launchMissing.skip}</button><button type="button">${en.squads.launchMissing.download}</button></div>`,
-    );
+    expect(html).toContain("Haze, Monochrome Haze");
+    expect(html).toContain("44.00 MB");
+    expect(html).toMatch(/Bob<\/span><span[^>]*>Vindicta<\/span><\/div><\/li>/);
+    expect(html.indexOf(copy.skip)).toBeLessThan(html.indexOf(copy.download));
     expect(answers).toEqual([
       { choice: "cancel", remember: false },
       { choice: "skip", remember: false },

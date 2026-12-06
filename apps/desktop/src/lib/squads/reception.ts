@@ -1,5 +1,6 @@
 import type { LoadoutMod, ModDto } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
+import type { ReactElement } from "react";
 import { create } from "zustand";
 import i18n from "@/lib/i18n";
 import type { SquadSkinsOutcome } from "@/lib/launch-progress";
@@ -475,7 +476,7 @@ export const launchReceptionBudget = (
 };
 
 /** One toast per pick, so asking again replaces the toast instead of stacking a second. */
-const proposalToastId = (skin: FriendSkin) =>
+export const proposalToastId = (skin: FriendSkin): string =>
   `${skin.profileId}:${dismissedKey(skin.memberId, skin.heroKey, skin.remoteId)}`;
 
 /** Questions about kept heroes close, and their answers stop holding, so allowing the hero again asks again. */
@@ -524,18 +525,40 @@ export const ignoreProposal = (proposal: SquadProposal): void => {
   setProposals(proposals.filter((entry) => entry.key !== proposal.key));
 };
 
+type ProposalToastRenderer = (proposal: SquadProposal) => ReactElement;
+
+let renderProposalToast: ProposalToastRenderer | null = null;
+
+/** Registered by the renderer, which owns the offer's layout; without it the offer is a plain toast. */
+export const setProposalToastRenderer = (
+  render: ProposalToastRenderer | null,
+): void => {
+  renderProposalToast = render;
+};
+
 export const showProposalToast = (proposal: SquadProposal): void => {
+  const id = proposalToastId(proposal);
+  const render = renderProposalToast;
+  if (render) {
+    toast.custom(() => render(proposal), {
+      id,
+      position: SQUAD_TOAST_POSITION,
+      duration: PROPOSAL_TOAST_MS,
+      style: { height: "auto" },
+    });
+    return;
+  }
   const body = i18n.t("squads.reception.proposalBody", {
     name: proposal.memberName,
     mod: proposal.modName,
   });
   toast(i18n.t("squads.reception.proposalTitle", { hero: proposal.heroKey }), {
-    id: proposalToastId(proposal),
+    id,
     position: SQUAD_TOAST_POSITION,
+    duration: PROPOSAL_TOAST_MS,
     description: proposal.replacesOwnSkin
       ? `${body} ${i18n.t("squads.reception.replacesOwnSkin", { hero: proposal.heroKey })}`
       : body,
-    duration: PROPOSAL_TOAST_MS,
     action: {
       label: i18n.t("squads.reception.install"),
       onClick: () => acceptProposal(proposal),

@@ -29,7 +29,7 @@ export const SkinDownloadBar = ({
   return (
     <div className={cn("flex w-full flex-col gap-1", className)}>
       <Progress
-        className='h-1 rounded-full [&>div]:duration-200 [&>div]:ease-out'
+        className='h-1 rounded-full bg-white/[0.14] [&>div]:duration-200 [&>div]:ease-out'
         value={percent}
       />
       <span className='break-words text-muted-foreground text-xs tabular-nums'>

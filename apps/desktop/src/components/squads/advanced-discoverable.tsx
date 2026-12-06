@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { SettingToggleRow } from "@/components/settings/setting-row";
 import { useOwnProfile, useSetDiscoverable } from "@/lib/squads/use-squads";
+import { AdvancedSwitchRow } from "./advanced-switch-row";
 
 /** Hidden until the server reports the setting, as an older server rejects a change to it alone. */
 export const AdvancedDiscoverable = ({
@@ -14,16 +14,17 @@ export const AdvancedDiscoverable = ({
   if (!profile.data) return null;
 
   return (
-    <SettingToggleRow
+    <AdvancedSwitchRow
       checked={
         (update.isPending ? update.variables : undefined) ??
         profile.data.discoverable
       }
-      description={t("squads.advanced.discoverableDescription")}
+      description={t("squads.redesign.c.discoverable.description")}
       disabled={update.isPending}
       id='toggle-squads-discoverable'
       onCheckedChange={(checked) => update.mutate(checked)}
-      title={t("squads.advanced.discoverable")}
+      snugDescription
+      title={t("squads.redesign.c.discoverable.title")}
     />
   );
 };

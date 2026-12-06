@@ -20,13 +20,27 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth, oidcListenerManager } from "@/hooks/use-auth";
 import { initiateOIDCLogin } from "@/lib/auth/oidc";
+import { cn } from "@/lib/utils";
 
 type AuthStep = "idle" | "redirecting" | "code-entry";
 
 const FALLBACK_TIMEOUT_MS = 5000;
 
-// `prominent` renders a primary button for places where signing in is the main action.
-const AuthModal = ({ prominent = false }: { prominent?: boolean }) => {
+type AuthModalProps = {
+  /** Renders a primary button for places where signing in is the main action. */
+  prominent?: boolean;
+  className?: string;
+  label?: string;
+  /** Runs before the browser sign-in opens. */
+  onSignInStart?: () => void;
+};
+
+const AuthModal = ({
+  prominent = false,
+  className,
+  label,
+  onSignInStart,
+}: AuthModalProps) => {
   const { t } = useTranslation();
   const { isAuthenticated, isLoading } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
@@ -67,6 +81,7 @@ const AuthModal = ({ prominent = false }: { prominent?: boolean }) => {
   }
 
   const handleSignInClick = () => {
+    onSignInStart?.();
     setIsOpen(true);
     setStep("redirecting");
 
@@ -91,15 +106,15 @@ const AuthModal = ({ prominent = false }: { prominent?: boolean }) => {
       <Button
         variant={prominent ? "default" : "ghost"}
         size='sm'
-        className={
-          prominent
-            ? undefined
-            : "h-7 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        }
+        className={cn(
+          !prominent &&
+            "h-7 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground",
+          className,
+        )}
         icon={<LogInIcon className='size-4' />}
         disabled={isLoading}
         onClick={handleSignInClick}>
-        {t("auth.signIn")}
+        {label ?? t("auth.signIn")}
       </Button>
 
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>

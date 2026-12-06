@@ -5,9 +5,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
+import { UsersThreeIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import type { SuggestableMod } from "@/lib/squads/suggest-targets";
 import { useSuggestTargets } from "@/lib/squads/use-suggest-targets";
+import { PICK_DIALOG } from "./squad-dialog-classes";
+import { SquadDialogIcon } from "./squad-dialog-icon";
 import { SuggestToSquadForm } from "./suggest-to-squad-form";
 
 type SuggestToSquadDialogProps = {
@@ -26,10 +29,17 @@ export const SuggestToSquadDialog = ({
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open && context !== null}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("squads.suggest.action")}</DialogTitle>
-          <DialogDescription>
+      <DialogContent className={PICK_DIALOG.content}>
+        <DialogHeader className={PICK_DIALOG.header}>
+          <div className={PICK_DIALOG.titleRow}>
+            <SquadDialogIcon>
+              <UsersThreeIcon />
+            </SquadDialogIcon>
+            <DialogTitle className={PICK_DIALOG.title}>
+              {t("squads.suggest.action")}
+            </DialogTitle>
+          </div>
+          <DialogDescription className={PICK_DIALOG.description}>
             {t("squads.suggest.description", { name: mod.name })}
           </DialogDescription>
         </DialogHeader>

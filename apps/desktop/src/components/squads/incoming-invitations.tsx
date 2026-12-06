@@ -1,5 +1,4 @@
 import type { Squad } from "@deadlock-mods/shared";
-import { useTranslation } from "react-i18next";
 import { useSteamFriends } from "@/hooks/use-steam-friends";
 import {
   useAcceptFriendInvitation,
@@ -20,7 +19,6 @@ export const IncomingInvitations = ({
   steamId,
   onAccepted,
 }: IncomingInvitationsProps) => {
-  const { t } = useTranslation();
   const invitations = useIncomingInvitations(serverOrigin);
   const friends = useSteamFriends(steamId);
   const accept = useAcceptFriendInvitation(serverOrigin);
@@ -28,37 +26,34 @@ export const IncomingInvitations = ({
 
   if (!invitations.data?.length || friends.isPending) return null;
 
-  const friendNames = new Map(
-    (friends.data ?? []).map((friend) => [friend.steamId64, friend.name]),
+  const friendsById = new Map(
+    (friends.data ?? []).map((friend) => [friend.steamId64, friend]),
   );
   const busy = accept.isPending || decline.isPending;
 
   return (
-    <section className='flex flex-col gap-1 rounded-lg border border-primary/40 p-4'>
-      <h3 className='font-bold text-sm'>{t("squads.invitations.title")}</h3>
-      <ul className='divide-y'>
-        {invitations.data.map((invitation) => {
-          const friendName = friendNames.get(invitation.inviterSteamId) ?? null;
-          return (
-            <IncomingInvitationRow
-              disabled={busy}
-              friendName={friendName}
-              invitation={invitation}
-              key={invitation.squadId}
-              onAccept={() =>
-                accept.mutate(
-                  {
-                    squadId: invitation.squadId,
-                    inviterIsFriend: friendName !== null,
-                  },
-                  { onSuccess: onAccepted },
-                )
-              }
-              onDecline={() => decline.mutate(invitation.squadId)}
-            />
-          );
-        })}
-      </ul>
-    </section>
+    <ul className='flex flex-col gap-2.5'>
+      {invitations.data.map((invitation) => {
+        const friend = friendsById.get(invitation.inviterSteamId);
+        return (
+          <IncomingInvitationRow
+            disabled={busy}
+            invitation={invitation}
+            friend={friend ?? null}
+            key={invitation.squadId}
+            onAccept={() =>
+              accept.mutate(
+                {
+                  squadId: invitation.squadId,
+                  inviterIsFriend: friend !== undefined,
+                },
+                { onSuccess: onAccepted },
+              )
+            }
+            onDecline={() => decline.mutate(invitation.squadId)}
+          />
+        );
+      })}
+    </ul>
   );
 };

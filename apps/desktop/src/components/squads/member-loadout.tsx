@@ -1,108 +1,90 @@
 import type { Loadout } from "@deadlock-mods/shared";
-import { Button } from "@deadlock-mods/ui/components/button";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { HeroIcon } from "@/components/heroes/hero-icon";
 import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
-import { useNeedsFileChoice } from "@/lib/squads/reception";
+import { loadoutSkins } from "@/lib/squads/loadout-skins";
+import { memberReception } from "@/lib/squads/member-reception";
+import {
+  isProposalAccepted,
+  useNeedsFileChoice,
+  useSquadProposals,
+} from "@/lib/squads/reception";
 import { useModNames } from "@/lib/squads/use-mod-names";
 import { usePersistedStore } from "@/lib/store";
-import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
-import { ChooseSharedVariantButton } from "./choose-shared-variant-button";
+import { MemberRowSkinChip } from "./member-row-skin-chip";
+import type { SkinState } from "./member-row-types";
 import { MemberSkinDownload } from "./member-skin-download";
-
-const LINK_CLASS =
-  "shrink-0 text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline";
+import { SquadsEmptyMemberState } from "./squads-empty-member-state";
 
 type MemberLoadoutProps = {
+  memberId: string;
   loadout: Loadout;
-  /** Opens the wardrobe on each hero from its row: the user's own loadout. */
-  canChangeSkins?: boolean;
 };
 
-export const MemberLoadout = ({
-  loadout,
-  canChangeSkins = false,
-}: MemberLoadoutProps) => {
+/** A friend's shared skins, each with where it stands for the user; the row's details hold the actions. */
+export const MemberLoadout = ({ memberId, loadout }: MemberLoadoutProps) => {
   const { t } = useTranslation();
-  const showWardrobe = useWardrobeDialog((s) => s.show);
   const needsFileChoice = useNeedsFileChoice((state) => state.mods);
   const localMods = usePersistedStore((state) => state.localMods);
-  const heroes = loadout.heroes
-    .map((hero) => ({
-      heroKey: hero.heroKey,
-      skins: hero.mods.filter((mod) => mod.submissionType !== "sound"),
-    }))
-    .filter((hero) => hero.skins.length > 0);
-  const modName = useModNames(
-    heroes.flatMap((hero) => hero.skins.map((mod) => mod.remoteId)),
-  );
+  const activeProfileId = usePersistedStore((state) => state.activeProfileId);
+  const records = usePersistedStore((state) => state.friendSkinRecords);
+  const proposals = useSquadProposals((state) => state.proposals);
+  const accepted = useSquadProposals((state) => state.accepted);
+  const skins = loadoutSkins(loadout);
+  const modName = useModNames(skins.map(({ mod }) => mod.remoteId));
 
-  if (heroes.length === 0) {
-    return (
-      <p className='text-muted-foreground text-sm'>
-        {t("squads.member.noSkins")}
-      </p>
-    );
+  if (skins.length === 0) {
+    return <SquadsEmptyMemberState reason='noSkinsForMains' />;
   }
+
+  const { placed, offered } = memberReception({
+    profileId: activeProfileId,
+    memberId,
+    records,
+    proposals,
+  });
   const inLibrary = new Set(localMods.map((mod) => mod.remoteId));
+  const choosing = new Set(
+    skinsNeedingFileChoice(
+      skins.map(({ mod }) => mod),
+      needsFileChoice,
+      inLibrary,
+    ),
+  );
+  const stateOf = (heroKey: string, remoteId: string): SkinState | null => {
+    if (choosing.has(remoteId)) return "needsFiles";
+    if (
+      placed.some(
+        (record) =>
+          record.heroKey === heroKey && record.placedRemoteId === remoteId,
+      )
+    ) {
+      return "onHero";
+    }
+    const proposal = offered.find(
+      (entry) => entry.heroKey === heroKey && entry.remoteId === remoteId,
+    );
+    if (!proposal) return null;
+    return isProposalAccepted(accepted, proposal) ? "goingOn" : "waiting";
+  };
   return (
-    <ul className='flex flex-col gap-1'>
-      {heroes.map((hero) => (
-        <li className='flex flex-col gap-0.5' key={hero.heroKey}>
-          <div className='flex items-center gap-1.5 text-sm'>
-            <HeroIcon hero={hero.heroKey} />
-            <span className='shrink-0 font-medium'>{hero.heroKey}</span>
-            <span className='min-w-0 truncate text-muted-foreground'>
-              {hero.skins
-                .map(
-                  (mod) =>
-                    modName(mod.remoteId) ?? t("squads.member.unknownSkin"),
-                )
-                .join(", ")}
-            </span>
-            {canChangeSkins && (
-              <Button
-                className={`ml-auto h-auto ${LINK_CLASS}`}
-                onClick={(event) =>
-                  showWardrobe(event.currentTarget, hero.heroKey)
-                }
-                size='no-padding'
-                variant='link'>
-                {t("squads.member.changeSkin")}
-              </Button>
-            )}
-          </div>
-          {hero.skins.map((mod) => (
-            <MemberSkinDownload key={mod.remoteId} remoteId={mod.remoteId} />
-          ))}
-          {skinsNeedingFileChoice(hero.skins, needsFileChoice, inLibrary).map(
-            (remoteId) => {
-              const choice = needsFileChoice.get(remoteId);
-              return (
-                <p
-                  className='flex items-center gap-2 pl-6 text-muted-foreground text-xs'
-                  key={remoteId}>
-                  <span className='min-w-0 truncate'>
-                    {t("squads.member.needsFileChoice", { mod: choice?.name })}
-                  </span>
-                  {choice?.kind === "variant" ? (
-                    <ChooseSharedVariantButton
-                      modName={choice.name}
-                      remoteId={remoteId}
-                      tree={choice.tree}
-                    />
-                  ) : (
-                    <Link className={LINK_CLASS} to={`/mods/${remoteId}`}>
-                      {t("squads.reception.openMod")}
-                    </Link>
-                  )}
-                </p>
-              );
-            },
-          )}
-        </li>
-      ))}
+    <ul className='flex min-w-0 flex-col gap-1'>
+      {skins.map(({ heroKey, mod }) => {
+        const state = stateOf(heroKey, mod.remoteId);
+        return (
+          <li
+            className='flex min-w-0 flex-col gap-0.5'
+            key={`${heroKey}:${mod.remoteId}`}>
+            <div className='flex min-w-0 items-center gap-1.5 text-xs'>
+              <span className='shrink-0 font-semibold'>{heroKey}</span>
+              <span className='min-w-0 truncate text-muted-foreground'>
+                {modName(mod.remoteId) ?? t("squads.member.unknownSkin")}
+              </span>
+              {state && <MemberRowSkinChip state={state} />}
+            </div>
+            <MemberSkinDownload remoteId={mod.remoteId} />
+          </li>
+        );
+      })}
     </ul>
   );
 };

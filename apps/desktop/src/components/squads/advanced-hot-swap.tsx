@@ -1,44 +1,21 @@
-import { Button } from "@deadlock-mods/ui/components/button";
+import { WarningIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SettingToggleRow } from "@/components/settings/setting-row";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
-import {
-  type HotSwapStatus,
-  removeNextMatchSkins,
-  useHotSwapStatus,
-} from "@/lib/squads/hot-swap";
+import { removeNextMatchSkins, useHotSwapStatus } from "@/lib/squads/hot-swap";
 import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { removeSquadsHud } from "@/lib/squads/squads-hud-library";
-import { requestReception } from "@/lib/squads/reception";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
+import { cn } from "@/lib/utils";
+import { AdvancedGroup } from "./advanced-group";
+import { AdvancedHotSwapStatus } from "./advanced-hot-swap-status";
+import { AdvancedSwitchRow } from "./advanced-switch-row";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 
-const statusKey = (
-  enabled: boolean,
-  gameRunning: boolean,
-  status: HotSwapStatus | null,
-): string | null => {
-  if (!enabled) {
-    return status?.kind === "removing"
-      ? "squads.advanced.hotSwapStatus.removing"
-      : null;
-  }
-  if (!gameRunning) return "squads.advanced.hotSwapStatus.gameClosed";
-  if (status === null) return "squads.advanced.hotSwapStatus.waiting";
-  if (status.kind === "refused") {
-    return `squadStatus.events.hotSwapRefused.${status.reason}`;
-  }
-  if (status.kind === "applied" && status.hideoutPending) {
-    return "squads.advanced.hotSwapStatus.appliedHideoutLater";
-  }
-  return `squads.advanced.hotSwapStatus.${status.kind}`;
-};
-
 export const AdvancedHotSwap = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const enabled = usePersistedStore((state) => state.hotSwapEnabled);
   const setEnabled = usePersistedStore((state) => state.setHotSwapEnabled);
   const guard = usePersistedStore((state) => state.hotSwapMatchmakingGuard);
@@ -62,79 +39,82 @@ export const AdvancedHotSwap = () => {
       await removeSquadsHud();
     },
   });
-  const applyNow = useMutation({
-    mutationFn: () => requestReception("change"),
-  });
-
-  const key = statusKey(enabled, gameRunning, status);
-  const applied = status?.kind === "applied" ? status : null;
 
   return (
-    <>
-      <SettingToggleRow
-        checked={enabled}
-        description={t("squads.advanced.hotSwapDescription")}
-        id={HOT_SWAP_TOGGLE_ID}
-        notes={
-          key && (
-            <div className='flex flex-wrap items-center gap-3'>
-              <p className='text-muted-foreground text-xs' role='status'>
-                {t(key, {
-                  heroes: applied?.heroes.join(", "),
-                  time: applied
-                    ? new Date(applied.at).toLocaleTimeString(i18n.language, {
-                        timeStyle: "short",
-                      })
-                    : undefined,
-                })}
-              </p>
-              {enabled && (
-                <Button
-                  disabled={!gameRunning || applyNow.isPending}
-                  onClick={() => applyNow.mutate()}
-                  size='sm'
-                  variant='outline'>
-                  {t("squads.advanced.hotSwapApplyNow")}
-                </Button>
-              )}
-            </div>
-          )
-        }
-        onCheckedChange={(checked) => {
-          if (checked) {
-            setConfirming(true);
-            return;
+    <AdvancedGroup
+      id='squads-settings-experimental'
+      title={t("squads.redesign.c.groups.experimental")}>
+      <div
+        className={
+          enabled
+            ? "mt-2 rounded-xl border border-[#E3B35A33] px-[17px] pt-[3px] pb-[15px]"
+            : undefined
+        }>
+        <AdvancedSwitchRow
+          badge={
+            <span
+              className={cn(
+                "rounded-full bg-[#E3B35A1F] px-[7px] py-0.5 font-extrabold text-[#E3B35A] text-[9px] uppercase leading-[1.2]",
+                enabled && "tracking-[0.6px]",
+              )}>
+              {t("squads.redesign.c.hotSwap.pill")}
+            </span>
           }
-          setEnabled(false);
-          remove.mutate();
-        }}
-        title={t("squads.advanced.hotSwap")}
-      />
-      {enabled && (
-        <>
-          <SettingToggleRow
-            checked={guard}
-            description={t(
-              "squads.advanced.hotSwapMatchmakingGuardDescription",
-            )}
-            id='toggle-squads-hot-swap-matchmaking-guard'
-            onCheckedChange={setGuard}
-            title={t("squads.advanced.hotSwapMatchmakingGuard")}
-          />
-          <SettingToggleRow
-            checked={iconHud}
-            description={t("squads.advanced.iconHud.description")}
-            id='toggle-squads-icon-hud'
-            notes={
-              <p className='text-muted-foreground text-xs'>
-                {t("squads.advanced.iconHudNote")}
-              </p>
+          checked={enabled}
+          description={t(
+            enabled
+              ? "squads.redesign.c.hotSwap.descriptionOn"
+              : "squads.redesign.c.hotSwap.descriptionOff",
+          )}
+          id={HOT_SWAP_TOGGLE_ID}
+          onCheckedChange={(checked) => {
+            if (checked) {
+              setConfirming(true);
+              return;
             }
-            onCheckedChange={setIconHud}
-            title={t("squads.advanced.iconHud.title")}
+            setEnabled(false);
+            remove.mutate();
+          }}
+          title={t("squads.redesign.c.hotSwap.title")}
+          variant={enabled ? "feature" : "default"}>
+          <AdvancedHotSwapStatus
+            enabled={enabled}
+            gameRunning={gameRunning}
+            status={status}
           />
-        </>
-      )}
+        </AdvancedSwitchRow>
+        {enabled && (
+          <>
+            <AdvancedSwitchRow
+              checked={guard}
+              description={t("squads.redesign.c.hotSwap.guard.description")}
+              id='toggle-squads-hot-swap-matchmaking-guard'
+              indented
+              onCheckedChange={setGuard}
+              title={t("squads.redesign.c.hotSwap.guard.title")}
+              variant='featureSub'
+            />
+            <AdvancedSwitchRow
+              checked={iconHud}
+              description={t("squads.redesign.c.hotSwap.iconHud.description")}
+              divider={false}
+              id='toggle-squads-icon-hud'
+              indented
+              onCheckedChange={setIconHud}
+              title={t("squads.redesign.c.hotSwap.iconHud.title")}
+              variant='featureSub'
+            />
+            {iconHud && (
+              <div className='flex items-center gap-2.5 rounded-[10px] border border-[#E3B35A40] bg-[#E3B35A12] px-[11px] py-[9px]'>
+                <WarningIcon className='h-4 w-4 shrink-0 text-[#E3B35A]' />
+                <p className='text-[#F3E3BF] text-xs leading-[1.45]'>
+                  {t("squads.redesign.c.hotSwap.iconHud.ranked")}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
       <ConfirmSquadActionDialog
         actionLabel={t("squads.advanced.hotSwapConfirmAction")}
         description={t("squads.advanced.hotSwapConfirmDescription")}
@@ -143,6 +123,6 @@ export const AdvancedHotSwap = () => {
         open={confirming}
         title={t("squads.advanced.hotSwapConfirmTitle")}
       />
-    </>
+    </AdvancedGroup>
   );
 };

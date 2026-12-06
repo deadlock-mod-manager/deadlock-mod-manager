@@ -2,6 +2,7 @@ import type { Squad, SquadInvite } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { memberLabel } from "@/lib/squads/member-label";
 import { setPendingJoin, usePendingJoin } from "@/lib/squads/pending-join";
 import { classifySquadError } from "@/lib/squads/squads-api";
 import { useInitialDisplayName } from "@/lib/squads/use-display-name";
@@ -12,27 +13,35 @@ import {
 } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
+import type { SyncServerStatus } from "@/lib/sync/server-status";
 import { CreateSquadDialog } from "./create-squad-dialog";
-import { FirstUseDialog } from "./first-use-dialog";
 import { IncomingInvitations } from "./incoming-invitations";
 import { InviteCodeDialog } from "./invite-code-dialog";
+import { InviteSteamFriendsDialog } from "./invite-steam-friends-dialog";
 import { JoinSquadDialog } from "./join-squad-dialog";
-import { OffRosterSkinsNotice } from "./off-roster-skins-notice";
+import { UsersThreeIcon } from "@phosphor-icons/react";
+import { MemberRowList } from "./member-row-list";
 import { countOnlineFriends } from "./online-friends";
-import { RecheckServerButton } from "./recheck-server-button";
-import { SquadCard } from "./squad-card";
 import { SquadListError } from "./squad-list-error";
-import { type SquadsConnection, SquadsHeader } from "./squads-header";
-import { SquadsSteps } from "./squads-steps";
+import { SquadTabs } from "./squad-tabs";
+import { SquadsHeader } from "./squads-header";
+import { SquadsOfferBanners } from "./squads-offer-banners";
+import { SquadsEmpty } from "./squads-empty";
+import { SquadsLoading } from "./squads-loading";
+import { SquadsReadyCard } from "./squads-ready-card";
+import { SquadsSetupCard } from "./squads-setup-card";
+import { SquadsSetupHeader } from "./squads-setup-header";
+import { SquadsStatusCard } from "./squads-status-card";
+import { SquadsYouCard } from "./squads-you-card";
 
 type SquadListProps = {
   serverOrigin: string;
   host: string;
-  connection: SquadsConnection;
+  connection: SyncServerStatus;
   steamId: string;
 };
 
-type CreatedInvite = { squadName: string; invite: SquadInvite };
+type CreatedInvite = { squad: Squad; invite: SquadInvite };
 
 export const SquadList = ({
   serverOrigin,
@@ -45,21 +54,22 @@ export const SquadList = ({
   const join = useJoinSquad(serverOrigin);
   const setSharing = useSetSquadSharing(serverOrigin);
   const receptionDefault = usePersistedStore((state) => state.receptionDefault);
-  const displayName = usePersistedStore((state) => state.syncDisplayName);
   const pending = usePendingJoin((state) => state.pending);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
-  const [setupOpen, setSetupOpen] = useState(false);
   const [created, setCreated] = useState<CreatedInvite | null>(null);
+  const [invitingFor, setInvitingFor] = useState<Squad | null>(null);
   const [enteredSquad, setEnteredSquad] = useState<Squad | null>(null);
+  const [selectedSquadId, setSelectedSquadId] = useState<string | null>(null);
+  const displayName = usePersistedStore((state) => state.syncDisplayName);
   useInitialDisplayName(serverOrigin, steamId);
 
   // The server shares by default, so a squad joined after "don't share" is told otherwise.
   const entered = (squad: Squad) => {
+    setSelectedSquadId(squad.id);
     const state = usePersistedStore.getState();
     if (state.receptionDefault === null) {
       setEnteredSquad(squad);
-      setSetupOpen(true);
     } else if (!state.shareSkins) {
       setSharing.mutate({ squadId: squad.id, sharesSkins: false });
     }
@@ -74,34 +84,41 @@ export const SquadList = ({
     join.mutate({ code: invite.code }, { onSuccess: entered });
   }, [pending, serverOrigin]);
 
-  const hasSquads = (squads.data?.length ?? 0) > 0;
+  const list = squads.data ?? [];
+  // The list catches up with a squad created a moment ago, invitations included.
+  const latest = (squad: Squad) =>
+    list.find((entry) => entry.id === squad.id) ?? squad;
+  const invitationsOf = (squad: Squad) => latest(squad).invitations;
+  const hasSquads = list.length > 0;
+  const setupSquads =
+    enteredSquad === null || list.some((squad) => squad.id === enteredSquad.id)
+      ? list
+      : [...list, enteredSquad];
   // Friends replace squads on the DMM backend, so there is nothing to create or join.
   const dmm = isDmmSquadsOrigin(serverOrigin);
-  const squadActions = (size: "sm" | "default") => (
-    <>
-      <Button onClick={() => setCreateOpen(true)} size={size}>
-        {t("squads.list.create")}
-      </Button>
-      <Button onClick={() => setJoinOpen(true)} size={size} variant='outline'>
-        {t("squads.list.join")}
-      </Button>
-    </>
-  );
+  const [friendsSquad] = list;
+  const settingUp = receptionDefault === null && setupSquads.length > 0;
+  const self = setupSquads
+    .flatMap((squad) => squad.members)
+    .find((member) => member.steamId === steamId);
+  const setupName =
+    displayName ?? memberLabel(self ?? { steamId, displayName: null });
 
   return (
     <>
-      <SquadsHeader
-        connection={connection}
-        displayName={displayName}
-        host={host}
-        onlineFriends={
-          squads.data
-            ? countOnlineFriends(squads.data, steamId, Date.now())
-            : null
-        }>
-        <RecheckServerButton serverOrigin={serverOrigin} />
-        {hasSquads && !dmm && squadActions("sm")}
-      </SquadsHeader>
+      {settingUp ? (
+        <SquadsSetupHeader name={setupName} />
+      ) : (
+        <SquadsHeader
+          connection={connection}
+          host={host}
+          onlineFriends={
+            squads.data ? countOnlineFriends(list, steamId, Date.now()) : null
+          }
+          serverOrigin={serverOrigin}
+          steamId={steamId}
+        />
+      )}
 
       {!dmm && (
         <IncomingInvitations
@@ -110,47 +127,98 @@ export const SquadList = ({
           steamId={steamId}
         />
       )}
-      {receptionDefault === null && hasSquads && (
-        <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 p-3'>
-          <p className='text-sm'>{t("squads.firstUse.reminder")}</p>
-          <Button onClick={() => setSetupOpen(true)} size='sm'>
-            {t("squads.firstUse.choose")}
-          </Button>
-        </div>
+      {settingUp && (
+        <SquadsSetupCard
+          onDone={() => setEnteredSquad(null)}
+          serverOrigin={serverOrigin}
+          squads={setupSquads}
+          steamId={steamId}
+        />
       )}
-      {hasSquads && <OffRosterSkinsNotice />}
-      {(squads.isPending || join.isPending) && (
+      {squads.isPending && <SquadsLoading />}
+      {join.isPending && (
         <p className='text-muted-foreground text-sm'>
-          {t(join.isPending ? "squads.list.joining" : "squads.list.loading")}
+          {t("squads.list.joining")}
         </p>
       )}
       {squads.isError && (
         <SquadListError
+          cachedAt={squads.data ? squads.dataUpdatedAt : undefined}
           kind={classifySquadError(squads.error)}
           onRetry={() => void squads.refetch()}
+          serverOrigin={serverOrigin}
+          steamId={steamId}
         />
       )}
-      {squads.data?.length === 0 && !join.isPending && (
-        <SquadsSteps current='squad'>
-          <div className='flex flex-wrap gap-2'>{squadActions("default")}</div>
-        </SquadsSteps>
+      {!dmm && squads.data?.length === 0 && !join.isPending && (
+        <SquadsStatusCard
+          actions={
+            <>
+              <Button onClick={() => setCreateOpen(true)}>
+                {t("squads.list.create")}
+              </Button>
+              <Button onClick={() => setJoinOpen(true)} variant='outline'>
+                {t("squads.list.join")}
+              </Button>
+            </>
+          }
+          body={t("squads.redesign.b.list.noSquadsBody")}
+          icon={<UsersThreeIcon />}
+          title={t("squads.redesign.b.list.noSquads")}
+        />
       )}
-      {hasSquads && (
-        <div className='flex flex-col gap-4'>
-          {squads.data?.map((squad) => (
-            <SquadCard
-              key={squad.id}
-              serverOrigin={serverOrigin}
-              squad={squad}
+      {dmm && friendsSquad && (
+        <div className='grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]'>
+          <div className='flex min-w-0 flex-col gap-3.5'>
+            <SquadsOfferBanners squads={list} steamId={steamId} />
+            {friendsSquad.members.some(
+              (member) => member.steamId !== steamId,
+            ) ? (
+              <MemberRowList
+                serverOrigin={serverOrigin}
+                squad={friendsSquad}
+                steamId={steamId}
+              />
+            ) : (
+              <SquadsEmpty />
+            )}
+          </div>
+          <aside className='flex min-w-0 flex-col gap-3.5'>
+            <SquadsYouCard
+              squad={friendsSquad}
+              squads={list}
               steamId={steamId}
             />
-          ))}
+            <SquadsReadyCard squads={list} steamId={steamId} />
+          </aside>
+        </div>
+      )}
+      {!dmm && hasSquads && (
+        <div className='flex flex-col gap-4'>
+          <SquadsOfferBanners squads={list} steamId={steamId} />
+          <SquadTabs
+            onCreateSquad={() => setCreateOpen(true)}
+            onJoinSquad={() => setJoinOpen(true)}
+            onSelectedChange={setSelectedSquadId}
+            renderAside={(squad) => (
+              <SquadsYouCard
+                compact
+                squad={squad}
+                squads={list}
+                steamId={steamId}
+              />
+            )}
+            selectedId={selectedSquadId}
+            serverOrigin={serverOrigin}
+            squads={list}
+            steamId={steamId}
+          />
         </div>
       )}
 
       <CreateSquadDialog
         onCreated={(squad, invite) => {
-          setCreated({ squadName: squad.name, invite });
+          setCreated({ squad, invite });
           entered(squad);
         }}
         onOpenChange={setCreateOpen}
@@ -165,23 +233,31 @@ export const SquadList = ({
       />
       <InviteCodeDialog
         invite={created?.invite ?? null}
+        onInviteSteamFriends={
+          created && invitationsOf(created.squad) !== undefined
+            ? () => {
+                setInvitingFor(created.squad);
+                setCreated(null);
+              }
+            : undefined
+        }
         onOpenChange={(open) => {
           if (!open) setCreated(null);
         }}
-        squadName={created?.squadName ?? ""}
+        squadName={created?.squad.name ?? ""}
       />
-      <FirstUseDialog
-        onOpenChange={setSetupOpen}
-        open={setupOpen && created === null}
-        serverOrigin={serverOrigin}
-        squads={
-          enteredSquad === null ||
-          squads.data?.some((squad) => squad.id === enteredSquad.id)
-            ? (squads.data ?? [])
-            : [...(squads.data ?? []), enteredSquad]
-        }
-        steamId={steamId}
-      />
+      {invitingFor && (
+        <InviteSteamFriendsDialog
+          invitations={invitationsOf(invitingFor) ?? []}
+          onOpenChange={(open) => {
+            if (!open) setInvitingFor(null);
+          }}
+          open
+          serverOrigin={serverOrigin}
+          squad={latest(invitingFor)}
+          steamId={steamId}
+        />
+      )}
     </>
   );
 };

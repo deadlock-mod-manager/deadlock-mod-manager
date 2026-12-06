@@ -20,7 +20,7 @@ export const MemberSkinDownload = ({ remoteId }: MemberSkinDownloadProps) => {
 
   if (mod?.status === ModStatus.Installing) {
     return (
-      <p className='pl-6 text-muted-foreground text-xs'>
+      <p className='text-muted-foreground text-xs'>
         {t("squads.member.download.installing")}
       </p>
     );
@@ -33,7 +33,7 @@ export const MemberSkinDownload = ({ remoteId }: MemberSkinDownloadProps) => {
   }
   return (
     <SkinDownloadBar
-      className='max-w-64 pl-6'
+      className='max-w-64'
       download={skinDownload(mod, percentage)}
     />
   );

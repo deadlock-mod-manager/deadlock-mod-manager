@@ -1,18 +1,18 @@
 import type { SquadInvite } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@deadlock-mods/ui/components/dialog";
+import { LinkIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
 import { formatSquadDate } from "./format-squad-date";
+import { InviteShareField } from "./invite-share-field";
+import {
+  PROMPT_OUTLINE_BUTTON,
+  PROMPT_PRIMARY_BUTTON,
+} from "./prompt-button-classes";
+import { SQUAD_FIELD_NOTICE } from "./squad-dialog-field-classes";
+import { SquadPromptDialog } from "./squad-prompt-dialog";
 
 const logger = createLogger("squads");
 
@@ -21,12 +21,15 @@ type InviteCodeDialogProps = {
   invite: SquadInvite | null;
   squadName: string;
   onOpenChange: (open: boolean) => void;
+  /** Shows "Invite Steam friends" when the squad can send in-app invitations. */
+  onInviteSteamFriends?: () => void;
 };
 
 export const InviteCodeDialog = ({
   invite,
   squadName,
   onOpenChange,
+  onInviteSteamFriends,
 }: InviteCodeDialogProps) => {
   const { t, i18n } = useTranslation();
   const copy = useMutation({
@@ -36,63 +39,81 @@ export const InviteCodeDialog = ({
       logger.withError(error).warn("Failed to copy the invite code");
     },
   });
-  const shared = invite?.link ?? invite?.code ?? "";
+
+  const isCopied = (text: string) => copy.isSuccess && copy.variables === text;
 
   return (
-    <Dialog
+    <SquadPromptDialog
+      description={
+        invite
+          ? t(
+              invite.link
+                ? "squads.redesign.e.invite.linkDescription"
+                : "squads.redesign.e.invite.codeDescription",
+              { date: formatSquadDate(invite.expiresAt, i18n.language) },
+            )
+          : ""
+      }
+      footer={
+        <>
+          {onInviteSteamFriends && (
+            <Button
+              className={PROMPT_OUTLINE_BUTTON}
+              icon={<UserPlusIcon className='size-4' />}
+              onClick={onInviteSteamFriends}
+              variant='outline'>
+              {t("squads.inviteFriends.button")}
+            </Button>
+          )}
+          <Button
+            className={PROMPT_PRIMARY_BUTTON}
+            onClick={() => onOpenChange(false)}>
+            {t("squads.invite.done")}
+          </Button>
+        </>
+      }
+      icon={<LinkIcon />}
       onOpenChange={(open) => {
         if (!open) copy.reset();
         onOpenChange(open);
       }}
-      open={invite !== null}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {t("squads.invite.title", { name: squadName })}
-          </DialogTitle>
-          {invite && (
-            <DialogDescription>
-              {t(
-                invite.link
-                  ? "squads.invite.linkDescription"
-                  : "squads.invite.description",
-                { date: formatSquadDate(invite.expiresAt, i18n.language) },
-              )}
-            </DialogDescription>
+      open={invite !== null}
+      title={t("squads.invite.title", { name: squadName })}>
+      {invite && (
+        <div className='flex flex-col gap-3.5'>
+          {invite.link && (
+            <InviteShareField
+              copied={isCopied(invite.link)}
+              copying={copy.isPending}
+              label={t("squads.invite.link")}
+              onCopy={copy.mutate}
+              text={invite.link}
+            />
           )}
-        </DialogHeader>
-        {invite && (
-          <div className='space-y-2'>
-            <div className='flex items-center gap-2'>
-              <code
-                aria-label={t(
-                  invite.link ? "squads.invite.link" : "squads.invite.code",
-                )}
-                className='min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap rounded-md border bg-muted px-3 py-2 font-mono text-sm'>
-                {shared}
-              </code>
-              <Button
-                disabled={copy.isPending}
-                onClick={() => copy.mutate(shared)}
-                variant='outline'>
-                {copy.isSuccess
-                  ? t("squads.invite.copied")
-                  : t("squads.invite.copy")}
-              </Button>
-            </div>
-            {copy.isError && (
-              <p className='text-destructive text-sm' role='alert'>
-                {t("squads.invite.copyFailed")}
-              </p>
-            )}
-          </div>
-        )}
-        <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>
-            {t("squads.invite.done")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <InviteShareField
+            copied={isCopied(invite.code)}
+            copying={copy.isPending}
+            label={
+              invite.link
+                ? t("squads.redesign.e.invite.codeOnly")
+                : t("squads.invite.code")
+            }
+            onCopy={copy.mutate}
+            text={invite.code}
+          />
+          {copy.isError && (
+            <p className='text-destructive text-sm' role='alert'>
+              {t("squads.invite.copyFailed")}
+            </p>
+          )}
+          {onInviteSteamFriends && (
+            <p className={SQUAD_FIELD_NOTICE}>
+              <UserPlusIcon />
+              {t("squads.redesign.e.invite.steamFriendsHint")}
+            </p>
+          )}
+        </div>
+      )}
+    </SquadPromptDialog>
   );
 };

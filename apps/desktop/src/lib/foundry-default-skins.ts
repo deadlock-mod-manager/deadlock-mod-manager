@@ -51,3 +51,6 @@ export const DEFAULT_FOUNDRY_SKINS: readonly DefaultFoundrySkin[] = [
   { hero: "Wraith", image: cardPath("wraith") },
   { hero: "Yamato", image: cardPath("yamato") },
 ];
+
+export const heroCardImage = (hero: string): string | undefined =>
+  DEFAULT_FOUNDRY_SKINS.find((skin) => skin.hero === hero)?.image;

@@ -29,6 +29,7 @@ type PicksState = {
   setPerItemNSFWOverride: (remoteId: string, visible: boolean) => void;
   dismissedSquadPicks: Record<string, true>;
   dismissSquadPick: (squadId: string, remoteId: string) => void;
+  localMods: { remoteId: string }[];
 };
 
 const dismissSquadPick = mock<PicksState["dismissSquadPick"]>(() => undefined);
@@ -54,6 +55,7 @@ let gameRunning: boolean;
 
 type Click = { label: string; onClick: () => void };
 const clicks: Click[] = [];
+const { picks: text } = en.squads;
 const installs: { remoteId: string; refuseIfGameRunning?: boolean }[] = [];
 const blurred: boolean[] = [];
 
@@ -89,8 +91,21 @@ mock.module("@deadlock-mods/ui/components/input", () => ({
     return <input readOnly value={props.value} />;
   },
 }));
-mock.module("@/components/squads/squad-pick-add-form", () => ({
-  SquadPickAddForm: () => null,
+mock.module("./squad-pick-add-dialog", () => ({
+  SquadPickAddDialog: () => null,
+}));
+mock.module("./squad-pick-menu", () => ({
+  SquadPickMenu: ({
+    onEditNote,
+    onRemove,
+  }: {
+    onEditNote?: () => void;
+    onRemove: () => void;
+  }) => {
+    if (onEditNote) clicks.push({ label: text.editNote, onClick: onEditNote });
+    clicks.push({ label: REMOVE_FOR_EVERYONE, onClick: onRemove });
+    return null;
+  },
 }));
 mock.module("@/components/mod-browsing/mod-button", () => ({
   default: ({
@@ -104,20 +119,10 @@ mock.module("@/components/mod-browsing/mod-button", () => ({
     return null;
   },
 }));
-mock.module("@deadlock-mods/ui/components/collapsible", () => ({
-  Collapsible: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  CollapsibleContent: ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
-  ),
-  CollapsibleTrigger: ({ children }: { children: ReactNode }) => children,
-}));
 mock.module("@deadlock-mods/ui/components/avatar", () => ({
   Avatar: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   AvatarImage: () => null,
   AvatarFallback: ({ children }: { children: ReactNode }) => <i>{children}</i>,
-}));
-mock.module("@deadlock-mods/ui/components/badge", () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 mock.module("@deadlock-mods/ui/components/button", () => ({
   Button: ({
@@ -205,6 +210,7 @@ beforeEach(() => {
     setPerItemNSFWOverride: () => undefined,
     dismissedSquadPicks: {},
     dismissSquadPick,
+    localMods: [],
   };
   catalog = new Map(
     [
@@ -230,7 +236,12 @@ const render = (squad: Squad, steamId = OTHER) => {
 };
 
 const labels = () => clicks.map((click) => click.label);
-const { picks: text } = en.squads;
+const HIDE = "squads.redesign.e.picks.hide";
+const REMOVE_FOR_EVERYONE = "squads.redesign.e.picks.removeForEveryone";
+
+/** renderToStaticMarkup escapes quotes and apostrophes in text. */
+const escaped = (text: string) =>
+  text.replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 
 describe("squad picks", () => {
   it("is absent when the server sends no picks", () => {
@@ -240,7 +251,9 @@ describe("squad picks", () => {
   it("shows the note, the adder and an install that refuses while the game runs", () => {
     const html = render(squadWith([pick("100", "Try this one")]));
     expect(html).toContain("Haze tweaks");
-    expect(html).toContain("Try this one");
+    expect(html).toContain(
+      escaped(i18n.t("squads.redesign.e.picks.note", { note: "Try this one" })),
+    );
     expect(html).toContain("Suggested by Alex");
     expect(installs).toEqual([{ remoteId: "100", refuseIfGameRunning: true }]);
   });
@@ -257,6 +270,13 @@ describe("squad picks", () => {
     const html = render(squadWith([pick("734479")]));
     expect(html).toContain(en.modCategories.gameplay);
     expect(html).not.toContain(en.modCategories.skins);
+  });
+
+  it("shows a pick already in the library as such, with no install", () => {
+    state.localMods = [{ remoteId: "100" }];
+    const html = render(squadWith([pick("100")]));
+    expect(installs).toEqual([]);
+    expect(html).toContain(i18n.t("squads.redesign.e.picks.inLibrary"));
   });
 
   it("offers no install while the game runs", () => {
@@ -276,8 +296,10 @@ describe("squad picks", () => {
   it("shows a pick the catalog lacks as its id with a GameBanana link and no install", () => {
     const html = render(squadWith([pick("404", "Trust me")]));
     expect(installs).toEqual([]);
-    expect(html).toContain(">404</span>");
-    expect(html).toContain("Trust me");
+    expect(html).toContain(">404</p>");
+    expect(html).toContain(
+      escaped(i18n.t("squads.redesign.e.picks.note", { note: "Trust me" })),
+    );
     expect(labels()).toContain(text.openOnGameBanana);
     expect(html).not.toContain("<img");
   });
@@ -293,7 +315,7 @@ describe("squad picks", () => {
     );
     const html = render(squadWith([pick("500")]));
     expect(html).toContain('src="https://img/500"');
-    expect(html).toContain("Haze</span>");
+    expect(html).toContain("Haze</p>");
     expect(html).not.toContain(en.modCategories.skins);
   });
 
@@ -321,7 +343,7 @@ describe("squad picks", () => {
 
   it("hides an ignored pick and remembers the ignore", () => {
     render(squadWith([pick("100")]));
-    clicks.find((click) => click.label === text.ignore)?.onClick();
+    clicks.find((click) => click.label === i18n.t(HIDE))?.onClick();
     expect(dismissSquadPick).toHaveBeenCalledWith("squad-1", "100");
 
     state.dismissedSquadPicks = { "squad-1:100": true };
@@ -333,19 +355,21 @@ describe("squad picks", () => {
   it("lets only the adder or the owner remove a pick", () => {
     const squad = squadWith([pick("100")]);
     render(squad, OTHER);
-    expect(labels()).not.toContain(text.remove);
+    expect(labels()).not.toContain(REMOVE_FOR_EVERYONE);
 
     render(squad, OWNER);
-    expect(labels()).toContain(text.remove);
+    expect(labels()).toContain(REMOVE_FOR_EVERYONE);
 
     render(squad, ADDER);
-    clicks.find((click) => click.label === text.remove)?.onClick();
+    clicks.find((click) => click.label === REMOVE_FOR_EVERYONE)?.onClick();
     expect(removePick).toHaveBeenCalledWith("100");
   });
 
   it("lists who uses a pick with the user first, and nothing from older servers", () => {
     expect(render(squadWith([pick("100", null, [ADDER, OTHER])]))).toContain(
-      "Used by You, Alex",
+      i18n.t("squads.picks.usedBy", {
+        names: `${i18n.t("squads.redesign.e.picks.you")}, Alex`,
+      }),
     );
     expect(render(squadWith([pick("100", null, [])]))).toContain(
       text.usedByNobody,

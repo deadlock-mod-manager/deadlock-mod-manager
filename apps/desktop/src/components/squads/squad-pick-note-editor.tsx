@@ -4,6 +4,10 @@ import { Input } from "@deadlock-mods/ui/components/input";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateSquadPickNote } from "@/lib/squads/use-squads";
+import {
+  PROMPT_GHOST_BUTTON,
+  ROW_PRIMARY_BUTTON,
+} from "./prompt-button-classes";
 
 type SquadPickNoteEditorProps = {
   serverOrigin: string;
@@ -42,7 +46,7 @@ export const SquadPickNoteEditor = ({
         aria-label={t("squads.picks.note")}
         autoComplete='off'
         autoFocus
-        className='h-8 min-w-0 flex-1'
+        className='h-8 min-w-0 flex-1 rounded-[7px] border-primary bg-background px-[9px] text-xs leading-[1.33] shadow-none focus-visible:ring-0 md:text-xs'
         maxLength={MAX_PICK_NOTE_LENGTH}
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
@@ -57,11 +61,19 @@ export const SquadPickNoteEditor = ({
         placeholder={t("squads.picks.notePlaceholder")}
         value={note}
       />
-      <Button disabled={update.isPending} onClick={save} size='sm'>
-        {t("squads.picks.saveNote")}
-      </Button>
-      <Button onClick={onClose} size='sm' variant='ghost'>
+      <Button
+        className={PROMPT_GHOST_BUTTON}
+        onClick={onClose}
+        size='sm'
+        variant='ghost'>
         {t("squads.picks.cancelNote")}
+      </Button>
+      <Button
+        className={ROW_PRIMARY_BUTTON}
+        disabled={update.isPending}
+        onClick={save}
+        size='sm'>
+        {t("squads.picks.saveNote")}
       </Button>
     </div>
   );

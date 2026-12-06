@@ -12,6 +12,7 @@ import {
   isReceptionRunning,
   requestReception,
   setModPageOpener,
+  setProposalToastRenderer,
   setReceptionCycle,
 } from "@/lib/squads/reception";
 import { receptionCycle } from "@/lib/squads/reception-cycle";
@@ -22,6 +23,7 @@ import { type State, usePersistedStore } from "@/lib/store";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { MissingSkinsPrompt } from "./missing-skins-prompt";
+import { SquadOfferToast } from "./squad-reception-offer-toast";
 
 const POLL_INTERVAL_MS = 60_000;
 const CHANGE_DEBOUNCE_MS = 2000;
@@ -77,6 +79,13 @@ export const SquadReceptionRenderer = () => {
   useEffect(() => {
     setModPageOpener((remoteId) => navigate(`/mods/${remoteId}`));
   }, [navigate]);
+
+  useEffect(() => {
+    setProposalToastRenderer((proposal) => (
+      <SquadOfferToast proposal={proposal} />
+    ));
+    return () => setProposalToastRenderer(null);
+  }, []);
 
   useEffect(() => {
     setReceptionCycle((trigger, signal) =>

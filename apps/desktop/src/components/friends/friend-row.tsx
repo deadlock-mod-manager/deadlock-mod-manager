@@ -40,16 +40,20 @@ export const FriendRow = ({ friend }: { friend: Friend }) => {
         />
       </div>
       <div className='min-w-0 flex-1'>
-        <p className='truncate font-medium text-sm'>{friend.name}</p>
+        <div className='flex min-w-0 items-center gap-2'>
+          <p className='truncate font-medium text-sm'>{friend.name}</p>
+          {friend.playingWithMe && (
+            <Badge className='shrink-0' variant='secondary'>
+              {t("friends.playingWithYou")}
+            </Badge>
+          )}
+        </div>
         {friend.inGame ? (
           <MemberActivity activity={friend.activity} />
         ) : (
           <p className='text-muted-foreground text-xs'>{t(status)}</p>
         )}
       </div>
-      {friend.playingWithMe && (
-        <Badge variant='secondary'>{t("friends.playingWithYou")}</Badge>
-      )}
       <Button
         aria-label={removeLabel}
         className='opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'

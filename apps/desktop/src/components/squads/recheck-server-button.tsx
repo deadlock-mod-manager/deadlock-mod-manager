@@ -1,6 +1,9 @@
 import { Button } from "@deadlock-mods/ui/components/button";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { syncServerStatus } from "@/lib/sync/server-status";
+import { squadsKey } from "@/lib/squads/use-squads";
+import { cn } from "@/lib/utils";
 import { useSyncServerInfo } from "@/lib/sync/use-sync-auth";
 
 export const RecheckServerButton = ({
@@ -9,17 +12,25 @@ export const RecheckServerButton = ({
   serverOrigin: string;
 }) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const check = useSyncServerInfo(serverOrigin);
-  const status = syncServerStatus(check);
-  if (status === "checking" || status === "connected") return null;
+  const label = t("squads.server.recheck");
 
   return (
     <Button
+      aria-label={label}
+      className='-mx-0.5 size-5 text-foreground'
       disabled={check.isFetching}
-      onClick={() => void check.refetch()}
-      size='sm'
-      variant='outline'>
-      {t("squads.server.recheck")}
+      onClick={() => {
+        void check.refetch();
+        void queryClient.invalidateQueries({
+          queryKey: squadsKey(serverOrigin),
+        });
+      }}
+      size='icon'
+      title={label}
+      variant='ghost'>
+      <ArrowClockwiseIcon className={cn(check.isFetching && "animate-spin")} />
     </Button>
   );
 };

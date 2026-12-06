@@ -1,35 +1,48 @@
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router";
 import { JoinLinkDialog } from "@/components/squads/join-link-dialog";
+import { SquadsIntro } from "@/components/squads/squads-intro";
 import { SquadsServer } from "@/components/squads/squads-server";
-import { SquadsSetup } from "@/components/squads/squads-setup";
-import { SquadsSteps } from "@/components/squads/squads-steps";
-import PageTitle from "@/components/shared/page-title";
+import { useAuth } from "@/hooks/use-auth";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { usePersistedStore } from "@/lib/store";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { syncServerHost } from "@/lib/sync/server-url";
+import { cn } from "@/lib/utils";
 
 const Squads = () => {
   const { t } = useTranslation();
   const enabled = useExperimentalFeature("squads");
   const serverOrigin = usePersistedStore((state) => state.syncServerUrl);
+  const auth = useAuth();
   if (!enabled) return <Navigate replace to='/' />;
 
+  const serverChosen =
+    serverOrigin !== null && syncServerHost(serverOrigin) !== null;
+  const dmm = isDmmSquadsOrigin(serverOrigin);
+  if (dmm && auth.isLoading) return null;
+  const showIntro = !serverChosen || (dmm && !auth.isAuthenticated);
+
   return (
-    <div className='h-full w-full overflow-y-auto pr-2 pb-8 pl-4'>
-      <PageTitle
-        subtitle={t("squads.page.subtitle")}
-        title={t("squads.page.title")}
-      />
-      <div className='mt-5 flex flex-col gap-4'>
-        {serverOrigin === null || syncServerHost(serverOrigin) === null ? (
-          <SquadsSteps current='connect'>
-            <SquadsSetup savedAddressInvalid={serverOrigin !== null} />
-          </SquadsSteps>
-        ) : (
+    <div
+      className={cn(
+        "h-full w-full overflow-y-auto pb-8 pl-4",
+        showIntro ? "pr-0 [scrollbar-gutter:stable]" : "pr-2",
+      )}>
+      {showIntro ? (
+        <>
+          <h1 className='sr-only'>{t("squads.page.title")}</h1>
+          <div className='pt-7'>
+            <SquadsIntro
+              savedAddressInvalid={serverOrigin !== null && !serverChosen}
+            />
+          </div>
+        </>
+      ) : (
+        <div className='flex flex-col gap-4 pt-7'>
           <SquadsServer key={serverOrigin} serverOrigin={serverOrigin} />
-        )}
-      </div>
+        </div>
+      )}
       <JoinLinkDialog />
     </div>
   );

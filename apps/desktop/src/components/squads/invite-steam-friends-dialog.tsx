@@ -5,24 +5,35 @@ import {
   type Squad,
 } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
+import { Input } from "@deadlock-mods/ui/components/input";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@deadlock-mods/ui/components/dialog";
-import { SearchInput } from "@deadlock-mods/ui/components/search-input";
+  MagnifyingGlassIcon,
+  PaperPlaneTiltIcon,
+  UserPlusIcon,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSteamFriends } from "@/hooks/use-steam-friends";
+import { hasTokens } from "@/lib/auth/token";
 import { inviteSteamIds } from "@/lib/squads/invite-steam-ids";
-import { parseSteamProfileReference } from "@/lib/squads/steam-profile-reference";
+import { useResolveSteamProfile } from "@/lib/squads/steam-profile-lookup";
+import {
+  parseSteamProfileReference,
+  parseSteamVanityName,
+} from "@/lib/squads/steam-profile-reference";
 import { useInviteSteamFriends, useSquadUsers } from "@/lib/squads/use-squads";
+import { cn } from "@/lib/utils";
 import { InviteFriendRow } from "./invite-friend-row";
 import { InvitePasteField } from "./invite-paste-field";
+import {
+  PROMPT_GHOST_BUTTON,
+  PROMPT_PRIMARY_BUTTON,
+} from "./prompt-button-classes";
 import { SentFriendInvitations } from "./sent-friend-invitations";
+import { SQUAD_FIELD_INPUT } from "./squad-dialog-field-classes";
+import { SquadPromptDialog } from "./squad-prompt-dialog";
+
+const FORM_ID = "invite-steam-friends-form";
 
 type InviteSteamFriendsDialogProps = {
   open: boolean;
@@ -47,6 +58,9 @@ export const InviteSteamFriendsDialog = ({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [pasted, setPasted] = useState("");
+  const resolve = useResolveSteamProfile(
+    t("squads.redesign.e.inviteFriends.lookupFailed"),
+  );
 
   const taken = new Set([
     ...squad.members.map((member) => member.steamId),
@@ -59,8 +73,8 @@ export const InviteSteamFriendsDialog = ({
     open,
   );
   const usesSquads = new Set(squadUsers.data);
-  const friendNames = new Map(
-    friendList.map((friend) => [friend.steamId64, friend.name]),
+  const friendsById = new Map(
+    friendList.map((friend) => [friend.steamId64, friend]),
   );
   const candidates = friendList.filter(
     (friend) => !taken.has(friend.steamId64),
@@ -72,12 +86,26 @@ export const InviteSteamFriendsDialog = ({
     friend.name.toLowerCase().includes(search),
   );
   const pastedId = parseSteamProfileReference(pasted);
+  const pastedVanity = pastedId === null ? parseSteamVanityName(pasted) : null;
   const steamIds = inviteSteamIds(selected, pastedId, taken);
   const room = Math.min(
     MAX_FRIEND_INVITATION_BATCH,
     MAX_SQUAD_MEMBERS - invitations.length,
   );
-  const canAdd = steamIds.length > selected.size && selected.size < room;
+  const canAdd =
+    (pastedVanity !== null || steamIds.length > selected.size) &&
+    selected.size < room &&
+    !resolve.isPending;
+  const pasteError =
+    pasted.trim() === ""
+      ? null
+      : pastedVanity !== null && !hasTokens()
+        ? t("squads.redesign.e.inviteFriends.vanitySignIn")
+        : pastedId === null && pastedVanity === null
+          ? t("squads.redesign.e.inviteFriends.invalidId")
+          : resolve.data?.kind === "unknown" && resolve.variables === pasted
+            ? t("squads.redesign.e.inviteFriends.unknownName")
+            : null;
 
   const toggle = (friendId: string, checked: boolean) =>
     setSelected((current) => {
@@ -88,110 +116,134 @@ export const InviteSteamFriendsDialog = ({
     });
 
   const addPasted = () => {
-    if (pastedId === null || !canAdd) return;
-    toggle(pastedId, true);
-    setPasted("");
+    if (!canAdd || pasteError !== null) return;
+    resolve.mutate(pasted, {
+      onSuccess: (lookup) => {
+        if (lookup.kind !== "found") return;
+        if (!taken.has(lookup.steamId)) toggle(lookup.steamId, true);
+        setPasted("");
+      },
+    });
   };
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-xl'>
-        <DialogHeader className='shrink-0 pr-6'>
-          <DialogTitle className='break-words leading-snug'>
-            {t("squads.inviteFriends.title", { name: squad.name })}
-          </DialogTitle>
-          <DialogDescription>
-            {t("squads.inviteFriends.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className='flex min-h-0 flex-col gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (steamIds.length === 0 || steamIds.length > room) return;
-            invite.mutate(steamIds, {
-              onSuccess: () => {
-                setSelected(new Set());
-                setPasted("");
-              },
-            });
-          }}>
+    <SquadPromptDialog
+      description={t("squads.inviteFriends.description")}
+      footer={
+        <>
+          <Button
+            className={PROMPT_GHOST_BUTTON}
+            onClick={() => onOpenChange(false)}
+            type='button'
+            variant='ghost'>
+            {t("squads.inviteFriends.close")}
+          </Button>
+          <Button
+            className={PROMPT_PRIMARY_BUTTON}
+            disabled={
+              steamIds.length === 0 ||
+              steamIds.length > room ||
+              invite.isPending
+            }
+            form={FORM_ID}
+            icon={<PaperPlaneTiltIcon className='size-4' />}
+            type='submit'>
+            {t("squads.inviteFriends.submit", { count: steamIds.length })}
+          </Button>
+        </>
+      }
+      icon={<UserPlusIcon />}
+      onOpenChange={onOpenChange}
+      open={open}
+      title={t("squads.inviteFriends.title", { name: squad.name })}>
+      <form
+        className='flex flex-col gap-3.5'
+        id={FORM_ID}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (steamIds.length === 0 || steamIds.length > room) return;
+          invite.mutate(steamIds, {
+            onSuccess: () => {
+              setSelected(new Set());
+              setPasted("");
+              resolve.reset();
+            },
+          });
+        }}>
+        {friendList.length > 0 && (
+          <div className='relative'>
+            <MagnifyingGlassIcon className='pointer-events-none absolute top-[11px] left-3 size-3.5 text-muted-foreground' />
+            <Input
+              aria-label={t("squads.inviteFriends.search")}
+              autoComplete='off'
+              className={cn(SQUAD_FIELD_INPUT, "pl-[34px]")}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("squads.inviteFriends.search")}
+              type='search'
+              value={query}
+            />
+          </div>
+        )}
+        <ul className='flex max-h-80 min-h-16 flex-col gap-0.5 overflow-y-auto'>
+          {added.map((id) => (
+            <InviteFriendRow
+              checked
+              disabled={false}
+              key={id}
+              name={friendsById.get(id)?.name}
+              onCheckedChange={(checked) => toggle(id, checked)}
+              steamId64={id}
+            />
+          ))}
+          {visible.map((friend) => {
+            const checked = selected.has(friend.steamId64);
+            return (
+              <InviteFriendRow
+                avatarUrl={friend.avatarUrl}
+                checked={checked}
+                disabled={!checked && steamIds.length >= room}
+                key={friend.steamId64}
+                name={friend.name}
+                onCheckedChange={(value) => toggle(friend.steamId64, value)}
+                steamId64={friend.steamId64}
+                usesSquads={usesSquads.has(friend.steamId64)}
+              />
+            );
+          })}
           <SentFriendInvitations
-            friendNames={friendNames}
+            friends={friendsById}
             invitations={invitations}
+            search={search}
             serverOrigin={serverOrigin}
             squadId={squad.id}
           />
-          {candidates.length > 0 && (
-            <SearchInput
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("squads.inviteFriends.search")}
-              value={query}
-            />
-          )}
-          <ul className='max-h-80 min-h-16 divide-y overflow-y-auto rounded-md border'>
-            {added.map((id) => (
-              <InviteFriendRow
-                checked
-                disabled={false}
-                key={id}
-                name={friendNames.get(id)}
-                onCheckedChange={(checked) => toggle(id, checked)}
-                steamId64={id}
-              />
-            ))}
-            {visible.map((friend) => {
-              const checked = selected.has(friend.steamId64);
-              return (
-                <InviteFriendRow
-                  avatarUrl={friend.avatarUrl}
-                  checked={checked}
-                  disabled={!checked && steamIds.length >= room}
-                  key={friend.steamId64}
-                  name={friend.name}
-                  onCheckedChange={(value) => toggle(friend.steamId64, value)}
-                  steamId64={friend.steamId64}
-                  usesSquads={usesSquads.has(friend.steamId64)}
-                />
-              );
-            })}
-            {candidates.length === 0 && added.length === 0 && (
-              <li className='px-3 py-2 text-muted-foreground text-sm'>
+          {candidates.length === 0 &&
+            added.length === 0 &&
+            invitations.length === 0 && (
+              <li className='p-2 text-muted-foreground text-sm'>
                 {t("squads.inviteFriends.empty")}
               </li>
             )}
-          </ul>
-          <InvitePasteField
-            canAdd={canAdd}
-            invalid={pasted.trim() !== "" && pastedId === null}
-            onAdd={addPasted}
-            onChange={setPasted}
-            value={pasted}
-          />
-          {room <= 0 && (
-            <p className='shrink-0 text-muted-foreground text-sm'>
-              {t("squads.inviteFriends.full")}
-            </p>
-          )}
-          <DialogFooter className='shrink-0'>
-            <Button
-              onClick={() => onOpenChange(false)}
-              type='button'
-              variant='outline'>
-              {t("squads.inviteFriends.close")}
-            </Button>
-            <Button
-              disabled={
-                steamIds.length === 0 ||
-                steamIds.length > room ||
-                invite.isPending
-              }
-              type='submit'>
-              {t("squads.inviteFriends.submit", { count: steamIds.length })}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </ul>
+        <p className='shrink-0 text-muted-foreground text-xs leading-[1.21]'>
+          {t("squads.redesign.e.inviteFriends.firstSignIn")}
+        </p>
+        <InvitePasteField
+          canAdd={canAdd && pasteError === null}
+          error={pasteError}
+          onAdd={addPasted}
+          onChange={(value) => {
+            setPasted(value);
+            resolve.reset();
+          }}
+          value={pasted}
+        />
+        {room <= 0 && (
+          <p className='shrink-0 text-muted-foreground text-sm'>
+            {t("squads.inviteFriends.full")}
+          </p>
+        )}
+      </form>
+    </SquadPromptDialog>
   );
 };

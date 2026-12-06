@@ -3,42 +3,19 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { FlaskConical, Shirt } from "@deadlock-mods/ui/icons";
+import { CheckIcon, TShirtIcon } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation } from "react-router";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
-import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { wardrobeMode } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { WardrobeBoard } from "./wardrobe-board";
-import { WardrobeNotice } from "./wardrobe-notice";
-
-/** Picks cannot be made mid-game until the option is on; it never turns on here. */
-const WardrobeOffNotice = () => {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-
-  return (
-    <WardrobeNotice
-      action={
-        <Button
-          onClick={() => navigate(`/squads#${HOT_SWAP_TOGGLE_ID}`)}
-          variant='outline'>
-          {t("wardrobe.off.action")}
-        </Button>
-      }
-      description={t("wardrobe.off.description")}
-      icon={<FlaskConical className='h-6 w-6' />}
-      title={t("wardrobe.off.title")}
-    />
-  );
-};
+import { WardrobeRiskNotice } from "./wardrobe-risk-notice";
 
 /** The wardrobe pop-up; picks save as they are made, so it only closes. */
 export const WardrobeDialog = () => {
@@ -52,7 +29,7 @@ export const WardrobeDialog = () => {
   const { key } = useLocation();
   const leftPage = useRef(false);
 
-  // Any way to another page (a notice, Browse skins, a nav keybind) closes it.
+  // Any way to another page (Find skins, a nav keybind) closes it.
   useEffect(() => {
     leftPage.current = true;
     hide();
@@ -62,9 +39,9 @@ export const WardrobeDialog = () => {
     <Dialog onOpenChange={(next) => !next && hide()} open={open}>
       <DialogContent
         // A fixed height keeps the pop-up still while heroes and picks change.
-        className='flex h-[min(88vh,920px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-6xl'
+        className='flex h-[min(88vh,668px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[1160px] sm:rounded-2xl [&>button:last-child]:top-[31px] [&>button:last-child]:right-6 [&>button:last-child>svg]:size-[18px]'
         onCloseAutoFocus={(event) => {
-          // The new page owns focus, such as the option's switch on Squads.
+          // The new page owns focus.
           if (leftPage.current) {
             event.preventDefault();
             return;
@@ -77,33 +54,35 @@ export const WardrobeDialog = () => {
         onOpenAutoFocus={() => {
           leftPage.current = false;
         }}>
-        <DialogHeader className='flex-row items-center gap-4 space-y-0 border-b bg-gradient-to-r from-primary/[0.12] via-background to-background px-6 py-5 pr-12 text-left'>
-          <div className='flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary'>
-            <Shirt className='h-5 w-5' />
+        <header className='flex items-center gap-3.5 border-b pt-[18px] pb-[17px] pr-14 pl-6'>
+          <div className='flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-primary/[0.08] text-primary'>
+            <TShirtIcon aria-hidden className='size-5' />
           </div>
-          <div className='min-w-0 space-y-1'>
-            <DialogTitle className='font-bold font-primary text-2xl'>
+          <div className='flex min-w-0 flex-col gap-0.5'>
+            <DialogTitle className='font-bold text-xl leading-[26px]'>
               {t("wardrobe.title")}
             </DialogTitle>
-            <DialogDescription>
-              {t(
-                mode === "now"
-                  ? "wardrobe.subtitleNow"
-                  : mode === "view"
-                    ? "wardrobe.subtitleView"
-                    : "wardrobe.subtitle",
-              )}
+            <DialogDescription className='text-[13px] leading-[17px]'>
+              {t(`squads.redesign.heroes.wardrobe.subtitle.${mode}`)}
             </DialogDescription>
           </div>
-        </DialogHeader>
-        <div className='min-h-0 flex-1 overflow-y-auto px-6 pt-4'>
+        </header>
+        <div className='min-h-0 flex-1 overflow-y-auto'>
           {mode === "view" && (
-            <div className='mb-5 shrink-0'>
-              <WardrobeOffNotice />
+            <div className='px-6 pt-4'>
+              <WardrobeRiskNotice />
             </div>
           )}
           <WardrobeBoard mode={mode} />
         </div>
+        <footer className='flex items-center justify-end gap-2.5 border-t bg-black/10 px-6 pt-[13px] pb-3.5'>
+          <Button
+            className='h-[34px] px-3.5 leading-[18px]'
+            icon={<CheckIcon />}
+            onClick={hide}>
+            {t("squads.redesign.heroes.wardrobe.done")}
+          </Button>
+        </footer>
       </DialogContent>
     </Dialog>
   );
