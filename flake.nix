@@ -166,16 +166,6 @@
             inherit rustToolchain;
             src = self;
           };
-
-          dmodpkg = pkgs.callPackage ./packages/dmodpkg/package.nix {
-            inherit rustToolchain;
-            src = self;
-          };
-
-          # CLI tool for mod package management
-          dmodpkg-cli = pkgs.callPackage ./apps/dmodpkg/package.nix {
-            inherit (self.packages.${system}) dmodpkg;
-          };
         };
 
         # Dev shell only available on Linux (requires GTK/WebKit)
