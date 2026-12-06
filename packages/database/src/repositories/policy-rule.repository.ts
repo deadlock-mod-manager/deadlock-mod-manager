@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import type { Database } from "../client";
 import {
   type NewPolicyRule,
@@ -72,12 +72,16 @@ export class PolicyRuleRepository {
 
   /**
    * Creates or replaces the rule. With `ownedBy`, an existing rule is replaced
-   * only if that owner still holds it when the write commits; otherwise
-   * nothing changes and this returns null.
+   * only if, when the write commits, that owner still holds it and it is
+   * active or was switched off with `restorableReason`; otherwise nothing
+   * changes and this returns null.
    */
   async upsert(
     rule: NewPolicyRule,
-    { ownedBy }: { ownedBy?: string } = {},
+    {
+      ownedBy,
+      restorableReason,
+    }: { ownedBy?: string; restorableReason?: string } = {},
   ): Promise<PolicyRule | null> {
     const [saved] = await this.db
       .insert(policyRules)
@@ -100,7 +104,15 @@ export class PolicyRuleRepository {
         setWhere:
           ownedBy === undefined
             ? undefined
-            : eq(policyRules.createdBy, ownedBy),
+            : and(
+                eq(policyRules.createdBy, ownedBy),
+                or(
+                  eq(policyRules.active, true),
+                  restorableReason === undefined
+                    ? undefined
+                    : eq(policyRules.reason, restorableReason),
+                ),
+              ),
       })
       .returning();
     return saved ?? null;
