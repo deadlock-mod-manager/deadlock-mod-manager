@@ -97,6 +97,3 @@ apps/docs
 !apps/desktop/CHANGELOG.md
 !apps/desktop/public/whats-new
 !.changeset
-
-# Local sync-server SQLite data
-apps/sync-server/data

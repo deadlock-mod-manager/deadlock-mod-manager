@@ -4,13 +4,13 @@ import { Label } from "@deadlock-mods/ui/components/label";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GITHUB_REPO } from "@/lib/constants";
 import { setPendingJoin } from "@/lib/squads/pending-join";
 import { usePersistedStore } from "@/lib/store";
 import { dmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { parseInviteInput } from "@/lib/sync/invite-link";
 
-const SYNC_SERVER_HOSTING_DOCS_URL = `${GITHUB_REPO}/tree/main/apps/sync-server#readme`;
+const SYNC_SERVER_HOSTING_DOCS_URL =
+  "https://github.com/deadlock-mod-manager/squads-sync-server#readme";
 const INPUT_ID = "squads-setup-input";
 const ERROR_ID = "squads-setup-error";
 
