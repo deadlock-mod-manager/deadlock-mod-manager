@@ -107,12 +107,12 @@ const syncEditRestriction = async (
         restriction,
         createdBy: LICENSE_CLASSIFIER,
       },
-      { ownedBy: LICENSE_CLASSIFIER, restorableReason: LIFTED_REASON },
+      { ownedBy: [LICENSE_CLASSIFIER], restorableReason: LIFTED_REASON },
     );
   } else if (rule?.active) {
     await policyRepository.delete(identity, "edit_restricted", {
       reason: LIFTED_REASON,
-      ownedBy: LICENSE_CLASSIFIER,
+      ownedBy: [LICENSE_CLASSIFIER],
     });
   }
 };

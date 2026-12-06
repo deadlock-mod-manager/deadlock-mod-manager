@@ -26,6 +26,7 @@ import { logger } from "@/lib/logger";
 import {
   isSwitchedOffByPerson,
   LICENSE_CLASSIFIER,
+  LIFTED_REASON,
   RESTRICTED_REASON,
 } from "@/services/license-classifier";
 
@@ -86,16 +87,28 @@ const seedLicenseRestrictions = async () => {
     logger
       .withMetadata({ ...submission, level, author, name, dryRun })
       .info("Seeding license restriction");
-    if (!dryRun) {
-      await policyRepository.upsert({
-        ...identity,
-        kind: "edit_restricted",
-        reason: RESTRICTED_REASON,
-        restriction: { level, excerpt },
-        createdBy: SEED_OWNER,
-      });
+    // The same ownership rules hold when the write commits, in case a person
+    // changed the rule after the read above.
+    const saved = dryRun
+      ? true
+      : await policyRepository.upsert(
+          {
+            ...identity,
+            kind: "edit_restricted",
+            reason: RESTRICTED_REASON,
+            restriction: { level, excerpt },
+            createdBy: SEED_OWNER,
+          },
+          {
+            ownedBy: [SEED_OWNER, LICENSE_CLASSIFIER],
+            restorableReason: LIFTED_REASON,
+          },
+        );
+    if (saved) {
+      created += 1;
+    } else {
+      skipped += 1;
     }
-    created += 1;
   }
 
   logger

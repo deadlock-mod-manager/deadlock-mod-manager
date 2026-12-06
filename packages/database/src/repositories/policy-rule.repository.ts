@@ -1,4 +1,4 @@
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { Database } from "../client";
 import {
   type NewPolicyRule,
@@ -72,7 +72,7 @@ export class PolicyRuleRepository {
 
   /**
    * Creates or replaces the rule. With `ownedBy`, an existing rule is replaced
-   * only if, when the write commits, that owner still holds it and it is
+   * only if, when the write commits, one of those owners still holds it and it is
    * active or was switched off with `restorableReason`; otherwise nothing
    * changes and this returns null.
    */
@@ -81,7 +81,7 @@ export class PolicyRuleRepository {
     {
       ownedBy,
       restorableReason,
-    }: { ownedBy?: string; restorableReason?: string } = {},
+    }: { ownedBy?: readonly string[]; restorableReason?: string } = {},
   ): Promise<PolicyRule | null> {
     const [saved] = await this.db
       .insert(policyRules)
@@ -105,7 +105,7 @@ export class PolicyRuleRepository {
           ownedBy === undefined
             ? undefined
             : and(
-                eq(policyRules.createdBy, ownedBy),
+                inArray(policyRules.createdBy, [...ownedBy]),
                 or(
                   eq(policyRules.active, true),
                   restorableReason === undefined
@@ -120,12 +120,12 @@ export class PolicyRuleRepository {
 
   /**
    * Switches the rule off; `reason` replaces its reason when given. With
-   * `ownedBy`, only a rule that owner still holds is switched off.
+   * `ownedBy`, only a rule one of those owners still holds is switched off.
    */
   async delete(
     identity: PolicyIdentity,
     kind: PolicyRuleKind,
-    { reason, ownedBy }: { reason?: string; ownedBy?: string } = {},
+    { reason, ownedBy }: { reason?: string; ownedBy?: readonly string[] } = {},
   ): Promise<boolean> {
     const deleted = await this.db
       .update(policyRules)
@@ -139,7 +139,7 @@ export class PolicyRuleRepository {
           eq(policyRules.active, true),
           ownedBy === undefined
             ? undefined
-            : eq(policyRules.createdBy, ownedBy),
+            : inArray(policyRules.createdBy, [...ownedBy]),
         ),
       )
       .returning({ id: policyRules.id });

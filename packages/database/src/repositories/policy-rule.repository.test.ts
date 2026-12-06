@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("owner-checked policy rule writes", () => {
         restriction: { level: "permission", excerpt: "Ask me." },
         createdBy: CLASSIFIER,
       },
-      { ownedBy: CLASSIFIER, restorableReason: LIFTED },
+      { ownedBy: [CLASSIFIER], restorableReason: LIFTED },
     );
 
   const storedRule = async () =>
@@ -104,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("owner-checked policy rule writes", () => {
     expect(
       await repository.delete(identity, "edit_restricted", {
         reason: LIFTED,
-        ownedBy: CLASSIFIER,
+        ownedBy: [CLASSIFIER],
       }),
     ).toBe(false);
     const rule = await storedRule();
