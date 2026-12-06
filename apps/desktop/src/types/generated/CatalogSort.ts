@@ -5,4 +5,5 @@ export type CatalogSort =
   | "lastUpdated"
   | "downloadCount"
   | "rating"
-  | "releaseDate";
+  | "releaseDate"
+  | "trending";

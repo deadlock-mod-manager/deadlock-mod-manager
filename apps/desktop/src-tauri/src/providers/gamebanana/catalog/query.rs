@@ -28,6 +28,9 @@ pub enum CatalogSort {
   DownloadCount,
   Rating,
   ReleaseDate,
+  /// Downloads per day since release, with two days added to every age so a
+  /// mod's first hours don't dominate.
+  Trending,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, TS)]
@@ -434,6 +437,13 @@ fn ordered_query(
     CatalogSort::ReleaseDate => {
       statement.order_by((submission::remote_added_at.desc(), submission::slug.asc()))
     }
+    CatalogSort::Trending => statement.order_by((
+      sql::<Double>(
+        "submission.download_count / (MAX(0, CAST(strftime('%s', 'now') AS INTEGER) - submission.remote_added_at) / 86400.0 + 2)",
+      )
+      .desc(),
+      submission::slug.asc(),
+    )),
   }
 }
 
@@ -1165,6 +1175,50 @@ mod tests {
 
     assert_eq!(page.total, 1);
     assert_eq!(page.items[0].submission.to_slug().unwrap(), "11");
+  }
+
+  #[tokio::test]
+  async fn trending_sort_ranks_by_downloads_per_day_since_release() {
+    let directory = tempdir().unwrap();
+    let catalog = Catalog::open(directory.path().join("catalog.db"), 1)
+      .await
+      .unwrap();
+    let now = i64::try_from(
+      std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs(),
+    )
+    .unwrap();
+    let released = |slug: &str, days_ago: i64, download_count: u64| CatalogRecord {
+      remote_added_at: now - days_ago * 86_400,
+      download_count,
+      ..record(slug, slug, "Skins", None)
+    };
+    catalog
+      .upsert_records(vec![
+        released("10", 28, 2_000),
+        released("11", 400, 30_000),
+        released("12", 2, 400),
+      ])
+      .await
+      .unwrap();
+
+    let page = catalog
+      .query(CatalogQuery {
+        sort: CatalogSort::Trending,
+        page_size: 10,
+        ..CatalogQuery::default()
+      })
+      .await
+      .unwrap();
+
+    let slugs: Vec<_> = page
+      .items
+      .iter()
+      .map(|item| item.submission.to_slug().unwrap())
+      .collect();
+    assert_eq!(slugs, ["12", "11", "10"]);
   }
 
   #[tokio::test]

@@ -23,9 +23,9 @@ const TRENDING_CANDIDATES = TRENDING_LIMIT * 2;
 
 /**
  * The slice of the catalog the dashboard ranks: each category's top downloads
- * the featured picks draw from, plus its top recent and all-time mods. Feeding
- * this to `useFeaturedMods` and `useTrendingByCategory` yields the same picks
- * as the whole catalog, without loading all of it.
+ * the featured picks draw from, plus its top trending mods, recent and
+ * all-time. Feeding this to `useFeaturedMods` and `useTrendingByCategory` yields
+ * the same picks as the whole catalog, without loading all of it.
  */
 export const getDashboardCatalogMods = async ({
   hideNsfw,
@@ -37,6 +37,10 @@ export const getDashboardCatalogMods = async ({
   const byDownloads = {
     ...CATALOG_QUERY_DEFAULTS,
     sort: "downloadCount",
+  } satisfies CatalogQuery;
+  const byTrending = {
+    ...CATALOG_QUERY_DEFAULTS,
+    sort: "trending",
   } satisfies CatalogQuery;
   const recentCutoff =
     Math.floor(now.getTime() / 1_000) - TRENDING_WINDOW_DAYS * 24 * 60 * 60;
@@ -51,14 +55,14 @@ export const getDashboardCatalogMods = async ({
         pageSize: FEATURED_CANDIDATES,
       }),
       queryGameBananaCatalog({
-        ...byDownloads,
+        ...byTrending,
         categories: [category],
         hideNsfw,
-        updatedAfter: recentCutoff,
+        addedAfter: recentCutoff,
         pageSize: TRENDING_CANDIDATES,
       }),
       queryGameBananaCatalog({
-        ...byDownloads,
+        ...byTrending,
         categories: [category],
         hideNsfw,
         pageSize: TRENDING_CANDIDATES,

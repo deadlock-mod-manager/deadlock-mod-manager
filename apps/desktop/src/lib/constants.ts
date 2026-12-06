@@ -113,7 +113,7 @@ export const STALE_MOD_DAYS = 30;
 
 /** Top-downloaded mods per category each weekly featured pick is drawn from. */
 export const FEATURED_POOL_SIZE = 20;
-/** Trending = updated within this window, ranked by downloads. */
+/** Trending = released within this window, ranked by downloads per day. */
 export const TRENDING_WINDOW_DAYS = 30;
 export const TRENDING_LIMIT = 8;
 
