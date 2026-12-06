@@ -8,7 +8,7 @@ import type { ModConflictStatus } from "@/lib/mods/conflicts";
 import { cn } from "@/lib/utils";
 import type { ModHealth } from "@/types/generated/ModHealth";
 import { type LocalMod } from "@/types/mods";
-import { ViewMode } from "@/components/my-mods/library/library-types";
+import { ViewMode } from "@/lib/store/slices/ui";
 import { GridModCard } from "@/components/my-mods/library/grid-mod-card";
 import { ListModCard } from "@/components/my-mods/library/list-mod-card";
 

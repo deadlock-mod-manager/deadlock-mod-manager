@@ -15,7 +15,10 @@ import {
   DEFAULT_DATE_FILTER,
   type FilterMode,
   type MapQuickFilter,
+  type ViewMode,
 } from "@/lib/store/slices/ui";
+import { ToolbarGroup } from "@/components/shared/toolbar-group";
+import { ViewModeToggle } from "@/components/shared/view-mode-toggle";
 import CategoryFilter from "./category-filter";
 import {
   heroCategoryForKey,
@@ -75,6 +78,7 @@ type SearchBarProps = {
   onUpdatedFilterChange?: (value: DateFilter) => void;
   addedFilter?: DateFilter;
   onAddedFilterChange?: (value: DateFilter) => void;
+  viewModeControl?: { value: ViewMode; onChange: (mode: ViewMode) => void };
 };
 
 const getHeroDisplayName = (hero: string) =>
@@ -117,6 +121,7 @@ const SearchBar = ({
   onUpdatedFilterChange,
   addedFilter,
   onAddedFilterChange,
+  viewModeControl,
 }: SearchBarProps) => {
   const { t } = useTranslation();
   const updatedActive = updatedFilter
@@ -182,9 +187,14 @@ const SearchBar = ({
     updatedActive ||
     addedActive;
 
+  const sortControl =
+    showSortControl && sortType && setSortType
+      ? { value: sortType, onChange: setSortType }
+      : null;
   const showTrailing =
     showFavoritesFilter ||
-    Boolean(showSortControl && sortType && setSortType) ||
+    Boolean(viewModeControl) ||
+    Boolean(sortControl) ||
     Boolean(trailingActions);
 
   return (
@@ -264,12 +274,27 @@ const SearchBar = ({
                 )}
               </Button>
             )}
-            {showSortControl && sortType && setSortType && (
-              <SortSelect
-                onChange={setSortType}
-                options={Object.values(SortType)}
-                value={sortType}
-              />
+            {viewModeControl ? (
+              <ToolbarGroup>
+                {sortControl && (
+                  <>
+                    <SortSelect
+                      {...sortControl}
+                      grouped
+                      options={Object.values(SortType)}
+                    />
+                    <span aria-hidden className='h-4 w-px bg-border' />
+                  </>
+                )}
+                <ViewModeToggle {...viewModeControl} />
+              </ToolbarGroup>
+            ) : (
+              sortControl && (
+                <SortSelect
+                  {...sortControl}
+                  options={Object.values(SortType)}
+                />
+              )
             )}
             {trailingActions}
           </div>

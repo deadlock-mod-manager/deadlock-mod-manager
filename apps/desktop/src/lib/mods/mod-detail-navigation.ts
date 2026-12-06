@@ -20,6 +20,12 @@ export interface CuratedCollectionNavigationTarget {
   name: string;
 }
 
+export interface CatalogNavigationProps {
+  collection?: ModsCollection;
+  author?: AuthorNavigationTarget;
+  curatedCollection?: CuratedCollectionNavigationTarget;
+}
+
 export interface ModDetailNavigationState {
   collection: ModsCollection;
   analyticsEntryPoint?: ModEntryPoint;
