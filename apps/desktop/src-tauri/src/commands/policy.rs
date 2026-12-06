@@ -492,17 +492,27 @@ fn validate_manifest(manifest: &PolicyManifest) -> Result<(), Error> {
 }
 
 fn load_best_manifest(path: &Path) -> Result<PolicyManifest, Error> {
-  let pending = path.with_extension("json.next");
-  let paths = [path.to_path_buf(), pending];
-  let mut candidates = paths
-    .into_iter()
-    .filter(|candidate| candidate.is_file())
-    .filter_map(|candidate| fs::read(candidate).ok())
-    .filter_map(|bytes| parse_manifest(&bytes).ok())
-    .collect::<Vec<_>>();
-  // Same order as `should_replace`: a newer version wins over a higher revision.
-  candidates.sort_by_key(|manifest| (manifest.version, manifest.revision));
-  Ok(candidates.pop().unwrap_or_default())
+  let read = |candidate: &Path| {
+    fs::read(candidate)
+      .ok()
+      .and_then(|bytes| parse_manifest(&bytes).ok())
+  };
+  let cached = read(path);
+  let pending = read(&path.with_extension("json.next"));
+  // A pending file is the last refresh, cut short; keep it whenever that refresh
+  // would have replaced the cache, including a server going back to v1.
+  Ok(match (cached, pending) {
+    (Some(cached), Some(pending))
+      if !should_replace(
+        (cached.version, cached.revision),
+        (pending.version, pending.revision),
+      ) =>
+    {
+      cached
+    }
+    (_, Some(pending)) => pending,
+    (cached, None) => cached.unwrap_or_default(),
+  })
 }
 
 fn write_manifest(path: &Path, manifest: &PolicyManifest) -> Result<(), Error> {
@@ -655,6 +665,38 @@ mod tests {
 
     let state = PolicyState::open(path);
     assert_eq!(state.manifest.read().unwrap().version, 2);
+  }
+
+  #[test]
+  fn crash_pending_downgrade_to_v1_wins_over_the_cached_v2() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("policy.json");
+    let mut v2 = manifest(8, PolicyRuleKind::Blacklisted);
+    v2.version = 2;
+    write_manifest(&path, &v2).unwrap();
+    fs::write(
+      path.with_extension("json.next"),
+      serde_json::to_vec(&manifest(7, PolicyRuleKind::EmergencyDisable)).unwrap(),
+    )
+    .unwrap();
+
+    let state = PolicyState::open(path);
+    assert_eq!(state.manifest.read().unwrap().version, 1);
+  }
+
+  #[test]
+  fn crash_pending_manifest_of_an_older_revision_is_ignored() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("policy.json");
+    write_manifest(&path, &manifest(8, PolicyRuleKind::Blacklisted)).unwrap();
+    fs::write(
+      path.with_extension("json.next"),
+      serde_json::to_vec(&manifest(7, PolicyRuleKind::EmergencyDisable)).unwrap(),
+    )
+    .unwrap();
+
+    let state = PolicyState::open(path);
+    assert_eq!(state.manifest.read().unwrap().revision, 8);
   }
 
   #[test]
