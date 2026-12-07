@@ -318,7 +318,7 @@ xattr -dr com.apple.quarantine "/Applications/Deadlock Mod Manager.app"
 
 #### Launching the game
 
-With CrossOver, Launch starts Steam in your bottle and opens Deadlock. With Whisky or Highball, Launch hands the game to that app, which asks you to confirm the first time. Launch options set in the mod manager aren't passed on there. With any other setup, start Deadlock from the app that runs your Windows Steam; your mods are already applied.
+With CrossOver, Launch starts Steam in your bottle and opens Deadlock. With Whisky or Highball, Launch hands the game to that app, which asks you to confirm the first time. Launch options set in the mod manager aren't passed on there. With any other setup, or a bottle the app only knows about because you set the game path by hand, start Deadlock from the app that runs your Windows Steam; your mods are already applied. The same goes when Deadlock is installed in more than one Whisky or Highball bottle, because their launch links can't say which bottle to use. Bottles made with the original, archived Whisky also need a manual start.
 
 <Callout type='info' title='CrossOver bottles made from the command line'>
   A bottle made with `cxbottle --create` has no graphics backend, and Deadlock
