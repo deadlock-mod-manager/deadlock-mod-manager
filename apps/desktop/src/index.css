@@ -926,7 +926,7 @@
   border-color: transparent;
 }
 
-.tea-theme-active [data-sidebar="sidebar"] * {
+.tea-theme-active [data-sidebar="sidebar"] :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
@@ -1007,7 +1007,9 @@
   border-color: transparent;
 }
 
-.nightshift-theme-active [data-sidebar="sidebar"] * {
+.nightshift-theme-active
+  [data-sidebar="sidebar"]
+  :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
@@ -1108,7 +1110,9 @@
   border-color: transparent;
 }
 
-.bloodmoon-theme-active [data-sidebar="sidebar"] * {
+.bloodmoon-theme-active
+  [data-sidebar="sidebar"]
+  :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
