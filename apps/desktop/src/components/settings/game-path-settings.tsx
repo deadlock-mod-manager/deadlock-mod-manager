@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MacBottlePathHint } from "@/components/settings/mac-bottle-path-hint";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 
@@ -85,6 +86,7 @@ export const GamePathSettings = () => {
             />
           </Button>
         </div>
+        <MacBottlePathHint />
       </div>
     </div>
   );

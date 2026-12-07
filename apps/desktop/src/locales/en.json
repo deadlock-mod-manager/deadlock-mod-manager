@@ -5563,6 +5563,7 @@
     "gamePathSet": "Game path set",
     "gamePathAutoDetected": "Game path auto-detected",
     "invalidGamePath": "Invalid game path. Please select a valid Deadlock installation folder.",
+    "macBottlePathHint": "On a Mac, Steam and Deadlock live inside your CrossOver, Highball or Whisky bottle, under drive_c. Press Cmd+Shift+. in the folder picker to show hidden folders such as Library.",
     "steamPath": "Steam Path",
     "steamPathSectionDescription": "Configure how the mod manager locates your Steam installation for launching the game and related features.",
     "useCustomSteamPath": "Use custom Steam path",
