@@ -227,6 +227,14 @@
     --signal-good: 152 55% 58%;
     --signal-fair: 40 85% 60%;
     --signal-poor: 355 75% 66%;
+    /* Main hero tiers; the ink stays dark because it sits on these bright fills. */
+    --main-tier-picked: 40 12% 82%;
+    --main-tier-priority: 171 72% 50%;
+    --main-tier-top: 43 96% 58%;
+    --main-tier-ink: 20 9% 6%;
+    /* Squads status tones as RGB channels, so a class can set the alpha. */
+    --squad-warning: 227 179 90;
+    --squad-danger: 248 113 113;
     --secondary: 15 10% 16%;
     --secondary-foreground: 41.6 60% 63%;
     --muted: 0 0% 14.9%;
@@ -668,6 +676,25 @@
 
 .party-chip-land {
   animation: party-chip-land 1200ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+/* Wardrobe: the newly picked skin settles in over the one it replaces */
+@keyframes wardrobe-swap-in {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+    filter: blur(6px) brightness(1.6);
+  }
+}
+
+.wardrobe-swap-in {
+  animation: wardrobe-swap-in 520ms var(--ease-dmm-smooth) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wardrobe-swap-in {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

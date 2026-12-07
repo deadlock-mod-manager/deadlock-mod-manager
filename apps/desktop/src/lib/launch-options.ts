@@ -2,6 +2,7 @@ import { CustomSettingType } from "@deadlock-mods/shared";
 import { getCustomSettings } from "@/lib/api-client";
 import { queryClient } from "@/lib/client";
 import { isLiveBridge } from "@/lib/constants";
+import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalSetting } from "@/types/settings";
 
@@ -47,13 +48,19 @@ const pruneOrphanedLaunchOptions = async () => {
 
 export const getAdditionalArgs = async () => {
   await pruneOrphanedLaunchOptions();
+  const state = usePersistedStore.getState();
   const { settings, gamePresenceEnabled, autoCondebugEnabled, localMods } =
-    usePersistedStore.getState();
+    state;
   const additionalArgs: string[] = [];
-  // The live bridge reports through the console log, which only -condebug writes.
+  // The live bridge and the matchmaking pause read the console log, which only -condebug writes.
   const liveBridgeInstalled = localMods.some(isLiveBridge);
+  const matchmakingGuard =
+    nextMatchSkinsOn(state) && state.hotSwapMatchmakingGuard;
 
-  if (autoCondebugEnabled && (gamePresenceEnabled || liveBridgeInstalled)) {
+  if (
+    autoCondebugEnabled &&
+    (gamePresenceEnabled || liveBridgeInstalled || matchmakingGuard)
+  ) {
     additionalArgs.push("-condebug");
   }
 

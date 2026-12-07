@@ -16,6 +16,9 @@ const lastQueued = new Map<string, string>();
 // A newer snapshot of the same key replaces a write that is still waiting at the
 // end of the queue instead of queuing another whole-state write.
 let waitingWrite: { key: string; value: string } | undefined;
+// Every write is a whole-state snapshot, so only the newest one finished says
+// whether the state is on disk.
+let lastWriteSaved = false;
 
 export const setStateStorePath = (path: string): void => {
   stateStorePath = path;
@@ -135,7 +138,9 @@ const storage: StateStorage = {
           const store = await getStore(stateStorePath);
           await store?.set(key, write.value);
           await store?.save();
+          lastWriteSaved = store !== null;
         } catch (error) {
+          lastWriteSaved = false;
           // Let the next identical snapshot retry the write.
           if (lastQueued.get(key) === write.value) lastQueued.delete(key);
           logger
@@ -158,6 +163,7 @@ const storage: StateStorage = {
       return;
     }
     lastQueued.delete(key);
+    lastWriteSaved = false;
     // A snapshot after the deletion must not be written before it.
     waitingWrite = undefined;
     pendingWrite = pendingWrite.then(async () => {
@@ -178,10 +184,28 @@ const storage: StateStorage = {
 
 export default storage;
 
-// Resolves once every queued write has reached the store, or after the timeout
-// so a stuck write cannot block the app from exiting.
-export const flushPendingWrites = (timeoutMs = 2000): Promise<void> =>
-  Promise.race([pendingWrite, sleep(timeoutMs)]);
+/**
+ * Waits for every write queued so far, or `timeoutMs` so a stuck write cannot
+ * block the app from exiting. True only when the newest write reached the state
+ * file, so the state set before this call is on disk; false when that write
+ * failed, the write gate is closed, or the writes outlast `timeoutMs`.
+ */
+export const flushPendingWrites = async (
+  timeoutMs = 2000,
+): Promise<boolean> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const landed = await Promise.race([
+      pendingWrite.then(() => true),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
+      }),
+    ]);
+    return landed && firstReadDone && !writeGateLocked && lastWriteSaved;
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 // Test-only escape hatch. Resets module state between test cases so each test
 // can exercise the write gate from a clean slate. Not exported from index.
@@ -190,6 +214,7 @@ export const __resetForTests = (): void => {
   pendingWrite = Promise.resolve();
   lastQueued.clear();
   waitingWrite = undefined;
+  lastWriteSaved = false;
   firstReadDone = false;
   writeGateLocked = false;
   storageReadyPromise = new Promise<StorageReadyStatus>((resolve) => {

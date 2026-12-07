@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
+use std::time::SystemTime;
 
 use chrono::Local;
 use regex::Regex;
@@ -22,6 +23,10 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::live_bridge::protocol::{self, BridgeLine, BridgeState, LiveScoreboard};
+pub use matchmaking::MatchmakingState;
+use matchmaking::MatchmakingTracker;
+
+mod matchmaking;
 
 /// Where the match is. The game logs its state as it moves through them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -88,6 +93,7 @@ pub struct LiveMatchStatus {
   pub scoreboard: Option<LiveScoreboard>,
   /// The match played last, until matchmaking starts again.
   pub last_match: Option<FinishedMatch>,
+  pub matchmaking: MatchmakingState,
 }
 
 fn console_log_path(game_path: &Path) -> PathBuf {
@@ -132,6 +138,7 @@ pub struct LivePhase {
   /// Taken from the bridge when a started match's lobby closes, and dropped
   /// once the player queues or joins another lobby.
   last_match: Option<FinishedMatch>,
+  matchmaking: MatchmakingTracker,
 }
 
 #[cfg(feature = "plugins")]
@@ -148,7 +155,17 @@ enum LogEvent<'a> {
   GameState(&'a str),
   /// Matchmaking started, at this Unix millisecond.
   QueueStarted(i64),
+  /// The player cancelled matchmaking, or the GC ended it.
   QueueStopped,
+  /// A GC message about parties or lobby invites, sent by the client or not.
+  PartyMessage {
+    sent: bool,
+    name: &'a str,
+  },
+  /// A local bot match starts; it has no matchmaking.
+  BotMatch,
+  /// The client loaded a map, e.g. `start` for a match or `dl_hideout`.
+  Map(&'a str),
   LobbyCreated {
     lobby_id: &'a str,
     match_id: &'a str,
@@ -163,9 +180,13 @@ enum LogEvent<'a> {
 fn classify(line: &str) -> Option<LogEvent<'_>> {
   static RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-      r"Lobby (\d+) for Match (\d+) (created|destroyed)|k_EMsgClientToGC(Start|Stop)Matchmaking\b",
+      r"Lobby (\d+) for Match (\d+) (created|destroyed)|k_EMsg(?:ClientToGC(Start|Stop)Matchmaking|GCToClient\w*MatchmakingStopped)\b",
     )
     .expect("invalid regex")
+  });
+  static PARTY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*(?:Party|LobbyInvite)\w*)\)")
+      .expect("invalid regex")
   });
 
   // Checked first: a bridge line carries player names, which must never read
@@ -183,18 +204,35 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     let (name, _) = rest.split_once(" (")?;
     return Some(LogEvent::GameState(name.trim()));
   }
+  if let Some((_, rest)) = line.split_once("[Client] Map: \"") {
+    let (name, _) = rest.split_once('"')?;
+    return Some(LogEvent::Map(name));
+  }
+  if line.contains("[GCClient]") && (line.contains("Party") || line.contains("LobbyInvite")) {
+    let capture = PARTY.captures(line)?;
+    return Some(LogEvent::PartyMessage {
+      sent: &capture[1] == "Send",
+      name: capture.get(2)?.as_str(),
+    });
+  }
+  if line.contains("Local bot match") {
+    return Some(LogEvent::BotMatch);
+  }
   if !line.contains("Lobby ") && !line.contains("Matchmaking") {
     return None;
   }
   let capture = RE.captures(line)?;
   // The matchmaking arm has no lobby id; the alternation tells them apart.
+  // The GC's own stop message has no Start/Stop word.
   let Some(lobby_id) = capture.get(1) else {
-    return Some(if &capture[4] == "Start" {
-      let at = protocol::line_time_ms(line).unwrap_or_else(|| Local::now().timestamp_millis());
-      LogEvent::QueueStarted(at)
-    } else {
-      LogEvent::QueueStopped
-    });
+    return Some(
+      if capture.get(4).is_some_and(|word| word.as_str() == "Start") {
+        let at = protocol::line_time_ms(line).unwrap_or_else(|| Local::now().timestamp_millis());
+        LogEvent::QueueStarted(at)
+      } else {
+        LogEvent::QueueStopped
+      },
+    );
   };
   let lobby_id = lobby_id.as_str();
   Some(if &capture[3] == "created" {
@@ -245,9 +283,17 @@ fn fold_observing(
       LogEvent::QueueStarted(at) => {
         phase.queued_since = Some(at);
         phase.last_match = None;
+        phase.matchmaking.queue_started();
       }
-      LogEvent::QueueStopped => phase.queued_since = None,
+      LogEvent::QueueStopped => {
+        phase.queued_since = None;
+        phase.matchmaking.queue_stopped();
+      }
+      LogEvent::PartyMessage { sent, name } => phase.matchmaking.party_message(sent, name),
+      LogEvent::BotMatch => phase.matchmaking.bot_match(),
+      LogEvent::Map(name) => phase.matchmaking.map_loaded(name),
       LogEvent::LobbyCreated { lobby_id, match_id } => {
+        phase.matchmaking.lobby_created();
         if !phase.recent_match_ids.iter().any(|id| id == match_id) {
           phase.recent_match_ids.push(match_id.to_owned());
           if phase.recent_match_ids.len() > RECENT_LIMIT {
@@ -293,6 +339,29 @@ struct ScanState {
   /// How far into the log we have folded, always on a line boundary.
   offset: u64,
   phase: LivePhase,
+  /// The game process the fold belongs to. A new one starts over: the party
+  /// and match of the last run do not carry into it.
+  game_since: Option<SystemTime>,
+  /// Whether that process had written the log when it was last read. Until it
+  /// does, the log is the previous run's, which the game is about to replace.
+  written: bool,
+}
+
+impl ScanState {
+  fn is_stale(
+    &self,
+    path: &Path,
+    created: Option<SystemTime>,
+    len: u64,
+    game_since: Option<SystemTime>,
+    written: bool,
+  ) -> bool {
+    self.path.as_deref() != Some(path)
+      || self.created != created
+      || len < self.offset
+      || self.game_since != game_since
+      || (written && !self.written)
+  }
 }
 
 static STATE: LazyLock<Mutex<ScanState>> = LazyLock::new(Mutex::default);
@@ -319,9 +388,22 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
     return LiveMatchStatus::default();
   }
 
-  let phase = phase(&path).unwrap_or_default();
+  let since = crate::game_session::running_since();
+  let written = crate::game_session::current_run_log(&path);
+  let Some(phase) = phase(&path, since, written) else {
+    return LiveMatchStatus {
+      console_log_available: true,
+      ..LiveMatchStatus::default()
+    };
+  };
+  let matchmaking = if written {
+    phase.matchmaking.state()
+  } else {
+    MatchmakingState::Unknown
+  };
   LiveMatchStatus {
     console_log_available: true,
+    matchmaking,
     queued_since: phase.queued_since,
     current: phase.current,
     recent_match_ids: phase.recent_match_ids,
@@ -330,7 +412,7 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
   }
 }
 
-fn phase(path: &Path) -> Option<LivePhase> {
+fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<LivePhase> {
   use std::io::{Read, Seek, SeekFrom};
 
   let mut state = STATE.lock().ok()?;
@@ -341,13 +423,15 @@ fn phase(path: &Path) -> Option<LivePhase> {
   let metadata = std::fs::metadata(path).ok()?;
   let len = metadata.len();
   let created = metadata.created().ok();
-  if state.path.as_deref() != Some(path) || state.created != created || len < state.offset {
+  if state.is_stale(path, created, len, game_since, written) {
     *state = ScanState {
       path: Some(path.to_path_buf()),
       created,
+      game_since,
       ..Default::default()
     };
   }
+  state.written = written;
   if len == state.offset {
     return Some(state.phase.clone());
   }
@@ -504,6 +588,34 @@ mod tests {
     );
 
     assert_eq!(cancelled.queued_since, None);
+  }
+
+  #[test]
+  fn a_new_game_process_starts_the_log_over() {
+    let path = Path::new("console.log");
+    let at = |secs| Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs));
+    let state = ScanState {
+      path: Some(path.to_path_buf()),
+      created: at(1),
+      offset: 100,
+      phase: fold_phase(
+        "12/01 16:13:05 [GCClient] Send msg 9127 (k_EMsgClientToGCPartyJoinViaCode), 30 bytes",
+        LivePhase::default(),
+      ),
+      game_since: at(10),
+      written: true,
+    };
+    assert!(!state.is_stale(path, at(1), 200, at(10), true));
+    // Another process, even with the same file and a longer log.
+    assert!(state.is_stale(path, at(1), 200, at(20), true));
+    assert!(state.is_stale(path, at(1), 200, None, false));
+    // The running game writes over the previous run's log.
+    let previous_run = ScanState {
+      written: false,
+      ..state
+    };
+    assert!(!previous_run.is_stale(path, at(1), 200, at(10), false));
+    assert!(previous_run.is_stale(path, at(1), 200, at(10), true));
   }
 
   const FRIENDLY: &str = r#"10/28 00:41:07 [PanoramaScript] [DMM-LIVE] {"v":2,"side":"friendly","clock":"12:34","players":[{"n":"Okaza","hid":13,"hn":"Haze","s":"12.3k","l":14,"k":5,"d":1,"a":7,"o":4210,"me":true,"dead":false}]}"#;

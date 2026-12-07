@@ -4,6 +4,7 @@ import { crosshairsRouter } from "./crosshairs";
 import { dashboardRouter } from "./dashboard";
 import { featureFlagsRouter } from "./feature-flags";
 import { fileserversRouter } from "./fileservers";
+import { friendsRouter } from "./friends";
 import { hostedSourcesRouter } from "./hosted-sources";
 import { kvRouter } from "./kv";
 import { modAuthorsRouter } from "./mod-authors";
@@ -15,6 +16,8 @@ import { profilesRouter } from "./profiles";
 import { reportsRouter } from "./reports";
 import { serversRouter } from "./servers";
 import { sourceDirectoryRouter } from "./source-directory";
+import { squadsSyncRouter } from "./squads-sync";
+import { steamProfilesRouter } from "./steam-profiles";
 import { vpkRouter } from "./vpk";
 
 export const v2Router = {
@@ -23,6 +26,7 @@ export const v2Router = {
   ...crosshairsRouter,
   ...dashboardRouter,
   ...fileserversRouter,
+  ...friendsRouter,
   ...hostedSourcesRouter,
   ...kvRouter,
   ...modAuthorsRouter,
@@ -35,5 +39,7 @@ export const v2Router = {
   ...reportsRouter,
   ...serversRouter,
   ...sourceDirectoryRouter,
+  ...squadsSyncRouter,
+  ...steamProfilesRouter,
   ...featureFlagsRouter,
 };

@@ -111,7 +111,10 @@ import type {
   FilterMode,
   MapQuickFilter,
 } from "@/lib/store/slices/ui";
-import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
+import {
+  enabledByEnableAll,
+  isInstalledModWithVpks,
+} from "@/lib/mods/installed-helpers";
 import { healthByModId } from "@/lib/mods/mod-health";
 import { cn, isModOutdated } from "@/lib/utils";
 import { useThemeBackdropSurfaceStyle } from "@/plugins/themes/components/theme-backdrop";
@@ -471,7 +474,6 @@ const MyMods = () => {
     disabledModsCount,
     enabledVpkFileCount,
   } = useMemo(() => {
-    // Enable all leaves randomized groups to the launch roll.
     const rolled = randomizedGroupModIds(modGroups);
     let enabled = 0;
     let enableable = 0;
@@ -481,7 +483,7 @@ const MyMods = () => {
         enabled++;
         vpkFiles += mod.installedVpks?.length ?? 0;
       }
-      if (mod.status === ModStatus.Downloaded && !rolled.has(mod.remoteId)) {
+      if (enabledByEnableAll(mod, rolled)) {
         enableable++;
       }
     }

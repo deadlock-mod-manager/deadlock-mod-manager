@@ -18,4 +18,5 @@ export * from "./policy-rule.repository";
 export * from "./quick-answer.repository";
 export * from "./reports.repository";
 export * from "./source-directory.repository";
+export * from "./squad.repository";
 export * from "./vpk.repository";

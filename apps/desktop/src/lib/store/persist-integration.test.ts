@@ -3,6 +3,7 @@ import * as tauriCore from "@tauri-apps/api/core";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
 import { SortType } from "@/lib/constants";
+import type { ProvenanceRecord } from "@/lib/squads/provenance";
 import type { ProxyConfig } from "./slices/network";
 import type {
   ModsFilters,
@@ -13,16 +14,19 @@ import type {
 
 const memory = new Map<string, string>();
 const noop = () => undefined;
+let writeGate: Promise<void> = Promise.resolve();
 
 mock.module("@tauri-apps/plugin-store", () => ({
   getStore: async () => ({
     get: async (k: string) => memory.get(k),
     set: async (k: string, v: string) => {
+      await writeGate;
       memory.set(k, v);
     },
     delete: async (k: string) => {
       memory.delete(k);
     },
+    save: async () => undefined,
   }),
 }));
 
@@ -225,6 +229,36 @@ describe("persisted store integration with real production fixture", () => {
       before.profiles[profileId].enabledMods,
     );
     expect(restored.proxyConfig).toEqual(before.proxyConfig);
+  });
+
+  it("has a squad skin record in the state file once flushPendingWrites says so", async () => {
+    seedFromVersion(15, seededState);
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const record: ProvenanceRecord = {
+      profileId: createProfileId("default"),
+      heroKey: "Haze",
+      memberId: "76561198000000001",
+      placedRemoteId: "100",
+      displacedRemoteIds: ["2"],
+      state: "pending",
+    };
+
+    const { flushPendingWrites } = await import("./storage");
+    const slowDisk = Promise.withResolvers<void>();
+    writeGate = slowDisk.promise;
+
+    usePersistedStore.getState().saveFriendSkinRecord(record);
+    let onDisk: string | undefined;
+    const confirmed = flushPendingWrites().then((saved) => {
+      onDisk = memory.get("local-config");
+      return saved;
+    });
+    slowDisk.resolve();
+    writeGate = Promise.resolve();
+
+    expect(await confirmed).toBe(true);
+    expect(onDisk).toContain(JSON.stringify(record));
   });
 
   it("defaults update badges on for existing users and persists their choice", async () => {

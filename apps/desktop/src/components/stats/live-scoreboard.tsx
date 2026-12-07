@@ -29,6 +29,7 @@ import { LiveScouting } from "@/components/stats/live-scouting";
 import { LiveSoulsCurve } from "@/components/stats/live-souls-curve";
 import { LiveTeamBoard } from "@/components/stats/live-team-board";
 import { LiveTopBar } from "@/components/stats/live-top-bar";
+import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
 import {
   type LiveScoreboardYou,
   type LiveSource,
@@ -168,27 +169,31 @@ const LiveView = ({
   const lastMatch = [...source.matches].sort(
     (a, b) => b.start_time - a.start_time,
   )[0];
-  // Between matches the outline's middle row shows how the day is going.
+  // Between matches the outline's middle row shows how the day is going, and
+  // the wardrobe is a click away while a skin can still change for the next one.
   const between = (
-    <LivePreview
-      left={
-        <LiveSessionCard
-          badge={source.badge}
-          heroesById={heroesById}
-          matches={source.matches}
-          rankAssets={rankAssets}
-        />
-      }
-      right={
-        lastMatch && (
-          <LiveLastMatchCard
-            grade={source.finalGrades[String(lastMatch.match_id)]}
-            hero={heroesById.get(lastMatch.hero_id)}
-            lastMatch={lastMatch}
+    <>
+      <WardrobeEntry onlyWhenReady />
+      <LivePreview
+        left={
+          <LiveSessionCard
+            badge={source.badge}
+            heroesById={heroesById}
+            matches={source.matches}
+            rankAssets={rankAssets}
           />
-        )
-      }
-    />
+        }
+        right={
+          lastMatch && (
+            <LiveLastMatchCard
+              grade={source.finalGrades[String(lastMatch.match_id)]}
+              hero={heroesById.get(lastMatch.hero_id)}
+              lastMatch={lastMatch}
+            />
+          )
+        }
+      />
+    </>
   );
 
   const body = (() => {

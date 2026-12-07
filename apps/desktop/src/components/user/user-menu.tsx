@@ -3,23 +3,17 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@deadlock-mods/ui/components/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@deadlock-mods/ui/components/dropdown-menu";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
-import { SignOutIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FriendsSheet } from "@/components/friends/friends-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import AuthModal from "./auth-modal";
 
 export default function UserMenu() {
   const { t } = useTranslation();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const [friendsOpen, setFriendsOpen] = useState(false);
 
   if (isLoading) {
     return <Skeleton className='size-8 rounded-full' />;
@@ -40,30 +34,31 @@ export default function UserMenu() {
     "U";
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          className='cursor-pointer rounded-full ring-offset-background transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-          type='button'>
-          <Avatar className='size-8'>
-            <AvatarImage
-              src={user.picture || undefined}
-              alt={user.name || user.email || "User"}
-            />
-            <AvatarFallback className='text-xs'>{initials}</AvatarFallback>
-          </Avatar>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' sideOffset={8} className='w-48'>
-        <DropdownMenuLabel className='font-normal'>
-          <p className='text-sm font-medium leading-none'>{user.name}</p>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={logout}>
-          <SignOutIcon className='size-4' />
-          {t("auth.signOut", "Sign out")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <button
+        aria-label={t("friends.open")}
+        className='cursor-pointer rounded-full ring-offset-background transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+        onClick={() => setFriendsOpen(true)}
+        title={t("friends.open")}
+        type='button'>
+        <Avatar className='size-8'>
+          <AvatarImage
+            src={user.picture || undefined}
+            alt={user.name || user.email || "User"}
+          />
+          <AvatarFallback className='text-xs'>{initials}</AvatarFallback>
+        </Avatar>
+      </button>
+      <FriendsSheet
+        onOpenChange={setFriendsOpen}
+        onSignOut={() => {
+          setFriendsOpen(false);
+          void logout();
+        }}
+        avatarUrl={user.picture}
+        open={friendsOpen}
+        userName={user.name ?? user.email ?? ""}
+      />
+    </>
   );
 }

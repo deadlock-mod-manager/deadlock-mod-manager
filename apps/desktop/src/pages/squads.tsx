@@ -1,0 +1,51 @@
+import { useTranslation } from "react-i18next";
+import { Navigate } from "react-router";
+import { JoinLinkDialog } from "@/components/squads/join-link-dialog";
+import { SquadsIntro } from "@/components/squads/squads-intro";
+import { SquadsServer } from "@/components/squads/squads-server";
+import { useAuth } from "@/hooks/use-auth";
+import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
+import { usePersistedStore } from "@/lib/store";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
+import { syncServerHost } from "@/lib/sync/server-url";
+import { cn } from "@/lib/utils";
+
+const Squads = () => {
+  const { t } = useTranslation();
+  const enabled = useExperimentalFeature("squads");
+  const serverOrigin = usePersistedStore((state) => state.syncServerUrl);
+  const auth = useAuth();
+  if (!enabled) return <Navigate replace to='/' />;
+
+  const serverChosen =
+    serverOrigin !== null && syncServerHost(serverOrigin) !== null;
+  const dmm = isDmmSquadsOrigin(serverOrigin);
+  if (dmm && auth.isLoading) return null;
+  const showIntro = !serverChosen || (dmm && !auth.isAuthenticated);
+
+  return (
+    <div
+      className={cn(
+        "h-full w-full overflow-y-auto pb-8 pl-4",
+        showIntro ? "pr-0 [scrollbar-gutter:stable]" : "pr-2",
+      )}>
+      {showIntro ? (
+        <>
+          <h1 className='sr-only'>{t("squads.page.title")}</h1>
+          <div className='pt-7'>
+            <SquadsIntro
+              savedAddressInvalid={serverOrigin !== null && !serverChosen}
+            />
+          </div>
+        </>
+      ) : (
+        <div className='flex flex-col gap-4 pt-7'>
+          <SquadsServer key={serverOrigin} serverOrigin={serverOrigin} />
+        </div>
+      )}
+      <JoinLinkDialog />
+    </div>
+  );
+};
+
+export default Squads;

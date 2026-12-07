@@ -1,14 +1,16 @@
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use crate::app_runtime::AppHandle;
 use serde::Serialize;
 use tauri::{Emitter, Manager};
+use ts_rs::TS;
 
 pub(crate) use deadlock_discord_presence::GamePresenceWatcher;
 use deadlock_discord_presence::{
-  GameExitCallback, HeroDataStore, MatchEndCallback, PresenceBuildConfig, PresencePhase,
-  PresenceStatusCallback,
+  GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback, PresenceBuildConfig,
+  PresencePhase, PresenceStatusCallback, console_log_path,
 };
 
 use crate::commands::state::MANAGER;
@@ -74,6 +76,93 @@ static CURRENT_PRESENCE_MODE: AtomicBool = AtomicBool::new(false);
 static COORDINATOR_LOCK: Mutex<()> = Mutex::new(());
 static LATEST_PRESENCE_CONFIG: LazyLock<Mutex<Option<PresenceBuildConfig>>> =
   LazyLock::new(|| Mutex::new(None));
+// None while no watcher runs: the activity is then unknown.
+static OBSERVED_ACTIVITY: Mutex<Option<ObservedActivity>> = Mutex::new(None);
+// The sync server rejects longer hero keys, and with them the whole status.
+const MAX_HERO_KEY_LEN: usize = 64;
+
+/// Where the player is, as squads may see it. `Unknown` while the game watcher
+/// is off or the console log is not written (no `-condebug`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum GameActivityPhase {
+  NotRunning,
+  Menu,
+  Hideout,
+  Queue,
+  Match,
+  Unknown,
+}
+
+/// What squads may see of the game: the phase and, in a match, the hero. Nothing else.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct GameActivityDto {
+  pub phase: GameActivityPhase,
+  pub hero_key: Option<String>,
+}
+
+impl GameActivityDto {
+  fn unknown() -> Self {
+    Self {
+      phase: GameActivityPhase::Unknown,
+      hero_key: None,
+    }
+  }
+
+  fn from_state(state: &GameState) -> Self {
+    let (phase, in_match) = match state.phase {
+      GamePhase::NotRunning => (GameActivityPhase::NotRunning, false),
+      GamePhase::MainMenu => (GameActivityPhase::Menu, false),
+      GamePhase::Hideout | GamePhase::PartyHideout => (GameActivityPhase::Hideout, false),
+      GamePhase::InQueue => (GameActivityPhase::Queue, false),
+      // The intro still carries the previous match's hero until the new one is picked.
+      GamePhase::MatchIntro => (GameActivityPhase::Match, false),
+      GamePhase::InMatch | GamePhase::PostMatch => (GameActivityPhase::Match, true),
+      // Watching someone else's match is not playing one.
+      GamePhase::Spectating => (GameActivityPhase::Unknown, false),
+    };
+    let hero_key = state
+      .hero_key
+      .clone()
+      .filter(|key| in_match && !key.is_empty() && key.len() <= MAX_HERO_KEY_LEN);
+    Self { phase, hero_key }
+  }
+}
+
+struct ObservedActivity {
+  activity: GameActivityDto,
+  console_log: PathBuf,
+}
+
+impl ObservedActivity {
+  /// Without -condebug the log is a past session's, and the watcher's state is
+  /// only its main-menu default or that session's.
+  fn snapshot(&self, log_is_current: impl FnOnce(&Path) -> bool) -> GameActivityDto {
+    if self.activity.phase == GameActivityPhase::NotRunning || log_is_current(&self.console_log) {
+      self.activity.clone()
+    } else {
+      GameActivityDto::unknown()
+    }
+  }
+}
+
+fn record_activity(console_log: &Path, state: &GameState) {
+  *OBSERVED_ACTIVITY
+    .lock()
+    .unwrap_or_else(PoisonError::into_inner) = Some(ObservedActivity {
+    activity: GameActivityDto::from_state(state),
+    console_log: console_log.to_path_buf(),
+  });
+}
+
+fn clear_activity() {
+  *OBSERVED_ACTIVITY
+    .lock()
+    .unwrap_or_else(PoisonError::into_inner) = None;
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -116,6 +205,7 @@ fn stop_current(app_handle: Option<&AppHandle>) {
   {
     flag.store(false, Ordering::Relaxed);
   }
+  clear_activity();
   STATUS.store(Status::Inactive as u8, Ordering::Relaxed);
   emit_status(app_handle);
 }
@@ -168,8 +258,8 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
   });
   let done_app = app_handle.clone();
   let done_flag = Arc::clone(&running);
-  #[cfg(feature = "plugins")]
   let observation_running = Arc::clone(&running);
+  let console_log = console_log_path(&game_path);
 
   tauri::async_runtime::spawn(async move {
     let watcher = GamePresenceWatcher::new(
@@ -181,12 +271,16 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
     )
     .with_presence_enabled(presence_enabled)
     .with_game_exit_callback(exit_callback)
-    .with_match_end_callback(match_end_callback);
-    #[cfg(feature = "plugins")]
-    let watcher = watcher.with_game_state_callback(Arc::new(move |state, initial| {
-      if observation_running.load(Ordering::Relaxed) {
-        crate::external_plugins::events::game::observe_state(state, initial);
+    .with_match_end_callback(match_end_callback)
+    .with_game_state_callback(Arc::new(move |state, initial| {
+      if !observation_running.load(Ordering::Relaxed) {
+        return;
       }
+      record_activity(&console_log, state);
+      #[cfg(feature = "plugins")]
+      crate::external_plugins::events::game::observe_state(state, initial);
+      #[cfg(not(feature = "plugins"))]
+      let _ = initial;
     }));
     watcher.run().await;
 
@@ -198,6 +292,7 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
         .is_some_and(|flag| Arc::ptr_eq(flag, &done_flag))
     {
       current.take();
+      clear_activity();
       STATUS.store(Status::Inactive as u8, Ordering::Relaxed);
       emit_status(Some(&done_app));
     }
@@ -269,6 +364,20 @@ pub async fn get_game_presence_status() -> Result<GamePresenceStatusDto, Error> 
   Ok(snapshot())
 }
 
+/// Read-only: never starts the watcher, so the phase stays "unknown" while it is off.
+#[tauri::command]
+pub async fn get_game_activity() -> Result<GameActivityDto, Error> {
+  Ok(
+    OBSERVED_ACTIVITY
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .as_ref()
+      .map_or_else(GameActivityDto::unknown, |observed| {
+        observed.snapshot(crate::game_session::current_run_log)
+      }),
+  )
+}
+
 #[tauri::command]
 pub async fn get_game_presence_heroes() -> Result<Vec<GamePresenceHeroDto>, Error> {
   let cache_dir = {
@@ -325,4 +434,100 @@ pub async fn stop_game_presence_watcher(app_handle: AppHandle) -> Result<(), Err
   }
   log::info!("Game presence watcher stop requested");
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn state(phase: GamePhase, hero_key: &str) -> GameState {
+    GameState {
+      phase,
+      hero_key: Some(hero_key.to_string()),
+      ..GameState::new()
+    }
+  }
+
+  fn activity(phase: GameActivityPhase, hero_key: Option<&str>) -> GameActivityDto {
+    GameActivityDto {
+      phase,
+      hero_key: hero_key.map(str::to_string),
+    }
+  }
+
+  #[test]
+  fn maps_every_game_phase_and_keeps_the_hero_only_in_a_match() {
+    let cases = [
+      (
+        GamePhase::NotRunning,
+        activity(GameActivityPhase::NotRunning, None),
+      ),
+      (GamePhase::MainMenu, activity(GameActivityPhase::Menu, None)),
+      (
+        GamePhase::Hideout,
+        activity(GameActivityPhase::Hideout, None),
+      ),
+      (
+        GamePhase::PartyHideout,
+        activity(GameActivityPhase::Hideout, None),
+      ),
+      (GamePhase::InQueue, activity(GameActivityPhase::Queue, None)),
+      (
+        GamePhase::MatchIntro,
+        activity(GameActivityPhase::Match, None),
+      ),
+      (
+        GamePhase::InMatch,
+        activity(GameActivityPhase::Match, Some("haze")),
+      ),
+      (
+        GamePhase::PostMatch,
+        activity(GameActivityPhase::Match, Some("haze")),
+      ),
+      (
+        GamePhase::Spectating,
+        activity(GameActivityPhase::Unknown, None),
+      ),
+    ];
+    for (phase, expected) in cases {
+      assert_eq!(
+        GameActivityDto::from_state(&state(phase, "haze")),
+        expected,
+        "{phase:?}"
+      );
+    }
+  }
+
+  #[test]
+  fn drops_a_hero_key_the_sync_server_would_reject() {
+    let too_long = "x".repeat(MAX_HERO_KEY_LEN + 1);
+    for key in ["", too_long.as_str()] {
+      assert_eq!(
+        GameActivityDto::from_state(&state(GamePhase::InMatch, key)).hero_key,
+        None
+      );
+    }
+  }
+
+  #[test]
+  fn reports_unknown_until_the_running_game_writes_the_console_log() {
+    let observed = ObservedActivity {
+      activity: activity(GameActivityPhase::Match, Some("haze")),
+      console_log: PathBuf::from("console.log"),
+    };
+    assert_eq!(observed.snapshot(|_| false), GameActivityDto::unknown());
+    assert_eq!(
+      observed.snapshot(|_| true),
+      activity(GameActivityPhase::Match, Some("haze"))
+    );
+
+    let closed = ObservedActivity {
+      activity: activity(GameActivityPhase::NotRunning, None),
+      console_log: PathBuf::from("console.log"),
+    };
+    assert_eq!(
+      closed.snapshot(|_| false),
+      activity(GameActivityPhase::NotRunning, None)
+    );
+  }
 }

@@ -321,7 +321,7 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(49);
+    expect(LATEST_VERSION).toBe(50);
   });
 
   it("v25 (themes switch): drops the leftover enabledPlugins.themes entry", () => {
@@ -427,6 +427,29 @@ describe("safeMigrate", () => {
         48,
       ),
     ).toStrictEqual({ experimentalFeatures: { plugins: true } });
+  });
+
+  it("v50 (friend skin record state): folds the swap flags into one state", () => {
+    expect(
+      safeMigrate(
+        {
+          friendSkinRecords: [
+            { heroKey: "haze", swapPending: false },
+            { heroKey: "wraith", swapPending: true },
+            { heroKey: "lash", swapPending: true, restoreOnly: true },
+            { heroKey: "vyper", state: "pending" },
+          ],
+        },
+        49,
+      ),
+    ).toStrictEqual({
+      friendSkinRecords: [
+        { heroKey: "haze", state: "settled" },
+        { heroKey: "wraith", state: "pending" },
+        { heroKey: "lash", state: "undoing" },
+        { heroKey: "vyper", state: "pending" },
+      ],
+    });
   });
 
   describe("specific step idempotency", () => {

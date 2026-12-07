@@ -80,6 +80,11 @@ import {
   statsDeepMergeKeys,
   type StatsState,
 } from "./slices/stats";
+import {
+  createSquadsSlice,
+  squadsDeepMergeKeys,
+  type SquadsState,
+} from "./slices/squads";
 import { createUISlice, uiDeepMergeKeys, type UIState } from "./slices/ui";
 import storage from "./storage";
 
@@ -99,7 +104,8 @@ export type State = ModsState &
   PerformanceState &
   LaunchHealthState &
   BisectState &
-  CloudBackupsState;
+  CloudBackupsState &
+  SquadsState;
 
 const allDeepMergeKeys = new Set<string>([
   ...modsDeepMergeKeys,
@@ -118,6 +124,7 @@ const allDeepMergeKeys = new Set<string>([
   ...launchHealthDeepMergeKeys,
   ...bisectDeepMergeKeys,
   ...cloudBackupsDeepMergeKeys,
+  ...squadsDeepMergeKeys,
 ]);
 
 const persistMerge = buildPersistMerge(allDeepMergeKeys);
@@ -142,6 +149,7 @@ export const usePersistedStore = create<State>()(
       ...createLaunchHealthSlice(...a),
       ...createBisectSlice(...a),
       ...createCloudBackupsSlice(...a),
+      ...createSquadsSlice(...a),
     }),
     {
       name: "local-config",

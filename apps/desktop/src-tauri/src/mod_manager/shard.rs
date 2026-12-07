@@ -71,6 +71,32 @@ impl ShardIndex {
   }
 }
 
+/// A `profile_*` folder name DMM creates, as opposed to server layers or
+/// nested imports.
+pub fn is_profile_folder(name: &str) -> bool {
+  name.strip_prefix("profile_").is_some_and(|rest| {
+    !rest.is_empty()
+      && rest
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+  })
+}
+
+/// The profile folder the game mounted, from the first-shard search paths DMM
+/// wrote to gameinfo.gi: `Some(None)` for the default profile. Server layers
+/// come first and are skipped.
+pub fn mounted_profile(search_paths: &[String]) -> Option<Option<String>> {
+  let first_shard = format!("citadel/{}", ShardIndex::FIRST.root_name());
+  search_paths.iter().find_map(|path| {
+    let rest = path.strip_prefix(&first_shard)?;
+    if rest.is_empty() {
+      return Some(None);
+    }
+    let folder = rest.strip_prefix('/')?;
+    is_profile_folder(folder).then(|| Some(folder.to_string()))
+  })
+}
+
 impl TryFrom<u32> for ShardIndex {
   type Error = String;
 
@@ -223,7 +249,8 @@ impl AsRef<Path> for ProfileBase {
 /// A shard-qualified VPK filename in the `addonsN/file.vpk` wire format shared
 /// with the frontend. Shard 1 is written bare (`file.vpk`) so the format stays
 /// backwards compatible with pre-sharding clients.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(into = "String")]
 pub struct ShardLocator {
   pub shard: ShardIndex,
   pub filename: String,
@@ -283,6 +310,12 @@ impl ShardLocator {
     } else {
       format!("{}/{}", self.shard.root_name(), self.filename)
     }
+  }
+}
+
+impl From<ShardLocator> for String {
+  fn from(locator: ShardLocator) -> Self {
+    locator.to_wire()
   }
 }
 
@@ -629,5 +662,26 @@ mod tests {
     assert!(!is_valid_search_path(
       "citadel/dmm_localization_0123456789abcdef/nested"
     ));
+  }
+
+  #[test]
+  fn finds_the_profile_the_game_mounted() {
+    let paths = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
+    assert_eq!(mounted_profile(&paths(&["citadel/addons"])), Some(None));
+    assert_eq!(
+      mounted_profile(&paths(&[
+        "citadel/addons/server_1",
+        "citadel/addons/profile_a",
+        "citadel/addons2/profile_a",
+      ])),
+      Some(Some("profile_a".into()))
+    );
+    assert_eq!(mounted_profile(&paths(&["citadel/addons/server_1"])), None);
+    assert_eq!(mounted_profile(&paths(&["citadel/addons/maps"])), None);
+    assert_eq!(
+      mounted_profile(&paths(&["citadel/addons2/profile_a"])),
+      None
+    );
+    assert_eq!(mounted_profile(&[]), None);
   }
 }

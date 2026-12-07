@@ -33,6 +33,7 @@ import {
   PuzzlePieceIcon,
   QuestionIcon,
   TShirtIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { StackedPackagesIcon } from "@/components/shared/stacked-packages-icon";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -44,9 +45,13 @@ import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { PluginTile, pluginGlyph } from "@/components/plugins/plugin-identity";
 import { TONE_COLOR } from "@/components/plugins/plugin-status";
 import { useThemeOverride } from "@/components/providers/theme-overrides";
-import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
-import { OPTIONAL_FEATURES } from "@/lib/constants";
-import { isFeatureEnabled, type OptionalFeature } from "@/lib/features";
+import { EXPERIMENTAL_FEATURES, OPTIONAL_FEATURES } from "@/lib/constants";
+import {
+  isExperimentalFeatureOn,
+  isFeatureEnabled,
+  type OptionalFeature,
+} from "@/lib/features";
+import type { ExperimentalFeature } from "@/lib/store/slices/ui";
 import { useExternalPlugins } from "@/hooks/use-external-plugins";
 import { isDownloadInProgress } from "@/lib/download/status";
 import type { FeatureHintId } from "@/lib/feature-hints";
@@ -84,6 +89,8 @@ type SidebarItem = {
   activeOnChildren?: boolean;
   /** Hidden while this optional feature is off. */
   feature?: OptionalFeature;
+  /** Hidden while this experimental feature is off. */
+  experimental?: ExperimentalFeature;
 };
 
 const GROUP_ORDER = [
@@ -176,6 +183,7 @@ const getSidebarItems = (
       url: "/maps",
       icon: MapTrifoldIcon,
       group: "mods",
+      experimental: "custom-maps",
     },
     {
       id: "servers",
@@ -204,6 +212,15 @@ const getSidebarItems = (
       url: "/skins",
       icon: TShirtIcon,
       group: "customization",
+    },
+    {
+      id: "squads",
+      title: () => <span>{t("navigation.squads")}</span>,
+      tooltipLabel: t("navigation.squads"),
+      url: "/squads",
+      icon: UsersThreeIcon,
+      group: "customization",
+      experimental: "squads",
     },
     {
       id: "foundry",
@@ -436,7 +453,13 @@ export const AppSidebar = () => {
   const developerMode = usePersistedStore((state) => state.developerMode);
   const SidebarContentExtra = useThemeOverride("sidebarContentExtra");
   const SidebarFooterExtra = useThemeOverride("sidebarFooterExtra");
-  const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
+  const enabledExperimental = usePersistedStore(
+    useShallow((state) =>
+      EXPERIMENTAL_FEATURES.filter((feature) =>
+        isExperimentalFeatureOn(state, feature),
+      ),
+    ),
+  );
   const enabledFeatures = usePersistedStore(
     useShallow((state) =>
       OPTIONAL_FEATURES.filter((feature) => isFeatureEnabled(state, feature)),
@@ -485,7 +508,7 @@ export const AppSidebar = () => {
     ...(isPluginsEnabled ? pluginItems : []),
   ].filter(
     (item) =>
-      (item.id !== "maps" || isCustomMapsEnabled) &&
+      (!item.experimental || enabledExperimental.includes(item.experimental)) &&
       (!item.feature || enabledFeatures.includes(item.feature)),
   );
 

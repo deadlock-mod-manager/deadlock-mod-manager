@@ -46,15 +46,20 @@ import { useGameBananaCatalogSync } from "./hooks/use-gamebanana-catalog-sync";
 import { useRemoteInstallPoll } from "./hooks/use-remote-install";
 import { useSourceInstall } from "./hooks/use-source-install";
 import { NativeSourceLinkHandler } from "./components/mod-sources/native-source-link-handler";
+import { SquadsRuntime } from "./components/layout/squads-runtime";
 import { Layout } from "./layout";
 import { queryClient } from "./lib/client";
 import { downloadManager } from "./lib/download/manager";
+import { isSquadDownload } from "./lib/mods/installed-helpers";
+import { usePersistedStore } from "./lib/store";
 import logger from "./lib/logger";
 import type { RuntimeBootstrap } from "./lib/runtime-bootstrap";
 import type { StorageReadyStatus } from "./lib/store/storage";
 import type { FontInfo } from "./types/mods";
 import { usePerfBackgroundSync } from "@/hooks/performance/use-perf-background-sync";
 import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
+import { useSquadsRuntimeActive } from "@/lib/squads/use-squads-runtime-active";
+import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
 
 interface PendingFontInstall {
   modId: string;
@@ -85,6 +90,9 @@ const App = ({ runtime, storage }: AppProps) => {
   useGameBananaCatalogSync();
   usePerfBackgroundSync();
   useHostedSourcesSync();
+  // Outside SquadsRuntime, so a link that arrives while Squads is off is dropped.
+  useSyncJoinLinks();
+  const squadsRuntimeActive = useSquadsRuntimeActive();
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();
   const hasReportedStorageFailure = useRef(false);
@@ -152,6 +160,15 @@ const App = ({ runtime, storage }: AppProps) => {
 
   useEffect(() => {
     downloadManager.setFontsFoundHandler((modId, _modName, fonts) => {
+      if (isSquadDownload(usePersistedStore.getState().localMods, modId)) {
+        invoke("discard_mod_fonts", { modId }).catch((error) =>
+          logger
+            .withMetadata({ modId })
+            .withError(error)
+            .warn("Could not discard a squad skin's fonts"),
+        );
+        return;
+      }
       setPendingFontInstalls((currentQueue) => [
         ...currentQueue,
         { modId, fonts },
@@ -223,6 +240,7 @@ const App = ({ runtime, storage }: AppProps) => {
                           <LiveBridgeRenderer />
                           <GameGuardRenderer />
                           <DeepLinkListener />
+                          {squadsRuntimeActive && <SquadsRuntime />}
                           <NativeSourceLinkHandler />
                           <RemoteInstallPairDialog />
                           <FilePermissionsRenderer />

@@ -20,4 +20,5 @@ export * from "./reports";
 export * from "./rss-items";
 export * from "./segments";
 export * from "./source-directory";
+export * from "./squads";
 export * from "./vpk";

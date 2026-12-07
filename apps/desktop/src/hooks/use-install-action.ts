@@ -7,11 +7,17 @@ import useInstallWithCollection from "@/hooks/use-install-with-collection";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 
+type PerformInstallOptions = {
+  entryPoint?: ModEntryPoint;
+  keepBothWith?: string[];
+  /** Fail instead of offering the game guard override while the game runs. */
+  refuseIfGameRunning?: boolean;
+};
+
 export type UseInstallActionReturn = {
   performInstall: (
     mod: LocalMod,
-    entryPoint?: ModEntryPoint,
-    keepBothWith?: string[],
+    options?: PerformInstallOptions,
   ) => Promise<void>;
   isAnalyzing: boolean;
   currentFileTree: ModFileTree | null;
@@ -42,8 +48,11 @@ export const useInstallAction = (): UseInstallActionReturn => {
   const performInstall = useCallback(
     async (
       mod: LocalMod,
-      entryPoint: ModEntryPoint = "library",
-      keepBothWith?: string[],
+      {
+        entryPoint = "library",
+        keepBothWith,
+        refuseIfGameRunning,
+      }: PerformInstallOptions = {},
     ) => {
       if (mod.usesCriticalPaths) {
         const confirmed = await confirm({
@@ -61,6 +70,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
       await install(mod, {
         analyticsEntryPoint: entryPoint,
         keepBothWith,
+        refuseIfGameRunning,
         onStart: (m) => {
           setModStatus(m.remoteId, ModStatus.Installing);
         },

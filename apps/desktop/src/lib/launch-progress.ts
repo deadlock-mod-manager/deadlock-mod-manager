@@ -8,6 +8,8 @@ import logger from "@/lib/logger";
 export type LaunchStep =
   | "randomizingSkins"
   | "randomizingMods"
+  | "downloadingSquadSkins"
+  | "checkingSquadSkins"
   | "disablingMods"
   | "verifyingMods"
   | "checkingCompatibility"
@@ -52,6 +54,13 @@ type LaunchProgressState = {
   clear: (attempt: number) => void;
 };
 
+/** Background squad reception waits while a launch runs, dialogs included, or its checklist shows. */
+export const launchHoldsReception = ({
+  progress,
+  inFlight,
+}: Pick<LaunchProgressState, "progress" | "inFlight">): boolean =>
+  progress !== null || inFlight !== null;
+
 export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   progress: null,
   cancelled: false,
@@ -77,7 +86,12 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   isCancelled: (attempt) => get().attempt !== attempt || get().cancelled,
   start: (steps, modCount) =>
     set({
-      progress: { steps, current: steps[0] ?? null, modCount, hidden: false },
+      progress: {
+        steps,
+        current: steps[0] ?? null,
+        modCount,
+        hidden: false,
+      },
     }),
   setModCount: (modCount) =>
     set(({ progress }) =>

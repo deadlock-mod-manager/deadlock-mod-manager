@@ -1,16 +1,19 @@
+import type { LoadoutMod } from "@deadlock-mods/shared";
 import type {
   LocalMod,
   ModDownloadItem,
   ModFile,
   ModFileTree,
 } from "@/types/mods";
-import type { VpkManifest } from "@/types/profiles";
+import type { ProfileVpkSnapshot, VpkManifest } from "@/types/profiles";
 
 /**
  * `downloads` lists every file the mod offers, so it only stands in when no
  * selection was ever recorded.
  */
-export const getQueuedDownloads = (mod: LocalMod): ModDownloadItem[] =>
+export const getQueuedDownloads = (
+  mod: Pick<LocalMod, "downloads" | "selectedDownloads">,
+): ModDownloadItem[] =>
   mod.selectedDownloads?.length ? mod.selectedDownloads : (mod.downloads ?? []);
 
 export const previousInstallSelection = (
@@ -22,6 +25,107 @@ export const previousInstallSelection = (
     (mod.installedVpks?.length ?? 0) > 0 ||
     (entry?.disabledVpks.length ?? 0) > 0;
   return wasInstalled ? mod.installedFileTree : undefined;
+};
+
+/**
+ * The VPKs a disabled mod last had on, from its profile entry, as a tree that
+ * selects only them: without a tree, `install_mod` would put on every copy the
+ * profile keeps. Undefined unless each one is still in the profile.
+ */
+export const disabledVpkSelection = (
+  remoteId: string,
+  { manifest, files }: Pick<ProfileVpkSnapshot, "manifest" | "files">,
+): ModFileTree | undefined => {
+  const entry = manifest.mods[remoteId];
+  if (!entry || entry.enabled || entry.disabledVpks.length === 0) {
+    return undefined;
+  }
+  const prefix = `${remoteId}_`;
+  const inProfile = new Set(files.map((file) => file.filename));
+  const kept = entry.disabledVpks.every(
+    (vpk) => vpk.startsWith(prefix) && inProfile.has(vpk),
+  );
+  if (!kept) return undefined;
+  const selected = entry.disabledVpks.map((vpk): ModFile => {
+    const name = vpk.slice(prefix.length);
+    return { name, path: name, size: 0, is_selected: true, archive_name: "" };
+  });
+  return {
+    files: selected,
+    total_files: selected.length,
+    has_multiple_files: selected.length > 1,
+  };
+};
+
+/**
+ * A VPK's path inside its archive, whichever form the tree stored it in. Same
+ * as `relative_path` in file_tree.rs; compare the results case-insensitively.
+ */
+export const vpkPathInArchive = ({
+  path,
+  archive_name,
+}: Pick<ModFile, "path" | "archive_name">): string => {
+  const slashed = path.replaceAll("\\", "/");
+  const prefix = `${archive_name}/`;
+  return slashed.startsWith(prefix) ? slashed.slice(prefix.length) : slashed;
+};
+
+export const vpksPerArchive = (
+  files: readonly ModFile[],
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const file of files) {
+    counts.set(file.archive_name, (counts.get(file.archive_name) ?? 0) + 1);
+  }
+  return counts;
+};
+
+/**
+ * A friend's skin, picked only from what the friend recorded: the archives they
+ * selected when any is on disk, every archive otherwise; inside those, their
+ * VPKs in the archives they name and the lone VPK of any other. Null when such
+ * an archive holds several VPKs and nothing recorded matches one.
+ */
+export const friendFileSelection = (
+  tree: ModFileTree,
+  {
+    selectedFiles = [],
+    selectedVpks = [],
+  }: Pick<LoadoutMod, "selectedFiles" | "selectedVpks">,
+): ModFileTree | null => {
+  const recorded = new Map<string, Set<string>>();
+  for (const vpk of selectedVpks) {
+    const paths = recorded.get(vpk.archive) ?? new Set<string>();
+    paths.add(
+      vpkPathInArchive({
+        path: vpk.path,
+        archive_name: vpk.archive,
+      }).toLowerCase(),
+    );
+    recorded.set(vpk.archive, paths);
+  }
+  const perArchive = vpksPerArchive(tree.files);
+  // An untagged file may belong to any archive, so no archive can be ruled out.
+  const fullyTagged = tree.files.every((file) => file.archive_name);
+  const onDisk = fullyTagged
+    ? selectedFiles.filter((archive) => perArchive.has(archive))
+    : [];
+  const archives = onDisk.length > 0 ? onDisk : [...perArchive.keys()];
+  const files = tree.files.map((file) => {
+    const paths = recorded.get(file.archive_name);
+    return {
+      ...file,
+      is_selected:
+        archives.includes(file.archive_name) &&
+        (paths
+          ? paths.has(vpkPathInArchive(file).toLowerCase())
+          : perArchive.get(file.archive_name) === 1),
+    };
+  });
+  const everyArchivePicked = archives.every((archive) =>
+    files.some((file) => file.archive_name === archive && file.is_selected),
+  );
+  return everyArchivePicked ? { ...tree, files } : null;
 };
 
 /** Selected downloads with one VPK each need no further file choice. */

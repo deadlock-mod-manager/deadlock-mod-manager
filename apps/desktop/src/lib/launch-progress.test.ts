@@ -16,7 +16,8 @@ mock.module("@/lib/logger", () => {
 });
 mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 
-const { useLaunchProgress } = await import("./launch-progress");
+const { launchHoldsReception, useLaunchProgress } =
+  await import("./launch-progress");
 
 const begin = (): number => {
   const launch = useLaunchProgress.getState().begin();
@@ -192,10 +193,10 @@ describe("one launch at a time", () => {
     useLaunchProgress.getState().clear(first);
 
     expect(useLaunchProgress.getState().begin()).toBeNull();
-    expect(useLaunchProgress.getState().inFlight).toBe(first);
+    expect(launchHoldsReception(useLaunchProgress.getState())).toBe(true);
 
     useLaunchProgress.getState().finish(first);
-    expect(useLaunchProgress.getState().inFlight).toBeNull();
+    expect(launchHoldsReception(useLaunchProgress.getState())).toBe(false);
   });
 
   it("keeps a finished launch from going on or clearing the next launch", () => {
