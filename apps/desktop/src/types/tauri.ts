@@ -24,6 +24,8 @@ export type ErrorKind = {
     | "gameNotRunning"
     | "gameStopFailed"
     | "gameLaunchFailed"
+    | "launchFromWrapper"
+    | "crossOverNotFound"
     | "modDataReviewRequired"
     | "missingEnabledModFiles"
     | "failedToOpenFolder"

@@ -334,7 +334,11 @@ export const useLaunch = () => {
       toast.error(
         getLaunchErrorMessage(
           error,
-          t("errors.gameLaunchFailed"),
+          {
+            gameLaunchFailed: t("errors.gameLaunchFailed"),
+            launchFromWrapper: t("errors.launchFromWrapper"),
+            crossOverNotFound: t("errors.crossOverNotFound"),
+          },
           t("errors.genericMessage"),
         ),
       );

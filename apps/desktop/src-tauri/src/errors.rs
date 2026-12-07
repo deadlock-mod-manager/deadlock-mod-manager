@@ -57,6 +57,12 @@ pub enum Error {
   GameStopFailed,
   #[error("Failed to launch game: {0}")]
   GameLaunchFailed(String),
+  #[error(
+    "Start Deadlock from the app that runs your Windows Steam; your mods are already applied"
+  )]
+  LaunchFromWrapper,
+  #[error("Deadlock is installed in a CrossOver bottle, but CrossOver isn't in Applications")]
+  CrossOverNotFound,
   #[error("Merged mod data must be reviewed before launching")]
   ModDataReviewRequired,
   #[error(
@@ -214,6 +220,8 @@ impl serde::Serialize for Error {
       Error::GameNotRunning => "gameNotRunning",
       Error::GameStopFailed => "gameStopFailed",
       Error::GameLaunchFailed(_) => "gameLaunchFailed",
+      Error::LaunchFromWrapper => "launchFromWrapper",
+      Error::CrossOverNotFound => "crossOverNotFound",
       Error::ModDataReviewRequired => "modDataReviewRequired",
       Error::MissingEnabledModFiles(_) => "missingEnabledModFiles",
       Error::ModExtractionFailed(_) => "modExtractionFailed",

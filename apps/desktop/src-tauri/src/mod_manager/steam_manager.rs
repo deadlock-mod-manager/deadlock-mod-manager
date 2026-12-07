@@ -114,10 +114,14 @@ impl SandboxedSteam {
 
   fn launch_request(&self, steam_uri: &str) -> SteamUriLaunchRequest {
     let (program, args) = match self {
-      Self::Flatpak => ("flatpak", vec!["run", "com.valvesoftware.Steam"]),
-      Self::Snap => ("snap", vec!["run", "steam"]),
+      Self::Flatpak => ("flatpak", ["run", "com.valvesoftware.Steam"]),
+      Self::Snap => ("snap", ["run", "steam"]),
     };
-    SteamUriLaunchRequest::wrapped(PathBuf::from(program), args, steam_uri.to_string())
+    SteamUriLaunchRequest::wrapped(
+      PathBuf::from(program),
+      args.map(std::ffi::OsString::from).to_vec(),
+      steam_uri.to_string(),
+    )
   }
 }
 
@@ -436,6 +440,48 @@ impl SteamManager {
     }
   }
 
+  /// Hands the URI to the Steam in the bottle that holds the game, through the
+  /// wrapper that manages that bottle.
+  #[cfg(target_os = "macos")]
+  fn macos_uri_launch_request(&self, steam_uri: &str) -> Result<SteamUriLaunchRequest, Error> {
+    use crate::mod_manager::wine_bottle::{self, BottleLaunch};
+
+    let home = dirs::home_dir().ok_or(Error::SteamNotFound)?;
+    let bottles = wine_bottle::find_steam_bottles(&home);
+    let steam_dirs: Vec<PathBuf> = self
+      .candidate_steam_dirs()
+      .iter()
+      .map(|steam_dir| steam_dir.path().to_path_buf())
+      .collect();
+    let Some(bottle) = self
+      .game_path
+      .iter()
+      .chain(&steam_dirs)
+      .find_map(|path| wine_bottle::bottle_for_path(&bottles, path))
+    else {
+      log::warn!("Deadlock is not in a bottle we can launch; asking the user to start it");
+      return Err(Error::LaunchFromWrapper);
+    };
+    log::info!(
+      "Launching through {:?} bottle {:?}",
+      bottle.wrapper,
+      bottle.name
+    );
+    match wine_bottle::bottle_launch(
+      bottle,
+      steam_uri,
+      DEADLOCK_APP_ID,
+      wine_bottle::crossover_wine(&home),
+    )? {
+      BottleLaunch::Command { program, args } => Ok(SteamUriLaunchRequest::wrapped(
+        program,
+        args,
+        steam_uri.to_string(),
+      )),
+      BottleLaunch::Link(link) => Ok(SteamUriLaunchRequest::direct(PathBuf::from("open"), link)),
+    }
+  }
+
   /// Prepare a request to launch Deadlock through Steam with optional arguments.
   pub fn game_launch_request(&self, additional_args: &str) -> Result<SteamUriLaunchRequest, Error> {
     let steam_uri = format!("steam://run/{DEADLOCK_APP_ID}//{additional_args}");
@@ -465,12 +511,10 @@ impl SteamManager {
       Ok(self.linux_uri_launch_request(steam_uri, LinuxHost::detect()))
     }
 
+    // `open steam://` would reach native Mac Steam, which never has the game.
     #[cfg(target_os = "macos")]
     {
-      Ok(SteamUriLaunchRequest::direct(
-        PathBuf::from("open"),
-        steam_uri.to_string(),
-      ))
+      self.macos_uri_launch_request(steam_uri)
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
@@ -837,7 +881,10 @@ mod tests {
 
     let request = manager.linux_uri_launch_request("steam://run/1422450//", LinuxHost::Native);
     assert_eq!(request.program(), Path::new("flatpak"));
-    assert_eq!(request.launcher_args(), ["run", "com.valvesoftware.Steam"]);
+    assert_eq!(
+      request.launcher_args(),
+      ["run", "com.valvesoftware.Steam"].map(std::ffi::OsString::from)
+    );
     assert!(!request.uses_portal_timeout());
   }
 

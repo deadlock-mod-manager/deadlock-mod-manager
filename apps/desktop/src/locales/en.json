@@ -6997,6 +6997,8 @@
   "errors": {
     "genericMessage": "Something went wrong.",
     "gameLaunchFailed": "Deadlock couldn't be launched. Make sure Steam is running, then try again.",
+    "launchFromWrapper": "Start Deadlock from the app that runs your Windows Steam, such as CrossOver or Whisky. Your mods are already applied.",
+    "crossOverNotFound": "Deadlock is installed in a CrossOver bottle, but CrossOver wasn't found in Applications.",
     "modDataReviewRequired": "Mods or game files changed after compatibility review. Click Launch modded again to review the updated plan.",
     "errorCode": "Error code:",
     "tryAgain": "Try again",

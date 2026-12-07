@@ -4,9 +4,12 @@
 //! only make sense through the bottle's `dosdevices/` drive links.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use keyvalues_parser::Vdf;
+
+use crate::errors::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wrapper {
@@ -27,6 +30,7 @@ struct Bottle {
 pub struct SteamBottle {
   pub wrapper: Wrapper,
   pub name: String,
+  pub prefix: PathBuf,
   pub steam_root: PathBuf,
 }
 
@@ -151,6 +155,7 @@ pub fn find_steam_bottles(home: &Path) -> Vec<SteamBottle> {
       Some(SteamBottle {
         wrapper: bottle.wrapper,
         name: bottle.name,
+        prefix: bottle.prefix,
         steam_root,
       })
     })
@@ -164,6 +169,71 @@ pub fn prefix_of(path: &Path) -> Option<&Path> {
     .ancestors()
     .find(|ancestor| ancestor.file_name().is_some_and(|name| name == "drive_c"))?
     .parent()
+}
+
+fn resolved(path: &Path) -> PathBuf {
+  std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// The bottle whose prefix holds `path`, such as the game or Steam folder.
+pub fn bottle_for_path<'a>(bottles: &'a [SteamBottle], path: &Path) -> Option<&'a SteamBottle> {
+  let path = resolved(path);
+  bottles
+    .iter()
+    .find(|bottle| path.starts_with(resolved(&bottle.prefix)))
+}
+
+/// CrossOver's `wine` command, a wrapper that applies the bottle's graphics
+/// backend and environment, unlike the raw Wine loader.
+#[cfg(target_os = "macos")]
+pub fn crossover_wine(home: &Path) -> Option<PathBuf> {
+  [PathBuf::from("/Applications"), home.join("Applications")]
+    .into_iter()
+    .map(|apps| apps.join("CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine"))
+    .find(|wine| wine.is_file())
+}
+
+/// How to hand a Steam URI to the Steam inside a bottle.
+#[derive(Debug, PartialEq, Eq)]
+pub enum BottleLaunch {
+  /// Run `program` with `args`, then the URI.
+  Command {
+    program: PathBuf,
+    args: Vec<OsString>,
+  },
+  /// Open the wrapper's own link instead of the URI.
+  Link(String),
+}
+
+/// Whisky and Highball links can only start an app by id, so anything but a
+/// plain game launch (a server join, say) has to go through the wrapper. Other
+/// wrappers can't be driven at all: running Wine ourselves would skip their
+/// renderer settings.
+pub fn bottle_launch(
+  bottle: &SteamBottle,
+  steam_uri: &str,
+  app_id: u32,
+  crossover_wine: Option<PathBuf>,
+) -> Result<BottleLaunch, Error> {
+  let game_launch = steam_uri.starts_with(&format!("steam://run/{app_id}/"));
+  match bottle.wrapper {
+    Wrapper::CrossOver => Ok(BottleLaunch::Command {
+      program: crossover_wine.ok_or(Error::CrossOverNotFound)?,
+      args: vec![
+        "--bottle".into(),
+        bottle.name.clone().into(),
+        "--".into(),
+        bottle.steam_root.join("steam.exe").into(),
+      ],
+    }),
+    Wrapper::Whisky if game_launch => Ok(BottleLaunch::Link(format!(
+      "whisky://launch?steam={app_id}"
+    ))),
+    Wrapper::Highball if game_launch => Ok(BottleLaunch::Link(format!(
+      "highball://play/steam/{app_id}"
+    ))),
+    _ => Err(Error::LaunchFromWrapper),
+  }
 }
 
 /// Drive letters (lowercase) mapped to host paths by `<prefix>/dosdevices`.
@@ -426,6 +496,92 @@ mod tests {
       found[0].steam_root,
       moved.join("bottles/games/drive_c/Program Files (x86)/Steam")
     );
+  }
+
+  fn bottle(wrapper: Wrapper) -> SteamBottle {
+    SteamBottle {
+      wrapper,
+      name: "Steam Games".to_owned(),
+      prefix: PathBuf::from("/Bottles/Steam Games"),
+      steam_root: PathBuf::from("/Bottles/Steam Games/drive_c/Program Files (x86)/Steam"),
+    }
+  }
+
+  #[test]
+  fn launches_crossover_bottles_through_their_steam_exe() {
+    let wine =
+      PathBuf::from("/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine");
+
+    assert_eq!(
+      bottle_launch(
+        &bottle(Wrapper::CrossOver),
+        "steam://connect/1.2.3.4:27015",
+        APP_ID,
+        Some(wine.clone())
+      )
+      .unwrap(),
+      BottleLaunch::Command {
+        program: wine,
+        args: vec![
+          "--bottle".into(),
+          "Steam Games".into(),
+          "--".into(),
+          bottle(Wrapper::CrossOver)
+            .steam_root
+            .join("steam.exe")
+            .into(),
+        ],
+      }
+    );
+    assert!(matches!(
+      bottle_launch(
+        &bottle(Wrapper::CrossOver),
+        "steam://run/1422450//",
+        APP_ID,
+        None
+      ),
+      Err(Error::CrossOverNotFound)
+    ));
+  }
+
+  #[test]
+  fn link_wrappers_only_start_the_game() {
+    let launch = "steam://run/1422450//-novid";
+
+    assert_eq!(
+      bottle_launch(&bottle(Wrapper::Whisky), launch, APP_ID, None).unwrap(),
+      BottleLaunch::Link("whisky://launch?steam=1422450".to_owned())
+    );
+    assert_eq!(
+      bottle_launch(&bottle(Wrapper::Highball), launch, APP_ID, None).unwrap(),
+      BottleLaunch::Link("highball://play/steam/1422450".to_owned())
+    );
+    for (wrapper, uri) in [
+      (Wrapper::Whisky, "steam://connect/1.2.3.4:27015"),
+      (Wrapper::Other, launch),
+    ] {
+      assert!(matches!(
+        bottle_launch(&bottle(wrapper), uri, APP_ID, None),
+        Err(Error::LaunchFromWrapper)
+      ));
+    }
+  }
+
+  #[test]
+  fn picks_the_bottle_that_holds_the_game() {
+    let home = tempfile::tempdir().unwrap();
+    let bottles_dir = home
+      .path()
+      .join("Library/Application Support/CrossOver/Bottles");
+    steam_in(&bottles_dir.join("Other"));
+    let game = install_app(&steam_in(&bottles_dir.join("Deadlock")));
+    let bottles = find_steam_bottles(home.path());
+
+    assert_eq!(
+      bottle_for_path(&bottles, &game).map(|bottle| bottle.name.as_str()),
+      Some("Deadlock")
+    );
+    assert_eq!(bottle_for_path(&bottles, home.path()), None);
   }
 
   #[test]

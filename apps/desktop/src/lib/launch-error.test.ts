@@ -8,22 +8,28 @@ describe("getLaunchErrorMessage", () => {
       message: "xdg-open exited with status 3: portal rejected request",
     };
 
-    expect(getLaunchErrorMessage(error, "friendly message", "fallback")).toBe(
-      "friendly message",
-    );
+    expect(
+      getLaunchErrorMessage(
+        error,
+        { gameLaunchFailed: "friendly message" },
+        "fallback",
+      ),
+    ).toBe("friendly message");
   });
 
   it("preserves other Tauri error messages", () => {
     const error = { kind: "gameNotFound", message: "Game not found" };
 
-    expect(getLaunchErrorMessage(error, "friendly message", "fallback")).toBe(
-      "Game not found",
-    );
+    expect(
+      getLaunchErrorMessage(
+        error,
+        { gameLaunchFailed: "friendly message" },
+        "fallback",
+      ),
+    ).toBe("Game not found");
   });
 
   it("uses the fallback for unrecognized errors", () => {
-    expect(getLaunchErrorMessage("failure", "friendly", "fallback")).toBe(
-      "fallback",
-    );
+    expect(getLaunchErrorMessage("failure", {}, "fallback")).toBe("fallback");
   });
 });

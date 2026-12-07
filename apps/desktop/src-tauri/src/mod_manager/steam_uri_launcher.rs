@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
@@ -22,7 +23,7 @@ enum CompletionPolicy {
 
 pub(crate) struct SteamUriLaunchRequest {
   program: PathBuf,
-  launcher_args: Vec<&'static str>,
+  launcher_args: Vec<OsString>,
   uri: String,
   completion: CompletionPolicy,
 }
@@ -45,8 +46,8 @@ impl SteamUriLaunchRequest {
 
   /// Hand the URI to a launcher that needs its own arguments first, such as
   /// `flatpak run com.valvesoftware.Steam`.
-  #[cfg(target_os = "linux")]
-  pub(crate) fn wrapped(program: PathBuf, launcher_args: Vec<&'static str>, uri: String) -> Self {
+  #[cfg(any(target_os = "linux", target_os = "macos"))]
+  pub(crate) fn wrapped(program: PathBuf, launcher_args: Vec<OsString>, uri: String) -> Self {
     Self {
       program,
       launcher_args,
@@ -129,7 +130,7 @@ impl SteamUriLaunchRequest {
   }
 
   #[cfg(all(test, target_os = "linux"))]
-  pub(crate) fn launcher_args(&self) -> &[&'static str] {
+  pub(crate) fn launcher_args(&self) -> &[OsString] {
     &self.launcher_args
   }
 
