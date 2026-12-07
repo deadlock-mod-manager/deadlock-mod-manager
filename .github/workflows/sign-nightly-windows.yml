@@ -259,6 +259,23 @@ jobs:
               }
             };
 
+            const macArchive = release.assets.find(a => a.name.endsWith('.app.tar.gz'));
+            const macSignature = release.assets.find(a => a.name.endsWith('.app.tar.gz.sig'));
+            if (macArchive && macSignature) {
+              const { data } = await github.rest.repos.getReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                asset_id: macSignature.id,
+                headers: { Accept: 'application/octet-stream' }
+              });
+              latestJson.platforms['darwin-aarch64'] = {
+                signature: Buffer.from(data).toString('utf8').trim(),
+                url: `${baseDownloadUrl}/${toGitHubAssetName(macArchive.name)}`
+              };
+            } else if (macArchive || macSignature) {
+              throw new Error('The macOS updater archive and its signature must both be on the release');
+            }
+
             const existingLatest = release.assets.find(a => a.name === 'latest.json');
             if (existingLatest) {
               await github.rest.repos.deleteReleaseAsset({
