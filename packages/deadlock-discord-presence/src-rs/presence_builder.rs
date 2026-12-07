@@ -26,7 +26,7 @@ pub fn build_presence(
         .map(|k| resolve_hero_asset(state, k, hero_store));
 
     let mut large_image_key = hero_asset.or_else(|| Some(LOGO_ASSET.to_string()));
-    let mut large_image_text = Some(LOGO_TEXT.to_string());
+    let mut large_image_text = hero_display.clone().or_else(|| Some(LOGO_TEXT.to_string()));
     let mut small_image_key: Option<String> = None;
     let mut small_image_text: Option<String> = None;
     let mut details: Option<String>;
@@ -39,7 +39,7 @@ pub fn build_presence(
 
     if hero_display.is_some() {
         small_image_key = Some(LOGO_ASSET.to_string());
-        small_image_text = hero_display.clone();
+        small_image_text = Some(LOGO_TEXT.to_string());
     }
 
     let hero_presence = || {
@@ -360,6 +360,21 @@ mod tests {
 
         assert_eq!(presence.details.as_deref(), Some("Main Menu"));
         assert_eq!(presence.large_image_key.as_deref(), Some("deadlock_logo"));
+    }
+
+    #[test]
+    fn labels_the_hero_portrait_with_the_hero_name() {
+        let hero_store = HeroDataStore::new(Path::new("."));
+        let mut state = GameState::new();
+        state.set_hero("abrams");
+        state.start_match(MatchMode::Ranked);
+
+        let presence = build_presence(&state, &hero_store, &default_config())
+            .expect("presence should be built");
+
+        assert_eq!(presence.large_image_text.as_deref(), Some("Abrams"));
+        assert_eq!(presence.small_image_key.as_deref(), Some("deadlock_logo"));
+        assert_eq!(presence.small_image_text.as_deref(), Some("Deadlock"));
     }
 
     #[test]
