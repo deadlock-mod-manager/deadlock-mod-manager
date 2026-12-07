@@ -33,6 +33,10 @@ on:
         description: "Build for Linux"
         type: boolean
         default: true
+      build_macos:
+        description: "Build for macOS"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -110,16 +114,19 @@ jobs:
         run: |
           LINUX='{"platform":"depot-ubuntu-24.04","os":"linux"}'
           WINDOWS='{"platform":"depot-windows-2025","os":"windows"}'
+          MACOS='{"platform":"macos-latest","os":"macos"}'
           include="[]"
           builds_linux="false"
           builds_windows="false"
 
           build_windows="true"
           build_linux="true"
+          build_macos="true"
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             build_windows="${{ inputs.build_windows }}"
             build_linux="${{ inputs.build_linux }}"
+            build_macos="${{ inputs.build_macos }}"
           fi
 
           if [ "$build_windows" = "true" ]; then
@@ -132,8 +139,12 @@ jobs:
             builds_linux="true"
           fi
 
+          if [ "$build_macos" = "true" ]; then
+            include=$(echo "$include" | jq -c ". + [$MACOS]")
+          fi
+
           if [ "$include" = "[]" ]; then
-            include=$(echo "[]" | jq -c ". + [$WINDOWS, $LINUX]")
+            include=$(echo "[]" | jq -c ". + [$WINDOWS, $LINUX, $MACOS]")
             builds_linux="true"
             builds_windows="true"
           fi
@@ -488,6 +499,15 @@ jobs:
           name: windows-unsigned-nightly
           path: apps/desktop/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+
+      # sign-nightly-windows.yml adds it to latest.json once Windows is signed.
+      - name: Build and upload the macOS app
+        if: matrix.os == 'macos'
+        uses: ./.github/actions/build-macos
+        with:
+          release-id: ${{ needs.create-nightly-release.outputs.release_id }}
+          tauri-private-key: ${{ secrets.TAURI_PRIVATE_KEY }}
+          ga-measurement-id: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
 
   trigger-windows-signing:
     needs:

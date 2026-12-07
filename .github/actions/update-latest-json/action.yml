@@ -1,5 +1,5 @@
 name: "Update latest.json"
-description: "Merge Windows NSIS signatures into latest.json. Requires an existing release asset (from the Linux tauri-action upload, or from the Windows-only nightly step in nightly.yml)."
+description: "Merge Windows NSIS signatures, and the macOS updater archive when the release has one, into latest.json. Requires an existing release asset (from the Linux tauri-action upload, or from the Windows-only nightly step in nightly.yml). Run it after every job that uploads to the release, since it rewrites latest.json."
 
 inputs:
   release-id:
@@ -107,6 +107,26 @@ runs:
             console.log('Added linux-x86_64-flatpak entry');
           } else {
             console.log('No Flatpak asset found, skipping linux-x86_64-flatpak entry');
+          }
+
+          const macArchive = release.assets.find(a => a.name.endsWith('.app.tar.gz'));
+          const macSignature = release.assets.find(a => a.name.endsWith('.app.tar.gz.sig'));
+          if (macArchive && macSignature) {
+            const { data } = await github.rest.repos.getReleaseAsset({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              asset_id: macSignature.id,
+              headers: { Accept: 'application/octet-stream' }
+            });
+            latestJson.platforms['darwin-aarch64'] = {
+              signature: Buffer.from(data).toString('utf8').trim(),
+              url: `${baseDownloadUrl}/${macArchive.name}`
+            };
+            console.log('Added darwin-aarch64 entry');
+          } else if (macArchive || macSignature) {
+            throw new Error('The macOS updater archive and its signature must both be on the release');
+          } else {
+            console.log('No macOS updater archive found, skipping darwin-aarch64 entry');
           }
 
           // Draft releases can use asset API URLs, whose last segment is an ID.

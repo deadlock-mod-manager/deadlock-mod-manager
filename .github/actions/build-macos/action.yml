@@ -1,0 +1,89 @@
+name: "Build macOS app"
+description: "Build the Apple Silicon app bundle, check its ad-hoc signature, and upload the dmg (and the updater archive, when built) to a release. Expects Node, pnpm dependencies, Rust and protoc to be set up."
+
+inputs:
+  release-id:
+    description: "GitHub release ID to upload to"
+    required: true
+  tauri-private-key:
+    description: "Tauri updater signing key; leave empty to skip the updater archive, as test releases do"
+    required: false
+    default: ""
+  ga-measurement-id:
+    description: "Google Analytics measurement ID baked into the frontend"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    # Deadlock only runs in arm64 Wine bottles, and we ship no x64 build. An
+    # Intel runner must fail instead of quietly shipping the wrong architecture.
+    - name: Require an Apple Silicon runner
+      shell: bash
+      run: |
+        if [ "$(uname -m)" != "arm64" ]; then
+          echo "::error::macOS builds need an Apple Silicon runner, got $(uname -m)"
+          exit 1
+        fi
+
+    # Match sync can't read Steam's login token inside a Wine bottle, so macOS
+    # builds leave it out.
+    - name: Build the app
+      shell: bash
+      env:
+        TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.tauri-private-key }}
+        VITE_API_URL: https://api.deadlockmods.app
+        VITE_WEB_URL: https://deadlockmods.app
+        VITE_AUTH_URL: https://auth.deadlockmods.app
+        VITE_GA_MEASUREMENT_ID: ${{ inputs.ga-measurement-id }}
+      run: |
+        if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+          bundles=(--bundles app,dmg,updater)
+        else
+          bundles=(--bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}')
+        fi
+        pnpm --filter @deadlock-mods/desktop tauri build "${bundles[@]}" \
+          -- --no-default-features --features tauri-wry
+
+    # Bundling rewrites the app after the linker signed it. macOS calls an app
+    # with a broken signature "damaged" and offers no way to open it, while a
+    # valid ad-hoc signature only gets the "unidentified developer" prompt.
+    - name: Verify the ad-hoc signature
+      shell: bash
+      run: |
+        codesign --verify --deep --strict --verbose=2 \
+          "apps/desktop/target/release/bundle/macos/Deadlock Mod Manager.app"
+
+    - name: Upload to release
+      uses: actions/github-script@v9
+      env:
+        RELEASE_ID: ${{ inputs.release-id }}
+      with:
+        script: |
+          const fs = require('fs');
+          const path = require('path');
+
+          const bundle = 'apps/desktop/target/release/bundle';
+          const { version } = JSON.parse(fs.readFileSync('apps/desktop/package.json', 'utf8'));
+          const dmgs = fs.readdirSync(path.join(bundle, 'dmg')).filter(f => f.endsWith('.dmg'));
+          if (dmgs.length !== 1) {
+            throw new Error(`Expected one dmg, found ${dmgs.length}`);
+          }
+          const uploads = [[path.join(bundle, 'dmg', dmgs[0]), dmgs[0]]];
+          const archive = path.join(bundle, 'macos', 'Deadlock Mod Manager.app.tar.gz');
+          if (fs.existsSync(archive)) {
+            const archiveName = `Deadlock Mod Manager_${version}_aarch64.app.tar.gz`;
+            uploads.push([archive, archiveName], [`${archive}.sig`, `${archiveName}.sig`]);
+          }
+
+          for (const [file, name] of uploads) {
+            await github.rest.repos.uploadReleaseAsset({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: parseInt(process.env.RELEASE_ID),
+              name,
+              data: fs.readFileSync(file),
+            });
+            console.log(`Uploaded ${name}`);
+          }

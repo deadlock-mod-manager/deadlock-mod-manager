@@ -352,8 +352,54 @@ jobs:
               }
             }
 
+  build-macos:
+    needs: create-release
+    environment: Release
+    permissions:
+      contents: write
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> apps/desktop/target
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache-dependency-path: pnpm-lock.yaml
+
+      - uses: pnpm/action-setup@v6
+
+      # Required by prost-build, pulled in transitively via steam-vent/valveprotos.
+      - name: Install protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build and upload the macOS app
+        uses: ./.github/actions/build-macos
+        with:
+          release-id: ${{ needs.create-release.outputs.release_id }}
+          tauri-private-key: ${{ secrets.TAURI_PRIVATE_KEY }}
+          ga-measurement-id: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
+
+  # The only writer of latest.json after the Linux upload, so it waits for
+  # every platform.
   update-latest-json:
-    needs: [create-release, build-tauri]
+    needs: [create-release, build-tauri, build-macos]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -400,7 +446,7 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     needs: [create-release, build-tauri, update-latest-json]
-    if: always() && needs.build-tauri.result == 'success'
+    if: always() && needs.build-tauri.result == 'success' && needs.update-latest-json.result == 'success'
 
     steps:
       - name: Publish release
@@ -457,7 +503,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    needs: [create-release, build-tauri]
+    needs: [create-release, build-tauri, build-macos]
     if: failure()
 
     steps:
