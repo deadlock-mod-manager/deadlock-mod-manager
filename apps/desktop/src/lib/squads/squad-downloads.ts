@@ -1,3 +1,4 @@
+import { createLogger } from "@/lib/logger";
 import type { State } from "@/lib/store";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { ModGroup, ModProfileEntry, ProfileId } from "@/types/profiles";
@@ -6,6 +7,8 @@ import { mayTouchProfile } from "./profile-gate";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
 import type { Offer } from "./reconcile.types";
+
+const logger = createLogger("squad-reception");
 
 type LibraryState = {
   activeProfileId: ProfileId;
@@ -129,3 +132,72 @@ export const mayStartSquadDownload = (
   (!gameRunning || nextMatchSkinsOn(state)) &&
   mayTouchProfile(state, profileId, launchHolds) &&
   !state.localMods.some((mod) => mod.remoteId === remoteId);
+
+type DownloadControl = (remoteId: string) => Promise<void>;
+
+/** Squad downloads this app paused for the game, resumed when it closes. */
+const heldForGame = new Set<string>();
+
+/** Friends' skins the launch step left downloading, which it does not mark as squad downloads. */
+const leftByLaunch = new Set<string>();
+
+export const leaveRunningForGame = (remoteIds: readonly string[]) => {
+  for (const remoteId of remoteIds) leftByLaunch.add(remoteId);
+};
+
+/**
+ * Pauses squad downloads still fetching when the game starts: one that ends
+ * places its disabled copies in the game's addons folder. The partial file
+ * stays in the app's download folder until the game closes.
+ */
+export const holdSquadDownloads = async (
+  localMods: readonly Pick<
+    LocalMod,
+    "remoteId" | "status" | "downloadedForSquad"
+  >[],
+  pause: DownloadControl,
+): Promise<void> => {
+  for (const mod of localMods) {
+    if (
+      (mod.downloadedForSquad !== true && !leftByLaunch.has(mod.remoteId)) ||
+      mod.status !== ModStatus.Downloading ||
+      heldForGame.has(mod.remoteId)
+    ) {
+      continue;
+    }
+    try {
+      await pause(mod.remoteId);
+      heldForGame.add(mod.remoteId);
+    } catch (error) {
+      logger
+        .withMetadata({ remoteId: mod.remoteId })
+        .withError(error)
+        .warn("Could not hold a squad skin download while the game runs");
+    }
+  }
+  leftByLaunch.clear();
+};
+
+/**
+ * Resumes the downloads `holdSquadDownloads` paused, and only those. One that
+ * cannot resume is `failed`, so the next launch offers it again instead of
+ * leaving it paused.
+ */
+export const releaseSquadDownloads = async (
+  resume: DownloadControl,
+  failed: (remoteId: string) => void,
+): Promise<void> => {
+  const held = [...heldForGame];
+  heldForGame.clear();
+  for (const remoteId of held) {
+    try {
+      await resume(remoteId);
+    } catch (error) {
+      logger
+        .withMetadata({ remoteId })
+        .withError(error)
+        .warn("Could not resume a squad skin download after the game closed");
+      failed(remoteId);
+    }
+  }
+};

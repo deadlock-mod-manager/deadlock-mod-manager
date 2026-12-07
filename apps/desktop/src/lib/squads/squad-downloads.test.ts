@@ -5,7 +5,13 @@ import { mayTouchProfile } from "./profile-gate";
 import { squadOffers } from "./offers";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
-import { mayStartSquadDownload, unusedSquadDownloads } from "./squad-downloads";
+import {
+  holdSquadDownloads,
+  leaveRunningForGame,
+  mayStartSquadDownload,
+  releaseSquadDownloads,
+  unusedSquadDownloads,
+} from "./squad-downloads";
 
 const ACTIVE = createProfileId("active");
 const OTHER = createProfileId("other");
@@ -195,5 +201,84 @@ describe("squad downloads", () => {
     expect(
       mayStartSquadDownload(state, ACTIVE, false, "placeholder", true),
     ).toBe(false);
+  });
+});
+
+const record = () => {
+  const calls: string[] = [];
+  return {
+    calls,
+    control: async (remoteId: string) => {
+      calls.push(remoteId);
+    },
+  };
+};
+
+const NEVER_FAILS = (remoteId: string) => {
+  throw new Error(`unexpected failure for ${remoteId}`);
+};
+
+describe("holdSquadDownloads", () => {
+  it("pauses only squad downloads still fetching, and resumes only those", async () => {
+    const paused = record();
+    await holdSquadDownloads(
+      [
+        squadDownload("fetching", ModStatus.Downloading),
+        squadDownload("extracting", ModStatus.Extracting),
+        squadDownload("user-paused", ModStatus.Paused),
+        squadDownload("done", ModStatus.Downloaded),
+        { remoteId: "own", status: ModStatus.Downloading },
+      ],
+      paused.control,
+    );
+    expect(paused.calls).toEqual(["fetching"]);
+
+    const resumed = record();
+    await releaseSquadDownloads(resumed.control, NEVER_FAILS);
+    expect(resumed.calls).toEqual(["fetching"]);
+
+    const again = record();
+    await releaseSquadDownloads(again.control, NEVER_FAILS);
+    expect(again.calls).toEqual([]);
+  });
+
+  it("also holds the friends' skins a launch left downloading, for that game only", async () => {
+    leaveRunningForGame(["launch-skin"]);
+    const launched = { remoteId: "launch-skin", status: ModStatus.Downloading };
+    const paused = record();
+    await holdSquadDownloads([launched], paused.control);
+    expect(paused.calls).toEqual(["launch-skin"]);
+    await releaseSquadDownloads(record().control, NEVER_FAILS);
+
+    const later = record();
+    await holdSquadDownloads([launched], later.control);
+    expect(later.calls).toEqual([]);
+  });
+
+  it("does not resume a download it failed to pause", async () => {
+    await holdSquadDownloads(
+      [squadDownload("ended", ModStatus.Downloading)],
+      async () => {
+        throw new Error("not active");
+      },
+    );
+    const resumed = record();
+    await releaseSquadDownloads(resumed.control, NEVER_FAILS);
+    expect(resumed.calls).toEqual([]);
+  });
+
+  it("reports a download that cannot resume, so it is not left paused", async () => {
+    await holdSquadDownloads(
+      [squadDownload("stuck", ModStatus.Downloading)],
+      record().control,
+    );
+    const failed: string[] = [];
+    await releaseSquadDownloads(
+      async () => {
+        throw new Error("gone");
+      },
+      (remoteId) => failed.push(remoteId),
+    );
+    expect(failed).toEqual(["stuck"]);
   });
 });

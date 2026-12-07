@@ -22,6 +22,7 @@ import {
   launchReceptionBudget,
   type MissingSquadSkin,
 } from "./reception";
+import { leaveRunningForGame } from "./squad-downloads";
 import { keepStaleSquadsHudOut } from "./squads-hud-library";
 import { useSquadsLaunchProgress } from "./squads-launch-progress";
 import type { SquadsLaunchRun } from "./squads-launch.types";
@@ -139,6 +140,7 @@ export const useSquadsLaunch = () => {
       deadline: waitEnds.signal,
     }).finally(() => clearTimeout(budget));
     if (outcome.cancelled) return false;
+    leaveRunningForGame(skins.map((skin) => skin.mod.remoteId));
     logger
       .withMetadata(outcome)
       .info("Downloaded squad skins before the launch");

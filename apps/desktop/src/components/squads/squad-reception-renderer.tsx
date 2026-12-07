@@ -4,9 +4,13 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useUnattendedModSwap } from "@/hooks/use-unattended-mod-swap";
 import { queryClient } from "@/lib/client";
+import { downloadManager } from "@/lib/download/manager";
 import { didGameExit } from "@/lib/gameinfo-auto-reset";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
-import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
+import {
+  activeSyncServerUrl,
+  nextMatchSkinsOn,
+} from "@/lib/squads/active-sync-server";
 import { watchFriendLoadouts } from "@/lib/squads/friend-loadouts";
 import { setModPageOpener } from "@/lib/squads/file-choice-store";
 import { setProposalToastRenderer } from "@/lib/squads/proposals";
@@ -16,11 +20,16 @@ import {
   setReceptionCycle,
 } from "@/lib/squads/reception";
 import { receptionCycle } from "@/lib/squads/reception-cycle";
+import {
+  holdSquadDownloads,
+  releaseSquadDownloads,
+} from "@/lib/squads/squad-downloads";
 import { useMatchmakingGuard } from "@/lib/squads/use-matchmaking-guard";
 import { squadsKey } from "@/lib/squads/use-squads";
 import { type State, usePersistedStore } from "@/lib/store";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { isGameRunning } from "@/lib/tauri-commands";
+import { ModStatus } from "@/types/mods";
 import { MissingSkinsPrompt } from "./missing-skins-prompt";
 import { SquadOfferToast } from "./squad-reception-offer-toast";
 
@@ -143,7 +152,24 @@ export const SquadReceptionRenderer = () => {
   useEffect(() => {
     const previous = wasRunning.current;
     wasRunning.current = gameRunning;
+    const state = usePersistedStore.getState();
+    // The next-match option shows friends' skins from those copies mid-game.
+    if (previous !== true && gameRunning === true && !nextMatchSkinsOn(state)) {
+      void holdSquadDownloads(state.localMods, (remoteId) =>
+        downloadManager.pauseDownload(remoteId),
+      );
+    }
     if (didGameExit(previous, gameRunning)) {
+      void releaseSquadDownloads(
+        (remoteId) => downloadManager.resumeDownload(remoteId),
+        (remoteId) => {
+          const store = usePersistedStore.getState();
+          const mod = store.localMods.find((m) => m.remoteId === remoteId);
+          if (mod?.status === ModStatus.Paused) {
+            store.setModStatus(remoteId, ModStatus.FailedToDownload);
+          }
+        },
+      );
       void requestReception("gameClosed");
     }
   }, [gameRunning]);
