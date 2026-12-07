@@ -298,13 +298,13 @@ AUR users have this automatically handled via the `.desktop` file.
 
 Deadlock has no macOS version, so on a Mac it runs inside a Windows-compatibility app: [CrossOver](https://www.codeweavers.com/crossover), [Highball](https://github.com/gauthierpiarrette/highball) or [Whisky](https://github.com/frankea/Whisky). You install Windows Steam in a bottle there, then install Deadlock from that Steam. The mod manager itself is a native Mac app that finds the game inside the bottle.
 
-**Requirements**
+#### Requirements
 
 - A Mac with Apple Silicon (M1 or later) on macOS 13 or later
 - CrossOver, Highball or Whisky, with Windows Steam and Deadlock installed in a bottle
 - Rosetta 2, which CrossOver needs. macOS offers to install it the first time an app asks for it.
 
-**Install**
+#### Install
 
 1. Download the `.dmg` from the [download page](https://deadlockmods.app/download) and drag Deadlock Mod Manager into Applications.
 2. Open it. The app isn't notarized by Apple, so macOS blocks the first launch. Go to **System Settings**, then **Privacy & Security**, and choose **Open Anyway**.
@@ -316,11 +316,9 @@ If the first launch says the app is damaged, remove the download quarantine in T
 xattr -dr com.apple.quarantine "/Applications/Deadlock Mod Manager.app"
 ```
 
-**Launching the game**
+#### Launching the game
 
-- **CrossOver**: Launch starts Steam in your bottle and opens Deadlock.
-- **Whisky and Highball**: Launch asks Whisky or Highball to start Deadlock. They ask you to confirm the first time. Launch options set in the mod manager aren't passed on.
-- **Other setups**: start Deadlock from the app that runs your Windows Steam. Your mods are already applied.
+With CrossOver, Launch starts Steam in your bottle and opens Deadlock. With Whisky or Highball, Launch hands the game to that app, which asks you to confirm the first time. Launch options set in the mod manager aren't passed on there. With any other setup, start Deadlock from the app that runs your Windows Steam; your mods are already applied.
 
 <Callout type='info' title='CrossOver bottles made from the command line'>
   A bottle made with `cxbottle --create` has no graphics backend, and Deadlock
