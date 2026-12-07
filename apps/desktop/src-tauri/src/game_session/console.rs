@@ -9,6 +9,8 @@ use chrono::{DateTime, Utc};
 pub use deadlock_discord_presence::console_log_path;
 
 const TAIL_BYTES: u64 = 8 * 1024;
+const COPY_PREFIX: &str = "console-";
+const KEPT_COPIES: usize = 10;
 
 /// engine2.dll prints these as the last lines of a normal quit
 /// (`ShutdownSource2Logging` is the very last).
@@ -34,9 +36,59 @@ pub fn run_ended_cleanly(path: &Path, started_at: DateTime<Utc>) -> bool {
   written_by_run && ended_cleanly(path) == Some(true)
 }
 
+/// Copies a finished run's log into `dir` as `console-<stamp>-<outcome>.log`,
+/// since the next launch truncates it, and keeps only the newest copies.
+/// `stamp` must sort by time.
+pub fn keep_copy(log: &Path, dir: &Path, stamp: &str, outcome: &str) -> std::io::Result<()> {
+  std::fs::create_dir_all(dir)?;
+  std::fs::copy(log, dir.join(format!("{COPY_PREFIX}{stamp}-{outcome}.log")))?;
+  let mut copies: Vec<_> = std::fs::read_dir(dir)?
+    .flatten()
+    .map(|entry| entry.path())
+    .filter(|path| {
+      path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with(COPY_PREFIX) && name.ends_with(".log"))
+    })
+    .collect();
+  copies.sort();
+  for old in copies.iter().rev().skip(KEPT_COPIES) {
+    std::fs::remove_file(old)?;
+  }
+  Ok(())
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn keeps_the_newest_copies_and_nothing_else() {
+    let game = tempfile::tempdir().unwrap();
+    let log = game.path().join("console.log");
+    std::fs::write(&log, "FPS: Avg=142.2\n").unwrap();
+    let dir = game.path().join("copies");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("notes.txt"), "mine").unwrap();
+
+    for day in 1..=KEPT_COPIES + 2 {
+      keep_copy(&log, &dir, &format!("202612{day:02}-120000"), "clean").unwrap();
+    }
+
+    let mut names: Vec<_> = std::fs::read_dir(&dir)
+      .unwrap()
+      .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+      .collect();
+    names.sort();
+    assert_eq!(names.len(), KEPT_COPIES + 1);
+    assert_eq!(names[0], "console-20261203-120000-clean.log");
+    assert!(names.contains(&"notes.txt".to_string()));
+    assert_eq!(
+      std::fs::read_to_string(dir.join("console-20261212-120000-clean.log")).unwrap(),
+      "FPS: Avg=142.2\n"
+    );
+  }
 
   const CLEAN_TAIL: &str = "[HostStateManager] Host activate: Quitting\r\nDispatching EventAppShutdown_t {\r\nMainLoop returning\r\nSource2Shutdown\r\nShutdownSource2Logging\r\n";
 
