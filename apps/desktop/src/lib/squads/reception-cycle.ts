@@ -157,25 +157,43 @@ const fetchSquads = async (origin: string): Promise<SignedInSquads | null> => {
   }
 };
 
-/**
- * Null until the catalog has finished a full crawl: before that a missing mod
- * proves nothing, and planning would take every friend skin back off.
- */
-const lookUpCatalog = async (
+type CatalogLookup = {
+  mods: Map<string, ModDto>;
+  /**
+   * False until the catalog has finished a full crawl: before that a missing
+   * mod proves nothing, and planning on it would take every friend skin back off.
+   */
+  complete: boolean;
+};
+
+/** Null while the catalog cannot be read at all. */
+export const lookUpCatalog = async (
   remoteIds: readonly string[],
-): Promise<Map<string, ModDto> | null> => {
+): Promise<CatalogLookup | null> => {
   const status = await inspectGameBananaCatalog();
-  if (!status.available || status.lastFullSyncAt === null) return null;
-  const found = new Map<string, ModDto>();
+  if (!status.available) return null;
+  const mods = new Map<string, ModDto>();
   // The favorites filter takes slugs; an empty one would match everything.
   for (let start = 0; start < remoteIds.length; start += CATALOG_CHUNK) {
     const page = await queryGameBananaCatalog({
       ...CATALOG_QUERY_DEFAULTS,
       favorites: remoteIds.slice(start, start + CATALOG_CHUNK),
     });
-    for (const mod of page.items) found.set(mod.remoteId, mod);
+    for (const mod of page.items) mods.set(mod.remoteId, mod);
   }
-  return found;
+  return { mods, complete: status.lastFullSyncAt !== null };
+};
+
+const logPendingSkins = (
+  friendSkinIds: Iterable<string>,
+  { mods, complete }: CatalogLookup,
+) => {
+  if (complete) return;
+  const pending = [...friendSkinIds].filter((id) => !mods.has(id)).length;
+  if (pending === 0 || !noticeOnce("catalog-pending-skins")) return;
+  logger
+    .withMetadata({ pending })
+    .info("Friend skins missing from the catalog wait for its first full sync");
 };
 
 /** Every uninstall and delete funnels into the store, so its state is where user overrides show. */
@@ -655,11 +673,13 @@ const planAndApply = async (
   const offers = squadOffers(members);
   if (signedIn) settleOffers(members, offers);
   const friendSkins = friendSkinHeroes(offers, records);
-  const catalog =
+  const lookup =
     members.length > 0
       ? await lookUpCatalog([...friendSkins.keys()])
-      : new Map<string, ModDto>();
-  if (catalog === null) return BLOCKED;
+      : { mods: new Map<string, ModDto>(), complete: true };
+  if (lookup === null) return BLOCKED;
+  logPendingSkins(friendSkins.keys(), lookup);
+  const catalog = lookup.mods;
   if (signedIn && policy.removesUnused) {
     await removeUnusedSquadDownloads(
       signedIn.squads.length,
@@ -682,6 +702,7 @@ const planAndApply = async (
       records.flatMap((record) => record.displacedRemoteIds),
       state.localMods,
       catalog,
+      lookup.complete,
     ),
     allowNsfw: selectAllowNsfwFromSquads(state),
     gameRunning: policy.gameRunning,

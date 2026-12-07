@@ -86,6 +86,8 @@ const blockReason = (
 type MemberSkins = {
   passing: LoadoutMod[];
   blocked: { mod: LoadoutMod; reason: SkipReason }[];
+  /** Absent from an incomplete catalog: kept on if placed, never placed or skipped. */
+  pending: LoadoutMod[];
 };
 
 /** The member's non-sound mods for the hero, split by the filters; the first passing one is their pick. */
@@ -95,7 +97,7 @@ const memberSkins = (
   input: PlanContext,
   countOffline: boolean,
 ): MemberSkins => {
-  const skins: MemberSkins = { passing: [], blocked: [] };
+  const skins: MemberSkins = { passing: [], blocked: [], pending: [] };
   if (member.mode === "ignore" || input.keepOwnSkinHeroes.has(heroKey)) {
     return skins;
   }
@@ -108,18 +110,22 @@ const memberSkins = (
     }
     const { mod } = offer;
     const verdict = input.verdicts.get(mod.remoteId);
+    // Every catalog filter reads the missing listing, so a pending mod skips them all.
     const reason =
-      blockReason(
-        verdict,
-        verdict?.skinForHero === true &&
-          !input.filedUnderSeveralHeroes.has(mod.remoteId),
-        input.allowNsfw,
-      ) ??
+      (verdict?.pending
+        ? null
+        : blockReason(
+            verdict,
+            verdict?.skinForHero === true &&
+              !input.filedUnderSeveralHeroes.has(mod.remoteId),
+            input.allowNsfw,
+          )) ??
       (input.dismissed.has(dismissedKey(member.memberId, heroKey, mod.remoteId))
         ? "dismissed"
         : null) ??
       (countOffline && !member.online ? "offline" : null);
     if (reason) skins.blocked.push({ mod, reason });
+    else if (verdict?.pending) skins.pending.push(mod);
     else skins.passing.push(mod);
   }
   return skins;
@@ -186,11 +192,16 @@ const planHero = (
     input.members.find((m) => m.memberId === record.memberId);
   const stillOffered = (record: ProvenanceRecord) => {
     const member = memberOf(record);
-    return member
-      ? memberSkins(member, heroKey, input, input.launching).passing.find(
-          (mod) => mod.remoteId === record.placedRemoteId,
-        )
-      : undefined;
+    if (!member) return undefined;
+    const { passing, pending } = memberSkins(
+      member,
+      heroKey,
+      input,
+      input.launching,
+    );
+    return [...passing, ...pending].find(
+      (mod) => mod.remoteId === record.placedRemoteId,
+    );
   };
   // A friend with a higher tier takes the hero over only if their skin will really go on:
   // in auto mode, with none of the user's own skins left to block it. Otherwise the placed skin stays.
@@ -226,7 +237,10 @@ const planHero = (
       record.state === "undoing" ? undefined : stillOffered(record);
     if (!kept && offered && !outranked(record)) {
       kept = record;
-      if (record.state !== "settled") {
+      if (
+        record.state !== "settled" &&
+        !input.verdicts.get(offered.remoteId)?.pending
+      ) {
         plan.install({
           kind: "install",
           mod: offered,

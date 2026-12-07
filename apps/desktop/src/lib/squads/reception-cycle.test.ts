@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
+import type { CatalogSyncStatusDto } from "@/types/generated/CatalogSyncStatusDto";
 import { createProfileId } from "@/types/profiles";
 import type { NextMatchSkins } from "./hot-swap";
 
@@ -96,7 +97,20 @@ mock.module("./own-skin-picks", () => ({
   releaseHeldOffers: () => {},
 }));
 
-const { receptionCycle, squadDownloadOptions } =
+let catalogStatus: Pick<CatalogSyncStatusDto, "available" | "lastFullSyncAt"> =
+  { available: true, lastFullSyncAt: null };
+mock.module("@/lib/gamebanana-catalog", () => ({
+  CATALOG_QUERY_DEFAULTS: {},
+  getGameBananaCatalogDownloads: async () => ({ downloads: [], count: 0 }),
+  inspectGameBananaCatalog: async () => catalogStatus,
+  queryGameBananaCatalog: async ({ favorites }: { favorites: string[] }) => ({
+    items: favorites
+      .filter((remoteId) => remoteId === "listed")
+      .map((remoteId) => ({ remoteId })),
+  }),
+}));
+
+const { lookUpCatalog, receptionCycle, squadDownloadOptions } =
   await import("./reception-cycle");
 const { requestReception, setReceptionCycle } = await import("./reception");
 const { listProposals, useSquadProposals } = await import("./proposals");
@@ -223,5 +237,22 @@ describe("receptionCycle", () => {
     await requestReception("poll");
     expect(cycles).toEqual(["change"]);
     setReceptionCycle(null);
+  });
+});
+
+describe("lookUpCatalog", () => {
+  it("reads a catalog that never finished a full sync, marked incomplete", async () => {
+    catalogStatus = { available: true, lastFullSyncAt: null };
+
+    const lookup = await lookUpCatalog(["listed", "absent"]);
+
+    expect(lookup?.complete).toBe(false);
+    expect([...(lookup?.mods.keys() ?? [])]).toEqual(["listed"]);
+  });
+
+  it("marks the lookup complete once a full sync finished", async () => {
+    catalogStatus = { available: true, lastFullSyncAt: 1_764_547_200 };
+
+    expect((await lookUpCatalog(["listed"]))?.complete).toBe(true);
   });
 });

@@ -19,6 +19,11 @@ export interface SquadMemberState {
 export interface ModVerdict {
   inCatalog: boolean;
   /**
+   * Absent from a catalog that has not finished a full crawl, which proves
+   * nothing: the mod is neither offered nor taken back off.
+   */
+  pending?: true;
+  /**
    * `isSkinForHero` on the receiver's own catalog or library record, for the
    * hero the friend filed it under; never taken from the friend's loadout. A
    * mod filed under several heroes counts as a skin for none.
