@@ -27,7 +27,7 @@ use crate::squads::guard;
 use crate::squads::hud::game_pak01;
 
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 9;
+const BUILD_VERSION: u32 = 10;
 /// The HUD script looks for portraits in `g0` to `g63`.
 const GENERATIONS: u8 = 64;
 

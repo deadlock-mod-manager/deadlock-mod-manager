@@ -36,6 +36,18 @@ const PORTRAITS: [&str; 5] = [
   "_mm_psd.vtex_c",
   "_sm_psd.vtex_c",
 ];
+const CARD: &str = "_card_psd.vtex_c";
+
+/// A portrait at the path the game itself loads, which the overlay leaves out
+/// so the file behind it never changes mid-session; the HUD shows the copies
+/// under `squads/` instead. A precaution after a driver crash while the game
+/// created a hero card texture from a freed buffer; the cause is not proven.
+fn is_native_portrait(key: &str) -> bool {
+  key.strip_prefix(HERO_IMAGES).is_some_and(|name| {
+    !name.contains('/')
+      && (name.ends_with(CARD) || PORTRAITS.iter().any(|suffix| name.ends_with(suffix)))
+  })
+}
 
 /// Image codes that are not their heroes' ids; any other image code is its
 /// hero's id, unless it is one of these ids.
@@ -169,8 +181,10 @@ fn is_cosmetic(key: &str) -> bool {
 ///
 /// Every cosmetic path a `resolved.hidden` pak ships that no skin and no map file does
 /// gets the base game's file from `vanilla`, which is only opened when there is
-/// one; paths the base game lacks are left out. Together they may add at most
-/// `max_skin_bytes`, with the hero portraits copied under `generation`.
+/// one; paths the base game lacks are left out. Native portraits are never
+/// packed, from skins or the base game: they only feed the copies. Together
+/// they may add at most `max_skin_bytes`, with the hero portraits copied under
+/// `generation`.
 ///
 /// shortcut: a hidden path that another, still shown mounted pak also ships
 /// gets the base game's file too. Leave such paths out if skins sharing
@@ -218,10 +232,12 @@ pub(super) fn build_overlay(
             path: key,
           }));
         }
-        skin_bytes += archive.entry_size(&entry).unwrap_or(0);
         sources.insert(key.clone(), pick_index);
-        archive_of.insert(key, selections.len());
-        selected.push(entry);
+        archive_of.insert(key.clone(), selections.len());
+        if !is_native_portrait(&key) {
+          skin_bytes += archive.entry_size(&entry).unwrap_or(0);
+          selected.push(entry);
+        }
       }
       selections.push((skin, archive, selected));
     }
@@ -246,9 +262,11 @@ pub(super) fn build_overlay(
   if let Some(base_game) = &base_game {
     for key in backfill {
       if let Some(size) = base_game.entry_size(&key) {
-        skin_bytes += size;
         sources.insert(key.clone(), resolved.shown.len());
-        vanilla_entries.push(key);
+        if !is_native_portrait(&key) {
+          skin_bytes += size;
+          vanilla_entries.push(key);
+        }
       }
     }
   }
@@ -309,12 +327,16 @@ pub(super) fn build_overlay(
     std::fs::write(file, bytes).map_err(Error::from)?;
   }
   std::fs::write(tree.join(MARKER), MARKER_TEXT).map_err(Error::from)?;
+  let shipped: usize = selections
+    .iter()
+    .map(|(_, _, selected)| selected.len())
+    .sum();
   // Packing holds the whole archive in memory; the skins' and pak01's indexes need not stay beside it.
   drop(selections);
   drop(base_game);
 
   let output = work.join("overlay.vpk");
-  let expected = map_entries.len() + skin_keys.len() + vanilla_entries.len() + portraits.len() + 1;
+  let expected = map_entries.len() + shipped + vanilla_entries.len() + portraits.len() + 1;
   let packed_count = vpkmanager::pack_directory(&tree, &output).map_err(|error| match error {
     vpkmanager::VpkManagerError::Io(io) => BuildError::Failed(Error::Io(io)),
     other => failed(format!("Could not pack the overlay: {other}")),

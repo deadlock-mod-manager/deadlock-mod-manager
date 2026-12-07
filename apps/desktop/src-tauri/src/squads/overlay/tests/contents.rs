@@ -312,6 +312,20 @@ fn squads_entries(overlay: &Path) -> Vec<String> {
   entries
 }
 
+/// The overlay's portraits at the paths the game itself loads.
+fn native_portraits(overlay: &Path) -> Vec<String> {
+  VpkArchive::open(overlay)
+    .unwrap()
+    .list_entries()
+    .into_iter()
+    .filter(|entry| {
+      entry
+        .strip_prefix(PORTRAIT)
+        .is_some_and(|name| !name.contains('/') && name.ends_with("_psd.vtex_c"))
+    })
+    .collect()
+}
+
 fn squads(generation: u8, names: &[&str]) -> Vec<String> {
   let mut paths: Vec<String> = names
     .iter()
@@ -373,6 +387,33 @@ fn portraits_are_copied_under_each_hero_id() {
   assert!([&b"bull"[..], b"bull gloat", b"kali", b"kali critical"].contains(&&read("marker")[..]));
 }
 
+#[test]
+fn native_portraits_are_left_out_but_other_hero_images_ship() {
+  let fixture = fixture();
+  let (card, background) = (
+    portrait("haze", "card"),
+    format!("{PORTRAIT}backgrounds/haze_bg_psd.vtex_c"),
+  );
+  let skin = fixture.skin(
+    None,
+    "100",
+    &[
+      (&portrait("haze", "vertical"), b"haze"),
+      (&card, b"haze card"),
+      (&background, b"haze bg"),
+    ],
+  );
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+
+  let overlay = fixture.overlay(None);
+  assert!(native_portraits(&overlay).is_empty());
+  assert_eq!(fixture.entry(None, &background), b"haze bg");
+  assert_eq!(
+    fixture.entry(None, &format!("{SQUADS}g1/haze_vertical_psd.vtex_c")),
+    b"haze"
+  );
+}
+
 /// A pick's vertical alone: the HUD falls back to it, so no other portrait of
 /// that hero is taken from the base game even when a hidden pak backfills it.
 #[test]
@@ -395,7 +436,7 @@ fn a_hero_takes_every_portrait_from_one_source() {
     squads_entries(&overlay),
     squads(1, &["haze_vertical", "marker"])
   );
-  assert_eq!(fixture.entry(None, &gloat), b"vanilla gloat");
+  assert!(native_portraits(&overlay).is_empty());
   assert_eq!(
     fixture.entry(None, &format!("{SQUADS}g1/marker_psd.vtex_c")),
     b"haze"
