@@ -4,6 +4,7 @@ import type { HotSwapStatus } from "./hot-swap";
 import {
   loadedLook,
   type OwnSkinSource,
+  pendingPickTiming,
   pickApplyProblem,
   pickNowOutcome,
   pickStatus,
@@ -396,5 +397,31 @@ describe("pickNowOutcome", () => {
       status: { kind: "notApplied" },
       drop: false,
     });
+  });
+});
+
+describe("pendingPickTiming", () => {
+  it("names the hideout while matchmaking or a match holds the pick", () => {
+    expect(pendingPickTiming({ kind: "paused" }, false)).toBe("hideout");
+    expect(pendingPickTiming({ kind: "inMatch" }, false)).toBe("hideout");
+  });
+
+  it("names the game's close when the pick waits for it", () => {
+    expect(pendingPickTiming({ kind: "waitsForClose" }, true)).toBe("close");
+    expect(
+      pendingPickTiming({ kind: "refused", reason: "tooLarge" }, true),
+    ).toBe("close");
+  });
+
+  it("promises no moment while skin changes are off or failed", () => {
+    expect(pendingPickTiming({ kind: "pausedMember" }, false)).toBe("later");
+    expect(pendingPickTiming({ kind: "pausedNoLog" }, false)).toBe("later");
+    expect(pendingPickTiming({ kind: "failed" }, false)).toBe("later");
+  });
+
+  it("keeps the next match for a pick on its way", () => {
+    expect(pendingPickTiming({ kind: "ready" }, false)).toBe("nextMatch");
+    expect(pendingPickTiming({ kind: "preparing" }, false)).toBe("nextMatch");
+    expect(pendingPickTiming(null, false)).toBe("nextMatch");
   });
 });

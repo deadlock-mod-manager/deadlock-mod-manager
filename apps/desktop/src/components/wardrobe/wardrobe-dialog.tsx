@@ -39,7 +39,7 @@ export const WardrobeDialog = () => {
     <Dialog onOpenChange={(next) => !next && hide()} open={open}>
       <DialogContent
         // A fixed height keeps the pop-up still while heroes and picks change.
-        className='flex h-[min(88vh,668px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[1160px] sm:rounded-2xl [&>button:last-child]:top-[31px] [&>button:last-child]:right-6 [&>button:last-child>svg]:size-[18px]'
+        className='flex h-[min(88vh,920px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[1160px] sm:rounded-2xl [&>button:last-child]:top-[31px] [&>button:last-child]:right-6 [&>button:last-child>svg]:size-[18px]'
         onCloseAutoFocus={(event) => {
           // The new page owns focus.
           if (leftPage.current) {

@@ -5298,7 +5298,6 @@
         "subtitleEmpty": "Pick the heroes your squad gets skins for. Until you do, they get the skin you wear on every hero.",
         "shared": "Shared with your squad",
         "count": "{{picked}} of {{max}}",
-        "hint": "Click a card's tier to change it",
         "legend": {
           "beats": "beats",
           "rest": "beats no tier, when friends share a skin for the same hero."
@@ -5308,20 +5307,13 @@
           "high": "Priority",
           "default": "No tier"
         },
-        "remove": "Remove {{hero}} from your main heroes",
         "defaultLook": "Default look",
         "changeInWardrobe": "Change in Wardrobe",
         "changeInWardrobeLabel": "Change your {{hero}} skin in the Wardrobe",
-        "add": {
-          "title": "Add a main",
-          "hint": "Or click any hero below"
-        },
-        "private": "Private, not shared",
-        "others": "Other heroes",
-        "addHero": "Add {{hero}} as a main",
-        "showAll": "Show all {{count}}",
-        "showFewer": "Show fewer",
-        "footer": "Your tier decides whose skin friends get when several of you share one for the same hero. On a tie, the skin already on stays."
+        "footer": "Your tier decides whose skin friends get when several of you share one for the same hero. On a tie, the skin already on stays.",
+        "allHeroes": "All heroes",
+        "gridHint": "Click a hero to add it or set its tier",
+        "heroOut": "{{hero}}, not in your main heroes"
       },
       "wardrobe": {
         "subtitle": {
@@ -5329,13 +5321,8 @@
           "nextMatch": "Your skins from My Mods, one per hero. A pick shows from your next match, no restart needed.",
           "view": "Your skins from My Mods, one per hero. While the game runs you can only look until changing skins between matches is on."
         },
-        "mainHeroes": "Main heroes",
-        "otherHeroes": "Other heroes",
-        "allHeroes": "All heroes",
         "skinCount_one": "{{count}} skin in your library, plus Default",
         "skinCount_other": "{{count}} skins in your library, plus Default",
-        "wear": "Wear",
-        "wearing": "Wearing",
         "done": "Done",
         "audience": {
           "seen_one": "{{names}} sees this on your {{hero}}",
@@ -5401,6 +5388,8 @@
     "now": "Now",
     "next": "Next match",
     "atClose": "At game close",
+    "inHideout": "In the hideout",
+    "nextLater": "Next",
     "installed": "Installed",
     "wearing": "Wearing now",
     "unavailable": {
@@ -5455,7 +5444,13 @@
       "closed": "Pick your own skins. With the game closed, they go on right away.",
       "off": "Turn on \"Change skins between matches\" in Squad settings to change your own skins while you play.",
       "open": "Open wardrobe"
-    }
+    },
+    "fromNextMatch": "From your next match",
+    "fromHideout": "Back in the hideout",
+    "fromClose": "After you close the game",
+    "fromLater": "Next",
+    "tierHint": "Right-click a hero to add it to your main heroes or set its priority",
+    "previewing": "Previewing"
   },
   "settings": {
     "searchPlaceholder": "Search settings",
@@ -6076,7 +6071,7 @@
     "featureTips": "Show feature tips",
     "featureTipsDescription": "Point out features you haven't tried yet, at most one tip every few days.",
     "modelPreview": "3D model preview",
-    "modelPreviewDescription": "Render skin models in the Hero Skins panel.",
+    "modelPreviewDescription": "Render skin models in Hero Skins, the Wardrobe and main heroes. Turn it off on a slower PC to see pictures instead.",
     "modelPreviewWarning": "The preview decodes a whole character model and renders it on your GPU. It is the slowest part of opening a skin, and not every skin can be decoded. An unusual or broken model may fail to load or, rarely, upset the graphics driver. Behaviour varies between graphics drivers and platforms; switch this off if previews are slow, blank or crash.",
     "heroSkins": "Hero Skins Page",
     "heroSkinsDescription": "What the Hero Skins page lists, and how picking an entry there behaves.",

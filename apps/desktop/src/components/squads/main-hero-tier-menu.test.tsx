@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, mock } from "bun:test";
+import { MAX_MAIN_HEROES } from "@deadlock-mods/shared";
 import { createInstance, type i18n as I18n } from "i18next";
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,15 +8,17 @@ import type { MainRoster } from "@/lib/squads/main-priorities";
 import en from "@/locales/en.json";
 
 const passThrough = ({ children }: { children?: ReactNode }) => <>{children}</>;
-mock.module("@deadlock-mods/ui/components/dropdown-menu", () => ({
-  DropdownMenu: passThrough,
-  DropdownMenuTrigger: passThrough,
-  DropdownMenuContent: ({ children }: { children?: ReactNode }) => (
-    <div role='menu'>{children}</div>
+const menuParts = (opener: string) => ({
+  Root: passThrough,
+  Trigger: passThrough,
+  Content: ({ children }: { children?: ReactNode }) => (
+    <div data-opener={opener} role='menu'>
+      {children}
+    </div>
   ),
-  DropdownMenuLabel: passThrough,
-  DropdownMenuSeparator: () => null,
-  DropdownMenuItem: ({
+  Label: passThrough,
+  Separator: () => null,
+  Item: ({
     children,
     disabled,
   }: {
@@ -26,6 +29,24 @@ mock.module("@deadlock-mods/ui/components/dropdown-menu", () => ({
       {children}
     </div>
   ),
+});
+const dropdown = menuParts("click");
+mock.module("@deadlock-mods/ui/components/dropdown-menu", () => ({
+  DropdownMenu: dropdown.Root,
+  DropdownMenuTrigger: dropdown.Trigger,
+  DropdownMenuContent: dropdown.Content,
+  DropdownMenuLabel: dropdown.Label,
+  DropdownMenuSeparator: dropdown.Separator,
+  DropdownMenuItem: dropdown.Item,
+}));
+const context = menuParts("contextmenu");
+mock.module("@deadlock-mods/ui/components/context-menu", () => ({
+  ContextMenu: context.Root,
+  ContextMenuTrigger: context.Trigger,
+  ContextMenuContent: context.Content,
+  ContextMenuLabel: context.Label,
+  ContextMenuSeparator: context.Separator,
+  ContextMenuItem: context.Item,
 }));
 
 const { MainHeroTierMenu } = await import("./main-hero-tier-menu");
@@ -95,6 +116,38 @@ describe("main hero tier menu", () => {
       "disabled Remove from roster",
       "Set priority",
       "Set top priority",
+      "disabled Remove priority",
+    ]);
+  });
+
+  it("opens on a right click when asked", () => {
+    const html = render(
+      <MainHeroTierMenu
+        hero='Haze'
+        onChange={() => undefined}
+        openOn='contextmenu'
+        roster={roster}>
+        <button type='button'>Haze</button>
+      </MainHeroTierMenu>,
+    );
+    expect(html).toContain('data-opener="contextmenu"');
+  });
+
+  it("offers nothing that adds a hero once the roster is full", () => {
+    const full: MainRoster = {
+      heroes: Array.from({ length: MAX_MAIN_HEROES }, (_, i) => `Hero ${i}`),
+      priorities: {},
+    };
+    const html = render(
+      <MainHeroTierMenu hero='Dynamo' onChange={() => undefined} roster={full}>
+        <button type='button'>Dynamo</button>
+      </MainHeroTierMenu>,
+    );
+    expect(menuItems(html)).toEqual([
+      "disabled Add to roster",
+      "disabled Remove from roster",
+      "disabled Set priority",
+      "disabled Set top priority",
       "disabled Remove priority",
     ]);
   });

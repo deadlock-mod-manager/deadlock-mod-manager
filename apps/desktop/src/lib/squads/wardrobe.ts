@@ -218,6 +218,27 @@ export const pickWaitsForClose = (
   status.kind === "waitsForClose" ||
   (status.kind === "refused" && hotSwap?.kind === "refused");
 
+/** When a pending pick will show, for the badge that names it. */
+export type PickTiming = "nextMatch" | "hideout" | "close" | "later";
+
+export const pendingPickTiming = (
+  status: PickStatus | null,
+  waitsForClose: boolean,
+): PickTiming => {
+  if (waitsForClose) return "close";
+  switch (status?.kind) {
+    case "paused":
+    case "inMatch":
+      return "hideout";
+    case "pausedNoLog":
+    case "pausedMember":
+    case "failed":
+      return "later";
+    default:
+      return "nextMatch";
+  }
+};
+
 /** Picks on their way into the next match, where the model and the icons arrive at different times. */
 const ON_THE_WAY: ReadonlySet<PickStatus["kind"]> = new Set([
   "preparing",
