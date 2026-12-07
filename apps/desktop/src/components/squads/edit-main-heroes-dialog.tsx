@@ -6,20 +6,14 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import {
-  CaretDownIcon,
-  CheckIcon,
-  InfoIcon,
-  SwordIcon,
-} from "@phosphor-icons/react";
-import { useMemo, useRef, useState } from "react";
+import { CheckIcon, InfoIcon, SwordIcon } from "@phosphor-icons/react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { heroesByTier, type MainRoster } from "@/lib/squads/main-priorities";
+import type { MainRoster } from "@/lib/squads/main-priorities";
 import { usePersistedStore } from "@/lib/store";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
-import { MainHeroSharedCard } from "./main-hero-shared-card";
-import { MainHeroesAddCard } from "./main-heroes-add-card";
-import { MainHeroesPrivateHeroes } from "./main-heroes-private-heroes";
+import { MainHeroRoster } from "./main-hero-roster";
+import { MainHeroesGrid } from "./main-heroes-grid";
 import { MainHeroesSuggestButton } from "./main-heroes-suggest-button";
 import { MainHeroesTierLegend } from "./main-heroes-tier-legend";
 import { useMainHeroesWornSkins } from "./use-main-heroes-worn-skins";
@@ -41,23 +35,16 @@ export const EditMainHeroesDialog = ({
   const setMainHeroes = usePersistedStore((state) => state.setMainHeroes);
   const showWardrobe = useWardrobeDialog((state) => state.show);
   const wornSkins = useMainHeroesWornSkins();
-  const [othersExpanded, setOthersExpanded] = useState(false);
-  const othersRef = useRef<HTMLUListElement>(null);
   const roster: MainRoster = useMemo(
     () => ({ heroes: mainHeroes, priorities: mainPriorities }),
     [mainHeroes, mainPriorities],
   );
   const onChange = (next: MainRoster) =>
     setMainHeroes(next.heroes, next.priorities);
-  const full = roster.heroes.length >= MAX_MAIN_HEROES;
 
   const changeInWardrobe = (hero: string) => {
     onOpenChange(false);
     showWardrobe(undefined, hero);
-  };
-  const focusOthers = () => {
-    setOthersExpanded(true);
-    othersRef.current?.querySelector("button")?.focus();
   };
 
   return (
@@ -86,57 +73,43 @@ export const EditMainHeroesDialog = ({
         <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-7 py-[22px]'>
           <section
             aria-labelledby='main-heroes-shared-title'
-            className='flex flex-col gap-6'>
-            <div className='flex flex-wrap items-center gap-2'>
-              <h3
-                className='flex items-center gap-2 font-bold text-[#A39C90] text-[11px] leading-[14px]'
-                id='main-heroes-shared-title'>
-                <span className='uppercase tracking-[1px]'>
-                  {t("squads.heroes.mains.shared")}
-                </span>
-                <span aria-live='polite' className='font-mono'>
-                  {t("squads.heroes.mains.count", {
-                    picked: roster.heroes.length,
-                    max: MAX_MAIN_HEROES,
-                  })}
-                </span>
-              </h3>
-              {roster.heroes.length > 0 && (
-                <p className='ml-auto flex items-center gap-1.5 text-muted-foreground text-xs leading-4'>
-                  <CaretDownIcon aria-hidden className='size-3.5' />
-                  {t("squads.heroes.mains.hint")}
-                </p>
-              )}
-            </div>
+            className='flex flex-col gap-4'>
+            <h3
+              className='flex items-center gap-2 font-bold text-[#A39C90] text-[11px] leading-[14px]'
+              id='main-heroes-shared-title'>
+              <span className='uppercase tracking-[1px]'>
+                {t("squads.heroes.mains.shared")}
+              </span>
+              <span aria-live='polite' className='font-mono'>
+                {t("squads.heroes.mains.count", {
+                  picked: roster.heroes.length,
+                  max: MAX_MAIN_HEROES,
+                })}
+              </span>
+            </h3>
             <MainHeroesTierLegend />
-            {roster.heroes.length === 0 && (
-              <p className='text-muted-foreground text-sm'>
-                {t("squads.advanced.mainHeroesNone")}
-              </p>
-            )}
-            <ul
-              aria-label={t("squads.heroes.mains.shared")}
-              className='flex flex-wrap gap-4'>
-              {heroesByTier(roster.heroes, roster.priorities).map((hero) => (
-                <MainHeroSharedCard
-                  hero={hero}
-                  key={hero}
-                  onChange={onChange}
-                  onChangeSkin={changeInWardrobe}
-                  roster={roster}
-                  skin={wornSkins.get(hero) ?? null}
-                />
-              ))}
-              {!full && <MainHeroesAddCard onAdd={focusOthers} />}
-            </ul>
+            <MainHeroRoster
+              onChange={onChange}
+              onChangeSkin={changeInWardrobe}
+              roster={roster}
+              wornSkins={wornSkins}
+            />
           </section>
-          <MainHeroesPrivateHeroes
-            expanded={othersExpanded}
-            listRef={othersRef}
-            onChange={onChange}
-            onExpandedChange={setOthersExpanded}
-            roster={roster}
-          />
+          <section
+            aria-labelledby='main-heroes-all-title'
+            className='flex flex-col gap-2 border-t pt-4'>
+            <h3
+              className='flex items-center gap-2 font-bold text-[#A39C90] text-[11px] leading-[14px]'
+              id='main-heroes-all-title'>
+              <span className='uppercase tracking-[1px]'>
+                {t("squads.heroes.mains.allHeroes")}
+              </span>
+              <span className='ml-auto font-normal text-muted-foreground text-xs normal-case tracking-normal'>
+                {t("squads.heroes.mains.gridHint")}
+              </span>
+            </h3>
+            <MainHeroesGrid onChange={onChange} roster={roster} />
+          </section>
         </div>
         <footer className='flex items-center gap-2.5 border-t px-7 py-4'>
           <InfoIcon
