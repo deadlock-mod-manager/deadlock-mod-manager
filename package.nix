@@ -37,7 +37,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # No cargoRoot: Cargo.lock is at the repo root.
   buildAndTestSubdir = "apps/desktop";
 
-  cargoHash = "sha256-QrH7Hrg7gyhoXKqi/oHjdNZOIwNsHisytKKnJfYH9S8=";
+  cargoHash = "sha256-sKTsj2zxOS5ia6/7ywFJEf5N6F6GdBy5QMlCxoH4AoA=";
 
   nativeBuildInputs = [
     rustPlatform.cargoSetupHook cargo-tauri.hook nodejs_26
