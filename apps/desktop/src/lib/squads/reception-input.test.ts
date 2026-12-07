@@ -36,6 +36,7 @@ const SELF = "76561198000000000";
 const ALICE = "76561198000000001";
 const BOB = "76561198000000002";
 const CAROL = "76561198000000003";
+const DAVE = "76561198000000004";
 const NOW = Date.parse("2026-11-01T12:00:00.000Z");
 const minutesAgo = (minutes: number) =>
   new Date(NOW - minutes * 60_000).toISOString();
@@ -82,21 +83,68 @@ const squad = (id: string, members: SquadMember[]): Squad => ({
 });
 
 describe("squadMembers", () => {
-  it("holds back a DMM friend's skins until they play with the user", () => {
+  it("holds back a DMM friend's skins while the game runs until they play with the user", () => {
     const squads = [
       squad("friends", [
         squadMember(SELF, "2026-10-01T00:00:00.000Z"),
         squadMember(ALICE, "2026-10-02T00:00:00.000Z", {
           playingWithMe: true,
         }),
-        squadMember(BOB, "2026-10-03T00:00:00.000Z", { playingWithMe: false }),
+        squadMember(BOB, "2026-10-03T00:00:00.000Z", {
+          playingWithMe: false,
+          lastSeenAt: minutesAgo(1),
+        }),
       ]),
     ];
-    const members = squadMembers(squads, SELF, reception({}), NOW);
+    const members = squadMembers(squads, SELF, reception({}), NOW, true);
 
     expect(members.map(({ memberId, online }) => [memberId, online])).toEqual([
       [ALICE, true],
       [BOB, false],
+    ]);
+  });
+
+  it("counts an online DMM friend not in another match or queue before the game runs, when no team can say who plays together", () => {
+    const squads = [
+      squad("friends", [
+        squadMember(SELF, "2026-10-01T00:00:00.000Z"),
+        squadMember(ALICE, "2026-10-02T00:00:00.000Z", {
+          playingWithMe: false,
+          lastSeenAt: minutesAgo(1),
+          inGame: true,
+          activity: { phase: "hideout" },
+        }),
+        squadMember(BOB, "2026-10-03T00:00:00.000Z", {
+          playingWithMe: false,
+          lastSeenAt: minutesAgo(30),
+        }),
+        squadMember(CAROL, "2026-10-04T00:00:00.000Z", {
+          playingWithMe: false,
+          lastSeenAt: minutesAgo(1),
+          inGame: true,
+          activity: { phase: "match" },
+        }),
+        squadMember(DAVE, "2026-10-05T00:00:00.000Z", {
+          playingWithMe: false,
+          lastSeenAt: minutesAgo(1),
+          inGame: true,
+          activity: { phase: "queue" },
+        }),
+      ]),
+    ];
+    const members = squadMembers(
+      squads,
+      SELF,
+      reception({}, { onlyWhenOnline: false }),
+      NOW,
+      false,
+    );
+
+    expect(members.map(({ memberId, online }) => [memberId, online])).toEqual([
+      [ALICE, true],
+      [BOB, false],
+      [CAROL, false],
+      [DAVE, false],
     ]);
   });
 
@@ -122,6 +170,7 @@ describe("squadMembers", () => {
         [memberReceptionKey("two", BOB)]: "auto",
       }),
       NOW,
+      false,
     );
 
     expect(members).toEqual([
@@ -152,6 +201,7 @@ describe("squadMembers", () => {
       SELF,
       reception(),
       NOW,
+      false,
     );
 
     expect(members).toEqual([
@@ -172,6 +222,7 @@ describe("squadMembers", () => {
         SELF,
         reception({ [memberReceptionKey("one", ALICE)]: "auto" }, overrides),
         NOW,
+        false,
       ).map((member) => member.mode);
 
     expect(modes({ receptionDefault: null })).toEqual(["ask", "ask"]);
@@ -194,6 +245,7 @@ describe("squadMembers", () => {
         { receptionDefault: "auto", askOnlySquads: ["one"] },
       ),
       NOW,
+      false,
     );
     expect(members.map((member) => member.mode)).toEqual(["auto", "ask"]);
 
@@ -247,9 +299,13 @@ describe("squadMembers", () => {
       ]),
     ];
     const online = (onlyWhenOnline: boolean) =>
-      squadMembers(squads, SELF, reception({}, { onlyWhenOnline }), NOW).map(
-        (member) => member.online,
-      );
+      squadMembers(
+        squads,
+        SELF,
+        reception({}, { onlyWhenOnline }),
+        NOW,
+        false,
+      ).map((member) => member.online);
 
     expect(online(true)).toEqual([true, false, true, true, false]);
     expect(online(false)).toEqual([true, true, true, true, true]);
@@ -273,6 +329,7 @@ describe("squadMembers", () => {
       SELF,
       reception(),
       NOW,
+      false,
     ).map((member) => member.priorities);
 
     expect(priorities).toEqual([{ Haze: "top" }, undefined, undefined]);
@@ -462,6 +519,7 @@ describe("NSFW friend skins", () => {
       SELF,
       reception({ [memberReceptionKey("one", ALICE)]: "auto" }),
       NOW,
+      false,
     );
     const verdicts = receiverVerdicts(
       friendSkinHeroes(squadOffers(members), []),
@@ -694,6 +752,7 @@ describe("a catalog before its first full sync", () => {
       SELF,
       reception({ [memberReceptionKey("one", ALICE)]: "auto" }),
       NOW,
+      false,
     );
   const placed: ProvenanceRecord = {
     profileId: PROFILE,

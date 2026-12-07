@@ -668,6 +668,7 @@ const planAndApply = async (
         signedIn.steamId,
         usePersistedStore.getState(),
         Date.now(),
+        policy.gameRunning,
       )
     : [];
   const offers = squadOffers(members);

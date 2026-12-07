@@ -52,8 +52,27 @@ export type ReceptionSettings = Pick<
 type SeenMember = Omit<SquadMemberState, "online"> & {
   joinedAt: number;
   presence: Presence;
-  /** Only the DMM backend says; there a friend's skins go on only while they play with the user. */
+  /** Undefined from self-hosted servers. */
   playingWithMe: boolean | undefined;
+  inMatchOrQueue: boolean;
+};
+
+/**
+ * The DMM backend confirms a friend plays with the user from the user's own live team, which
+ * only exists while the game runs. Before that, as at launch, an online friend who is not
+ * already in a match or queue without the user is the best guess.
+ */
+const countsAsOnline = (
+  { playingWithMe, presence, inMatchOrQueue }: SeenMember,
+  gameRunning: boolean,
+  onlyWhenOnline: boolean,
+): boolean => {
+  if (playingWithMe === undefined) {
+    return !onlyWhenOnline || presence !== "offline";
+  }
+  if (gameRunning) return playingWithMe;
+  if (playingWithMe) return true;
+  return presence !== "offline" && !inMatchOrQueue;
 };
 
 /**
@@ -66,6 +85,7 @@ export const squadMembers = (
   selfSteamId: string,
   settings: ReceptionSettings,
   now: number,
+  gameRunning: boolean,
 ): SquadMemberState[] => {
   const seen = new Map<string, SeenMember>();
   for (const squad of squads) {
@@ -76,6 +96,8 @@ export const squadMembers = (
       const joinedAt = joinTime(member.joinedAt);
       const presence = memberPresence(member.lastSeenAt, now);
       const priorities = memberPriorities(member);
+      const phase = member.activity?.phase;
+      const inMatchOrQueue = phase === "match" || phase === "queue";
       const known = seen.get(member.steamId);
       if (!known) {
         seen.set(member.steamId, {
@@ -86,6 +108,7 @@ export const squadMembers = (
           presence,
           priorities,
           playingWithMe: member.playingWithMe,
+          inMatchOrQueue,
         });
         continue;
       }
@@ -96,6 +119,7 @@ export const squadMembers = (
       if (member.playingWithMe !== undefined) {
         known.playingWithMe = known.playingWithMe || member.playingWithMe;
       }
+      known.inMatchOrQueue ||= inMatchOrQueue;
       known.published ??= published;
       known.priorities ??= priorities;
       known.joinedAt = Math.min(known.joinedAt, joinedAt);
@@ -105,17 +129,13 @@ export const squadMembers = (
     .sort(
       (a, b) => a.joinedAt - b.joinedAt || a.memberId.localeCompare(b.memberId),
     )
-    .map(
-      ({ memberId, mode, published, presence, priorities, playingWithMe }) => ({
-        memberId,
-        mode,
-        published,
-        online:
-          playingWithMe !== false &&
-          (!settings.onlyWhenOnline || presence !== "offline"),
-        priorities,
-      }),
-    );
+    .map((member) => ({
+      memberId: member.memberId,
+      mode: member.mode,
+      published: member.published,
+      online: countsAsOnline(member, gameRunning, settings.onlyWhenOnline),
+      priorities: member.priorities,
+    }));
 };
 
 /** Members whose offers may download before the user answers them: answered in every squad they share. */
