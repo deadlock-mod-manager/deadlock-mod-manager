@@ -426,8 +426,14 @@ const SidebarItemComponent = ({
       tooltip={item.tooltipLabel}>
       <Link draggable='false' to={item.url ?? "/"}>
         {renderIcon(item, titleProps.isActive)}
-        {item.title(titleProps)}
-        {showNewBadge && <NewBadge />}
+        {showNewBadge ? (
+          <div className='flex w-full min-w-0 items-center justify-between gap-2 [&>span:first-child]:truncate'>
+            {item.title(titleProps)}
+            <NewBadge />
+          </div>
+        ) : (
+          item.title(titleProps)
+        )}
       </Link>
     </SidebarMenuButton>
   );
