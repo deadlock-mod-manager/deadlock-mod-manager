@@ -1,0 +1,438 @@
+//! Windows Steam inside a Wine prefix (a "bottle"). Deadlock ships no macOS
+//! depot, so on a Mac the game only exists in a bottle where Windows Steam
+//! installed the Windows build. Steam's files there record Windows paths, which
+//! only make sense through the bottle's `dosdevices/` drive links.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use keyvalues_parser::Vdf;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wrapper {
+  CrossOver,
+  Highball,
+  Whisky,
+  Other,
+}
+
+/// A prefix a wrapper manages, before we know whether it holds Steam.
+struct Bottle {
+  wrapper: Wrapper,
+  name: String,
+  prefix: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SteamBottle {
+  pub wrapper: Wrapper,
+  pub name: String,
+  pub steam_root: PathBuf,
+}
+
+enum Layout {
+  /// Every child folder is a prefix.
+  Folders,
+  /// Every child `.app` wrapper keeps its prefix at `Contents/SharedSupport/prefix`.
+  AppWrappers,
+  /// The folder itself is the prefix.
+  Prefix,
+}
+
+struct Location {
+  wrapper: Wrapper,
+  dir: PathBuf,
+  layout: Layout,
+}
+
+const STEAM_SUBPATHS: [&str; 2] = [
+  "drive_c/Program Files (x86)/Steam",
+  "drive_c/Program Files/Steam",
+];
+
+/// Where each wrapper keeps its prefixes, in the order they are searched.
+fn locations(home: &Path) -> Vec<Location> {
+  let support = home.join("Library/Application Support");
+  let containers = home.join("Library/Containers");
+  let mut locations = vec![
+    Location {
+      wrapper: Wrapper::CrossOver,
+      dir: support.join("CrossOver/Bottles"),
+      layout: Layout::Folders,
+    },
+    Location {
+      wrapper: Wrapper::Highball,
+      dir: highball_home(&support).join("bottles"),
+      layout: Layout::Folders,
+    },
+  ];
+  // The fork took over after the original was archived; both may hold bottles.
+  for bundle in ["com.franke.Whisky", "com.isaacmarovitz.Whisky"] {
+    locations.push(Location {
+      wrapper: Wrapper::Whisky,
+      dir: containers.join(bundle).join("Bottles"),
+      layout: Layout::Folders,
+    });
+  }
+  for dir in [
+    home.join("Applications/Sikarugir"),
+    PathBuf::from("/Applications/Sikarugir"),
+  ] {
+    locations.push(Location {
+      wrapper: Wrapper::Other,
+      dir,
+      layout: Layout::AppWrappers,
+    });
+  }
+  locations.push(Location {
+    wrapper: Wrapper::Other,
+    dir: support.join("MacVolvo/environment"),
+    layout: Layout::Prefix,
+  });
+  locations
+}
+
+/// Highball moves its whole data folder when `config.json` sets `home`.
+fn highball_home(support: &Path) -> PathBuf {
+  let default = support.join("Highball");
+  std::fs::read_to_string(default.join("config.json"))
+    .ok()
+    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+    .and_then(|config| config.get("home")?.as_str().map(PathBuf::from))
+    .unwrap_or(default)
+}
+
+fn child_dirs(dir: &Path) -> Vec<PathBuf> {
+  let Ok(entries) = std::fs::read_dir(dir) else {
+    return Vec::new();
+  };
+  let mut dirs: Vec<PathBuf> = entries
+    .filter_map(Result::ok)
+    .map(|entry| entry.path())
+    .filter(|path| path.is_dir())
+    .collect();
+  dirs.sort();
+  dirs
+}
+
+fn bottles_in(location: &Location) -> Vec<Bottle> {
+  let bottle = |name: &Path, prefix: PathBuf| Bottle {
+    wrapper: location.wrapper,
+    name: name
+      .file_stem()
+      .map(|stem| stem.to_string_lossy().into_owned())
+      .unwrap_or_default(),
+    prefix,
+  };
+  match location.layout {
+    Layout::Folders => child_dirs(&location.dir)
+      .into_iter()
+      .map(|dir| bottle(&dir, dir.clone()))
+      .collect(),
+    Layout::AppWrappers => child_dirs(&location.dir)
+      .into_iter()
+      .filter(|dir| dir.extension().is_some_and(|ext| ext == "app"))
+      .map(|app| bottle(&app, app.join("Contents/SharedSupport/prefix")))
+      .collect(),
+    Layout::Prefix => vec![bottle(&location.dir, location.dir.clone())],
+  }
+}
+
+/// Every known bottle under `home` that holds a Windows Steam install.
+pub fn find_steam_bottles(home: &Path) -> Vec<SteamBottle> {
+  locations(home)
+    .iter()
+    .flat_map(bottles_in)
+    .filter_map(|bottle| {
+      let steam_root = STEAM_SUBPATHS
+        .iter()
+        .map(|subpath| bottle.prefix.join(subpath))
+        .find(|path| path.is_dir())?;
+      Some(SteamBottle {
+        wrapper: bottle.wrapper,
+        name: bottle.name,
+        steam_root,
+      })
+    })
+    .collect()
+}
+
+/// The prefix holding `path`: the parent of its `drive_c` ancestor. Works for
+/// any wrapper, including a Steam folder the user picked by hand.
+pub fn prefix_of(path: &Path) -> Option<&Path> {
+  path
+    .ancestors()
+    .find(|ancestor| ancestor.file_name().is_some_and(|name| name == "drive_c"))?
+    .parent()
+}
+
+/// Drive letters (lowercase) mapped to host paths by `<prefix>/dosdevices`.
+fn drive_map(prefix: &Path) -> HashMap<char, PathBuf> {
+  let dosdevices = prefix.join("dosdevices");
+  let Ok(entries) = std::fs::read_dir(&dosdevices) else {
+    return HashMap::new();
+  };
+  entries
+    .filter_map(Result::ok)
+    .filter_map(|entry| {
+      let name = entry.file_name();
+      // Only drive links ("c:"); Wine also creates "com1" and raw "c::" devices.
+      let letter = match name.to_str()?.as_bytes() {
+        [letter, b':'] if letter.is_ascii_alphabetic() => char::from(letter.to_ascii_lowercase()),
+        _ => return None,
+      };
+      let link = entry.path();
+      let target = match std::fs::read_link(&link) {
+        Ok(target) if target.is_absolute() => target,
+        Ok(target) => dosdevices.join(target),
+        // Some prefixes use a real folder instead of a symlink.
+        Err(_) => link,
+      };
+      Some((letter, target))
+    })
+    .collect()
+}
+
+/// The host path of a Windows path such as `D:\SteamLibrary`, or `None` when
+/// the bottle does not map that drive. `z:` conventionally maps to `/`, so a
+/// result can point outside the bottle.
+fn host_path(drives: &HashMap<char, PathBuf>, windows_path: &str) -> Option<PathBuf> {
+  let (drive, rest) = windows_path.split_once(':')?;
+  let mut drive = drive.chars();
+  let (Some(letter), None) = (drive.next(), drive.next()) else {
+    return None;
+  };
+  let mut path = drives.get(&letter.to_ascii_lowercase())?.clone();
+  path.extend(rest.split(['\\', '/']).filter(|part| !part.is_empty()));
+  Some(path)
+}
+
+/// The library paths recorded in `libraryfolders.vdf`, as Steam wrote them.
+fn recorded_library_paths(steam_root: &Path) -> Vec<String> {
+  let Ok(text) = std::fs::read_to_string(steam_root.join("steamapps/libraryfolders.vdf")) else {
+    return Vec::new();
+  };
+  let Ok(vdf) = keyvalues_parser::parse(&text).map(Vdf::from) else {
+    log::warn!(
+      "Could not parse libraryfolders.vdf in {}",
+      steam_root.display()
+    );
+    return Vec::new();
+  };
+  let Some(folders) = vdf.value.get_obj() else {
+    return Vec::new();
+  };
+  folders
+    .iter()
+    .filter(|(key, _)| key.parse::<u32>().is_ok())
+    .filter_map(|(_, values)| {
+      let path = values.first()?.get_obj()?.get("path")?.first()?.get_str()?;
+      Some(path.to_owned())
+    })
+    .collect()
+}
+
+/// Host paths of every Steam library of a Steam install inside a bottle, the
+/// install itself first. Libraries on drives the bottle no longer maps are
+/// left out rather than guessed at.
+fn library_dirs(steam_root: &Path) -> Vec<PathBuf> {
+  let drives = prefix_of(steam_root).map(drive_map).unwrap_or_default();
+  let mut dirs = vec![steam_root.to_path_buf()];
+  for recorded in recorded_library_paths(steam_root) {
+    match host_path(&drives, &recorded) {
+      Some(dir) if !dirs.contains(&dir) => dirs.push(dir),
+      Some(_) => {}
+      None => log::warn!("Skipping Steam library on an unmapped drive: {recorded}"),
+    }
+  }
+  dirs
+}
+
+/// The install folder of `app_id` in any library of a Steam install inside a
+/// bottle.
+pub fn find_app_dir(steam_root: &Path, app_id: u32) -> Option<PathBuf> {
+  library_dirs(steam_root).into_iter().find_map(|dir| {
+    let library = steamlocate::Library::from_dir(&dir).ok()?;
+    let app = library.app(app_id)?.ok()?;
+    Some(library.resolve_app_dir(&app)).filter(|path| path.is_dir())
+  })
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use std::fs;
+
+  const APP_ID: u32 = 1422450;
+
+  fn steam_in(prefix: &Path) -> PathBuf {
+    let steam = prefix.join("drive_c/Program Files (x86)/Steam");
+    fs::create_dir_all(steam.join("steamapps")).unwrap();
+    steam
+  }
+
+  fn install_app(library: &Path) -> PathBuf {
+    let steamapps = library.join("steamapps");
+    fs::create_dir_all(steamapps.join("common/Deadlock")).unwrap();
+    fs::write(
+      steamapps.join(format!("appmanifest_{APP_ID}.acf")),
+      format!(
+        "\"AppState\"\n{{\n\t\"appid\"\t\t\"{APP_ID}\"\n\t\"name\"\t\t\"Deadlock\"\n\t\"installdir\"\t\t\"Deadlock\"\n}}\n"
+      ),
+    )
+    .unwrap();
+    steamapps.join("common/Deadlock")
+  }
+
+  fn record_libraries(steam: &Path, paths: &[&str]) {
+    let entries: String = paths
+      .iter()
+      .enumerate()
+      .map(|(index, path)| {
+        let escaped = path.replace('\\', "\\\\");
+        format!("\t\"{index}\"\n\t{{\n\t\t\"path\"\t\t\"{escaped}\"\n\t}}\n")
+      })
+      .collect();
+    fs::write(
+      steam.join("steamapps/libraryfolders.vdf"),
+      format!("\"libraryfolders\"\n{{\n{entries}}}\n"),
+    )
+    .unwrap();
+  }
+
+  /// Links `dosdevices/<x>:` to `target`, as Wine does. Drive names contain a
+  /// colon, which Windows filenames can't, so these tests run on Unix only.
+  #[cfg(unix)]
+  fn map_drive(prefix: &Path, letter: char, target: &Path) {
+    let dosdevices = prefix.join("dosdevices");
+    fs::create_dir_all(&dosdevices).unwrap();
+    fs::create_dir_all(target).unwrap();
+    std::os::unix::fs::symlink(target, dosdevices.join(format!("{letter}:"))).unwrap();
+  }
+
+  #[test]
+  fn translates_windows_paths_through_the_drive_map() {
+    let drives = HashMap::from([
+      ('c', PathBuf::from("/bottle/drive_c")),
+      ('z', PathBuf::from("/")),
+    ]);
+
+    assert_eq!(
+      host_path(&drives, r"C:\Program Files (x86)\Steam"),
+      Some(PathBuf::from("/bottle/drive_c/Program Files (x86)/Steam"))
+    );
+    assert_eq!(
+      host_path(&drives, r"z:\\Users\\me\\SteamLibrary"),
+      Some(PathBuf::from("/Users/me/SteamLibrary"))
+    );
+    assert_eq!(host_path(&drives, r"D:\SteamLibrary"), None);
+    assert_eq!(host_path(&drives, "relative/path"), None);
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn reads_only_drive_links_from_dosdevices() {
+    let temp = tempfile::tempdir().unwrap();
+    let c = temp.path().join("drive_c");
+    map_drive(temp.path(), 'c', &c);
+    fs::create_dir_all(temp.path().join("dosdevices/com1")).unwrap();
+    fs::create_dir_all(temp.path().join("dosdevices/d::")).unwrap();
+
+    assert_eq!(drive_map(temp.path()), HashMap::from([('c', c)]));
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn finds_the_game_in_a_library_on_another_bottle_drive() {
+    let temp = tempfile::tempdir().unwrap();
+    let prefix = temp.path().join("Bottles/Steam");
+    let steam = steam_in(&prefix);
+    let external = temp.path().join("External");
+    map_drive(&prefix, 'd', &external);
+    let game = install_app(&external.join("SteamLibrary"));
+    record_libraries(
+      &steam,
+      &[
+        r"C:\Program Files (x86)\Steam",
+        r"D:\SteamLibrary",
+        r"E:\Gone",
+      ],
+    );
+
+    assert_eq!(find_app_dir(&steam, APP_ID), Some(game));
+  }
+
+  #[test]
+  fn finds_the_game_in_the_install_itself_without_a_drive_map() {
+    let temp = tempfile::tempdir().unwrap();
+    let steam = steam_in(temp.path());
+    let game = install_app(&steam);
+    record_libraries(&steam, &[r"C:\Program Files (x86)\Steam"]);
+
+    assert_eq!(find_app_dir(&steam, APP_ID), Some(game));
+  }
+
+  #[test]
+  fn finds_steam_bottles_of_every_wrapper() {
+    let home = tempfile::tempdir().unwrap();
+    let support = home.path().join("Library/Application Support");
+    steam_in(&support.join("CrossOver/Bottles/Deadlock"));
+    steam_in(&support.join("Highball/bottles/games"));
+    steam_in(
+      &home
+        .path()
+        .join("Library/Containers/com.franke.Whisky/Bottles/1234"),
+    );
+    steam_in(
+      &home
+        .path()
+        .join("Applications/Sikarugir/Steam.app/Contents/SharedSupport/prefix"),
+    );
+    fs::create_dir_all(support.join("CrossOver/Bottles/NoSteam/drive_c")).unwrap();
+
+    let found: Vec<(Wrapper, String)> = find_steam_bottles(home.path())
+      .into_iter()
+      .map(|bottle| (bottle.wrapper, bottle.name))
+      .collect();
+
+    assert_eq!(
+      found,
+      [
+        (Wrapper::CrossOver, "Deadlock".to_owned()),
+        (Wrapper::Highball, "games".to_owned()),
+        (Wrapper::Whisky, "1234".to_owned()),
+        (Wrapper::Other, "Steam".to_owned()),
+      ]
+    );
+  }
+
+  #[test]
+  fn follows_a_moved_highball_home() {
+    let home = tempfile::tempdir().unwrap();
+    let moved = home.path().join("Games/Highball");
+    let config = home.path().join("Library/Application Support/Highball");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(
+      config.join("config.json"),
+      serde_json::json!({ "home": moved }).to_string(),
+    )
+    .unwrap();
+    steam_in(&moved.join("bottles/games"));
+
+    let found = find_steam_bottles(home.path());
+
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+      found[0].steam_root,
+      moved.join("bottles/games/drive_c/Program Files (x86)/Steam")
+    );
+  }
+
+  #[test]
+  fn finds_the_prefix_of_a_path_inside_it() {
+    let steam = Path::new("/Bottles/Steam/drive_c/Program Files (x86)/Steam");
+
+    assert_eq!(prefix_of(steam), Some(Path::new("/Bottles/Steam")));
+    assert_eq!(prefix_of(Path::new("/Users/me/Steam")), None);
+  }
+}

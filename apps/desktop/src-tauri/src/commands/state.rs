@@ -41,6 +41,15 @@ pub(crate) fn game_path() -> Result<PathBuf, Error> {
     .ok_or(Error::GamePathNotSet)
 }
 
+/// The Steam install every reader of Steam's own files should use: the one set
+/// by hand, else the detected one (on macOS, Windows Steam inside a bottle).
+pub(crate) fn steam_path() -> Result<PathBuf, Error> {
+  MANAGER
+    .lock()
+    .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".to_string()))?
+    .find_steam_path()
+}
+
 pub fn get_api_url() -> String {
   if let Some(configuration) = crate::runtime_environment::current().e2e()
     && let Some(endpoint) = configuration

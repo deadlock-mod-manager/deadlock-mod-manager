@@ -162,6 +162,27 @@ fn linux_fallback_steam_dirs(home_dir: &Path, snap_dir: &Path) -> Vec<steamlocat
   steam_dirs
 }
 
+/// Windows Steam in every Wine bottle we know of.
+#[cfg(target_os = "macos")]
+fn macos_bottle_steam_dirs() -> Vec<steamlocate::SteamDir> {
+  let Some(home) = dirs::home_dir() else {
+    return Vec::new();
+  };
+  let mut steam_dirs = Vec::new();
+  for bottle in crate::mod_manager::wine_bottle::find_steam_bottles(&home) {
+    if let Ok(steam_dir) = steamlocate::SteamDir::from_dir(&bottle.steam_root) {
+      log::info!(
+        "Steam found in {:?} bottle {:?}: {}",
+        bottle.wrapper,
+        bottle.name,
+        bottle.steam_root.display()
+      );
+      push_unique_steam_dir(&mut steam_dirs, steam_dir);
+    }
+  }
+  steam_dirs
+}
+
 /// steamlocate only reads `InstallPath` under HKLM, which a moved or restored
 /// Steam can leave missing or pointing at an old folder. Steam rewrites the
 /// per-user `SteamPath` on every start, and most installs use the default folder.
@@ -198,10 +219,28 @@ fn steam_executable(steam_dir: &steamlocate::SteamDir) -> PathBuf {
   #[cfg(target_os = "linux")]
   let steam_exe = steam_dir.path().join("steam.sh");
 
+  // Native Mac Steam can't install Deadlock; only Windows Steam in a bottle can.
   #[cfg(target_os = "macos")]
-  let steam_exe = steam_dir.path().join("steam");
+  let steam_exe = steam_dir.path().join("steam.exe");
 
   steam_exe
+}
+
+fn find_game_in(steam_dir: &steamlocate::SteamDir) -> Result<Option<PathBuf>, steamlocate::Error> {
+  // A bottle's libraryfolders.vdf records Windows paths, which steamlocate
+  // can't open on the host.
+  #[cfg(target_os = "macos")]
+  if crate::mod_manager::wine_bottle::prefix_of(steam_dir.path()).is_some() {
+    return Ok(crate::mod_manager::wine_bottle::find_app_dir(
+      steam_dir.path(),
+      DEADLOCK_APP_ID,
+    ));
+  }
+  Ok(
+    steam_dir
+      .find_app(DEADLOCK_APP_ID)?
+      .map(|(game, library)| library.resolve_app_dir(&game)),
+  )
 }
 
 fn resolve_game_from_steam_dirs(
@@ -210,9 +249,8 @@ fn resolve_game_from_steam_dirs(
   let total_candidates = steam_dirs.len();
 
   for (index, steam_dir) in steam_dirs.into_iter().enumerate() {
-    match steam_dir.find_app(DEADLOCK_APP_ID) {
-      Ok(Some((game, library))) => {
-        let game_path = library.resolve_app_dir(&game);
+    match find_game_in(&steam_dir) {
+      Ok(Some(game_path)) => {
         if game_path.exists() {
           return Some((steam_dir, game_path));
         }
@@ -445,6 +483,12 @@ impl SteamManager {
     let mut steam_dirs = Vec::new();
 
     if let Some(steam_dir) = self.steam_dir.clone() {
+      push_unique_steam_dir(&mut steam_dirs, steam_dir);
+    }
+
+    // Ahead of steamlocate's pick, native Mac Steam, which never has the game.
+    #[cfg(target_os = "macos")]
+    for steam_dir in macos_bottle_steam_dirs() {
       push_unique_steam_dir(&mut steam_dirs, steam_dir);
     }
 

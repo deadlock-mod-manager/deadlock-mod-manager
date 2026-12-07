@@ -1,5 +1,13 @@
+use std::path::PathBuf;
+
 use crate::errors::Error;
 use crate::steam_user::{self, SteamAccountDto, SteamFriendDto};
+
+fn located_steam(purpose: &str) -> Option<PathBuf> {
+  super::state::steam_path()
+    .inspect_err(|e| log::warn!("cannot locate Steam for {purpose}: {e}"))
+    .ok()
+}
 
 /// Remembered Steam accounts, the one currently signed in first. Read-only: no
 /// credentials are touched, so this needs no consent gate.
@@ -11,12 +19,16 @@ pub async fn get_steam_accounts() -> Result<Vec<SteamAccountDto>, Error> {
   if crate::runtime_environment::is_e2e_active() {
     return Ok(Vec::new());
   }
-  let accounts = tauri::async_runtime::spawn_blocking(steam_user::list_accounts)
-    .await
-    .unwrap_or_else(|e| {
-      log::warn!("steam account detection task failed: {e}");
-      Vec::new()
-    });
+  let accounts = tauri::async_runtime::spawn_blocking(|| {
+    located_steam("account detection")
+      .map(|steam| steam_user::list_accounts_in(&steam))
+      .unwrap_or_default()
+  })
+  .await
+  .unwrap_or_else(|e| {
+    log::warn!("steam account detection task failed: {e}");
+    Vec::new()
+  });
   Ok(accounts)
 }
 
@@ -30,11 +42,15 @@ pub async fn get_steam_friends(steam_id64: String) -> Result<Vec<SteamFriendDto>
   if crate::runtime_environment::is_e2e_active() {
     return Ok(Vec::new());
   }
-  let friends = tauri::async_runtime::spawn_blocking(move || steam_user::list_friends(steam_id64))
-    .await
-    .unwrap_or_else(|e| {
-      log::warn!("steam friends task failed: {e}");
-      Vec::new()
-    });
+  let friends = tauri::async_runtime::spawn_blocking(move || {
+    located_steam("the friends list")
+      .map(|steam| steam_user::list_friends_in(&steam, steam_id64))
+      .unwrap_or_default()
+  })
+  .await
+  .unwrap_or_else(|e| {
+    log::warn!("steam friends task failed: {e}");
+    Vec::new()
+  });
   Ok(friends)
 }
