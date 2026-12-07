@@ -108,6 +108,13 @@ export const selectRecommendedDownload = (
   return eligibleDownloads[0] ?? null;
 };
 
+/** macOS builds started shipping later than the others, so older releases have none. */
+export const hasMacDownload = (downloads: PlatformDownload[]): boolean =>
+  downloads.some(
+    (download) =>
+      download.platform === "macos" && download.installerType === "dmg",
+  );
+
 const isSignatureFile = (download: PlatformDownload): boolean =>
   download.installerType === "sig" ||
   download.filename.toLowerCase().endsWith(".sig");

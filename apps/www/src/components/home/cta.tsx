@@ -49,14 +49,21 @@ const NoteCheck = () => (
 /**
  * The page's one primary action: download the right build for this OS. When a
  * direct download starts, a note confirms it and names the next step. Phones,
- * tablets and Macs can't run the app, so they get SendToPcCta instead.
+ * tablets, and Macs while no macOS build ships, get SendToPcCta instead.
  */
 export const DownloadCta = () => {
   const { t } = useTranslation("common");
-  const { os, mobile, canInstall, linkProps } = usePlatformDownload();
+  const { os, mobile, canInstall, availableNote, linkProps } =
+    usePlatformDownload();
   const [started, setStarted] = useState(false);
 
-  if (!canInstall) return <SendToPcCta preferShare={mobile !== null} />;
+  if (!canInstall)
+    return (
+      <SendToPcCta
+        availableNote={availableNote}
+        preferShare={mobile !== null}
+      />
+    );
 
   return (
     <span className={ctaWrapperClassName}>
@@ -111,7 +118,12 @@ const sendLinkToPc = async (
 };
 
 /** Primary action for devices that can't install the app. */
-const SendToPcCta = ({ preferShare }: { preferShare: boolean }) => {
+interface SendToPcCtaProps {
+  preferShare: boolean;
+  availableNote: string;
+}
+
+const SendToPcCta = ({ preferShare, availableNote }: SendToPcCtaProps) => {
   const { t } = useTranslation("common");
   const [result, setResult] = useState<SendResult | null>(null);
 
@@ -138,7 +150,7 @@ const SendToPcCta = ({ preferShare }: { preferShare: boolean }) => {
             })}
           </span>
         ) : (
-          t("platformDownload.available")
+          availableNote
         )}
       </span>
     </span>

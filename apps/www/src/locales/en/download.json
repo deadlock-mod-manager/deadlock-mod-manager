@@ -57,6 +57,10 @@
     "windows": {
       "requirements": "Windows 10 or 11, 64-bit"
     },
+    "macos": {
+      "requirements": "Apple Silicon, macOS 13 or later",
+      "setupNote": "Deadlock itself runs in CrossOver, Highball or Whisky. The app isn't notarized, so the first time you open it, go to System Settings, then Privacy & Security, and choose Open Anyway."
+    },
     "linux": {
       "requirements": "64-bit, most distributions",
       "runtimeNote": "Linux builds now default to bundled Chromium, which renders more reliably than the system webview.",

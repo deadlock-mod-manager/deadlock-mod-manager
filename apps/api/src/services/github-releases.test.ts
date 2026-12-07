@@ -36,6 +36,23 @@ describe("GitHubReleasesService runtime policy", () => {
     ).toBe("cef");
   });
 
+  test("lists the Apple Silicon dmg but not the macOS updater archive", () => {
+    const release = createRelease([
+      createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.dmg"),
+      createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.app.tar.gz"),
+      createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.app.tar.gz.sig"),
+    ]);
+
+    const downloads = transformReleaseAssets(release);
+
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0]).toMatchObject({
+      platform: "macos",
+      architecture: "arm64",
+      installerType: "dmg",
+    });
+  });
+
   test("lists published CEF assets without requiring release metadata", () => {
     const release = createRelease([
       createAsset("deadlock-mod-manager-cef.flatpak"),

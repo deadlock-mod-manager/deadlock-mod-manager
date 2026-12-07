@@ -90,11 +90,13 @@ export const parseReleaseAsset = (
     name.includes("macos") ||
     name.includes("darwin")
   ) {
-    const architecture = name.includes("arm64")
-      ? "arm64"
-      : name.includes("x64") || name.includes("x86_64")
-        ? "x64"
-        : "universal";
+    // Tauri names Apple Silicon builds `_aarch64.dmg`.
+    const architecture =
+      name.includes("arm64") || name.includes("aarch64")
+        ? "arm64"
+        : name.includes("x64") || name.includes("x86_64")
+          ? "x64"
+          : "universal";
     return {
       platform: "macos",
       architecture,
