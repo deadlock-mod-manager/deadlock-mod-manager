@@ -23,6 +23,7 @@ const MAX_HERO_KEY_LENGTH = 64;
 export type LoadoutSourceMod = HeroSelectableMod &
   Pick<LocalMod, "isAudio" | "installedFileTree"> & {
     selectedDownloads?: ReadonlyArray<Pick<ModDownloadItem, "name">>;
+    downloads?: ReadonlyArray<Pick<ModDownloadItem, "name">>;
   };
 
 export type BuildLoadoutInput = {
@@ -89,14 +90,41 @@ const selectedVpksOf = (
   return fits ? vpks : [];
 };
 
+/**
+ * The files the user picked; an empty pick is recorded too. A mod from before
+ * picks were recorded falls back to the archives its installed tree selects
+ * when each is a file the mod offers, else to the mod's only file; anything
+ * else would be a guess.
+ */
+const chosenFileNames = (mod: LoadoutSourceMod): string[] => {
+  if (mod.selectedDownloads) {
+    return mod.selectedDownloads.map((download) => download.name);
+  }
+  const offered = new Set((mod.downloads ?? []).map(({ name }) => name));
+  const files = mod.installedFileTree?.files ?? [];
+  const installed = [
+    ...new Set(
+      files.filter((file) => file.is_selected).map((file) => file.archive_name),
+    ),
+  ];
+  // Trees from before archives were tagged have no archive name at all.
+  const tagged = files.every((file) => file.archive_name);
+  if (
+    tagged &&
+    installed.length > 0 &&
+    installed.every((name) => offered.has(name))
+  ) {
+    return installed;
+  }
+  return offered.size === 1 ? [...offered] : [];
+};
+
 const toLoadoutMod = (mod: LoadoutSourceMod): LoadoutMod => {
   const selectedFiles = [
     ...new Set(
-      (mod.selectedDownloads ?? [])
-        .map((download) => download.name)
-        .filter(
-          (name) => name.length > 0 && name.length <= MAX_FILE_NAME_LENGTH,
-        ),
+      chosenFileNames(mod).filter(
+        (name) => name.length > 0 && name.length <= MAX_FILE_NAME_LENGTH,
+      ),
     ),
   ]
     .sort(compare)

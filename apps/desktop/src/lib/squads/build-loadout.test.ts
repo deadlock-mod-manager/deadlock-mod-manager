@@ -127,6 +127,66 @@ describe("buildLoadout", () => {
     expect(JSON.stringify(loadout)).not.toContain("https://");
   });
 
+  describe("for a mod from before file picks were recorded", () => {
+    const selectedFilesOf = (overrides: Partial<LoadoutSourceMod>) =>
+      build([makeMod("100", overrides)]).loadout.heroes[0]?.mods[0]
+        ?.selectedFiles;
+
+    it("lists the offered archives its installed tree selects, with their VPK choice", () => {
+      const { loadout } = build([
+        makeMod("100", {
+          downloads: downloads("red.zip", "blue.zip", "green.zip"),
+          installedFileTree: tree(
+            vpk("red.zip", "red.zip/a.vpk", false),
+            vpk("blue.zip", "blue.zip/a.vpk", true),
+            vpk("blue.zip", "blue.zip/b.vpk", false),
+            vpk("green.zip", "green.zip/a.vpk", false),
+          ),
+        }),
+      ]);
+
+      expect(loadout.heroes[0]?.mods[0]).toEqual({
+        remoteId: "100",
+        submissionType: "mod",
+        selectedFiles: ["blue.zip"],
+        selectedVpks: [{ archive: "blue.zip", path: "a.vpk" }],
+      });
+    });
+
+    it("lists the only file it offers", () => {
+      expect(selectedFilesOf({ downloads: downloads("only.zip") })).toEqual([
+        "only.zip",
+      ]);
+    });
+
+    it("lists nothing when several files are offered and the tree cannot tell which is on", () => {
+      const offered = downloads("a.zip", "b.zip", "c.zip");
+      for (const installedFileTree of [
+        undefined,
+        tree(vpk("", "a.vpk", true), vpk("b.zip", "b.zip/a.vpk", false)),
+        tree(vpk("renamed.zip", "renamed.zip/a.vpk", true)),
+        tree(vpk("a.zip", "a.zip/a.vpk", false)),
+      ]) {
+        expect(
+          selectedFilesOf({ downloads: offered, installedFileTree }),
+        ).toBeUndefined();
+      }
+    });
+
+    it("keeps a recorded pick, even an empty one, over the installed tree", () => {
+      const legacy = {
+        downloads: downloads("a.zip", "b.zip"),
+        installedFileTree: tree(vpk("b.zip", "b.zip/a.vpk", true)),
+      };
+      expect(
+        selectedFilesOf({ ...legacy, selectedDownloads: downloads("a.zip") }),
+      ).toEqual(["a.zip"]);
+      expect(
+        selectedFilesOf({ ...legacy, selectedDownloads: [] }),
+      ).toBeUndefined();
+    });
+  });
+
   it("lists the VPKs ticked in selected archives that hold several, by path inside the archive", () => {
     const { loadout } = build([
       makeMod("100", {
