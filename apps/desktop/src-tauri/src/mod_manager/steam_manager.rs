@@ -448,15 +448,17 @@ impl SteamManager {
 
     let home = dirs::home_dir().ok_or(Error::SteamNotFound)?;
     let bottles = wine_bottle::find_steam_bottles(&home);
-    // A known game path settles the bottle; a Steam folder of another bottle
-    // would launch an install without the mods.
-    let bottle = match &self.game_path {
-      Some(game_path) => wine_bottle::bottle_for_game(&bottles, game_path, DEADLOCK_APP_ID),
-      None => self
+    // Only the bottle that installed the game has the mods; a game installed
+    // after startup is looked up here, since game_path is set only once.
+    let game_path = self.game_path.clone().or_else(|| {
+      self
         .candidate_steam_dirs()
         .iter()
-        .find_map(|steam_dir| wine_bottle::bottle_for_path(&bottles, steam_dir.path())),
-    };
+        .find_map(|steam_dir| find_game_in(steam_dir).ok().flatten())
+    });
+    let bottle = game_path
+      .as_deref()
+      .and_then(|game_path| wine_bottle::bottle_for_game(&bottles, game_path, DEADLOCK_APP_ID));
     let Some(bottle) = bottle else {
       log::warn!("Deadlock is not in a bottle we can launch; asking the user to start it");
       return Err(Error::LaunchFromWrapper);

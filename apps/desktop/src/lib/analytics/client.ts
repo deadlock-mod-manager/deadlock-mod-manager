@@ -115,7 +115,8 @@ export const failureOutcome = (kind?: string): AnalyticsOutcome => {
     kind === "vpkInUse" ||
     kind === "gamePathNotSet" ||
     kind === "steamNotFound" ||
-    kind === "gameNotFound"
+    kind === "gameNotFound" ||
+    kind === "launchFromWrapper"
   )
     return "blocked";
   return "failed";
