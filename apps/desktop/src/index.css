@@ -926,10 +926,6 @@
   border-color: transparent;
 }
 
-.tea-theme-active [data-sidebar="sidebar"] * {
-  background-color: transparent;
-}
-
 .tea-theme-active [data-sidebar="content"] {
   background-color: transparent;
 }
@@ -1005,10 +1001,6 @@
 .nightshift-theme-active [data-sidebar="sidebar"] {
   background-color: transparent;
   border-color: transparent;
-}
-
-.nightshift-theme-active [data-sidebar="sidebar"] * {
-  background-color: transparent;
 }
 
 .nightshift-theme-active [data-sidebar="content"] {
@@ -1106,10 +1098,6 @@
 .bloodmoon-theme-active [data-sidebar="sidebar"] {
   background-color: transparent;
   border-color: transparent;
-}
-
-.bloodmoon-theme-active [data-sidebar="sidebar"] * {
-  background-color: transparent;
 }
 
 .bloodmoon-theme-active [data-sidebar="content"] {
