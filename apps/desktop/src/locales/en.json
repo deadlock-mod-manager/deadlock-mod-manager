@@ -6053,8 +6053,8 @@
     "external": "External",
     "syntax": "Syntax",
     "syntaxTooltip": "Whether the gameinfo.gi file has valid syntax",
-    "forgeInstall": "1-click installs from DeadlockForge",
-    "forgeInstallDescription": "Let deadlockforge.net send mods you build straight to Deadlock Mod Manager. Nothing installs without asking you first.",
+    "forgeInstall": "1-click installs from mod builder sites",
+    "forgeInstallDescription": "Let mod builder sites (deadlockforge.net, truejectiles.j5casey.win) send mods you build straight to Deadlock Mod Manager. Nothing installs without asking you first.",
     "minimizeToTray": "Minimize to system tray",
     "minimizeToTrayDescription": "Minimizing hides the window from the taskbar. Click the tray icon to bring it back.",
     "closeToTray": "Close to system tray",
@@ -9399,12 +9399,13 @@
     "indicatorClickToCheck": "Click to check now."
   },
   "forge": {
-    "confirmTitle": "Install this mod from DeadlockForge?",
-    "confirmBody": "deadlockforge.net wants to send \"{{name}}\" to Deadlock Mod Manager. It will be added to your mods but stays disabled until you enable it.",
+    "siteConfirmTitle": "Install this mod from {{site}}?",
+    "siteConfirmBody": "{{host}} wants to send \"{{name}}\" to Deadlock Mod Manager. It will be added to your mods but stays disabled until you enable it.",
+    "siteThirdPartyWarning": "Warning: {{host}} is a third-party site. Deadlock Mod Manager doesn't make, review or vouch for its mods and isn't responsible for what they do. Only install mods from sites you trust.",
     "confirmAction": "Install",
     "confirmCancel": "Cancel",
-    "modDescription": "Created with DeadlockForge",
-    "installFailed": "Failed to install the mod from DeadlockForge",
+    "siteModDescription": "Created with {{site}}",
+    "siteInstallFailed": "Failed to install the mod from {{site}}",
     "enableTitle": "Allow 1-click installs from DeadlockForge?",
     "enableBody": "deadlockforge.net is trying to send you a mod. Turning this on lets it hand mods straight to Deadlock Mod Manager. You will still be asked before anything is installed, and you can turn it off in Settings.",
     "enableAction": "Allow",
@@ -9416,7 +9417,7 @@
     "openAction": "Turn on and open",
     "openCancel": "Open without it",
     "openEnabled": "1-click installs enabled.",
-    "fallbackName": "DeadlockForge mod"
+    "siteFallbackName": "{{site}} mod"
   },
   "sourceInstall": {
     "confirmTitle": "Install this mod from {{source}}?",
