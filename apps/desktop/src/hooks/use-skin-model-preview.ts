@@ -32,6 +32,8 @@ const MODEL_CACHE_TIME_MS = 0;
 
 export const SKIN_MODEL_PREVIEW_QUERY_KEY = ["skin-model-preview"] as const;
 
+let mountedPreviews = 0;
+
 /**
  * The Foundry's model pipeline without the editor around it: no workspace is
  * prepared. Analysis stages a local VPK copy; source mods stay unchanged.
@@ -86,8 +88,14 @@ export const useSkinModelPreview = (
   const info = useModPreviewInfo(mod, shown);
 
   // Parsed VPK indexes stay cached in the backend so switching skins is quick;
-  // a parsed pak01 is a large thing to hold onto once the page is gone.
-  useEffect(() => () => void releaseFoundryArchives(), []);
+  // a parsed pak01 is a large thing to hold onto once the last preview is gone.
+  useEffect(() => {
+    mountedPreviews += 1;
+    return () => {
+      mountedPreviews -= 1;
+      if (mountedPreviews === 0) void releaseFoundryArchives();
+    };
+  }, []);
 
   const queryKey = [
     ...SKIN_MODEL_PREVIEW_QUERY_KEY,

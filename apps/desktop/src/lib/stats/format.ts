@@ -24,11 +24,11 @@ export const formatSignedPercent = (value: number, digits = 1): string =>
   percentFormat(digits, true).format(value === 0 ? 0 : value);
 
 // Magnitude, not sign: the soul-lead chart runs negative numbers through here.
-export const formatCompact = (value: number): string =>
+export const formatCompact = (value: number, bigDigits = 0): string =>
   Math.abs(value) >= 10_000
     ? new Intl.NumberFormat(activeLocale(), {
         notation: "compact",
-        maximumFractionDigits: Math.abs(value) >= 100_000 ? 0 : 1,
+        maximumFractionDigits: Math.abs(value) >= 100_000 ? bigDigits : 1,
       }).format(value)
     : Math.round(value).toLocaleString(activeLocale());
 

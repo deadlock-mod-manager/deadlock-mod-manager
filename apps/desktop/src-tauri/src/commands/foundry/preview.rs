@@ -20,7 +20,8 @@ use crate::vpk_archive_cache::open_archive;
 const PREVIEW_VERSION: &str = "dmm-mod-preview-4";
 const MAX_THUMBNAILS: usize = 128;
 const MAX_CACHE_BYTES: u64 = 32 * 1024 * 1024;
-const MAX_PNG_BYTES: usize = 512 * 1024;
+const MAX_PNG_BYTES: usize = 2 * 1024 * 1024;
+const MAX_THUMBNAIL_SIDE: u32 = 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, rename_all = "camelCase")]
@@ -213,9 +214,9 @@ fn valid_thumbnail(bytes: &[u8]) -> bool {
   let mut reader =
     image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Png);
   let mut limits = image::Limits::default();
-  limits.max_image_width = Some(512);
-  limits.max_image_height = Some(512);
-  limits.max_alloc = Some(4 * 1024 * 1024);
+  limits.max_image_width = Some(MAX_THUMBNAIL_SIDE);
+  limits.max_image_height = Some(MAX_THUMBNAIL_SIDE);
+  limits.max_alloc = Some(16 * 1024 * 1024);
   reader.limits(limits);
   let Ok(image) = reader.decode() else {
     return false;

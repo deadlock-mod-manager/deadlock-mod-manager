@@ -5,10 +5,12 @@ import {
 } from "@deadlock-mods/ui/components/hover-card";
 import { type ReactNode, type SyntheticEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePreviewAssets } from "@/components/foundry/use-preview-assets";
 import { PreviewSurface } from "@/components/skins/skin-preview-panel";
 import { WardrobeLookImage } from "./wardrobe-look-image";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useSkinModelPreview } from "@/hooks/use-skin-model-preview";
+import type { PreviewSource } from "@/lib/preview-animation";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -23,26 +25,54 @@ type SkinLookPreviewProps = {
   children: ReactNode;
 };
 
-/** The skin's 3D model, or the hero's default model when `skin` is null. */
-export const SkinModelPreview = ({
+const useWornMod = (skin: WardrobeSkin | null) =>
+  usePersistedStore(
+    (state) =>
+      state.localMods.find((local) => local.remoteId === skin?.remoteId) ??
+      null,
+  );
+
+const PreviewAssetsWarmup = ({ source }: { source: PreviewSource }) => {
+  usePreviewAssets(source, null);
+  return null;
+};
+
+/** Decodes a look and its first animation ahead of time and keeps them while mounted, so a preview of it opens at once. */
+export const SkinModelWarmup = ({
   hero,
   skin,
 }: {
   hero: string;
   skin: WardrobeSkin | null;
 }) => {
+  const preview = useSkinModelPreview(hero, useWornMod(skin));
+  return preview.data?.kind === "model" ? (
+    <PreviewAssetsWarmup source={preview.data} />
+  ) : null;
+};
+
+/** The skin's 3D model, or the hero's default model when `skin` is null. */
+export const SkinModelPreview = ({
+  hero,
+  skin,
+  stage,
+  onReadyChange,
+}: {
+  hero: string;
+  skin: WardrobeSkin | null;
+  stage?: boolean;
+  onReadyChange?: (ready: boolean) => void;
+}) => {
   const { t } = useTranslation();
-  const mod = usePersistedStore(
-    (state) =>
-      state.localMods.find((local) => local.remoteId === skin?.remoteId) ??
-      null,
-  );
+  const mod = useWornMod(skin);
   const preview = useSkinModelPreview(hero, mod);
   return (
     <PreviewSurface
       hero={hero}
       label={skin?.name ?? t("skins.preview.defaultLabel", { hero })}
+      onReadyChange={onReadyChange}
       preview={preview}
+      stage={stage}
     />
   );
 };
