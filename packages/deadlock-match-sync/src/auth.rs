@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
-use keyvalues_parser::{Value, Vdf};
+use keyvalues_parser::{Obj, Value, Vdf};
 
 use super::error::MatchSyncError;
 use super::model::AuthContext;
@@ -26,8 +26,16 @@ fn err(msg: impl Into<String>) -> MatchSyncError {
   MatchSyncError::AuthUnavailable(msg.into())
 }
 
-fn child<'a>(value: &'a Value<'a>, key: &str) -> Option<&'a Value<'a>> {
-  value.get_obj()?.get(key)?.first()
+// Steam reads KeyValues keys case-insensitively and some installs write `local.vdf`
+// keys in lowercase, so the lookup ignores case and follows every block with a
+// matching name.
+fn children<'a>(value: &'a Value<'a>, key: &str) -> impl Iterator<Item = &'a Value<'a>> {
+  value
+    .get_obj()
+    .into_iter()
+    .flat_map(|obj| obj.iter())
+    .filter(move |(name, _)| name.eq_ignore_ascii_case(key))
+    .flat_map(|(_, values)| values)
 }
 
 // The auth file location differs on Windows.
@@ -123,16 +131,28 @@ fn recover_session(
 // `local.vdf` is read and parsed once per caller (`list_available_accounts`/
 // `recover_all`) and shared across every account's lookup in that call's loop.
 fn connect_cache_hex(vdf: &Vdf, account: &str) -> Result<Option<String>, MatchSyncError> {
-  let cache = ["Software", "Valve", "Steam", "ConnectCache"]
+  let caches: Vec<&Obj> = ["Software", "Valve", "Steam", "ConnectCache"]
     .into_iter()
-    .try_fold(&vdf.value, child)
-    .and_then(Value::get_obj)
-    .ok_or_else(|| err("no ConnectCache in local.vdf (logged out or 'remember me' off)"))?;
+    .fold(vec![&vdf.value], |values, key| {
+      values
+        .into_iter()
+        .flat_map(|value| children(value, key))
+        .collect()
+    })
+    .into_iter()
+    .filter_map(Value::get_obj)
+    .collect();
+  if caches.is_empty() {
+    return Err(err(
+      "no ConnectCache in local.vdf (logged out or 'remember me' off)",
+    ));
+  }
 
   let prefix = format!("{:x}1", crc32fast::hash(account.as_bytes()));
   Ok(
-    cache
-      .iter()
+    caches
+      .into_iter()
+      .flat_map(|cache| cache.iter())
       .find(|(subkey, _)| subkey.starts_with(&prefix))
       .and_then(|(_, values)| values.first())
       .and_then(Value::get_str)
@@ -254,5 +274,63 @@ mod tests {
     };
     assert!(check_token(&jwt(2_000), 76561198000000000, 1_000).is_ok());
     assert!(check_token(&jwt(1_000), 76561198000000000, 1_000).is_err());
+  }
+
+  fn cached_hex(local_vdf: &str) -> Option<String> {
+    let vdf = parse_local_vdf(local_vdf).expect("test local.vdf parses");
+    connect_cache_hex(&vdf, "someuser").expect("ConnectCache is found")
+  }
+
+  #[test]
+  fn the_connect_cache_is_found_under_lowercase_keys() {
+    let local_vdf = r#"
+      "MachineUserConfigStore"
+      {
+        "software"
+        {
+          "valve"
+          {
+            "steam"
+            {
+              "connectcache"
+              {
+                "736c98fa1" "abcd"
+              }
+            }
+          }
+        }
+      }
+    "#;
+    assert_eq!(cached_hex(local_vdf).as_deref(), Some("abcd"));
+  }
+
+  #[test]
+  fn the_connect_cache_is_found_in_a_later_duplicate_block() {
+    let local_vdf = r#"
+      "MachineUserConfigStore"
+      {
+        "Software"
+        {
+          "Valve"
+          {
+            "Steam"
+            {
+              "cip" "1"
+            }
+          }
+          "Valve"
+          {
+            "Steam"
+            {
+              "ConnectCache"
+              {
+                "736c98fa1" "abcd"
+              }
+            }
+          }
+        }
+      }
+    "#;
+    assert_eq!(cached_hex(local_vdf).as_deref(), Some("abcd"));
   }
 }
