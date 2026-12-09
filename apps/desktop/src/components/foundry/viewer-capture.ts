@@ -2,9 +2,32 @@ import * as THREE from "three";
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 export const RECORDING_LIMIT_MS = 10_000;
 
+/** Chromium's keyframe spacing option, not yet in the DOM typings. */
+type RecorderOptions = MediaRecorderOptions & {
+  videoKeyFrameIntervalDuration?: number;
+};
+
 /** One bounded recording at a time; releasing the viewer also releases its stream. */
-export const createViewerRecorder = (canvas: HTMLCanvasElement) => {
+const WEBM_TYPES = [
+  "video/webm;codecs=vp9",
+  "video/webm;codecs=vp8",
+  "video/webm",
+];
+
+export const createViewerRecorder = (
+  canvas: HTMLCanvasElement,
+  {
+    limitMs = RECORDING_LIMIT_MS,
+    mimeTypes = WEBM_TYPES,
+    bitsPerSecond = 6_000_000,
+    /** 0 records a frame only when `frame()` is called, so no frame is ever written twice. */
+    frameRate = 30,
+    /** Players that seek or pause in the file decode from the last keyframe; 0 leaves it to the encoder. */
+    keyframeEveryMs = 0,
+  } = {},
+) => {
   let recorder: MediaRecorder | null = null;
+  let track: MediaStreamTrack | undefined;
   let cancel: (() => void) | null = null;
   let disposed = false;
   return {
@@ -13,23 +36,25 @@ export const createViewerRecorder = (canvas: HTMLCanvasElement) => {
         return Promise.reject(
           new RuntimeError("Viewer recording is unavailable"),
         );
-      const mimeType = [
-        "video/webm;codecs=vp9",
-        "video/webm;codecs=vp8",
-        "video/webm",
-      ].find((type) => MediaRecorder.isTypeSupported(type));
+      const mimeType = mimeTypes.find((type) =>
+        MediaRecorder.isTypeSupported(type),
+      );
       if (!mimeType)
         return Promise.reject(
-          new RuntimeError("WebM recording is unsupported"),
+          new RuntimeError("Video recording is unsupported"),
         );
-      const stream = canvas.captureStream(30);
+      const stream = canvas.captureStream(frameRate);
+      [track] = stream.getVideoTracks();
       return new Promise((resolve, reject) => {
         let active: MediaRecorder;
         try {
-          active = new MediaRecorder(stream, {
+          const options: RecorderOptions = {
             mimeType,
-            videoBitsPerSecond: 6_000_000,
-          });
+            videoBitsPerSecond: bitsPerSecond,
+          };
+          if (keyframeEveryMs > 0)
+            options.videoKeyFrameIntervalDuration = keyframeEveryMs;
+          active = new MediaRecorder(stream, options);
         } catch (error) {
           stream.getTracks().forEach((track) => track.stop());
           reject(error);
@@ -40,7 +65,7 @@ export const createViewerRecorder = (canvas: HTMLCanvasElement) => {
         const events = new AbortController();
         const timer = window.setTimeout(() => {
           if (active.state !== "inactive") active.stop();
-        }, RECORDING_LIMIT_MS);
+        }, limitMs);
         const release = () => {
           window.clearTimeout(timer);
           stream.getTracks().forEach((track) => track.stop());
@@ -83,6 +108,9 @@ export const createViewerRecorder = (canvas: HTMLCanvasElement) => {
           reject(error);
         }
       });
+    },
+    frame() {
+      if (track instanceof CanvasCaptureMediaStreamTrack) track.requestFrame();
     },
     stop() {
       if (recorder?.state === "recording") recorder.stop();

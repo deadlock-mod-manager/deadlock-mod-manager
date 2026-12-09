@@ -6,6 +6,8 @@ export const createViewerCamera = (
   controls: OrbitControls,
   canvas: HTMLCanvasElement,
   model: () => THREE.Object3D | null,
+  /** Share of the model's height to raise it in frame, leaving ground under its feet. */
+  { lift = 0 } = {},
 ) => {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -64,9 +66,11 @@ export const createViewerCamera = (
       }
     }
     distance *= 1.08;
-    controls.target.copy(sphere.center);
+    const aim = sphere.center.clone();
+    aim.y -= (box.max.y - box.min.y) * lift;
+    controls.target.copy(aim);
     camera.up.set(0, 1, 0);
-    camera.position.copy(sphere.center).addScaledVector(direction, distance);
+    camera.position.copy(aim).addScaledVector(direction, distance);
     camera.near = Math.max(radius / 2000, 0.01);
     camera.far = Math.max(distance * 25, radius * 50);
     camera.updateProjectionMatrix();

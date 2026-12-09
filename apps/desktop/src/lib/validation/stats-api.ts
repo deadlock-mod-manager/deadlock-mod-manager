@@ -74,6 +74,8 @@ export const matchMetadataStatSchema = z.object({
 const matchMetadataDeathSchema = z.object({
   game_time_s: count,
   killer_player_slot: optionalCount,
+  /** World position, the map's centre at 0,0. */
+  death_pos: z.object({ x: z.number(), y: z.number() }).nullish().catch(null),
 });
 
 export const matchMetadataPlayerSchema = z.object({
