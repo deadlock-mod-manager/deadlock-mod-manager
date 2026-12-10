@@ -303,21 +303,17 @@ describe("useSquadsHudLaunch", () => {
     expect(hudsInActiveProfile()).toHaveLength(0);
   });
 
-  it("removes it once the Squads switch is off, even with next-match skins on", async () => {
+  it("adds it with the Squads switch off while next-match skins are on", async () => {
     usePersistedStore.setState((state) => ({
       experimentalFeatures: { ...state.experimentalFeatures, squads: false },
     }));
-    setProfiles([hudMod("local-hud", ModStatus.Installed)]);
 
     await prepare();
-    expect(commands()).not.toContain("check_squads_hud");
-    expect(hudsInActiveProfile()).toHaveLength(0);
+    expect(processMod).toHaveBeenCalledTimes(1);
   });
 
-  it("only probes the game when the Squads switch is off and no HUD is in the library", async () => {
-    usePersistedStore.setState((state) => ({
-      experimentalFeatures: { ...state.experimentalFeatures, squads: false },
-    }));
+  it("only probes the game when next-match skins are off and no HUD is in the library", async () => {
+    usePersistedStore.setState({ hotSwapEnabled: false });
     setProfiles([]);
 
     const finish = await prepare();

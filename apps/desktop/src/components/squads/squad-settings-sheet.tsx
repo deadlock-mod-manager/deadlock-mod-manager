@@ -36,7 +36,7 @@ export const SquadSettingsSheet = ({
     latestOnOpenChange.current = onOpenChange;
   });
 
-  // The Wardrobe links here to the option it needs, again on each visit.
+  // Links to the option open the sheet on it, again on each visit.
   useEffect(() => {
     if (linkedToHotSwap) latestOnOpenChange.current(true);
   }, [linkedToHotSwap, key]);

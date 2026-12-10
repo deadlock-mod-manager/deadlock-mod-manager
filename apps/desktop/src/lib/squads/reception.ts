@@ -1,7 +1,7 @@
 import type { LoadoutMod, ModDto } from "@deadlock-mods/shared";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
-import { activeSyncServerUrl } from "./active-sync-server";
+import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
 import type { ExecutionResult } from "./execute-plan";
 import type { NextMatchSkins } from "./hot-swap";
 import {
@@ -144,10 +144,13 @@ export const launchReceptionBudget = (
     missing: (): MissingSquadSkin[] => missing,
     /** Puts squad skins on, after the randomizer and before the game starts. */
     receive: async (): Promise<SquadSkinsOutcome> => {
-      const syncServerUrl = activeSyncServerUrl(usePersistedStore.getState());
+      const state = usePersistedStore.getState();
+      const syncServerUrl = activeSyncServerUrl(state);
       const mark = latestActivityId();
       let checked = false;
-      if (syncServerUrl !== null && left > 0 && !cancel.aborted) {
+      // Next-match skins without Squads still need the cycle to put on picks left from the last game.
+      const runs = syncServerUrl !== null || nextMatchSkinsOn(state);
+      if (runs && left > 0 && !cancel.aborted) {
         const deadline = new AbortController();
         const stop = () => deadline.abort();
         cancel.addEventListener("abort", stop);

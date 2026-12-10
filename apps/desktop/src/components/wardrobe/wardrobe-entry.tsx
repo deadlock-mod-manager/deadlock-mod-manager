@@ -2,10 +2,8 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowRight, Shirt } from "@deadlock-mods/ui/icons";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
-import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { usePersistedStore } from "@/lib/store";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 
@@ -14,12 +12,11 @@ interface WardrobeEntryProps {
   onlyWhenReady?: boolean;
 }
 
-/** The way into the wardrobe, or to the option it needs. */
+/** The way into the wardrobe, which also holds the option it needs. */
 export const WardrobeEntry = ({
   onlyWhenReady = false,
 }: WardrobeEntryProps) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const enabled = usePersistedStore(nextMatchSkinsOn);
   const gameRunning = useGameRunning();
   const showWardrobe = useWardrobeDialog((s) => s.show);
@@ -43,21 +40,13 @@ export const WardrobeEntry = ({
           {t(`wardrobe.entry.${state}`)}
         </p>
       </div>
-      {state === "off" ? (
-        <Button
-          onClick={() => navigate(`/squads#${HOT_SWAP_TOGGLE_ID}`)}
-          variant='outline'>
-          {t("wardrobe.off.action")}
-        </Button>
-      ) : (
-        <Button
-          icon={<ArrowRight />}
-          onClick={() => showWardrobe(openRef.current ?? undefined)}
-          ref={openRef}
-          variant={state === "ready" ? "default" : "outline"}>
-          {t("wardrobe.entry.open")}
-        </Button>
-      )}
+      <Button
+        icon={<ArrowRight />}
+        onClick={() => showWardrobe(openRef.current ?? undefined)}
+        ref={openRef}
+        variant={state === "ready" ? "default" : "outline"}>
+        {t("wardrobe.entry.open")}
+      </Button>
     </section>
   );
 };

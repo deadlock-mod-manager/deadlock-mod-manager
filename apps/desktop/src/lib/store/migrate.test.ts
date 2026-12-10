@@ -321,7 +321,7 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(51);
+    expect(LATEST_VERSION).toBe(52);
   });
 
   it("limits the old Forge permission to the two previously accepted origins", () => {
@@ -474,6 +474,35 @@ describe("safeMigrate", () => {
         { heroKey: "lash", state: "undoing" },
         { heroKey: "vyper", state: "pending" },
       ],
+    });
+  });
+
+  it("v52 (next-match skins without Squads): turns them off unless Squads was on", () => {
+    expect(
+      safeMigrate(
+        {
+          hotSwapEnabled: true,
+          experimentalFeatures: { squads: false },
+          ownSkinPicks: [{ heroKey: "haze" }],
+        },
+        51,
+      ),
+    ).toStrictEqual({
+      hotSwapEnabled: false,
+      experimentalFeatures: { squads: false },
+      ownSkinPicks: [{ heroKey: "haze" }],
+    });
+    expect(safeMigrate({ hotSwapEnabled: true }, 51)).toStrictEqual({
+      hotSwapEnabled: false,
+    });
+    expect(
+      safeMigrate(
+        { hotSwapEnabled: true, experimentalFeatures: { squads: true } },
+        51,
+      ),
+    ).toStrictEqual({
+      hotSwapEnabled: true,
+      experimentalFeatures: { squads: true },
     });
   });
 

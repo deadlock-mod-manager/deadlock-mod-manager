@@ -7,7 +7,7 @@ export const activeSyncServerUrl = (
 ): string | null =>
   isExperimentalFeatureOn(state, "squads") ? state.syncServerUrl : null;
 
-/** The next-match option, which the Squads switch also turns off. */
+/** The next-match option, for own Wardrobe picks with or without the Squads switch. */
 export const nextMatchSkinsOn = (
-  state: Pick<State, "hotSwapEnabled" | "experimentalFeatures">,
-): boolean => state.hotSwapEnabled && isExperimentalFeatureOn(state, "squads");
+  state: Pick<State, "hotSwapEnabled">,
+): boolean => state.hotSwapEnabled;

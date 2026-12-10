@@ -4,8 +4,12 @@ import type { State } from "@/lib/store";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import type { CycleOutcome, MissingSquadSkin } from "./reception";
 
-const storeState: Pick<State, "syncServerUrl" | "experimentalFeatures"> = {
+const storeState: Pick<
+  State,
+  "syncServerUrl" | "experimentalFeatures" | "hotSwapEnabled"
+> = {
   syncServerUrl: "https://sync.example.com",
+  hotSwapEnabled: false,
   experimentalFeatures: {
     "custom-maps": false,
     "mod-foundry": false,
@@ -193,6 +197,23 @@ describe("squad reception queue", () => {
 
     expect(ran).toEqual([]);
     storeState.syncServerUrl = "https://sync.example.com";
+  });
+
+  it("runs the launch step without a sync server while next-match skins are on", async () => {
+    const ran: string[] = [];
+    setReceptionCycle(async (trigger) => {
+      ran.push(trigger);
+      return BLOCKED;
+    });
+    storeState.syncServerUrl = null;
+    storeState.hotSwapEnabled = true;
+
+    const outcome = await launchReceptionBudget(notCancelled, 60_000).receive();
+
+    expect(ran).toEqual(["launch"]);
+    expect(outcome).toEqual({ kind: "none" });
+    storeState.syncServerUrl = "https://sync.example.com";
+    storeState.hotSwapEnabled = false;
   });
 
   it("hands the launch the skins its own cycle left to download, once that cycle finished in time", async () => {

@@ -66,7 +66,7 @@ export type SquadsState = {
   launchMissingSkins: LaunchMissingSkins;
   /** Friends' skins that pass the filters download ahead of any answer; downloading puts nothing on. */
   downloadInBackground: boolean;
-  /** Experimental: friends' skins that change while the game runs show from the next match instead of waiting for it to close. */
+  /** Experimental: own Wardrobe picks, and friends' skins while Squads is on, show from the next match instead of waiting for the game to close. */
   hotSwapEnabled: boolean;
   /** Keeps next-match skins off from the start of matchmaking until back in the hideout after the match. */
   hotSwapMatchmakingGuard: boolean;

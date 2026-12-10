@@ -116,11 +116,7 @@ export const unusedSquadDownloads = ({
 export const mayStartSquadDownload = (
   state: Pick<
     State,
-    | "activeProfileId"
-    | "isSwitching"
-    | "bisectSession"
-    | "hotSwapEnabled"
-    | "experimentalFeatures"
+    "activeProfileId" | "isSwitching" | "bisectSession" | "hotSwapEnabled"
   > & {
     localMods: readonly Pick<LocalMod, "remoteId">[];
   },

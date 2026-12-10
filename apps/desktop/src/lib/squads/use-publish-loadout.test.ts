@@ -150,9 +150,8 @@ describe("loadoutInput with a skin picked in game", () => {
       (hero) => `${hero.heroKey}=${hero.mods.map((mod) => mod.remoteId)}`,
     );
 
-  const setUp = (hotSwapEnabled: boolean, squadsOn = true) => {
-    const { activeProfileId, profiles, experimentalFeatures } =
-      usePersistedStore.getState();
+  const setUp = (hotSwapEnabled: boolean) => {
+    const { activeProfileId, profiles } = usePersistedStore.getState();
     const profile = profiles[activeProfileId];
     if (!profile) throw new Error("No active profile");
     const mods = [
@@ -161,7 +160,6 @@ describe("loadoutInput with a skin picked in game", () => {
     ];
     useHotSwapStatus.setState({ status: null });
     usePersistedStore.setState({
-      experimentalFeatures: { ...experimentalFeatures, squads: squadsOn },
       localMods: mods,
       profiles: { ...profiles, [activeProfileId]: { ...profile, mods } },
       friendSkinRecords: [],
@@ -176,9 +174,6 @@ describe("loadoutInput with a skin picked in game", () => {
 
   it("publishes the pick right away only with the next-match option on", () => {
     setUp(false);
-    expect(publishedSkins()).toEqual(["Mina=42"]);
-
-    setUp(true, false);
     expect(publishedSkins()).toEqual(["Mina=42"]);
 
     setUp(true);

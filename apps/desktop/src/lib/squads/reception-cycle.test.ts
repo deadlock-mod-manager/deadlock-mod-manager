@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type { CatalogSyncStatusDto } from "@/types/generated/CatalogSyncStatusDto";
 import { createProfileId } from "@/types/profiles";
+import { ModStatus } from "@/types/mods";
 import type { NextMatchSkins } from "./hot-swap";
+import type { ProvenanceRecord } from "./provenance";
 
 const swapCalls: string[] = [];
 const loginChecks: string[] = [];
@@ -10,6 +12,8 @@ let squadsOn = true;
 let gameRunning = false;
 let removalWorks = true;
 let isSwitching = false;
+let friendSkinRecords: ProvenanceRecord[] = [];
+const nextMatches: (NextMatchSkins | null)[] = [];
 
 const swap = {
   uninstallMod: async () => {
@@ -29,9 +33,16 @@ mock.module("@/lib/store", () => ({
       isSwitching,
       syncServerUrl: "https://sync.example",
       experimentalFeatures: { squads: squadsOn },
-      friendSkinRecords: [],
+      friendSkinRecords,
+      activeProfileId: createProfileId("default"),
+      getActiveProfile: () => undefined,
+      dismissedFriendSkins: {},
+      keepOwnSkinHeroes: [],
       profiles: {},
-      localMods: [],
+      localMods: friendSkinRecords.map((record) => ({
+        remoteId: record.placedRemoteId,
+        status: ModStatus.Installed,
+      })),
       hotSwapEnabled: true,
     }),
   },
@@ -77,6 +88,7 @@ mock.module("./hot-swap", () => ({
     next: NextMatchSkins | null,
     blocked: boolean,
   ) => {
+    nextMatches.push(next);
     steps.push(
       `next match: running=${running} on=${enabled} known=${next !== null} blocked=${blocked}`,
     );
@@ -139,6 +151,8 @@ describe("receptionCycle", () => {
     gameRunning = false;
     removalWorks = true;
     isSwitching = false;
+    friendSkinRecords = [];
+    nextMatches.length = 0;
     listProposals([offer]);
   });
 
@@ -210,16 +224,26 @@ describe("receptionCycle", () => {
     ]);
   });
 
-  it("turns next-match skins off with the Squads switch, even with the option on", async () => {
+  it("keeps next-match skins on with the Squads switch off, without a friend's skin it once placed", async () => {
     gameRunning = true;
     squadsOn = false;
+    friendSkinRecords = [
+      {
+        profileId: createProfileId("default"),
+        heroKey: "Haze",
+        memberId: "friend",
+        placedRemoteId: "42",
+        displacedRemoteIds: [],
+        state: "settled",
+      },
+    ];
 
     await receptionCycle("change", undefined, swap);
 
-    expect(steps).toEqual([
-      "clean up icon HUD",
-      "next match: running=true on=false known=true blocked=false",
-    ]);
+    expect(steps.at(-1)).toBe(
+      "next match: running=true on=true known=true blocked=false",
+    );
+    expect(nextMatches.at(-1)?.skins).toEqual({ ready: [], notDownloaded: [] });
   });
 
   it("plans again once a download started while the game runs lands, so it can show from a later match", async () => {

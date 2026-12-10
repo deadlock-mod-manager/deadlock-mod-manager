@@ -30,6 +30,7 @@ let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
   null;
 let snapshotFails = false;
 let guardOn = true;
+let squadsOn = true;
 const VARIANTS = {
   files: ["red_dir.vpk", "blue_dir.vpk"].map((name) => ({
     name,
@@ -49,7 +50,8 @@ mock.module("@/lib/store", () => ({
       gamePath: "game",
       hotSwapEnabled: true,
       hotSwapMatchmakingGuard: guardOn,
-      experimentalFeatures: { squads: true },
+      syncServerUrl: "https://sync.example",
+      experimentalFeatures: { squads: squadsOn },
       activeProfileId: PROFILE,
       ownSkinPicks,
       getActiveProfile: () => undefined,
@@ -192,6 +194,7 @@ describe("updateNextMatch", () => {
     silentTree = null;
     snapshotFails = false;
     guardOn = true;
+    squadsOn = true;
     matchmaking = "idle";
   });
 
@@ -562,6 +565,18 @@ describe("updateNextMatch", () => {
     await updateNextMatch(true, true, null, false);
 
     expect(applied).toEqual([["b"], ["b", "own-haze"]]);
+  });
+
+  it("applies own picks in a blocked cycle without the friend skins known before the Squads switch went off", async () => {
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+    squadsOn = false;
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await updateNextMatch(true, true, null, false);
+
+    expect(applied).toEqual([["b"], ["own-haze"]]);
   });
 
   it("leaves the next match alone while the cycle is blocked or no pick waits", async () => {

@@ -3,13 +3,11 @@ import { createInstance } from "i18next";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
-import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import en from "@/locales/en.json";
 
 const store = { hotSwapEnabled: true, experimentalFeatures: { squads: true } };
 const game = { running: true };
-const navigate = mock((_to: string) => undefined);
 const clicks = new Map<string, () => void>();
 
 mock.module("@/lib/store", () => ({
@@ -19,7 +17,6 @@ mock.module("@/lib/store", () => ({
 mock.module("@/hooks/use-mod-health", () => ({
   useGameRunning: () => game.running,
 }));
-mock.module("react-router", () => ({ useNavigate: () => navigate }));
 mock.module("@deadlock-mods/ui/components/button", () => ({
   Button: ({
     children,
@@ -52,19 +49,10 @@ const render = async (onlyWhenReady = false) => {
 describe("wardrobe entry", () => {
   beforeEach(() => {
     clicks.clear();
-    navigate.mockClear();
     store.hotSwapEnabled = true;
     store.experimentalFeatures.squads = true;
     game.running = true;
     useWardrobeDialog.setState({ open: false, opener: null, hero: null });
-  });
-
-  it("opens the wardrobe pop-up instead of a page", async () => {
-    await render();
-    clicks.get(en.wardrobe.entry.open)?.();
-
-    expect(useWardrobeDialog.getState().open).toBe(true);
-    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("opens the pop-up with the game closed even while the option is off", async () => {
@@ -76,13 +64,12 @@ describe("wardrobe entry", () => {
     expect(useWardrobeDialog.getState().open).toBe(true);
   });
 
-  it("leads to the option while it is off and the game runs", async () => {
+  it("opens the wardrobe while the option is off and the game runs", async () => {
     store.hotSwapEnabled = false;
     await render();
-    clicks.get(en.wardrobe.off.action)?.();
+    clicks.get(en.wardrobe.entry.open)?.();
 
-    expect(navigate).toHaveBeenCalledWith(`/squads#${HOT_SWAP_TOGGLE_ID}`);
-    expect(useWardrobeDialog.getState().open).toBe(false);
+    expect(useWardrobeDialog.getState().open).toBe(true);
   });
 
   it("stays hidden in the Live tab until it can be used", async () => {
@@ -91,9 +78,9 @@ describe("wardrobe entry", () => {
     expect(await render(true)).toBe("");
   });
 
-  it("stays hidden in the Live tab while the Squads switch is off", async () => {
+  it("shows in the Live tab with the Squads switch off once the option is on", async () => {
     store.experimentalFeatures.squads = false;
 
-    expect(await render(true)).toBe("");
+    expect(await render(true)).toContain(en.wardrobe.entry.open);
   });
 });

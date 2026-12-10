@@ -16,6 +16,7 @@ import { usePersistedStore } from "@/lib/store";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { WardrobeBoard } from "./wardrobe-board";
 import { WardrobeRiskNotice } from "./wardrobe-risk-notice";
+import { WardrobeSettings } from "./wardrobe-settings";
 
 /** The wardrobe pop-up; picks save as they are made, so it only closes. */
 export const WardrobeDialog = () => {
@@ -39,7 +40,7 @@ export const WardrobeDialog = () => {
     <Dialog onOpenChange={(next) => !next && hide()} open={open}>
       <DialogContent
         // A fixed height keeps the pop-up still while heroes and picks change.
-        className='flex h-[min(88vh,920px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[1160px] sm:rounded-2xl [&>button:last-child]:top-[31px] [&>button:last-child]:right-6 [&>button:last-child>svg]:size-[18px]'
+        className='flex h-[min(88vh,920px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 outline-none motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[1160px] sm:rounded-2xl [&>button:last-child]:top-[31px] [&>button:last-child]:right-6 [&>button:last-child>svg]:size-[18px]'
         onCloseAutoFocus={(event) => {
           // The new page owns focus.
           if (leftPage.current) {
@@ -51,8 +52,13 @@ export const WardrobeDialog = () => {
           event.preventDefault();
           opener.focus();
         }}
-        onOpenAutoFocus={() => {
+        onOpenAutoFocus={(event) => {
           leftPage.current = false;
+          // The header gear comes first and would pop its tooltip on open.
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus();
+          }
         }}>
         <header className='flex items-center gap-3.5 border-b pt-[18px] pb-[17px] pr-14 pl-6'>
           <div className='flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-primary/[0.08] text-primary'>
@@ -66,6 +72,7 @@ export const WardrobeDialog = () => {
               {t(`squads.heroes.wardrobe.subtitle.${mode}`)}
             </DialogDescription>
           </div>
+          <WardrobeSettings />
         </header>
         <div className='min-h-0 flex-1 overflow-y-auto'>
           {mode === "view" && (

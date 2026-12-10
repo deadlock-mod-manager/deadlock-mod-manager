@@ -847,6 +847,19 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete state.forgeInstallEnabled;
     },
   },
+  {
+    to: 52,
+    label: "next-match-skins-without-squads",
+    apply: (state) => {
+      // The Squads switch used to turn next-match skins off too; now that it
+      // no longer does, they wait for a new risk confirmation instead.
+      const features = state.experimentalFeatures;
+      const squadsOn = isPlainObject(features) && features.squads === true;
+      if (state.hotSwapEnabled === true && !squadsOn) {
+        state.hotSwapEnabled = false;
+      }
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import en from "@/locales/en.json";
 
-const store = { hotSwapEnabled: true, experimentalFeatures: { squads: true } };
+const store = { hotSwapEnabled: true };
 const game = { running: true };
 // Zustand renders its initial state on the server, so the open state is faked.
 const dialog = { open: true, opener: null, hero: null, hide: () => undefined };
@@ -43,6 +43,9 @@ mock.module("./wardrobe-risk-notice", () => ({
 }));
 mock.module("./wardrobe-board", () => ({
   WardrobeBoard: ({ mode }: { mode: string }) => <p>board:{mode}</p>,
+}));
+mock.module("./wardrobe-settings", () => ({
+  WardrobeSettings: () => <p>next-match options</p>,
 }));
 
 const { WardrobeDialog } = await import("./wardrobe-dialog");
@@ -86,6 +89,7 @@ describe("wardrobe dialog", () => {
     expect(html).toContain("risk notice");
     expect(html).toContain(subtitle("view"));
     expect(html).toContain("board:view");
+    expect(html).toContain("next-match options");
   });
 
   it("puts picks on right away with the game closed, option on or off", () => {

@@ -14,7 +14,7 @@ import {
   type NextMatchHero,
   nextMatchHeroes,
 } from "./hot-swap-skins";
-import { nextMatchSkinsOn } from "./active-sync-server";
+import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
 import { type MatchmakingPause, matchmakingPause } from "./matchmaking-guard";
 import {
   applyHideoutOverlay,
@@ -125,7 +125,13 @@ let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
  * running loses its friend skins until the server answers again.
  */
 const knownFriendSkins = (): NextMatchSkins | null => {
-  if (lastFriendSkins === null) return NO_FRIEND_SKINS;
+  // Friends' skins remembered while Squads was on must not outlive its switch.
+  if (
+    lastFriendSkins === null ||
+    activeSyncServerUrl(usePersistedStore.getState()) === null
+  ) {
+    return NO_FRIEND_SKINS;
+  }
   return lastFriendSkins.removals === removalCount()
     ? lastFriendSkins.skins
     : null;

@@ -121,19 +121,10 @@ describe("getAdditionalArgs", () => {
       settings: {},
       hotSwapEnabled: true,
       hotSwapMatchmakingGuard: true,
-      experimentalFeatures: {
-        ...usePersistedStore.getState().experimentalFeatures,
-        squads: true,
-      },
     });
     expect(await getAdditionalArgs()).toBe("-condebug");
 
-    usePersistedStore.setState({
-      experimentalFeatures: {
-        ...usePersistedStore.getState().experimentalFeatures,
-        squads: false,
-      },
-    });
+    usePersistedStore.setState({ hotSwapEnabled: false });
     expect(await getAdditionalArgs()).toBe("");
 
     usePersistedStore.setState({ hotSwapMatchmakingGuard: false });

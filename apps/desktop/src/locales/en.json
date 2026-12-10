@@ -5001,7 +5001,7 @@
       "hotSwap": {
         "title": "Change skins between matches",
         "pill": "Experimental",
-        "descriptionOff": "Friends' skins go on from your next match instead of at your next launch. Risky: read the warning before turning it on.",
+        "descriptionOff": "Your Wardrobe picks and friends' skins go on from your next match instead of at your next launch. Risky: read the warning before turning it on.",
         "descriptionOn": "New skins apply from your next match, including skins you choose in the Wardrobe.",
         "guard": {
           "title": "Pause while matchmaking (recommended)",
@@ -5009,7 +5009,7 @@
         },
         "iconHud": {
           "title": "Squad icons in the HUD",
-          "description": "Shows your squad's hero portraits in the top bar and kill feed. Off by default.",
+          "description": "Shows the portraits of next-match skins, yours and your squad's, in the top bar and kill feed.",
           "ranked": "The icon HUD stays loaded until you restart the game. Before ranked, turn it off and restart for an unmodified game."
         },
         "status": {
@@ -5429,9 +5429,6 @@
       "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play.",
       "action": "Find skins"
     },
-    "off": {
-      "action": "Show the option"
-    },
     "unmounted": {
       "title": "Skins can't change in this game session",
       "description": "The game wasn't started with this app's mods. Launch it from this app next time to use the wardrobe."
@@ -5445,7 +5442,7 @@
     "entry": {
       "ready": "Pick your own skins for your next match, without restarting the game.",
       "closed": "Pick your own skins. With the game closed, they go on right away.",
-      "off": "Turn on \"Change skins between matches\" in Squad settings to change your own skins while you play.",
+      "off": "Turn on \"Change skins between matches\" in the Wardrobe to change your own skins while you play.",
       "open": "Open wardrobe"
     },
     "fromNextMatch": "From your next match",
@@ -5453,7 +5450,8 @@
     "fromClose": "After you close the game",
     "fromLater": "Next",
     "tierHint": "Right-click a hero to add it to your main heroes or set its priority",
-    "previewing": "Previewing"
+    "previewing": "Previewing",
+    "settings": "Next-match skin settings"
   },
   "settings": {
     "searchPlaceholder": "Search settings",

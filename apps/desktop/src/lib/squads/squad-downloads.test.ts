@@ -93,15 +93,6 @@ const members = [
   friend("bob", "ignore", { haze: "ignored" }),
 ];
 
-const experimental = (squads: boolean) => ({
-  "cloud-backup": false,
-  "custom-maps": false,
-  "mod-foundry": false,
-  "performance-configs": false,
-  plugins: false,
-  squads,
-});
-
 describe("squad downloads", () => {
   it("removes only unanswered squad downloads no friend offers, or offers on a hero the user keeps, that the user never touched", () => {
     expect(
@@ -137,7 +128,6 @@ describe("squad downloads", () => {
       isSwitching: false,
       bisectSession: null,
       hotSwapEnabled: false,
-      experimentalFeatures: experimental(true),
       localMods: [{ remoteId: "placeholder" }],
     };
     expect(mayTouchProfile(state, ACTIVE, false)).toBe(true);
@@ -165,22 +155,12 @@ describe("squad downloads", () => {
       isSwitching: false,
       bisectSession: null,
       hotSwapEnabled: true,
-      experimentalFeatures: experimental(true),
       localMods: [{ remoteId: "placeholder" }],
     };
     expect(mayStartSquadDownload(state, ACTIVE, false, "new", true)).toBe(true);
     expect(
       mayStartSquadDownload(
         { ...state, hotSwapEnabled: false },
-        ACTIVE,
-        false,
-        "new",
-        true,
-      ),
-    ).toBe(false);
-    expect(
-      mayStartSquadDownload(
-        { ...state, experimentalFeatures: experimental(false) },
         ACTIVE,
         false,
         "new",
