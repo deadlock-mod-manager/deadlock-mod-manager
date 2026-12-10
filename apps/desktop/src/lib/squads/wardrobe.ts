@@ -4,6 +4,7 @@ import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { LocalMod, ModFileTree } from "@/types/mods";
 import type { HotSwapStatus, OverlayPicks } from "./hot-swap";
 import type { MatchmakingPause } from "./matchmaking-guard";
+import { SKIN_BENCH_ID } from "./skin-bench";
 
 export type WardrobeSkin = Pick<
   LocalMod,
@@ -141,6 +142,37 @@ export const wardrobeHeroState = (
     pending,
     live: worn !== undefined && pick !== undefined && !pending,
   };
+};
+
+/**
+ * A hero's cards with the skin test bench's build as a card of its own. A
+ * running bench's build is the pick of its hero, over the user's pick; a
+ * stopped one's stays worn until the game loads a map without it.
+ */
+export const wardrobeHeroLook = ({
+  hero,
+  skinIds,
+  installedIds,
+  sources,
+  pick,
+  benchRuns,
+  loaded,
+  shown,
+}: {
+  hero: string;
+  skinIds: readonly string[];
+  installedIds: readonly string[];
+  sources: ReadonlyMap<string, OwnSkinSource> | undefined;
+  pick: string | null | undefined;
+  benchRuns: boolean;
+  loaded: readonly SquadsOverlayMap[];
+  shown: OverlayPicks;
+}): WardrobeHeroState => {
+  const next = benchRuns ? SKIN_BENCH_ID : pick;
+  const worn = loadedLook(hero, next, loaded, shown);
+  const ids =
+    benchRuns || worn === SKIN_BENCH_ID ? [...skinIds, SKIN_BENCH_ID] : skinIds;
+  return wardrobeHeroState(ids, installedIds, sources, next, worn);
 };
 
 /**

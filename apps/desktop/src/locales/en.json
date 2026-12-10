@@ -5426,6 +5426,11 @@
     "inHideout": "In the hideout",
     "nextLater": "Saved",
     "installed": "Installed",
+    "bench": {
+      "build": "Test build {{file}}",
+      "stopped": "Test build",
+      "holds": "The skin test bench puts its build on {{hero}}. Your pick shows once you stop it in the Mod Foundry."
+    },
     "unavailable": {
       "chooseVersion_one": "This skin needs a version picked before you can wear it.",
       "chooseVersion_other": "This skin comes in {{count}} versions. Choose one to wear it.",

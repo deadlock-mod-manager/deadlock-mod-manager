@@ -6,6 +6,9 @@ import type { SkinBench } from "@/types/generated/SkinBench";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
 
+/** The id of the bench's copy, Rust's `BENCH_MOD_ID`: the same for every bench. */
+export const SKIN_BENCH_ID = "skin-bench";
+
 /** What the latest copy into the sandbox's map left. */
 type SandboxCopy =
   | { kind: "ready" }
