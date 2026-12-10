@@ -14,6 +14,7 @@ export const heroSkinMods = {
   talon: { id: "local-talon-archer", name: "E2E Talon Archer" },
   hazeOne: { id: "local-haze-one", name: "E2E Haze One" },
   hazeTwo: { id: "local-haze-two", name: "E2E Haze Two" },
+  voice: { id: "local-voice", name: "E2E Voice", hero: "E2E Echo" },
 };
 const talonArchives = ["gt_archer_model.zip", "gt_archer_sounds.zip"];
 
@@ -33,31 +34,33 @@ const talonVariant = {
 };
 
 export const prepareHeroSkinsWorld = async (world: CreatedWorld) => {
-  const { talon, hazeOne, hazeTwo } = heroSkinMods;
+  const { talon, voice } = heroSkinMods;
+  const fixtures = new Map(
+    Object.values(heroSkinMods).map((mod) => [mod.id, mod]),
+  );
   await prepareInstalledProfiles(
     world,
-    [{ profile: ALPHA, modIds: [talon.id, hazeOne.id, hazeTwo.id] }],
+    [{ profile: ALPHA, modIds: [...fixtures.keys()] }],
     ALPHA.id,
   );
   const persisted = z
     .object({ state: z.record(z.string(), z.json()), version: z.number() })
     .parse(await readPersistedDocument(world.directory));
-  const fixtures = new Map(
-    Object.values(heroSkinMods).map((mod) => [mod.id, mod]),
-  );
   const mods = z
     .array(z.object({ remoteId: z.string() }).catchall(z.json()))
-    .parse(persisted.state.localMods)
-    .map((mod) => {
-      const hero = mod.remoteId === talon.id ? "Grey Talon" : "Haze";
-      const named = {
-        ...mod,
-        name: fixtures.get(mod.remoteId)?.name ?? mod.remoteId,
-        hero,
-        detectedHero: hero,
-      };
-      return mod.remoteId === talon.id ? { ...named, ...talonVariant } : named;
-    });
+    .parse(persisted.state.localMods);
+  for (const mod of mods) {
+    mod.name = fixtures.get(mod.remoteId)?.name ?? mod.remoteId;
+    if (mod.remoteId === voice.id) {
+      mod.category = "VOs";
+      mod.heroOverride = voice.hero;
+      continue;
+    }
+    const hero = mod.remoteId === talon.id ? "Grey Talon" : "Haze";
+    mod.hero = hero;
+    mod.detectedHero = hero;
+    if (mod.remoteId === talon.id) Object.assign(mod, talonVariant);
+  }
   const profiles = z
     .record(z.string(), z.record(z.string(), z.json()))
     .parse(persisted.state.profiles);
@@ -66,6 +69,7 @@ export const prepareHeroSkinsWorld = async (world: CreatedWorld) => {
     ...persisted.state,
     localMods: mods,
     profiles,
+    experimentalFeatures: { squads: true },
     foundry3dPreviewEnabled: false,
   };
   await writeFile(

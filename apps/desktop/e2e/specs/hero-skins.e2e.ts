@@ -7,7 +7,7 @@ import { step } from "../support/evidence";
 import { heroSkinMods } from "../support/hero-skins-fixtures";
 import { observeUntil } from "../support/observations";
 import { readSettings } from "../support/settings-actions";
-import { navigate, reveal } from "../support/ui";
+import { navigate, reveal, waitForOverlaysClosed } from "../support/ui";
 
 const CONFLICT = "skins on at once";
 
@@ -57,7 +57,7 @@ describe("hero skin active state", () => {
   it("only flags heroes that really wear several skins", async () => {
     const runtime = await startApplication();
     const world = runtime.roots.world;
-    const { talon, hazeOne, hazeTwo } = heroSkinMods;
+    const { talon, hazeOne, hazeTwo, voice } = heroSkinMods;
     await navigate("skins");
 
     // One skin installed from two archives is still one skin (#686).
@@ -81,6 +81,18 @@ describe("hero skin active state", () => {
 
     await browser.saveScreenshot(
       path.join(world, "artifacts", "hero-skins.png"),
+    );
+    await openHero(voice.hero);
+    await step(
+      "Wardrobe keeps a hero with only voice mods selected",
+      async () => {
+        await $("button=Wardrobe").click();
+        await expect(
+          $(`[role="dialog"] section[aria-label="${voice.hero}"]`),
+        ).toBeDisplayed();
+        await browser.keys("Escape");
+        await waitForOverlaysClosed();
+      },
     );
     await closeApplication(world, runtime.processId);
   });
