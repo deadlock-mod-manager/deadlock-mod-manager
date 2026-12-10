@@ -3176,7 +3176,8 @@
   "skinBench": {
     "title": "Test in game",
     "description": "Pick the VPK your tools build. While Deadlock runs, each build goes into the next map you load: the sandbox from the hideout, the hideout from the sandbox.",
-    "needsNextMatch": "Turn on \"Change skins between matches\" in Squad settings to use it.",
+    "needsNextMatch": "It needs Squads’ “Change skins between matches”, which is off.",
+    "turnOnNextMatch": "Turn it on",
     "needsSquads": "Turn Squads back on in experimental settings to use it, or stop testing.",
     "choose": "Choose a VPK",
     "following": "{{hero}}, build {{revision}}.",

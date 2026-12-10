@@ -1,10 +1,16 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { FlaskIcon, StopIcon, WarningIcon } from "@phosphor-icons/react";
+import {
+  FlaskIcon,
+  LightningIcon,
+  StopIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SquadConfirmDialog } from "@/components/squads/squad-confirm-dialog";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
@@ -45,6 +51,10 @@ export const SkinBenchPanel = () => {
   const nextMatchOn = usePersistedStore(nextMatchSkinsOn);
   const bench = useSkinBench((state) => state.bench);
   const sandbox = useSkinBench((state) => state.sandbox);
+  const setHotSwapEnabled = usePersistedStore(
+    (state) => state.setHotSwapEnabled,
+  );
+  const [confirmingHotSwap, setConfirmingHotSwap] = useState(false);
 
   // Squads' runtime, which also loads it, does not run while Squads is off.
   useEffect(() => {
@@ -102,6 +112,20 @@ export const SkinBenchPanel = () => {
   // A running bench keeps its Stop button, so Squads turned off cannot strand it.
   if (!squadsEnabled && !bench) return null;
 
+  // The option lives in Squad settings, which need a server; an author may have none.
+  const nextMatchOff = squadsEnabled && !nextMatchOn && (
+    <>
+      <BenchLine warn>{t("skinBench.needsNextMatch")}</BenchLine>
+      <Button
+        icon={<LightningIcon />}
+        onClick={() => setConfirmingHotSwap(true)}
+        size='sm'
+        variant='outline'>
+        {t("skinBench.turnOnNextMatch")}
+      </Button>
+    </>
+  );
+
   return (
     <section className='flex flex-col gap-3'>
       <p className='font-semibold text-[10px] text-muted-foreground uppercase tracking-[0.08em]'>
@@ -130,17 +154,12 @@ export const SkinBenchPanel = () => {
                 {t("skinBench.copyFailed", { error: bench.error })}
               </BenchLine>
             )}
-            {!squadsEnabled ? (
+            {!squadsEnabled && (
               <BenchLine warn>{t("skinBench.needsSquads")}</BenchLine>
-            ) : nextMatchOn ? (
-              bench.hero &&
-              sandboxLine && (
-                <BenchLine warn={sandboxLine.warn}>
-                  {sandboxLine.text}
-                </BenchLine>
-              )
-            ) : (
-              <BenchLine warn>{t("skinBench.needsNextMatch")}</BenchLine>
+            )}
+            {nextMatchOff}
+            {nextMatchOn && bench.hero && sandboxLine && (
+              <BenchLine warn={sandboxLine.warn}>{sandboxLine.text}</BenchLine>
             )}
             <Button
               disabled={stop.isPending}
@@ -154,11 +173,7 @@ export const SkinBenchPanel = () => {
         ) : (
           <>
             <BenchLine>{t("skinBench.description")}</BenchLine>
-            {!nextMatchOn && (
-              <p className='text-[11px] text-muted-foreground/70 leading-[1.4]'>
-                {t("skinBench.needsNextMatch")}
-              </p>
-            )}
+            {nextMatchOff}
             <Button
               disabled={!nextMatchOn || start.isPending}
               icon={<FlaskIcon />}
@@ -170,6 +185,15 @@ export const SkinBenchPanel = () => {
           </>
         )}
       </div>
+      <SquadConfirmDialog
+        actionLabel={t("squads.advanced.hotSwapConfirmAction")}
+        description={t("squads.advanced.hotSwapConfirmDescription")}
+        icon={<LightningIcon />}
+        onConfirm={() => setHotSwapEnabled(true)}
+        onOpenChange={setConfirmingHotSwap}
+        open={confirmingHotSwap}
+        title={t("squads.advanced.hotSwapConfirmTitle")}
+      />
     </section>
   );
 };
