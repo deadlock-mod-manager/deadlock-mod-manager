@@ -433,6 +433,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::game_session::session_record_client_fingerprint,
       commands::game_session::session_set_enabled,
       commands::deep_link::parse_deep_link,
+      commands::deep_link::take_startup_deep_link,
       commands::deep_link::get_deep_link_debug_info,
       commands::remote_install::get_remote_install_status,
       commands::remote_install::get_gamebanana_member,

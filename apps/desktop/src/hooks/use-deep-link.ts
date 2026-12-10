@@ -1,6 +1,7 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -317,11 +318,21 @@ export const useDeepLink = (installFromLink: OneClickInstall) => {
         logger.debug("Setting up deep link listener");
 
         // A clicked link shows its mod, unlike background Remote Installs.
-        unlisten = await listen<DeepLinkData>("deep-link-received", (event) =>
-          installFromLink(event.payload, "deep_link", (slug) =>
+        const install = (link: DeepLinkData) =>
+          installFromLink(link, "deep_link", (slug) =>
             navigateRef.current(`/mods/${slug}`),
-          ),
+          );
+        unlisten = await listen<DeepLinkData>("deep-link-received", (event) =>
+          install(event.payload),
         );
+
+        // Rust holds the link that started the app, since it arrived before this listener existed.
+        const startupLink = await invoke<DeepLinkData | null>(
+          "take_startup_deep_link",
+        );
+        if (startupLink) {
+          void install(startupLink);
+        }
       } catch (error) {
         logger.withError(error).error("Failed to setup deep link listener");
       }
