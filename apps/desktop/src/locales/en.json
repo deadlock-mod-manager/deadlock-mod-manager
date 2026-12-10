@@ -5009,6 +5009,10 @@
           "title": "Pause while matchmaking (recommended)",
           "description": "Pause from queueing until you return to the hideout, while someone else leads your party, or when the console log is unavailable. You can still swap in private games you host."
         },
+        "nativeCards": {
+          "title": "Hero cards in menus (risky)",
+          "description": "Your picks also show on the hero select and loading screens. The game crashed once while a card changed mid-game, so this is off by default."
+        },
         "iconHud": {
           "title": "Update in-game portraits",
           "description": "Update the top bar and kill feed when skins change. The app builds Hero Skin Portraits from the game's current HUD at your next modded launch. Disabling or deleting the mod turns this off.",
@@ -5431,7 +5435,8 @@
       "keeps": "Kept after you close the game.",
       "iconsNextLaunch": "Most hero portraits update after a match. Some icons, like the in-match top bar, update the next time you start the game.",
       "whenShown": "Model and voice: from your next match · Some icons: next time you start the game",
-      "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin."
+      "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin.",
+      "withIconHudAndCards": "Model, voice and most portraits (including the top bar, kill feed, loading screen and Select Hero art) switch to your pick."
     },
     "emptyHero": {
       "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play."

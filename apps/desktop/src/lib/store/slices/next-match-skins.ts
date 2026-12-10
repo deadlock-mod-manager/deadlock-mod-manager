@@ -12,10 +12,13 @@ export type NextMatchSkinsState = {
   hotSwapEnabled: boolean;
   hotSwapMatchmakingGuard: boolean;
   squadsIconHud: boolean;
+  /** Next-match skins also replace the hero cards the game itself shows. */
+  squadsNativeCards: boolean;
   ownSkinPicks: OwnSkinPick[];
   setHotSwapEnabled: (enabled: boolean) => void;
   setHotSwapMatchmakingGuard: (enabled: boolean) => void;
   setSquadsIconHud: (enabled: boolean) => void;
+  setSquadsNativeCards: (enabled: boolean) => void;
   setOwnSkinPick: (pick: OwnSkinPick) => void;
   dropOwnSkinPicks: (picks: readonly OwnSkinPick[]) => void;
 };
@@ -29,6 +32,7 @@ export const createNextMatchSkinsSlice: StateCreator<
   hotSwapEnabled: false,
   hotSwapMatchmakingGuard: true,
   squadsIconHud: false,
+  squadsNativeCards: false,
   ownSkinPicks: [],
 
   setHotSwapEnabled: (enabled) =>
@@ -42,6 +46,8 @@ export const createNextMatchSkinsSlice: StateCreator<
     set({ hotSwapMatchmakingGuard: enabled }),
 
   setSquadsIconHud: (enabled) => set({ squadsIconHud: enabled }),
+
+  setSquadsNativeCards: (enabled) => set({ squadsNativeCards: enabled }),
 
   setOwnSkinPick: (pick) =>
     set((state) => {

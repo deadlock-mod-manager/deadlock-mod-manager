@@ -36,6 +36,7 @@ const RECEPTION_INPUTS = [
   "hotSwapEnabled",
   "hotSwapMatchmakingGuard",
   "squadsIconHud",
+  "squadsNativeCards",
   "ownSkinPicks",
   "keepOwnSkinHeroes",
 ] as const satisfies readonly (keyof State)[];
@@ -90,8 +91,14 @@ export const SkinRuntime = () => {
         void requestReception("change");
         return;
       }
-      // A cycle's own swaps would otherwise schedule the next cycle.
-      if (isReceptionRunning()) return;
+      // A cycle's own swaps would otherwise schedule the next cycle. No cycle
+      // writes the hero cards option, so its toggle still queues the next one.
+      if (
+        isReceptionRunning() &&
+        state.squadsNativeCards === previous.squadsNativeCards
+      ) {
+        return;
+      }
       if (RECEPTION_INPUTS.some((key) => state[key] !== previous[key])) {
         receiveSoon();
       }

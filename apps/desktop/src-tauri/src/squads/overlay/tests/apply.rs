@@ -435,6 +435,7 @@ fn a_volume_short_of_space_refuses_the_build_until_space_frees() {
         Wanted {
           skins: std::slice::from_ref(&skin),
           hidden: &[],
+          native_cards: false,
         },
         &one_volume(available),
       )
@@ -496,6 +497,7 @@ fn a_built_overlay_waits_for_space_to_install() {
       Wanted {
         skins: &skins,
         hidden: &[],
+        native_cards: false,
       },
       &one_volume(1),
     )
@@ -596,6 +598,7 @@ fn a_build_failing_on_a_locked_skin_is_not_remembered() {
       Wanted {
         skins: std::slice::from_ref(&skin),
         hidden: &[],
+        native_cards: false,
       },
       &space::disk_volume,
     )

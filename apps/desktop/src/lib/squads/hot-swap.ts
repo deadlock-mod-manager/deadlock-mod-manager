@@ -419,13 +419,14 @@ const hideoutState = (outcome: SquadsOverlayOutcome): HideoutState => {
 const updateHideout = async (
   skins: SquadsOverlaySkin[],
   hidden: string[],
+  nativeCards: boolean,
   heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ): Promise<boolean> => {
   if (!wanted() || (await pausedForMatchmaking())) return false;
   let outcome: SquadsOverlayOutcome;
   try {
-    outcome = await applyHideoutOverlay(skins, hidden);
+    outcome = await applyHideoutOverlay(skins, hidden, nativeCards);
   } catch (error) {
     logger.withError(error).warn("Could not prepare skins for the hideout");
     setHideout({ kind: "ready" });
@@ -461,6 +462,7 @@ let hideoutRetry: ReturnType<typeof setTimeout> | undefined;
 const queueHideout = (
   skins: SquadsOverlaySkin[],
   hidden: string[],
+  nativeCards: boolean,
   heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ) => {
@@ -471,7 +473,13 @@ const queueHideout = (
     hideoutQueue = hideoutQueue
       .then(async () => {
         if (request !== hideoutRequest) return;
-        const waits = await updateHideout(skins, hidden, heroes, wanted);
+        const waits = await updateHideout(
+          skins,
+          hidden,
+          nativeCards,
+          heroes,
+          wanted,
+        );
         if (waits && request === hideoutRequest) {
           hideoutRetry = setTimeout(attempt, HIDEOUT_RETRY_MS);
         }
@@ -612,7 +620,7 @@ export const updateNextMatch = async (
   const hidden = () => [...new Set(resolved.flatMap(({ hero }) => hero.hide))];
   const applyIfWanted = async () =>
     resolved.length > 0 && wanted() && !(await readMatchmakingPause())
-      ? applySquadsOverlay(skins(), hidden())
+      ? applySquadsOverlay(skins(), hidden(), state.squadsNativeCards)
       : null;
   try {
     let outcome = await applyIfWanted();
@@ -646,7 +654,7 @@ export const updateNextMatch = async (
     setOverlayPicks("start", outcome, shown);
     if (outcome.status !== "refused") {
       // Building the hideout's 300 MB map takes seconds; a pick shows as soon as the match's map is in.
-      queueHideout(skins(), hidden(), shown, wanted);
+      queueHideout(skins(), hidden(), state.squadsNativeCards, shown, wanted);
     }
   } catch (error) {
     setStatus({ kind: "failed" });

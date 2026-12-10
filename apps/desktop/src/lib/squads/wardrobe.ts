@@ -230,14 +230,18 @@ const ON_THE_WAY: ReadonlySet<PickStatus["kind"]> = new Set([
 
 /**
  * When the icons follow a pick. The Squads icon HUD, loaded only while it
- * matches the game's HUD layout, brings the top bar and kill feed along.
+ * matches the game's HUD layout, brings the top bar and kill feed along; the
+ * hero cards option brings the loading screen and Select Hero art.
  */
 export const pickIconsKey = (
   kind: PickStatus["kind"],
   iconHudLoaded: boolean,
+  nativeCards: boolean,
 ) =>
   iconHudLoaded
-    ? "wardrobe.status.withIconHud"
+    ? nativeCards
+      ? "wardrobe.status.withIconHudAndCards"
+      : "wardrobe.status.withIconHud"
     : ON_THE_WAY.has(kind)
       ? "wardrobe.status.whenShown"
       : "wardrobe.status.iconsNextLaunch";

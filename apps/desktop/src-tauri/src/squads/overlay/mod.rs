@@ -123,6 +123,7 @@ pub struct SquadsSwappableSkin {
 struct Wanted<'a> {
   skins: &'a [SquadsOverlaySkin],
   hidden: &'a [String],
+  native_cards: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

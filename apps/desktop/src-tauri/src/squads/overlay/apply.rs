@@ -46,6 +46,7 @@ struct Plan {
   original_sha256: String,
   fingerprint: String,
   generation: u8,
+  native_cards: bool,
 }
 
 fn refused(reason: SquadsOverlayRefusal) -> SquadsOverlayOutcome {
@@ -178,7 +179,12 @@ fn plan(
     Ok(resolved) => resolved,
     Err(reason) => return Ok(ControlFlow::Break(refused(reason))),
   };
-  let content = content_key(record, &resolved, &game_pak01(env.game_path))?;
+  let content = content_key(
+    record,
+    &resolved,
+    &game_pak01(env.game_path),
+    wanted.native_cards,
+  )?;
   if record.generation_content != content {
     record.generation = (record.generation + 1) % GENERATIONS;
     record.generation_content = content;
@@ -216,6 +222,7 @@ fn plan(
     original_sha256,
     fingerprint,
     generation,
+    native_cards: wanted.native_cards,
   }))
 }
 
@@ -266,6 +273,7 @@ fn ensure_built(
     work.path(),
     build::MAX_SKIN_BYTES,
     plan.generation,
+    plan.native_cards,
   ) {
     Ok(output) => output,
     Err(BuildError::Refused(reason)) => {
@@ -356,9 +364,18 @@ fn install_built(
 }
 
 /// What the shown and hidden VPKs add to an overlay, whichever its map.
-fn content_key(record: &mut Record, resolved: &Resolved, vanilla: &Path) -> Result<String, Error> {
+fn content_key(
+  record: &mut Record,
+  resolved: &Resolved,
+  vanilla: &Path,
+  native_cards: bool,
+) -> Result<String, Error> {
   let mut hasher = Sha256::new();
   hasher.update(format!("{BUILD_VERSION}\n"));
+  // Only when on, so the fingerprints of overlays built without it stay valid.
+  if native_cards {
+    hasher.update("native cards\n");
+  }
   // In order: within a pick, the first VPK wins a shared path.
   for pick in &resolved.shown {
     let mut hashes = Vec::new();
@@ -415,11 +432,13 @@ pub(super) fn is_transient(error: &Error) -> bool {
 }
 
 /// Rebuilds the mounted profile's overlay to show exactly `skins` (one per
-/// hero) and hide the mounted mods in `hidden`.
+/// hero) and hide the mounted mods in `hidden`; `native_cards` also packs the
+/// hero portraits the game loads from their own paths.
 pub(crate) async fn apply_to_running_game(
   map: SquadsOverlayMap,
   skins: Vec<SquadsOverlaySkin>,
   hidden: Vec<String>,
+  native_cards: bool,
 ) -> Result<SquadsOverlayOutcome, Error> {
   let record = record_path()?;
   if !cfg!(windows) {
@@ -448,6 +467,7 @@ pub(crate) async fn apply_to_running_game(
     let wanted = Wanted {
       skins: &skins,
       hidden: &hidden,
+      native_cards,
     };
     apply(&env, profile.as_deref(), map, wanted)
   })
