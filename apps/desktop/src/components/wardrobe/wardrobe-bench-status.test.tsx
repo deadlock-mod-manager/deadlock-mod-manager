@@ -1,10 +1,13 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { createInstance } from "i18next";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import type { PickStatus } from "@/lib/squads/wardrobe";
 import en from "@/locales/en.json";
-import { WardrobeBenchStatus } from "./wardrobe-bench-status";
+
+// The pick status module reads the store, which loads the app's plugins.
+mock.module("@/lib/store", () => ({ usePersistedStore: () => false }));
+const { WardrobeBenchStatus } = await import("./wardrobe-bench-status");
 
 const i18n = createInstance();
 await i18n.init({
