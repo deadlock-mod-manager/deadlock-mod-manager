@@ -540,6 +540,19 @@ describe("updateNextMatch", () => {
     });
   });
 
+  it("applies own picks alone when no cycle has told the friend skins yet", async () => {
+    // The query loads a fresh copy of the module, in which no cycle has run.
+    const freshPath = "./hot-swap?no-cycle-yet";
+    const fresh: typeof import("./hot-swap") = await import(freshPath);
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await fresh.updateNextMatch(true, true, null, false);
+
+    expect(applied).toEqual([["own-haze"]]);
+  });
+
   it("applies own picks with the last friend skins while the server cannot tell", async () => {
     await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
     ownSkinPicks = [
