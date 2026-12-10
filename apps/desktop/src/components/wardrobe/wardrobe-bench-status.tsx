@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { PickStatus } from "@/lib/squads/wardrobe";
 import { pickStatusText } from "./wardrobe-pick-status";
 
-/** Pauses say when the next map gets the build; the pick's other notes are about the user's own skin. */
+/** Pauses and a refused hideout copy say when the next map gets the build; the pick's other notes are about the user's own skin. */
 const PAUSES: ReadonlySet<PickStatus["kind"]> = new Set([
   "paused",
   "pausedNoLog",
@@ -14,17 +14,20 @@ const PAUSES: ReadonlySet<PickStatus["kind"]> = new Set([
 export const WardrobeBenchStatus = ({
   hero,
   status,
+  waitsForClose,
 }: {
   hero: string;
   status: PickStatus | null;
+  /** The match's map refused the set, so the build is not in the next map. */
+  waitsForClose: boolean;
 }) => {
   const { t } = useTranslation();
   const problem =
     status === null
       ? null
-      : status.kind === "refused" || status.kind === "failed"
+      : status.kind === "failed" || (status.kind === "refused" && waitsForClose)
         ? t("wardrobe.bench.problem")
-        : PAUSES.has(status.kind)
+        : status.kind === "refused" || PAUSES.has(status.kind)
           ? pickStatusText(t, status)
           : null;
 

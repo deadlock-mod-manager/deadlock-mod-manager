@@ -3182,7 +3182,7 @@
     "needsSquads": "Turn Squads back on in experimental settings to use it, or stop testing.",
     "choose": "Choose a VPK",
     "testExport": "Test this file in game",
-    "replaces": "The bench stops following {{file}} for it.",
+    "replaces": "Testing this file stops testing {{file}}.",
     "following": "{{hero}}, build {{revision}}.",
     "noHero": "No hero model found in this VPK, so it cannot show.",
     "copyFailed": "The latest build was not copied ({{error}}). The previous one stays.",
@@ -5433,7 +5433,7 @@
       "build": "Test build {{file}}",
       "stopped": "Test build",
       "holds": "Test in game puts your build on {{hero}} until you stop testing in the Mod Foundry.",
-      "problem": "This build didn't go into the next map. Test in game, in the Mod Foundry, says why."
+      "problem": "This build didn't go into the next map."
     },
     "unavailable": {
       "chooseVersion_one": "This skin needs a version picked before you can wear it.",

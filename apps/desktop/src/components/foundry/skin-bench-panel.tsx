@@ -113,10 +113,10 @@ export const SkinBenchPanel = ({ path }: { path?: string }) => {
     },
   });
 
-  // A running bench keeps its Stop button, so Squads turned off cannot strand it.
-  if (!squadsEnabled && !bench) return null;
   const following =
     bench !== null && (path === undefined || bench.source === path);
+  // A followed bench keeps its Stop button, so Squads turned off cannot strand it.
+  if (!squadsEnabled && !following) return null;
 
   // The option lives in Squad settings, which need a server; an author may have none.
   const nextMatchOff = squadsEnabled && !nextMatchOn && (

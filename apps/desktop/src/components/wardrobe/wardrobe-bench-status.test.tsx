@@ -13,19 +13,30 @@ await i18n.init({
   interpolation: { escapeValue: false },
 });
 
-const render = (status: PickStatus | null) =>
+const render = (status: PickStatus | null, waitsForClose = false) =>
   renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <WardrobeBenchStatus hero='Haze' status={status} />
+      <WardrobeBenchStatus
+        hero='Haze'
+        status={status}
+        waitsForClose={waitsForClose}
+      />
     </I18nextProvider>,
   ).replaceAll("&#x27;", "'");
 
 describe("WardrobeBenchStatus", () => {
-  it("says a refused build did not go in, not that it waits for the close", () => {
-    const html = render({ kind: "refused", reason: "tooLarge" });
+  it("says a build the match's map refused did not go in, not that it waits for the close", () => {
+    const html = render({ kind: "refused", reason: "tooLarge" }, true);
 
     expect(html).toContain(en.wardrobe.bench.problem);
     expect(html).not.toContain("until the game closes");
+  });
+
+  it("gives the reason of a refused hideout copy, the build being in the match's map", () => {
+    const html = render({ kind: "refused", reason: "lowDiskSpace" });
+
+    expect(html).toContain(en.squadStatus.events.hotSwapRefused.lowDiskSpace);
+    expect(html).not.toContain(en.wardrobe.bench.problem);
   });
 
   it("keeps a matchmaking pause, which also holds the build back", () => {
