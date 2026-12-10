@@ -11,7 +11,6 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SquadConfirmDialog } from "@/components/squads/squad-confirm-dialog";
-import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
@@ -49,7 +48,6 @@ const BenchLine = ({
  */
 export const SkinBenchPanel = ({ path }: { path?: string }) => {
   const { t } = useTranslation();
-  const squadsEnabled = useExperimentalFeature("squads");
   const nextMatchOn = usePersistedStore(nextMatchSkinsOn);
   const bench = useSkinBench((state) => state.bench);
   const sandbox = useSkinBench((state) => state.sandbox);
@@ -58,7 +56,7 @@ export const SkinBenchPanel = ({ path }: { path?: string }) => {
   );
   const [confirmingHotSwap, setConfirmingHotSwap] = useState(false);
 
-  // Squads' runtime, which also loads it, does not run while Squads is off.
+  // The runtime, which also loads it, does not run while next-match skins are off.
   useEffect(() => {
     void loadSkinBench();
   }, []);
@@ -115,11 +113,8 @@ export const SkinBenchPanel = ({ path }: { path?: string }) => {
 
   const following =
     bench !== null && (path === undefined || bench.source === path);
-  // A followed bench keeps its Stop button, so Squads turned off cannot strand it.
-  if (!squadsEnabled && !following) return null;
-
-  // The option lives in Squad settings, which need a server; an author may have none.
-  const nextMatchOff = squadsEnabled && !nextMatchOn && (
+  // Offered here so an author need not find the Wardrobe's settings.
+  const nextMatchOff = !nextMatchOn && (
     <>
       <BenchLine warn>{t("skinBench.needsNextMatch")}</BenchLine>
       <Button
@@ -159,9 +154,6 @@ export const SkinBenchPanel = ({ path }: { path?: string }) => {
               <BenchLine warn>
                 {t("skinBench.copyFailed", { error: bench.error })}
               </BenchLine>
-            )}
-            {!squadsEnabled && (
-              <BenchLine warn>{t("skinBench.needsSquads")}</BenchLine>
             )}
             {nextMatchOff}
             {nextMatchOn && bench.hero && sandboxLine && (
