@@ -4,4 +4,4 @@
  * Whether the player may be in matchmaking or in a match this client did not
  * start.
  */
-export type MatchmakingState = "idle" | "active" | "member" | "unknown";
+export type MatchmakingState = "idle" | "active" | "unknown";
