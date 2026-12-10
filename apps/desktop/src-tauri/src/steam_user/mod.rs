@@ -104,14 +104,14 @@ pub fn remembered_accounts(steam_dir: &Path) -> Result<Vec<RememberedAccount>, S
   let mut accounts = Vec::new();
   for (key, entries) in users.iter() {
     let Ok(steam_id64) = key.parse::<u64>() else {
-      log::warn!("skipping loginusers.vdf block with non-numeric key: {key}");
+      log::warn!("skipping loginusers.vdf block with a non-numeric key");
       continue;
     };
     let Some(user) = entries.first() else {
       continue;
     };
     let Some(name) = child(user, "AccountName").and_then(Value::get_str) else {
-      log::warn!("skipping loginusers.vdf block {steam_id64} with no AccountName");
+      log::warn!("skipping loginusers.vdf block with no AccountName");
       continue;
     };
     accounts.push(RememberedAccount {
