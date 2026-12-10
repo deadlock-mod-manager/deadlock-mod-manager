@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "d62542ff688948b851d511de357ad860d327e4e0",
-    "sha256": "0a24c23065ce4a545865a69360cb4c2900f897566f32c6e9f3bd67f71ba8acd6",
-    "revision": 11312395,
-    "versionDate": "Dec 06 2026"
+    "commit": "3f46ab8d8400d7406e40f48b2ae8b98a1f9d85cf",
+    "sha256": "11f386d764bd8e4e9e48fc3713ecc90f1c00ffeee2ffb0ab5203b8c4b2a1600c",
+    "revision": 11331222,
+    "versionDate": "Dec 10 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
@@ -17,6 +17,12 @@
       "path": "game/citadel/gameinfo.gi",
       "steamInf": "game/citadel/steam.inf",
       "versions": [
+        {
+          "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
+          "date": "2026-12-10",
+          "build": 6905,
+          "sha256": "3ee477b7ecb7a9f86c7822168fef1cc794a5bdfd54738b61d5ec910ac8a25a1c"
+        },
         {
           "commit": "10c3b1ddab77d16249cc5fbeffffad84315432cc",
           "date": "2026-11-18",
@@ -281,6 +287,12 @@
       "path": "DumpSource2/convars.txt",
       "since": "2026-03-01",
       "versions": [
+        {
+          "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
+          "date": "2026-12-10",
+          "build": 6905,
+          "sha256": "36830f459b1896b8cddf700f41e2060f544659499a2734d1f1b4876eaebc64f9"
+        },
         {
           "commit": "741383d8ab9953c63d42ebff59b51ea180805e1f",
           "date": "2026-12-07",
@@ -790,7 +802,7 @@
       "md5": "de4b404c97ef4c6b368e5961c0c8969e",
       "name": "Optimisationlock - Competitive FPS Optimisations",
       "author": "Maidehnless",
-      "downloads": 59350,
+      "downloads": 65298,
       "updatedAt": "2026-04-08"
     },
     "658776": {
