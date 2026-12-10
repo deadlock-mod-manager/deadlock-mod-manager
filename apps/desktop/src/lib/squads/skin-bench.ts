@@ -46,6 +46,10 @@ export const benchPick = (): { heroKey: string; remoteId: string } | null => {
 export const isBenchSkin = (remoteId: string): boolean =>
   useSkinBench.getState().bench?.modId === remoteId;
 
+/** The name of the file the bench follows. */
+export const benchFileName = (bench: SkinBench): string =>
+  bench.source.split(/[/\\]/).pop() ?? bench.source;
+
 /** Copies the VPK at `path` for the next map, and again after each rebuild. */
 export const startSkinBench = (path: string) =>
   invoke<SkinBench>("start_skin_bench", { path });

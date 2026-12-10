@@ -5429,7 +5429,8 @@
     "bench": {
       "build": "Test build {{file}}",
       "stopped": "Test build",
-      "holds": "The skin test bench puts its build on {{hero}}. Your pick shows once you stop it in the Mod Foundry."
+      "holds": "Test in game puts your build on {{hero}} until you stop testing in the Mod Foundry.",
+      "problem": "This build didn't go into the next map. Test in game, in the Mod Foundry, says why."
     },
     "unavailable": {
       "chooseVersion_one": "This skin needs a version picked before you can wear it.",
