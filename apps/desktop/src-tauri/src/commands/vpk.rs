@@ -108,6 +108,11 @@ pub async fn analyze_local_addons(
 #[tauri::command]
 pub async fn clear_all_mods_data(guard_permit: Option<String>) -> Result<u64, Error> {
   crate::game_guard::ensure_game_idle_locked("clear_all_mods_data", guard_permit.as_deref())?;
+  if crate::squads::bench::current().is_some() {
+    return Err(Error::InvalidInput(
+      "Stop the skin test bench before clearing all mod data".to_string(),
+    ));
+  }
   let mod_manager = MANAGER.lock().unwrap();
   mod_manager.clear_all_mods_data()
 }

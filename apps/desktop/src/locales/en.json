@@ -3173,6 +3173,24 @@
       "keepEditing": "Keep editing"
     }
   },
+  "skinBench": {
+    "title": "Test in game",
+    "description": "Pick the VPK your tools build. While Deadlock runs, each build goes into the next map you load: the sandbox from the hideout, the hideout from the sandbox.",
+    "needsNextMatch": "Turn on \"Change skins between matches\" in Squad settings to use it.",
+    "needsSquads": "Turn Squads back on in experimental settings to use it, or stop testing.",
+    "choose": "Choose a VPK",
+    "following": "{{hero}}, build {{revision}}.",
+    "noHero": "No hero model found in this VPK, so it cannot show.",
+    "copyFailed": "The latest build was not copied ({{error}}). The previous one stays.",
+    "stop": "Stop testing",
+    "startFailed": "Could not follow this VPK",
+    "stopFailed": "Could not stop the test",
+    "sandbox": {
+      "ready": "In the sandbox the next time you load it, and in the hideout after it.",
+      "waiting": "Goes in the sandbox once you leave it.",
+      "failed": "Could not put this build in the sandbox. The next build tries again."
+    }
+  },
   "servers": {
     "title": "Server Browser",
     "subtitle": "Browse custom Deadlock servers",

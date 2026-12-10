@@ -20,7 +20,7 @@ use super::{
   OVERLAY_LOCK, SquadsOverlayMap, SquadsOverlayOutcome, SquadsOverlayStatus, build, lock,
 };
 use crate::app_runtime::AppHandle;
-use crate::commands::state::{MANAGER, game_path};
+use crate::commands::state::{MANAGER, game_path, mods_store_path};
 use crate::errors::Error;
 use crate::mod_manager::shard::{is_profile_folder, mounted_profile};
 
@@ -286,6 +286,9 @@ pub(crate) fn sweep_leftovers_once() {
     return;
   }
   tauri::async_runtime::spawn_blocking(|| {
+    if let Ok(store) = mods_store_path() {
+      crate::squads::bench::remove_leftover(&store);
+    }
     // A failed check keeps them: removing a running session's skins is worse.
     let running = MANAGER
       .lock()

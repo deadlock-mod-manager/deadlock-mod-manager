@@ -775,4 +775,11 @@ mod tests {
   fn real_dl_hideout_vpk_round_trips_byte_identical() {
     round_trip("dl_hideout.vpk");
   }
+
+  /// About 1 GB of memory at its peak: run it alone.
+  #[test]
+  #[ignore = "reads the installed game"]
+  fn real_new_player_basics_vpk_round_trips_byte_identical() {
+    round_trip("new_player_basics.vpk");
+  }
 }

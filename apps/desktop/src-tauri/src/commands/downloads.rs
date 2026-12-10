@@ -561,6 +561,13 @@ pub async fn set_download_cache_location(
 
   tokio::task::spawn_blocking(move || {
     // Held for the whole move so installs never read a half-moved store.
+    // Its rebuilds would go on landing in the old store. Asked before taking
+    // the manager, which a bench copy under way would hold up.
+    if crate::squads::bench::current().is_some() {
+      return Err(Error::InvalidInput(
+        "Stop the skin test bench before moving the download cache".to_string(),
+      ));
+    }
     let manager = MANAGER
       .lock()
       .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".to_string()))?;

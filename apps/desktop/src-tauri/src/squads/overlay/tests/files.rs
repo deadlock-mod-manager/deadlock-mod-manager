@@ -53,11 +53,19 @@ fn install_leaves_a_destination_held_with_shared_delete() {
 }
 
 #[test]
-fn overlay_paths_are_start_and_hideout_only() {
+fn overlay_paths_are_start_hideout_and_sandbox_only() {
   let fixture = fixture();
   let maps = addons_dir(&fixture.game).join("profile_a").join("maps");
   assert!(is_overlay_path(&fixture.game, &maps.join("start.vpk")));
   assert!(is_overlay_path(&fixture.game, &maps.join("dl_hideout.vpk")));
+  assert!(is_overlay_path(
+    &fixture.game,
+    &maps.join("new_player_basics.vpk")
+  ));
+  assert!(!is_overlay_path(
+    &fixture.game,
+    &maps.join("hero_testing.vpk")
+  ));
   assert!(is_overlay_path(
     &fixture.game,
     &addons_dir(&fixture.game)

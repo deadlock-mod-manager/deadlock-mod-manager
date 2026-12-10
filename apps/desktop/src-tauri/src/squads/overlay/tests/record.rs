@@ -32,3 +32,25 @@ fn a_record_without_a_generation_loads() {
     (0, "")
   );
 }
+
+/// Builds without the sandbox map read `maps` strictly: its state stays out.
+#[test]
+fn the_sandbox_is_written_beside_the_maps_and_read_back() {
+  let fixture = fixture();
+  let mut record = Record::default();
+  for map in SquadsOverlayMap::ALL {
+    record
+      .map(map)
+      .installed
+      .insert(fixture.game.join(map.file_name()), None);
+  }
+  record.save(&fixture.record).unwrap();
+
+  let written: serde_json::Value =
+    serde_json::from_slice(&fs::read(&fixture.record).unwrap()).unwrap();
+  let mut keys: Vec<&String> = written["maps"].as_object().unwrap().keys().collect();
+  keys.sort();
+  assert_eq!(keys, ["dlHideout", "start"]);
+  assert!(written["sandbox"]["installed"].is_object());
+  assert_eq!(Record::load(&fixture.record).unwrap(), record);
+}

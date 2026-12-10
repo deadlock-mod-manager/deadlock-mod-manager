@@ -116,6 +116,12 @@ fn apply_with_record(
     ControlFlow::Continue(plan) => plan,
     ControlFlow::Break(outcome) => return Ok(outcome),
   };
+  // Only the bench rebuilds the sandbox, often while the player is in it: each
+  // rebuild would replace the last one's unused build, so it waits instead.
+  if map == SquadsOverlayMap::NewPlayerBasics && in_use(destination) {
+    log_outcome(map.file_name(), "deferred: the game holds the destination");
+    return Ok(SquadsOverlayOutcome::Deferred);
+  }
   let built = match ensure_built(env, record, destination, map, &original, &plan)? {
     ControlFlow::Continue(built) => built,
     ControlFlow::Break(outcome) => return Ok(outcome),

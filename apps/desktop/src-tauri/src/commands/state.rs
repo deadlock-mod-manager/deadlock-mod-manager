@@ -50,6 +50,13 @@ pub(crate) fn steam_path() -> Result<PathBuf, Error> {
     .find_steam_path()
 }
 
+pub(crate) fn mods_store_path() -> Result<PathBuf, Error> {
+  MANAGER
+    .lock()
+    .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".to_string()))?
+    .get_mods_store_path()
+}
+
 pub fn get_api_url() -> String {
   if let Some(configuration) = crate::runtime_environment::current().e2e()
     && let Some(endpoint) = configuration

@@ -1,0 +1,175 @@
+import { Button } from "@deadlock-mods/ui/components/button";
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { FlaskIcon, StopIcon, WarningIcon } from "@phosphor-icons/react";
+import { useMutation } from "@tanstack/react-query";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { type ReactNode, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
+import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
+import { requestReception } from "@/lib/squads/reception";
+import {
+  loadSkinBench,
+  startSkinBench,
+  stopSkinBench,
+  useSkinBench,
+} from "@/lib/squads/skin-bench";
+import { usePersistedStore } from "@/lib/store";
+
+/** One line of the bench's card; a warning is red with an icon. */
+const BenchLine = ({
+  warn,
+  children,
+}: {
+  warn?: boolean;
+  children: ReactNode;
+}) =>
+  warn ? (
+    <p className='flex gap-1.5 text-destructive text-xs leading-[1.4]'>
+      <WarningIcon className='mt-px h-[13px] w-[13px] shrink-0' />
+      {children}
+    </p>
+  ) : (
+    <p className='text-muted-foreground text-xs leading-[1.4]'>{children}</p>
+  );
+
+/**
+ * The skin test bench: follows the VPK a mod author builds and puts each
+ * build into the next map the running game loads, through the next-match skins.
+ */
+export const SkinBenchPanel = () => {
+  const { t } = useTranslation();
+  const squadsEnabled = useExperimentalFeature("squads");
+  const nextMatchOn = usePersistedStore(nextMatchSkinsOn);
+  const bench = useSkinBench((state) => state.bench);
+  const sandbox = useSkinBench((state) => state.sandbox);
+
+  // Squads' runtime, which also loads it, does not run while Squads is off.
+  useEffect(() => {
+    void loadSkinBench();
+  }, []);
+  const sandboxLine =
+    sandbox &&
+    (sandbox.kind === "refused"
+      ? {
+          warn: true,
+          text: t(`squadStatus.events.hotSwapRefused.${sandbox.reason}`),
+        }
+      : {
+          warn: sandbox.kind === "failed",
+          text: t(`skinBench.sandbox.${sandbox.kind}`),
+        });
+
+  const start = useMutation({
+    mutationFn: async () => {
+      const path = await openDialog({
+        multiple: false,
+        directory: false,
+        filters: [{ name: "VPK", extensions: ["vpk"] }],
+      });
+      return path === null ? null : startSkinBench(path);
+    },
+    onSuccess: (started) => {
+      if (!started) return;
+      useSkinBench.setState({ bench: started, sandbox: null });
+      void requestReception("change");
+    },
+    onError: (error) => {
+      logger.withError(error).warn("Could not start the skin test bench");
+      toast.error(t("skinBench.startFailed"), {
+        description: getErrorMessage(error),
+      });
+    },
+  });
+
+  const stop = useMutation({
+    mutationFn: stopSkinBench,
+    onSuccess: () => {
+      useSkinBench.setState({ bench: null, sandbox: null });
+      // The cycle rewrites the maps without the bench's build.
+      void requestReception("change");
+    },
+    onError: (error) => {
+      logger.withError(error).warn("Could not stop the skin test bench");
+      toast.error(t("skinBench.stopFailed"), {
+        description: getErrorMessage(error),
+      });
+    },
+  });
+
+  // A running bench keeps its Stop button, so Squads turned off cannot strand it.
+  if (!squadsEnabled && !bench) return null;
+
+  return (
+    <section className='flex flex-col gap-3'>
+      <p className='font-semibold text-[10px] text-muted-foreground uppercase tracking-[0.08em]'>
+        {t("skinBench.title")}
+      </p>
+      <div className='flex flex-col gap-2.5 rounded-lg border bg-card p-3.5'>
+        {bench ? (
+          <>
+            <p
+              className='truncate font-semibold text-[13px]'
+              title={bench.source}>
+              {bench.source.split(/[/\\]/).pop()}
+            </p>
+            {bench.hero ? (
+              <BenchLine>
+                {t("skinBench.following", {
+                  hero: bench.hero,
+                  revision: bench.revision,
+                })}
+              </BenchLine>
+            ) : (
+              <BenchLine warn>{t("skinBench.noHero")}</BenchLine>
+            )}
+            {bench.error && (
+              <BenchLine warn>
+                {t("skinBench.copyFailed", { error: bench.error })}
+              </BenchLine>
+            )}
+            {!squadsEnabled ? (
+              <BenchLine warn>{t("skinBench.needsSquads")}</BenchLine>
+            ) : nextMatchOn ? (
+              bench.hero &&
+              sandboxLine && (
+                <BenchLine warn={sandboxLine.warn}>
+                  {sandboxLine.text}
+                </BenchLine>
+              )
+            ) : (
+              <BenchLine warn>{t("skinBench.needsNextMatch")}</BenchLine>
+            )}
+            <Button
+              disabled={stop.isPending}
+              icon={<StopIcon />}
+              onClick={() => stop.mutate()}
+              size='sm'
+              variant='outline'>
+              {t("skinBench.stop")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <BenchLine>{t("skinBench.description")}</BenchLine>
+            {!nextMatchOn && (
+              <p className='text-[11px] text-muted-foreground/70 leading-[1.4]'>
+                {t("skinBench.needsNextMatch")}
+              </p>
+            )}
+            <Button
+              disabled={!nextMatchOn || start.isPending}
+              icon={<FlaskIcon />}
+              onClick={() => start.mutate()}
+              size='sm'
+              variant='outline'>
+              {t("skinBench.choose")}
+            </Button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};

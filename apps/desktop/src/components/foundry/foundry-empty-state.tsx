@@ -10,6 +10,7 @@ import { useBuilderPrompt, useBuilderSites } from "@/hooks/use-forge-bridge";
 import { COMMISSIONS_URL } from "@/lib/constants";
 import logger from "@/lib/logger";
 import { FoundrySkinPicker } from "./foundry-skin-picker";
+import { SkinBenchPanel } from "./skin-bench-panel";
 
 const openExternal = (url: string, label: string) => {
   openUrl(url).catch((error) => {
@@ -103,6 +104,7 @@ export const FoundryEmptyState = () => {
           <InfoIcon className='mt-px h-[13px] w-[13px] shrink-0' />
           {t("foundry.picker.scope")}
         </p>
+        <SkinBenchPanel />
       </aside>
     </div>
   );

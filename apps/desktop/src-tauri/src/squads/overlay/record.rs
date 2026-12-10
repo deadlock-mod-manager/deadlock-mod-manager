@@ -64,21 +64,63 @@ pub(super) struct MapState {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(from = "RecordFile", into = "RecordFile")]
 pub(super) struct Record {
-  #[serde(default)]
   pub(super) maps: BTreeMap<SquadsOverlayMap, MapState>,
   /// Skin and original map hashes, reused while size and modification time
   /// match, so the reception poll does not rehash them each minute.
-  #[serde(default)]
   pub(super) skin_hashes: BTreeMap<PathBuf, CachedHash>,
-  /// The `g<N>` folder of both maps' hero portraits; the next one once the
+  /// The `g<N>` folder of the maps' hero portraits; the next one once the
   /// shown or hidden VPKs change, so the HUD does not show images it cached.
-  #[serde(default)]
   pub(super) generation: u8,
   /// The `content_key` that `generation` was taken for.
-  #[serde(default)]
   pub(super) generation_content: String,
+}
+
+/// The record as written. The sandbox's state has its own field: builds that
+/// do not know that map read `maps` strictly and would set the whole record
+/// aside, while they skip a field they do not know.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordFile {
+  #[serde(default)]
+  maps: BTreeMap<SquadsOverlayMap, MapState>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  sandbox: Option<MapState>,
+  #[serde(default)]
+  skin_hashes: BTreeMap<PathBuf, CachedHash>,
+  #[serde(default)]
+  generation: u8,
+  #[serde(default)]
+  generation_content: String,
+}
+
+impl From<RecordFile> for Record {
+  fn from(file: RecordFile) -> Self {
+    let mut maps = file.maps;
+    if let Some(sandbox) = file.sandbox {
+      maps.insert(SquadsOverlayMap::NewPlayerBasics, sandbox);
+    }
+    Self {
+      maps,
+      skin_hashes: file.skin_hashes,
+      generation: file.generation,
+      generation_content: file.generation_content,
+    }
+  }
+}
+
+impl From<Record> for RecordFile {
+  fn from(mut record: Record) -> Self {
+    let sandbox = record.maps.remove(&SquadsOverlayMap::NewPlayerBasics);
+    Self {
+      maps: record.maps,
+      sandbox,
+      skin_hashes: record.skin_hashes,
+      generation: record.generation,
+      generation_content: record.generation_content,
+    }
+  }
 }
 
 impl Record {
