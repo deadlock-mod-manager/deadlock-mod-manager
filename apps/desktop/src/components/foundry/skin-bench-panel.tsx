@@ -17,6 +17,7 @@ import logger from "@/lib/logger";
 import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
 import { requestReception } from "@/lib/squads/reception";
 import {
+  benchFileName,
   loadSkinBench,
   startSkinBench,
   stopSkinBench,
@@ -44,8 +45,9 @@ const BenchLine = ({
 /**
  * The skin test bench: follows the VPK a mod author builds and puts each
  * build into the next map the running game loads, through the next-match skins.
+ * With `path`, it offers that file instead of asking for one.
  */
-export const SkinBenchPanel = () => {
+export const SkinBenchPanel = ({ path }: { path?: string }) => {
   const { t } = useTranslation();
   const squadsEnabled = useExperimentalFeature("squads");
   const nextMatchOn = usePersistedStore(nextMatchSkinsOn);
@@ -74,12 +76,14 @@ export const SkinBenchPanel = () => {
 
   const start = useMutation({
     mutationFn: async () => {
-      const path = await openDialog({
-        multiple: false,
-        directory: false,
-        filters: [{ name: "VPK", extensions: ["vpk"] }],
-      });
-      return path === null ? null : startSkinBench(path);
+      const chosen =
+        path ??
+        (await openDialog({
+          multiple: false,
+          directory: false,
+          filters: [{ name: "VPK", extensions: ["vpk"] }],
+        }));
+      return chosen === null ? null : startSkinBench(chosen);
     },
     onSuccess: (started) => {
       if (!started) return;
@@ -111,6 +115,8 @@ export const SkinBenchPanel = () => {
 
   // A running bench keeps its Stop button, so Squads turned off cannot strand it.
   if (!squadsEnabled && !bench) return null;
+  const following =
+    bench !== null && (path === undefined || bench.source === path);
 
   // The option lives in Squad settings, which need a server; an author may have none.
   const nextMatchOff = squadsEnabled && !nextMatchOn && (
@@ -132,12 +138,12 @@ export const SkinBenchPanel = () => {
         {t("skinBench.title")}
       </p>
       <div className='flex flex-col gap-2.5 rounded-lg border bg-card p-3.5'>
-        {bench ? (
+        {bench && following ? (
           <>
             <p
               className='truncate font-semibold text-[13px]'
               title={bench.source}>
-              {bench.source.split(/[/\\]/).pop()}
+              {benchFileName(bench)}
             </p>
             {bench.hero ? (
               <BenchLine>
@@ -172,7 +178,18 @@ export const SkinBenchPanel = () => {
           </>
         ) : (
           <>
-            <BenchLine>{t("skinBench.description")}</BenchLine>
+            <BenchLine>
+              {t(
+                path ? "skinBench.exportDescription" : "skinBench.description",
+              )}
+            </BenchLine>
+            {bench && (
+              <BenchLine>
+                {t("skinBench.replaces", {
+                  file: benchFileName(bench),
+                })}
+              </BenchLine>
+            )}
             {nextMatchOff}
             <Button
               disabled={!nextMatchOn || start.isPending}
@@ -180,7 +197,7 @@ export const SkinBenchPanel = () => {
               onClick={() => start.mutate()}
               size='sm'
               variant='outline'>
-              {t("skinBench.choose")}
+              {t(path ? "skinBench.testExport" : "skinBench.choose")}
             </Button>
           </>
         )}

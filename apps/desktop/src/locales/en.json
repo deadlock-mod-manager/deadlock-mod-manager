@@ -3176,10 +3176,13 @@
   "skinBench": {
     "title": "Test in game",
     "description": "Pick the VPK your tools build. While Deadlock runs, each build goes into the next map you load: the sandbox from the hideout, the hideout from the sandbox.",
+    "exportDescription": "While Deadlock runs, each export to this file goes into the next map you load: the sandbox from the hideout, the hideout from the sandbox.",
     "needsNextMatch": "It needs Squads’ “Change skins between matches”, which is off.",
     "turnOnNextMatch": "Turn it on",
     "needsSquads": "Turn Squads back on in experimental settings to use it, or stop testing.",
     "choose": "Choose a VPK",
+    "testExport": "Test this file in game",
+    "replaces": "The bench stops following {{file}} for it.",
     "following": "{{hero}}, build {{revision}}.",
     "noHero": "No hero model found in this VPK, so it cannot show.",
     "copyFailed": "The latest build was not copied ({{error}}). The previous one stays.",
