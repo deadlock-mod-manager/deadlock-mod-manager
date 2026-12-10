@@ -394,6 +394,12 @@
   .light svg.inverted {
     filter: invert(0.8);
   }
+
+  /* The webview hands a dragged image to a drop target as a file, so a dragged
+     thumbnail trips the window-wide mod drop (see global-file-drop.tsx). */
+  :where(img, a) {
+    -webkit-user-drag: none;
+  }
 }
 
 /* Onboarding Step Transitions */

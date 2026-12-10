@@ -59,12 +59,7 @@ export const CardSlot = ({
         style={{ height }}
         title={card.path}
         type='button'>
-        <img
-          alt=''
-          className='h-full w-full object-cover'
-          draggable={false}
-          src={card.dataUrl}
-        />
+        <img alt='' className='h-full w-full object-cover' src={card.dataUrl} />
         {edited && (
           <span className='absolute top-1.5 left-1.5 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 font-semibold text-[10px]'>
             <span className='h-1.5 w-1.5 rounded-full bg-orange-400' />

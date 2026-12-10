@@ -424,7 +424,7 @@ const SidebarItemComponent = ({
       className={item.className}
       isActive={titleProps.isActive}
       tooltip={item.tooltipLabel}>
-      <Link draggable='false' to={item.url ?? "/"}>
+      <Link to={item.url ?? "/"}>
         {renderIcon(item, titleProps.isActive)}
         {showNewBadge ? (
           <div className='flex w-full min-w-0 items-center justify-between gap-2 [&>span:first-child]:truncate'>

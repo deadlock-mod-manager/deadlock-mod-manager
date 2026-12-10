@@ -23,7 +23,6 @@ export const DraggableLibraryMod = ({
         !disabled && "cursor-grab",
         isDragging && "opacity-40",
       )}
-      onDragStart={(event) => event.preventDefault()}
       onPointerDown={(event) => {
         if (
           event.target instanceof Element &&
