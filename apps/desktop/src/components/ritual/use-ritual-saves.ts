@@ -50,18 +50,20 @@ const writeBlob = async (path: string, blob: Blob, signal?: AbortSignal) => {
 };
 
 /** Stops waiting on `work` once `signal` aborts; the work itself carries on. */
-const untilAborted = <T>(work: Promise<T>, signal?: AbortSignal) =>
-  signal
-    ? Promise.race([
-        work,
-        new Promise<never>((_, reject) => {
-          signal.throwIfAborted();
-          signal.addEventListener("abort", () => reject(signal.reason), {
-            once: true,
-          });
-        }),
-      ])
-    : work;
+const untilAborted = <T>(work: Promise<T>, signal?: AbortSignal) => {
+  if (!signal) return work;
+  const settled = new AbortController();
+  return Promise.race([
+    work,
+    new Promise<never>((_, reject) => {
+      signal.throwIfAborted();
+      signal.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+        signal: settled.signal,
+      });
+    }),
+  ]).finally(() => settled.abort());
+};
 
 const saveBlob = async (blob: Blob, name: string, extension: string) => {
   const path = await pickSavePath(name, extension);
