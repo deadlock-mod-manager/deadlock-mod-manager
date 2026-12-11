@@ -39,6 +39,7 @@ mock.module("@tanstack/react-query", () => ({
   ...actualQuery,
   useQueryClient: () => ({
     invalidateQueries: async () => undefined,
+    cancelQueries: async () => undefined,
     removeQueries: () => undefined,
   }),
 }));
