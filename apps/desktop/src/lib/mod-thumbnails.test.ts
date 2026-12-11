@@ -168,3 +168,24 @@ test("installed skins render once per VPK content, apart from local covers", asy
     info.identity = original;
   }
 });
+
+test("choosing another variant renders the skin again", async () => {
+  const queryClient = client();
+  const mod = { remoteId: "gb-123", installedVpks: ["pak42_dir.vpk"] };
+  const original = info.identity;
+  try {
+    info.identity = "c".repeat(64);
+    await queryClient.fetchQuery(
+      skinRenderOptions({ ...mod, activeVariantArchive: "a.zip" }, null),
+    );
+    expect(captures).toBe(1);
+
+    info.identity = "d".repeat(64);
+    await queryClient.fetchQuery(
+      skinRenderOptions({ ...mod, activeVariantArchive: "b.zip" }, null),
+    );
+    expect(captures).toBe(2);
+  } finally {
+    info.identity = original;
+  }
+});
