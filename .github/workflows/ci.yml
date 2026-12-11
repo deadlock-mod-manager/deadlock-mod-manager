@@ -256,6 +256,7 @@ jobs:
             packages/deadlock-match-sync -> target
             packages/deadlock-server-picker -> target
             packages/plugin-runtime -> target
+            packages/plugin-sdk-rust -> target
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -269,6 +270,15 @@ jobs:
         env:
           RUSTFLAGS: -C link-arg=-lstdc++
         run: cargo test --manifest-path packages/plugin-runtime/Cargo.toml --locked
+
+      - name: Run plugin SDK tests
+        run: cargo test --manifest-path packages/plugin-sdk-rust/Cargo.toml --locked
+
+      # dmp-parser has no lockfile of its own and is built as a desktop
+      # dependency, so its tests run against the desktop lockfile.
+      - name: Run crash dump parser tests
+        working-directory: apps/desktop
+        run: cargo test -p dmp-parser --locked
 
       # Desktop cargo commands run from apps/desktop so its .cargo/config.toml
       # keeps the build in apps/desktop/target, the directory cached above.
