@@ -1069,7 +1069,7 @@
     transparent 65%
   );
   transform: translateX(-100%);
-  animation: ritual-sheen 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: ritual-spotlight-sheen 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 .ritual-spotlight[data-new]::after {
   animation-duration: 3.2s;
@@ -1088,7 +1088,7 @@
       0 0 12px -2px hsl(var(--primary) / 0.35);
   }
 }
-@keyframes ritual-sheen {
+@keyframes ritual-spotlight-sheen {
   0%,
   60% {
     transform: translateX(-100%);

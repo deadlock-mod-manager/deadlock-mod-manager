@@ -14,7 +14,8 @@ import type { LocalMod } from "@/types/mods";
 const memory = new Map<string, string>();
 const MAX_MEMORY_IMAGES = 64;
 type ThumbnailMod = Pick<LocalMod, "remoteId" | "installedVpks">;
-type SkinRenderMod = ThumbnailMod & Pick<LocalMod, "downloadedAt">;
+type SkinRenderMod = ThumbnailMod &
+  Pick<LocalMod, "downloadedAt" | "activeVariantArchive">;
 
 const remember = (identity: string, image: string) => {
   memory.delete(identity);
@@ -216,6 +217,7 @@ export const skinRenderOptions = (
       "skin-render",
       mod?.remoteId ?? null,
       mod?.installedVpks ?? [],
+      mod?.activeVariantArchive ?? null,
       mod?.downloadedAt ?? null,
       profileFolder,
     ],
