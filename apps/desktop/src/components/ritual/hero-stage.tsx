@@ -15,6 +15,7 @@ import {
   shownLooks,
 } from "@/lib/ritual/story";
 import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
+import { useLaunchProgress } from "@/lib/launch-progress";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { LookRenderWarmups, useRendersPaused } from "./look-render";
@@ -61,8 +62,11 @@ export const prepareHeroRenders = (
   choice: RitualHeroLook,
   enabled3d: boolean,
   profileFolder: string | null,
-) =>
-  Promise.all([
+) => {
+  // During a launch the save keeps the card fallbacks, as `useRendersPaused` does on screen.
+  if (useLaunchProgress.getState().inFlight !== null)
+    return Promise.resolve([]);
+  return Promise.all([
     ...heroes.map((hero) => {
       const skin = heroRenderSkin(choice, wornSkin(story, hero));
       if (skin === undefined) return null;
@@ -81,6 +85,7 @@ export const prepareHeroRenders = (
       );
     }),
   ]);
+};
 
 /** The model only turns on its own, so clicks reach the story and turn the page. */
 export const ModelLayer = ({

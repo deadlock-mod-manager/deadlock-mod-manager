@@ -57,10 +57,12 @@ export const createFilmEncoder = (config: VideoEncoderConfig, fps: number) => {
     fastStart: "in-memory",
   });
   let failure: DOMException | null = null;
+  let wakeDrain: (() => void) | null = null;
   const encoder = new VideoEncoder({
     output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
     error: (error) => {
       failure = error;
+      wakeDrain?.();
     },
   });
   encoder.configure(config);
@@ -72,15 +74,18 @@ export const createFilmEncoder = (config: VideoEncoderConfig, fps: number) => {
   let count = 0;
 
   const drained = () =>
-    new Promise<void>((resolve) =>
-      encoder.addEventListener("dequeue", () => resolve(), { once: true }),
-    );
+    new Promise<void>((resolve) => {
+      wakeDrain = resolve;
+      encoder.addEventListener("dequeue", () => resolve(), { once: true });
+    });
 
   /** Encodes whatever is on the canvas as the next frame. */
   const encode = async () => {
     if (failure) throw failure;
-    while (encoder.encodeQueueSize > MAX_QUEUE) await drained();
-    if (failure) throw failure;
+    while (encoder.encodeQueueSize > MAX_QUEUE) {
+      await drained();
+      if (failure) throw failure;
+    }
     const frame = new VideoFrame(canvas, {
       timestamp: Math.round((count * 1_000_000) / fps),
       duration: Math.round(1_000_000 / fps),
