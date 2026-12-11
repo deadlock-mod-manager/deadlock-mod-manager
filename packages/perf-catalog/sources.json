@@ -6,9 +6,9 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "3f46ab8d8400d7406e40f48b2ae8b98a1f9d85cf",
-    "sha256": "11f386d764bd8e4e9e48fc3713ecc90f1c00ffeee2ffb0ab5203b8c4b2a1600c",
-    "revision": 11331222,
+    "commit": "f860ce84f2090472c5effd4590dc34b1e610b7db",
+    "sha256": "2f11e8eef73ad50874a79e45cfa69af181bc91435d76f60c508e3512e958c844",
+    "revision": 11332906,
     "versionDate": "Dec 10 2026"
   },
   "gameTracking": {
@@ -678,9 +678,9 @@
     "sqooky-default": {
       "repo": "Sqooky/OptimizationLock",
       "path": "Sqooky's .gi/gameinfo.gi",
-      "commit": "ff494a9732b94ec84a1228ddfe1f475d93cb9aaf",
-      "date": "2026-11-30",
-      "sha256": "f938ecddf60ecb5caa25d4fa2feae6357d4cb9465a91bffca743b932e2916eed"
+      "commit": "5b2cb63cd13b9ecc04298912ac7dca83b17314ef",
+      "date": "2026-12-11",
+      "sha256": "ed6513a4d89e90eb773b1a461daee1a47e450f2581b5147ee3cfe07bca12bbae"
     },
     "sqooky-eskay": {
       "repo": "Sqooky/OptimizationLock",
@@ -829,7 +829,7 @@
       "md5": "fa507f4ea07871200121859600875312",
       "name": "Max Fps but with Small Changes",
       "author": "Tysen98",
-      "downloads": 24438,
+      "downloads": 27571,
       "updatedAt": "2026-05-24"
     },
     "722944": {
