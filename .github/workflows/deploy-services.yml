@@ -11,10 +11,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - ".changeset/**"
 
 permissions:
   contents: read
@@ -40,22 +36,35 @@ jobs:
         id: filter
         with:
           filters: |
+            # Build inputs every service image copies; scripts/ only feeds the
+            # root postinstall, which links agent skills
+            shared: &shared
+              - 'packages/**'
+              - 'tools/**'
+              - '.dockerignore'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.pnpmfile.mjs'
+              - 'turbo.json'
             api:
+              - *shared
               - 'apps/api/**'
-              - 'packages/**'
             auth:
+              - *shared
               - 'apps/auth/**'
-              - 'packages/**'
             bot:
+              - *shared
               - 'apps/bot/**'
-              - 'packages/**'
             lockdex:
+              - *shared
               - 'apps/lockdex/**'
-              - 'packages/**'
             www:
+              - *shared
               - 'apps/www/**'
-              # Release notes shown on /changelog
+              # Release notes and their images shown on /changelog
               - 'apps/desktop/CHANGELOG.md'
+              - 'apps/desktop/public/whats-new/**'
               - '.changeset/**'
 
   deploy-api:
