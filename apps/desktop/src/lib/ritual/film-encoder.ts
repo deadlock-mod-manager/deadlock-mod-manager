@@ -80,12 +80,16 @@ export const createFilmEncoder = (config: VideoEncoderConfig, fps: number) => {
   const encode = async () => {
     if (failure) throw failure;
     while (encoder.encodeQueueSize > MAX_QUEUE) await drained();
+    if (failure) throw failure;
     const frame = new VideoFrame(canvas, {
       timestamp: Math.round((count * 1_000_000) / fps),
       duration: Math.round(1_000_000 / fps),
     });
-    encoder.encode(frame, { keyFrame: count % fps === 0 });
-    frame.close();
+    try {
+      encoder.encode(frame, { keyFrame: count % fps === 0 });
+    } finally {
+      frame.close();
+    }
     count++;
   };
 
