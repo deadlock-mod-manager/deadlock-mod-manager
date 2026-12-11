@@ -241,7 +241,7 @@ We're actively working to make Deadlock Mod Manager accessible to users worldwid
 | 🇺🇸 **English** (Default) | English | ✅ Complete | - |
 | 🇧🇬 **Bulgarian** | Български | 🚧 2% | [macchiako](https://discordapp.com/users/macchiako./) |
 | 🇧🇾 **Belarusian** | Беларуская | 🚧 In Progress | [drodn](https://discordapp.com/users/drodn/) |
-| 🇩🇪 **German** | Deutsch | 🚧 20% | [skeptic](https://github.com/Skeptic-systems) |
+| 🇩🇪 **German** | Deutsch | 🚧 21% | [skeptic](https://github.com/Skeptic-systems) |
 | 🇫🇷 **French** | Français | 🚧 19% | [stormix](https://github.com/stormix) |
 | 🇷🇺 **Russian** | Русский | 🚧 19% | [awkward_akio](https://discordapp.com/users/awkward_akio/), [Thyron](https://github.com/baka-thyron) |
 | 🇸🇦 **Arabic** | العربية | 🚧 5% | [archeroflegend](https://discordapp.com/users/archeroflegend/) |
