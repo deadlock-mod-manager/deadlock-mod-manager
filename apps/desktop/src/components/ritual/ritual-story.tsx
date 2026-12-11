@@ -246,7 +246,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
           heroLook={heroLook}
           label={saves.filmingLabel}
           onCancel={saves.stopFilming}
-          pages={pages}
+          pages={saves.filming.pages}
         />
       )}
       {saves.exporting && (
@@ -254,8 +254,8 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
           exportNodes={saves.exportNodes}
           format={format}
           heroLook={heroLook}
-          indices={saves.exporting}
-          pages={pages}
+          indices={saves.exporting.indices}
+          pages={saves.exporting.pages}
         />
       )}
     </div>

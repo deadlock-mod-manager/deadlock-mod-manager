@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
 import type { DeadlockHero } from "@/lib/deadlock-api";
+import logger from "@/lib/logger";
 import {
   measureTurnPoint,
   type PageTurn,
@@ -28,6 +29,7 @@ import {
   filmStill,
   prepareFilm,
 } from "@/lib/ritual/story-film";
+import { usePersistedStore } from "@/lib/store";
 import { prepareHeroRenders } from "./hero-stage";
 import { RITUAL_TONES } from "./ritual-page";
 import type { StoryPage } from "./ritual-story-pages";
@@ -41,8 +43,25 @@ const pickSavePath = (name: string, extension: string) =>
     filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
   });
 
-const writeBlob = async (path: string, blob: Blob) =>
-  writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+const writeBlob = async (path: string, blob: Blob, signal?: AbortSignal) => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  signal?.throwIfAborted();
+  await writeFile(path, bytes);
+};
+
+/** Stops waiting on `work` once `signal` aborts; the work itself carries on. */
+const untilAborted = <T>(work: Promise<T>, signal?: AbortSignal) =>
+  signal
+    ? Promise.race([
+        work,
+        new Promise<never>((_, reject) => {
+          signal.throwIfAborted();
+          signal.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        }),
+      ])
+    : work;
 
 const saveBlob = async (blob: Blob, name: string, extension: string) => {
   const path = await pickSavePath(name, extension);
@@ -96,11 +115,16 @@ export const useRitualSaves = ({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const profileFolder = useActiveProfileFolder();
-  const [exporting, setExporting] = useState<number[] | null>(null);
+  const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
+  const [exporting, setExporting] = useState<{
+    indices: number[];
+    pages: StoryPage[];
+  } | null>(null);
   const exportNodes = useRef(new Map<number, HTMLDivElement>());
   const [filming, setFilming] = useState<{
     index: number;
     clock: FilmClock;
+    pages: StoryPage[];
   } | null>(null);
   const filmNode = useRef<HTMLDivElement>(null);
   /** Percent filmed, or null while the reel is encoded. */
@@ -118,7 +142,14 @@ export const useRitualSaves = ({
   );
 
   const prepareRenders = () =>
-    prepareHeroRenders(queryClient, story, heroes, heroLook, profileFolder);
+    prepareHeroRenders(
+      queryClient,
+      story,
+      heroes,
+      heroLook,
+      enabled3d,
+      profileFolder,
+    );
 
   const turnInto = (
     previous: TurnFrom | null,
@@ -137,15 +168,17 @@ export const useRitualSaves = ({
 
   // The match pages fetch their details on mount; picture them once those have
   // landed, or after a while with whatever they have, so a stuck request never hangs the export.
-  const settleMounted = async () => {
+  const settleMounted = async (signal?: AbortSignal) => {
     await nextFrame();
     const deadline = performance.now() + EXPORT_DATA_WAIT_MS;
     while (
       queryClient.isFetching({ predicate: storyMatchDetails }) > 0 &&
       performance.now() < deadline
     ) {
+      signal?.throwIfAborted();
       await new Promise((resolve) => window.setTimeout(resolve, 50));
     }
+    signal?.throwIfAborted();
     await nextFrame();
   };
 
@@ -154,10 +187,10 @@ export const useRitualSaves = ({
    * each with the turn into it from the page pictured before.
    */
   const picture = async (indices: number[], signal?: AbortSignal) => {
-    await prepareRenders();
-    flushSync(() => setExporting(indices));
+    await untilAborted(prepareRenders(), signal);
+    flushSync(() => setExporting({ indices, pages }));
     try {
-      await settleMounted();
+      await settleMounted(signal);
       const pictured: Pictured[] = [];
       let previous: TurnFrom | null = null;
       for (const pageIndex of indices) {
@@ -180,6 +213,16 @@ export const useRitualSaves = ({
   };
   const everyPage = () => pages.map((_, pageIndex) => pageIndex);
 
+  // The saves skip the global error handler for their own toast, so they log here.
+  const saveFailed = (operation: string) => (error: Error) => {
+    if (error.name === "AbortError") return;
+    logger
+      .withError(error)
+      .withMetadata({ operation })
+      .error("Ritual save failed");
+    toast.error(t("ritual.story.saveFailed"));
+  };
+
   const savePage = useMutation({
     mutationFn: async (index: number) => {
       const [pictured] = await picture([index]);
@@ -188,7 +231,7 @@ export const useRitualSaves = ({
       return saveBlob(blob, `the-ritual-${pages[index]?.id ?? index}`, "png");
     },
     onSuccess: (saved) => saved && toast.success(t("ritual.story.savedPage")),
-    onError: () => toast.error(t("ritual.story.saveFailed")),
+    onError: saveFailed("savePage"),
     meta: { skipGlobalErrorHandler: true },
   });
   const saveAll = useMutation({
@@ -214,18 +257,18 @@ export const useRitualSaves = ({
     },
     onSuccess: (count) =>
       count > 0 && toast.success(t("ritual.story.savedAll", { count })),
-    onError: () => toast.error(t("ritual.story.saveFailed")),
+    onError: saveFailed("saveAll"),
     meta: { skipGlobalErrorHandler: true },
   });
 
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
   const film = async (reel: FilmReel, signal: AbortSignal) => {
     let previous: TurnFrom | null = null;
-    await prepareRenders();
+    await untilAborted(prepareRenders(), signal);
     try {
       for (const [at, entry] of pages.entries()) {
         const clock = createFilmClock();
-        flushSync(() => setFilming({ index: at, clock }));
+        flushSync(() => setFilming({ index: at, clock, pages }));
         const node = filmNode.current;
         if (!node) continue;
         await filmPage({
@@ -236,7 +279,7 @@ export const useRitualSaves = ({
           signal,
           turn: turnInto(previous, entry, node),
           settle: async () => {
-            await settleMounted();
+            await settleMounted(signal);
             await imagesLoaded(node);
           },
           onFrame: (progress) => showFilmed((at + progress) / pages.length),
@@ -273,7 +316,11 @@ export const useRitualSaves = ({
       try {
         await (kind === "quick" ? filmStills : film)(reel, controller.signal);
         setFilmed(null);
-        await writeBlob(path, await reel.finish(controller.signal));
+        await writeBlob(
+          path,
+          await reel.finish(controller.signal),
+          controller.signal,
+        );
         return true;
       } finally {
         reel.close();
@@ -282,8 +329,7 @@ export const useRitualSaves = ({
       }
     },
     onSuccess: (saved) => saved && toast.success(t("ritual.story.savedVideo")),
-    onError: (error) =>
-      error.name !== "AbortError" && toast.error(t("ritual.story.saveFailed")),
+    onError: saveFailed("saveVideo"),
     meta: { skipGlobalErrorHandler: true },
   });
 

@@ -9,8 +9,10 @@ import {
 import {
   heroPortrait,
   heroRenderSkin,
+  lookRenderSkin,
   type RitualHeroLook,
   type RitualStory,
+  shownLooks,
 } from "@/lib/ritual/story";
 import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
 import { usePersistedStore } from "@/lib/store";
@@ -48,16 +50,20 @@ const useHeroRender = (
   return (skin ? worn.data : base.data) ?? null;
 };
 
-/** Renders the story's heroes as chosen before a save pictures them; one that fails keeps its portrait. */
+/**
+ * Renders the story's heroes as chosen, and the dressing room's mirrors,
+ * before a save pictures them; one that fails keeps its card.
+ */
 export const prepareHeroRenders = (
   client: QueryClient,
   story: RitualStory,
   heroes: DeadlockHero[],
   choice: RitualHeroLook,
+  enabled3d: boolean,
   profileFolder: string | null,
 ) =>
-  Promise.all(
-    heroes.map((hero) => {
+  Promise.all([
+    ...heroes.map((hero) => {
       const skin = heroRenderSkin(choice, wornSkin(story, hero));
       if (skin === undefined) return null;
       const render = skin
@@ -65,7 +71,16 @@ export const prepareHeroRenders = (
         : client.ensureQueryData(defaultHeroRenderOptions(hero.name));
       return render.catch(() => null);
     }),
-  );
+    ...shownLooks(story).map((look) => {
+      const skin = lookRenderSkin(look, enabled3d);
+      return (
+        skin &&
+        client
+          .ensureQueryData(skinRenderOptions(skin, profileFolder))
+          .catch(() => null)
+      );
+    }),
+  ]);
 
 /** The model only turns on its own, so clicks reach the story and turn the page. */
 export const ModelLayer = ({
