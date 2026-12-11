@@ -36,7 +36,7 @@ export const PageHero = ({ story }: { story: RitualStory }) => {
           delay={stagger(1, FIGURES_MS)}
           format={(value) => `${Math.round(value)}%`}
           label={t("ritual.hero.winrate")}
-          value={(main.wins / main.matches) * 100}
+          value={(main.wins / Math.max(1, main.scored)) * 100}
         />
       </div>
     </div>

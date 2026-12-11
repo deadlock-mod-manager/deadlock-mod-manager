@@ -211,7 +211,7 @@ export const PageReveal = ({ story }: { story: RitualStory }) => {
         role='support'>
         {t("ritual.reveal.line", {
           count: winner.wins,
-          rate: Math.round((winner.wins / winner.matches) * 100),
+          rate: Math.round((winner.wins / winner.scored) * 100),
         })}
       </Beat>
     </div>

@@ -83,8 +83,8 @@ describe("ritualMatches", () => {
       to: 1_800_000_000,
     });
     expect(ritual?.heroes).toEqual([
-      { heroId: 1, souls: 60_000, matches: 2, wins: 1 },
-      { heroId: 2, souls: 50_000, matches: 1, wins: 1 },
+      { heroId: 1, souls: 60_000, matches: 2, wins: 1, scored: 2 },
+      { heroId: 2, souls: 50_000, matches: 1, wins: 1, scored: 1 },
     ]);
   });
 
@@ -94,6 +94,20 @@ describe("ritualMatches", () => {
       ALL,
     );
     expect(ritual?.matches).toBe(1);
+  });
+
+  it("keeps a match that was not scored out of win rates and streaks", () => {
+    const history = [
+      makeMatch({ start_time: 1 }),
+      makeMatch({ start_time: 2, player_match_outcome: 5 }),
+      makeMatch({ start_time: 3 }),
+    ];
+    expect(ritualMatches(history, ALL)).toMatchObject({
+      matches: 3,
+      wins: 2,
+      scored: 2,
+    });
+    expect(ritualMoments(history, ALL).longestWinStreak).toBe(2);
   });
 
   it("finds the best souls a minute among matches of 15 minutes or more", () => {

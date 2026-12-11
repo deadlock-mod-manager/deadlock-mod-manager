@@ -195,7 +195,11 @@ export const PageToken = ({ story }: { story: RitualStory }) => {
         className='mt-auto max-w-[300px] text-[15px] leading-snug'
         delay={stagger(0, NOTCHES_FROM_MS)}
         role='support'>
-        {t("ritual.token.legend")}
+        {t(
+          story.moments.results.length > MAX_NOTCHES
+            ? "ritual.token.legendGrouped"
+            : "ritual.token.legend",
+        )}
       </Beat>
     </div>
   );
