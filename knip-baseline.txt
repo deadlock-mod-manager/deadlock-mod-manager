@@ -6,7 +6,6 @@
 ["dependencies","apps/api/package.json",[["","uuid"]]]
 ["dependencies","apps/auth/package.json",[["","@deadlock-mods/feature-flags"]]]
 ["dependencies","apps/auth/package.json",[["","@deadlock-mods/shared"]]]
-["dependencies","apps/auth/package.json",[["","genversion"]]]
 ["dependencies","apps/auth/package.json",[["","neverthrow"]]]
 ["dependencies","apps/bot/package.json",[["","@deadlock-mods/instrumentation"]]]
 ["dependencies","apps/bot/package.json",[["","@deadlock-mods/vpk-parser"]]]
