@@ -38,7 +38,7 @@
     "packages/vpk-parser/src/generated/**",
     "packages/perf-catalog/data/catalog.json",
     "packages/database/drizzle/meta/**",
-    "packages/kv-parser/src-rs/generated/**",
+    "packages/kv-parser/src/generated/**",
     "apps/docs/.source/**",
     "infrastructure/templates/**"
   ]
