@@ -1,6 +1,7 @@
 import { type Query, useIsFetching, useQuery } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
+import { useLaunchProgress } from "@/lib/launch-progress";
 import { skinRenderOptions } from "@/lib/mod-thumbnails";
 import type { HeroLook } from "@/lib/ritual/ritual";
 import {
@@ -16,17 +17,19 @@ import { RitualStatic } from "./ritual-motion";
 const isHeroDecode = ({ queryKey: [scope] }: Query) =>
   scope === "skin-model-preview" || scope === "mod-preview-info";
 
-/** The backend decodes one model at a time; a render waits while a live 3D hero decodes. */
-export const useHeroDecoding = () =>
-  useIsFetching({ predicate: isHeroDecode }) > 0;
+/** The backend decodes one model at a time; a render waits while a live 3D hero decodes, and while the game launches. */
+export const useRendersPaused = () => {
+  const launching = useLaunchProgress((state) => state.inFlight !== null);
+  return useIsFetching({ predicate: isHeroDecode }) > 0 || launching;
+};
 
 const useLookRender = (look: HeroLook<LocalMod>) => {
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const profileFolder = useActiveProfileFolder();
-  const heroDecoding = useHeroDecoding();
+  const paused = useRendersPaused();
   return useQuery({
     ...skinRenderOptions(lookRenderSkin(look, enabled3d), profileFolder),
-    enabled: !heroDecoding,
+    enabled: !paused,
   });
 };
 
