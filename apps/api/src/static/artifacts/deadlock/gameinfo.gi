@@ -661,7 +661,7 @@
 		"cl_interp_parallel" "1"
 		"parallel_perform_invalidate_physics" "1"
 		"phys_agg_world_compounds" "0"
-
+		"phys_cull_internal_mesh_contacts" "1"
 		"cl_updaterate" "128"
 		"sv_parallel_checktransmit" "2"
 		"net_gather_child_fields_only" "1"
