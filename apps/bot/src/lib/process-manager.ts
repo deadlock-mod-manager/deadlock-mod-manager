@@ -37,18 +37,5 @@ export class ProcessManager {
 
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
-
-    process.on("unhandledRejection", (reason) => {
-      logger
-        .withError(reason instanceof Error ? reason : new Error(String(reason)))
-        .error("Unhandled promise rejection");
-      shutdown();
-    });
-
-    process.on("uncaughtException", (error) => {
-      logger.withError(error).fatal("Uncaught exception");
-      shutdown();
-      process.exit(1);
-    });
   }
 }

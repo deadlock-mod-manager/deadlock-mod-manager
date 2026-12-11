@@ -1,6 +1,7 @@
 // oxlint-disable import/no-unassigned-import
 import "./instrument";
 
+import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -15,6 +16,8 @@ const app = new Hono();
 app.route("/", healthRouter);
 
 const main = async () => {
+  registerProcessHandlers(logger);
+
   logger.info("Starting health check server on port 3001");
   Bun.serve({
     port: 3001,
