@@ -29,6 +29,8 @@ import { useRitualSaves } from "./use-ritual-saves";
 const RECORD_LEAD_MS = 1000;
 /** Room the keep panel needs under the story once it steps back on the last page. */
 const KEEP_PANEL_PX = 170;
+/** In a very small window the panel overlaps the ticket rather than flipping or collapsing it. */
+const MIN_KEEP_SCALE = 0.5;
 
 /** The Ritual as a story: one page at a time, turned by click, arrow keys or on its own. */
 export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
@@ -44,12 +46,23 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   // Read after an await, where the render's own value would be stale.
   const recordingNow = useRef(recording);
   recordingNow.current = recording;
+  // Bumped each time the intro opens, so a Start from an earlier intro can't advance a new one.
+  const recordSession = useRef(0);
   const stageFormat = recording ? format : "wide";
   const zoom = useFitZoom(stageFormat, recording !== null);
   const pages = useMemo(() => storyPages(story), [story]);
   const warmHeroes = useMemo(() => modelHeroes(story), [story]);
   const [index, setIndex] = useState(0);
   const [turning, setTurning] = useState<Turning | null>(null);
+  const [shownPages, setShownPages] = useState(pages);
+  if (shownPages !== pages) {
+    const kept = pages.findIndex((entry) => entry.id === shownPages[index]?.id);
+    setShownPages(pages);
+    setIndex(
+      kept === -1 ? Math.max(0, Math.min(index, pages.length - 1)) : kept,
+    );
+    setTurning(null);
+  }
   const pageNodes = useRef(new Map<number, HTMLDivElement>());
   const [hovered, setHovered] = useState(false);
   const saves = useRitualSaves({
@@ -62,9 +75,9 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const page = pages[index];
   const last = index === pages.length - 1;
   const ending = last && recording === null;
-  const keepScale = Math.min(
-    0.85,
-    1 - KEEP_PANEL_PX / (PAGE_SIZE[stageFormat].height * zoom),
+  const keepScale = Math.max(
+    MIN_KEEP_SCALE,
+    Math.min(0.85, 1 - KEEP_PANEL_PX / (PAGE_SIZE[stageFormat].height * zoom)),
   );
 
   const turn = (step: number) => {
@@ -134,6 +147,8 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         if (recording) setRecording(null);
         saves.stopFilming();
       }
+      // A focused menu or toggle group already used the arrow key.
+      if (event.defaultPrevented) return;
       // Pages turn on screen only, never under a save or the record intro.
       if (saves.busy || recording === "intro" || recording === "lead") return;
       if (event.key === "ArrowRight") turn(1);
@@ -173,9 +188,14 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
                 <RitualRecordIntro
                   onCancel={() => setRecording(null)}
                   onStart={async () => {
+                    const session = recordSession.current;
                     // A still that lands mid-recording would pop in on camera.
                     await saves.prepareRenders();
-                    if (recordingNow.current !== "intro") return;
+                    if (
+                      recordSession.current !== session ||
+                      recordingNow.current !== "intro"
+                    )
+                      return;
                     setHovered(false);
                     setTurning(null);
                     setIndex(0);
@@ -223,7 +243,10 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
               filmingPending={saves.saveVideo.isPending}
               onCancelFilm={saves.stopFilming}
               onFilm={(kind) => saves.saveVideo.mutate(kind)}
-              onRecord={() => setRecording("intro")}
+              onRecord={() => {
+                recordSession.current += 1;
+                setRecording("intro");
+              }}
               onReplay={() => turn(-index)}
               onSaveAll={() => saves.saveAll.mutate()}
               settings={{
