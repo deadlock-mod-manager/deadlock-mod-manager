@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { openTelemetryPlugin } from "@loglayer/plugin-opentelemetry";
-import type { NodeClient as SentryNodeClient } from "@sentry/node";
 import type { ILogLayer, LogLayerConfig } from "loglayer";
 import { LogLayer, MockLogLayer } from "loglayer";
 import { serializeError } from "serialize-error";
@@ -19,7 +18,6 @@ export type LoggerOptions<C extends Record<string, unknown>> =
   Partial<LogLayerConfig> & {
     transportOptions?: WinstonTransportOptions;
     context?: C;
-    sentryClient?: SentryNodeClient;
   };
 
 const createLogger = <C extends Record<string, unknown>>(
@@ -55,12 +53,7 @@ const createLogger = <C extends Record<string, unknown>>(
     consoleDebug: false,
 
     // Transport configuration
-    transport: [
-      transport,
-      ...(options?.sentryClient
-        ? [new SentryTransport({ sentryClient: options?.sentryClient })]
-        : []),
-    ],
+    transport: [transport, new SentryTransport({})],
 
     // Error handling
     errorFieldName: "error", // Field name for errors
