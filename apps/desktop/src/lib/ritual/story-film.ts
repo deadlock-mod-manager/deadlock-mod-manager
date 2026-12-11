@@ -36,8 +36,15 @@ const nextTask = () =>
   new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 
 const toJpeg = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", FRAME_QUALITY),
+  new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (blob) =>
+        blob
+          ? resolve(blob)
+          : reject(new RuntimeError("Could not capture a film frame")),
+      "image/jpeg",
+      FRAME_QUALITY,
+    ),
   );
 
 /**
@@ -99,7 +106,7 @@ export const filmPage = async ({
   await reel.beginPage(turn);
   let holdEnd = Number.POSITIVE_INFINITY;
   let progress = 0;
-  let last: Blob | null = null;
+  let last: Blob | undefined;
   for (let time = 0; ; time += FRAME_MS) {
     signal.throwIfAborted();
     flushSync(() => clock.advance(time));
@@ -109,16 +116,14 @@ export const filmPage = async ({
       MAX_ENTRANCE_MS,
       Math.max(MIN_ENTRANCE_MS, ends, clock.pending() ? time + FRAME_MS : 0),
     );
-    if (time >= until) holdEnd = Math.min(holdEnd, time + HOLD_MS);
     // Rendering is too slow to film the hold too: it repeats the entrance's last frame.
-    const frame: Blob | null =
+    const frame =
       holdEnd < Number.POSITIVE_INFINITY && last
         ? last
         : await toJpeg(await renderPage(node, format, time === 0));
-    if (frame) {
-      last = frame;
-      await reel.keep(frame);
-    }
+    last = frame;
+    await reel.keep(frame);
+    if (time >= until) holdEnd = Math.min(holdEnd, time + HOLD_MS);
     progress = Math.max(
       progress,
       Math.min(1, time / Math.min(holdEnd, until + HOLD_MS)),
@@ -165,8 +170,7 @@ export const filmStill = async ({
       width,
       height,
     );
-    const frame = await toJpeg(canvas);
-    if (frame) await reel.keep(frame);
+    await reel.keep(await toJpeg(canvas));
     onFrame((index + 1) / frames);
   }
 };
@@ -208,6 +212,8 @@ const recordFilm = async (
     const known = decoded.get(blob);
     if (known) return known;
     const bitmap = createImageBitmap(blob);
+    // Frames decoded ahead may never be drawn; draw() still sees the rejection.
+    bitmap.catch(() => {});
     decoded.set(blob, bitmap);
     return bitmap;
   };
@@ -221,7 +227,10 @@ const recordFilm = async (
     for (const [blob, bitmap] of decoded) {
       if (keep.has(blob)) continue;
       decoded.delete(blob);
-      void bitmap.then((image) => image.close());
+      void bitmap.then(
+        (image) => image.close(),
+        () => {},
+      );
     }
   };
 
@@ -261,6 +270,14 @@ const recordFilm = async (
     mimeTypes: VIDEO_TYPES,
   });
   const recording = recorder.record();
+  // The recorder's limit resolves with what it has so far: a stalled playback must fail, not save it.
+  let ended = false;
+  recording.then(
+    () => {
+      ended = true;
+    },
+    () => {},
+  );
   try {
     const started = performance.now();
     for (const [index, shot] of shots.entries()) {
@@ -282,9 +299,15 @@ const recordFilm = async (
       await new Promise((resolve) =>
         window.setTimeout(resolve, Math.max(MIN_FRAME_GAP_MS, due)),
       );
+      if (ended)
+        throw new RuntimeError(
+          "Film playback stalled past the recording limit",
+        );
     }
     recorder.stop();
-    return await recording;
+    const film = await recording;
+    signal.throwIfAborted();
+    return film;
   } finally {
     recorder.dispose();
     release(new Set());
@@ -311,6 +334,8 @@ const encodedReel = (config: VideoEncoderConfig): FilmReel => {
   const queue = async (work: () => Promise<void>) => {
     await encoding;
     encoding = work();
+    // Observed now, still thrown by the next reel call that awaits it.
+    encoding.catch(() => {});
   };
   const endTurn = () => {
     turning?.from.close();
@@ -328,32 +353,39 @@ const encodedReel = (config: VideoEncoderConfig): FilmReel => {
       queue(async () => {
         const image = await createImageBitmap(frame);
         const current = turning;
-        if (current) {
-          current.step++;
-          const progress = current.step / TURN_FRAMES;
-          await encoder.frame((context, width, height) =>
-            drawTurn(
-              context,
-              current.from,
-              image,
-              width,
-              height,
-              progress,
-              current.turn,
-            ),
-          );
-          if (current.step >= TURN_FRAMES) endTurn();
-        } else {
-          await encoder.frame((context, width, height) =>
-            context.drawImage(image, 0, 0, width, height),
-          );
+        try {
+          if (current) {
+            current.step++;
+            const progress = current.step / TURN_FRAMES;
+            await encoder.frame((context, width, height) =>
+              drawTurn(
+                context,
+                current.from,
+                image,
+                width,
+                height,
+                progress,
+                current.turn,
+              ),
+            );
+            if (current.step >= TURN_FRAMES) endTurn();
+          } else {
+            await encoder.frame((context, width, height) =>
+              context.drawImage(image, 0, 0, width, height),
+            );
+          }
+        } catch (error) {
+          image.close();
+          throw error;
         }
         last?.close();
         last = image;
       }),
-    finish: async () => {
+    finish: async (signal) => {
       await encoding;
-      return encoder.finish();
+      const film = await encoder.finish();
+      signal.throwIfAborted();
+      return film;
     },
     // A cancelled film still has one frame encoding: close behind it, not under it.
     close: () => {
