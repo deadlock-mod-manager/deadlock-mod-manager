@@ -1,6 +1,6 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Loader2 } from "@deadlock-mods/ui/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RitualStoryPlayer } from "@/components/ritual/ritual-story";
 import {
@@ -18,7 +18,7 @@ import {
   yearSpan,
 } from "@/lib/ritual/ritual";
 import type { RitualStory } from "@/lib/ritual/story";
-import type { RankAsset } from "@/lib/stats/api";
+import type { MatchHistoryEntry, RankAsset } from "@/lib/stats/api";
 import { formatDayTick } from "@/lib/stats/format";
 import { usePersistedStore } from "@/lib/store";
 
@@ -38,7 +38,7 @@ const useWaited = (ms: number) => {
 /** The player's year as a story, pushed down one lane objective by objective. */
 const Ritual = () => {
   const { t, i18n } = useTranslation();
-  const { accountId } = useSelectedSteamAccount();
+  const { accountId, isPending: accountsPending } = useSelectedSteamAccount();
   const stats = usePlayerStats(accountId);
   const { heroesById, isPending: heroesPending } = useHeroCatalog();
   const localMods = usePersistedStore((state) => state.localMods);
@@ -48,18 +48,37 @@ const Ritual = () => {
   const localWaited = useWaited(LOCAL_MATCHES_WAIT_MS);
   const rankAssets = ranks.data?.data ?? NO_RANKS;
   const year = recapYear(new Date());
+  // Shown once everything it tells has landed, so the story doesn't start over with late data.
+  const waiting =
+    accountsPending ||
+    stats.matchesPending ||
+    (stats.localMatchesLoading && !localWaited) ||
+    heroesPending ||
+    ranks.isLoading;
+  // Matches that land after the story opens would reshape the pages under the player.
+  const frozen = useRef<{
+    accountId: number | null;
+    matches: MatchHistoryEntry[];
+  } | null>(null);
+  if (frozen.current !== null && frozen.current.accountId !== accountId) {
+    frozen.current = null;
+  }
+  if (!waiting && !stats.isError && frozen.current === null) {
+    frozen.current = { accountId, matches: stats.allMatches };
+  }
+  const matches = frozen.current?.matches ?? stats.allMatches;
   const ritual = useMemo(
-    () => ritualMatches(stats.allMatches, yearSpan(year)),
-    [stats.allMatches, year],
+    () => ritualMatches(matches, yearSpan(year)),
+    [matches, year],
   );
   const moments = useMemo(
     () =>
       ritualMoments(
-        stats.allMatches,
+        matches,
         yearSpan(year),
         ritual?.biggestPush?.match.match_id,
       ),
-    [stats.allMatches, year, ritual],
+    [matches, year, ritual],
   );
   // Hidden and, when asked, NSFW skins stay out of the recap, as in the Wardrobe.
   const arsenal = useMemo(
@@ -98,13 +117,7 @@ const Ritual = () => {
     i18n.language,
   ]);
 
-  // Shown once everything it tells has landed, so the story doesn't start over with late data.
-  if (
-    stats.matchesPending ||
-    (stats.localMatchesLoading && !localWaited) ||
-    heroesPending ||
-    ranks.isLoading
-  ) {
+  if (waiting) {
     return (
       <div className='flex flex-1 items-center justify-center gap-2 text-muted-foreground'>
         <Loader2 className='h-4 w-4 animate-spin' />

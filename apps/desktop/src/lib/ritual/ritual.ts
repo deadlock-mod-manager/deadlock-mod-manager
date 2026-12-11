@@ -1,6 +1,6 @@
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
 import type { MatchHistoryEntry } from "@/lib/stats/api";
-import { matchStatus } from "@/lib/stats/derive";
+import { isUnscored, matchStatus } from "@/lib/stats/derive";
 import { ModStatus } from "@/types/mods";
 
 /** A short match says little about pace; souls a minute only count past this. */
@@ -11,6 +11,8 @@ interface HeroSouls {
   souls: number;
   matches: number;
   wins: number;
+  /** Matches that counted for a result: the win-rate denominator. */
+  scored: number;
 }
 
 export interface RitualMatches {
@@ -19,6 +21,8 @@ export interface RitualMatches {
   to: number;
   matches: number;
   wins: number;
+  /** Matches that counted for a result: the win-rate denominator. */
+  scored: number;
   seconds: number;
   souls: number;
   /** Most souls first. */
@@ -68,10 +72,12 @@ export const ritualMatches = (
       souls: 0,
       matches: 0,
       wins: 0,
+      scored: 0,
     };
     hero.souls += match.net_worth;
     hero.matches += 1;
     hero.wins += won ? 1 : 0;
+    hero.scored += isUnscored(match) ? 0 : 1;
     byHero.set(match.hero_id, hero);
 
     if (match.match_duration_s >= MIN_PUSH_SECONDS) {
@@ -88,6 +94,7 @@ export const ritualMatches = (
     to: Math.max(...starts),
     matches: matches.length,
     wins: matches.filter((match) => matchStatus(match) === "win").length,
+    scored: matches.filter((match) => !isUnscored(match)).length,
     seconds: matches.reduce((sum, match) => sum + match.match_duration_s, 0),
     souls: matches.reduce((sum, match) => sum + match.net_worth, 0),
     heroes: [...byHero.values()].sort((a, b) => b.souls - a.souls),
@@ -167,8 +174,11 @@ export const ritualMoments = (
   const days = new Map<string, number>();
   let mostKills: MatchHistoryEntry | null = null;
   for (const match of matches) {
-    streak = matchStatus(match) === "win" ? streak + 1 : 0;
-    longestWinStreak = Math.max(longestWinStreak, streak);
+    // A match that was not scored neither extends nor breaks a run, as in Stats.
+    if (!isUnscored(match)) {
+      streak = matchStatus(match) === "win" ? streak + 1 : 0;
+      longestWinStreak = Math.max(longestWinStreak, streak);
+    }
     const date = new Date(match.start_time * 1000);
     const weekday = (date.getDay() + 6) % 7;
     const row = week[weekday];

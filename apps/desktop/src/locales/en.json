@@ -1346,6 +1346,7 @@
     "match": {
       "won": "{{hero}}, {{date}}. Won in {{duration}}.",
       "lost": "{{hero}}, {{date}}. Lost after {{duration}}.",
+      "notScored": "{{hero}}, {{date}}. Not scored, {{duration}}.",
       "souls": "{{souls}} souls"
     },
     "push": {
@@ -1383,6 +1384,7 @@
     "token": {
       "title": "Yours to keep",
       "legend": "Every notch on the rim is one of your matches, in the order you played them. Gold ones you won.",
+      "legendGrouped": "Each notch on the rim is a run of your matches, in the order you played them. Gold ones you mostly won.",
       "matches_one": "{{count}} match",
       "matches_other": "{{count}} matches",
       "hours_one": "{{count}} hour",

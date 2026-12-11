@@ -71,7 +71,7 @@ export const PageTicket = ({ story }: { story: RitualStory }) => {
     [t("ritual.ticket.souls"), formatCompact(ritual.souls, 1)],
     [
       t("ritual.ticket.won"),
-      `${Math.round((ritual.wins / Math.max(1, ritual.matches)) * 100)}%`,
+      `${Math.round((ritual.wins / Math.max(1, ritual.scored)) * 100)}%`,
     ],
     [t("ritual.ticket.streak"), String(moments.longestWinStreak)],
     [t("ritual.ticket.mods"), String(arsenal.installed)],

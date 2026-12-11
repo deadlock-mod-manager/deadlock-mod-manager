@@ -32,6 +32,7 @@ const StandoutMatch = ({
 }) => {
   const { t, i18n } = useTranslation();
   const hero = story.heroesById.get(match.hero_id);
+  const status = matchStatus(match);
   const date = new Date(match.start_time * 1000).toLocaleDateString(
     i18n.language,
     { day: "numeric", month: "long" },
@@ -52,9 +53,11 @@ const StandoutMatch = ({
           delay={stagger(0, LINES_MS)}
           role='support'>
           {t(
-            matchStatus(match) === "win"
+            status === "win"
               ? "ritual.match.won"
-              : "ritual.match.lost",
+              : status === "notScored"
+                ? "ritual.match.notScored"
+                : "ritual.match.lost",
             {
               hero: hero?.name ?? "",
               date,
