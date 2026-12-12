@@ -24,10 +24,6 @@ pub const EVENT_NATIVE_SOURCE_LINK: &str = "native-source-link-requested";
 pub const PATH_OIDC_CALLBACK: &str = "//auth/callback";
 pub const PATH_LEGACY_AUTH_CALLBACK: &str = "//auth-callback";
 
-/// Fired by deadlockforge.net when its 1-click button cannot find the bridge.
-/// Brings the app up and asks whether to turn 1-click installs on.
-pub const PATH_FORGE_LAUNCH: &str = "//forge/launch";
-
 /// GameBanana's Pair button sends `registerKey,{memberID},{secretKey}`.
 pub const REMOTE_INSTALL_PAIR_PREFIX: &str = "registerKey,";
 
@@ -231,8 +227,10 @@ pub fn handle_deep_link_url(
     return Ok(());
   }
 
-  if data_part.starts_with(PATH_FORGE_LAUNCH) {
-    emit_to_main_window(app_handle, EVENT_FORGE_LAUNCH, ())?;
+  if let Some(site) = crate::builder_sites::launch_site(data_part) {
+    if crate::builder_sites::queue_launch(site) {
+      emit_to_main_window(app_handle, EVENT_FORGE_LAUNCH, ())?;
+    }
     return Ok(());
   }
 
@@ -374,8 +372,8 @@ pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Err
 #[cfg(test)]
 mod tests {
   use super::{
-    PATH_FORGE_LAUNCH, hold_startup_mod_link, parse_query_params, parse_remote_install_pair,
-    strip_scheme, take_startup_mod_link, validate_mod_deep_link,
+    hold_startup_mod_link, parse_query_params, parse_remote_install_pair, strip_scheme,
+    take_startup_mod_link, validate_mod_deep_link,
   };
   use crate::sync::links::join_query;
 
@@ -385,7 +383,10 @@ mod tests {
     // the path silently stops the 1-click button from waking the app.
     let stripped =
       strip_scheme("deadlock-mod-manager://forge/launch").expect("scheme should be recognised");
-    assert!(stripped.starts_with(PATH_FORGE_LAUNCH));
+    assert_eq!(
+      crate::builder_sites::launch_site(stripped).unwrap().id,
+      "deadlockforge"
+    );
   }
 
   #[test]

@@ -111,6 +111,11 @@ describe("searchSettings", () => {
   });
 
   it("finds source actions in their settings section", () => {
+    for (const query of ["DeadlockForge", "mod builders"]) {
+      expect(searchSettings(query, translate)).toContainEqual(
+        expect.objectContaining({ tab: "application", sectionId: "system" }),
+      );
+    }
     for (const query of ["add source", "remove source"]) {
       expect(searchSettings(query, translate)).toContainEqual(
         expect.objectContaining({ tab: "mods", sectionId: "mod-sources" }),

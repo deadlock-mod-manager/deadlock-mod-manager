@@ -244,8 +244,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
       },
       { titleKey: "settings.developerMode" },
       {
-        titleKey: "settings.forgeInstall",
-        descriptionKey: "settings.forgeInstallDescription",
+        titleKey: "builders.settingsTitle",
+        descriptionKey: "builders.settingsDescription",
       },
       {
         titleKey: "settings.linuxGpuCompat",
