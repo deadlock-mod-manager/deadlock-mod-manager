@@ -156,6 +156,9 @@ pub struct SquadsLaunchOnly {
   pub kept: Vec<SquadsLaunchOnlyGroup>,
   /// Of the shown skins: they show from the next launch.
   pub waiting: Vec<SquadsLaunchOnlyGroup>,
+  /// Paks the game mounted that DMM does not track and that ship files of
+  /// the swapped heroes: nothing hides them before the game restarts.
+  pub untracked: Vec<String>,
 }
 
 /// What one overlay shows, and the mounted mods whose cosmetic files it hides.

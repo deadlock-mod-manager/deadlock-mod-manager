@@ -896,7 +896,7 @@ fn launch_only_files_are_grouped_by_what_they_are_to_the_player() {
   let Ok(found) = build::launch_only(&resolved, false) else {
     panic!("the skins did not read");
   };
-  let summary = found.summary();
+  let summary = found.summary(Vec::new());
   let group = |family, files| SquadsLaunchOnlyGroup { family, files };
   assert_eq!(
     summary.kept,
@@ -916,4 +916,31 @@ fn launch_only_files_are_grouped_by_what_they_are_to_the_player() {
     panic!("the skins did not read");
   };
   assert!(with_cards.waiting.is_empty());
+}
+
+#[test]
+fn a_pak_with_files_in_the_swapped_heros_folders_is_found() {
+  let temp = tempfile::tempdir().unwrap();
+  let a = temp.path().join("pak500_dir.vpk");
+  pack(&a, SKIN_A);
+  let clips = temp.path().join("pak29_dir.vpk");
+  pack(
+    &clips,
+    &[("models/heroes/hero/clips/run.vnmclip_c", b"clip")],
+  );
+  let hud = temp.path().join("pak30_dir.vpk");
+  pack(&hud, &[("panorama/images/hud/killfeed_psd.vtex_c", b"hud")]);
+  let resolved = Resolved {
+    shown: Vec::new(),
+    hidden: vec![a],
+  };
+
+  assert!(matches!(
+    build::shares_hero_folders(&resolved, &clips),
+    Ok(true)
+  ));
+  assert!(matches!(
+    build::shares_hero_folders(&resolved, &hud),
+    Ok(false)
+  ));
 }

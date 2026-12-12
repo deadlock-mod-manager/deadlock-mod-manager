@@ -350,12 +350,38 @@ fn groups(files: &BTreeSet<String>) -> Vec<SquadsLaunchOnlyGroup> {
 }
 
 impl LaunchOnly {
-  pub(super) fn summary(&self) -> SquadsLaunchOnly {
+  pub(super) fn summary(&self, untracked: Vec<String>) -> SquadsLaunchOnly {
     SquadsLaunchOnly {
       kept: groups(&self.kept),
       waiting: groups(&self.waiting),
+      untracked,
     }
   }
+}
+
+/// A hero's folder in a cosmetic path, such as `models/heroes_wip/vampirebat`.
+fn hero_folder(key: &str) -> Option<&str> {
+  let mut cut = key.match_indices('/').map(|(index, _)| index);
+  let end = cut.nth(2)?;
+  (classify(key) == PathClass::Overlay).then(|| &key[..end])
+}
+
+/// Whether `pak` ships files in the hero folders of the swap's skins.
+pub(super) fn shares_hero_folders(resolved: &Resolved, pak: &Path) -> Result<bool, BuildError> {
+  let mut folders = BTreeSet::new();
+  for skin in resolved.shown.iter().flatten().chain(&resolved.hidden) {
+    for entry in open(skin)?.list_entries() {
+      if let Some(folder) = hero_folder(&entry_key(&entry)) {
+        folders.insert(folder.to_string());
+      }
+    }
+  }
+  Ok(
+    open(pak)?
+      .list_entries()
+      .iter()
+      .any(|entry| hero_folder(&entry_key(entry)).is_some_and(|folder| folders.contains(folder))),
+  )
 }
 
 /// What `build_overlay` would leave as it is, read from the archives'

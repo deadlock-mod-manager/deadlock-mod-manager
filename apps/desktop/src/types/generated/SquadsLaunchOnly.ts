@@ -13,4 +13,9 @@ export type SquadsLaunchOnly = {
    * Of the shown skins: they show from the next launch.
    */
   waiting: Array<SquadsLaunchOnlyGroup>;
+  /**
+   * Paks the game mounted that DMM does not track and that ship files of
+   * the swapped heroes: nothing hides them before the game restarts.
+   */
+  untracked: Array<string>;
 };

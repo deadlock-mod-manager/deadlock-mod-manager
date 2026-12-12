@@ -12,10 +12,11 @@ use super::{
   SquadsLaunchOnly, SquadsOverlayRefusal, SquadsOverlaySkin, SquadsSkinSource, SquadsSwappableSkin,
   Wanted,
 };
+use crate::commands::mod_folder_repair::untracked_files;
 use crate::errors::Error;
 use crate::mod_manager::ModManager;
 use crate::mod_manager::file_tree::is_plain_vpk_name;
-use crate::mod_manager::shard::ProfileBase;
+use crate::mod_manager::shard::{ProfileBase, ShardLocator};
 use crate::mod_manager::vpk_manager::VpkManager;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 
@@ -108,6 +109,19 @@ impl<'a> SkinLookup<'a> {
       }
     }
     Ok(unavailable)
+  }
+
+  /// Paks the game mounts that no manifest entry owns.
+  fn untracked_paks(&self) -> Result<Vec<String>, Error> {
+    Ok(
+      untracked_files(&self.base, &self.manifest)?
+        .into_iter()
+        .filter(|name| {
+          let file = name.rsplit('/').next().unwrap_or(name);
+          VpkManager::enabled_vpk_number(file).is_some()
+        })
+        .collect(),
+    )
   }
 
   /// The files of the `hidden` mods the game mounted at launch; a mod it did
@@ -286,14 +300,26 @@ pub(crate) async fn launch_only_in_running_game(
       hidden: &hidden,
       native_cards,
     };
-    let Ok(resolved) = resolve_skins(&SkinLookup::load(&addons, &game.store)?, wanted)? else {
+    let lookup = SkinLookup::load(&addons, &game.store)?;
+    let Ok(resolved) = resolve_skins(&lookup, wanted)? else {
       return Ok(None);
     };
-    match build::launch_only(&resolved, native_cards) {
-      Ok(found) => Ok(Some(found.summary())),
-      Err(BuildError::Failed(error)) => Err(error),
-      Err(BuildError::Refused(_)) => Ok(None),
+    let found = match build::launch_only(&resolved, native_cards) {
+      Ok(found) => found,
+      Err(BuildError::Failed(error)) => return Err(error),
+      Err(BuildError::Refused(_)) => return Ok(None),
+    };
+    let mut untracked = Vec::new();
+    for name in lookup.untracked_paks()? {
+      let pak = lookup.base.locator_path(&ShardLocator::parse(&name)?);
+      match build::shares_hero_folders(&resolved, &pak) {
+        Ok(true) => untracked.push(name),
+        Ok(false) => {}
+        Err(BuildError::Failed(error)) => return Err(error),
+        Err(BuildError::Refused(_)) => {}
+      }
     }
+    Ok(Some(found.summary(untracked)))
   })
   .await
 }
