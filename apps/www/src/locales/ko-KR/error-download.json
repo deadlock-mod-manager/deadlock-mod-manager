@@ -7,21 +7,21 @@
   "hero": {
     "eyebrow": "오류 해결",
     "title": "모드 다운로드가 실패하거나 느릴 때",
-    "intro": "",
-    "errorSource": ""
+    "intro": "Deadlock Mod Manager는 GameBanana에서 모드를 직접 다운로드 합니다. 다운로드에 실패하는 원인은 GameBanana, 네트워크, PC에서 파일을 차단하는 프로그램 중 하나입니다. 앱에서 어느 쪽이 원인인지 확인할 수 있습니다.",
+    "errorSource": "Deadlock Mod Manager (모드 카드 및 다운로드 화면)"
   },
   "errorText": {
-    "message": "",
+    "message": "다운로드 실패",
     "messages": {
-      "rateLimit": "",
-      "unavailable": "",
-      "refused": "",
-      "network": "",
-      "writeFailed": ""
+      "rateLimit": "GameBanana rate limit reached / 요청 횟수 초과 (HTTP 429)",
+      "unavailable": "GameBanana is unavailable / 서버 오류 (HTTP 5xx)",
+      "refused": "GameBanana refused automatic requests / 접근 거부 (HTTP 403)",
+      "network": "Network error / 주소를 찾을 수 없음",
+      "writeFailed": "Download failed: … (os error 5) / 파일 수정 실패"
     }
   },
   "diagnose": {
-    "title": "",
+    "title": "먼저 연결 진단을 실행하세요.",
     "intro": "",
     "results": {
       "gameBananaFails": "",
@@ -69,7 +69,7 @@
       "answer": "다운로드 속도는 GameBanana 파일 서버의 상태와, 사용자와 서버 사이의 네트워크 경로에 따라 달라집니다. 용량이 큰 모드를 받거나 Deadlock 패치 직후처럼 이용자가 몰리는 시간에는 느려집니다. VPN이나 프록시를 끄면 도움이 되는 경우가 많으며, 앱 자체는 속도를 제한하지 않습니다."
     },
     "rateLimit": {
-      "question": "\"GameBanana 요청 제한 도달\"은 무슨 뜻인가요?",
+      "question": "\"GameBanana rate limit reached\"은 무슨 뜻인가요?",
       "answer": "짧은 시간에 너무 많은 요청을 보냈습니다. 보통 여러 모드를 한번에 다운로드할 때 발생합니다. 메세지에 표시된 시간(초)만큼 기다린 후 다시 시도하세요."
     },
     "down": {
