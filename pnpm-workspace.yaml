@@ -5,6 +5,10 @@ packages:
 
 overrides:
   typescript: "catalog:"
+  # Sentry SDK v10 is built on OpenTelemetry SDK v2, which @opentelemetry/api 1.10
+  # does not work with: spans silently stop reaching Sentry. Sentry caps it from
+  # 10.77.1 (getsentry/sentry-javascript#25717); drop this when Sentry is >=10.77.1.
+  "@opentelemetry/api": <1.10.0
   # Next.js runs type-checking through the TypeScript JS API, which TypeScript 7 does not ship
   "@deadlock-mods/docs>typescript": ^6.0.3
   "@types/node": 22.19.15
