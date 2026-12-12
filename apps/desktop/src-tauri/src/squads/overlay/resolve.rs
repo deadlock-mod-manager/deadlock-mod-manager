@@ -5,10 +5,12 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use super::build::{self, BuildError};
 use super::files::profile_addons;
 use super::lifecycle::{blocking, mounted_game};
 use super::{
-  SquadsOverlayRefusal, SquadsOverlaySkin, SquadsSkinSource, SquadsSwappableSkin, Wanted,
+  SquadsLaunchOnly, SquadsOverlayRefusal, SquadsOverlaySkin, SquadsSkinSource, SquadsSwappableSkin,
+  Wanted,
 };
 use crate::errors::Error;
 use crate::mod_manager::ModManager;
@@ -261,4 +263,37 @@ pub(crate) async fn swappable_skins_in_running_game(
     return Ok(None);
   };
   blocking(move || swappable_skins(&addons, &game.store, &skins).map(Some)).await
+}
+
+/// What a swap to `skins`, hiding `hidden`, leaves until the game restarts, as
+/// an apply would resolve them. `None` when the game did not mount a DMM
+/// profile or a skin is not on disk.
+pub(crate) async fn launch_only_in_running_game(
+  skins: Vec<SquadsOverlaySkin>,
+  hidden: Vec<String>,
+  native_cards: bool,
+) -> Result<Option<SquadsLaunchOnly>, Error> {
+  let game = mounted_game()?;
+  let Some(addons) = game
+    .profile
+    .and_then(|profile| profile_addons(&game.game_path, profile.as_deref()))
+  else {
+    return Ok(None);
+  };
+  blocking(move || {
+    let wanted = Wanted {
+      skins: &skins,
+      hidden: &hidden,
+      native_cards,
+    };
+    let Ok(resolved) = resolve_skins(&SkinLookup::load(&addons, &game.store)?, wanted)? else {
+      return Ok(None);
+    };
+    match build::launch_only(&resolved, native_cards) {
+      Ok(found) => Ok(Some(found.summary())),
+      Err(BuildError::Failed(error)) => Err(error),
+      Err(BuildError::Refused(_)) => Ok(None),
+    }
+  })
+  .await
 }

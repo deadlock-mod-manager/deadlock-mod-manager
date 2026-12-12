@@ -8,8 +8,10 @@ use std::path::{Path, PathBuf};
 use source2_model::Source2Error;
 use source2_model::vpk_extract::{VpkArchive, entry_key};
 
-use super::SquadsOverlayRefusal;
 use super::resolve::Resolved;
+use super::{
+  SquadsLaunchOnly, SquadsLaunchOnlyFamily, SquadsLaunchOnlyGroup, SquadsOverlayRefusal,
+};
 use crate::errors::Error;
 
 /// What draws or voices a hero; never scripts, vdata or the rest of panorama.
@@ -267,10 +269,6 @@ pub(super) fn classify(key: &str) -> PathClass {
   }
 }
 
-fn is_cosmetic(key: &str) -> bool {
-  classify(key) == PathClass::Overlay
-}
-
 /// Names, sizes and times of the base game's loose UI scenes, which a build
 /// packs for hidden skins: a patch may change them without touching pak01.
 pub(super) fn base_scenes_identity(game_folder: &Path) -> Vec<String> {
@@ -297,10 +295,93 @@ pub(super) fn base_scenes_identity(game_folder: &Path) -> Vec<String> {
 /// A built overlay, and the files it cannot change before the game restarts.
 pub(super) struct Built {
   pub(super) path: PathBuf,
-  /// Launch-only files of the hidden skins, which stay.
+  pub(super) launch_only: LaunchOnly,
+}
+
+/// The files of a swap that only a restart changes.
+#[derive(Debug, Default)]
+pub(super) struct LaunchOnly {
+  /// Files of the hidden skins, which stay.
   pub(super) kept: BTreeSet<String>,
-  /// Launch-only files of the shown skins, which wait for the next launch.
+  /// Files of the shown skins, which wait for the next launch.
   pub(super) waiting: BTreeSet<String>,
+}
+
+/// Whether the overlay leaves `key` out, so the copy mounted at launch stays.
+fn stays_mounted(key: &str, native_cards: bool) -> bool {
+  match classify(key) {
+    PathClass::LaunchOnly => true,
+    // Native portraits only feed the copies under `squads/`.
+    PathClass::Overlay => !native_cards && is_native_portrait(key),
+    PathClass::Dead => false,
+  }
+}
+
+fn family(key: &str) -> SquadsLaunchOnlyFamily {
+  use SquadsLaunchOnlyFamily as F;
+  if key.starts_with("soundevents/") {
+    F::SoundEvents
+  } else if key.starts_with("panorama/images/hud/abilities/") {
+    F::AbilityIcons
+  } else if is_native_portrait(key) {
+    F::HeroPortraits
+  } else if key.starts_with("resource/localization/") {
+    F::HeroText
+  } else if key.starts_with("panorama/") {
+    F::Interface
+  } else if key.starts_with("maps/") || key.starts_with("postprocessing/") {
+    F::Scenes
+  } else if key.starts_with("scripts/") {
+    F::GameData
+  } else {
+    F::Other
+  }
+}
+
+fn groups(files: &BTreeSet<String>) -> Vec<SquadsLaunchOnlyGroup> {
+  let mut counts = BTreeMap::new();
+  for file in files {
+    *counts.entry(family(file)).or_insert(0u32) += 1;
+  }
+  counts
+    .into_iter()
+    .map(|(family, files)| SquadsLaunchOnlyGroup { family, files })
+    .collect()
+}
+
+impl LaunchOnly {
+  pub(super) fn summary(&self) -> SquadsLaunchOnly {
+    SquadsLaunchOnly {
+      kept: groups(&self.kept),
+      waiting: groups(&self.waiting),
+    }
+  }
+}
+
+/// What `build_overlay` would leave as it is, read from the archives'
+/// directories alone, so it can be shown before any build.
+pub(super) fn launch_only(
+  resolved: &Resolved,
+  native_cards: bool,
+) -> Result<LaunchOnly, BuildError> {
+  let mut found = LaunchOnly::default();
+  for (paks, files) in [
+    (resolved.hidden.iter().collect::<Vec<_>>(), &mut found.kept),
+    (
+      resolved.shown.iter().flatten().collect(),
+      &mut found.waiting,
+    ),
+  ] {
+    for pak in paks {
+      for entry in open(pak)?.list_entries() {
+        let key = entry_key(&entry);
+        if stays_mounted(&key, native_cards) {
+          files.insert(key);
+        }
+      }
+    }
+  }
+  Ok(found)
 }
 
 /// Writes the overlay for the map copy at `original` into `work`, and returns
@@ -343,7 +424,6 @@ pub(super) fn build_overlay(
   let mut sources = BTreeMap::new();
   // Per shown key: its index in `selections`.
   let mut archive_of = HashMap::new();
-  let mut waiting = BTreeSet::new();
   for (pick_index, pick) in resolved.shown.iter().enumerate() {
     let mut pick_keys = HashSet::new();
     for skin in pick {
@@ -353,11 +433,7 @@ pub(super) fn build_overlay(
         let key = entry_key(&entry);
         match classify(&key) {
           PathClass::Overlay => {}
-          PathClass::LaunchOnly => {
-            waiting.insert(key);
-            continue;
-          }
-          PathClass::Dead => continue,
+          PathClass::LaunchOnly | PathClass::Dead => continue,
         }
         if map_keys.contains(&key) {
           return Err(BuildError::Refused(SquadsOverlayRefusal::MapOverlap {
@@ -389,24 +465,14 @@ pub(super) fn build_overlay(
   }
 
   let mut backfill = BTreeSet::new();
-  let mut kept = BTreeSet::new();
   for pak in &resolved.hidden {
     for entry in open(pak)?.list_entries() {
       let key = entry_key(&entry);
-      match classify(&key) {
-        PathClass::Overlay => {
-          // Native portraits only feed the copies, so the hidden skin's stay.
-          if !native_cards && is_native_portrait(&key) {
-            kept.insert(key.clone());
-          }
-          if !skin_keys.contains(&key) && !map_keys.contains(&key) {
-            backfill.insert(key);
-          }
-        }
-        PathClass::LaunchOnly => {
-          kept.insert(key);
-        }
-        PathClass::Dead => {}
+      if classify(&key) == PathClass::Overlay
+        && !skin_keys.contains(&key)
+        && !map_keys.contains(&key)
+      {
+        backfill.insert(key);
       }
     }
   }
@@ -527,8 +593,7 @@ pub(super) fn build_overlay(
   verify_map_entries(&map, &map_entries, &output)?;
   Ok(Built {
     path: output,
-    kept,
-    waiting,
+    launch_only: launch_only(resolved, native_cards)?,
   })
 }
 
@@ -624,7 +689,7 @@ mod tests {
       .count();
     let cosmetic = entries
       .iter()
-      .filter(|entry| is_cosmetic(&entry_key(entry)))
+      .filter(|entry| classify(&entry_key(entry)) == PathClass::Overlay)
       .count();
     println!(
       "{map}: {} entries, {uppercase} with uppercase, {no_extension} without extension, {cosmetic} cosmetic",

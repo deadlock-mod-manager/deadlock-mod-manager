@@ -474,6 +474,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::squads_overlay::remove_squads_overlays,
       commands::squads_overlay::get_squads_overlay_status,
       commands::squads_overlay::get_squads_swappable_skins,
+      commands::squads_overlay::get_squads_launch_only,
       commands::foundry::foundry_analyze_vpk,
       commands::foundry::foundry_analyze_default_hero,
       commands::foundry::foundry_resolve_mod_vpk,

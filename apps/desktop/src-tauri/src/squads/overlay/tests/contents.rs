@@ -700,7 +700,10 @@ fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
     let packed = overlay.extract_entry(path).ok();
     match build::classify(path) {
       build::PathClass::Overlay if path.ends_with("_card_psd.vtex_c") => {
-        assert!(built.kept.contains(*path) && packed.is_none(), "{path}");
+        assert!(
+          built.launch_only.kept.contains(*path) && packed.is_none(),
+          "{path}"
+        );
       }
       build::PathClass::Overlay => assert_eq!(
         packed,
@@ -710,15 +713,21 @@ fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
         "{path}"
       ),
       build::PathClass::LaunchOnly => {
-        assert!(built.kept.contains(*path) && packed.is_none(), "{path}");
+        assert!(
+          built.launch_only.kept.contains(*path) && packed.is_none(),
+          "{path}"
+        );
       }
       build::PathClass::Dead => {
-        assert!(packed.is_none() && !built.kept.contains(*path), "{path}");
+        assert!(
+          packed.is_none() && !built.launch_only.kept.contains(*path),
+          "{path}"
+        );
       }
     }
   }
   assert_eq!(
-    built.waiting.into_iter().collect::<Vec<_>>(),
+    built.launch_only.waiting.into_iter().collect::<Vec<_>>(),
     ["panorama/images/hud/abilities/hero/ult_psd.vtex_c"]
   );
 }
@@ -869,4 +878,42 @@ fn picks_for_two_heroes_sharing_a_compiler_default_texture_both_apply() {
     SquadsOverlayOutcome::Applied
   );
   assert_eq!(fixture.entry(None, texture), b"first");
+}
+
+#[test]
+fn launch_only_files_are_grouped_by_what_they_are_to_the_player() {
+  let temp = tempfile::tempdir().unwrap();
+  let a = temp.path().join("pak500_dir.vpk");
+  pack(&a, SKIN_A);
+  let b = temp.path().join("b.vpk");
+  let card = "panorama/images/heroes/hero_card_psd.vtex_c";
+  pack(&b, &[(MODEL, b"b model"), (card, b"b card")]);
+  let resolved = Resolved {
+    shown: vec![vec![b]],
+    hidden: vec![a],
+  };
+
+  let Ok(found) = build::launch_only(&resolved, false) else {
+    panic!("the skins did not read");
+  };
+  let summary = found.summary();
+  let group = |family, files| SquadsLaunchOnlyGroup { family, files };
+  assert_eq!(
+    summary.kept,
+    [
+      group(SquadsLaunchOnlyFamily::SoundEvents, 1),
+      group(SquadsLaunchOnlyFamily::AbilityIcons, 1),
+      group(SquadsLaunchOnlyFamily::HeroPortraits, 1),
+      group(SquadsLaunchOnlyFamily::HeroText, 1),
+    ]
+  );
+  assert_eq!(
+    summary.waiting,
+    [group(SquadsLaunchOnlyFamily::HeroPortraits, 1)]
+  );
+
+  let Ok(with_cards) = build::launch_only(&resolved, true) else {
+    panic!("the skins did not read");
+  };
+  assert!(with_cards.waiting.is_empty());
 }

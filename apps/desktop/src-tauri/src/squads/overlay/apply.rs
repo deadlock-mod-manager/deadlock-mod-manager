@@ -276,8 +276,12 @@ fn ensure_built(
     plan.native_cards,
   ) {
     Ok(built) => {
-      log_launch_only(map, "kept from hidden skins", &built.kept);
-      log_launch_only(map, "waiting for the next launch", &built.waiting);
+      log_launch_only(map, "kept from hidden skins", &built.launch_only.kept);
+      log_launch_only(
+        map,
+        "waiting for the next launch",
+        &built.launch_only.waiting,
+      );
       built.path
     }
     Err(BuildError::Refused(reason)) => {

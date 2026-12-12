@@ -1,8 +1,8 @@
 use crate::errors::Error;
 use crate::squads::guard;
 use crate::squads::overlay::{
-  self, SquadsOverlayMap, SquadsOverlayOutcome, SquadsOverlaySkin, SquadsOverlayStatus,
-  SquadsSwappableSkin,
+  self, SquadsLaunchOnly, SquadsOverlayMap, SquadsOverlayOutcome, SquadsOverlaySkin,
+  SquadsOverlayStatus, SquadsSwappableSkin,
 };
 
 /// Rebuilds the mounted profile's overlay to show exactly `skins` (one per
@@ -27,6 +27,18 @@ pub async fn get_squads_swappable_skins(
   skins: Vec<SquadsOverlaySkin>,
 ) -> Result<Option<Vec<SquadsSwappableSkin>>, Error> {
   overlay::swappable_skins_in_running_game(skins).await
+}
+
+/// What showing `skins` and hiding `hidden` in the mounted profile leaves
+/// until the game restarts, by family. `None` when the game did not mount a
+/// DMM profile or a skin is not on disk.
+#[tauri::command]
+pub async fn get_squads_launch_only(
+  skins: Vec<SquadsOverlaySkin>,
+  hidden: Vec<String>,
+  native_cards: bool,
+) -> Result<Option<SquadsLaunchOnly>, Error> {
+  overlay::launch_only_in_running_game(skins, hidden, native_cards).await
 }
 
 /// Removes every overlay DMM wrote, in any profile: when the feature is turned
