@@ -64,8 +64,6 @@ export class BaseWorker<T extends BaseJobData> {
   }
 
   private processJob(job: Job<T>) {
-    // Database and Redis spans need a parent, and nothing else opens one per
-    // job. Jobs run concurrently, so each also gets its own isolation scope.
     return Sentry.withIsolationScope(() =>
       Sentry.startSpan(
         { name: `${this.worker.name} ${job.name}`, op: "queue.process" },

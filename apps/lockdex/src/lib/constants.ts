@@ -1,13 +1,3 @@
-import { sentryRelease } from "../version";
-import { env } from "./env";
-
-export const SENTRY_OPTIONS = {
-  dsn: env.SENTRY_DSN,
-  environment: env.NODE_ENV,
-  tracesSampleRate: 0.01,
-  ...sentryRelease,
-};
-
 export const MAX_FILE_SIZE = 256 * 1024 * 1024;
 // The parser buffers a VPK's whole directory tree, and the untrusted file declares its length
 export const MAX_VPK_DIRECTORY_BYTES = 16 * 1024 * 1024;

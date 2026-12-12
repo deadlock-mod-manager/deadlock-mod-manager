@@ -47,11 +47,10 @@ export const createRequestLogger = (
 
     c.set("wideEvent", wide);
 
-    // Sentry's Bun.serve integration opens the request's span and names it
-    // after the method and raw path.
     const active = Sentry.getActiveSpan();
     const requestSpan = active && Sentry.getRootSpan(active);
-    const urlName = requestSpan && Sentry.spanToJSON(requestSpan).description;
+    const initialName =
+      requestSpan && Sentry.spanToJSON(requestSpan).description;
 
     await options.wideEventContext.run(wide, async () => {
       try {
@@ -62,11 +61,10 @@ export const createRequestLogger = (
         wide.set("status_code", 500);
         throw error;
       } finally {
-        // oRPC names the span after the procedure. Otherwise use the route
-        // pattern, so each route groups as one transaction.
+        // Preserve the oRPC procedure name when Hono only sees a wildcard.
         if (
           requestSpan &&
-          Sentry.spanToJSON(requestSpan).description === urlName
+          Sentry.spanToJSON(requestSpan).description === initialName
         ) {
           Sentry.updateSpanName(requestSpan, `${c.req.method} ${routePath(c)}`);
         }

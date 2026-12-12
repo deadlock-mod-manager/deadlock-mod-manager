@@ -1,12 +1,12 @@
 import type { Options } from "@sentry/core";
 
-/** Sentry options shared by the services that run on @sentry/bun. */
 export const sentryOptions = {
-  // With Sentry's defaults the Bun.serve integration sends each request's
-  // headers, cookies and query string: bearer tokens, session cookies, OAuth
-  // codes and Steam OpenID assertions. Once `dataCollection` is set, an
-  // omitted field falls back to a permissive default (request bodies, user
-  // info), hence the full list.
+  tracesSampleRate: 0.01,
+  // Sentry Local returns 204 but skips Bun envelopes without a content type.
+  transportOptions: {
+    headers: { "Content-Type": "application/x-sentry-envelope" },
+  },
+  // Sentry can collect omitted categories, including request bodies, by default.
   dataCollection: {
     userInfo: false,
     cookies: false,
@@ -16,13 +16,12 @@ export const sentryOptions = {
     databaseQueryData: false,
     genAI: { inputs: false, outputs: false },
   },
-  // Sentry's Redis integration starts spans without a parent, so a command run
-  // outside a request or job arrives as a transaction of its own.
+  // Redis commands outside a request or job become standalone transactions.
   beforeSendTransaction: (event) =>
     event.contexts?.trace?.op === "db" ? null : event,
-  // Health and metrics probes would outnumber real traffic.
-  ignoreTransactions: [/\/health(\/\w+)?$/, /\/metrics$/],
-} satisfies Pick<
-  Options,
-  "dataCollection" | "beforeSendTransaction" | "ignoreTransactions"
->;
+  ignoreTransactions: [
+    /\/health(\/\w+)?$/,
+    /\/metrics$/,
+    /^\/(?:api|rpc)\/healthCheck$/,
+  ],
+} satisfies Options;

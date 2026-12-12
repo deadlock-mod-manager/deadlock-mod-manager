@@ -77,9 +77,7 @@ catalog:
   vite: ^7.3.8
   "@isaacs/ttlcache": ^1.4.1
   "@keyv/redis": ^5.1.6
-  # Sentry keeps its state per SDK version: apps init with @sentry/bun (built
-  # on @sentry/node) and packages call @sentry/core, so pin all three together
-  # or the packages lose the app's client.
+  # Sentry shares the active client only across matching SDK versions.
   "@sentry/bun": 10.78.0
   "@sentry/core": 10.78.0
   "@sentry/node": 10.78.0

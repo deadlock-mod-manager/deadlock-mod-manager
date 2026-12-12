@@ -1,12 +1,4 @@
-import { sentryRelease } from "@/version";
 import { env } from "./env";
-
-export const SENTRY_OPTIONS = {
-  dsn: env.SENTRY_DSN,
-  environment: env.NODE_ENV,
-  tracesSampleRate: 0.01,
-  ...sentryRelease,
-};
 
 export enum MonitorSlug {
   MODS_SYNCHRONIZATION = "mods-synchronization",

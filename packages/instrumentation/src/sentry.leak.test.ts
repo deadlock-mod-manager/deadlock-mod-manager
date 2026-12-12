@@ -1,55 +1,97 @@
-import { afterAll, expect, it } from "bun:test";
+import { afterAll, afterEach, expect, it } from "bun:test";
 import * as Sentry from "@sentry/bun";
-import { createTransport } from "@sentry/core";
 import { sentryOptions } from "./sentry";
 
-// Runs the real Bun.serve integration, so a Sentry upgrade that starts
-// copying request data into a new field fails here.
 const MARKER = "LEAKED-SECRET";
-const sent: string[] = [];
+const sent: { contentType: string | null; body: string }[] = [];
+
+// Start the receiver before Sentry instruments Bun.serve so it cannot trace itself.
+const receiver = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  async fetch(request) {
+    sent.push({
+      contentType: request.headers.get("content-type"),
+      body: await request.text(),
+    });
+    return new Response(null, { status: 204 });
+  },
+});
 
 Sentry.init({
-  dsn: "http://public@127.0.0.1/1",
-  tracesSampleRate: 1,
+  dsn: `http://public@127.0.0.1:${receiver.port}/1`,
   ...sentryOptions,
-  transport: (options) =>
-    createTransport(options, async ({ body }) => {
-      sent.push(
-        typeof body === "string" ? body : new TextDecoder().decode(body),
-      );
-      return { statusCode: 200 };
-    }),
+  tracesSampleRate: 1,
 });
 
 const server = Bun.serve({
+  hostname: "127.0.0.1",
   port: 0,
   fetch(request) {
     if (new URL(request.url).pathname === "/fail") {
       Sentry.captureException(new Error("request failed"));
       return new Response("failed", { status: 500 });
     }
-    return Response.redirect(`/next?code=${MARKER}`, 302);
+    // Sentry drops 302 transactions before they reach the transport.
+    return new Response(null, {
+      status: 201,
+      headers: {
+        location: `/next?code=${MARKER}`,
+        "set-cookie": `session=${MARKER}`,
+      },
+    });
   },
 });
 
-afterAll(() => server.stop(true));
+afterEach(() => {
+  sent.length = 0;
+});
 
-it("keeps request headers, cookies and query strings out of Sentry", async () => {
+afterAll(async () => {
+  await server.stop(true);
+  await Sentry.close();
+  await receiver.stop(true);
+});
+
+it("keeps request and response secrets out of Sentry", async () => {
   const headers = {
     authorization: `Bearer ${MARKER}`,
     cookie: `better-auth.session_token=${MARKER}`,
     referer: `http://app/?code=${MARKER}`,
   };
   for (const path of ["/ok", "/fail"]) {
-    await fetch(`${server.url}${path.slice(1)}?state=${MARKER}`, {
+    await fetch(new URL(`${path}?state=${MARKER}`, server.url), {
       headers,
-      redirect: "manual",
+      method: "POST",
+      body: MARKER,
     });
   }
-  expect(await Sentry.flush(2000)).toBe(true);
+  await Sentry.flush();
 
-  const payload = sent.join("\n");
+  const payload = sent.map(({ body }) => body).join("\n");
   expect(payload).toContain("request failed");
-  expect(payload).toContain('"type":"transaction"');
+  expect(payload).toContain('"transaction":"POST /ok"');
+  expect(payload).toContain('"transaction":"POST /fail"');
   expect(payload).not.toContain(MARKER);
+  for (const { contentType } of sent) {
+    expect(contentType).toBe("application/x-sentry-envelope");
+  }
+});
+
+it("drops health probes and standalone queries but keeps queries inside requests", async () => {
+  for (const name of ["/api/healthCheck", "/rpc/healthCheck"]) {
+    Sentry.startInactiveSpan({ name, op: "http.server" }).end();
+  }
+  Sentry.startInactiveSpan({ name: "standalone-query", op: "db" }).end();
+  Sentry.startSpan({ name: "/api/listModsV2", op: "http.server" }, () => {
+    Sentry.startInactiveSpan({ name: "nested-query", op: "db" }).end();
+  });
+  await Sentry.flush();
+
+  const payload = sent.map(({ body }) => body).join("\n");
+  expect(payload).toContain("/api/listModsV2");
+  expect(payload).toContain("nested-query");
+  expect(payload).not.toContain("standalone-query");
+  expect(payload).not.toContain("/api/healthCheck");
+  expect(payload).not.toContain("/rpc/healthCheck");
 });
