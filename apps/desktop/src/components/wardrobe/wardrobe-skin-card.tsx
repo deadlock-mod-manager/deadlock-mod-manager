@@ -1,4 +1,5 @@
 import { Check, Clock } from "@deadlock-mods/ui/icons";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DefaultSkinCard } from "@/components/skins/default-skin-card";
 import { SkinCard } from "@/components/skins/skin-card";
@@ -82,6 +83,7 @@ export const WardrobeSkinCard = ({
   onDelete,
 }: WardrobeSkinCardProps) => {
   const { hero, mode, busy, timing, choose, sources } = picker;
+  const queryClient = useQueryClient();
   const props = {
     hero,
     isEquipped: card.selected,
@@ -108,7 +110,12 @@ export const WardrobeSkinCard = ({
           card={card}
           gameClosed={mode === "now"}
           mod={mod}
-          onVersionChosen={() => void sources.refetch()}
+          onVersionChosen={() => {
+            void sources.refetch();
+            void queryClient.invalidateQueries({
+              queryKey: ["wardrobe-launch-only"],
+            });
+          }}
         />
       }
     />

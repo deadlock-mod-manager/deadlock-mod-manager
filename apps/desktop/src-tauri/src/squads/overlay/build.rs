@@ -517,9 +517,13 @@ pub(super) fn build_overlay(
   let game_folder = vanilla.parent().unwrap_or(Path::new(""));
   let mut base_scenes = Vec::new();
   for key in backfill.iter().filter(|key| is_scene(key)) {
-    if let Ok(metadata) = std::fs::metadata(game_folder.join(key)) {
-      skin_bytes += metadata.len();
-      base_scenes.push(key.clone());
+    match std::fs::metadata(game_folder.join(key)) {
+      Ok(metadata) => {
+        skin_bytes += metadata.len();
+        base_scenes.push(key.clone());
+      }
+      Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+      Err(error) => return Err(Error::from(error).into()),
     }
   }
   backfill.retain(|key| !is_scene(key));
