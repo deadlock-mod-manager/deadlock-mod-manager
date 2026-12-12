@@ -39,15 +39,22 @@ pub(super) const SCENE_DIRS: [&str; 3] = [
   "maps/ui/hero_shop/",
 ];
 
-/// Scenes every hero shares, which no single skin owns; `deadpack` is Deadman
-/// Danny's.
+/// Scenes every hero shares, so two picks may both ship one; `deadpack` is
+/// Deadman Danny's.
 const SHARED_SCENES: [&str; 2] = ["common.vpk", "default.vpk"];
+
+fn is_shared_scene(key: &str) -> bool {
+  is_scene(key)
+    && SHARED_SCENES
+      .iter()
+      .any(|name| key.ends_with(&format!("/{name}")))
+}
 
 fn is_scene(key: &str) -> bool {
   SCENE_DIRS.iter().any(|dir| {
-    key.strip_prefix(dir).is_some_and(|name| {
-      !name.contains('/') && name.ends_with(".vpk") && !SHARED_SCENES.contains(&name)
-    })
+    key
+      .strip_prefix(dir)
+      .is_some_and(|name| !name.contains('/') && name.ends_with(".vpk"))
   })
 }
 
@@ -360,29 +367,25 @@ impl LaunchOnly {
   }
 }
 
-/// A hero's folder in a cosmetic path, such as `models/heroes_wip/vampirebat`.
-fn hero_folder(key: &str) -> Option<&str> {
-  let mut cut = key.match_indices('/').map(|(index, _)| index);
-  let end = cut.nth(2)?;
-  (classify(key) == PathClass::Overlay).then(|| &key[..end])
-}
-
-/// Whether `pak` ships files in the hero folders of the swap's skins.
-pub(super) fn shares_hero_folders(resolved: &Resolved, pak: &Path) -> Result<bool, BuildError> {
-  let mut folders = BTreeSet::new();
-  for skin in resolved.shown.iter().flatten().chain(&resolved.hidden) {
-    for entry in open(skin)?.list_entries() {
-      if let Some(folder) = hero_folder(&entry_key(&entry)) {
-        folders.insert(folder.to_string());
-      }
-    }
-  }
-  Ok(
-    open(pak)?
+/// The heroes whose model folders or UI scenes `paks` ship, by enum key.
+pub(super) fn heroes_in<'a>(
+  paks: impl IntoIterator<Item = &'a PathBuf>,
+) -> Result<BTreeSet<&'static str>, BuildError> {
+  let mut heroes = BTreeSet::new();
+  for pak in paks {
+    let paths: Vec<String> = open(pak)?
       .list_entries()
       .iter()
-      .any(|entry| hero_folder(&entry_key(entry)).is_some_and(|folder| folders.contains(folder))),
-  )
+      .map(|entry| entry_key(entry))
+      .collect();
+    heroes.extend(
+      hero_parser::detect_hero_from_paths(&paths)
+        .internal_names
+        .iter()
+        .filter_map(|name| hero_parser::hero_key(name)),
+    );
+  }
+  Ok(heroes)
 }
 
 /// What `build_overlay` would leave as it is, read from the archives'
@@ -473,7 +476,7 @@ pub(super) fn build_overlay(
         if !skin_keys.insert(key.clone()) {
           // Not namespaced by hero, so two picks may share one: the first
           // pick keeps it.
-          if is_loose_material(&key) || is_compiler_default(&key) {
+          if is_loose_material(&key) || is_compiler_default(&key) || is_shared_scene(&key) {
             continue;
           }
           return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {

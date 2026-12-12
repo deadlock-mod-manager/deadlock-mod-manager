@@ -118,7 +118,7 @@ impl<'a> SkinLookup<'a> {
         .into_iter()
         .filter(|name| {
           let file = name.rsplit('/').next().unwrap_or(name);
-          VpkManager::enabled_vpk_number(file).is_some()
+          VpkManager::enabled_vpk_number(&file.to_ascii_lowercase()).is_some()
         })
         .collect(),
     )
@@ -309,14 +309,19 @@ pub(crate) async fn launch_only_in_running_game(
       Err(BuildError::Failed(error)) => return Err(error),
       Err(BuildError::Refused(_)) => return Ok(None),
     };
+    let swapped = match build::heroes_in(resolved.shown.iter().flatten().chain(&resolved.hidden)) {
+      Ok(heroes) => heroes,
+      Err(BuildError::Failed(error)) => return Err(error),
+      Err(BuildError::Refused(_)) => BTreeSet::new(),
+    };
     let mut untracked = Vec::new();
     for name in lookup.untracked_paks()? {
       let pak = lookup.base.locator_path(&ShardLocator::parse(&name)?);
-      match build::shares_hero_folders(&resolved, &pak) {
-        Ok(true) => untracked.push(name),
-        Ok(false) => {}
-        Err(BuildError::Failed(error)) => return Err(error),
-        Err(BuildError::Refused(_)) => {}
+      match build::heroes_in([&pak]) {
+        Ok(heroes) if !heroes.is_disjoint(&swapped) => untracked.push(name),
+        Ok(_) | Err(BuildError::Refused(_)) => {}
+        // Not DMM's file; one that does not read hides nothing else.
+        Err(BuildError::Failed(error)) => log::warn!("Skipped untracked pak {name}: {error}"),
       }
     }
     Ok(Some(found.summary(untracked)))

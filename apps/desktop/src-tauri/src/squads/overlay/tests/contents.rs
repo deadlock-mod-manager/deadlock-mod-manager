@@ -754,7 +754,6 @@ fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed_and_never_sound_e
   );
   for path in [
     "soundevents/hero/hero.vsndevts_c",
-    "maps/ui/hero_prefabs/common.vpk",
     "maps/ui/team_reveal_hero/hero.vpk",
     "maps/start.vpk",
   ] {
@@ -919,28 +918,51 @@ fn launch_only_files_are_grouped_by_what_they_are_to_the_player() {
 }
 
 #[test]
-fn a_pak_with_files_in_the_swapped_heros_folders_is_found() {
+fn an_untracked_pak_is_matched_to_the_swap_by_hero() {
   let temp = tempfile::tempdir().unwrap();
   let a = temp.path().join("pak500_dir.vpk");
-  pack(&a, SKIN_A);
+  pack(
+    &a,
+    &[("models/heroes_wip/wraith/wraith.vmdl_c", b"a model")],
+  );
   let clips = temp.path().join("pak29_dir.vpk");
   pack(
     &clips,
-    &[("models/heroes/hero/clips/run.vnmclip_c", b"clip")],
+    &[("models/heroes_wip/wraith/clips/run.vnmclip_c", b"clip")],
   );
-  let hud = temp.path().join("pak30_dir.vpk");
-  pack(&hud, &[("panorama/images/hud/killfeed_psd.vtex_c", b"hud")]);
-  let resolved = Resolved {
-    shown: Vec::new(),
-    hidden: vec![a],
+  let other_card = temp.path().join("pak30_dir.vpk");
+  pack(
+    &other_card,
+    &[("panorama/images/heroes/haze_card_psd.vtex_c", b"haze")],
+  );
+  let heroes_of = |pak: &PathBuf| match build::heroes_in([pak]) {
+    Ok(heroes) => heroes,
+    Err(_) => panic!("{} did not read", pak.display()),
   };
 
-  assert!(matches!(
-    build::shares_hero_folders(&resolved, &clips),
-    Ok(true)
-  ));
-  assert!(matches!(
-    build::shares_hero_folders(&resolved, &hud),
-    Ok(false)
-  ));
+  let swapped = heroes_of(&a);
+  assert_eq!(swapped, ["Wraith"].into());
+  assert!(!heroes_of(&clips).is_disjoint(&swapped));
+  assert!(heroes_of(&other_card).is_empty());
+}
+
+#[test]
+fn picks_sharing_a_scene_every_hero_shares_both_apply() {
+  let fixture = fixture();
+  let scene = "maps/ui/hero_prefabs/common.vpk";
+  let first = fixture.skin(None, "100", &[(MODEL, b"b model"), (scene, b"first")]);
+  let second = fixture.skin(
+    None,
+    "200",
+    &[
+      ("models/heroes/other/other.vmdl_c", b"other"),
+      (scene, b"second"),
+    ],
+  );
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"first");
 }

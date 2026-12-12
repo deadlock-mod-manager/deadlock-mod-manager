@@ -8,6 +8,12 @@ pub use cache::VpkEntryCache;
 pub use mapping::{canonical_sound_codename, sound_codename_for_hero};
 pub use types::HeroDetectionResult;
 
+/// The hero an internal name (a model folder or UI scene name) belongs to, by
+/// its enum key.
+pub fn hero_key(internal_name: &str) -> Option<&'static str> {
+    lookup_hero(internal_name).map(|hero| hero.enum_key)
+}
+
 use mapping::{HERO_PATH_PREFIXES, enum_key_for_display, lookup_hero, lookup_sound_hero};
 use std::collections::HashMap;
 use std::path::Path;
@@ -36,9 +42,6 @@ fn scene_name(path: &str) -> Option<&str> {
 }
 
 fn extract_internal_name(path: &str) -> Option<&str> {
-    if let Some(name) = scene_name(path) {
-        return Some(name);
-    }
     let path = path.strip_prefix("materials/").unwrap_or(path);
     for prefix in &HERO_PATH_PREFIXES {
         if let Some(rest) = path.strip_prefix(prefix) {
@@ -93,6 +96,7 @@ pub fn detect_hero_from_paths(paths: &[String]) -> HeroDetectionResult {
 fn detect<'a>(paths: impl Iterator<Item = &'a str>) -> HeroDetectionResult {
     let mut hero_counts: HashMap<String, usize> = HashMap::new();
     let mut sound_hero_counts: HashMap<String, usize> = HashMap::new();
+    let mut scene_hero_counts: HashMap<String, usize> = HashMap::new();
     let mut internal_names: Vec<String> = Vec::new();
     let mut critical_paths: Vec<String> = Vec::new();
     let mut has_visual = false;
@@ -105,6 +109,17 @@ fn detect<'a>(paths: impl Iterator<Item = &'a str>) -> HeroDetectionResult {
             }
             if let Some(hero) = lookup_hero(name) {
                 *hero_counts.entry(hero.enum_key.to_string()).or_insert(0) += 1;
+            }
+        }
+
+        if let Some(name) = scene_name(path) {
+            if !internal_names.iter().any(|known| known == name) {
+                internal_names.push(name.to_string());
+            }
+            if let Some(hero) = lookup_hero(name) {
+                *scene_hero_counts
+                    .entry(hero.enum_key.to_string())
+                    .or_insert(0) += 1;
             }
         }
 
@@ -130,6 +145,13 @@ fn detect<'a>(paths: impl Iterator<Item = &'a str>) -> HeroDetectionResult {
         "other"
     };
 
+    // A skin shipping only UI scenes names its hero by them, unless model
+    // folders already did.
+    let hero_counts = if hero_counts.is_empty() {
+        scene_hero_counts
+    } else {
+        hero_counts
+    };
     let (hero, hero_display, category) = if hero_counts.is_empty() {
         match sole_leader(&sound_hero_counts) {
             Some(display) => (
@@ -203,6 +225,13 @@ mod tests {
             (vec!["maps/ui/hero_prefabs/prof_dynamo.vpk"], "Dynamo"),
             (vec!["maps/ui/hero_prefabs/forge.vpk"], "McGinnis"),
             (vec!["maps/ui/hero_prefabs/hornet.vpk"], "Vindicta"),
+            (
+                vec![
+                    "maps/ui/hero_prefabs/haze.vpk",
+                    "models/heroes_wip/wraith/wraith.vmdl_c",
+                ],
+                "Wraith",
+            ),
         ] {
             let paths: Vec<String> = paths.into_iter().map(String::from).collect();
             let result = detect_hero_from_paths(&paths);
