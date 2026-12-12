@@ -16,15 +16,15 @@ use crate::errors::Error;
 /// Hero and ability icons that heroes.vdata and abilities.vdata name stay as
 /// loaded at startup; other hero images may load lazily and update.
 ///
-/// Experiment, not verified in game: sounds and sound events, on the
-/// assumption that the game reads them again at world load as it does models.
-const COSMETIC_PREFIXES: [&str; 6] = [
+/// Sound files swap at map load, but not the sound events naming them:
+/// soundsystem.dll reads every `.vsndevts` once, from its manifest, while the
+/// game starts.
+const COSMETIC_PREFIXES: [&str; 5] = [
   "models/",
   "materials/",
   "particles/",
   "panorama/images/heroes/",
   "sounds/",
-  "soundevents/",
 ];
 
 /// The UI scenes that stage a hero outside a match: the reveal before it, the

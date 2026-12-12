@@ -628,6 +628,7 @@ const SKIN_A: Files = &[
   ("materials/heroes/hero/skin.vmat_c", b"a material"),
   ("materials/heroes/hero/a_only.vmat_c", b"a only"),
   ("sounds/hero/voice.vsnd_c", b"a voice"),
+  ("soundevents/hero/hero.vsndevts_c", b"a events"),
   ("maps/ui/hero_prefabs/hero.vpk", b"a scene"),
   ("panorama/images/hud/abilities/hero/ult_psd.vtex_c", b"a icon"),
   (
@@ -727,12 +728,13 @@ fn a_pick_shipping_a_scene_replaces_the_hidden_skins_scene() {
 }
 
 #[test]
-fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed() {
+fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed_and_never_sound_events() {
   assert_eq!(
     build::classify("maps/ui/hero_shop/hero_shop.vpk"),
     build::PathClass::Overlay
   );
   for path in [
+    "soundevents/hero/hero.vsndevts_c",
     "maps/ui/hero_prefabs/tengu/worldnodes/mesh.vmdl_c",
     "maps/ui/team_reveal_hero/hero.vpk",
     "maps/start.vpk",
