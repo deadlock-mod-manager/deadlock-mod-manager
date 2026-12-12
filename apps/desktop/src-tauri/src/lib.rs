@@ -36,6 +36,7 @@ mod match_sync;
 #[path = "match_sync/disabled.rs"]
 mod match_sync;
 mod mod_manager;
+mod panorama;
 pub mod providers;
 #[doc(hidden)]
 pub use mod_manager::vdata_history::encode_history_index;

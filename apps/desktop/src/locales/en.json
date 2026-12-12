@@ -4705,10 +4705,10 @@
       "hotSwapConfirmAction": "Turn on",
       "iconHud": {
         "title": "Icon HUD",
-        "description": "Shows your squad's hero portraits in the top bar and kill feed. Loaded only for games launched from the app, and only while the game's HUD matches the one it was built for. Disabling or deleting the Squads icon HUD mod turns this off.",
+        "description": "Shows your squad's hero portraits in the top bar and kill feed. When you launch from the app, it builds the mod from your game's current HUD. Disabling or deleting the Squads icon HUD mod turns this off.",
         "modDescription": "Shows your squad's hero portraits in the top bar and kill feed when you change skins between matches. Added and removed with that option.",
-        "outdated": "The Squads icon HUD is off: a game update changed the HUD, and it stays off until an app update rebuilds it. Changing skins between matches still works.",
-        "unchecked": "The Squads icon HUD is off for this launch: the game's HUD couldn't be checked. Changing skins between matches still works.",
+        "outdated": "The Squads icon HUD is off for this launch because the game's HUD layout is incompatible. You can still change skins between matches.",
+        "unchecked": "The app couldn't check the game's HUD, so the Squads icon HUD is off for this launch. You can still change skins between matches.",
         "overridden": "The Squads icon HUD is inactive because {{mods}} changes the HUD."
       },
       "hotSwapStatus": {

@@ -37,7 +37,7 @@ describe("planSquadsHud", () => {
     ]);
   });
 
-  it("replaces a copy from an older app version", () => {
+  it("replaces a stale copy when the new layout is compatible", () => {
     expect(
       plan({
         inLibrary: true,
@@ -61,7 +61,7 @@ describe("planSquadsHud", () => {
     expect(plan({ wanted: false }).steps).toEqual([]);
   });
 
-  it("keeps it out after a game update changed the HUD layout", () => {
+  it("keeps it out when the game layout is incompatible", () => {
     const changed = { ...current, base: "changed" as const };
     expect(
       plan({ check: changed, inLibrary: true, enabledInProfile: true }),

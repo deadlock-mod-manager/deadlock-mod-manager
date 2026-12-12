@@ -1,63 +1,35 @@
-//! The Squads icon HUD: a small addon that shows Squads hero portraits in the
-//! game's top bar and kill feed.
-//!
-//! It is the game's own `hud.vxml_c` recompiled with one `<scripts>` include,
-//! plus that script. The script only reads the map overlays next-match skins
-//! write, so without them it does nothing. Built by
-//! `assets/squads-hud/build.ps1`; see the README there.
-//!
-//! Its layout replaces the game's, so it is only mounted while the game's
-//! layout is still the one it was built from. Anything else, including a pak
-//! that can't be read, keeps it out.
+//! Build the Squads icon HUD from the installed game. The add-on replaces
+//! the entire HUD layout, so a failed read or patch must keep it out of play.
 
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::sync::LazyLock;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use source2_model::vpk_extract::VpkArchive;
 use ts_rs::TS;
-use vpk_parser::VpkParser;
 
 use crate::errors::Error;
 use crate::mod_manager::conflicts::{ModsShippingEntry, enabled_mods_shipping};
 use crate::mod_manager::shard::ProfileBase;
+use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
+use crate::panorama::{self, LayoutError, ScriptInclude};
 
-/// The HUD's file in its mod's `files` folder in the mods store.
 pub const SQUADS_HUD_FILE: &str = "squads-hud.vpk";
 
-const PAK: &[u8] = include_bytes!("../../assets/squads-hud/squads_hud_icons_dir.vpk");
-
 const HUD_LAYOUT: &str = "panorama/layout/hud.vxml_c";
+const SCRIPT_RESOURCE: &str = "panorama/scripts/squads_icons.vjs_c";
+const ICON_SOURCE: &str = include_str!("squads_icons.vjs");
 
-/// The game's `hud.vxml_c` the bundled pak was built from (game build
-/// 27334807), as `pak01_dir.vpk`'s directory lists it.
-const BUILT_FROM: LayoutStamp = LayoutStamp {
-  crc32: 0x1e9b_f51b,
-  size: 12643,
-};
+static SCRIPT: LazyLock<Vec<u8>> =
+  LazyLock::new(|| panorama::build_script(ICON_SOURCE).expect("the bundled Squads script builds"));
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-struct LayoutStamp {
-  crc32: u32,
-  size: u64,
-}
-
-/// The layout read from one version of `pak01_dir.vpk`, so a launch does not
-/// parse its directory again until the game updates it.
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct CachedLayout {
-  pak_len: u64,
-  pak_modified_nanos: u64,
-  layout: Option<LayoutStamp>,
-}
-
-/// Whether the game's HUD layout is the one the bundled pak replaces.
+/// Whether the installed HUD layout can load the Squads icon script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub enum SquadsHudBase {
   Current,
-  /// A game update changed the layout; the pak needs rebuilding.
+  /// The installed layout cannot be patched safely.
   Changed,
   /// The game's pak or its layout entry could not be read.
   Unreadable,
@@ -68,7 +40,7 @@ pub enum SquadsHudBase {
 #[serde(rename_all = "camelCase")]
 pub struct SquadsHudCheck {
   pub base: SquadsHudBase,
-  /// False when the library's copy is not this app version's pak.
+  /// The library and any reusable profile copy match the current layout and script.
   pub library_copy_current: bool,
   /// Other enabled mods of the profile that ship their own HUD layout, and
   /// mounted VPKs no mod owns that do. They load before the icon HUD, so theirs
@@ -76,18 +48,50 @@ pub struct SquadsHudCheck {
   pub hud_mods: ModsShippingEntry,
 }
 
-/// Writes the bundled pak to `destination`.
-pub fn write_library_copy(destination: &Path) -> Result<(), Error> {
-  if let Some(parent) = destination.parent() {
-    fs::create_dir_all(parent)?;
-  }
-  fs::write(destination, PAK)?;
-  Ok(())
+fn expected_layout(pak01: &Path) -> Result<Vec<u8>, LayoutError> {
+  panorama::expected_layout(
+    pak01,
+    HUD_LAYOUT,
+    ScriptInclude::Single("panorama/scripts/squads_icons.vjs"),
+  )
+}
+
+pub fn write_library_copy(pak01: &Path, destination: &Path) -> Result<(), Error> {
+  let layout = expected_layout(pak01)?;
+  panorama::write_addon(
+    destination,
+    (HUD_LAYOUT, &layout),
+    (SCRIPT_RESOURCE, &SCRIPT),
+  )
+}
+
+fn matches_addon(path: &Path, layout: &[u8]) -> bool {
+  let Ok(archive) = VpkArchive::open_in_place(path) else {
+    return false;
+  };
+  archive.list_entries().len() == 2
+    && [(HUD_LAYOUT, layout), (SCRIPT_RESOURCE, SCRIPT.as_slice())]
+      .iter()
+      .all(|(entry, expected)| {
+        archive
+          .extract_entry_limited(entry, expected.len())
+          .is_ok_and(|bytes| bytes == *expected)
+      })
+}
+
+// Re-enabling a mod reuses its disabled VPK before consulting the library.
+fn profile_copy_current(base: &ProfileBase, mod_id: &str, layout: &[u8]) -> bool {
+  let Ok(manifest) = ProfileVpkManifest::load(base) else {
+    return false;
+  };
+  let Some(entry) = manifest.mods.get(mod_id) else {
+    return false;
+  };
+  matches!(entry.file_paths(base).as_slice(), [path] if matches_addon(path, layout))
 }
 
 pub fn check(
   pak01: Option<&Path>,
-  cache_file: &Path,
   library_copy: Option<&Path>,
   profile: Option<&ProfileBase>,
   hud_mod_id: Option<&str>,
@@ -100,78 +104,28 @@ pub fn check(
       })
     })
     .unwrap_or_default();
+  let (base, library_copy_current) = match pak01.map(expected_layout) {
+    Some(Ok(layout)) => {
+      let current = library_copy.is_some_and(|path| matches_addon(path, &layout))
+        && hud_mod_id
+          .is_none_or(|id| profile.is_some_and(|base| profile_copy_current(base, id, &layout)));
+      (SquadsHudBase::Current, current)
+    }
+    Some(Err(LayoutError::Incompatible(error))) => {
+      log::warn!("Could not patch the game's HUD layout: {error}");
+      (SquadsHudBase::Changed, false)
+    }
+    Some(Err(LayoutError::Unreadable(error))) => {
+      log::warn!("Could not read the game's HUD layout: {error}");
+      (SquadsHudBase::Unreadable, false)
+    }
+    None => (SquadsHudBase::Unreadable, false),
+  };
   SquadsHudCheck {
-    base: pak01.map_or(SquadsHudBase::Unreadable, |pak01| {
-      base_status(pak01, cache_file, BUILT_FROM)
-    }),
-    library_copy_current: library_copy
-      .is_some_and(|path| fs::read(path).is_ok_and(|bytes| bytes == PAK)),
+    base,
+    library_copy_current,
     hud_mods,
   }
-}
-
-fn base_status(pak01: &Path, cache_file: &Path, expected: LayoutStamp) -> SquadsHudBase {
-  match cached_layout(pak01, cache_file) {
-    Ok(Some(layout)) if layout == expected => SquadsHudBase::Current,
-    Ok(Some(_)) => SquadsHudBase::Changed,
-    Ok(None) => SquadsHudBase::Unreadable,
-    Err(error) => {
-      log::warn!("Could not read the game's HUD layout: {error}");
-      SquadsHudBase::Unreadable
-    }
-  }
-}
-
-fn cached_layout(pak01: &Path, cache_file: &Path) -> Result<Option<LayoutStamp>, Error> {
-  let metadata = fs::metadata(pak01)?;
-  let pak_len = metadata.len();
-  let pak_modified_nanos = metadata
-    .modified()?
-    .duration_since(UNIX_EPOCH)
-    .map_or(0, |since| {
-      u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
-    });
-
-  let cached = fs::read(cache_file)
-    .ok()
-    .and_then(|bytes| serde_json::from_slice::<CachedLayout>(&bytes).ok());
-  if let Some(cached) = cached
-    && cached.pak_len == pak_len
-    && cached.pak_modified_nanos == pak_modified_nanos
-  {
-    return Ok(cached.layout);
-  }
-
-  let layout = read_layout(pak01)?;
-  let entry = CachedLayout {
-    pak_len,
-    pak_modified_nanos,
-    layout,
-  };
-  // Only costs the next launch a re-read, so a failed write is just logged.
-  if let Err(error) = serde_json::to_vec(&entry)
-    .map_err(|error| Error::InvalidInput(error.to_string()))
-    .and_then(|bytes| Ok(fs::write(cache_file, bytes)?))
-  {
-    log::warn!("Could not cache the game's HUD layout: {error}");
-  }
-  Ok(layout)
-}
-
-fn read_layout(pak01: &Path) -> Result<Option<LayoutStamp>, Error> {
-  let entries = VpkParser::parse_directory_from_file(pak01)
-    .map_err(|error| Error::InvalidInput(format!("Could not read {}: {error}", pak01.display())))?;
-  Ok(
-    entries
-      .iter()
-      .find(|entry| entry.full_path.eq_ignore_ascii_case(HUD_LAYOUT))
-      .and_then(|entry| {
-        Some(LayoutStamp {
-          crc32: u32::from_str_radix(&entry.crc32_hex, 16).ok()?,
-          size: u64::from(entry.preload_bytes) + u64::from(entry.entry_length),
-        })
-      }),
-  )
 }
 
 /// The game's main pak, where its own HUD layout lives.
@@ -181,12 +135,12 @@ pub fn game_pak01(game_path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-  use std::fs::FileTimes;
-  use std::time::Duration;
+  use std::fs;
 
   use super::*;
   use crate::mod_manager::shard::{ShardIndex, ShardLocator};
-  use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
+  use vpkmanager::source2::kv3::{self, Value};
+  use vpkmanager::source2::resource::Resource;
 
   fn pack(output: &Path, files: &[(&str, &[u8])]) {
     let staging = tempfile::tempdir().unwrap();
@@ -199,151 +153,171 @@ mod tests {
     vpkmanager::pack_directory(staging.path(), output).unwrap();
   }
 
-  /// A game pak holding `layout`, and the stamp its directory gives it.
-  fn game_with_layout(dir: &Path, layout: &[u8]) -> (PathBuf, LayoutStamp) {
-    let pak01 = dir.join("pak01_dir.vpk");
-    pack(
-      &pak01,
-      &[
-        (HUD_LAYOUT, layout),
-        ("panorama/layout/other.vxml_c", b"other"),
-      ],
+  fn retail_layout(panel: &str) -> Vec<u8> {
+    let node = |kind: &str, key: &str, value: Value| {
+      Value::Object(vec![
+        ("eType".into(), Value::String(kind.into())),
+        (key.into(), value),
+      ])
+    };
+    let reference = node(
+      "REFERENCE_COMPILED",
+      "name",
+      Value::String("hud.vcss".into()),
     );
-    let stamp = read_layout(&pak01).unwrap().unwrap();
-    (pak01, stamp)
+    let styles = node(
+      "STYLES",
+      "vecChildren",
+      Value::Array(vec![node("INCLUDE", "child", reference)]),
+    );
+    let panel = node("PANEL", "name", Value::String(panel.into()));
+    let snippets = node("SNIPPETS", "vecChildren", Value::Array(vec![]));
+    let root = node(
+      "ROOT",
+      "vecChildren",
+      Value::Array(vec![snippets, styles, panel]),
+    );
+    let tree = Value::Object(vec![(
+      "m_AST".into(),
+      Value::Object(vec![("m_pRoot".into(), root)]),
+    )]);
+    let payload = kv3::encode(&tree, &kv3::Format([0; 16]));
+    // Source 2 v12 header followed by one LaCo block.
+    let mut resource = Vec::new();
+    for field in [
+      28 + payload.len() as u32,
+      12,
+      8,
+      1,
+      u32::from_le_bytes(*b"LaCo"),
+      8,
+      payload.len() as u32,
+    ] {
+      resource.extend(field.to_le_bytes());
+    }
+    resource.extend(payload);
+    resource
   }
 
-  #[test]
-  fn the_bundled_pak_is_the_layout_and_its_script() {
-    let dir = tempfile::tempdir().unwrap();
-    let copy = dir.path().join("files").join(SQUADS_HUD_FILE);
-    write_library_copy(&copy).unwrap();
+  fn layout_tree(bytes: &[u8]) -> Value {
+    let resource = Resource::parse(bytes).unwrap();
+    kv3::decode(resource.find_block(*b"LaCo").unwrap()).unwrap()
+  }
 
-    let mut names: Vec<String> = VpkParser::parse_directory_from_file(&copy)
+  fn assert_addon(pak01: &Path, library: &Path) {
+    let game = VpkArchive::open(pak01).unwrap();
+    let addon = VpkArchive::open(library).unwrap();
+    let mut entries = addon.list_entries();
+    entries.sort();
+    assert_eq!(entries, [HUD_LAYOUT, SCRIPT_RESOURCE]);
+    let script = addon.extract_entry(SCRIPT_RESOURCE).unwrap();
+    assert_eq!(
+      Resource::parse(&script).unwrap().data_block().unwrap(),
+      ICON_SOURCE.as_bytes()
+    );
+
+    let mut tree = layout_tree(&addon.extract_entry(HUD_LAYOUT).unwrap());
+    let Value::Array(children) = tree
+      .get_mut("m_AST")
       .unwrap()
-      .into_iter()
-      .map(|entry| entry.full_path)
-      .collect();
-    names.sort();
-    assert_eq!(names, [HUD_LAYOUT, "panorama/scripts/squads_icons.vjs_c"]);
-  }
-
-  #[test]
-  fn reads_the_layout_size_and_crc_from_the_directory() {
-    let dir = tempfile::tempdir().unwrap();
-    let layout = b"compiled layout bytes";
-    let (_, stamp) = game_with_layout(dir.path(), layout);
-
-    assert_eq!(stamp.size, layout.len() as u64);
-    assert_eq!(stamp.crc32, crc32_of(layout));
-  }
-
-  #[test]
-  fn only_the_layout_it_was_built_from_is_current() {
-    let dir = tempfile::tempdir().unwrap();
-    let cache = dir.path().join("cache.json");
-    let (pak01, stamp) = game_with_layout(dir.path(), b"retail layout");
-
-    assert_eq!(base_status(&pak01, &cache, stamp), SquadsHudBase::Current);
-    let other_crc = LayoutStamp {
-      crc32: stamp.crc32 ^ 1,
-      ..stamp
+      .get_mut("m_pRoot")
+      .unwrap()
+      .get_mut("vecChildren")
+      .unwrap()
+    else {
+      panic!("no root children")
     };
-    assert_eq!(
-      base_status(&pak01, &cache, other_crc),
-      SquadsHudBase::Changed
-    );
-    let other_size = LayoutStamp {
-      size: stamp.size + 1,
-      ..stamp
-    };
-    assert_eq!(
-      base_status(&pak01, &cache, other_size),
-      SquadsHudBase::Changed
-    );
-  }
-
-  #[test]
-  fn a_pak_without_the_layout_or_no_pak_at_all_keeps_the_hud_out() {
-    let dir = tempfile::tempdir().unwrap();
-    let cache = dir.path().join("cache.json");
-    let pak01 = dir.path().join("pak01_dir.vpk");
-    pack(&pak01, &[("panorama/layout/other.vxml_c", b"other")]);
-
-    assert_eq!(
-      base_status(&pak01, &cache, BUILT_FROM),
-      SquadsHudBase::Unreadable
-    );
-    assert_eq!(
-      base_status(&dir.path().join("missing.vpk"), &cache, BUILT_FROM),
-      SquadsHudBase::Unreadable
-    );
-    let garbage = dir.path().join("garbage_dir.vpk");
-    fs::write(&garbage, b"not a vpk").unwrap();
-    assert_eq!(
-      base_status(&garbage, &cache, BUILT_FROM),
-      SquadsHudBase::Unreadable
-    );
-    assert_eq!(
-      check(None, &cache, None, None, None).base,
-      SquadsHudBase::Unreadable
-    );
-  }
-
-  #[test]
-  fn the_layout_is_cached_until_the_pak_changes_size_or_time() {
-    let dir = tempfile::tempdir().unwrap();
-    let cache = dir.path().join("cache.json");
-    let (pak01, stamp) = game_with_layout(dir.path(), b"retail layout");
-    assert_eq!(base_status(&pak01, &cache, stamp), SquadsHudBase::Current);
-
-    // The cache answers for the same size and time, without reading the pak.
-    let saved = fs::read(&cache).unwrap();
-    let mut cached: CachedLayout = serde_json::from_slice(&saved).unwrap();
-    let planted = LayoutStamp {
-      crc32: 0xdead_beef,
-      size: 7,
-    };
-    cached.layout = Some(planted);
-    fs::write(&cache, serde_json::to_vec(&cached).unwrap()).unwrap();
-    assert_eq!(base_status(&pak01, &cache, planted), SquadsHudBase::Current);
-
-    // Same size, new time: read again.
-    let file = fs::File::options().write(true).open(&pak01).unwrap();
-    let later = fs::metadata(&pak01).unwrap().modified().unwrap() + Duration::from_secs(60);
-    file
-      .set_times(FileTimes::new().set_modified(later))
+    let styles = children
+      .iter()
+      .position(|node| node.get("eType").and_then(Value::as_str) == Some("STYLES"))
       .unwrap();
-    drop(file);
-    assert_eq!(base_status(&pak01, &cache, stamp), SquadsHudBase::Current);
-    assert_eq!(base_status(&pak01, &cache, planted), SquadsHudBase::Changed);
-
-    // New size: read again, and a game update shows as changed.
-    fs::write(&cache, serde_json::to_vec(&cached).unwrap()).unwrap();
-    game_with_layout(dir.path(), b"retail layout after an update");
-    assert_eq!(base_status(&pak01, &cache, stamp), SquadsHudBase::Changed);
+    let scripts = children.remove(styles + 1);
+    let include = scripts.get("child").unwrap();
+    let reference = include.get("child").unwrap();
+    assert_eq!(scripts.get("eType").unwrap().as_str(), Some("SCRIPTS"));
+    assert_eq!(include.get("eType").unwrap().as_str(), Some("INCLUDE"));
+    assert_eq!(
+      reference.get("name").unwrap().as_str(),
+      Some("panorama/scripts/squads_icons.vjs")
+    );
+    assert_eq!(tree, layout_tree(&game.extract_entry(HUD_LAYOUT).unwrap()));
+    assert!(check(Some(pak01), Some(library), None, None).library_copy_current);
   }
 
   #[test]
-  fn an_unwritable_cache_does_not_change_the_answer() {
+  fn a_compatible_game_update_can_rebuild_the_icon_hud() {
     let dir = tempfile::tempdir().unwrap();
-    let (pak01, stamp) = game_with_layout(dir.path(), b"retail layout");
-    let cache = dir.path().join("no-such-dir").join("cache.json");
-
-    assert_eq!(base_status(&pak01, &cache, stamp), SquadsHudBase::Current);
+    let pak = game_pak01(dir.path());
+    let copy = dir.path().join("files").join(SQUADS_HUD_FILE);
+    for panel in ["MinimapRevealPanel", "Whiteout"] {
+      pack(&pak, &[(HUD_LAYOUT, &retail_layout(panel))]);
+      let status = check(Some(&pak), Some(&copy), None, None);
+      assert_eq!(status.base, SquadsHudBase::Current);
+      assert!(!status.library_copy_current);
+      write_library_copy(&pak, &copy).unwrap();
+      assert_addon(&pak, &copy);
+    }
   }
 
   #[test]
-  fn only_this_versions_pak_is_a_current_library_copy() {
+  fn an_unreadable_or_incompatible_game_never_replaces_the_library_copy() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = dir.path().join("cache.json");
+    let pak = dir.path().join("pak01_dir.vpk");
     let copy = dir.path().join(SQUADS_HUD_FILE);
+    fs::write(&copy, b"previous build").unwrap();
+    let refused = |expected| {
+      let status = check(Some(&pak), Some(&copy), None, None);
+      assert_eq!(status.base, expected);
+      assert!(!status.library_copy_current);
+      assert!(write_library_copy(&pak, &copy).is_err());
+      assert_eq!(fs::read(&copy).unwrap(), b"previous build");
+    };
+    refused(SquadsHudBase::Unreadable);
+    fs::write(&pak, b"not a VPK").unwrap();
+    refused(SquadsHudBase::Unreadable);
+    pack(&pak, &[("panorama/layout/other.vxml_c", b"other")]);
+    refused(SquadsHudBase::Unreadable);
+    pack(&pak, &[(HUD_LAYOUT, b"unknown resource")]);
+    refused(SquadsHudBase::Changed);
+    pack(&pak, &[(HUD_LAYOUT, &retail_layout("TopBar"))]);
+    let already_scripted = expected_layout(&pak).unwrap();
+    pack(&pak, &[(HUD_LAYOUT, &already_scripted)]);
+    refused(SquadsHudBase::Changed);
+  }
 
-    assert!(!check(None, &cache, Some(&copy), None, None).library_copy_current);
-    write_library_copy(&copy).unwrap();
-    assert!(check(None, &cache, Some(&copy), None, None).library_copy_current);
-    fs::write(&copy, b"an older build").unwrap();
-    assert!(!check(None, &cache, Some(&copy), None, None).library_copy_current);
+  #[test]
+  fn rejects_old_scripts_and_stale_enabled_or_disabled_profile_copies() {
+    let dir = tempfile::tempdir().unwrap();
+    let pak = game_pak01(dir.path());
+    pack(&pak, &[(HUD_LAYOUT, &retail_layout("TopBar"))]);
+    let library = dir.path().join(SQUADS_HUD_FILE);
+    let layout = expected_layout(&pak).unwrap();
+    pack(
+      &library,
+      &[(HUD_LAYOUT, &layout), (SCRIPT_RESOURCE, b"previous script")],
+    );
+    assert!(!check(Some(&pak), Some(&library), None, None).library_copy_current);
+    write_library_copy(&pak, &library).unwrap();
+    let base = ProfileBase::new(dir.path().join("citadel/addons/profile")).unwrap();
+    let current =
+      || check(Some(&pak), Some(&library), Some(&base), Some("hud")).library_copy_current;
+    let mut manifest = ProfileVpkManifest::default();
+    let shard = ShardIndex::new(2).unwrap();
+    manifest.mark_enabled("hud", vec!["pak01_dir.vpk".into()], vec![], None, shard);
+    for enabled in [true, false] {
+      if !enabled {
+        manifest.mark_disabled("hud", vec!["hud_squads-hud.vpk".into()], vec![]);
+      }
+      let path = manifest.mods["hud"].file_paths(&base).remove(0);
+      pack(
+        &path,
+        &[(HUD_LAYOUT, b"old layout"), (SCRIPT_RESOURCE, &SCRIPT)],
+      );
+      manifest.save(&base).unwrap();
+      assert!(!current());
+      fs::copy(&library, path).unwrap();
+      assert!(current());
+    }
   }
 
   #[test]
@@ -360,7 +334,10 @@ mod tests {
       &base_dir.join("pak02_dir.vpk"),
       &[("models/hat.vmdl_c", b"hat")],
     );
-    write_library_copy(&base_dir.join("pak03_dir.vpk")).unwrap();
+    pack(
+      &base_dir.join("pak03_dir.vpk"),
+      &[(HUD_LAYOUT, b"Squads HUD")],
+    );
     pack(
       &base_dir.join("_disabled_pak04_dir.vpk"),
       &[(HUD_LAYOUT, b"a disabled hud overhaul")],
@@ -386,8 +363,7 @@ mod tests {
     );
     manifest.save(&base).unwrap();
 
-    let cache = root.path().join("cache.json");
-    let found = check(None, &cache, None, Some(&base), Some("squads-hud"));
+    let found = check(None, None, Some(&base), Some("squads-hud"));
     assert_eq!(found.hud_mods.mods, ["hud-overhaul"]);
     assert!(found.hud_mods.unmanaged.is_empty());
   }
@@ -430,8 +406,7 @@ mod tests {
     }
     manifest.save(&base).unwrap();
 
-    let cache = root.path().join("cache.json");
-    let found = check(None, &cache, None, Some(&base), None);
+    let found = check(None, None, Some(&base), None);
     assert_eq!(found.hud_mods.mods, ["hud-overhaul"]);
     assert_eq!(
       found.hud_mods.unmanaged,
@@ -439,28 +414,14 @@ mod tests {
     );
   }
 
-  fn crc32_of(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for byte in bytes {
-      crc ^= u32::from(*byte);
-      for _ in 0..8 {
-        crc = if crc & 1 == 1 {
-          (crc >> 1) ^ 0xedb8_8320
-        } else {
-          crc >> 1
-        };
-      }
-    }
-    !crc
-  }
-
-  /// Checks the constants against a real install, read only:
-  /// `DMM_GAME_PATH=/path/to/Deadlock cargo test --lib squads_hud -- --ignored`.
   #[test]
   #[ignore = "needs an installed game"]
-  fn the_installed_game_matches_the_bundled_pak() {
+  fn builds_from_the_installed_game() {
     let game = std::env::var_os("DMM_GAME_PATH").expect("DMM_GAME_PATH");
-    let pak01 = game_pak01(Path::new(&game));
-    assert_eq!(read_layout(&pak01).unwrap(), Some(BUILT_FROM));
+    let pak = game_pak01(Path::new(&game));
+    let dir = tempfile::tempdir().unwrap();
+    let copy = dir.path().join(SQUADS_HUD_FILE);
+    write_library_copy(&pak, &copy).unwrap();
+    assert_addon(&pak, &copy);
   }
 }

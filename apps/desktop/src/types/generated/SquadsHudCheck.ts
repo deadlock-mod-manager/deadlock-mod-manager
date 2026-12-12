@@ -5,7 +5,7 @@ import type { SquadsHudBase } from "./SquadsHudBase";
 export type SquadsHudCheck = {
   base: SquadsHudBase;
   /**
-   * False when the library's copy is not this app version's pak.
+   * The library and any reusable profile copy match the current layout and script.
    */
   libraryCopyCurrent: boolean;
   /**

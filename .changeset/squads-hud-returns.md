@@ -2,4 +2,4 @@
 "@deadlock-mods/desktop": patch
 ---
 
-Bring back the Squads icon HUD after the December game update changed the HUD layout
+Keep Squads portraits in sync after compatible game HUD updates

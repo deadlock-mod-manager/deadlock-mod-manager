@@ -265,7 +265,7 @@ describe("useSquadsHudLaunch", () => {
     expect(hudsInActiveProfile()).toHaveLength(1);
   });
 
-  it("disables an enabled HUD after a game update and says why", async () => {
+  it("disables an incompatible HUD and says why", async () => {
     setProfiles([hudMod("local-hud", ModStatus.Installed)]);
     world.manifest.mods["local-hud"] = entry(1, "pak01_dir.vpk");
     world.check = { ...current, base: "changed" };
