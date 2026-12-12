@@ -504,6 +504,8 @@ The surrounding `library-selection`, `conflicts-resolve`, and `bisect-conflicts`
 
 `gamebanana-archived-files`, `gamebanana-update-choice`, `gamebanana-renamed-single-file` run in the existing `gamebanana` suite. Archived files do not trigger an update or any download. Ambiguous updates require an explicit variant choice and never download the unchosen archive. A single-file mod whose only file is replaced by an upload under a new name (`legacy.zip` to `legacy_6861.zip`) is flagged, updates without a choice, and reads as up to date after the restart. Each case restarts in a fresh process and checks exact VPK bytes, manifest and persisted state, and the absence of leftover partial files.
 
+`gamebanana-versioned-with-extras` checks that a renamed QoL Lock release is offered alongside an older optional archive. The player chooses the new release, only that archive downloads, and the next check after restart reports no update.
+
 ## Download fallback
 
 `gamebanana-mirror-fallback` run in the existing `gamebanana` suite. An interrupted mirror transfer receives a failed retry before the canonical endpoint succeeds. The canonical request starts without a Range header, and the installed VPK bytes match the fixture. `gamebanana-default-fallback` keeps the Default routing and the real file link: `/dl/` redirects to a cache that cuts every transfer, and after the downloader's reconnects the download moves to a cache from the fileserver directory, which the app checks only once the standard link has failed. That cache's request starts without a Range header. Each case restarts in a fresh process and checks exact VPK bytes, manifest and persisted state, and the absence of leftover partial files.
