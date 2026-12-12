@@ -63,7 +63,9 @@ const Ritual = () => {
   if (frozen.current !== null && frozen.current.accountId !== accountId) {
     frozen.current = null;
   }
-  if (!waiting && !stats.isError && frozen.current === null) {
+  // Cached history can be out of date, so the story waits for its refresh too.
+  const loading = waiting || (frozen.current === null && stats.matchesFetching);
+  if (!loading && !stats.isError && frozen.current === null) {
     frozen.current = { accountId, matches: stats.allMatches };
   }
   const matches = frozen.current?.matches ?? stats.allMatches;
@@ -117,7 +119,7 @@ const Ritual = () => {
     i18n.language,
   ]);
 
-  if (waiting) {
+  if (loading) {
     return (
       <div className='flex flex-1 items-center justify-center gap-2 text-muted-foreground'>
         <Loader2 className='h-4 w-4 animate-spin' />
