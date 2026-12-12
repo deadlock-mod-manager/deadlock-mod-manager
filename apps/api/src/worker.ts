@@ -1,9 +1,9 @@
 // oxlint-disable import/no-unassigned-import
 import "./instrument";
+import "./worker-context";
 
 import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
 import { BaseWorker } from "@deadlock-mods/queue";
-import * as Sentry from "@sentry/node";
 import { type Context, Hono } from "hono";
 import { cronJobDefinitions } from "./config/cron-jobs";
 import { queueConfigs } from "./config/queues";
@@ -71,8 +71,6 @@ app.get("/", (c: Context) =>
 );
 
 const main = async () => {
-  Sentry.setTag("role", "worker");
-  logger.withContext({ role: "worker" });
   registerProcessHandlers(logger);
 
   logger.info("Defining cron jobs");
