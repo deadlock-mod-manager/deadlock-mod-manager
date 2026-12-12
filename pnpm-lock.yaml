@@ -164,9 +164,6 @@ importers:
       '@hono/prometheus':
         specifier: ^1.0.2
         version: 1.0.2(hono@4.13.16)(prom-client@15.1.3)
-      '@hono/sentry':
-        specifier: ^1.2.2
-        version: 1.2.2(hono@4.13.16)
       '@mjackson/lazy-file':
         specifier: ^3.4.0
         version: 3.4.0
@@ -261,9 +258,6 @@ importers:
       '@hono/prometheus':
         specifier: ^1.0.2
         version: 1.0.2(hono@4.13.16)(prom-client@15.1.3)
-      '@hono/sentry':
-        specifier: ^1.2.2
-        version: 1.2.2(hono@4.13.16)
       '@sentry/bun':
         specifier: 'catalog:'
         version: 10.78.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.218.0(@opentelemetry/api@1.9.1))(supports-color@8.1.1)
@@ -2560,11 +2554,6 @@ packages:
     peerDependencies:
       hono: '>=4.12.7'
       prom-client: ^15.0.0
-
-  '@hono/sentry@1.2.2':
-    resolution: {integrity: sha512-027grZBrRGDPor8mRd+QOBcSpUlF07YrTp/WFDXZhbvWZ+1LrZdERUqcdg1gBGDUTanHhd9ucblpNNN6+V1bxg==}
-    peerDependencies:
-      hono: '>=4.12.7'
 
   '@hookform/resolvers@5.2.2':
     resolution: {integrity: sha512-A/IxlMLShx3KjV/HeTcTfaMxdwy690+L/ZADoeaTltLx+CVuzkeVIPuybK3jrRfw7YZnmdKsVVHAlEPIAEUNlA==}
@@ -6139,10 +6128,6 @@ packages:
     resolution: {integrity: sha512-MMR4ME+agrjbvQ0DtTYJJypm+QlCoz9UJgWN8gjcXqlyDjYk69LwPjnaocYN1JyQMy2dx5Hk4S/Rt12gTQ5cGw==}
     engines: {node: '>=18'}
 
-  '@sentry/core@8.9.2':
-    resolution: {integrity: sha512-ixm8NISFlPlEo3FjSaqmq4nnd13BRHoafwJ5MG+okCz6BKGZ1SexEggP42/QpGvDprUUHnfncG6WUMgcarr1zA==}
-    engines: {node: '>=14.18'}
-
   '@sentry/feedback@10.78.0':
     resolution: {integrity: sha512-sFcZ/TowGAIlbijurWmtO35RtwYwtwv74yKO3x0yxlre5gsmocdbJxi/zYyuuwypCClTFb1cSBtOrRVb7e7yjA==}
     engines: {node: '>=18'}
@@ -6201,14 +6186,6 @@ packages:
   '@sentry/tanstackstart-react@10.78.0':
     resolution: {integrity: sha512-ymaFsUKy3tHrET892JRlnDmESFGuwQoAUTj30iNBmrwCJ8QHPXDgEjsG0m3wXN0MdSA0EAklIywHU2Y6tzD71g==}
     engines: {node: '>=18'}
-
-  '@sentry/types@8.9.2':
-    resolution: {integrity: sha512-+LFOyQGl+zk5SZRGZD2MEURf7i5RHgP/mt3s85Rza+vz8M211WJ0YsjkIGUJFSY842nged5QLx4JysLaBlLymg==}
-    engines: {node: '>=14.18'}
-
-  '@sentry/utils@8.9.2':
-    resolution: {integrity: sha512-A4srR9mEBFdVXwSEKjQ94msUbVkMr8JeFiEj9ouOFORw/Y/ux/WV2bWVD/ZI9wq0TcTNK8L1wBgU8UMS5lIq3A==}
-    engines: {node: '>=14.18'}
 
   '@sentry/vite-plugin@5.4.1':
     resolution: {integrity: sha512-poFfn3sQbSFaZpXH8CG27D0eNtDD64wFEniQCb853e7huko9vOl4UP3BjT3vsrnmVuRqagnbxItza10MOC7ysA==}
@@ -12246,9 +12223,6 @@ packages:
     resolution: {integrity: sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==}
     engines: {node: '>=8.0'}
 
-  toucan-js@4.1.1:
-    resolution: {integrity: sha512-GTPwEaCRN8IbYe5/VeGiwxYvMO0dKaC16fTeLbF+QGswjkLZ9JUqAfDhLMyH2SWukYhmetH+uxWa1Bhluv/evQ==}
-
   tough-cookie@6.0.1:
     resolution: {integrity: sha512-LktZQb3IeoUWB9lqR5EWTHgW/VTITCXg4D21M+lvybRVdylLrRMnqaIONLVb5mav8vM19m44HIcGq4qASeu2Qw==}
     engines: {node: '>=16'}
@@ -13897,11 +13871,6 @@ snapshots:
     dependencies:
       hono: 4.13.16
       prom-client: 15.1.3
-
-  '@hono/sentry@1.2.2(hono@4.13.16)':
-    dependencies:
-      hono: 4.13.16
-      toucan-js: 4.1.1
 
   '@hookform/resolvers@5.2.2(react-hook-form@7.72.0(react@19.2.0))':
     dependencies:
@@ -16964,11 +16933,6 @@ snapshots:
     dependencies:
       '@sentry/conventions': 0.16.0
 
-  '@sentry/core@8.9.2':
-    dependencies:
-      '@sentry/types': 8.9.2
-      '@sentry/utils': 8.9.2
-
   '@sentry/feedback@10.78.0':
     dependencies:
       '@sentry/core': 10.78.0
@@ -17086,12 +17050,6 @@ snapshots:
       - rollup
       - supports-color
       - webpack
-
-  '@sentry/types@8.9.2': {}
-
-  '@sentry/utils@8.9.2':
-    dependencies:
-      '@sentry/types': 8.9.2
 
   '@sentry/vite-plugin@5.4.1(rollup@4.60.0)(supports-color@8.1.1)':
     dependencies:
@@ -24091,12 +24049,6 @@ snapshots:
   to-regex-range@5.0.1:
     dependencies:
       is-number: 7.0.0
-
-  toucan-js@4.1.1:
-    dependencies:
-      '@sentry/core': 8.9.2
-      '@sentry/types': 8.9.2
-      '@sentry/utils': 8.9.2
 
   tough-cookie@6.0.1:
     dependencies:

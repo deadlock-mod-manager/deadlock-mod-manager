@@ -34,7 +34,6 @@
     "@deadlock-mods/shared": "workspace:*",
     "@deadlock-mods/vpk-parser": "workspace:*",
     "@hono/prometheus": "^1.0.2",
-    "@hono/sentry": "^1.2.2",
     "@mjackson/lazy-file": "^3.4.0",
     "@orpc/client": "^1.14.8",
     "@orpc/openapi": "^1.14.8",

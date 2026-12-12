@@ -4,7 +4,6 @@ import "reflect-metadata";
 import "./instrument";
 
 import { prometheus } from "@hono/prometheus";
-import { sentry } from "@hono/sentry";
 import { createObservabilityStack, type AppEnv } from "@deadlock-mods/logging";
 import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
@@ -16,7 +15,6 @@ import { secureHeaders } from "hono/secure-headers";
 import { trimTrailingSlash } from "hono/trailing-slash";
 import { auth } from "./lib/auth";
 import { handleAuthRequest } from "./lib/auth/token-handler";
-import { SENTRY_OPTIONS } from "./lib/constants";
 import container from "./lib/container";
 import { env } from "./lib/env";
 import { logger, loggerContext, wideEventContext } from "./lib/logger";
@@ -44,9 +42,6 @@ app.use(
     allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
     credentials: true,
-  }),
-  sentry({
-    ...SENTRY_OPTIONS,
   }),
   etag(),
   secureHeaders(),
