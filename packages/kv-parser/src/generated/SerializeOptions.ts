@@ -3,9 +3,4 @@
 /**
  * Serialize options
  */
-export type SerializeOptions = {
-  indentSize: number;
-  useTabs: boolean;
-  quoteAllStrings: boolean;
-  minimizeQuotes: boolean;
-};
+export type SerializeOptions = { indentSize: number, useTabs: boolean, quoteAllStrings: boolean, minimizeQuotes: boolean, };

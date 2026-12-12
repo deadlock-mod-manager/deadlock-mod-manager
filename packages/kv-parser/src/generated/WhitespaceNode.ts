@@ -5,10 +5,4 @@ import type { Position } from "./Position";
 /**
  * Whitespace node
  */
-export type WhitespaceNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  value: string;
-};
+export type WhitespaceNode = { type: NodeType, start: Position, end: Position, raw: string, value: string, };

@@ -3,9 +3,4 @@
 /**
  * Diff statistics
  */
-export type DiffStats = {
-  total: number;
-  added: number;
-  removed: number;
-  modified: number;
-};
+export type DiffStats = { total: number, added: number, removed: number, modified: number, };

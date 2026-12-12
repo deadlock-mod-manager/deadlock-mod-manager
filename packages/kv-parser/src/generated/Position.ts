@@ -3,18 +3,17 @@
 /**
  * Position in source file
  */
-export type Position = {
-  /**
-   * Unicode scalar-value offset from the start of the input, retained for
-   * compatibility. SourceDocument provides UTF-8 byte ranges for editing.
-   */
-  offset: number;
-  /**
-   * Line number (1-indexed)
-   */
-  line: number;
-  /**
-   * Column number (0-indexed)
-   */
-  column: number;
-};
+export type Position = { 
+/**
+ * Unicode scalar-value offset from the start of the input, retained for
+ * compatibility. SourceDocument provides UTF-8 byte ranges for editing.
+ */
+offset: number, 
+/**
+ * Line number (1-indexed)
+ */
+line: number, 
+/**
+ * Column number (0-indexed)
+ */
+column: number, };

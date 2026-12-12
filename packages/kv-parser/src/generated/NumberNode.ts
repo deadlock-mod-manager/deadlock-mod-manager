@@ -5,11 +5,4 @@ import type { Position } from "./Position";
 /**
  * Number literal node
  */
-export type NumberNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  value: number;
-  isFloat: boolean;
-};
+export type NumberNode = { type: NodeType, start: Position, end: Position, raw: string, value: number, isFloat: boolean, };

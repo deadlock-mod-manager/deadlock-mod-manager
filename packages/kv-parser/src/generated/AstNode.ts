@@ -7,8 +7,4 @@ import type { WhitespaceNode } from "./WhitespaceNode";
 /**
  * AST node (can be any node type)
  */
-export type AstNode =
-  | KeyValueNode
-  | CommentNode
-  | WhitespaceNode
-  | ConditionalNode;
+export type AstNode = KeyValueNode | CommentNode | WhitespaceNode | ConditionalNode;

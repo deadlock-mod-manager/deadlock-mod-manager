@@ -10,7 +10,7 @@ pre-commit:
         - "*.jsonc"
         - "*.css"
       stage_fixed: true
-    - run: pnpm exec oxlint --fix {staged_files}
+    - run: pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files}
       glob:
         - "*.js"
         - "*.jsx"

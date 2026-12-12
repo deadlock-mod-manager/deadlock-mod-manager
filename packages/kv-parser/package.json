@@ -41,8 +41,7 @@
     "clean": "cargo clean && rm -rf src/generated/*.ts",
     "check": "cargo check",
     "prepublishOnly": "pnpm run build",
-    "pretest": "pnpm run build",
-    "postbuild": "pnpm run -w lint:fix"
+    "pretest": "pnpm run build"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*"

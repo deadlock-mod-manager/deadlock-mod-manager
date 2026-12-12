@@ -5,11 +5,4 @@ import type { Position } from "./Position";
 /**
  * Conditional node
  */
-export type ConditionalNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  condition: string;
-  negated: boolean;
-};
+export type ConditionalNode = { type: NodeType, start: Position, end: Position, raw: string, condition: string, negated: boolean, };
