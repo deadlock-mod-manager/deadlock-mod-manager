@@ -316,15 +316,36 @@ pub fn handle_deep_link_url(
   Ok(())
 }
 
+#[cfg(any(target_os = "linux", test))]
+mod linux;
+
 pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Error>> {
   #[cfg(target_os = "linux")]
-  {
-    if std::env::var_os("FLATPAK_ID").is_none() {
+  match linux::handler_action(
+    crate::flatpak::running_in_flatpak(),
+    app.env().appimage.is_some(),
+    cfg!(debug_assertions),
+    &linux::data_dirs(
+      app.path().data_dir().ok(),
+      std::env::var_os("XDG_DATA_DIRS").as_deref(),
+    ),
+  ) {
+    linux::HandlerAction::Register => {
       log::info!("[DeepLink] Registering deep link protocols...");
       if let Err(e) = app.deep_link().register_all() {
         log::error!("[DeepLink] Failed to register protocols: {e}");
       }
-    } else {
+    }
+    linux::HandlerAction::RemoveLegacyHandler => {
+      log::info!("[DeepLink] Using packaged desktop-file protocol associations");
+      for scheme in SCHEMES {
+        let scheme = scheme.trim_end_matches(':');
+        if let Err(e) = app.deep_link().unregister(scheme) {
+          log::error!("[DeepLink] Failed to remove legacy handler for {scheme}: {e}");
+        }
+      }
+    }
+    linux::HandlerAction::UseFlatpakDesktopFile => {
       log::info!("[DeepLink] Using Flatpak desktop-file protocol associations");
     }
   }
