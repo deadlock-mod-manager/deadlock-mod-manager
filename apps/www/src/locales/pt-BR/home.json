@@ -12,6 +12,7 @@
     "facts": {
       "free": "Gratuito e open source",
       "platforms": "Windows e Linux",
+      "platformsWithMac": "",
       "signed": "Instalador assinado"
     },
     "screenshotAlt": "A tela Buscar Mods do Deadlock Mod Manager, com um mod sendo baixado",

@@ -22,19 +22,19 @@
   },
   "diagnose": {
     "title": "먼저 연결 진단을 실행하세요.",
-    "intro": "",
+    "intro": "설정을 열고 연결 진단을 클릭하세요. 사용자의 인터넷, DNS, 서비스 API, GameBanana를 차례로 테스트를 하며 실패한 항목마다 \"해결 방법\"이 표시됩니다.",
     "results": {
-      "gameBananaFails": "",
-      "everythingFails": "",
+      "gameBananaFails": "<strong>GameBanana는 실패했고, 나머지는 모두 성공한 경우:</strong> GameBanana 또는 인터넷 연결에 문제가 있습니다. 잠시 기다리거나 VPN을 꺼주세요.",
+      "everythingFails": "<strong>모두 실패한 경우:</strong> 인터넷 연결, 방화벽 또는 DNS가 앱을 차단하고 있습니다. 방화벽과 백신 프로그램에서 Deadlock Mod Manager를 허용하세요.",
       "everythingPasses": ""
     }
   },
   "messages": {
-    "title": "",
-    "os5Link": "",
+    "title": "자주 발생하는 오류와 해결 방법",
+    "os5Link": "os error 5 해결 방법",
     "items": {
       "rateLimit": {
-        "fix": ""
+        "fix": "표시된 대기 시간이 지난 후 다시 시도하세요."
       },
       "unavailable": {
         "fix": ""

@@ -8,6 +8,7 @@
 mod addons_watcher;
 pub mod app_runtime;
 mod app_updates;
+mod builder_sites;
 pub mod cli;
 mod commands;
 mod deep_link;
@@ -547,8 +548,9 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::ingest::stop_cache_watcher,
       commands::ingest::get_ingest_status,
       commands::ingest::initialize_ingest_tool,
-      commands::forge::start_forge_bridge,
-      commands::forge::stop_forge_bridge,
+      builder_sites::list_builder_sites,
+      builder_sites::take_builder_launches,
+      commands::forge::configure_forge_bridge,
       commands::forge::finish_forge_install,
       commands::staged_files::place_staged_file,
       commands::source_install::take_pending_source_installs,

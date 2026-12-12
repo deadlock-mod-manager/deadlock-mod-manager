@@ -37,7 +37,6 @@ overrides:
   rolldown: 1.0.1
 
 allowBuilds:
-  "@parcel/watcher": true
   "@sentry/cli": true
   "@swc/core": true
   "@tailwindcss/oxide": true

@@ -100,7 +100,9 @@
     "download": "İndir",
     "windows": "Windows için indir",
     "linux": "Linux için indir",
+    "macos": "",
     "available": "Windows ve Linux için kullanılabilir",
+    "availableWithMac": "",
     "version": "{{os}} için {{version}} sürümü",
     "versionWithArch": "{{os}} ({{arch}}) için {{version}} sürümü"
   },

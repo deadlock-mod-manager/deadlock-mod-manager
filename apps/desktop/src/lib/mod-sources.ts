@@ -128,6 +128,14 @@ export const queryNativeSource = (sourceKey: string, query = "") =>
     query,
   });
 
+export const nativeSourceCatalogQuery = (
+  sourceKey: string,
+  search: string,
+) => ({
+  queryKey: [...NATIVE_SOURCES_QUERY_KEY, "catalog", sourceKey, search],
+  queryFn: () => queryNativeSource(sourceKey, search),
+});
+
 export const resolveNativeSourceLink = (link: {
   descriptorUrl: string;
   sourceId: string;

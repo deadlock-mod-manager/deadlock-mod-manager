@@ -1,55 +1,37 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
-import { useConfirm } from "@/components/providers/alert-dialog";
 import logger from "@/lib/logger";
-import { usePersistedStore } from "@/lib/store";
+import type { BuilderSite } from "@/types/generated/BuilderSite";
+import { useBuilderPrompt } from "./use-forge-bridge";
 
-const FORGE_LAUNCH_EVENT = "forge-launch-requested";
-
-// Raised when the site cannot find the bridge and fires the protocol URL.
-// Without it the app surfaces with no explanation of why.
 export const useForgeLaunchPrompt = () => {
-  const { t } = useTranslation();
-  const confirm = useConfirm();
-  const forgeInstallEnabled = usePersistedStore(
-    (state) => state.forgeInstallEnabled,
-  );
-  const setForgeInstallEnabled = usePersistedStore(
-    (state) => state.setForgeInstallEnabled,
-  );
-
-  const enabledRef = useRef(forgeInstallEnabled);
-  enabledRef.current = forgeInstallEnabled;
+  const prompt = useBuilderPrompt();
+  const promptRef = useRef(prompt);
+  promptRef.current = prompt;
 
   useEffect(() => {
-    const unlisten = listen(FORGE_LAUNCH_EVENT, async () => {
-      if (enabledRef.current) {
-        toast.info(t("forge.alreadyEnabled"));
-        return;
-      }
-
-      const accepted = !!(await confirm({
-        title: t("forge.enableTitle"),
-        body: t("forge.enableBody"),
-        actionButton: t("forge.enableAction"),
-        cancelButton: t("forge.enableCancel"),
-      }));
-
-      if (!accepted) {
-        logger
-          .withMetadata({ feature: "forge", outcome: "declined" })
-          .info("Forge 1-click installs declined at the prompt");
-        return;
-      }
-
-      setForgeInstallEnabled(true);
-      toast.success(t("forge.enabled"));
+    let disposed = false;
+    let pending = Promise.resolve();
+    const drain = () => {
+      pending = pending
+        .then(async () => {
+          if (disposed) return;
+          const sites = await invoke<BuilderSite[]>("take_builder_launches");
+          for (const site of sites) await promptRef.current(site, false);
+        })
+        .catch((error) => {
+          logger.withError(error).error("Failed to handle builder launch");
+        });
+    };
+    const unlisten = listen("forge-launch-requested", drain);
+    unlisten.then(drain, (error) => {
+      logger.withError(error).error("Failed to listen for builder launches");
+      drain();
     });
-
     return () => {
+      disposed = true;
       unlisten.then((dispose) => dispose()).catch(() => undefined);
     };
-  }, [confirm, t, setForgeInstallEnabled]);
+  }, []);
 };

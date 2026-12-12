@@ -2,22 +2,81 @@ import {
   CONTENT_TYPES,
   type SourceDirectoryEntryDto,
 } from "@deadlock-mods/shared";
+import { nativeListingVisible } from "@/lib/mod-sources";
+import type { NativeSourceListing } from "@/types/generated/NativeSourceListing";
 import type { NativeSourceSummary } from "@/types/generated/NativeSourceSummary";
 import type { SourceDirectorySort, TaxonomyContentType } from "./types";
 
 export const sourceHost = (origin: string) =>
   origin.replace(/^[a-z]+:\/\//, "");
 
+type SourceIdentity = Pick<SourceDirectoryEntryDto, "origin" | "sourceId">;
+
 /** Directory and enrollment share the source identity: origin plus declared ID. */
+const isSameSource = (entry: SourceIdentity, source: NativeSourceSummary) =>
+  source.acceptedOrigin === entry.origin &&
+  source.descriptor.sourceId === entry.sourceId;
+
 export const findEnrolledSource = (
-  entry: Pick<SourceDirectoryEntryDto, "origin" | "sourceId">,
+  entry: SourceIdentity,
   sources: NativeSourceSummary[] | undefined,
-) =>
-  sources?.find(
-    (source) =>
-      source.acceptedOrigin === entry.origin &&
-      source.descriptor.sourceId === entry.sourceId,
+) => sources?.find((source) => isSameSource(entry, source));
+
+const matchesSearch = (search: string, values: (string | null)[]) => {
+  const needle = search.trim().toLowerCase();
+  return (
+    !needle || values.some((value) => value?.toLowerCase().includes(needle))
   );
+};
+
+export const unlistedEnrolledSources = (
+  sources: NativeSourceSummary[],
+  entries: SourceIdentity[],
+  { search, contentType }: { search: string; contentType: string | null },
+) =>
+  contentType
+    ? []
+    : sources.filter(
+        (source) =>
+          !source.removed &&
+          !entries.some((entry) => isSameSource(entry, source)) &&
+          matchesSearch(search, [
+            source.descriptor.name,
+            source.descriptor.description,
+            sourceHost(source.acceptedOrigin),
+          ]),
+      );
+
+export type SourceCardEntry = Pick<
+  SourceDirectoryEntryDto,
+  | "name"
+  | "origin"
+  | "iconUrl"
+  | "description"
+  | "contentTypes"
+  | "previewImageUrls"
+  | "modCount"
+  | "addCount"
+  | "lastCatalogChangeAt"
+>;
+
+/** Builds the directory's card fields from a source the player added; its last sync stands in for the catalog change time. */
+export const enrolledSourceEntry = (
+  source: NativeSourceSummary,
+  listings: NativeSourceListing[],
+): SourceCardEntry => ({
+  name: source.descriptor.name,
+  origin: source.acceptedOrigin,
+  iconUrl: source.descriptor.iconUrl,
+  description: source.descriptor.description,
+  contentTypes: listings.flatMap(({ contentType }) => contentType ?? []),
+  previewImageUrls: listings.flatMap((listing) =>
+    nativeListingVisible(listing, true) ? listing.images.slice(0, 1) : [],
+  ),
+  modCount: source.listingCount,
+  addCount: 0,
+  lastCatalogChangeAt: source.lastSync,
+});
 
 export const knownContentTypes = (ids: string[]): TaxonomyContentType[] =>
   CONTENT_TYPES.filter(({ id }) => ids.includes(id));
@@ -32,17 +91,16 @@ export const contentTypeLabelKey = (id: string) =>
 export const filterSourceDirectory = (
   entries: SourceDirectoryEntryDto[],
   { search, contentType }: { search: string; contentType: string | null },
-) => {
-  const needle = search.trim().toLowerCase();
-  return entries.filter(
+) =>
+  entries.filter(
     (entry) =>
       (!contentType || entry.contentTypes.includes(contentType)) &&
-      (!needle ||
-        [entry.name, entry.description ?? "", sourceHost(entry.origin)].some(
-          (value) => value.toLowerCase().includes(needle),
-        )),
+      matchesSearch(search, [
+        entry.name,
+        entry.description,
+        sourceHost(entry.origin),
+      ]),
   );
-};
 
 export const timestamp = (value: string | null) =>
   value ? Date.parse(value) || 0 : 0;

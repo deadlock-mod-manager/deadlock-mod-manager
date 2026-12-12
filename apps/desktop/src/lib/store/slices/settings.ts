@@ -10,6 +10,7 @@ import type { StateCreator } from "zustand";
 import type { CreateSettingSchema } from "@/lib/validation/create-setting";
 import type { TrayBehavior } from "@/lib/tray";
 import type { BackupMode } from "@/types/backup";
+import type { BuilderGrant } from "@/types/generated/BuilderGrant";
 import type { LocalSetting, SystemSetting } from "@/types/settings";
 import type { State } from "..";
 import {
@@ -75,7 +76,7 @@ export type SettingsState = {
   /** Whether Rich Presence leaves out how many players are in the party. */
   gamePresenceHidePartySize: boolean;
   autoCondebugEnabled: boolean;
-  forgeInstallEnabled: boolean;
+  builderGrants: BuilderGrant[];
   /** Whether gameinfo.gi goes back to vanilla once Deadlock closes. */
   autoResetGameinfoOnExit: boolean;
   /** Whether changing mods is refused while Deadlock is running. The game holds
@@ -137,7 +138,7 @@ export type SettingsState = {
   setGamePresenceEnabled: (enabled: boolean) => void;
   setGamePresenceHidePartySize: (hidden: boolean) => void;
   setAutoCondebugEnabled: (enabled: boolean) => void;
-  setForgeInstallEnabled: (enabled: boolean) => void;
+  setBuilderGrants: (grants: BuilderGrant[]) => void;
   setAutoResetGameinfoOnExit: (enabled: boolean) => void;
   setBlockActionsWhileGameRunning: (enabled: boolean) => void;
   setTrayBehavior: (behavior: TrayBehavior) => void;
@@ -195,7 +196,7 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   gamePresenceEnabled: true,
   gamePresenceHidePartySize: false,
   autoCondebugEnabled: true,
-  forgeInstallEnabled: false,
+  builderGrants: [],
   autoResetGameinfoOnExit: false,
   blockActionsWhileGameRunning: true,
   minimizeToTray: false,
@@ -368,10 +369,7 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   setAutoCondebugEnabled: (enabled: boolean) =>
     set({ autoCondebugEnabled: enabled }),
 
-  setForgeInstallEnabled: (enabled: boolean) =>
-    set(() => ({
-      forgeInstallEnabled: enabled,
-    })),
+  setBuilderGrants: (builderGrants) => set({ builderGrants }),
 
   setAutoResetGameinfoOnExit: (enabled: boolean) =>
     set(() => ({

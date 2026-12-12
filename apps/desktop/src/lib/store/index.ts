@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import logger from "@/lib/logger";
 import { buildPersistMerge } from "./merge";
 import { LATEST_VERSION, safeMigrate } from "./migrate";
+import { builderGrantsSchema } from "@/lib/builder-sites";
 import {
   type BisectState,
   bisectDeepMergeKeys,
@@ -159,8 +160,11 @@ export const usePersistedStore = create<State>()(
       migrate: safeMigrate,
       // Runs on every hydration, before the download manager scans for stale
       // statuses that it can only clear through the active profile.
-      merge: (persisted, current) =>
-        repairMissingActiveProfile(persistMerge(persisted, current)),
+      merge: (persisted, current) => {
+        const state = persistMerge(persisted, current);
+        state.builderGrants = builderGrantsSchema.parse(state.builderGrants);
+        return repairMissingActiveProfile(state);
+      },
       onRehydrateStorage: () => (hydrated, error) => {
         if (error) {
           logger.withError(error).error("Persist rehydrate failed");

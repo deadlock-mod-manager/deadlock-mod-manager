@@ -145,19 +145,19 @@ The **Servers** page sends a ping to each listed server to measure latency, so t
 - Your mods, profiles, and settings
 - Logs and Deadlock crash dumps, which are analysed locally. The Logging settings can open an AI chat site in your browser if you click one of those buttons.
 - Your Steam login. Match Data Sharing uses it only to sign in to Steam, keeps it in memory, and never saves or logs it.
-- The DeadlockForge bridge, which only listens on your own PC for installs from deadlockforge.net. Off by default.
+- The builder bridge listens on your own PC while at least one builder is enabled. Enabled sites can check whether the manager is running and send a VPK to a temporary file before you confirm. Declining discards the file. Each site requires separate permission, and the manager asks before adding each mod to your library.
 
 ## Turning things off
 
-| Setting                             | Location                      | Default |
-| ----------------------------------- | ----------------------------- | ------- |
-| Usage Analytics                     | Settings → Privacy            | Off     |
-| Match Data Sharing (Steam account)  | Settings → Match Data Sharing | Off     |
-| Match Data Sharing (Steam cache)    | Settings → Match Data Sharing | On      |
-| Discord Game Presence               | Settings → Discord            | On      |
-| Player Stats                        | Settings → Privacy            | On      |
-| 1-click installs from DeadlockForge | Settings → Application        | Off     |
-| Automatic Updates                   | Settings → Application        | On      |
+| Setting                            | Location                      | Default      |
+| ---------------------------------- | ----------------------------- | ------------ |
+| Usage Analytics                    | Settings → Privacy            | Off          |
+| Match Data Sharing (Steam account) | Settings → Match Data Sharing | Off          |
+| Match Data Sharing (Steam cache)   | Settings → Match Data Sharing | On           |
+| Discord Game Presence              | Settings → Discord            | On           |
+| Player Stats                       | Settings → Privacy            | On           |
+| 1-click imports from mod builders  | Settings → Application        | Off per site |
+| Automatic Updates                  | Settings → Application        | On           |
 
 ## Known gaps
 

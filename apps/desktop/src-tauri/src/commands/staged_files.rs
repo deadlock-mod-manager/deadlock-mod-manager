@@ -13,7 +13,7 @@ pub async fn place_staged_file(
   path: String,
   destination: String,
 ) -> Result<(), Error> {
-  let staged = staged_files::peek(&path)?;
+  let (owner, staged) = staged_files::peek(&path)?;
   let mods_root = crate::mod_manager::mods_store::dir(&app_handle)?;
   let destination = contained_destination(&mods_root, &destination)?;
   resolves_within(&mods_root, &destination)?;
@@ -30,6 +30,9 @@ pub async fn place_staged_file(
     tokio::fs::create_dir_all(parent).await?;
   }
 
+  if owner == staged_files::Stager::Forge {
+    crate::forge_bridge::begin_placement(&staged)?;
+  }
   if tokio::fs::rename(&staged, &destination).await.is_err() {
     tokio::fs::copy(&staged, &destination).await?;
   }

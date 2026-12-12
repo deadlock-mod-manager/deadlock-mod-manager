@@ -10,6 +10,7 @@
     "domain-model",
     "mod-sources",
     "build-a-mod-registry",
+    "browser-builders",
     "mod-interchange",
     "performance-catalog",
     "mod-compatibility",

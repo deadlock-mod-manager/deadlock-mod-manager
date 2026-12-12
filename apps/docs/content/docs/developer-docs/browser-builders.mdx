@@ -1,0 +1,49 @@
+---
+title: Integrate a browser builder
+description: Send a VPK created in the browser to the desktop mod manager.
+---
+
+Use this integration when the browser creates a VPK locally. For published files with release IDs and download URLs, see [Build a mod registry](/developer-docs/build-a-mod-registry).
+
+## Request a listing
+
+Open a feature request with the builder name, proposed stable ID, maintainer contact, HTTPS homepage, and every exact HTTPS origin that will send files. Explain how you control each origin, where user data is processed, and how to reproduce a build with a harmless sample. Include any third-party services that handle uploads.
+
+Maintainers review the site and its integration before adding an entry to the desktop builder registry. Use a dedicated origin because permission covers every page on that origin. Wildcards and user-supplied origins are unsupported. Changes to the origin list require fresh user consent. Listing a mod source doesn't enable builder access.
+
+## Connect from a user action
+
+Ask the user to enable your site in **Mod Sources → Builders**. When they choose to send a mod, try the loopback ports below. A browser may ask for local network access. Respect a refusal and offer a manual VPK download.
+
+```js
+async function sendBuild(vpk, name) {
+  for (const port of [43120, 43121, 43122, 43123, 43124]) {
+    const base = `http://127.0.0.1:${port}/forge/v1`;
+    const ping = await fetch(`${base}/ping`, {
+      signal: AbortSignal.timeout(1000),
+    })
+      .then((response) => response.json())
+      .catch(() => null);
+    if (!ping?.ok || ping.app !== "deadlock-mod-manager" || ping.protocol !== 1)
+      continue;
+
+    const response = await fetch(`${base}/install`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Forge-Protocol": "1",
+        "X-Forge-Name": encodeURIComponent(name),
+      },
+      body: vpk,
+    });
+    return response.status;
+  }
+  return null;
+}
+```
+
+Send a single raw VPK between 32 bytes and 512 MiB. The optional `X-Forge-Author` header uses the same percent encoding as the name. The browser supplies the origin. DMM derives the site name and homepage from its registry.
+
+If discovery returns `null`, offer a link such as `deadlock-mod-manager://builders/launch?id=deadlockforge` using your registered ID. The legacy `deadlock-mod-manager://forge/launch` link still selects DeadlockForge. A link can only request a review. Ask users to click send again once the manager is ready.
+
+HTTP 202 means the mod is waiting for confirmation. HTTP 429 means another request is pending. On other errors, show the failure and let the user retry. Never automatically resend a POST. Accepted mods start disabled in the local library.

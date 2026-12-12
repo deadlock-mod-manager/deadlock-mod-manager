@@ -827,6 +827,26 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       }
     },
   },
+  {
+    to: 51,
+    label: "scope-forge-permission-to-legacy-origins",
+    apply: (state) => {
+      if (!("forgeInstallEnabled" in state)) return;
+      state.builderGrants ??=
+        state.forgeInstallEnabled === true
+          ? [
+              {
+                id: "deadlockforge",
+                origins: [
+                  "https://deadlockforge.net",
+                  "https://www.deadlockforge.net",
+                ],
+              },
+            ]
+          : [];
+      delete state.forgeInstallEnabled;
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;

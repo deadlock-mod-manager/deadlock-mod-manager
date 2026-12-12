@@ -100,7 +100,9 @@
     "download": "",
     "windows": "Für Windows herunterladen",
     "linux": "Für Linux herunterladen",
+    "macos": "",
     "available": "Für Windows und Linux verfügbar",
+    "availableWithMac": "",
     "version": "Version {{version}} für {{os}}",
     "versionWithArch": "Version {{version}} für {{os}} ({{arch}})"
   },

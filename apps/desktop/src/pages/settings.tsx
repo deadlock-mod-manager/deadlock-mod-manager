@@ -72,7 +72,7 @@ import { AutoResetGameinfoToggle } from "@/components/settings/auto-reset-gamein
 import { AutoFixModsToggle } from "@/components/settings/auto-fix-mods-toggle";
 import { HeroParserSettings } from "@/components/settings/hero-parser-settings";
 import { HeroSkinsSettings } from "@/components/settings/hero-skins-settings";
-import { ForgeInstallToggle } from "@/components/settings/forge-install-toggle";
+import { BuilderSites } from "@/components/settings/builder-sites";
 import { IngestToolToggle } from "@/components/settings/ingest-tool-toggle";
 import { MatchDataOverview } from "@/components/settings/match-data-overview";
 import { LanguageSettings } from "@/components/settings/language-settings";
@@ -784,7 +784,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
                 <AutoUpdateToggle />
                 <UpdateChannelSelect />
                 <DeveloperModeToggle />
-                <ForgeInstallToggle />
+                <BuilderSites />
                 <LinuxGpuToggle />
                 <KeybindSettings />
               </div>

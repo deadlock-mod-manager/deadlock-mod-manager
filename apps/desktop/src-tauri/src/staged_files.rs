@@ -44,12 +44,12 @@ pub fn drain(stager: Stager) -> Vec<PathBuf> {
 }
 
 /// Resolves a reported path to a staged file, whoever staged it.
-pub fn peek(candidate: &str) -> Result<PathBuf, Error> {
+pub fn peek(candidate: &str) -> Result<(Stager, PathBuf), Error> {
   let candidate = PathBuf::from(candidate);
   let staged = STAGED.lock().map_err(|_| poisoned())?;
 
-  if staged.iter().any(|(_, path)| *path == candidate) {
-    Ok(candidate)
+  if let Some((owner, _)) = staged.iter().find(|(_, path)| *path == candidate) {
+    Ok((*owner, candidate))
   } else {
     Err(Error::UnauthorizedPath(candidate.display().to_string()))
   }
@@ -80,7 +80,10 @@ mod tests {
     assert!(peek(&reported).is_err());
 
     remember(Stager::Source, &path);
-    assert_eq!(peek(&reported).expect("staged"), path);
+    assert_eq!(
+      peek(&reported).expect("staged"),
+      (Stager::Source, path.clone())
+    );
     assert!(take(Stager::Forge, &reported).is_err());
     assert_eq!(take(Stager::Source, &reported).expect("staged"), path);
     assert!(take(Stager::Source, &reported).is_err());

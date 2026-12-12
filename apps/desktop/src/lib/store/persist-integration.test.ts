@@ -202,6 +202,20 @@ describe("persisted store integration with real production fixture", () => {
     memory.clear();
   });
 
+  it("discards malformed builder grants without resetting the rest of the library", async () => {
+    seedFromVersion(51, {
+      localMods: seededState.localMods,
+      builderGrants: [
+        { id: "deadlockforge", origins: "https://deadlockforge.net" },
+      ],
+    });
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const state = usePersistedStore.getState();
+    expect(state.builderGrants).toEqual([]);
+    expect(state.localMods).toHaveLength(seededState.localMods.length);
+  });
+
   it("upgrades older profiles and persists groups through the production merge and storage pipeline", async () => {
     seedFromVersion(15, seededState);
     const { usePersistedStore } = await importStoreFreshly();

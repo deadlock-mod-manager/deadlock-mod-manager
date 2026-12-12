@@ -30,13 +30,13 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "pnpm run generate-types && cargo build --release",
-    "build:debug": "pnpm run generate-types && cargo build",
-    "generate-types": "cargo test --lib --quiet || node -e \"process.exit(0)\"",
+    "build": "pnpm run generate-types && cargo build --locked --release",
+    "build:debug": "pnpm run generate-types && cargo build --locked",
+    "generate-types": "cargo test --locked --lib export_bindings --quiet",
+    "pretest": "bun ../../scripts/build-parser-for-test.ts",
     "test": "bun test",
-    "pretest": "pnpm run build",
     "clean": "cargo clean && rm -rf src/generated/*.ts",
-    "check": "cargo check",
+    "check": "cargo check --locked",
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {

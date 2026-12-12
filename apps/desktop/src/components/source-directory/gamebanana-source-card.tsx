@@ -1,11 +1,10 @@
 import { Badge } from "@deadlock-mods/ui/components/badge";
-import { Button } from "@deadlock-mods/ui/components/button";
 import { Card } from "@deadlock-mods/ui/components/card";
-import { ArrowRightIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import { useGameBananaPreviewImages } from "@/hooks/use-source-directory";
+import { OpenInStoreLink } from "./open-in-store-link";
 import { SourcePreviewStrip } from "./source-preview-strip";
 import { VerifiedBadge } from "./verified-badge";
 
@@ -45,15 +44,7 @@ export const GameBananaSourceCard = () => {
         </div>
       </Link>
       <div className='flex justify-end px-4 pb-4'>
-        <Button asChild className='gap-1' size='text' variant='link'>
-          <Link to='/mods'>
-            {t("sourceDirectory.openInStore")}
-            <ArrowRightIcon
-              aria-hidden
-              className='size-3.5 transition-transform duration-300 ease-[var(--ease-dmm-smooth)] group-hover:translate-x-0.5'
-            />
-          </Link>
-        </Button>
+        <OpenInStoreLink to='/mods' />
       </div>
     </Card>
   );
