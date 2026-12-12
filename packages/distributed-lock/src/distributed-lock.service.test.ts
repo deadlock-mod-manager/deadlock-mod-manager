@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { RuntimeError } from "@deadlock-mods/common";
+import { RuntimeError, UnknownError } from "@deadlock-mods/common";
 import { db } from "@deadlock-mods/database";
 import { createMockLogger } from "@deadlock-mods/logging";
 import { DistributedLockService } from "./distributed-lock.service";
 
-function setup(renewal: "healthy" | "missing" | "throws" | "hangs" | "slow") {
+const databaseError = new Error("Database unavailable");
+
+function setup(
+  renewal: "healthy" | "missing" | "throws" | "hangs" | "slow",
+  database: "up" | "down" = "up",
+) {
   let renewals = 0;
   let inFlight = 0;
   let maxInFlight = 0;
@@ -13,6 +18,7 @@ function setup(renewal: "healthy" | "missing" | "throws" | "hangs" | "slow") {
     async (query: string | { text: string }) => {
       // oxlint-disable-next-line anti-slop/no-runtime-typeof -- pg accepts SQL text or a query config.
       const sql = typeof query === "string" ? query : query.text;
+      if (database === "down") throw databaseError;
       if (sql.startsWith("insert")) {
         return {
           rows: [
@@ -63,6 +69,18 @@ const aborted = (signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     signal.addEventListener("abort", () => resolve(), { once: true });
   });
+
+it.each(["acquireLock", "isLocked", "getLockInfo"] as const)(
+  "%s throws when the database fails instead of reporting the lock state",
+  async (method) => {
+    const { service } = setup("healthy", "down");
+    const failure = service[method]("test-job");
+    await expect(failure).rejects.toBeInstanceOf(UnknownError);
+    await expect(failure).rejects.toMatchObject({
+      originalError: databaseError,
+    });
+  },
+);
 
 describe("lock ownership after renewal", () => {
   it("aborts the owner and stops heartbeats when renewal matches no row", async () => {
