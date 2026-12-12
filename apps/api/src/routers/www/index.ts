@@ -18,7 +18,6 @@ import {
   TransparencyStatsResponseSchema,
   VersionResponseSchema,
 } from "../../validation/www";
-import { version } from "../../version";
 
 export const publicRouter = {
   healthCheck: publicProcedure
@@ -48,8 +47,7 @@ export const publicRouter = {
         const data = (await response.json()) as { version: string };
         return { version: data.version };
       } catch {
-        // Fallback to hardcoded version if GitHub fetch fails
-        return { version };
+        return { version: "unknown" };
       }
     }),
 
