@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { desktopUpdates } from "@/lib/desktop-updates";
+import { wideEventContext } from "@/lib/logger";
 import {
   UPDATE_CHANNELS,
   UPDATE_MANIFESTS,
@@ -29,7 +30,8 @@ app.get("/:channel/:manifest", async (c) => {
       `public, max-age=${MANIFEST_CACHE_SECONDS}, s-maxage=${MANIFEST_CACHE_SECONDS}`,
     );
     return c.json(body);
-  } catch {
+  } catch (error) {
+    wideEventContext.get()?.fail(error);
     return c.text("Updater manifest unavailable", 502);
   }
 });
