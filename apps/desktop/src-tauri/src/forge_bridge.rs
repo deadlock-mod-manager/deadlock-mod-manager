@@ -1,6 +1,7 @@
-//! Loopback HTTP bridge for 1-click installs from DeadlockForge.
+//! Loopback HTTP bridge for 1-click installs from sites that build VPKs in
+//! the browser, such as DeadlockForge.
 //!
-//! The site builds VPKs in the browser, so there is no URL to hand the deep
+//! Such a site builds VPKs in the browser, so there is no URL to hand the deep
 //! link flow. It posts the bytes here instead. Trust is the Origin header:
 //! browsers set it themselves, and the install route is deliberately a
 //! non-simple request so a preflight always precedes it.
@@ -33,7 +34,30 @@ const FORGE_APP_ID: &str = "deadlock-mod-manager";
 
 const EVENT_FORGE_INSTALL_REQUESTED: &str = "forge-install-requested";
 
-const ALLOWED_ORIGINS: &[&str] = &["https://deadlockforge.net", "https://www.deadlockforge.net"];
+/// A site trusted to hand built VPKs to the bridge. Each entry is reviewed
+/// before it lands here, and every install still asks the user first.
+#[derive(Debug, PartialEq, Eq)]
+struct BuilderSite {
+  /// Exact `Origin` values, never patterns.
+  origins: &'static [&'static str],
+  /// Shown in the confirm dialog and used as the mod's author fallback.
+  name: &'static str,
+  /// Stored as the installed mod's link.
+  link: &'static str,
+}
+
+const BUILDER_SITES: &[BuilderSite] = &[
+  BuilderSite {
+    origins: &["https://deadlockforge.net", "https://www.deadlockforge.net"],
+    name: "DeadlockForge",
+    link: "https://deadlockforge.net",
+  },
+  BuilderSite {
+    origins: &["https://truejectiles.j5casey.win"],
+    name: "TRUEjectiles",
+    link: "https://truejectiles.j5casey.win",
+  },
+];
 
 /// Sound builds run large: roughly 16 KB per second of audio per replaced
 /// sound, so 600 sounds from a 30 second clip approaches 300 MB.
@@ -85,6 +109,9 @@ pub struct ForgeInstallRequest {
   pub name: String,
   pub path: String,
   pub author: Option<String>,
+  /// Which builder site sent the mod, so the dialog names the right one.
+  pub site_name: String,
+  pub site_link: String,
 }
 
 fn json_response(status: StatusCode, body: &str, origin: Option<&str>) -> Response<Full<Bytes>> {
@@ -108,12 +135,19 @@ fn error_response(status: StatusCode, reason: &str, origin: Option<&str>) -> Res
   json_response(status, &format!("{{\"error\":\"{reason}\"}}"), origin)
 }
 
-fn allowed_origin(origin: Option<&str>) -> Option<&str> {
+fn allowed_origin(origin: Option<&str>) -> Option<&'static str> {
+  builder_site(origin).map(|(origin, _)| origin)
+}
+
+fn builder_site(origin: Option<&str>) -> Option<(&'static str, &'static BuilderSite)> {
   let origin = origin?;
-  ALLOWED_ORIGINS
-    .iter()
-    .find(|allowed| **allowed == origin)
-    .copied()
+  BUILDER_SITES.iter().find_map(|site| {
+    site
+      .origins
+      .iter()
+      .find(|allowed| **allowed == origin)
+      .map(|allowed| (*allowed, site))
+  })
 }
 
 /// Requires a loopback literal, which is what stops a DNS rebind.
@@ -135,7 +169,7 @@ fn is_plausible_vpk(bytes: &[u8]) -> bool {
 
 /// Percent encoded in transit, and stripped of anything path-like because this
 /// becomes a filename.
-fn decode_mod_name(raw: Option<&str>) -> String {
+fn decode_mod_name(raw: Option<&str>, site_name: &str) -> String {
   let decoded = raw
     .and_then(|value| urlencoding::decode(value).ok())
     .map(|value| value.into_owned())
@@ -149,7 +183,7 @@ fn decode_mod_name(raw: Option<&str>) -> String {
 
   let trimmed = cleaned.trim().trim_matches('.').trim();
   if trimmed.is_empty() {
-    "DeadlockForge mod".to_string()
+    format!("{site_name} mod")
   } else {
     trimmed.chars().take(120).collect()
   }
@@ -263,7 +297,15 @@ async fn read_and_dispatch(
     return error_response(StatusCode::BAD_REQUEST, "NOT_A_VPK", Some(origin));
   }
 
-  let name = decode_mod_name(headers.get(NAME_HEADER).and_then(|v| v.to_str().ok()));
+  // The route only reaches here for an allowlisted origin.
+  let Some((_, site)) = builder_site(Some(origin)) else {
+    return error_response(StatusCode::FORBIDDEN, "BAD_ORIGIN", Some(origin));
+  };
+
+  let name = decode_mod_name(
+    headers.get(NAME_HEADER).and_then(|v| v.to_str().ok()),
+    site.name,
+  );
   let author = decode_optional(headers.get(AUTHOR_HEADER).and_then(|v| v.to_str().ok()));
 
   let path = match write_temp_vpk(&collected).await {
@@ -279,6 +321,8 @@ async fn read_and_dispatch(
     name,
     path: path.to_string_lossy().into_owned(),
     author,
+    site_name: site.name.to_string(),
+    site_link: site.link.to_string(),
   };
 
   if let Some(window) = app_handle.get_webview_window("main") {
@@ -658,8 +702,24 @@ mod tests {
     assert!(allowed_origin(Some("https://www.deadlockforge.net")).is_some());
     assert!(allowed_origin(Some("https://deadlockforge.net.evil.com")).is_none());
     assert!(allowed_origin(Some("http://deadlockforge.net")).is_none());
+    assert!(allowed_origin(Some("https://truejectiles.j5casey.win")).is_some());
+    assert!(allowed_origin(Some("https://truejectiles.j5casey.win.evil.com")).is_none());
+    assert!(allowed_origin(Some("https://evil.j5casey.win")).is_none());
     assert!(allowed_origin(Some("null")).is_none());
     assert!(allowed_origin(None).is_none());
+  }
+
+  #[test]
+  fn names_the_site_an_origin_belongs_to() {
+    let name_of = |origin: &str| builder_site(Some(origin)).map(|(_, site)| site.name);
+    assert_eq!(
+      name_of("https://www.deadlockforge.net"),
+      Some("DeadlockForge")
+    );
+    assert_eq!(
+      name_of("https://truejectiles.j5casey.win"),
+      Some("TRUEjectiles")
+    );
   }
 
   #[test]
@@ -681,17 +741,28 @@ mod tests {
   #[test]
   fn strips_path_separators_from_the_name() {
     assert_eq!(
-      decode_mod_name(Some("Abrams%20Ult%20Airhorn")),
+      decode_mod_name(Some("Abrams%20Ult%20Airhorn"), "DeadlockForge"),
       "Abrams Ult Airhorn"
     );
-    assert_eq!(decode_mod_name(Some("..%2F..%2Fetc%2Fpasswd")), "etcpasswd");
-    assert_eq!(decode_mod_name(Some("")), "DeadlockForge mod");
-    assert_eq!(decode_mod_name(None), "DeadlockForge mod");
+    assert_eq!(
+      decode_mod_name(Some("..%2F..%2Fetc%2Fpasswd"), "DeadlockForge"),
+      "etcpasswd"
+    );
+    assert_eq!(
+      decode_mod_name(Some(""), "DeadlockForge"),
+      "DeadlockForge mod"
+    );
+    assert_eq!(decode_mod_name(None, "TRUEjectiles"), "TRUEjectiles mod");
   }
 
   #[test]
   fn caps_an_absurdly_long_name() {
     let long = "a".repeat(500);
-    assert_eq!(decode_mod_name(Some(&long)).chars().count(), 120);
+    assert_eq!(
+      decode_mod_name(Some(&long), "DeadlockForge")
+        .chars()
+        .count(),
+      120
+    );
   }
 }

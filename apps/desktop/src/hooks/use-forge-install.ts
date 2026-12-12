@@ -10,13 +10,23 @@ import { usePersistedStore } from "@/lib/store";
 import { useModProcessor } from "./use-mod-processor";
 
 const FORGE_INSTALL_EVENT = "forge-install-requested";
-const FORGE_AUTHOR = "DeadlockForge";
-const FORGE_LINK = "https://deadlockforge.net";
 
 type ForgeInstallRequest = {
   name: string;
   path: string;
   author: string | null;
+  // The allowlisted builder site that sent the mod.
+  site_name: string;
+  site_link: string;
+};
+
+// The host the user recognises from their address bar.
+const toSiteHost = (link: string): string => {
+  try {
+    return new URL(link).host;
+  } catch {
+    return link;
+  }
 };
 
 const VPK_SUFFIX = /\.vpk$/i;
@@ -66,14 +76,20 @@ export const useForgeInstall = () => {
         }
 
         try {
+          const site = request.site_name;
           const displayName = toDisplayName(
             request.name,
-            t("forge.fallbackName"),
+            t("forge.siteFallbackName", { site }),
           );
 
           const accepted = !!(await confirm({
-            title: t("forge.confirmTitle"),
-            body: t("forge.confirmBody", { name: displayName }),
+            title: t("forge.siteConfirmTitle", { site }),
+            body: `${t("forge.siteConfirmBody", {
+              host: toSiteHost(request.site_link),
+              name: displayName,
+            })}\n\n${t("forge.siteThirdPartyWarning", {
+              host: toSiteHost(request.site_link),
+            })}`,
             actionButton: t("forge.confirmAction"),
             cancelButton: t("forge.confirmCancel"),
           }));
@@ -88,9 +104,9 @@ export const useForgeInstall = () => {
           await processRef.current(
             {
               name: displayName,
-              author: request.author ?? FORGE_AUTHOR,
-              link: FORGE_LINK,
-              description: t("forge.modDescription"),
+              author: request.author ?? site,
+              link: request.site_link,
+              description: t("forge.siteModDescription", { site }),
             },
             ModCategory.OTHER_MISC,
             {
@@ -101,7 +117,9 @@ export const useForgeInstall = () => {
           );
         } catch (error) {
           logger.withError(error).error("Failed to install mod from forge");
-          toast.error(t("forge.installFailed"));
+          toast.error(
+            t("forge.siteInstallFailed", { site: event.payload.site_name }),
+          );
         } finally {
           await finishInstall(request.path);
         }
