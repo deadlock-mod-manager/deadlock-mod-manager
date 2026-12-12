@@ -168,10 +168,10 @@ export class GitHubReleasesService {
         .info("Fetched releases from GitHub");
       return result;
     } catch (error) {
+      logger.withError(error).error("Failed to fetch releases from GitHub");
+
       if (this.cache) {
-        logger
-          .withError(error)
-          .warn("Returning expired cached data due to API failure");
+        logger.warn("Returning expired cached data due to API failure");
         return this.cache.data;
       }
 
