@@ -80,7 +80,6 @@ catalog:
   # Sentry shares the active client only across matching SDK versions.
   "@sentry/bun": 10.78.0
   "@sentry/core": 10.78.0
-  "@sentry/node": 10.78.0
   cache-manager: ^7.2.8
   cacheable: ^2.3.4
   keyv: ^5.6.0

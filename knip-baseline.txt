@@ -10,7 +10,6 @@
 ["dependencies","apps/bot/package.json",[["","@deadlock-mods/vpk-parser"]]]
 ["dependencies","apps/bot/package.json",[["","@langchain/community"]]]
 ["dependencies","apps/bot/package.json",[["","@langchain/langgraph"]]]
-["dependencies","apps/bot/package.json",[["","@langfuse/tracing"]]]
 ["dependencies","apps/bot/package.json",[["","cache-manager"]]]
 ["dependencies","apps/bot/package.json",[["","cacheable"]]]
 ["dependencies","apps/bot/package.json",[["","discord-api-types"]]]

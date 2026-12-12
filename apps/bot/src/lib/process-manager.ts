@@ -1,9 +1,9 @@
 import type { SapphireClient } from "@sapphire/framework";
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/bun";
+import { SHUTDOWN_STEP_MS } from "@/config/shutdown";
+import { langfuseTracerProvider } from "@/lib/langfuse-tracing";
 import { logger } from "@/lib/logger";
 import { cronService } from "@/services/cron";
-
-const SHUTDOWN_STEP_MS = 2000;
 
 export interface ShutdownHandler {
   stop: () => void;
@@ -48,6 +48,7 @@ export class ProcessManager {
       this.stop("cron", () => cronService.shutdown()),
     ]);
     await this.stop("discord", () => this.client?.destroy());
+    await this.stop("langfuse", () => langfuseTracerProvider.forceFlush());
     if (this.exitCode === 1) {
       await this.stop("sentry", () => Sentry.flush(SHUTDOWN_STEP_MS));
     }

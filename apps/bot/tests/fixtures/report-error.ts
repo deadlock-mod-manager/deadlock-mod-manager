@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/bun";
 import { version } from "../../package.json";
 import { logger } from "../../src/lib/logger";
 
