@@ -70,7 +70,11 @@ const aborted = (signal: AbortSignal) =>
     signal.addEventListener("abort", () => resolve(), { once: true });
   });
 
-it.each(["acquireLock", "isLocked", "getLockInfo"] as const)(
+it.each(["acquireLock", "isLocked", "getLockInfo"] satisfies (
+  | "acquireLock"
+  | "isLocked"
+  | "getLockInfo"
+)[])(
   "%s throws when the database fails instead of reporting the lock state",
   async (method) => {
     const { service } = setup("healthy", "down");
