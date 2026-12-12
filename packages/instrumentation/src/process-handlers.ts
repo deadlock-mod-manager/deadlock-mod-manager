@@ -1,9 +1,18 @@
 import type { Logger } from "@deadlock-mods/logging";
 
-export const registerProcessHandlers = (logger: Logger) => {
+// Sentry reports these as unhandled. A second uncaughtException listener
+// would prevent Sentry from exiting after it sends the event.
+export const registerProcessHandlers = (
+  logger: Logger,
+  onUnhandledRejection?: () => void,
+) => {
   process.on("unhandledRejection", (reason) => {
+    onUnhandledRejection?.();
     if (reason instanceof Error) {
-      logger.withError(reason).error("Unhandled promise rejection");
+      logger
+        .withMetadata({ skipSentry: true })
+        .withError(reason)
+        .error("Unhandled promise rejection");
       return;
     }
 
@@ -12,8 +21,10 @@ export const registerProcessHandlers = (logger: Logger) => {
       .error("Unhandled promise rejection");
   });
 
-  process.on("uncaughtException", (error) => {
-    logger.withError(error).fatal("Uncaught exception");
-    process.exit(1);
+  process.on("uncaughtExceptionMonitor", (error) => {
+    logger
+      .withMetadata({ skipSentry: true })
+      .withError(error)
+      .fatal("Uncaught exception");
   });
 };
