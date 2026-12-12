@@ -900,7 +900,7 @@ fn launch_only_files_are_grouped_by_what_they_are_to_the_player() {
   assert_eq!(
     summary.kept,
     [
-      group(SquadsLaunchOnlyFamily::SoundEvents, 1),
+      group(SquadsLaunchOnlyFamily::SoundEvents, 2),
       group(SquadsLaunchOnlyFamily::AbilityIcons, 1),
       group(SquadsLaunchOnlyFamily::HeroPortraits, 1),
       group(SquadsLaunchOnlyFamily::HeroText, 1),

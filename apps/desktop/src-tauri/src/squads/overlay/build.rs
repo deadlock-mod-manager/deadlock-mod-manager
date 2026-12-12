@@ -325,9 +325,17 @@ fn stays_mounted(key: &str, native_cards: bool) -> bool {
   }
 }
 
+/// Whether `key` may stay as it was at launch: what the overlay leaves out,
+/// and sound files. soundsystem.dll keeps every `.vsnd` it has loaded until
+/// the game exits, so a line already played keeps the launch skin's audio
+/// even though the overlay serves another file; lines not played yet change.
+fn may_stay(key: &str, native_cards: bool) -> bool {
+  stays_mounted(key, native_cards) || key.starts_with("sounds/")
+}
+
 fn family(key: &str) -> SquadsLaunchOnlyFamily {
   use SquadsLaunchOnlyFamily as F;
-  if key.starts_with("soundevents/") {
+  if key.starts_with("soundevents/") || key.starts_with("sounds/") {
     F::SoundEvents
   } else if key.starts_with("panorama/images/hud/abilities/") {
     F::AbilityIcons
@@ -405,7 +413,7 @@ pub(super) fn launch_only(
     for pak in paks {
       for entry in open(pak)?.list_entries() {
         let key = entry_key(&entry);
-        if stays_mounted(&key, native_cards) {
+        if may_stay(&key, native_cards) {
           files.insert(key);
         }
       }
