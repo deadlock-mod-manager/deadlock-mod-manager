@@ -3,11 +3,14 @@ import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const desktopTranslation =
+  /^apps\/desktop\/src\/locales\/[a-z]{2}-[A-Z]{2}\.json$/;
+
 /** @param {string[]} files */
 export function requiresDesktopE2E(files) {
   return files.some(
     (file) =>
-      file.startsWith("apps/desktop/") ||
+      (file.startsWith("apps/desktop/") && !desktopTranslation.test(file)) ||
       file.startsWith("packages/") ||
       file.startsWith("tools/") ||
       file.startsWith(".github/actions/setup-desktop-e2e/") ||
