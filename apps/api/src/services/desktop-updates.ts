@@ -1,5 +1,7 @@
+import { ProviderError } from "@deadlock-mods/common";
 import { z } from "zod";
 import { logger as mainLogger } from "../lib/logger";
+import { GitHubReleasesService } from "./github-releases";
 
 const logger = mainLogger.child().withContext({
   service: "desktop-updates",
@@ -82,12 +84,30 @@ export class DesktopUpdatesService {
   ): Promise<UpdateManifest> {
     const key = `${channel}/${name}`;
     try {
-      const response = await fetch(
+      const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT);
+      let response = await fetch(
         `${RELEASES_URL}/${CHANNEL_PATHS[channel]}/${name}`,
-        { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT) },
+        { signal },
       );
+      // Stable can publish before the Mac runner finishes. Nightly replaces its old tag.
+      if (
+        response.status === 404 &&
+        channel === "stable" &&
+        name === "latest-macos.json"
+      ) {
+        const tag =
+          await GitHubReleasesService.getInstance().latestStableMacTag();
+        if (tag) {
+          response = await fetch(
+            `${RELEASES_URL}/download/${encodeURIComponent(tag)}/${name}`,
+            { signal },
+          );
+        }
+      }
       if (!response.ok) {
-        throw new Error(`GitHub responded with status ${response.status}`);
+        throw new ProviderError(
+          `GitHub responded with status ${response.status}`,
+        );
       }
       const manifest = UpdateManifestSchema.parse(await response.json());
       this.cache.set(key, { manifest, timestamp: Date.now() });

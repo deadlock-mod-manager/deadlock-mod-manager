@@ -29,6 +29,7 @@ export const parseReleaseAsset = (
   filename: string,
 ): ParsedReleaseAsset | null => {
   const name = filename.toLowerCase();
+  if (name.endsWith(".json")) return null;
   const runtime = getRuntime(name);
 
   // The Microsoft Store installer is only linked from the Store listing.

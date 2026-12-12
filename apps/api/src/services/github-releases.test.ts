@@ -38,6 +38,7 @@ describe("GitHubReleasesService runtime policy", () => {
 
   test("lists the Apple Silicon dmg but not the macOS updater archive", () => {
     const release = createRelease([
+      createAsset("latest-macos.json"),
       createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.dmg"),
       createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.app.tar.gz"),
       createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.app.tar.gz.sig"),
