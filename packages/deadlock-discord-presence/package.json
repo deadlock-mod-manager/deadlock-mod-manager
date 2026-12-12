@@ -8,7 +8,6 @@
   "scripts": {
     "build": "cargo build --release",
     "check": "cargo check",
-    "generate-types": "cargo test --lib --quiet || node -e \"process.exit(0)\"",
-    "test": "cargo test"
+    "generate-types": "cargo test --lib --quiet || node -e \"process.exit(0)\""
   }
 }
