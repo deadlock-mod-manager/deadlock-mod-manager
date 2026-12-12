@@ -25,6 +25,8 @@ import { usePersistedStore } from "@/lib/store";
 const NO_RANKS: RankAsset[] = [];
 // Today's matches come from the game, which may never answer: the story opens without them after this.
 const LOCAL_MATCHES_WAIT_MS = 3000;
+// Cached history opens the story anyway if its refresh has not answered by then.
+const HISTORY_REFRESH_WAIT_MS = 8000;
 
 const useWaited = (ms: number) => {
   const [waited, setWaited] = useState(false);
@@ -46,6 +48,7 @@ const Ritual = () => {
   const hiddenHeroMods = usePersistedStore((state) => state.hiddenHeroMods);
   const ranks = useRankAssets();
   const localWaited = useWaited(LOCAL_MATCHES_WAIT_MS);
+  const refreshWaited = useWaited(HISTORY_REFRESH_WAIT_MS);
   const rankAssets = ranks.data?.data ?? NO_RANKS;
   const year = recapYear(new Date());
   // Shown once everything it tells has landed, so the story doesn't start over with late data.
@@ -63,8 +66,10 @@ const Ritual = () => {
   if (frozen.current !== null && frozen.current.accountId !== accountId) {
     frozen.current = null;
   }
-  // Cached history can be out of date, so the story waits for its refresh too.
-  const loading = waiting || (frozen.current === null && stats.matchesFetching);
+  // Cached history can be out of date, so the story waits a while for its refresh too.
+  const loading =
+    waiting ||
+    (frozen.current === null && stats.matchesFetching && !refreshWaited);
   if (!loading && !stats.isError && frozen.current === null) {
     frozen.current = { accountId, matches: stats.allMatches };
   }
