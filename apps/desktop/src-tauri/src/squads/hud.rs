@@ -30,10 +30,10 @@ const PAK: &[u8] = include_bytes!("../../assets/squads-hud/squads_hud_icons_dir.
 const HUD_LAYOUT: &str = "panorama/layout/hud.vxml_c";
 
 /// The game's `hud.vxml_c` the bundled pak was built from (game build
-/// 11287645), as `pak01_dir.vpk`'s directory lists it.
+/// 27334807), as `pak01_dir.vpk`'s directory lists it.
 const BUILT_FROM: LayoutStamp = LayoutStamp {
-  crc32: 0x0362_d47e,
-  size: 12551,
+  crc32: 0x1e9b_f51b,
+  size: 12643,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

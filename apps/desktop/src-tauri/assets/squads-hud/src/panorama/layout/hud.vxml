@@ -108,9 +108,9 @@
 				</Panel>
 				<TeamChatStatus id="teamChatStatus" />
 				<Panel id="gameplay_hud_alive" hittest="false">
-					<Panel id="MinimapRevealPanel" hittest="false" hittestchildren="false" />
 					<CitadelHudScreenEffects_Silenced id="silenced_screen_effect" />
 					<CitadelHudScreenEffects_Stunned id="stunned_screen_effect" />
+					<CitadelHudScreenEffects_Whiteout id="whiteout_screen_effect" />
 					<CitadelHudScreenEffects_HornetScope id="scope_screen_effect" />
 					<CitadelHudScreenEffects_LowHealth id="low_health_screen_effect" />
 					<Panel id="damage_indicator_radar" acceptinput="false" hittest="false">
@@ -184,7 +184,7 @@
 					</Panel>
 					<Panel class="action_corrupted_shop context_action">
 						<Image id="shop_sign" scaling="stretch-to-fit-preserve-aspect" src="s2r://panorama/images/shop/corrupted_items/logo_broker_psd.vtex" />
-						<Label class="light action_binding" text="#Citadel_Hud_OpenCorruptedShop" html="true" />
+						<Label class="light action_binding christmas_broker_returning_soon_label" text="#Citadel_Hud_ChristmasBrokerReturningSoon" html="true" />
 					</Panel>
 					<Panel class="action_hideout_interact context_action">
 						<Label class="light action_binding" text="{s:hideout_interact}" html="true" />
@@ -315,6 +315,9 @@
 						</Panel>
 						<Panel class="ModSection FlexMods" hittest="false">
 							<CitadelModsPurchasedPanel id="ModPurchasedPanelUniversalLocked" class="mod_universal modsButton" mod_category="Locked Universal" show_cooldowns="true" show_spectating_player_items="true" />
+						</Panel>
+						<Panel class="ModSection FlexMods" hittest="false">
+							<CitadelModsPurchasedPanel id="ModPurchasedPanelChristmasBroker" class="mod_universal modsButton" christmas_broker="true" show_cooldowns="true" show_spectating_player_items="true" />
 						</Panel>
 					</Panel>
 					<CitadelHudQuickbuy id="CitadelHudQuickbuy" hittest="false" />
