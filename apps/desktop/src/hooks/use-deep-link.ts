@@ -1,7 +1,6 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +23,7 @@ import { serializeSubmissionRef } from "@/lib/mods/submission-ref";
 import {
   finishOneClickInstall,
   startOneClickInstall,
+  takeStartupDeepLink,
 } from "@/lib/one-click-installs";
 import { usePersistedStore } from "@/lib/store";
 import { ModStatus } from "@/types/mods";
@@ -326,10 +326,7 @@ export const useDeepLink = (installFromLink: OneClickInstall) => {
           install(event.payload),
         );
 
-        // Rust holds the link that started the app, since it arrived before this listener existed.
-        const startupLink = await invoke<DeepLinkData | null>(
-          "take_startup_deep_link",
-        );
+        const startupLink = await takeStartupDeepLink();
         if (startupLink) {
           void install(startupLink);
         }
