@@ -100,7 +100,9 @@
     "download": "다운로드",
     "windows": "Windows용 다운로드",
     "linux": "Linux용 다운로드",
+    "macos": "",
     "available": "Windows, Linux 지원",
+    "availableWithMac": "",
     "version": "{{os}}용 {{version}} 버전",
     "versionWithArch": "{{os}}용 {{version}} 버전 ({{arch}})"
   },

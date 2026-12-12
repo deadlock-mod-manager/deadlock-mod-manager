@@ -57,6 +57,10 @@
     "windows": {
       "requirements": "Windows 10 veya 11, 64 bit"
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "64 bit, çoğu dağıtım",
       "runtimeNote": "Linux sürümleri artık varsayılan olarak, sistem web görünümüne kıyasla daha güvenilir görüntüleme sağlayan yerleşik Chromium'u kullanıyor.",

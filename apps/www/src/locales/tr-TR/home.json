@@ -12,6 +12,7 @@
     "facts": {
       "free": "Ücretsiz ve açık kaynaklı",
       "platforms": "Windows ve Linux",
+      "platformsWithMac": "",
       "signed": "İmzalı yükleyici"
     },
     "screenshotAlt": "Bir mod indirilirken Deadlock Mod Manager’daki Mod Mağazası",
