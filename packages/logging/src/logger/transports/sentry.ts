@@ -16,12 +16,16 @@ export class SentryTransport extends LoggerlessTransport {
     hasData,
     error,
   }: LogLayerTransportParams) {
-    if (![LogLevel.fatal, LogLevel.error].includes(logLevel as LogLevel)) {
+    const metadata = hasData && data ? data : {};
+    if (
+      !error ||
+      metadata.skipSentry === true ||
+      (logLevel !== LogLevel.error && logLevel !== LogLevel.fatal)
+    ) {
       return messages;
     }
-    Sentry.withScope((scope) => {
-      const metadata = hasData && data ? data : {};
 
+    Sentry.withScope((scope) => {
       scope.setLevel(logLevel as SeverityLevel);
       scope.setContext("metadata", omit(metadata, "error", "data"));
 
@@ -29,15 +33,13 @@ export class SentryTransport extends LoggerlessTransport {
         scope.setUser({ id: metadata.userId });
       }
 
-      if (error && !("skipSentry" in metadata)) {
-        // Uses the app's Sentry client, so apps must share this @sentry/node version.
-        // The original Error lets Sentry skip one it has already captured.
-        Sentry.captureException(
-          error instanceof Error
-            ? error
-            : deserializeError(serializeError(error)),
-        );
-      }
+      // Uses the app's Sentry client, so apps must share this @sentry/node version.
+      // The original Error lets Sentry skip one it has already captured.
+      Sentry.captureException(
+        error instanceof Error
+          ? error
+          : deserializeError(serializeError(error)),
+      );
     });
 
     return messages;

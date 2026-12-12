@@ -10,7 +10,7 @@ afterEach(async () => {
   await Sentry.close();
 });
 
-test("reports logged errors once, even from a logger created before Sentry.init", async () => {
+test("reports logged errors once unless skipSentry is set, even from a logger created before Sentry.init", async () => {
   // createLogger disables logging when NODE_ENV is "test", which bun test sets.
   const logger = createAppLogger({ app: "test", options: { enabled: true } });
   Sentry.init({
@@ -29,6 +29,14 @@ test("reports logged errors once, even from a logger created before Sentry.init"
   const captured = new Error("captured first");
   Sentry.captureException(captured);
   logger.withError(captured).error("Failed after capture");
+  logger
+    .withError(new Error("skipped"))
+    .withMetadata({ skipSentry: true })
+    .error("Logged only");
+  logger
+    .withError(new Error("not skipped"))
+    .withMetadata({ skipSentry: false })
+    .error("Reported");
   await Sentry.flush();
 
   expect(
@@ -40,5 +48,6 @@ test("reports logged errors once, even from a logger created before Sentry.init"
   ).toEqual([
     { value: "logged", level: "fatal", jobId: 7 },
     { value: "captured first", level: "error", jobId: undefined },
+    { value: "not skipped", level: "error", jobId: undefined },
   ]);
 });
