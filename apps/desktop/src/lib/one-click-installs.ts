@@ -1,5 +1,14 @@
+import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
+import type { DeepLinkData } from "@/hooks/use-deep-link";
 import type { ModEntryPoint } from "@/lib/analytics/schema";
+import { storageReady } from "./store/storage";
+
+export const takeStartupDeepLink = async () => {
+  // A failed read leaves the default profile active with persistence disabled.
+  if (!(await storageReady()).ok) return null;
+  return invoke<DeepLinkData | null>("take_startup_deep_link");
+};
 
 type OneClickInstalls = {
   /** Mods between link arrival and install finishing, keyed by slug. */

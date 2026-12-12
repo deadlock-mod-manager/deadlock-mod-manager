@@ -43,6 +43,12 @@ pub async fn parse_deep_link(url: String) -> Result<DeepLinkData, Error> {
   })
 }
 
+/// Hands the window the mod link that started the app, once.
+#[tauri::command]
+pub fn take_startup_deep_link() -> Option<DeepLinkData> {
+  crate::deep_link::take_startup_mod_link()
+}
+
 #[tauri::command]
 pub async fn get_deep_link_debug_info() -> Result<DeepLinkDebugInfo, Error> {
   log::debug!("[DeepLink] Getting debug info...");
