@@ -14,6 +14,7 @@
     "src/providers/game-banana/sync.test.ts",
     "src/services/github-releases-cache.test.ts",
     "src/routers/v2/friends-squads.test.ts",
+    "src/routers/www/desktop-version.test.ts",
     "src/services/squads/friends-squad.test.ts",
     "src/services/github-releases.test.ts",
     "src/source-directory/listing-rules.test.ts",
