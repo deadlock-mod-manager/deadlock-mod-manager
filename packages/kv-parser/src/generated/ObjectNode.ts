@@ -7,12 +7,4 @@ import type { TokenNode } from "./TokenNode";
 /**
  * Object/block node
  */
-export type ObjectNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  openBrace: TokenNode;
-  children: Array<AstNode>;
-  closeBrace: TokenNode;
-};
+export type ObjectNode = { type: NodeType, start: Position, end: Position, raw: string, openBrace: TokenNode, children: Array<AstNode>, closeBrace: TokenNode, };

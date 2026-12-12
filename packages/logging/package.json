@@ -6,6 +6,10 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "bun test",
+    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json"
+  },
   "dependencies": {
     "@loglayer/plugin-opentelemetry": "2.1.6",
     "@loglayer/transport": "^2.3.13",

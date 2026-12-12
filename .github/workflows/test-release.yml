@@ -19,6 +19,10 @@ on:
         description: "Build for Linux"
         type: boolean
         default: true
+      build_macos:
+        description: "Build for macOS"
+        type: boolean
+        default: true
   pull_request:
     types: [labeled]
 
@@ -63,7 +67,7 @@ jobs:
         id: set-matrix
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            matrix='{"platform":["windows-latest","ubuntu-24.04"]}'
+            matrix='{"platform":["windows-latest","ubuntu-24.04","macos-latest"]}'
           else
             platforms=""
 
@@ -79,8 +83,12 @@ jobs:
               fi
             fi
 
+            if [ "${{ inputs.build_macos }}" = "true" ]; then
+              platforms="${platforms:+$platforms,}macos-latest"
+            fi
+
             if [ -z "$platforms" ]; then
-              platforms="windows-latest,ubuntu-24.04"
+              platforms="windows-latest,ubuntu-24.04,macos-latest"
             fi
 
             matrix=$(echo "$platforms" | jq -Rc 'split(",") | {platform: .}')
@@ -362,6 +370,13 @@ jobs:
           signpath-organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
           signpath-project-slug: deadlock-mod-manager
           signpath-signing-policy: test-signing
+
+      - name: Build and upload the macOS app
+        if: matrix.platform == 'macos-latest'
+        uses: ./.github/actions/build-macos
+        with:
+          release-id: ${{ needs.create-test-release.outputs.release_id }}
+          ga-measurement-id: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
 
       - name: Upload signed Windows artifact
         if: matrix.platform == 'windows-latest'

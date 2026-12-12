@@ -42,12 +42,7 @@ const ModThumbnail = ({ mod }: { mod: LocalMod }) => {
   return (
     <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary'>
       {coverImage ? (
-        <img
-          src={coverImage}
-          alt=''
-          className='h-full w-full object-cover'
-          draggable={false}
-        />
+        <img src={coverImage} alt='' className='h-full w-full object-cover' />
       ) : (
         <span className='font-medium text-muted-foreground text-xs'>
           {mod.name.slice(0, 1).toUpperCase()}

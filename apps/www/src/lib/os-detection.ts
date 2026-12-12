@@ -99,15 +99,14 @@ export function detectOS(): DeviceInfo {
     architecture = "x64";
   }
 
-  // Special handling for Apple Silicon Macs
+  // Mac browsers report "Intel" on Apple Silicon too, so only an explicit arm64
+  // token says anything about the chip.
   if (
     os === "macos" &&
     (userAgent.includes("arm64") || userAgent.includes("aarch64"))
   ) {
     architecture = "arm64";
     displayName = "macOS (Apple Silicon)";
-  } else if (os === "macos" && architecture === "x64") {
-    displayName = "macOS (Intel)";
   }
 
   return { os, architecture, displayName, mobile: null };

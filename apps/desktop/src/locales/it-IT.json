@@ -267,6 +267,7 @@
     "about": "Informazioni",
     "crosshairs": "",
     "skins": "",
+    "squads": "",
     "stats": "",
     "foundry": "",
     "customization": "",
@@ -4344,6 +4345,7 @@
     "title": "",
     "hide": "",
     "cancel": "",
+    "withoutSquadSkins": "",
     "cancelFailed": "",
     "randomizerFailed": "",
     "steps": {
@@ -4357,12 +4359,77 @@
       "writingSearchPaths": "",
       "applyingPerformance": "",
       "openingSteam": "",
-      "waitingForGame": ""
+      "waitingForGame": "",
+      "downloadingSquadSkins": ""
     },
     "stepState": {
       "done": "",
       "active": "",
       "pending": ""
+    }
+  },
+  "squadStatus": {
+    "server": "",
+    "notSignedIn": "",
+    "signedIn": "",
+    "signedInAs": "",
+    "unreachable": "",
+    "squads_one": "",
+    "squads_other": "",
+    "onlineFriends_one": "",
+    "onlineFriends_other": "",
+    "onlineFriendsPlaying_one": "",
+    "onlineFriendsPlaying_other": "",
+    "lastSync": "",
+    "neverSynced": "",
+    "friendSkinsOn_one": "",
+    "friendSkinsOn_other": "",
+    "noFriendSkins": "",
+    "lastEvent": "",
+    "friendActivity": "",
+    "events": {
+      "placed": "",
+      "restored": "",
+      "proposed": "",
+      "failed": "",
+      "deferred": "",
+      "hotSwapApplied": "",
+      "hotSwapNeedsDownload": "",
+      "hotSwapSkinWaits": "",
+      "hotSwapRefused": {
+        "mapOverlap": "",
+        "skinCollision": "",
+        "missingSkin": "",
+        "originalChanged": "",
+        "foreignFile": "",
+        "unsupportedProfile": "",
+        "unsupportedPlatform": "",
+        "gameNotRunning": "",
+        "tooLarge": "",
+        "lowDiskSpace": "",
+        "matchmaking": ""
+      },
+      "skipped": {
+        "not-in-catalog": "",
+        "policy-blocked": "",
+        "nsfw-blocked": "",
+        "own-skin": "",
+        "not_a_skin_for_hero": "",
+        "dismissed": "",
+        "offline": ""
+      }
+    },
+    "launch": {
+      "checking": "",
+      "placed_one": "",
+      "placed_other": "",
+      "none": "",
+      "skipped": "",
+      "toast_one": "",
+      "toast_other": "",
+      "notReady": "",
+      "unlisted_one": "",
+      "unlisted_other": ""
     }
   },
   "common": {
@@ -4428,6 +4495,963 @@
     "notFound": "",
     "failedToOpenFolder": ""
   },
+  "squads": {
+    "page": {
+      "title": ""
+    },
+    "header": {
+      "shareSkinsDescription": "",
+      "friendsOnline_one": "",
+      "friendsOnline_other": "",
+      "friendsOnlinePlaying_one": "",
+      "friendsOnlinePlaying_other": ""
+    },
+    "setup": {
+      "label": "",
+      "continue": "",
+      "invalid": "",
+      "noServer": "",
+      "learnHosting": ""
+    },
+    "server": {
+      "checking": "",
+      "connected": "",
+      "signedOut": "",
+      "unreachable": "",
+      "notASyncServer": "",
+      "incompatibleProtocol": "",
+      "recheck": ""
+    },
+    "list": {
+      "create": "",
+      "join": "",
+      "joining": ""
+    },
+    "errors": {
+      "unauthorized": "",
+      "forbidden": "",
+      "notFound": "",
+      "unavailable": ""
+    },
+    "create": {
+      "title": "",
+      "name": "",
+      "durationAlways": "",
+      "duration6": "",
+      "duration24": "",
+      "submit": "",
+      "cancel": ""
+    },
+    "join": {
+      "description": "",
+      "code": "",
+      "submit": "",
+      "cancel": ""
+    },
+    "invite": {
+      "title": "",
+      "code": "",
+      "link": "",
+      "copy": "",
+      "copied": "",
+      "copyFailed": "",
+      "done": "",
+      "invite": ""
+    },
+    "inviteFriends": {
+      "button": "",
+      "title": "",
+      "description": "",
+      "search": "",
+      "empty": "",
+      "invited": "",
+      "usesSquads": "",
+      "add": "",
+      "full": "",
+      "close": "",
+      "submit_one": "",
+      "submit_other": ""
+    },
+    "invitations": {
+      "accept": "",
+      "decline": ""
+    },
+    "squad": {
+      "members_one": "",
+      "members_other": "",
+      "delete": ""
+    },
+    "picks": {
+      "title": "",
+      "empty": "",
+      "search": "",
+      "searchPlaceholder": "",
+      "searching": "",
+      "noResults": "",
+      "searchFailed": "",
+      "chooseResult": "",
+      "note": "",
+      "notePlaceholder": "",
+      "add": "",
+      "invalidLink": "",
+      "notFound": "",
+      "alreadyAdded": "",
+      "limitReached": "",
+      "unavailable": "",
+      "closeGame": "",
+      "addedBy": "",
+      "openOnGameBanana": "",
+      "ignore": "",
+      "remove": "",
+      "usedBy": "",
+      "usedByNobody": "",
+      "you": "",
+      "editNote": "",
+      "saveNote": "",
+      "cancelNote": ""
+    },
+    "suggest": {
+      "action": "",
+      "description": "",
+      "squad": "",
+      "alreadySuggested": "",
+      "full": "",
+      "cancel": "",
+      "submit": "",
+      "done": ""
+    },
+    "activity": {
+      "menu": "",
+      "hideout": "",
+      "queue": "",
+      "match": "",
+      "matchAs": ""
+    },
+    "member": {
+      "owner": "",
+      "you": "",
+      "unnamed": "",
+      "online": "",
+      "offline": "",
+      "playing": "",
+      "ownSharingOff": "",
+      "shareMySkins": "",
+      "unknownSkin": "",
+      "chooseVariant": "",
+      "receptionModes": {
+        "ignore": "",
+        "ask": "",
+        "auto": ""
+      },
+      "download": {
+        "progress": "",
+        "percent": "",
+        "named": "",
+        "unnamed": "",
+        "installing": ""
+      }
+    },
+    "reception": {
+      "replacesOwnSkin": "",
+      "ownSkinStuckOff": "",
+      "needsFileChoice_one": "",
+      "needsFileChoice_other": "",
+      "needsFileChoiceBody_one": "",
+      "needsFileChoiceBody_other": "",
+      "openMod": "",
+      "modes": {
+        "auto": "",
+        "ask": "",
+        "ignore": ""
+      }
+    },
+    "confirm": {
+      "cancel": "",
+      "leaveTitle": "",
+      "leaveDescription": "",
+      "leaveAction": "",
+      "deleteTitle": "",
+      "deleteDescription": "",
+      "deleteAction": "",
+      "kickTitle": "",
+      "kickDescription": "",
+      "kickAction": ""
+    },
+    "advanced": {
+      "mainHeroesNone": "",
+      "changeServerAction": "",
+      "changeServerDescription": "",
+      "changeServerTitle": "",
+      "displayNameDescription": "",
+      "saveName": "",
+      "mainHeroesDone": "",
+      "rosterFull": "",
+      "addToRoster": "",
+      "removeFromRoster": "",
+      "setPriority": "",
+      "setTopPriority": "",
+      "removePriority": "",
+      "heroState": {
+        "default": "",
+        "high": "",
+        "top": ""
+      },
+      "currentTier": "",
+      "hotSwapConfirmTitle": "",
+      "hotSwapConfirmDescription": "",
+      "hotSwapConfirmAction": "",
+      "iconHud": {
+        "title": "",
+        "description": "",
+        "modDescription": "",
+        "outdated": "",
+        "unchecked": "",
+        "overridden": ""
+      },
+      "hotSwapStatus": {
+        "inUse": "",
+        "needsDownload": ""
+      },
+      "launchMissingOptions": {
+        "ask": "",
+        "download": "",
+        "skip": ""
+      },
+      "serverKnows": "",
+      "known": {
+        "steamId": "",
+        "name": "",
+        "skins": "",
+        "mains": "",
+        "activity": "",
+        "squads": "",
+        "picks": "",
+        "invitations": "",
+        "visibility": ""
+      },
+      "mainHeroesSuggest": "",
+      "mainHeroesSuggesting": "",
+      "mainHeroesNoHistory": ""
+    },
+    "dmm": {
+      "host": "",
+      "connectDescription": "",
+      "friendsCount_one": "",
+      "friendsCount_other": ""
+    },
+    "onboarding": {
+      "intro": {
+        "eyebrow": "",
+        "headline": "",
+        "lead": "",
+        "finePrint": "",
+        "cards": {
+          "friendOne": "",
+          "friendOneInitial": "",
+          "friendTwo": "",
+          "friendTwoInitial": "",
+          "yours": "",
+          "yoursInitial": "",
+          "infernusSkin": "",
+          "geistSkin": "",
+          "hazeSkin": "",
+          "caption": ""
+        },
+        "steps": {
+          "eyebrow": "",
+          "title": "",
+          "mainsTitle": "",
+          "mainsBody": "",
+          "shared": "",
+          "private": "",
+          "downloadTitle": "",
+          "downloadBody": "",
+          "downloadInitial": "",
+          "downloadWhere": "",
+          "downloadWhat": "",
+          "downloadProgress": "",
+          "lobbyTitle": "",
+          "lobbyBody": "",
+          "lobbyFriendOne": "",
+          "lobbyFriendTwo": "",
+          "lobbyYou": "",
+          "lobbyOthers": ""
+        },
+        "signIn": "",
+        "ownServer": {
+          "lead": "",
+          "link": ""
+        }
+      },
+      "setup": {
+        "subtitle": "",
+        "title": "",
+        "share": {
+          "title": "",
+          "description": ""
+        },
+        "inGame": {
+          "title": "",
+          "description": ""
+        },
+        "reception": {
+          "title": "",
+          "description": ""
+        },
+        "mains": {
+          "title": "",
+          "suggested": "",
+          "description": "",
+          "edit": "",
+          "loading": "",
+          "none": ""
+        },
+        "preview": {
+          "label": "",
+          "hidden": "",
+          "noSkin": "",
+          "hint": "",
+          "shared": "",
+          "noMains": ""
+        },
+        "footer": {
+          "notSharing": "",
+          "sharing": ""
+        },
+        "save": ""
+      }
+    },
+    "home": {
+      "header": {
+        "connectedDmm": "",
+        "connectedOwn": "",
+        "status": "",
+        "membersOnline_one": "",
+        "membersOnline_other": "",
+        "membersOnlinePlaying_one": "",
+        "membersOnlinePlaying_other": "",
+        "addFriends": "",
+        "settings": ""
+      },
+      "tier": {
+        "top": "",
+        "high": ""
+      },
+      "skinState": {
+        "onHero": "",
+        "waiting": "",
+        "goingOn": "",
+        "needsFiles": ""
+      },
+      "presence": {
+        "offlineMinutes_one": "",
+        "offlineMinutes_other": "",
+        "offlineHours_one": "",
+        "offlineHours_other": "",
+        "offlineDays_one": "",
+        "offlineDays_other": ""
+      },
+      "list": {
+        "yourSquad": "",
+        "legend": "",
+        "noSquads": "",
+        "noSquadsBody": ""
+      },
+      "row": {
+        "receptionLabel": "",
+        "menu": "",
+        "showDetails": "",
+        "hideDetails": "",
+        "removeMember": "",
+        "mainsOf": "",
+        "noMains": "",
+        "settingFor": "",
+        "settingChosen": "",
+        "settingDefault": "",
+        "useDefault": "",
+        "selfSharing": "",
+        "selfNoSkins": "",
+        "selfNotSharingHere": ""
+      },
+      "you": {
+        "sharing_one": "",
+        "sharing_other": "",
+        "sharingHere_one": "",
+        "sharingHere_other": "",
+        "notSharingHere": "",
+        "noSkinForHero": "",
+        "helper": ""
+      },
+      "ready": {
+        "title": "",
+        "allReady": "",
+        "matchTracking": {
+          "checking": "",
+          "on": "",
+          "off": "",
+          "detail": "",
+          "outdated": "",
+          "outdatedDetail": "",
+          "incompatible": "",
+          "incompatibleDetail": "",
+          "turnOn": ""
+        },
+        "downloads": {
+          "none": "",
+          "noneDetail": "",
+          "downloading_one": "",
+          "downloading_other": "",
+          "progress": "",
+          "missing_one": "",
+          "missing_other": "",
+          "missingBackground": "",
+          "missingLaunch": {
+            "ask": "",
+            "download": "",
+            "skip": ""
+          },
+          "ready": "",
+          "readyDetail": ""
+        },
+        "betweenMatches": {
+          "on": "",
+          "onDetail": "",
+          "off": "",
+          "offDetail": "",
+          "turnOn": ""
+        }
+      }
+    },
+    "settings": {
+      "sheet": {
+        "title": "",
+        "description": ""
+      },
+      "groups": {
+        "sharing": "",
+        "privacy": "",
+        "accept": "",
+        "downloads": "",
+        "experimental": "",
+        "account": ""
+      },
+      "shareSkins": {
+        "title": "",
+        "description": "",
+        "descriptionAll": ""
+      },
+      "mainHeroes": {
+        "title": "",
+        "none": "",
+        "edit": ""
+      },
+      "showWhenPlaying": {
+        "title": "",
+        "description": ""
+      },
+      "discoverable": {
+        "title": "",
+        "description": ""
+      },
+      "receptionDefault": {
+        "title": "",
+        "description": ""
+      },
+      "exceptions": {
+        "title": "",
+        "manage": "",
+        "dialogDescription": "",
+        "none": "",
+        "kept_one": "",
+        "kept_other": "",
+        "refused_one": "",
+        "refused_other": "",
+        "off_one": "",
+        "off_other": "",
+        "keptTitle": "",
+        "keptDetail": "",
+        "keptDetailNoSkin": "",
+        "allowFriends": "",
+        "refusedTitle": "",
+        "refusedDetail": "",
+        "allowAgain": "",
+        "offTitle": "",
+        "offDetail": "",
+        "backToAsk": ""
+      },
+      "onlyWhenOnline": {
+        "title": "",
+        "description": ""
+      },
+      "allowNsfw": {
+        "title": "",
+        "description": ""
+      },
+      "downloadInBackground": {
+        "title": "",
+        "description": ""
+      },
+      "launchMissing": {
+        "title": "",
+        "description": ""
+      },
+      "hotSwap": {
+        "title": "",
+        "pill": "",
+        "descriptionOff": "",
+        "descriptionOn": "",
+        "guard": {
+          "title": "",
+          "description": ""
+        },
+        "iconHud": {
+          "title": "",
+          "description": "",
+          "ranked": ""
+        },
+        "status": {
+          "gameClosed": "",
+          "waiting": "",
+          "applied": "",
+          "appliedHideoutLater": "",
+          "paused": "",
+          "pausedMember": "",
+          "pausedNoLog": "",
+          "turnOn": "",
+          "failed": "",
+          "tryAgain": "",
+          "removing": ""
+        }
+      },
+      "displayName": {
+        "title": "",
+        "rename": "",
+        "cancel": ""
+      },
+      "server": {
+        "title": "",
+        "builtIn": "",
+        "change": ""
+      },
+      "serverKnows": {
+        "title": "",
+        "summary": "",
+        "details": "",
+        "hide": ""
+      },
+      "signOut": ""
+    },
+    "ownServer": {
+      "tabs": {
+        "notSharing": "",
+        "joinWithCode": "",
+        "newSquad": ""
+      },
+      "header": {
+        "owner": "",
+        "metaNoExpiry_one": "",
+        "metaNoExpiry_other": "",
+        "metaEnds_one": "",
+        "metaEnds_other": ""
+      },
+      "members": {
+        "title": "",
+        "legend": ""
+      },
+      "menu": {
+        "label": "",
+        "stopSharing": "",
+        "stopSharingHint": "",
+        "shareHere": "",
+        "shareHereHint": "",
+        "masterOffHint": ""
+      },
+      "invitation": {
+        "title": "",
+        "metaFriend_one": "",
+        "metaFriend_other": "",
+        "metaStranger_one": "",
+        "metaStranger_other": "",
+        "viewProfile": "",
+        "strangerWarning": "",
+        "joinAnyway": ""
+      },
+      "create": {
+        "description": "",
+        "duration": "",
+        "inviteExpiry": ""
+      },
+      "invite": {
+        "linkDescription": "",
+        "codeDescription": "",
+        "codeOnly": "",
+        "steamFriendsHint": ""
+      },
+      "join": {
+        "title": "",
+        "notFound": "",
+        "rateLimit": ""
+      },
+      "inviteFriends": {
+        "cancelInvite": "",
+        "firstSignIn": "",
+        "pasteLabel": "",
+        "pasteHint": "",
+        "invalidId": "",
+        "unknownName": "",
+        "vanitySignIn": "",
+        "lookupFailed": ""
+      },
+      "picks": {
+        "title": "",
+        "subtitle": "",
+        "suggestMod": "",
+        "tip": "",
+        "addedByYou": "",
+        "note": "",
+        "inLibrary": "",
+        "install": "",
+        "hide": "",
+        "menu": "",
+        "removeForEveryone": "",
+        "you": "",
+        "unavailableHint": "",
+        "unavailableHintOwn": "",
+        "alreadyPick": "",
+        "pasteHint": "",
+        "full": ""
+      },
+      "suggest": {
+        "undo": ""
+      }
+    },
+    "states": {
+      "connect": {
+        "online": "",
+        "checking": "",
+        "body": "",
+        "joinAfterSignIn": "",
+        "signIn": "",
+        "changeServer": "",
+        "oneServerRule": "",
+        "down": {
+          "title": "",
+          "body": "",
+          "tryAgain": ""
+        },
+        "incompatible": {
+          "title": "",
+          "body": ""
+        },
+        "waiting": {
+          "body": "",
+          "cancel": "",
+          "reopen": ""
+        },
+        "failed": {
+          "tryAgain": "",
+          "changeAddress": "",
+          "rejected": {
+            "title": "",
+            "body": ""
+          },
+          "unavailable": {
+            "title": "",
+            "body": ""
+          },
+          "invalidResponse": {
+            "title": "",
+            "body": ""
+          },
+          "storageFailed": {
+            "title": "",
+            "body": ""
+          }
+        }
+      },
+      "consent": {
+        "title": "",
+        "description": "",
+        "steamId": "",
+        "skins": "",
+        "squads": "",
+        "name": "",
+        "activity": "",
+        "cancel": "",
+        "continue": ""
+      },
+      "joinLink": {
+        "title": "",
+        "description": "",
+        "leavingBuiltIn": "",
+        "leavingOwn": "",
+        "cancel": "",
+        "join": "",
+        "changeAndJoin": ""
+      },
+      "dmm": {
+        "noSteam": {
+          "title": "",
+          "body": "",
+          "action": "",
+          "notNow": ""
+        }
+      },
+      "list": {
+        "tryAgain": "",
+        "stale": {
+          "title": "",
+          "body": ""
+        },
+        "failed": {
+          "title": "",
+          "builtIn": "",
+          "own": ""
+        },
+        "notFound": {
+          "title": "",
+          "builtIn": "",
+          "own": ""
+        },
+        "sessionEnded": {
+          "title": "",
+          "builtIn": "",
+          "own": "",
+          "signIn": ""
+        },
+        "notAllowed": {
+          "title": "",
+          "builtIn": "",
+          "own": "",
+          "changeServer": "",
+          "copySteamId": "",
+          "copied": ""
+        }
+      },
+      "loading": "",
+      "empty": {
+        "title": "",
+        "body": "",
+        "addFriends": ""
+      },
+      "memberEmpty": {
+        "notSharing": "",
+        "noLoadout": "",
+        "noSkinsForMains": ""
+      },
+      "status": {
+        "notNow": "",
+        "wearIt": "",
+        "waiting": {
+          "title": "",
+          "line": ""
+        },
+        "downloading": {
+          "title": "",
+          "line": ""
+        },
+        "nextLaunch": {
+          "title": "",
+          "downloaded": "",
+          "finishing": ""
+        },
+        "on": {
+          "title": "",
+          "line": "",
+          "takeOff": ""
+        },
+        "fileChoice": {
+          "title": "",
+          "line": "",
+          "choose": ""
+        }
+      },
+      "chooseFiles": {
+        "title": "",
+        "versionsFromFriend": "",
+        "versions": "",
+        "files": "",
+        "versionLabel": "",
+        "extrasLabel": "",
+        "onlyYourPc": "",
+        "cancel": "",
+        "confirm": ""
+      },
+      "missing": {
+        "title": "",
+        "description": "",
+        "remember": "",
+        "cancel": "",
+        "skip": "",
+        "download": ""
+      },
+      "launchDownload": {
+        "title": "",
+        "one": "",
+        "oneOfSeveral": ""
+      }
+    },
+    "heroes": {
+      "mains": {
+        "title": "",
+        "subtitle": "",
+        "subtitleEmpty": "",
+        "shared": "",
+        "count": "",
+        "legend": {
+          "beats": "",
+          "rest": ""
+        },
+        "tier": {
+          "top": "",
+          "high": "",
+          "default": ""
+        },
+        "defaultLook": "",
+        "changeInWardrobe": "",
+        "changeInWardrobeLabel": "",
+        "footer": "",
+        "allHeroes": "",
+        "gridHint": "",
+        "heroOut": ""
+      },
+      "wardrobe": {
+        "subtitle": {
+          "now": "",
+          "nextMatch": "",
+          "view": ""
+        },
+        "skinCount_one": "",
+        "skinCount_other": "",
+        "done": "",
+        "audience": {
+          "seen_one": "",
+          "seen_other": "",
+          "seenCount": "",
+          "nobody": "",
+          "outranked": "",
+          "shared": {
+            "title": "",
+            "body": ""
+          },
+          "alone": {
+            "title": "",
+            "body": ""
+          },
+          "private": {
+            "title": "",
+            "body": ""
+          },
+          "notSharing": {
+            "title": "",
+            "body": ""
+          },
+          "defaultLook": {
+            "title": "",
+            "body": ""
+          }
+        },
+        "risk": {
+          "title": "",
+          "description": "",
+          "notNow": "",
+          "turnOn": ""
+        }
+      }
+    },
+    "offer": {
+      "title": "",
+      "goesOn": "",
+      "notNow": "",
+      "wear": "",
+      "more": "",
+      "alwaysWear": "",
+      "keepOwn": "",
+      "neverWear": "",
+      "banner": {
+        "replacesNamed": "",
+        "replaces": ""
+      },
+      "toast": {
+        "replacesNamed": "",
+        "replaces": ""
+      }
+    }
+  },
+  "wardrobe": {
+    "title": "",
+    "heroes": "",
+    "skinCount_one": "",
+    "skinCount_other": "",
+    "noSkins": "",
+    "picked": "",
+    "now": "",
+    "next": "",
+    "atClose": "",
+    "inHideout": "",
+    "nextLater": "",
+    "installed": "",
+    "wearing": "",
+    "unavailable": {
+      "chooseVersion_one": "",
+      "chooseVersion_other": "",
+      "chooseVersionAction": "",
+      "criticalPaths": "",
+      "criticalPathsNow": "",
+      "missing": ""
+    },
+    "checking": "",
+    "status": {
+      "applying": "",
+      "applied": "",
+      "notApplied": "",
+      "gameStarted": "",
+      "preparing": "",
+      "ready": "",
+      "readyHideoutLater": "",
+      "inMatch": "",
+      "paused": "",
+      "pausedNoLog": "",
+      "pausedMember": "",
+      "waitsForClose": "",
+      "failed": "",
+      "live": "",
+      "keeps": "",
+      "iconsNextLaunch": "",
+      "whenShown": "",
+      "withIconHud": ""
+    },
+    "emptyHero": {
+      "title": "",
+      "description": "",
+      "action": ""
+    },
+    "off": {
+      "action": ""
+    },
+    "unmounted": {
+      "title": "",
+      "description": ""
+    },
+    "checkFailed": {
+      "title": "",
+      "description": "",
+      "action": ""
+    },
+    "pickFailed": "",
+    "entry": {
+      "ready": "",
+      "closed": "",
+      "off": "",
+      "open": ""
+    },
+    "fromNextMatch": "",
+    "fromHideout": "",
+    "fromClose": "",
+    "fromLater": "",
+    "tierHint": "",
+    "previewing": ""
+  },
   "settings": {
     "searchPlaceholder": "",
     "searchNoResults": "",
@@ -4464,6 +5488,14 @@
     "proxyDescription": "",
     "remoteInstall": "",
     "remoteInstallDescription": "",
+    "skinSync": "",
+    "skinSyncDescription": "",
+    "skinSyncOpenSquads": "",
+    "showWhenInGame": "",
+    "showWhenInGameDescription": "",
+    "showWhenInGameActivityHint": "",
+    "allowNsfwFromSquads": "",
+    "allowNsfwFromSquadsDescription": "",
     "integrations": "",
     "gamebanana": "",
     "gamebananaDescription": "",
@@ -5074,6 +6106,10 @@
         "description": ""
       },
       "plugins": {
+        "title": "",
+        "description": ""
+      },
+      "squads": {
         "title": "",
         "description": ""
       }
@@ -9133,6 +10169,7 @@
       "openKeybinds": "",
       "launchModded": "",
       "launchVanilla": "",
+      "openWardrobe": "",
       "openModsFolder": "",
       "openGameFolder": "",
       "openModsDataFolder": "",
@@ -9158,5 +10195,76 @@
     "askForHelp": "",
     "reportIssue": "",
     "about": ""
+  },
+  "friends": {
+    "open": "",
+    "title": "",
+    "signedInAs": "",
+    "loading": "",
+    "loadFailed": "",
+    "steamRequired": "",
+    "emptyTitle": "",
+    "emptyBody": "",
+    "playingWithYou": "",
+    "remove": "",
+    "status": {
+      "online": "",
+      "offline": "",
+      "inGame": ""
+    },
+    "groups": {
+      "inGame": "",
+      "online": "",
+      "offline": ""
+    },
+    "add": {
+      "label": "",
+      "placeholder": "",
+      "submit": "",
+      "invalid": "",
+      "vanitySignIn": "",
+      "lookupFailed": "",
+      "self": "",
+      "sent": "",
+      "accepted": "",
+      "alreadyFriends": ""
+    },
+    "requests": {
+      "incoming": "",
+      "outgoing": "",
+      "accept": "",
+      "decline": "",
+      "withdraw": "",
+      "loadFailed": ""
+    },
+    "myHeroes": {
+      "title": "",
+      "mains_one": "",
+      "mains_other": "",
+      "noMains": "",
+      "notSharing": "",
+      "editMains": "",
+      "wardrobe": ""
+    },
+    "squads": {
+      "experimentalOff": "",
+      "notUsed": "",
+      "otherServer": "",
+      "use": "",
+      "howItWorks": "",
+      "open": "",
+      "switchTitle": ""
+    },
+    "errors": {
+      "unauthorized": "",
+      "forbidden": "",
+      "notFound": "",
+      "unavailable": ""
+    },
+    "removeConfirm": {
+      "title": "",
+      "description": "",
+      "action": ""
+    }
   }
 }

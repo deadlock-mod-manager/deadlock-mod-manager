@@ -4,4 +4,4 @@ import type { DiffEntry } from "./DiffEntry";
 /**
  * Document diff
  */
-export type DocumentDiff = { changes: Array<DiffEntry> };
+export type DocumentDiff = { changes: Array<DiffEntry>, };

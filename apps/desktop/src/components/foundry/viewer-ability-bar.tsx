@@ -151,7 +151,6 @@ export const AbilityBar = ({
                       <img
                         src={ability.image}
                         alt=''
-                        draggable={false}
                         className={cn(
                           "relative size-7 object-contain",
                           isActive ? "opacity-85 brightness-0" : "opacity-90",

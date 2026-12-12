@@ -12,6 +12,7 @@
     "facts": {
       "free": "Free and open source",
       "platforms": "Windows & Linux",
+      "platformsWithMac": "Windows, macOS & Linux",
       "signed": "Signed installer"
     },
     "screenshotAlt": "The Mods Store in Deadlock Mod Manager, with a mod downloading",

@@ -31,7 +31,6 @@
     "@tanstack/router-cli": "^1.166.22",
     "better-auth": "catalog:",
     "dotenv-cli": "^7.4.4",
-    "genversion": "^3.2.0",
     "hono": "^4.13.16",
     "neverthrow": "^8.2.0",
     "prom-client": "^15.1.3",
