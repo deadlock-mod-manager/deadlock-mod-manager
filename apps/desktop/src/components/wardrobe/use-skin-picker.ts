@@ -68,7 +68,7 @@ export const useSkinPicker = (
     profileId,
     hero,
     pick: hero ? picks.get(hero) : undefined,
-    skinIds,
+    launch: group?.activeSkins.map((mod) => mod.remoteId) ?? [],
     sources: sources.data,
   });
   const undo = useMutation({

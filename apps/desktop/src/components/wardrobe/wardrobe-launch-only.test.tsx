@@ -15,7 +15,7 @@ mock.module("@deadlock-mods/ui/components/button", () => ({
 
 const { WardrobeLaunchOnly } = await import("./wardrobe-launch-only");
 
-const render = async (launchOnly: SquadsLaunchOnly | null) => {
+const render = async (launchOnly: SquadsLaunchOnly | null, failed = false) => {
   const i18n = createInstance();
   await i18n.init({
     lng: "en",
@@ -24,7 +24,7 @@ const render = async (launchOnly: SquadsLaunchOnly | null) => {
   });
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <WardrobeLaunchOnly launchOnly={launchOnly} />
+      <WardrobeLaunchOnly failed={failed} launchOnly={launchOnly} />
     </I18nextProvider>,
   );
 };
@@ -33,6 +33,12 @@ describe("WardrobeLaunchOnly", () => {
   it("shows nothing when a pick changes everything", async () => {
     expect(await render(null)).toBe("");
     expect(await render({ kept: [], waiting: [], untracked: [] })).toBe("");
+  });
+
+  it("says when the check failed instead of showing nothing", async () => {
+    expect(await render(null, true)).toContain(
+      "Couldn&#x27;t check what stays until you restart the game.",
+    );
   });
 
   it("names what stays, what waits, and the paks DMM does not manage", async () => {

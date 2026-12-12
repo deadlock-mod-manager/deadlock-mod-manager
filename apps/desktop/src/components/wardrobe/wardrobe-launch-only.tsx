@@ -15,11 +15,20 @@ const families = (t: TFunction, groups: readonly SquadsLaunchOnlyGroup[]) =>
 /** What a pick cannot change before the game restarts. Nothing when it changes everything. */
 export const WardrobeLaunchOnly = ({
   launchOnly,
+  failed,
 }: {
   launchOnly: SquadsLaunchOnly | null | undefined;
+  failed: boolean;
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  if (failed) {
+    return (
+      <p className='pl-5 text-muted-foreground text-xs'>
+        {t("wardrobe.launchOnly.checkFailed")}
+      </p>
+    );
+  }
   if (!launchOnly) return null;
   const { kept, waiting, untracked } = launchOnly;
   if (kept.length === 0 && waiting.length === 0 && untracked.length === 0) {

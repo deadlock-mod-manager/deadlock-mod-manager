@@ -187,13 +187,8 @@ const unresolved = async (remoteId: string): Promise<OwnSkinSource> => {
 };
 
 /**
- * Where each of the user's own skins would be read from by a next-match apply.
- * A skin an apply would skip is "unavailable", with the reason. Null when the
- * running game mounted no profile.
- */
-/**
  * What an own pick for `hero` leaves until the game restarts, given the skins
- * the game mounted for it at launch. Null when the pick changes nothing, the
+ * installed for it at launch, the set a swap hides. Null when the pick changes nothing, the
  * game mounted no profile, or the pick's files cannot be resolved.
  */
 export const pickLaunchOnly = async (
@@ -216,6 +211,11 @@ export const pickLaunchOnly = async (
   return getSquadsLaunchOnly(skin ? [skin] : [], change.hide, nativeCards);
 };
 
+/**
+ * Where each of the user's own skins would be read from by a next-match apply.
+ * A skin an apply would skip is "unavailable", with the reason. Null when the
+ * running game mounted no profile.
+ */
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, OwnSkinSource> | null> => {

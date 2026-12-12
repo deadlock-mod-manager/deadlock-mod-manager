@@ -5442,6 +5442,7 @@
     "launchOnly": {
       "kept": "Until you restart the game, your launch skin keeps its {{families}}.",
       "waiting": "From your next game start: {{families}}.",
+      "checkFailed": "Couldn't check what stays until you restart the game.",
       "untracked_one": "{{paks}} isn't managed by DMM, so it stays until you restart the game.",
       "untracked_other": "{{paks}} aren't managed by DMM, so they stay until you restart the game.",
       "family": {

@@ -56,7 +56,10 @@ export const SkinPickSummary = ({
             iconHudLoaded={hudActive && !waitsForClose}
             status={status}
           />
-          <WardrobeLaunchOnly launchOnly={picker.launchOnly.data} />
+          <WardrobeLaunchOnly
+            failed={picker.launchOnly.isError}
+            launchOnly={picker.launchOnly.data}
+          />
         </>
       )}
     </div>
