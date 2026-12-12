@@ -5446,7 +5446,8 @@
       "untracked_one": "{{paks}} isn't managed by DMM, so it stays until you restart the game.",
       "untracked_other": "{{paks}} aren't managed by DMM, so they stay until you restart the game.",
       "family": {
-        "soundEvents": "voice and sounds ({{count}})",
+        "soundEvents": "sound events ({{count}})",
+        "heardSounds": "voice lines and sounds you already heard ({{count}})",
         "abilityIcons": "ability icons ({{count}})",
         "heroPortraits": "hero portraits ({{count}})",
         "heroText": "hero name and text ({{count}})",

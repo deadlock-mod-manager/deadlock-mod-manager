@@ -123,9 +123,10 @@ pub struct SquadsSwappableSkin {
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub enum SquadsLaunchOnlyFamily {
-  /// Voice lines and sounds, and which sound plays for each of the hero's
-  /// events.
+  /// Which sound plays for each of the hero's events.
   SoundEvents,
+  /// Sound files the game already played this session, which it keeps.
+  HeardSounds,
   AbilityIcons,
   /// Hero cards and icons in the menus, minimap and scoreboard.
   HeroPortraits,

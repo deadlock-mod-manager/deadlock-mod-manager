@@ -5,6 +5,7 @@
  */
 export type SquadsLaunchOnlyFamily =
   | "soundEvents"
+  | "heardSounds"
   | "abilityIcons"
   | "heroPortraits"
   | "heroText"

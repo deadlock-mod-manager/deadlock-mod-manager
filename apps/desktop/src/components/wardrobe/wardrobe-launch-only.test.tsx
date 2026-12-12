@@ -51,7 +51,7 @@ describe("WardrobeLaunchOnly", () => {
       untracked: ["pak29_dir.vpk"],
     });
     expect(html).toContain(
-      "your launch skin keeps its voice and sounds (2), ability icons (4).",
+      "your launch skin keeps its sound events (2), ability icons (4).",
     );
     expect(html).toContain("From your next game start: hero portraits (6).");
     expect(html).toContain("pak29_dir.vpk isn&#x27;t managed by DMM");
