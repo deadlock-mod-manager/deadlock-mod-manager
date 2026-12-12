@@ -109,7 +109,7 @@ The copies are removed when the game closes, before every launch, when you switc
 The game reads hero portraits in the top bar and kill feed only at startup. With next-match skins on, **Icon HUD** under **Advanced → Receiving** adds a small HUD mod, **Squads icon HUD**, so those portraits follow the skins shown from the next match. The mod is the game's own HUD layout with one script added, which swaps a portrait for the one in the next-match copies. Without those copies it changes nothing.
 
 - It is added only to games launched from the app, as the last mod in the load order, so another mod that changes the HUD still wins. The launch names that mod.
-- Before each launch the app checks that the game's HUD is the one the mod was built for. After a game update changes the HUD, the mod stays out until an app update rebuilds it. Next-match skins keep working without it.
+- If a game update changes the HUD, the app automatically rebuilds the mod from the new layout the next time you launch. If the app can't read the layout or add the script, it skips the mod for that launch. Next-match skins still work.
 - It is removed when the game closes, when a launch stops before the game starts, and when the app starts, so a later launch from Steam does not load it. If you close the app while the game runs, it stays until the app starts again.
 - Like any HUD mod, it stays loaded until you restart the game. Turn off next-match skins and restart before ranked if you want an unmodified game.
 

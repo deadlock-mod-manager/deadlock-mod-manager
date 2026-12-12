@@ -53,12 +53,11 @@ const keepLast = async (profileFolder: string | null, id: string) => {
 };
 
 /**
- * Before a modded launch, puts the Squads icon HUD in the active profile while
- * it is wanted and the game's HUD layout is the one it was built from;
- * otherwise takes it out. Resolves to a step to run right before the game
- * starts, which moves the HUD last or, failing that, turns it off. Throws
- * when it could not take the HUD out, so the game never starts with a HUD it
- * should not load. A failure to add it only costs the icons.
+ * Before a modded launch, builds or reuses the Squads icon HUD if wanted and
+ * compatible with the installed game. Otherwise takes it out of the active
+ * profile. The returned step runs just before the game starts and moves the
+ * HUD last or turns it off if reordering fails. Failure to remove an unsafe
+ * HUD stops the launch. Failure to add it only costs the icons.
  */
 export const useSquadsHudLaunch = () => {
   const { t } = useTranslation();

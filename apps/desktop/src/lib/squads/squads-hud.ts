@@ -13,10 +13,9 @@ export type SquadsHudPlan = {
 };
 
 /**
- * The icon HUD loads while it is wanted (next-match skins on, the icon HUD
- * setting on), and only over the game layout it was built from. A failed
- * check (`check` null) keeps it out too. `enabledInProfile` comes from the
- * profile's manifest.
+ * The icon HUD requires next-match skins, the icon HUD setting and a game
+ * layout the app can patch. A failed check (`check` null) keeps it out too.
+ * `enabledInProfile` comes from the profile's manifest.
  */
 export const planSquadsHud = ({
   wanted,
@@ -39,7 +38,7 @@ export const planSquadsHud = ({
     };
   }
   if (!inLibrary) return { steps: ["add", "enable"], notice: null };
-  // An app update ships a rebuilt pak; the library still holds the old one.
+  // A game update can change the layout and an app update can change the script.
   if (!check.libraryCopyCurrent) {
     return { steps: ["remove", "add", "enable"], notice: null };
   }
