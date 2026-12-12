@@ -5,11 +5,4 @@ import type { Position } from "./Position";
 /**
  * Token node
  */
-export type TokenNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  tokenType: string;
-  value: string;
-};
+export type TokenNode = { type: NodeType, start: Position, end: Position, raw: string, tokenType: string, value: string, };

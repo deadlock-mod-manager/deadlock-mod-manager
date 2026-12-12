@@ -6,25 +6,20 @@ import type { KeyValuesValue } from "./KeyValuesValue";
 /**
  * Single diff entry
  */
-export type DiffEntry = {
-  op: DiffOp;
-  path: string;
-  oldValue: KeyValuesValue | null;
-  newValue: KeyValuesValue | null;
-  /**
-   * Comment text to add/remove (for Add/Remove operations)
-   */
-  comment: string | null;
-  /**
-   * Old comment text (for Replace operations - comment to remove)
-   */
-  oldComment: string | null;
-  /**
-   * New comment text (for Replace operations - comment to add)
-   */
-  newComment: string | null;
-  /**
-   * Position where comment should be inserted relative to path
-   */
-  commentPosition: CommentPosition | null;
-};
+export type DiffEntry = { op: DiffOp, path: string, oldValue: KeyValuesValue | null, newValue: KeyValuesValue | null, 
+/**
+ * Comment text to add/remove (for Add/Remove operations)
+ */
+comment: string | null, 
+/**
+ * Old comment text (for Replace operations - comment to remove)
+ */
+oldComment: string | null, 
+/**
+ * New comment text (for Replace operations - comment to add)
+ */
+newComment: string | null, 
+/**
+ * Position where comment should be inserted relative to path
+ */
+commentPosition: CommentPosition | null, };

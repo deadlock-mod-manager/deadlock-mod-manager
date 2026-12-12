@@ -3,14 +3,4 @@
 /**
  * Token types
  */
-export type TokenType =
-  | "String"
-  | "OpenBrace"
-  | "CloseBrace"
-  | "Comment"
-  | "Whitespace"
-  | "Conditional"
-  | "Include"
-  | "Base"
-  | "Eof"
-  | "Error";
+export type TokenType = "String" | "OpenBrace" | "CloseBrace" | "Comment" | "Whitespace" | "Conditional" | "Include" | "Base" | "Eof" | "Error";

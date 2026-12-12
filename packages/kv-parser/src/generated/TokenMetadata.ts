@@ -4,8 +4,4 @@ import type { CommentStyle } from "./CommentStyle";
 /**
  * Token metadata
  */
-export type TokenMetadata = {
-  quoted: boolean | null;
-  quoteChar: string | null;
-  commentStyle: CommentStyle | null;
-};
+export type TokenMetadata = { quoted: boolean | null, quoteChar: string | null, commentStyle: CommentStyle | null, };
