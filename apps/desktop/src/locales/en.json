@@ -269,6 +269,7 @@
     "skins": "Hero Skins",
     "squads": "Squads",
     "stats": "Stats",
+    "ritual": "The Ritual",
     "foundry": "Mod Foundry",
     "customization": "Customization",
     "performance": "Performance",
@@ -1266,6 +1267,192 @@
       "cannotRandomize": "Can’t be randomized yet",
       "unavailable": "Can’t be randomized: install it once to pick its files, or it needs a confirmation",
       "listSubtitle": "Random skin on launch"
+    }
+  },
+  "ritual": {
+    "title": "Deadlock: The Ritual",
+    "summon": {
+      "whisper": "All year, something kept count.",
+      "inscription": "Every soul is counted ◆ The Patron remembers ◆",
+      "title": "The Ritual",
+      "line": "Your year in the city, read back to you."
+    },
+    "period": "{{from}} to {{to}} {{year}}",
+    "loading": "Gathering your matches…",
+    "noAccount": "Pick your Steam account on the Stats page first.",
+    "empty": "No match played in {{year}}.",
+    "error": "Could not load your matches.",
+    "retry": "Try again",
+    "objectives": {
+      "guardian": "Guardian",
+      "walker": "Walker",
+      "baseGuardian": "Base Guardian",
+      "shrines": "Shrines",
+      "patron": "Patron"
+    },
+    "intro": {
+      "title": "The count",
+      "matches_one": "match",
+      "matches_other": "matches",
+      "hours_one": "{{count}} hour in the city",
+      "hours_other": "{{count}} hours in the city",
+      "push": "Push the lane →"
+    },
+    "arsenal": {
+      "title": "Your arsenal",
+      "installed": "mods enabled",
+      "skinsOn_one": "skins across {{count}} hero",
+      "skinsOn_other": "skins across {{count}} heroes",
+      "line": "{{hero}} has the deepest wardrobe.",
+      "lineSingle": "{{hero}} wears every skin you own.",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more"
+    },
+    "look": {
+      "title": "Dressed for the city",
+      "base": "Base look",
+      "private": "A skin kept private",
+      "skins_one": "{{count}} skin in the wardrobe",
+      "skins_other": "{{count}} skins in the wardrobe"
+    },
+    "souls": {
+      "title": "Souls gathered",
+      "total": "souls this year",
+      "perMatchLine": "About {{souls}} a match, every one taken from the lanes, the jungle or someone's pockets."
+    },
+    "hero": {
+      "kicker": "{{share}}% of your matches went to",
+      "matches": "matches",
+      "winrate": "won"
+    },
+    "heroes": {
+      "title": "Who carried the souls",
+      "lead_one": "souls carried over {{count}} match",
+      "lead_other": "souls carried over {{count}} matches"
+    },
+    "week": {
+      "title": "When the city calls",
+      "peak": "Most often on {{day}}, around {{hour}}",
+      "count_one": "{{count}} match started in that hour",
+      "count_other": "{{count}} matches started in that hour"
+    },
+    "day": {
+      "title": "The longest night",
+      "matches_one": "match in one day",
+      "matches_other": "matches in one day",
+      "line": "{{share}}% of your year in a single sitting.",
+      "more": "+{{count}}"
+    },
+    "match": {
+      "won": "{{hero}}, {{date}}. Won in {{duration}}.",
+      "lost": "{{hero}}, {{date}}. Lost after {{duration}}.",
+      "notScored": "{{hero}}, {{date}}. Not scored, {{duration}}.",
+      "souls": "{{souls}} souls"
+    },
+    "push": {
+      "title": "Your fastest push",
+      "perMinute": "souls a minute"
+    },
+    "kills": {
+      "title": "The bloodiest match",
+      "label": "kills"
+    },
+    "streak": {
+      "title": "Shrine after shrine",
+      "label": "wins in a row",
+      "line": "Your longest run without a loss."
+    },
+    "rank": {
+      "climbed": "You climbed",
+      "held": "You held the line",
+      "fell": "A rough year on the ladder"
+    },
+    "ticket": {
+      "admit": "Admit one",
+      "main": "Main hero",
+      "mainLine_one": "{{count}} match",
+      "mainLine_other": "{{count}} matches",
+      "serial": "No.",
+      "matches": "matches this year",
+      "hours": "Hours",
+      "souls": "Souls",
+      "won": "Won",
+      "streak": "Best streak",
+      "mods": "Mods",
+      "stamp": "Admitted"
+    },
+    "token": {
+      "title": "Yours to keep",
+      "legend": "Every notch on the rim is one of your matches, in the order you played them. Gold ones you won.",
+      "legendGrouped": "Each notch on the rim is a run of your matches, in the order you played them. Gold ones you mostly won.",
+      "matches_one": "{{count}} match",
+      "matches_other": "{{count}} matches",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "souls": "{{souls}} souls",
+      "streak_one": "best streak {{count}}",
+      "streak_other": "best streak {{count}}"
+    },
+    "story": {
+      "roleDescription": "story",
+      "previous": "Previous page",
+      "next": "Next page",
+      "savePage": "Save this page",
+      "video": "Video",
+      "videos": {
+        "quick": "Quick video",
+        "quickHint": "Each page finished, with its turn into the next. Ready in about a minute.",
+        "full": "Full video",
+        "fullHint": "Every animation, filmed frame by frame. Takes several minutes and can slow your PC down.",
+        "record": "Record it yourself",
+        "recordHint": "Plays the story full screen for OBS or any screen recorder."
+      },
+      "record": {
+        "title": "Record The Ritual yourself",
+        "stepRecorder": "Open your screen recorder (OBS or another) and point it at this window.",
+        "stepStart": "Start recording, then press Start here. The story plays from the first page and closes on its own after the last.",
+        "stepStop": "Press Esc to stop early, then stop your recording.",
+        "sharpness": "The video is only as sharp as your screen: in 9:16, a 1080p monitor gives a frame about 1080 pixels tall. For a full 1080x1920 file, use Full video.",
+        "start": "Start"
+      },
+      "saveAll": "Save every page",
+      "keep": "Keep your Ritual",
+      "replay": "Play again",
+      "savedAll_one": "{{count}} page saved.",
+      "savedAll_other": "{{count}} pages saved.",
+      "format": "Export as",
+      "wide": "16:9",
+      "tall": "9:16 phone",
+      "heroLook": "Hero as",
+      "heroLooks": {
+        "portrait": "Card",
+        "portraitHint": "The hero's card art",
+        "worn": "3D, your skin",
+        "wornHint": "A 3D render in the skin you have equipped, or the default one if it's hidden or not installed",
+        "default": "3D, default skin",
+        "defaultHint": "A 3D render in the hero's default look",
+        "needs3d": "Turn on 3D previews in Settings to render your hero in 3D"
+      },
+      "recording": "Recording…",
+      "filming": "Filming {{percent}}%",
+      "filmingNote": "This takes a few minutes and can slow your PC down. Keep the app open; you can cancel at any time.",
+      "cancel": "Cancel",
+      "savedPage": "Page saved.",
+      "savedVideo": "Video saved.",
+      "saveFailed": "Could not save the file."
+    },
+    "record": {
+      "label": "FASTEST PUSH",
+      "caption": "Each turn of the groove is part of the match. It cuts wider where the souls came faster."
+    },
+    "map": {
+      "kills": "Your kills",
+      "deaths": "Your deaths"
+    },
+    "reveal": {
+      "kicker": "Beyond your main, the hero who answered you most",
+      "line_one": "{{count}} win together, {{rate}}% of your matches with them",
+      "line_other": "{{count}} wins together, {{rate}}% of your matches with them"
     }
   },
   "stats": {

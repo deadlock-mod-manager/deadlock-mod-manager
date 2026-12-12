@@ -53,7 +53,13 @@ mock.module("@/components/foundry/model-thumbnail", () => ({
   },
 }));
 
-import { localModThumbnailOptions } from "./mod-thumbnails";
+// No DOM here: the trim to the drawn pixels finds no 2D canvas and keeps the render whole.
+Object.assign(globalThis, {
+  createImageBitmap: async () => ({ width: 1, height: 1 }),
+  document: { createElement: () => ({ getContext: () => null }) },
+});
+
+import { localModThumbnailOptions, skinRenderOptions } from "./mod-thumbnails";
 
 const clients: QueryClient[] = [];
 const client = () => {
@@ -140,3 +146,46 @@ const identity = async (remoteId: string) => {
     byte.toString(16).padStart(2, "0"),
   ).join("");
 };
+
+test("installed skins render once per VPK content, apart from local covers", async () => {
+  const mod = { remoteId: "gb-123", installedVpks: ["pak42_dir.vpk"] };
+  const rendered = await client().fetchQuery(skinRenderOptions(mod, null));
+  expect(rendered).toContain("data:image/png;base64,");
+  expect(captures).toBe(1);
+  expect(disk.has(info.identity)).toBe(false);
+  expect(disk.has(await identity(mod.remoteId))).toBe(false);
+
+  const reopened = await client().fetchQuery(skinRenderOptions(mod, null));
+  expect(reopened).toBe(rendered);
+  expect(captures).toBe(1);
+
+  const original = info.identity;
+  info.identity = "e".repeat(64);
+  try {
+    await client().fetchQuery(skinRenderOptions(mod, null));
+    expect(captures).toBe(2);
+  } finally {
+    info.identity = original;
+  }
+});
+
+test("choosing another variant renders the skin again", async () => {
+  const queryClient = client();
+  const mod = { remoteId: "gb-123", installedVpks: ["pak42_dir.vpk"] };
+  const original = info.identity;
+  try {
+    info.identity = "c".repeat(64);
+    await queryClient.fetchQuery(
+      skinRenderOptions({ ...mod, activeVariantArchive: "a.zip" }, null),
+    );
+    expect(captures).toBe(1);
+
+    info.identity = "d".repeat(64);
+    await queryClient.fetchQuery(
+      skinRenderOptions({ ...mod, activeVariantArchive: "b.zip" }, null),
+    );
+    expect(captures).toBe(2);
+  } finally {
+    info.identity = original;
+  }
+});

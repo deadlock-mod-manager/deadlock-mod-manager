@@ -82,6 +82,11 @@ export const useLaunch = () => {
   // decode still opening pak01 cannot cache it again for the roll.
   const releasePreviewBeforeLaunch = async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    // Ritual still renders: drop queued ones so none starts a decode during the launch.
+    await Promise.all([
+      queryClient.cancelQueries({ queryKey: ["skin-render"] }),
+      queryClient.cancelQueries({ queryKey: ["default-hero-render"] }),
+    ]);
     queryClient.removeQueries({ queryKey: SKIN_MODEL_PREVIEW_QUERY_KEY });
     await flushFoundryModels();
     await releaseFoundryArchives();

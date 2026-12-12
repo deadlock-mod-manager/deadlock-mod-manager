@@ -13,10 +13,11 @@ import { disposeObject } from "./viewer-model-resources";
 import { createViewerScene } from "./viewer-scene";
 import type { FoundryModel } from "@/types/foundry";
 
-/** One small still using the viewer's lighting, camera and cropped hero capture. */
+/** One still using the viewer's lighting, camera and cropped hero capture. */
 export async function renderModelThumbnail(
   model: FoundryModel,
   signal: AbortSignal,
+  size = 384,
 ): Promise<Blob | null> {
   signal.throwIfAborted();
   const gltf = await loadPreviewModel(model, signal);
@@ -35,7 +36,7 @@ export async function renderModelThumbnail(
       alpha: true,
       powerPreference: "low-power",
     });
-    renderer.setSize(384, 384);
+    renderer.setSize(size, size);
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -69,13 +70,13 @@ export async function renderModelThumbnail(
     scene.add(gltf.scene);
     framing.fit();
     renderer.render(scene, camera);
-    const pixels = new Uint8Array(384 * 384 * 4);
+    const pixels = new Uint8Array(size * size * 4);
     const context = renderer.getContext();
     context.readPixels(
       0,
       0,
-      384,
-      384,
+      size,
+      size,
       context.RGBA,
       context.UNSIGNED_BYTE,
       pixels,

@@ -9,6 +9,7 @@ import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
 import type { OptionalFeature } from "./lib/features";
 import Author from "./pages/author";
+import Ritual from "./pages/ritual";
 import Collection from "./pages/collection";
 import Crosshairs from "./pages/crosshairs";
 import Dashboard from "./pages/dashboard";
@@ -38,6 +39,8 @@ import Stats from "./pages/stats";
 import StatsMatch from "./pages/stats-match";
 import "flag-icons/css/flag-icons.min.css";
 import "./index.css";
+// After the app's styles, which its animations override.
+import "./components/ritual/ritual.css";
 import "./lib/i18n";
 import { initializeApplication } from "./lib/application-bootstrap";
 
@@ -156,6 +159,14 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                   </FeatureRouteGate>
                 }
                 path='/skins'
+              />
+              <Route
+                element={
+                  <FeatureRouteGate feature='stats'>
+                    <Ritual />
+                  </FeatureRouteGate>
+                }
+                path='/ritual'
               />
               <Route
                 element={

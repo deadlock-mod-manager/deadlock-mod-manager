@@ -434,8 +434,8 @@ export const useMatchDetails = (
   const enabled = active && matchId !== null && accountId !== null;
   const metadata = useStatsQuery(
     {
-      // v2 keeps slots, deaths, MVP and lane; older entries were trimmed without them.
-      key: `match:${matchId}:metadata:v2`,
+      // v3 keeps death positions; older entries were trimmed without them.
+      key: `match:${matchId}:metadata:v3`,
       ttl: STATS_TTL.matchMetadata,
       enabled,
     },
@@ -685,7 +685,11 @@ export const usePlayerStats = (
     rank: rank.data?.data ?? null,
     profile: profile.data?.data ?? null,
     isPending: enabled && sources.some((query) => query.isPending),
+    matchesPending: enabled && matchHistory.isPending,
+    /** Today's matches from the game, still on their way. */
+    localMatchesLoading: local.isLoading,
     isError: matchHistory.isError,
+    refetchMatches: matchHistory.refetch,
     error: matchHistory.error,
     isStale: sources.some((query) => query.data?.isStale ?? false),
     fetchedAt: matchHistory.data?.fetchedAt ?? null,

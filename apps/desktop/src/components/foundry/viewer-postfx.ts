@@ -47,6 +47,14 @@ export const createViewerPostFx = (
     render() {
       composer.render();
     },
+    /** Compiles `object`'s shaders for the HDR target the scene is drawn into. */
+    compileAsync(object: THREE.Object3D) {
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(composer.readBuffer);
+      const compiled = renderer.compileAsync(object, camera, scene);
+      renderer.setRenderTarget(previous);
+      return compiled;
+    },
     dispose() {
       bloom.dispose();
       antialias.dispose();
