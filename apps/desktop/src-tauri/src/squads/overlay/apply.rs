@@ -275,7 +275,11 @@ fn ensure_built(
     plan.generation,
     plan.native_cards,
   ) {
-    Ok(output) => output,
+    Ok(built) => {
+      log_launch_only(map, "kept from hidden skins", &built.kept);
+      log_launch_only(map, "waiting for the next launch", &built.waiting);
+      built.path
+    }
     Err(BuildError::Refused(reason)) => {
       record.map(map).last_failure = Some(failure(BuildFailure::Refused(reason.clone())));
       return Ok(ControlFlow::Break(refused(reason)));
@@ -295,6 +299,22 @@ fn ensure_built(
   };
   record.map(map).pending = Some(built.clone());
   Ok(ControlFlow::Continue(built))
+}
+
+/// Names the launch-only files a build leaves as they are, by folder.
+fn log_launch_only(map: SquadsOverlayMap, what: &str, files: &BTreeSet<String>) {
+  if files.is_empty() {
+    return;
+  }
+  let folders: BTreeSet<&str> = files
+    .iter()
+    .map(|file| file.rsplit_once('/').map_or("", |(folder, _)| folder))
+    .collect();
+  log::info!(
+    "Squads overlay {}: {} launch-only files {what} until the game restarts, in {folders:?}",
+    map.file_name(),
+    files.len()
+  );
 }
 
 /// Copies the pending build into the game folder once its destination is free.

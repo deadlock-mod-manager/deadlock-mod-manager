@@ -621,3 +621,85 @@ fn the_portrait_generation_wraps_after_63() {
     squads(0, &["haze_vertical", "marker"])
   );
 }
+
+/// Skin A, mounted at launch, then hidden for skin B.
+const SKIN_A: Files = &[
+  (MODEL, b"a model"),
+  ("materials/heroes/hero/skin.vmat_c", b"a material"),
+  ("materials/heroes/hero/a_only.vmat_c", b"a only"),
+  ("sounds/hero/voice.vsnd_c", b"a voice"),
+  ("maps/ui/hero_prefabs/hero.vpk", b"a scene"),
+  ("panorama/images/hud/abilities/hero/ult_psd.vtex_c", b"a icon"),
+  (
+    "resource/localization/citadel_heroes/citadel_heroes_english.txt",
+    b"a text",
+  ),
+  ("README.txt", b"a readme"),
+  ("_vrad3/scene_info.kv3", b"a bake"),
+];
+
+const SKIN_B: Files = &[
+  (MODEL, b"b model"),
+  ("panorama/images/hud/abilities/hero/ult_psd.vtex_c", b"b icon"),
+];
+
+fn bytes_of(files: Files, path: &str) -> Option<Vec<u8>> {
+  files
+    .iter()
+    .find(|(name, _)| *name == path)
+    .map(|(_, bytes)| bytes.to_vec())
+}
+
+/// The rule behind a swap: each file of A is served from B or the base game,
+/// named as kept until the game restarts, or never read by the game.
+#[test]
+fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
+  let temp = tempfile::tempdir().unwrap();
+  let map = temp.path().join("start.vpk");
+  pack(&map, MAP_FILES);
+  let vanilla = temp.path().join("pak01_dir.vpk");
+  pack(&vanilla, VANILLA);
+  let a = temp.path().join("pak500_dir.vpk");
+  pack(&a, SKIN_A);
+  let b = temp.path().join("b.vpk");
+  pack(&b, SKIN_B);
+  let work = temp.path().join("work");
+  fs::create_dir_all(&work).unwrap();
+
+  let Ok(built) = build::build_overlay(
+    &map,
+    &Resolved {
+      shown: vec![vec![b]],
+      hidden: vec![a],
+    },
+    &vanilla,
+    &work,
+    build::MAX_SKIN_BYTES,
+    0,
+    false,
+  ) else {
+    panic!("the overlay did not build");
+  };
+
+  let overlay = VpkArchive::open(&built.path).unwrap();
+  for (path, _) in SKIN_A {
+    let packed = overlay.extract_entry(path).ok();
+    match build::classify(path) {
+      build::PathClass::Overlay => assert_eq!(
+        packed,
+        bytes_of(SKIN_B, path).or_else(|| bytes_of(VANILLA, path)),
+        "{path}"
+      ),
+      build::PathClass::LaunchOnly => {
+        assert!(built.kept.contains(*path) && packed.is_none(), "{path}");
+      }
+      build::PathClass::Dead => {
+        assert!(packed.is_none() && !built.kept.contains(*path), "{path}");
+      }
+    }
+  }
+  assert_eq!(
+    built.waiting.into_iter().collect::<Vec<_>>(),
+    ["panorama/images/hud/abilities/hero/ult_psd.vtex_c"]
+  );
+}

@@ -166,10 +166,58 @@ fn open(path: &Path) -> Result<VpkArchive, BuildError> {
     .map_err(|error| failed_with(format!("Could not read {}", path.display()), error))
 }
 
-fn is_cosmetic(key: &str) -> bool {
-  COSMETIC_PREFIXES
+/// What becomes of a file a skin ships when another skin takes its hero's
+/// place mid-session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PathClass {
+  /// Read again at map load: the overlay serves the shown skin's copy or the
+  /// base game's.
+  Overlay,
+  /// Read once while the game starts, or never released by the panels that
+  /// show it: the hidden skin's copy stays until the game restarts, and the
+  /// shown skin's waits for the next launch.
+  LaunchOnly,
+  /// Never read by the game: readmes and the tools' own output.
+  Dead,
+}
+
+const TOOL_OUTPUT: [&str; 2] = ["_bakeresourcecache/", "_vrad3/"];
+
+fn is_dead(key: &str) -> bool {
+  let extension = Path::new(key)
+    .extension()
+    .and_then(|extension| extension.to_str())
+    .unwrap_or("");
+  TOOL_OUTPUT.iter().any(|dir| key.starts_with(dir))
+    || key == "panorama/image_compiler.vdata_c"
+    || matches!(extension, "soc" | "vpdi_c")
+    || (matches!(extension, "txt" | "md") && !key.starts_with("resource/"))
+}
+
+pub(super) fn classify(key: &str) -> PathClass {
+  if is_dead(key) {
+    PathClass::Dead
+  } else if COSMETIC_PREFIXES
     .iter()
     .any(|prefix| key.starts_with(prefix))
+  {
+    PathClass::Overlay
+  } else {
+    PathClass::LaunchOnly
+  }
+}
+
+fn is_cosmetic(key: &str) -> bool {
+  classify(key) == PathClass::Overlay
+}
+
+/// A built overlay, and the files it cannot change before the game restarts.
+pub(super) struct Built {
+  pub(super) path: PathBuf,
+  /// Launch-only files of the hidden skins, which stay.
+  pub(super) kept: BTreeSet<String>,
+  /// Launch-only files of the shown skins, which wait for the next launch.
+  pub(super) waiting: BTreeSet<String>,
 }
 
 /// Writes the overlay for the map copy at `original` into `work`, and returns
@@ -198,7 +246,7 @@ pub(super) fn build_overlay(
   max_skin_bytes: u64,
   generation: u8,
   native_cards: bool,
-) -> Result<PathBuf, BuildError> {
+) -> Result<Built, BuildError> {
   let map = open(original)?;
   let map_entries = map.list_entries();
   let map_keys: HashSet<String> = map_entries.iter().map(|path| entry_key(path)).collect();
@@ -211,6 +259,7 @@ pub(super) fn build_overlay(
   let mut sources = BTreeMap::new();
   // Per shown key: its index in `selections`.
   let mut archive_of = HashMap::new();
+  let mut waiting = BTreeSet::new();
   for (pick_index, pick) in resolved.shown.iter().enumerate() {
     let mut pick_keys = HashSet::new();
     for skin in pick {
@@ -218,8 +267,13 @@ pub(super) fn build_overlay(
       let mut selected = Vec::new();
       for entry in archive.list_entries() {
         let key = entry_key(&entry);
-        if !is_cosmetic(&key) {
-          continue;
+        match classify(&key) {
+          PathClass::Overlay => {}
+          PathClass::LaunchOnly => {
+            waiting.insert(key);
+            continue;
+          }
+          PathClass::Dead => continue,
         }
         if map_keys.contains(&key) {
           return Err(BuildError::Refused(SquadsOverlayRefusal::MapOverlap {
@@ -246,11 +300,18 @@ pub(super) fn build_overlay(
   }
 
   let mut backfill = BTreeSet::new();
+  let mut kept = BTreeSet::new();
   for pak in &resolved.hidden {
     for entry in open(pak)?.list_entries() {
       let key = entry_key(&entry);
-      if is_cosmetic(&key) && !skin_keys.contains(&key) && !map_keys.contains(&key) {
-        backfill.insert(key);
+      match classify(&key) {
+        PathClass::Overlay if !skin_keys.contains(&key) && !map_keys.contains(&key) => {
+          backfill.insert(key);
+        }
+        PathClass::LaunchOnly => {
+          kept.insert(key);
+        }
+        PathClass::Overlay | PathClass::Dead => {}
       }
     }
   }
@@ -351,7 +412,11 @@ pub(super) fn build_overlay(
   // The unpacked copy of a map is as large as the map; only the archive is needed now.
   let _ = std::fs::remove_dir_all(&tree);
   verify_map_entries(&map, &map_entries, &output)?;
-  Ok(output)
+  Ok(Built {
+    path: output,
+    kept,
+    waiting,
+  })
 }
 
 /// `pack_directory` lowercases paths and rejects extension-less files, so every
@@ -419,7 +484,7 @@ mod tests {
       0,
       false,
     ) {
-      Ok(packed) => packed,
+      Ok(built) => built.path,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
       Err(BuildError::Failed(error)) => panic!("failed: {error}"),
     };
@@ -463,7 +528,7 @@ mod tests {
       0,
       false,
     ) {
-      Ok(packed) => packed,
+      Ok(built) => built.path,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
       Err(BuildError::Failed(error)) => panic!("failed: {error}"),
     };
