@@ -848,3 +848,24 @@ fn game_art_named_like_a_tool_cache_is_still_packed() {
     build::PathClass::LaunchOnly
   );
 }
+
+#[test]
+fn picks_for_two_heroes_sharing_a_compiler_default_texture_both_apply() {
+  let fixture = fixture();
+  let texture = "materials/default/default_ao_tga_559f1ac6.vtex_c";
+  let first = fixture.skin(None, "100", &[(MODEL, b"b model"), (texture, b"first")]);
+  let second = fixture.skin(
+    None,
+    "200",
+    &[
+      ("models/heroes/other/other.vmdl_c", b"other"),
+      (texture, b"second"),
+    ],
+  );
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, texture), b"first");
+}

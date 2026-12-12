@@ -234,6 +234,21 @@ fn is_loose_material(key: &str) -> bool {
   }
 }
 
+/// Textures the model compiler writes for every skin from the same defaults.
+/// Their bytes differ between skins, but decoded copies from four mods were
+/// pixel-identical (2026-12-12).
+const COMPILER_DEFAULTS: [&str; 5] = [
+  "materials/default/",
+  "materials/abstract/",
+  "materials/blends/",
+  "materials/concrete/",
+  "materials/simple/",
+];
+
+fn is_compiler_default(key: &str) -> bool {
+  COMPILER_DEFAULTS.iter().any(|dir| key.starts_with(dir))
+}
+
 pub(super) fn classify(key: &str) -> PathClass {
   if is_dead(key) {
     PathClass::Dead
@@ -350,9 +365,9 @@ pub(super) fn build_overlay(
           continue;
         }
         if !skin_keys.insert(key.clone()) {
-          // Names outside `materials/` are not namespaced by hero, so two
-          // picks may share one: the first pick keeps it.
-          if is_loose_material(&key) {
+          // Not namespaced by hero, so two picks may share one: the first
+          // pick keeps it.
+          if is_loose_material(&key) || is_compiler_default(&key) {
             continue;
           }
           return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
