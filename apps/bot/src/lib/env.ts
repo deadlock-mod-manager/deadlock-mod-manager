@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { aiSupportEnabledSchema } from "../config/ai-support";
-import { botEnabledSchema } from "../config/bot-enabled";
 import { languageModerationEnvSchema } from "../config/language-moderation";
 
 export const envSchema = z.object({
@@ -16,7 +15,10 @@ export const envSchema = z.object({
     ),
   POD_NAME: z.string().optional(),
   BOT_TOKEN: z.string(),
-  BOT_ENABLED: botEnabledSchema,
+  BOT_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((val) => val === "true"),
   AI_SUPPORT_ENABLED: aiSupportEnabledSchema,
   FORUM_CHANNEL_ID: z.string().default("1412799289301925908"),
   SUPPORT_CHANNEL_ID: z.string().default("1431734280463188100"),
