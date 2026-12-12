@@ -44,7 +44,7 @@ app.get("/mod/:remoteId", async (c) => {
     return c.redirect(deepLink, 301);
   } catch (error) {
     wide?.set("outcomeReason", "internal_error");
-    wide?.emit("error", error);
+    wide?.fail(error);
     return c.text("Internal server error", 500);
   }
 });

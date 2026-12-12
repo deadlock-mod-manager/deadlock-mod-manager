@@ -160,6 +160,14 @@ logger.info("Processing request");
 // }
 ```
 
+### Request Errors
+
+The request logger from `createObservabilityStack` writes one wide event per request when the response is ready. A 5xx status or a recorded error makes it an error, and the recorded error goes to Sentry with it. Report each request error once, through that event:
+
+- Let the error propagate, or throw a new one with `cause: error` to add a message. Hono passes thrown errors to the request logger.
+- When the request handles the error and still responds, record it with `wideEventContext.get()?.fail(error)`.
+- Where a framework turns errors into responses itself, as oRPC and Better Auth do, record them the same way from its error hook.
+
 ## Testing
 
 Use the mock logger for testing:

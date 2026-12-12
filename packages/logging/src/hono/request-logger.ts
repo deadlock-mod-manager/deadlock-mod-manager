@@ -56,9 +56,11 @@ export const createRequestLogger = (
       try {
         await next();
         wide.set("status_code", c.res.status);
-        wide.emit("success");
+        // Hono hands a thrown Error to onError and sets c.error before next() returns.
+        wide.emit(c.res.status >= 500 ? "error" : "success", c.error);
       } catch (error) {
         wide.set("status_code", 500);
+        wide.emit("error", error);
         throw error;
       } finally {
         // Preserve the oRPC procedure name when Hono only sees a wildcard.

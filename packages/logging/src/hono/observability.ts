@@ -36,12 +36,8 @@ export const createObservabilityStack = (
   });
 
   const onError: ErrorHandler<AppEnv> = (error, c) => {
-    const wideEvent = c.get("wideEvent");
-
-    if (wideEvent) {
-      wideEvent.set("status_code", 500);
-      wideEvent.emit("error", error);
-    } else {
+    // The request logger reports errors for requests it wraps.
+    if (!c.get("wideEvent")) {
       options.logger
         .withError(error)
         .withMetadata({

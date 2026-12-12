@@ -7,6 +7,11 @@ export interface WideEvent {
   set(key: string, value: unknown): void;
   merge(data: Record<string, unknown>): void;
   emit(outcome?: "success" | "error", error?: unknown): void;
+  /**
+   * Records the error that failed the operation, which makes its outcome an
+   * error. Without an error of its own, `emit` reports the first one recorded.
+   */
+  fail(error: unknown): void;
 }
 
 export const createWideEvent = (
@@ -20,6 +25,7 @@ export const createWideEvent = (
     ...initialContext,
   };
   let emitted = false;
+  let failure: unknown;
 
   return {
     set(key, value) {
@@ -28,13 +34,18 @@ export const createWideEvent = (
     merge(data) {
       Object.assign(event, data);
     },
-    emit(outcome = "success", error) {
+    fail(error) {
+      failure ??= error;
+    },
+    emit(outcome = "success", error = failure) {
       if (emitted) return;
       emitted = true;
-      event.outcome = outcome;
+      event.outcome = error ? "error" : outcome;
       event.duration_ms = Date.now() - startTime;
       if (error) {
         logger.withError(error).withMetadata(event).error(operation);
+      } else if (event.outcome === "error") {
+        logger.withMetadata(event).error(operation);
       } else {
         logger.withMetadata(event).info(operation);
       }
