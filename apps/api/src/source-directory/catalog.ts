@@ -9,7 +9,7 @@ import {
 import type { z } from "zod";
 import {
   catalogPageSchema,
-  descriptorSchema,
+  directoryDescriptorSchema,
   listingSchema,
   releaseSchema,
   type SourceListing,
@@ -20,12 +20,14 @@ import {
   expandListingTemplate,
   normalizeListing,
   resolveSourceUrl,
+  validateBuilderDescriptor,
   validateDescriptor,
   validateRelease,
 } from "./validation";
 import type {
   LoadedCatalog,
   NormalizedDescriptor,
+  NormalizedBuilder,
 } from "@/types/source-directory";
 
 /* What one check may cost the worker. */
@@ -60,7 +62,7 @@ const parseDocument = <T extends z.ZodType>(
     const path = issue.path.map(String).join(".");
     return err(
       new SourceLoadError(
-        `${url.href} does not match the dmm-source 1.0 contract: ${path ? `${path}: ` : ""}${issue.message}`,
+        `${url.href} does not match the directory document contract: ${path ? `${path}: ` : ""}${issue.message}`,
       ),
     );
   });
@@ -102,10 +104,17 @@ export class SourceReader {
 export const loadDescriptor = (
   reader: SourceReader,
   descriptorUrl: URL,
-): ResultAsync<NormalizedDescriptor, SourceLoadError> =>
+): ResultAsync<NormalizedDescriptor | NormalizedBuilder, SourceLoadError> =>
   reader
-    .read(descriptorUrl, descriptorSchema)
-    .andThen((descriptor) => validateDescriptor(descriptor, descriptorUrl));
+    .read(descriptorUrl, directoryDescriptorSchema)
+    .andThen(
+      (
+        descriptor,
+      ): Result<NormalizedDescriptor | NormalizedBuilder, SourceLoadError> =>
+        "catalog" in descriptor
+          ? validateDescriptor(descriptor, descriptorUrl)
+          : validateBuilderDescriptor(descriptor, descriptorUrl),
+    );
 
 const nextPageUrl = (
   page: z.output<typeof catalogPageSchema>,

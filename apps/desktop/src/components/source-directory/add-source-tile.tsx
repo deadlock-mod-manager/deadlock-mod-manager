@@ -1,7 +1,13 @@
 import { LinkSimpleIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 
-export const AddSourceTile = ({ onClick }: { onClick: () => void }) => {
+export const AddSourceTile = ({
+  onClick,
+  title,
+}: {
+  onClick: () => void;
+  title?: string;
+}) => {
   const { t } = useTranslation();
   return (
     <button
@@ -13,7 +19,7 @@ export const AddSourceTile = ({ onClick }: { onClick: () => void }) => {
       </span>
       <span className='space-y-1'>
         <span className='block font-semibold'>
-          {t("sourceDirectory.addTileTitle")}
+          {title ?? t("sourceDirectory.addTileTitle")}
         </span>
         <span className='block text-muted-foreground text-sm'>
           {t("sourceDirectory.addTileHint")}

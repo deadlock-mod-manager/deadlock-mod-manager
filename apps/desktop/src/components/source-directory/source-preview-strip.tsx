@@ -4,12 +4,20 @@ import { isHttpsUrl } from "@/lib/source-directory/utils";
 
 const COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
-export const SourcePreviewStrip = ({ urls }: { urls: string[] }) => {
+export const SourcePreviewStrip = ({
+  urls,
+  className,
+}: {
+  urls: string[];
+  className?: string;
+}) => {
   const images = urls
     .filter((url) => isHttpsUrl(url) || isNativeSourceImage(url))
     .slice(0, COLUMNS.length - 1);
   return (
-    <div aria-hidden className='relative h-28 overflow-hidden bg-muted/40'>
+    <div
+      aria-hidden
+      className={cn("relative h-28 overflow-hidden bg-muted/40", className)}>
       {images.length > 0 && (
         <div className={cn("grid size-full", COLUMNS[images.length])}>
           {images.map((url) => (

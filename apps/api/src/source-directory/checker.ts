@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   SourceDirectoryEntry,
   SourceDirectoryRepository,
@@ -7,6 +8,7 @@ import { err, ok, type Result } from "neverthrow";
 import { loadCatalog, loadDescriptor, SourceReader } from "./catalog";
 import { ListingRuleError, SourceLoadError } from "./errors";
 import { aggregateCatalog, findListingRuleViolations } from "./listing-rules";
+import { matchesDirectoryIdentity } from "./validation";
 import { planCheckOutcome } from "./outcome";
 import type { CheckedSource, CheckSummary } from "@/types/source-directory";
 
@@ -51,6 +53,13 @@ export class SourceDirectoryChecker {
     const reader = new SourceReader();
     const descriptor = await loadDescriptor(reader, descriptorUrl.value);
     if (descriptor.isErr()) return err(descriptor.error);
+    if (!matchesDirectoryIdentity(entry, descriptor.value)) {
+      return err(
+        new ListingRuleError(
+          "Descriptor kind or builder ID changed. Submit a new URL for review.",
+        ),
+      );
+    }
     const identity = await this.checkIdentity(
       entry.id,
       descriptorUrl.value.origin,
@@ -58,6 +67,21 @@ export class SourceDirectoryChecker {
     );
     if (identity.isErr()) return err(identity.error);
 
+    if (!("catalog" in descriptor.value)) {
+      return ok({
+        descriptor: descriptor.value,
+        aggregates: {
+          modCount: 0,
+          contentTypes: [],
+          previewImageUrls: descriptor.value.previewImageUrls,
+          snapshotId: createHash("sha256")
+            .update(JSON.stringify(descriptor.value))
+            .digest("hex"),
+          latestListingUpdate: null,
+          artifacts: [],
+        },
+      });
+    }
     const catalog = await loadCatalog(reader, descriptor.value);
     if (catalog.isErr()) return err(catalog.error);
     const violations = findListingRuleViolations(catalog.value.listings);

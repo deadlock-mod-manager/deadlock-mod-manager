@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import {
   SourceDirectoryAcceptedResponseSchema,
-  type SourceDirectoryEntryDto,
   SourceDirectoryListResponseSchema,
   SourceDirectoryPingInputSchema,
   SourceDirectoryReportInputSchema,
@@ -19,6 +18,7 @@ import {
   SOURCE_DIRECTORY_LIST_CACHE_KEY,
   SOURCE_DIRECTORY_REPORT_THRESHOLD,
 } from "@/source-directory/constants";
+import { publicDirectory } from "@/source-directory/list";
 import { enqueueSourceDirectoryCheck } from "@/source-directory/queue";
 import { sourceDirectoryRepository } from "@/source-directory/repository";
 
@@ -51,7 +51,7 @@ export const sourceDirectoryRouter = {
       path: "/v2/source-directory",
       summary: "Mod source directory",
       description:
-        "Community mod sources that passed the directory's listing rules. Aggregates only; clients fetch listings from each publisher.",
+        "Community catalogs and moderator-approved browser builders. Clients fetch descriptors from each publisher.",
     })
     .output(SourceDirectoryListResponseSchema)
     .handler(async ({ context }) => {
@@ -60,30 +60,7 @@ export const sourceDirectoryRouter = {
         SOURCE_DIRECTORY_LIST_CACHE_KEY,
         async () => {
           const listed = await sourceDirectoryRepository.listListed();
-          const entries = listed.flatMap((entry): SourceDirectoryEntryDto[] =>
-            entry.sourceId && entry.name
-              ? [
-                  {
-                    id: entry.id,
-                    descriptorUrl: entry.descriptorUrl,
-                    origin: entry.origin,
-                    sourceId: entry.sourceId,
-                    name: entry.name,
-                    description: entry.description,
-                    iconUrl: entry.iconUrl,
-                    homepageUrl: entry.homepageUrl,
-                    modCount: entry.modCount,
-                    contentTypes: entry.contentTypes,
-                    previewImageUrls: entry.previewImageUrls,
-                    lastCatalogChangeAt:
-                      entry.lastCatalogChangeAt?.toISOString() ?? null,
-                    addCount: entry.addCount,
-                    reviewState: entry.reviewState,
-                  },
-                ]
-              : [],
-          );
-          return { entries };
+          return publicDirectory(listed);
         },
         CACHE_TTL.SOURCE_DIRECTORY,
       );
@@ -94,7 +71,7 @@ export const sourceDirectoryRouter = {
     .route({
       method: "POST",
       path: "/v2/source-directory/suggestions",
-      summary: "Suggest a mod source",
+      summary: "Suggest a mod source or browser builder",
     })
     .input(SourceDirectorySuggestInputSchema)
     .output(SourceDirectoryAcceptedResponseSchema)
@@ -127,7 +104,7 @@ export const sourceDirectoryRouter = {
     .route({
       method: "POST",
       path: "/v2/source-directory/ping",
-      summary: "Submit or re-check a mod source",
+      summary: "Submit or re-check a mod source or browser builder",
       description:
         "Unauthenticated. Submits an unknown descriptor URL or queues a re-check of a known one. Rate-limited per URL and per IP.",
     })
@@ -173,7 +150,7 @@ export const sourceDirectoryRouter = {
     .route({
       method: "POST",
       path: "/v2/source-directory/reports",
-      summary: "Report a mod source",
+      summary: "Report a mod source or browser builder",
     })
     .input(SourceDirectoryReportInputSchema)
     .output(SourceDirectoryReportResponseSchema)

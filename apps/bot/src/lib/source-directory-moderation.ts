@@ -106,7 +106,9 @@ export function buildSourceEmbed(
           : "Not fetched yet",
         inline: true,
       },
-      { name: "Mods", value: String(entry.modCount), inline: true },
+      entry.kind === "builder"
+        ? { name: "Type", value: "Browser builder · protocol 1", inline: true }
+        : { name: "Mods", value: String(entry.modCount), inline: true },
       { name: "State", value: formatState(entry), inline: true },
       { name: "Review", value: entry.reviewState, inline: true },
       { name: "Submitted via", value: entry.submittedVia, inline: true },

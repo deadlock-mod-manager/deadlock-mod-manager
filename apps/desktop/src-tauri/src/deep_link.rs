@@ -227,7 +227,7 @@ pub fn handle_deep_link_url(
     return Ok(());
   }
 
-  if let Some(site) = crate::builder_sites::launch_site(data_part) {
+  if let Some(site) = crate::builder_sites::launch_id(data_part) {
     if crate::builder_sites::queue_launch(site) {
       emit_to_main_window(app_handle, EVENT_FORGE_LAUNCH, ())?;
     }
@@ -405,7 +405,7 @@ mod tests {
     let stripped =
       strip_scheme("deadlock-mod-manager://forge/launch").expect("scheme should be recognised");
     assert_eq!(
-      crate::builder_sites::launch_site(stripped).unwrap().id,
+      crate::builder_sites::launch_id(stripped).unwrap(),
       "deadlockforge"
     );
   }

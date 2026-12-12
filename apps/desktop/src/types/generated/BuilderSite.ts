@@ -5,4 +5,8 @@ export type BuilderSite = {
   name: string;
   homepage: string;
   origins: Array<string>;
+  descriptorUrl: string | null;
+  description: string | null;
+  iconUrl: string | null;
+  previewImageUrls: Array<string>;
 };

@@ -71,6 +71,9 @@ export const sourceDirectoryEntries = pgTable(
       .primaryKey()
       .$defaultFn(() => generateId("source_dir").toString()),
     descriptorUrl: text("descriptor_url").notNull(),
+    kind: text("kind", { enum: ["catalog", "builder"] })
+      .notNull()
+      .default("catalog"),
     origin: text("origin").notNull(),
     sourceId: text("source_id"),
     name: text("name"),

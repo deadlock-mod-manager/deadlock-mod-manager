@@ -6,8 +6,9 @@
 //! non-simple request so a preflight always precedes it.
 
 use crate::app_runtime::AppHandle;
-use crate::builder_sites::{BuilderGrant, BuilderSite, SITES};
+use crate::builder_sites::{BuilderGrant, BuilderSite};
 use crate::errors::Error;
+use crate::providers::native_sources::NativeSourceManager;
 use crate::staged_files::{self, Stager};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::{Bytes, Incoming};
@@ -78,8 +79,8 @@ impl Access {
   fn configure(&mut self, sites: &[BuilderSite], grants: &[BuilderGrant]) {
     self.enabled = sites
       .iter()
-      .copied()
       .filter(|site| site.granted_by(grants))
+      .cloned()
       .collect();
     if self
       .slot
@@ -90,8 +91,8 @@ impl Access {
     }
   }
 
-  fn claim(&mut self, site: BuilderSite, now: Instant) -> bool {
-    if !self.enabled.contains(&site)
+  fn claim(&mut self, site: &BuilderSite, now: Instant) -> bool {
+    if !self.enabled.contains(site)
       || self
         .slot
         .as_ref()
@@ -101,7 +102,7 @@ impl Access {
     }
     self.slot = Some(InstallSlot {
       since: now,
-      site,
+      site: site.clone(),
       path: None,
       placing: false,
     });
@@ -204,8 +205,8 @@ fn allowed_origin(sites: &[BuilderSite], origin: Option<&str>) -> Option<Builder
   let origin = origin?;
   sites
     .iter()
-    .copied()
-    .find(|site| site.origins.contains(&origin))
+    .find(|site| site.origins.iter().any(|accepted| accepted == origin))
+    .cloned()
 }
 
 /// Requires a loopback literal, which is what stops a DNS rebind.
@@ -227,24 +228,33 @@ fn is_plausible_vpk(bytes: &[u8]) -> bool {
 
 /// Percent encoded in transit, and stripped of anything path-like because this
 /// becomes a filename.
-fn decode_mod_name(raw: Option<&str>, site: BuilderSite) -> String {
+fn decode_mod_name(raw: Option<&str>, site: &BuilderSite) -> String {
   let decoded = raw
     .and_then(|value| urlencoding::decode(value).ok())
     .map(|value| value.into_owned())
     .unwrap_or_default();
 
-  let cleaned: String = decoded
+  let name = clean_mod_name(&decoded);
+  if name.is_empty() {
+    return clean_mod_name(&format!("{} mod", site.name));
+  }
+  name
+}
+
+fn clean_mod_name(value: &str) -> String {
+  let cleaned: String = value
     .chars()
     .filter(|c| !matches!(c, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*'))
     .filter(|c| !c.is_control())
     .collect();
 
-  let trimmed = cleaned.trim().trim_matches('.').trim();
-  if trimmed.is_empty() {
-    format!("{} mod", site.name)
-  } else {
-    trimmed.chars().take(120).collect()
-  }
+  cleaned
+    .trim()
+    .trim_matches('.')
+    .trim()
+    .chars()
+    .take(120)
+    .collect()
 }
 
 fn decode_optional(raw: Option<&str>) -> Option<String> {
@@ -320,7 +330,7 @@ async fn handle_install(
   let since = Instant::now();
   let Some(abandoned) = ACCESS.lock().ok().and_then(|mut access| {
     access
-      .claim(site, since)
+      .claim(&site, since)
       .then(|| staged_files::drain(Stager::Forge))
   }) else {
     return error_response(StatusCode::TOO_MANY_REQUESTS, "BUSY", Some(origin));
@@ -366,7 +376,10 @@ async fn read_and_dispatch(
     return error_response(StatusCode::BAD_REQUEST, "NOT_A_VPK", Some(origin));
   }
 
-  let name = decode_mod_name(headers.get(NAME_HEADER).and_then(|v| v.to_str().ok()), site);
+  let name = decode_mod_name(
+    headers.get(NAME_HEADER).and_then(|v| v.to_str().ok()),
+    &site,
+  );
   let author = decode_optional(headers.get(AUTHOR_HEADER).and_then(|v| v.to_str().ok()));
 
   let path = match write_temp_vpk(&collected).await {
@@ -529,14 +542,39 @@ async fn bind_first_free() -> Option<(TcpListener, u16)> {
   None
 }
 
+#[tauri::command]
+pub async fn remove_builder_site(
+  state: tauri::State<'_, NativeSourceManager>,
+  site: BuilderSite,
+) -> Result<(), Error> {
+  let _bridge = BRIDGE.lock().await;
+  state.remove_builder(&site).await?;
+  let mut access = ACCESS
+    .lock()
+    .map_err(|_| Error::InvalidInput("Builder access unavailable".into()))?;
+  access.enabled.retain(|enabled| enabled != &site);
+  if access
+    .slot
+    .as_ref()
+    .is_some_and(|slot| !slot.placing && slot.site == site)
+  {
+    access.slot = None;
+  }
+  Ok(())
+}
+
 pub async fn configure(app_handle: AppHandle, grants: &[BuilderGrant]) -> Result<(), Error> {
   let mut bridge = BRIDGE.lock().await;
+  let sites = app_handle
+    .state::<NativeSourceManager>()
+    .builder_sites()
+    .await;
 
   let enabled = {
     let mut access = ACCESS
       .lock()
       .map_err(|_| Error::InvalidInput("Builder access unavailable".to_string()))?;
-    access.configure(SITES, grants);
+    access.configure(&sites, grants);
     !access.enabled.is_empty()
   };
   if !enabled {
@@ -551,7 +589,7 @@ pub async fn configure(app_handle: AppHandle, grants: &[BuilderGrant]) -> Result
 
   let Some((listener, port)) = bind_first_free().await else {
     if let Ok(mut access) = ACCESS.lock() {
-      access.configure(SITES, &[]);
+      access.configure(&sites, &[]);
     }
     return Err(Error::InvalidInput(
       "No free loopback port for the forge bridge".to_string(),
@@ -593,13 +631,18 @@ pub async fn configure(app_handle: AppHandle, grants: &[BuilderGrant]) -> Result
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::builder_sites::FORGE;
+
+  fn sites() -> &'static [BuilderSite] {
+    std::slice::from_ref(&FORGE)
+  }
 
   const OK_ORIGIN: &str = "https://deadlockforge.net";
   const OK_HOST: &str = "127.0.0.1:43120";
 
   fn classify_get(path: &str) -> Decision<'static> {
     classify(
-      SITES,
+      sites(),
       &Method::GET,
       path,
       Some(OK_HOST),
@@ -619,7 +662,7 @@ mod tests {
   #[test]
   fn refuses_a_foreign_origin_before_anything_else() {
     let decision = classify(
-      SITES,
+      sites(),
       &Method::POST,
       "/forge/v1/install",
       Some(OK_HOST),
@@ -635,7 +678,7 @@ mod tests {
   #[test]
   fn refuses_a_missing_origin() {
     let decision = classify(
-      SITES,
+      sites(),
       &Method::GET,
       "/forge/v1/ping",
       Some(OK_HOST),
@@ -651,7 +694,7 @@ mod tests {
   #[test]
   fn refuses_a_rebound_dns_name_even_from_a_good_origin() {
     let decision = classify(
-      SITES,
+      sites(),
       &Method::GET,
       "/forge/v1/ping",
       Some("attacker.example.com:43120"),
@@ -667,7 +710,7 @@ mod tests {
   #[test]
   fn grants_private_network_access_only_when_asked() {
     let asked = classify(
-      SITES,
+      sites(),
       &Method::OPTIONS,
       "/forge/v1/install",
       Some(OK_HOST),
@@ -683,7 +726,7 @@ mod tests {
     );
 
     let not_asked = classify(
-      SITES,
+      sites(),
       &Method::OPTIONS,
       "/forge/v1/install",
       Some(OK_HOST),
@@ -707,7 +750,7 @@ mod tests {
     );
     assert_eq!(
       classify(
-        SITES,
+        sites(),
         &Method::GET,
         "/forge/v1/install",
         Some(OK_HOST),
@@ -722,17 +765,17 @@ mod tests {
   fn refuses_a_second_install_while_one_is_awaiting_an_answer() {
     let now = Instant::now();
     let mut access = Access {
-      enabled: SITES.to_vec(),
+      enabled: sites().to_vec(),
       slot: None,
     };
     let path = Path::new("first.vpk");
-    assert!(access.claim(SITES[0], now));
+    assert!(access.claim(&FORGE, now));
     assert!(access.stage(now, path));
-    assert!(!access.claim(SITES[0], now));
+    assert!(!access.claim(&FORGE, now));
     assert!(access.begin_placement(path));
     assert!(!access.begin_placement(path));
     access.finish(path);
-    assert!(access.claim(SITES[0], now));
+    assert!(access.claim(&FORGE, now));
   }
 
   #[test]
@@ -740,32 +783,33 @@ mod tests {
     let now = Instant::now();
     let later = now + INSTALL_ANSWER_TIMEOUT;
     let mut access = Access {
-      enabled: SITES.to_vec(),
+      enabled: sites().to_vec(),
       slot: None,
     };
     let stale = Path::new("stale.vpk");
-    assert!(access.claim(SITES[0], now));
+    assert!(access.claim(&FORGE, now));
     assert!(access.stage(now, stale));
-    assert!(access.claim(SITES[0], later));
+    assert!(access.claim(&FORGE, later));
     assert!(!access.stage(now, stale));
     assert!(!access.begin_placement(stale));
     assert!(access.stage(later, Path::new("current.vpk")));
     access.finish(stale);
-    assert!(!access.claim(SITES[0], later));
+    assert!(!access.claim(&FORGE, later));
   }
 
   #[test]
   fn consent_is_bound_to_the_builder_and_reviewed_origins() {
     let other = BuilderSite {
-      id: "other",
-      name: "Other",
-      homepage: "https://other.example",
-      origins: &["https://other.example"],
+      id: "other".into(),
+      name: "Other".into(),
+      homepage: "https://other.example".into(),
+      origins: vec!["https://other.example".into()],
+      ..FORGE.clone()
     };
-    let sites = [SITES[0], other];
+    let sites = [FORGE.clone(), other.clone()];
     let grant = BuilderGrant {
-      id: other.id.into(),
-      origins: vec![other.homepage.into()],
+      id: other.id.clone(),
+      origins: vec![other.homepage.clone()],
     };
     let mut access = Access::default();
     access.configure(&sites, std::slice::from_ref(&grant));
@@ -792,20 +836,32 @@ mod tests {
         &Method::POST,
         "/forge/v1/install",
         Some(OK_HOST),
-        Some(other.homepage),
+        Some(&other.homepage),
         false
       ),
       Decision::Install {
-        origin: other.homepage,
-        site: other
+        origin: &other.homepage,
+        site: other.clone()
       }
     );
     let now = Instant::now();
     let path = Path::new("pending.vpk");
-    assert!(access.claim(other, now));
+    assert!(access.claim(&other, now));
+    assert!(access.stage(now, path));
+    let forge_grant = BuilderGrant {
+      id: FORGE.id.clone(),
+      origins: FORGE.origins.clone(),
+    };
+    access.configure(&sites, &[forge_grant]);
+    assert!(!access.begin_placement(path));
+    assert!(!access.claim(&other, now));
+    assert!(access.claim(&FORGE, now));
+    assert_eq!(decode_mod_name(None, &other), "Other mod");
+    access.configure(&sites, std::slice::from_ref(&grant));
+    assert!(access.claim(&other, now));
     assert!(access.stage(now, path));
     let expanded = BuilderSite {
-      origins: &["https://other.example", "https://new.example"],
+      origins: vec!["https://other.example".into(), "https://new.example".into()],
       ..other
     };
     access.configure(&[expanded], std::slice::from_ref(&grant));
@@ -844,12 +900,12 @@ mod tests {
 
   #[test]
   fn accepts_only_the_exact_allowlisted_origins() {
-    assert!(allowed_origin(SITES, Some("https://deadlockforge.net")).is_some());
-    assert!(allowed_origin(SITES, Some("https://www.deadlockforge.net")).is_some());
-    assert!(allowed_origin(SITES, Some("https://deadlockforge.net.evil.com")).is_none());
-    assert!(allowed_origin(SITES, Some("http://deadlockforge.net")).is_none());
-    assert!(allowed_origin(SITES, Some("null")).is_none());
-    assert!(allowed_origin(SITES, None).is_none());
+    assert!(allowed_origin(sites(), Some("https://deadlockforge.net")).is_some());
+    assert!(allowed_origin(sites(), Some("https://www.deadlockforge.net")).is_some());
+    assert!(allowed_origin(sites(), Some("https://deadlockforge.net.evil.com")).is_none());
+    assert!(allowed_origin(sites(), Some("http://deadlockforge.net")).is_none());
+    assert!(allowed_origin(sites(), Some("null")).is_none());
+    assert!(allowed_origin(sites(), None).is_none());
   }
 
   #[test]
@@ -871,20 +927,25 @@ mod tests {
   #[test]
   fn strips_path_separators_from_the_name() {
     assert_eq!(
-      decode_mod_name(Some("Abrams%20Ult%20Airhorn"), SITES[0]),
+      decode_mod_name(Some("Abrams%20Ult%20Airhorn"), &FORGE),
       "Abrams Ult Airhorn"
     );
     assert_eq!(
-      decode_mod_name(Some("..%2F..%2Fetc%2Fpasswd"), SITES[0]),
+      decode_mod_name(Some("..%2F..%2Fetc%2Fpasswd"), &FORGE),
       "etcpasswd"
     );
-    assert_eq!(decode_mod_name(Some(""), SITES[0]), "DeadlockForge mod");
-    assert_eq!(decode_mod_name(None, SITES[0]), "DeadlockForge mod");
+    assert_eq!(decode_mod_name(Some(""), &FORGE), "DeadlockForge mod");
+    assert_eq!(decode_mod_name(None, &FORGE), "DeadlockForge mod");
+    let site = BuilderSite {
+      name: "../Custom:Builder".into(),
+      ..FORGE.clone()
+    };
+    assert_eq!(decode_mod_name(None, &site), "CustomBuilder mod");
   }
 
   #[test]
   fn caps_an_absurdly_long_name() {
     let long = "a".repeat(500);
-    assert_eq!(decode_mod_name(Some(&long), SITES[0]).chars().count(), 120);
+    assert_eq!(decode_mod_name(Some(&long), &FORGE).chars().count(), 120);
   }
 }

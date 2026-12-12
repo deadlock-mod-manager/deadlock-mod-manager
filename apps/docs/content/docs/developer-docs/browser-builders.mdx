@@ -5,11 +5,53 @@ description: Send a VPK created in the browser to the desktop mod manager.
 
 Use this integration when the browser creates a VPK locally. For published files with release IDs and download URLs, see [Build a mod registry](/developer-docs/build-a-mod-registry).
 
-## Request a listing
+## Host a builder descriptor
 
-Open a feature request with the builder name, proposed stable ID, maintainer contact, HTTPS homepage, and every exact HTTPS origin that will send files. Explain how you control each origin, where user data is processed, and how to reproduce a build with a harmless sample. Include any third-party services that handle uploads.
+Host a public JSON file on the same HTTPS origin as the page that sends the VPK. Every page on that origin shares the user's permission, so give your builder a dedicated origin. You can't extend permission to a subdomain, another host or a wildcard.
 
-Maintainers review the site and its integration before adding an entry to the desktop builder registry. Use a dedicated origin because permission covers every page on that origin. Wildcards and user-supplied origins are unsupported. Changes to the origin list require fresh user consent. Listing a mod source doesn't enable builder access.
+For example, if your editor runs at `https://build.example.org/editor`, you could serve this file at `https://build.example.org/builder.json`.
+
+```json
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "id": "example-builder",
+  "name": "Example Builder",
+  "homepage": "https://build.example.org/editor",
+  "description": "Customize hero colors in your browser.",
+  "iconUrl": "https://build.example.org/icon.png",
+  "previewImageUrls": ["https://build.example.org/preview.webp"]
+}
+```
+
+Set both version numbers to `1`. Include the ID, name and homepage. You can omit the description, icon and previews. DMM rejects unrecognized fields.
+
+- Choose a stable ID of 1–64 lowercase letters, digits or hyphens. Start with a letter or digit. DMM accepts one builder per ID and one per origin. It reserves DeadlockForge's ID and origins. If you also publish a catalog on the same origin, give it a different ID.
+- Keep the name to 80 characters and the description to 300. Use plain text without control characters or bidirectional overrides.
+- Use absolute HTTPS URLs up to 2,048 bytes long. Serve the descriptor directly, without redirects, credentials, query strings or fragments. The homepage, icon and previews must use the same host and port as the descriptor.
+- You can include up to three preview images. Serve the icon and previews directly as PNG, JPEG, GIF or WebP with the matching MIME type. Each image can be up to 2 MiB.
+
+## Test your builder in DMM
+
+Anyone with the descriptor URL can add your builder as soon as you publish the file. You don't need a directory listing or a new DMM release.
+
+1. Open **Mod Sources → Builders → Add a builder by URL**. Paste the descriptor URL and choose **Preview builder**.
+2. Check the ID and origin, then choose **Add builder**. DMM fetches the descriptor again. If it changed, preview it again before adding it.
+3. Turn on **1-click imports**, send a sample build and check the confirmation prompt. Remove the builder and add it again. The import switch should be off.
+
+## Submit your builder to the directory
+
+Check **Suggest to the directory** when you add your builder by URL. The box starts unchecked. You can also run this command to submit your URL or ask DMM to check it again.
+
+```sh
+curl -X POST https://api.deadlockmods.app/api/v2/source-directory/ping \
+  -H 'Content-Type: application/json' \
+  -d '{"descriptorUrl":"https://build.example.org/builder.json"}'
+```
+
+DMM checks the descriptor and sends valid submissions to moderators. Once a moderator approves your builder, it appears in **Builders**. DMM periodically checks the descriptor again, and users can report the listing from its card.
+
+A catalog and a builder need separate approvals. If you change your builder's ID or origin, submit a new descriptor URL for review. Users need to add the new builder and grant permission again. If the old builder still uses the same ID or origin, they'll need to remove it first.
 
 ## Connect from a user action
 
@@ -44,6 +86,8 @@ async function sendBuild(vpk, name) {
 
 Send a single raw VPK between 32 bytes and 512 MiB. The optional `X-Forge-Author` header uses the same percent encoding as the name. The browser supplies the origin. DMM derives the site name and homepage from its registry.
 
-If discovery returns `null`, offer a link such as `deadlock-mod-manager://builders/launch?id=deadlockforge` using your registered ID. The legacy `deadlock-mod-manager://forge/launch` link still selects DeadlockForge. A link can only request a review. Ask users to click send again once the manager is ready.
+If discovery returns `null`, offer a link such as `deadlock-mod-manager://builders/launch?id=example-builder`. Use the ID from your descriptor. The legacy `deadlock-mod-manager://forge/launch` link still selects DeadlockForge.
+
+A launch link can ask users to review permissions for a builder they've already added. It can't add a site or grant permission. Ask users to send the mod again once DMM is ready.
 
 HTTP 202 means the mod is waiting for confirmation. HTTP 429 means another request is pending. On other errors, show the failure and let the user retry. Never automatically resend a POST. Accepted mods start disabled in the local library.

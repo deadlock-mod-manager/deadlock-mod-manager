@@ -13,13 +13,18 @@ import { browseNativeSource } from "@/lib/mod-sources";
 import { STALE_TIME_API } from "@/lib/query-constants";
 import { getMachineUid } from "@/lib/tauri-commands";
 
+const directoryQuery = {
+  queryKey: ["source-directory"],
+  queryFn: getSourceDirectory,
+  staleTime: STALE_TIME_API,
+  meta: { skipGlobalErrorHandler: true },
+};
+
 export const useSourceDirectory = () =>
-  useQuery({
-    queryKey: ["source-directory"],
-    queryFn: getSourceDirectory,
-    staleTime: STALE_TIME_API,
-    meta: { skipGlobalErrorHandler: true },
-  });
+  useQuery({ ...directoryQuery, select: (directory) => directory.entries });
+
+export const useBuilderDirectory = () =>
+  useQuery({ ...directoryQuery, select: (directory) => directory.builders });
 
 export const useSuggestToDirectory = () =>
   useMutation({

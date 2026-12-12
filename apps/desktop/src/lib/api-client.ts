@@ -282,7 +282,7 @@ export const deleteProfileBackup = async (id: string) => {
 export const getSourceDirectory = async () =>
   SourceDirectoryListResponseSchema.parse(
     await apiRequest("/api/v2/source-directory"),
-  ).entries;
+  );
 
 export const suggestSourceDirectoryEntry = async (
   input: SourceDirectorySuggestInput,

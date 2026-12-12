@@ -13,6 +13,8 @@ mod types;
 mod validation;
 
 pub use links::{NativeSourceLink, NativeSourceLinkTarget};
+pub(crate) use media::raster_data_url;
+pub(crate) use network::fetch_json;
 pub use network::{artifact_download_client, source_request_client, validate_source_url};
 pub use selection::build_component_selection;
 pub use store::NativeSourceManager;

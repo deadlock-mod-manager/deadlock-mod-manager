@@ -31,7 +31,7 @@ export interface CatalogAggregates {
 }
 
 export interface CheckedSource {
-  descriptor: NormalizedDescriptor;
+  descriptor: NormalizedDescriptor | NormalizedBuilder;
   aggregates: CatalogAggregates;
 }
 
@@ -48,6 +48,15 @@ export interface SourceOrigins {
   api: string[];
   downloads: string[];
   media: string[];
+}
+
+export interface NormalizedBuilder {
+  sourceId: string;
+  name: string;
+  description: string | null;
+  iconUrl: string | null;
+  homepageUrl: string;
+  previewImageUrls: string[];
 }
 
 export interface NormalizedDescriptor {

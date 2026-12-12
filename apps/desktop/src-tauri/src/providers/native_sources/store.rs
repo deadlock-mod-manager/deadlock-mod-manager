@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::io::Write;
 use std::path::PathBuf;
 
+use crate::builder_sites::{BuilderSite, FORGE};
 use crate::errors::Error;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,8 @@ const MAX_HISTORY_RELEASES: usize = 500;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Registry {
+  #[serde(default)]
+  builders: Vec<BuilderSite>,
   sources: BTreeMap<String, StoredSource>,
 }
 
@@ -79,6 +82,50 @@ impl NativeSourceManager {
       Some(message) => Err(Error::Catalog(message.clone())),
       None => Ok(()),
     }
+  }
+
+  pub async fn builder_sites(&self) -> Vec<BuilderSite> {
+    let registry = self.registry.lock().await;
+    std::iter::once(FORGE.clone())
+      .chain(registry.builders.iter().cloned())
+      .collect()
+  }
+
+  pub async fn add_builder(&self, site: BuilderSite) -> Result<(), Error> {
+    self.ensure_available()?;
+    let mut registry = self.registry.lock().await;
+    if site.conflicts_with(&FORGE)
+      || registry
+        .builders
+        .iter()
+        .any(|existing| site.conflicts_with(existing))
+    {
+      return Err(invalid(
+        "A builder with this ID or origin is already registered",
+      ));
+    }
+    registry.builders.push(site);
+    if let Err(error) = self.save(&registry) {
+      registry.builders.pop();
+      return Err(error);
+    }
+    Ok(())
+  }
+
+  pub async fn remove_builder(&self, site: &BuilderSite) -> Result<(), Error> {
+    self.ensure_available()?;
+    let mut registry = self.registry.lock().await;
+    let index = registry
+      .builders
+      .iter()
+      .position(|existing| existing == site)
+      .ok_or_else(|| invalid("Builder is not enrolled"))?;
+    let removed = registry.builders.remove(index);
+    if let Err(error) = self.save(&registry) {
+      registry.builders.insert(index, removed);
+      return Err(error);
+    }
+    Ok(())
   }
 
   pub async fn preview(

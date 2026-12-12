@@ -1,6 +1,8 @@
+import type { SourceDirectoryEntry } from "@deadlock-mods/database";
 import { parsePublicHttpsUrl } from "@deadlock-mods/common/public-network";
 import { err, ok, Result } from "neverthrow";
 import type {
+  RawBuilderDescriptor,
   RawDescriptor,
   SourceArtifact,
   SourceInstallation,
@@ -11,6 +13,7 @@ import { SourceLoadError } from "./errors";
 import type {
   SourceOrigins,
   NormalizedDescriptor,
+  NormalizedBuilder,
 } from "@/types/source-directory";
 
 /*
@@ -66,6 +69,54 @@ export const resolveSourceUrl = (
             `${url.href} is not on an origin the descriptor declares for this operation`,
           ),
     );
+
+export const matchesDirectoryIdentity = (
+  entry: Pick<SourceDirectoryEntry, "kind" | "sourceId">,
+  descriptor: NormalizedDescriptor | NormalizedBuilder,
+): boolean => {
+  if (!entry.sourceId) return true;
+  if ("catalog" in descriptor) return entry.kind === "catalog";
+  return entry.kind === "builder" && descriptor.sourceId === entry.sourceId;
+};
+
+export const validateBuilderDescriptor = (
+  raw: RawBuilderDescriptor,
+  url: URL,
+): Result<NormalizedBuilder, SourceLoadError> => {
+  if (
+    url.href.length > 2048 ||
+    url.href.includes("?") ||
+    url.href.includes("#") ||
+    raw.id === "deadlockforge" ||
+    ["https://deadlockforge.net", "https://www.deadlockforge.net"].includes(
+      url.origin,
+    )
+  ) {
+    return invalid("Reserved builder identity or invalid descriptor URL");
+  }
+  const sameOrigin = (value: string) =>
+    byteLength(value) > 2048
+      ? invalid("Builder URL too long")
+      : resolveSourceUrl(url, value, [url.origin]);
+  const image = (value: string) =>
+    sameOrigin(value).andThen((resource) =>
+      /\.(?:png|jpe?g|gif|webp)$/i.test(resource.pathname)
+        ? ok(resource.href)
+        : invalid("Builder images must be PNG, JPEG, GIF, or WebP"),
+    );
+  return Result.combine([
+    sameOrigin(raw.homepage),
+    raw.iconUrl ? image(raw.iconUrl) : ok(null),
+    Result.combine(raw.previewImageUrls.map(image)),
+  ]).map(([homepage, iconUrl, previewImageUrls]) => ({
+    sourceId: raw.id,
+    name: raw.name,
+    description: raw.description ?? null,
+    homepageUrl: homepage.href,
+    iconUrl,
+    previewImageUrls,
+  }));
+};
 
 const normalizeOrigins = (
   origins: string[],

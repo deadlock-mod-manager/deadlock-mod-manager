@@ -55,7 +55,7 @@ async fn fetch_bounded(value: &str, allow_local_network: bool) -> Result<(String
 
 /// Browser loads cannot inherit native transport's pinned DNS or redirect
 /// policy. Only bounded, verified raster bytes cross the IPC boundary.
-pub(super) async fn raster_data_url(
+pub(crate) async fn raster_data_url(
   value: &str,
   allow_local_network: bool,
 ) -> Result<String, Error> {

@@ -1,5 +1,5 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,9 +17,14 @@ export const useBuilderSites = () =>
     staleTime: Infinity,
   });
 
-type PermissionChange = { site: BuilderSite; enabled: boolean };
+type PermissionChange = {
+  site: BuilderSite;
+  enabled: boolean;
+  remove?: boolean;
+};
 
 export const useBuilderAccess = () => {
+  const client = useQueryClient();
   const { t } = useTranslation();
   return useMutation({
     scope: { id: "builder-access" },
@@ -35,10 +40,16 @@ export const useBuilderAccess = () => {
       }
       await invoke("configure_forge_bridge", { grants });
       if (change) state.setBuilderGrants(grants);
+      if (change?.remove) {
+        await invoke("remove_builder_site", { site: change.site });
+        await client.invalidateQueries({ queryKey: ["builder-sites"] });
+      }
     },
-    onError: (error) => {
+    onError: (error, change) => {
       logger.withError(error).error("Failed to configure builder permissions");
-      toast.error(t("builders.unavailable"));
+      toast.error(
+        t(change?.remove ? "builders.removeFailed" : "builders.unavailable"),
+      );
     },
     meta: { skipGlobalErrorHandler: true },
   });

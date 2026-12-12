@@ -11,6 +11,7 @@ import {
   searchSettings,
 } from "@/lib/settings-search";
 import { usePersistedStore } from "@/lib/store";
+import { useBuilderSites } from "@/hooks/use-forge-bridge";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 
 const SEARCH_HINT_MIN_VISITS = 3;
@@ -22,6 +23,7 @@ type SettingsSearchProps = {
 };
 
 export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
+  const { data: builders } = useBuilderSites();
   const pluginsEnabled = useFeatureEnabled("plugins");
   const autoexecEnabled = useFeatureEnabled("autoexec");
   const skinsEnabled = useFeatureEnabled("skins");
@@ -54,8 +56,20 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
             section.experimental,
           )),
     );
-    return searchSettings(query, (key) => t(key), sections, platform());
+    const translate = (key: string) =>
+      key === "builders.settingsDescription" && builders
+        ? [
+            t(key),
+            ...builders.flatMap((site) => [
+              site.name,
+              site.id,
+              ...site.origins,
+            ]),
+          ].join(" ")
+        : t(key);
+    return searchSettings(query, translate, sections, platform());
   }, [
+    builders,
     query,
     t,
     pluginsEnabled,

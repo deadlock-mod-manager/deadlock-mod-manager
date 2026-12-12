@@ -22,6 +22,7 @@ export const SourceDirectoryEntrySchema = z.object({
 
 export const SourceDirectoryListResponseSchema = z.object({
   entries: z.array(SourceDirectoryEntrySchema),
+  builders: z.array(SourceDirectoryEntrySchema).default([]),
 });
 
 export const SourceDirectorySuggestInputSchema = z.object({

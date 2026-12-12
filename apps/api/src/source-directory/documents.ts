@@ -45,6 +45,34 @@ export const descriptorSchema = z.object({
     .nullish(),
 });
 
+const builderText = (limit: number) =>
+  z
+    .string()
+    .refine(
+      (value) =>
+        value.trim().length > 0 &&
+        [...value].length <= limit &&
+        !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value),
+      "Expected non-empty builder text without control characters",
+    );
+
+export const builderDescriptorSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  protocolVersion: z.literal(1),
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  name: builderText(80),
+  homepage: z.string().url().max(2048),
+  description: builderText(300).nullish(),
+  iconUrl: z.string().url().max(2048).nullish(),
+  previewImageUrls: z.array(z.string().url().max(2048)).max(3).default([]),
+});
+
+export const directoryDescriptorSchema = z.union([
+  descriptorSchema,
+  builderDescriptorSchema,
+]);
+export type RawBuilderDescriptor = z.output<typeof builderDescriptorSchema>;
+
 const artifactSchema = z.object({
   id: z.string(),
   filename: z.string(),

@@ -44,6 +44,7 @@ const successOutcome = (
     expectedState: entry.state,
     transition,
     data: {
+      kind: "catalog" in descriptor ? "catalog" : "builder",
       name: descriptor.name,
       description: descriptor.description,
       iconUrl: descriptor.iconUrl,

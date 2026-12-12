@@ -1,9 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { ok } from "neverthrow";
 import type { z } from "zod";
-import { descriptorSchema, releaseSchema } from "./documents";
+import {
+  builderDescriptorSchema,
+  directoryDescriptorSchema,
+  descriptorSchema,
+  releaseSchema,
+} from "./documents";
 import {
   clampDescription,
+  matchesDirectoryIdentity,
+  validateBuilderDescriptor,
   validateDescriptor,
   validateRelease,
 } from "./validation";
@@ -34,6 +41,77 @@ const descriptor = (overrides: DescriptorInput = {}) =>
     },
     ...overrides,
   });
+
+const builder = {
+  schemaVersion: 1,
+  protocolVersion: 1,
+  id: "example-builder",
+  name: "Example Builder",
+  homepage: "https://mods.example.org/editor",
+  previewImageUrls: ["https://mods.example.org/preview.webp"],
+};
+const builderUrl = new URL("https://mods.example.org/builder.json");
+
+describe("browser builder directory", () => {
+  it("recognizes a builder without a catalog and pins its reviewed identity", () => {
+    const doc = directoryDescriptorSchema.parse(builder);
+    if ("catalog" in doc) throw new Error("Expected a browser builder");
+    const result = validateBuilderDescriptor(doc, builderUrl);
+    if (result.isErr()) throw result.error;
+    expect(result.value.previewImageUrls).toEqual(builder.previewImageUrls);
+    expect(
+      matchesDirectoryIdentity(
+        { kind: "catalog", sourceId: null },
+        result.value,
+      ),
+    ).toBe(true);
+    expect(
+      matchesDirectoryIdentity(
+        { kind: "builder", sourceId: builder.id },
+        result.value,
+      ),
+    ).toBe(true);
+    expect(
+      matchesDirectoryIdentity(
+        { kind: "catalog", sourceId: builder.id },
+        result.value,
+      ),
+    ).toBe(false);
+    expect(
+      matchesDirectoryIdentity(
+        { kind: "builder", sourceId: "other" },
+        result.value,
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    { protocolVersion: 2 },
+    { origins: ["https://other.example.org"] },
+    { id: "builder?query" },
+    { name: "Builder\u202e" },
+    {
+      previewImageUrls: Array.from(
+        { length: 4 },
+        () => builder.previewImageUrls[0],
+      ),
+    },
+  ])("rejects unsupported descriptor fields %j", (overrides) => {
+    expect(
+      directoryDescriptorSchema.safeParse({ ...builder, ...overrides }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    { id: "deadlockforge" },
+    { homepage: "https://another.example.org/editor" },
+    { iconUrl: "https://mods.example.org/logo.svg" },
+    { previewImageUrls: ["https://cdn.example.org/item.png"] },
+  ])("rejects reserved identities and unsafe links %j", (overrides) => {
+    const raw = builderDescriptorSchema.parse({ ...builder, ...overrides });
+    expect(validateBuilderDescriptor(raw, builderUrl).isErr()).toBe(true);
+  });
+});
 
 describe("validateDescriptor", () => {
   it("resolves the catalog and normalizes origins", () => {

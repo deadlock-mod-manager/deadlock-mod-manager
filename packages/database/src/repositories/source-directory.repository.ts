@@ -60,6 +60,7 @@ export type SourceDirectoryCheckData = Partial<
     | "name"
     | "description"
     | "iconUrl"
+    | "kind"
     | "homepageUrl"
     | "sourceId"
     | "modCount"
@@ -645,7 +646,12 @@ export class SourceDirectoryRepository {
           state: sql`case when ${wasHidden} then 'listed' else ${sourceDirectoryEntries.state} end`,
           hiddenReason: sql`case when ${wasHidden} then null else ${sourceDirectoryEntries.hiddenReason} end`,
         })
-        .where(eq(sourceDirectoryEntries.id, entryId))
+        .where(
+          and(
+            eq(sourceDirectoryEntries.id, entryId),
+            isNotNull(sourceDirectoryEntries.sourceId),
+          ),
+        )
         .returning();
       if (!updated) return null;
       await tx
