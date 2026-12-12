@@ -97,4 +97,7 @@ WORKDIR /usr/src/app/apps/api
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD curl -f http://localhost:9000 || exit 1
 
+ARG COMMIT_SHA
+ENV COMMIT_SHA=$COMMIT_SHA
+
 ENTRYPOINT [ "pnpm", "start" ]

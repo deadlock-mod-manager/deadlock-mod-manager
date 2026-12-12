@@ -87,4 +87,7 @@ WORKDIR /usr/src/app/apps/lockdex
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD pnpm health-check || exit 1
 
+ARG COMMIT_SHA
+ENV COMMIT_SHA=$COMMIT_SHA
+
 ENTRYPOINT [ "pnpm", "start" ]

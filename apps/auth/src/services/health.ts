@@ -1,7 +1,7 @@
 import { toErrorMessage } from "@deadlock-mods/common";
 import { db, sql } from "@deadlock-mods/database";
 import { injectable } from "tsyringe";
-import { version } from "@/version";
+import { build } from "@/version";
 import { logger } from "../lib/logger";
 import type { DbHealth, HealthResponse } from "../types/health";
 
@@ -25,7 +25,7 @@ export class HealthService {
     return {
       status: healthy ? "ok" : "degraded",
       db: dbHealth,
-      version,
+      ...build,
     };
   }
 }

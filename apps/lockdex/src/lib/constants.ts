@@ -1,11 +1,11 @@
-import { version } from "../version";
+import { sentryRelease } from "../version";
 import { env } from "./env";
 
 export const SENTRY_OPTIONS = {
   dsn: env.SENTRY_DSN,
   environment: env.NODE_ENV,
   tracesSampleRate: 0.01,
-  release: `lockdex@${version}`,
+  ...sentryRelease,
 };
 
 export const MAX_FILE_SIZE = 256 * 1024 * 1024;

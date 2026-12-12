@@ -12,13 +12,12 @@ import {
   SentrySpanProcessor,
 } from "@sentry/opentelemetry";
 import { env } from "./lib/env";
-import { logger } from "./lib/logger";
-import { version } from "./version";
+import { sentryRelease } from "./version";
 
 const sentryClient = Sentry.init({
   dsn: env.SENTRY_DSN,
   environment: env.NODE_ENV,
-  release: `bot@${version}`,
+  ...sentryRelease,
   skipOpenTelemetrySetup: true,
   tracesSampleRate: 1,
 })!;
@@ -66,4 +65,3 @@ const sdk = new NodeSDK({
 });
 
 sdk.start();
-logger.info("Instrumentation started");

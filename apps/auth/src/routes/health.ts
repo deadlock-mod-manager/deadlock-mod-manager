@@ -1,7 +1,7 @@
 import type { Logger } from "@deadlock-mods/logging";
 import { Hono } from "hono";
 import type { HealthResponse } from "@/types/health";
-import { version } from "@/version";
+import { build } from "@/version";
 
 export const createHealthRouter = ({
   check,
@@ -17,7 +17,7 @@ export const createHealthRouter = ({
       {
         status: "ok",
         db: { alive: true }, // For backward compatibility
-        version,
+        ...build,
       },
       200,
     ),

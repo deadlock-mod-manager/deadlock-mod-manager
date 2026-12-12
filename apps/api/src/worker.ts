@@ -3,6 +3,7 @@ import "./instrument";
 
 import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
 import { BaseWorker } from "@deadlock-mods/queue";
+import * as Sentry from "@sentry/node";
 import { type Context, Hono } from "hono";
 import { cronJobDefinitions } from "./config/cron-jobs";
 import { queueConfigs } from "./config/queues";
@@ -12,7 +13,7 @@ import { redis } from "./lib/redis";
 import { SourceDirectoryCheckProcessor } from "./processors/source-directory-check";
 import { cronService } from "./services/cron";
 import { HealthService } from "./services/health";
-import { version } from "./version";
+import { build } from "./version";
 
 /**
  * Consumes the API cron queue. `index.ts` neither declares nor runs scheduled
@@ -43,7 +44,7 @@ app.get("/health/live", (c: Context) => {
   const worker = getWorkerState();
 
   return c.json(
-    { status: worker.healthy ? "ok" : "stopped", worker, version },
+    { status: worker.healthy ? "ok" : "stopped", worker, ...build },
     worker.healthy ? 200 : 503,
   );
 });
@@ -66,10 +67,12 @@ app.get("/health/ready", async (c: Context) => {
 });
 
 app.get("/", (c: Context) =>
-  c.json({ status: "ok", worker: getWorkerState(), version }, 200),
+  c.json({ status: "ok", worker: getWorkerState(), ...build }, 200),
 );
 
 const main = async () => {
+  Sentry.setTag("role", "worker");
+  logger.withContext({ role: "worker" });
   registerProcessHandlers(logger);
 
   logger.info("Defining cron jobs");

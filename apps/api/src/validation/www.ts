@@ -12,6 +12,7 @@ export const HealthResponseSchema = z.object({
     configured: z.boolean(),
   }),
   version: z.string(),
+  revision: z.string().optional(),
   spec: z.string(),
 });
 

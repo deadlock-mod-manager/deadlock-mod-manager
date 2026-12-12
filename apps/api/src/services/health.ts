@@ -1,6 +1,6 @@
 import { RuntimeError, toErrorMessage } from "@deadlock-mods/common";
 import { db, sql } from "@deadlock-mods/database";
-import { version } from "@/version";
+import { build } from "@/version";
 import { logger } from "../lib/logger";
 import { redis } from "../lib/redis";
 import type { DbHealth, HealthResponse, RedisHealth } from "../types/health";
@@ -55,7 +55,7 @@ export class HealthService {
       status: healthy ? "ok" : "degraded",
       db: dbHealth,
       redis: redisHealth,
-      version,
+      ...build,
       spec: "/docs/openapi.json",
     };
   }
