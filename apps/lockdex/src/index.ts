@@ -1,3 +1,4 @@
+import { exitProcess } from "@deadlock-mods/instrumentation";
 import { BaseWorker } from "@deadlock-mods/queue";
 import { CronPatterns } from "@deadlock-mods/queue/cron";
 import { queueConfigs } from "./config/queues";
@@ -84,8 +85,8 @@ const main = async () => {
 };
 
 if (import.meta.main) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.withError(error).error("Error starting the application");
-    process.exit(1);
+    await exitProcess(1);
   });
 }

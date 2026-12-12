@@ -1,9 +1,8 @@
 import type { SapphireClient } from "@sapphire/framework";
+import { SHUTDOWN_STEP_MS } from "@deadlock-mods/instrumentation";
 import * as Sentry from "@sentry/bun";
 import { logger } from "@/lib/logger";
 import { cronService } from "@/services/cron";
-
-const SHUTDOWN_STEP_MS = 2000;
 
 export interface ShutdownHandler {
   stop: () => void;
@@ -48,9 +47,7 @@ export class ProcessManager {
       this.stop("cron", () => cronService.shutdown()),
     ]);
     await this.stop("discord", () => this.client?.destroy());
-    if (this.exitCode === 1) {
-      await this.stop("sentry", () => Sentry.flush(SHUTDOWN_STEP_MS));
-    }
+    await this.stop("sentry", () => Sentry.close(SHUTDOWN_STEP_MS));
     process.exit(this.exitCode);
   }
 

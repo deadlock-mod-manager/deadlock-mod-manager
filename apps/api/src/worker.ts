@@ -2,7 +2,10 @@
 import "./instrument";
 import "./worker-context";
 
-import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
+import {
+  exitProcess,
+  registerProcessHandlers,
+} from "@deadlock-mods/instrumentation";
 import { BaseWorker } from "@deadlock-mods/queue";
 import { type Context, Hono } from "hono";
 import { cronJobDefinitions } from "./config/cron-jobs";
@@ -94,7 +97,7 @@ const main = async () => {
     logger.info("SIGTERM received, draining in-flight cron jobs");
 
     await Promise.all([cronService.shutdown(), sourceDirectoryWorker.close()]);
-    process.exit(0);
+    await exitProcess(0);
   });
 
   const server = Bun.serve({
@@ -108,8 +111,8 @@ const main = async () => {
 };
 
 if (import.meta.main) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.withError(error).error("Error starting the worker");
-    process.exit(1);
+    await exitProcess(1);
   });
 }

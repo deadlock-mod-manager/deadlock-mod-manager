@@ -66,8 +66,8 @@ if (scenario) {
       },
     },
   }));
-  spyOn(Sentry, "flush").mockImplementation(async () => {
-    process.stdout.write("flush ");
+  spyOn(Sentry, "close").mockImplementation(async () => {
+    process.stdout.write("close ");
     if (scenario === "disabled") {
       await new Promise(() => {});
     }
@@ -94,21 +94,21 @@ if (scenario) {
   it("restarts on a rejection during login even if cleanup fails", () => {
     expect(runBot("reject")).toEqual({
       code: 1,
-      steps: ["cron", "discord", "flush"],
+      steps: ["cron", "discord", "close"],
     });
   }, 25_000);
 
   it("bounds both cron and Sentry when the bot is disabled", () => {
     expect(runBot("disabled")).toEqual({
       code: 1,
-      steps: ["cron", "flush"],
+      steps: ["cron", "close"],
     });
   }, 25_000);
 
   it("escalates a graceful shutdown on rejection without repeating cleanup", () => {
     expect(runBot("overlap")).toEqual({
       code: 1,
-      steps: ["cron", "discord", "flush"],
+      steps: ["cron", "discord", "close"],
     });
   }, 25_000);
 
@@ -117,7 +117,7 @@ if (scenario) {
     (signal) => {
       expect(runBot(signal)).toEqual({
         code: 0,
-        steps: ["cron", "discord"],
+        steps: ["cron", "discord", "close"],
       });
     },
     25_000,
