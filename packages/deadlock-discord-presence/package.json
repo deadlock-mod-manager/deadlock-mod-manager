@@ -6,8 +6,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "cargo build --release",
-    "check": "cargo check",
-    "generate-types": "cargo test --lib --quiet || node -e \"process.exit(0)\""
+    "build": "cargo build --locked --release",
+    "check": "cargo check --locked",
+    "generate-types": "cargo test --locked --lib export_bindings --quiet"
   }
 }
