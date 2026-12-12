@@ -14,10 +14,9 @@ const MAX_BYTES_TO_READ: usize = 200;
 const SEARCH_SEQUENCE: &[u8; 10] = b".valve.net";
 const PATH_END_MARKERS: [u8; 6] = *b" '\0\n\r\"";
 
-/// Get the Steam HTTP cache directory using steamlocate
+/// Steam's HTTP cache directory, in the Steam install the mod manager uses.
 pub fn get_cache_directory() -> Option<PathBuf> {
-  let steam_dir = steamlocate::SteamDir::locate().ok()?;
-  let steam_path = steam_dir.path();
+  let steam_path = crate::commands::state::steam_path().ok()?;
   let cache_path = steam_path.join("appcache").join("httpcache");
 
   if cache_path.exists() && cache_path.is_dir() {

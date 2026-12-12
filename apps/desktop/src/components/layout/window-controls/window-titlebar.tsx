@@ -1,5 +1,6 @@
-import { type HTMLProps, useEffect, useState } from "react";
-import { cn, getOsType, isMacOS } from "@/lib/utils";
+import { platform } from "@tauri-apps/plugin-os";
+import type { HTMLProps } from "react";
+import { cn } from "@/lib/utils";
 import { Windows } from "./windows";
 
 export function WindowTitlebar({
@@ -7,18 +8,15 @@ export function WindowTitlebar({
   children,
   ...props
 }: Readonly<HTMLProps<HTMLDivElement>>) {
-  const [showControls, setShowControls] = useState(false);
-
-  useEffect(() => {
-    getOsType().then((osname) => {
-      setShowControls(!isMacOS(osname));
-    });
-  }, []);
+  // macOS draws its own window buttons over the top-left corner
+  // (titleBarStyle "Overlay" in tauri.macos.conf.json).
+  const isMac = platform() === "macos";
 
   return (
     <div
       className={cn(
         "flex w-full items-center justify-between bg-background",
+        isMac && "pl-20",
         className,
       )}
       data-tauri-drag-region
@@ -26,7 +24,7 @@ export function WindowTitlebar({
       <div className='flex min-w-0 flex-1 items-center' data-tauri-drag-region>
         {children}
       </div>
-      {showControls && <Windows />}
+      {!isMac && <Windows />}
     </div>
   );
 }

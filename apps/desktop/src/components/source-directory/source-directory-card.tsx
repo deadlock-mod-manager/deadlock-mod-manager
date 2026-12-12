@@ -31,7 +31,6 @@ export const SourceDirectoryCard = ({
       <Link
         aria-label={t("sourceDirectory.openSource", { name: entry.name })}
         className='flex flex-1 flex-col focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset'
-        draggable='false'
         to={`/sources/${encodeURIComponent(entry.id)}`}>
         <SourcePreviewStrip urls={entry.previewImageUrls} />
         <div className='flex flex-1 flex-col gap-3 px-4 pb-4'>

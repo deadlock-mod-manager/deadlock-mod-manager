@@ -17,7 +17,6 @@ export const GameBananaSourceCard = () => {
       <Link
         aria-label={t("sourceDirectory.openInStore")}
         className='flex flex-1 flex-col focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset'
-        draggable='false'
         to='/mods'>
         <SourcePreviewStrip urls={previews.data ?? []} />
         <div className='flex flex-1 flex-col gap-3 px-4 pb-4'>

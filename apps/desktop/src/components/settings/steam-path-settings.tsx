@@ -7,6 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
+import { MacBottlePathHint } from "@/components/settings/mac-bottle-path-hint";
 import { SettingToggleRow } from "@/components/settings/setting-row";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
@@ -118,6 +119,7 @@ export const SteamPathSettings = () => {
               <FolderOpen className='h-4 w-4' />
             </Button>
           </div>
+          <MacBottlePathHint />
         </div>
       )}
     </div>

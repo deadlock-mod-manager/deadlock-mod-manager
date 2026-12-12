@@ -1,6 +1,5 @@
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
 import type {
-  DragEvent as ReactDragEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   ReactNode,
@@ -21,11 +20,6 @@ type Props = {
   scrollerRef: RefObject<HTMLDivElement | null>;
   className?: string;
   children: ReactNode;
-};
-
-// Stops the webview's native drag from picking up card images.
-const onDragStart = (event: ReactDragEvent<HTMLElement>) => {
-  event.preventDefault();
 };
 
 const useDragScroll = (scrollerRef: RefObject<HTMLElement | null>) => {
@@ -89,7 +83,6 @@ const useDragScroll = (scrollerRef: RefObject<HTMLElement | null>) => {
     onPointerUp: endDrag,
     onPointerCancel: endDrag,
     onClickCapture,
-    onDragStart,
   };
 };
 
@@ -107,7 +100,7 @@ export const RailScrollArea = ({ scrollerRef, className, children }: Props) => {
       viewportRef={scrollerRef}>
       <div
         className={cn(
-          "flex w-max select-none px-1 pb-7 data-[dragging=true]:cursor-grabbing [&_img]:[-webkit-user-drag:none]",
+          "flex w-max select-none px-1 pb-7 data-[dragging=true]:cursor-grabbing",
           className,
         )}
         {...dragScrollHandlers}>

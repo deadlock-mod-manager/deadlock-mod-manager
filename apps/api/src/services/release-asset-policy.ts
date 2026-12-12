@@ -29,6 +29,7 @@ export const parseReleaseAsset = (
   filename: string,
 ): ParsedReleaseAsset | null => {
   const name = filename.toLowerCase();
+  if (name.endsWith(".json")) return null;
   const runtime = getRuntime(name);
 
   // The Microsoft Store installer is only linked from the Store listing.
@@ -90,11 +91,13 @@ export const parseReleaseAsset = (
     name.includes("macos") ||
     name.includes("darwin")
   ) {
-    const architecture = name.includes("arm64")
-      ? "arm64"
-      : name.includes("x64") || name.includes("x86_64")
-        ? "x64"
-        : "universal";
+    // Tauri names Apple Silicon builds `_aarch64.dmg`.
+    const architecture =
+      name.includes("arm64") || name.includes("aarch64")
+        ? "arm64"
+        : name.includes("x64") || name.includes("x86_64")
+          ? "x64"
+          : "universal";
     return {
       platform: "macos",
       architecture,

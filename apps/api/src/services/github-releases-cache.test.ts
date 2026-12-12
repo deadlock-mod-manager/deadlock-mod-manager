@@ -8,22 +8,49 @@ const { GitHubReleasesService } = await import("./github-releases");
 
 const now = Date.parse("2026-10-19T12:00:00Z");
 const expired = now + 16 * 60 * 1000;
-const releaseResponse = (version = "1.2.3") =>
-  Response.json([
-    {
-      tag_name: `v${version}`,
-      name: version,
-      body: "Release notes",
-      published_at: "2026-10-18T00:00:00Z",
-      assets: [],
-      draft: false,
-      prerelease: false,
-    },
-  ]);
+const createRelease = (version = "1.2.3") => ({
+  tag_name: `v${version}`,
+  name: version,
+  body: "Release notes",
+  published_at: "2026-10-18T00:00:00Z",
+  assets: [],
+  draft: false,
+  prerelease: false,
+});
+const releaseResponse = (version?: string) =>
+  Response.json([createRelease(version)]);
 
 afterEach(() => mock.restore());
 
 describe("GitHub release request caching", () => {
+  it("keeps the previous stable Mac update while a newer release is missing its manifest", async () => {
+    const release = createRelease();
+    const assets = [
+      {
+        name: "latest-macos.json",
+        download_count: 0,
+        browser_download_url: "https://example.test/latest-macos.json",
+        size: 256,
+        content_type: "application/json",
+      },
+    ];
+    spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json([
+        {
+          ...release,
+          tag_name: "v1.2.5",
+          published_at: "2026-10-19T00:00:00Z",
+        },
+        { ...release, tag_name: "nightly", prerelease: true, assets },
+        { ...release, tag_name: "v1.2.4", draft: true, assets },
+        { ...release, assets },
+      ]),
+    );
+    const service = new GitHubReleasesService();
+    expect(await service.latestStableMacTag()).toBe("v1.2.3");
+    expect((await service.fetchReleases()).latest.version).toBe("1.2.5");
+  });
+
   it("shares a single upstream request among concurrent callers", async () => {
     const pending = Promise.withResolvers<Response>();
     const fetch = spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
