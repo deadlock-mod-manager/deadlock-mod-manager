@@ -215,9 +215,6 @@ importers:
       '@types/bun':
         specifier: ^1.4.5
         version: 1.4.5
-      '@types/pg':
-        specifier: ^8.20.0
-        version: 8.20.0
       '@types/uuid':
         specifier: ^10.0.0
         version: 10.0.0

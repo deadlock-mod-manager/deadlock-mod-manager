@@ -1,5 +1,11 @@
 import { Button } from "@deadlock-mods/ui/components/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@deadlock-mods/ui/components/tooltip";
 import { Music, Pause, Play } from "@deadlock-mods/ui/icons";
+import { useTranslation } from "react-i18next";
 import { useGlobalAudio } from "@/hooks/use-global-audio";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +52,9 @@ const AudioPlayerPreview = ({
   className,
   onPlayClick,
 }: AudioPlayerPreviewProps) => {
+  const { t } = useTranslation();
   const { isPlaying, togglePlayback } = useGlobalAudio(audioUrl, audioUrl);
+  const label = isPlaying ? t("mods.pause") : t("mods.preview");
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -70,25 +78,35 @@ const AudioPlayerPreview = ({
     );
   };
 
+  const button = (
+    <Button
+      aria-label={label}
+      className={getCompactButtonClasses()}
+      onClick={handleClick}
+      size={styles.buttonSize}
+      variant='outline'>
+      {isPlaying ? (
+        <Pause className='h-4 w-4' />
+      ) : (
+        <Play className={cn("h-4 w-4", variant === "compact" && "ml-0.5")} />
+      )}
+      {variant !== "compact" && label}
+    </Button>
+  );
+
   return (
     <div className={cn(styles.container, className)} onClick={handleClick}>
       <div className={styles.content}>
         {variant !== "compact" && <Music className={styles.icon} />}
         {variant === "hero" && <div className='mb-6' />}
-        <Button
-          className={getCompactButtonClasses()}
-          onClick={handleClick}
-          size={styles.buttonSize}
-          variant='outline'>
-          {isPlaying ? (
-            <Pause className='h-4 w-4' />
-          ) : (
-            <Play
-              className={cn("h-4 w-4", variant === "compact" && "ml-0.5")}
-            />
-          )}
-          {variant !== "compact" && (isPlaying ? "Pause" : "Preview")}
-        </Button>
+        {variant === "compact" ? (
+          <Tooltip>
+            <TooltipTrigger asChild>{button}</TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
+        ) : (
+          button
+        )}
       </div>
     </div>
   );

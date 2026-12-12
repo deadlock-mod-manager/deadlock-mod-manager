@@ -3,6 +3,7 @@ import { platform } from "@tauri-apps/plugin-os";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
+import { isExperimentalFeatureOn } from "@/lib/features";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import {
   SETTINGS_SEARCH_INDEX,
@@ -24,6 +25,9 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
   const pluginsEnabled = useFeatureEnabled("plugins");
   const autoexecEnabled = useFeatureEnabled("autoexec");
   const skinsEnabled = useFeatureEnabled("skins");
+  const experimentalFeatures = usePersistedStore(
+    (state) => state.experimentalFeatures,
+  );
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -43,10 +47,22 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
         (section.id !== "match-sync" || isMatchSyncBuilt()) &&
         (section.tab !== "plugin" || pluginsEnabled) &&
         (section.tab !== "autoexec" || autoexecEnabled) &&
-        (section.id !== "hero-skins" || skinsEnabled),
+        (section.id !== "hero-skins" || skinsEnabled) &&
+        (!section.experimental ||
+          isExperimentalFeatureOn(
+            { experimentalFeatures },
+            section.experimental,
+          )),
     );
     return searchSettings(query, (key) => t(key), sections, platform());
-  }, [query, t, pluginsEnabled, autoexecEnabled, skinsEnabled]);
+  }, [
+    query,
+    t,
+    pluginsEnabled,
+    autoexecEnabled,
+    skinsEnabled,
+    experimentalFeatures,
+  ]);
 
   useEffect(() => {
     const focusOnFind = (event: KeyboardEvent) => {

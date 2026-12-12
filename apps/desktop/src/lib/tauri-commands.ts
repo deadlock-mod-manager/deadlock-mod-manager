@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { GameActivityDto } from "@/types/generated/GameActivityDto";
 import type { AnalyzeAddonsResult } from "@/types/mods";
 import type { ProfileVpkSnapshot } from "@/types/profiles";
 import { BASE_URL } from "./api-client";
@@ -26,6 +27,11 @@ export const initializeApiUrl = async (apiUrl = BASE_URL): Promise<void> => {
 export const isGameRunning = async () => {
   return !!(await invoke("is_game_running"));
 };
+
+export type GameActivitySnapshot = GameActivityDto;
+
+export const getGameActivity = () =>
+  invoke<GameActivitySnapshot>("get_game_activity");
 
 export const backupGameInfo = async () => {
   return await invoke("backup_gameinfo");

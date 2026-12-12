@@ -18,10 +18,15 @@ pub mod classify;
 pub mod console;
 pub mod dumps;
 pub mod fingerprint;
+mod running;
 pub mod steam_log;
 pub mod store;
 pub mod types;
 pub(crate) mod waiter;
+
+#[cfg(target_os = "linux")]
+pub use running::note_running;
+pub use running::{current_run_log, note_processes, running_since};
 
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -202,6 +207,7 @@ pub fn on_launch_confirmed() {
 /// Called with every process scan the app does anyway (the frontend polls
 /// `is_game_running`), so sessions started outside the app are tracked too.
 pub fn observe(processes: &[GameProcess]) {
+  note_processes(processes);
   let Some(process) = processes
     .iter()
     .min_by_key(|process| (process.start_time, process.pid))
@@ -578,7 +584,28 @@ fn finalize(
     dmm_stop_requested,
     ..record
   };
+  let console_log = console::console_log_path(&record.game_path);
+  let stamp = record
+    .started_at
+    .with_timezone(&chrono::Local)
+    .format("%Y%m%d-%H%M%S")
+    .to_string();
   let report = analyze(record, observed, recovered, later_run);
+  let sessions_dir = tracker().sessions_dir.clone();
+  // `console_clean` is only read from a log this run wrote.
+  if report.console_clean.is_some()
+    && let Some(sessions_dir) = sessions_dir
+  {
+    let outcome = format!("{:?}", report.classification).to_lowercase();
+    if let Err(error) = console::keep_copy(
+      &console_log,
+      &sessions_dir.join("console"),
+      &stamp,
+      &outcome,
+    ) {
+      log::warn!("Could not keep a copy of console.log: {error}");
+    }
+  }
   log::info!(
     "Deadlock session {} ended: {:?} (exit code {:?} from {:?}, dump {:?}, console clean {:?}, uptime {:?}s)",
     report.session_id,

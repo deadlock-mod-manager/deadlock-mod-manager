@@ -54,7 +54,7 @@ tauri-plugin-http = "2.8.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 semver = "1"
-ts-rs = { version = "11.1.0", features = ["serde-compat"] }
+ts-rs = { version = "11.1.0", features = ["serde-compat", "serde-json-impl"] }
 tauri-plugin-os = "2.4.0"
 tauri-plugin-store = "2.5.0"
 tauri-plugin-fs = "2.7.1"
@@ -115,6 +115,8 @@ dirs = "6"
 ttf-parser = "0.24"
 hex = "0.4"
 base64 = "0.22"
+# Already in the tree; the OS CSPRNG for sync sign-in secrets.
+getrandom = "0.3"
 flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 keyvalues-parser = "0.2"
@@ -146,6 +148,7 @@ windows = { version = "0.58", features = [
   "Win32_Security_Cryptography",
   "Win32_Foundation",
   "Win32_System_Com",
+  "Win32_System_RestartManager",
   "Win32_System_Threading",
   "Win32_System_Wmi",
 ] }

@@ -532,9 +532,11 @@ export const GamePresenceSettings = () => {
                 </div>
 
                 <DiscordPreviewCard
+                  heroName={sampleValues.hero}
                   noDetailsText={t("gamePresence.previewNoDetails")}
                   previewDetails={previewDetails}
                   previewState={previewState}
+                  image={selectedRow.previewImage}
                   showPartySize={previewShowsPartySize}
                 />
               </div>

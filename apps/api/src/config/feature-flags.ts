@@ -5,6 +5,14 @@ import type { FeatureFlagDefinition } from "@deadlock-mods/feature-flags";
  */
 export const featureFlagDefinitions: FeatureFlagDefinition[] = [
   {
+    name: "license-edit-restrictions",
+    description:
+      "Let the license classifier write edit_restricted policy rules; switch on only once every API pod serves policy manifest v2",
+    type: "boolean",
+    defaultValue: false,
+    exposed: false,
+  },
+  {
     name: "remlock-release",
     description:
       "Show Remlock and use it by default for players without a theme",

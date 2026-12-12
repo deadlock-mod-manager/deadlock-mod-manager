@@ -226,6 +226,17 @@ where
   )
 }
 
+/// GameBanana fills in a new file's checksum a moment after upload, and a
+/// response cached in that window reports it as `""`. That means "not known
+/// yet", not a checksum every download would fail against.
+fn deserialize_md5<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+  D: serde::Deserializer<'de>,
+{
+  let value = Option::<String>::deserialize(deserializer)?;
+  Ok(value.filter(|md5| !md5.trim().is_empty()))
+}
+
 fn deserialize_percentage<'de, D>(deserializer: D) -> Result<Option<u8>, D::Error>
 where
   D: serde::Deserializer<'de>,
@@ -390,7 +401,11 @@ pub struct SubmissionFile {
   pub date_added: Option<i64>,
   #[serde(rename = "_sDownloadUrl", default)]
   pub download_url: String,
-  #[serde(rename = "_sMd5Checksum", default)]
+  #[serde(
+    rename = "_sMd5Checksum",
+    default,
+    deserialize_with = "deserialize_md5"
+  )]
   pub md5: Option<String>,
   #[serde(rename = "_sDescription", default)]
   pub description: Option<String>,
@@ -739,7 +754,7 @@ fn string_field(fields: &serde_json::Map<String, serde_json::Value>, key: &str) 
 mod tests {
   use super::{
     BulkHydration, CollectionDescription, DownloadPage, FileserverPage, IndexPage, Profile,
-    UpdateSnapshot, core_error,
+    SubmissionFile, UpdateSnapshot, core_error,
   };
   use crate::providers::SubmissionRef;
 
@@ -1025,6 +1040,26 @@ mod tests {
 
     let parsed_multi = UpdateSnapshot::parse_many(multi, &[mod_ref, sound_ref]);
     assert!(parsed_multi.iter().all(Option::is_some));
+  }
+
+  #[test]
+  fn treats_an_empty_md5_as_unknown() {
+    let file = |md5: serde_json::Value| {
+      serde_json::from_value::<SubmissionFile>(serde_json::json!({
+        "_idRow": 9,
+        "_sFile": "archive.zip",
+        "_sMd5Checksum": md5
+      }))
+      .unwrap()
+      .md5
+    };
+    assert_eq!(file(serde_json::json!("")), None);
+    assert_eq!(file(serde_json::json!("  ")), None);
+    assert_eq!(file(serde_json::Value::Null), None);
+    assert_eq!(
+      file(serde_json::json!("a64a0e51930cb356581d3de2b3fa7a09")).as_deref(),
+      Some("a64a0e51930cb356581d3de2b3fa7a09")
+    );
   }
 
   #[test]

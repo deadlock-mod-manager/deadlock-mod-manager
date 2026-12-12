@@ -2,6 +2,7 @@
 import type { FinishedMatch } from "./FinishedMatch";
 import type { LiveMatch } from "./LiveMatch";
 import type { LiveScoreboard } from "./LiveScoreboard";
+import type { MatchmakingState } from "./MatchmakingState";
 
 export type LiveMatchStatus = {
   /**
@@ -28,4 +29,5 @@ export type LiveMatchStatus = {
    * The match played last, until matchmaking starts again.
    */
   lastMatch: FinishedMatch | null;
+  matchmaking: MatchmakingState;
 };

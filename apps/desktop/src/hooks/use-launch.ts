@@ -25,6 +25,7 @@ import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import logger from "@/lib/logger";
+import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
 import { ModStatus } from "@/types/mods";
@@ -61,6 +62,7 @@ export const useLaunch = () => {
   const { randomize } = useLaunchRandomizer();
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
+  const squadsLaunch = useSquadsLaunch();
   const {
     begin: beginLaunch,
     finish: finishLaunch,
@@ -164,6 +166,10 @@ export const useLaunch = () => {
     const clearProgress = () => clear(launchId);
     const isCancelled = () =>
       useLaunchProgress.getState().isCancelled(launchId);
+    const cancel = new AbortController();
+    const stopWatchingCancel = useLaunchProgress.subscribe((state) => {
+      if (state.isCancelled(launchId)) cancel.abort();
+    });
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
@@ -188,10 +194,15 @@ export const useLaunch = () => {
       const randomizerStep = vanilla
         ? null
         : launchRandomizerStep(usePersistedStore.getState());
-      startProgress(
-        randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
-        modCount,
-      );
+      const squads = squadsLaunch.begin({
+        launchId,
+        cancelled: cancel.signal,
+        modded: !vanilla,
+      });
+      const preparingSteps: LaunchStep[] = randomizerStep
+        ? [randomizerStep, ...squads.steps]
+        : squads.steps;
+      startProgress([...preparingSteps, ...backendSteps], modCount);
       await releasePreviewBeforeLaunch();
       if (isCancelled()) {
         clearProgress();
@@ -199,8 +210,17 @@ export const useLaunch = () => {
         attempt.finish("cancelled");
         return;
       }
+      await squads.settle();
       if (randomizerStep) {
-        await randomize();
+        await randomize(squads.lockedForRoll());
+      }
+      if (!vanilla) {
+        if (!(await squads.receive(backendSteps))) {
+          clearProgress();
+          logger.info("Launch cancelled at the missing squad skins prompt");
+          attempt.finish("cancelled");
+          return;
+        }
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
       }
@@ -215,6 +235,9 @@ export const useLaunch = () => {
       const profileFolder = vanilla
         ? null
         : (activeProfile?.folderName ?? null);
+
+      // After squad skins, which may add mods the HUD must load after.
+      await squads.prepare(profileFolder);
 
       // Dialogs replace the checklist; starting the game brings it back.
       if (!vanilla && !(await prepareModFixes(profileFolder, clearProgress))) {
@@ -250,6 +273,7 @@ export const useLaunch = () => {
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
             }
+            if (!(await squads.beforeStart())) return false;
             return startGame(args);
           },
           () => {
@@ -315,6 +339,7 @@ export const useLaunch = () => {
         ),
       );
     } finally {
+      stopWatchingCancel();
       resumeAutoReset();
     }
   };

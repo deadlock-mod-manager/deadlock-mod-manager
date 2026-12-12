@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "2eae1c03e9d50fa8a4098fc1e22cba1fc1c94546",
-    "sha256": "ca845520078cde260da39d72bbccdc1f3c2cc1923014e6e6ca9a7723bd1c8c88",
-    "revision": 11308769,
-    "versionDate": "Dec 04 2026"
+    "commit": "f860ce84f2090472c5effd4590dc34b1e610b7db",
+    "sha256": "2f11e8eef73ad50874a79e45cfa69af181bc91435d76f60c508e3512e958c844",
+    "revision": 11332906,
+    "versionDate": "Dec 10 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
@@ -17,6 +17,12 @@
       "path": "game/citadel/gameinfo.gi",
       "steamInf": "game/citadel/steam.inf",
       "versions": [
+        {
+          "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
+          "date": "2026-12-10",
+          "build": 6905,
+          "sha256": "3ee477b7ecb7a9f86c7822168fef1cc794a5bdfd54738b61d5ec910ac8a25a1c"
+        },
         {
           "commit": "10c3b1ddab77d16249cc5fbeffffad84315432cc",
           "date": "2026-11-18",
@@ -281,6 +287,18 @@
       "path": "DumpSource2/convars.txt",
       "since": "2026-03-01",
       "versions": [
+        {
+          "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
+          "date": "2026-12-10",
+          "build": 6905,
+          "sha256": "36830f459b1896b8cddf700f41e2060f544659499a2734d1f1b4876eaebc64f9"
+        },
+        {
+          "commit": "741383d8ab9953c63d42ebff59b51ea180805e1f",
+          "date": "2026-12-07",
+          "build": 6899,
+          "sha256": "af1d9b88676f58aa8a0c60536e6e1c51433b3a1fbeab8e1b8dc7c3946009c949"
+        },
         {
           "commit": "580cde9aec07ccddd1ae63366ba5e836b0e1d153",
           "date": "2026-11-30",
@@ -660,9 +678,9 @@
     "sqooky-default": {
       "repo": "Sqooky/OptimizationLock",
       "path": "Sqooky's .gi/gameinfo.gi",
-      "commit": "ff494a9732b94ec84a1228ddfe1f475d93cb9aaf",
-      "date": "2026-11-30",
-      "sha256": "f938ecddf60ecb5caa25d4fa2feae6357d4cb9465a91bffca743b932e2916eed"
+      "commit": "5b2cb63cd13b9ecc04298912ac7dca83b17314ef",
+      "date": "2026-12-11",
+      "sha256": "ed6513a4d89e90eb773b1a461daee1a47e450f2581b5147ee3cfe07bca12bbae"
     },
     "sqooky-eskay": {
       "repo": "Sqooky/OptimizationLock",
@@ -784,7 +802,7 @@
       "md5": "de4b404c97ef4c6b368e5961c0c8969e",
       "name": "Optimisationlock - Competitive FPS Optimisations",
       "author": "Maidehnless",
-      "downloads": 59350,
+      "downloads": 65298,
       "updatedAt": "2026-04-08"
     },
     "658776": {
@@ -793,7 +811,7 @@
       "md5": "04e1c4ded0c863a8e482b7869c189e66",
       "name": "Deadlock Competitive Config",
       "author": "SHR1KN",
-      "downloads": 17791,
+      "downloads": 19613,
       "updatedAt": "2026-05-31"
     },
     "671812": {
@@ -811,7 +829,7 @@
       "md5": "fa507f4ea07871200121859600875312",
       "name": "Max Fps but with Small Changes",
       "author": "Tysen98",
-      "downloads": 24438,
+      "downloads": 27571,
       "updatedAt": "2026-05-24"
     },
     "722944": {
@@ -820,7 +838,7 @@
       "md5": "bc5da539fd3e16000ebc07837cee91ff",
       "name": "SideLock[mb best fps cfg]",
       "author": "hitmeupwhenyourelonely",
-      "downloads": 12859,
+      "downloads": 14204,
       "updatedAt": "2026-10-01"
     }
   }

@@ -9,6 +9,7 @@ import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-r
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
+import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
 
@@ -19,6 +20,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
   const queryClient = useQueryClient();
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
+  const squadsLaunch = useSquadsLaunch();
 
   const launchMapMutation = useMutation({
     mutationFn: async (mapName: string) => {
@@ -36,10 +38,12 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
         const additionalArgs = await getAdditionalArgs();
 
+        const finishSquadsHud = await squadsLaunch.prepareHud(profileFolder);
         if (!(await prepareModFixes(profileFolder, () => {}))) return false;
         const launched = await launchWithCompatibilityReview(
           async () => {
             if (isCancelled(launchId)) return false;
+            await finishSquadsHud();
             return startGame({
               vanilla: false,
               additionalArgs,

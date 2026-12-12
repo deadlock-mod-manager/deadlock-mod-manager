@@ -6,6 +6,7 @@ import { useConfirm } from "@/components/providers/alert-dialog";
 import { downloadManager } from "@/lib/download/manager";
 import { invokeGuarded } from "@/lib/game-guard";
 import logger from "@/lib/logger";
+import { noteSquadsHudTurnedOff } from "@/lib/squads/squads-hud-library";
 import { type BulkActionRecap, runBulkModAction } from "@/lib/mods/bulk-action";
 import { setBulkActionRecap } from "@/lib/mods/bulk-action-recaps";
 import { usePersistedStore } from "@/lib/store";
@@ -56,6 +57,7 @@ export const useDeleteMods = () => {
             profileFolder,
           });
           removeMod(mod.remoteId);
+          noteSquadsHudTurnedOff(mod);
         },
         hintFor: (error) =>
           error.kind === "vpkInUse" ? t("mods.deleteErrorVpkInUse") : undefined,

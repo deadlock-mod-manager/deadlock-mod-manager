@@ -126,6 +126,8 @@ export type ModsState = {
     fileTree?: ModFileTree,
     profileId?: ProfileId,
   ) => void;
+  /** The user accepted a squad download, so squad reception no longer removes it. */
+  keepSquadDownload: (remoteId: string) => void;
   setSelectedDownloads: (
     remoteId: string,
     downloads: ModDownloadItem[],
@@ -189,6 +191,11 @@ export const modsDeepMergeKeys =
 
 type ModsSliceStore = ModsState &
   Pick<State, "profiles" | "activeProfileId" | "bumpProfileSyncRevision">;
+
+const withoutSquadMark = ({
+  downloadedForSquad: _downloadedForSquad,
+  ...mod
+}: LocalMod): LocalMod => mod;
 
 export const createModsSlice: StateCreator<
   ModsSliceStore,
@@ -660,7 +667,7 @@ export const createModsSlice: StateCreator<
           mod.remoteId !== remoteId
             ? mod
             : {
-                ...mod,
+                ...(vpks.length > 0 ? withoutSquadMark(mod) : mod),
                 status: vpks.length > 0 ? ModStatus.Installed : mod.status,
                 installedVpks: vpks,
                 installedFileTree: fileTree,
@@ -670,6 +677,26 @@ export const createModsSlice: StateCreator<
         ),
       );
     });
+  },
+
+  keepSquadDownload: (remoteId) => {
+    if (
+      !get().localMods.some(
+        (mod) => mod.remoteId === remoteId && mod.downloadedForSquad,
+      )
+    ) {
+      return;
+    }
+    get().bumpProfileSyncRevision(get().activeProfileId);
+    set((state) =>
+      applyToModsInProfile(state, state.activeProfileId, (mods) =>
+        mods.map((mod) =>
+          mod.remoteId === remoteId && mod.downloadedForSquad
+            ? withoutSquadMark(mod)
+            : mod,
+        ),
+      ),
+    );
   },
 
   setSelectedDownloads: (remoteId, downloads, requestedProfileId) =>

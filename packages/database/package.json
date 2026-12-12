@@ -3,7 +3,9 @@
   "version": "2.6.1",
   "exports": {
     ".": "./src/client.ts",
-    "./schema/source-directory": "./src/schema/source-directory.ts"
+    "./schema/source-directory": "./src/schema/source-directory.ts",
+    "./schema/mod-licenses": "./src/schema/mod-licenses.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "test": "bun test",

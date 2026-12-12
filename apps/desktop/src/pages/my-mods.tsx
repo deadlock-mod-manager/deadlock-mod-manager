@@ -43,8 +43,6 @@ import {
   FileOutput,
   FolderOpen,
   Layers,
-  LayoutGrid,
-  LayoutList,
   Power,
   PowerOff,
   RefreshCw,
@@ -113,13 +111,18 @@ import type {
   FilterMode,
   MapQuickFilter,
 } from "@/lib/store/slices/ui";
-import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
+import {
+  enabledByEnableAll,
+  isInstalledModWithVpks,
+} from "@/lib/mods/installed-helpers";
 import { healthByModId } from "@/lib/mods/mod-health";
 import { cn, isModOutdated } from "@/lib/utils";
 import { useThemeBackdropSurfaceStyle } from "@/plugins/themes/components/theme-backdrop";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import { ModsPagination } from "@/components/my-mods/library/mods-pagination";
-import { ViewMode } from "@/components/my-mods/library/library-types";
+import { ViewMode } from "@/lib/store/slices/ui";
+import { ToolbarGroup } from "@/components/shared/toolbar-group";
+import { ViewModeToggle } from "@/components/shared/view-mode-toggle";
 import { ModsList } from "@/components/my-mods/library/mods-list";
 
 const PAGE_SIZE = 20;
@@ -471,7 +474,6 @@ const MyMods = () => {
     disabledModsCount,
     enabledVpkFileCount,
   } = useMemo(() => {
-    // Enable all leaves randomized groups to the launch roll.
     const rolled = randomizedGroupModIds(modGroups);
     let enabled = 0;
     let enableable = 0;
@@ -481,7 +483,7 @@ const MyMods = () => {
         enabled++;
         vpkFiles += mod.installedVpks?.length ?? 0;
       }
-      if (mod.status === ModStatus.Downloaded && !rolled.has(mod.remoteId)) {
+      if (enabledByEnableAll(mod, rolled)) {
         enableable++;
       }
     }
@@ -903,46 +905,15 @@ const MyMods = () => {
                         </span>
                       </TabsTrigger>
                     </TabsList>
-                    <div className='ml-auto flex h-9 items-center gap-0.5 rounded-lg border border-border/50 bg-secondary/40 p-0.5'>
+                    <ToolbarGroup className='ml-auto'>
                       <SortSelect
                         onChange={setSortType}
                         options={Object.values(LibrarySortType)}
-                        triggerClassName='h-8 border-0 bg-transparent px-2.5 text-muted-foreground shadow-none hover:text-foreground data-[state=open]:text-foreground'
+                        grouped
                         value={sortType}
                       />
                       <span aria-hidden className='h-4 w-px bg-border' />
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            aria-label={t("mods.gridView")}
-                            aria-pressed={viewMode === ViewMode.GRID}
-                            className='size-8'
-                            onClick={() => setViewMode(ViewMode.GRID)}
-                            size='icon'
-                            variant={
-                              viewMode === ViewMode.GRID ? "secondary" : "ghost"
-                            }
-                            icon={<LayoutGrid className='h-4 w-4' />}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent>{t("mods.gridView")}</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            aria-label={t("mods.listView")}
-                            aria-pressed={viewMode === ViewMode.LIST}
-                            className='size-8'
-                            onClick={() => setViewMode(ViewMode.LIST)}
-                            size='icon'
-                            variant={
-                              viewMode === ViewMode.LIST ? "secondary" : "ghost"
-                            }
-                            icon={<LayoutList className='h-4 w-4' />}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent>{t("mods.listView")}</TooltipContent>
-                      </Tooltip>
+                      <ViewModeToggle onChange={setViewMode} value={viewMode} />
                       {!isConflictsTab && (
                         <>
                           <span aria-hidden className='h-4 w-px bg-border' />
@@ -954,7 +925,7 @@ const MyMods = () => {
                           />
                         </>
                       )}
-                    </div>
+                    </ToolbarGroup>
                   </div>
                 </div>
 

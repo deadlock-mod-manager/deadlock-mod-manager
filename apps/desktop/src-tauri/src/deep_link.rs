@@ -192,6 +192,16 @@ pub fn handle_deep_link_url(
     return Ok(());
   }
 
+  if let Some(query) = crate::sync::links::callback_query(data_part) {
+    crate::sync::login::handle_callback(app_handle, &parse_query_params(query));
+    return Ok(());
+  }
+
+  if let Some(query) = crate::sync::links::join_query(data_part) {
+    crate::sync::links::handle_join(app_handle, &parse_query_params(query));
+    return Ok(());
+  }
+
   if data_part.starts_with(PATH_FORGE_LAUNCH) {
     emit_to_main_window(app_handle, EVENT_FORGE_LAUNCH, ())?;
     return Ok(());
@@ -330,7 +340,11 @@ pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Err
 
 #[cfg(test)]
 mod tests {
-  use super::{PATH_FORGE_LAUNCH, parse_remote_install_pair, strip_scheme, validate_mod_deep_link};
+  use super::{
+    PATH_FORGE_LAUNCH, parse_query_params, parse_remote_install_pair, strip_scheme,
+    validate_mod_deep_link,
+  };
+  use crate::sync::links::join_query;
 
   #[test]
   fn recognises_the_forge_launch_url_the_site_fires() {
@@ -339,6 +353,19 @@ mod tests {
     let stripped =
       strip_scheme("deadlock-mod-manager://forge/launch").expect("scheme should be recognised");
     assert!(stripped.starts_with(PATH_FORGE_LAUNCH));
+  }
+
+  #[test]
+  fn routes_the_squad_invite_link_the_landing_page_opens() {
+    // The sync server's /join page builds this URL with URLSearchParams.
+    let stripped = strip_scheme(
+      "deadlock-mod-manager://sync/join?server=https%3A%2F%2Fsync.example.com&code=Ab3_dE-fGh1jKl2mNo3p",
+    )
+    .expect("scheme should be recognised");
+    let params = parse_query_params(join_query(stripped).expect("join path"));
+    assert_eq!(params["server"], "https://sync.example.com");
+    assert_eq!(params["code"], "Ab3_dE-fGh1jKl2mNo3p");
+    assert!(validate_mod_deep_link(stripped).is_none());
   }
 
   #[test]

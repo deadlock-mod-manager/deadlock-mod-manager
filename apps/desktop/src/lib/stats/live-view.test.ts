@@ -21,6 +21,7 @@ const status = (values: Partial<LiveMatchStatus>): LiveMatchStatus => ({
   recentMatchIds: [],
   scoreboard: null,
   lastMatch: null,
+  matchmaking: "idle",
   ...values,
 });
 

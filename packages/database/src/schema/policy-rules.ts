@@ -18,11 +18,19 @@ export const policyRuleKinds = [
   "takedown",
   "metadata_correction",
   "emergency_disable",
+  "edit_restricted",
 ] as const;
 
 export type PolicyProvider = (typeof policyProviders)[number];
 export type PolicySubmissionType = (typeof policySubmissionTypes)[number];
 export type PolicyRuleKind = (typeof policyRuleKinds)[number];
+export type EditRestrictionLevel = "forbidden" | "permission";
+
+/** What an `edit_restricted` rule tells Foundry: block, or ask the user to confirm. */
+export interface EditRestriction {
+  level: EditRestrictionLevel;
+  excerpt: string;
+}
 
 export const policyRules = pgTable(
   "policy_rule",
@@ -39,6 +47,7 @@ export const policyRules = pgTable(
     active: boolean("active").notNull().default(true),
     reason: text("reason"),
     correction: jsonb("correction").$type<ModOverrides>(),
+    restriction: jsonb("restriction").$type<EditRestriction>(),
     createdBy: text("created_by"),
     ...timestamps,
   },
