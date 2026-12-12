@@ -24,4 +24,7 @@ RUN pnpm install --frozen-lockfile
 
 WORKDIR /usr/src/app/apps/bot
 
+ARG COMMIT_SHA
+ENV COMMIT_SHA=$COMMIT_SHA
+
 ENTRYPOINT [ "pnpm",  "start" ]

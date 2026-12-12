@@ -2,7 +2,7 @@ name: "Docker Build and Push"
 description: "Reusable action to build and push Docker images"
 inputs:
   service-name:
-    description: "Name of the service (api, bot, lockdex)"
+    description: "Name of the service (api, auth, bot, lockdex, www)"
     required: true
   docker-username:
     description: "Docker Hub username"
@@ -21,7 +21,10 @@ outputs:
     value: ${{ steps.get-version.outputs.version }}
   image-name:
     description: "Full Docker image name with tag"
-    value: ${{ steps.build-push.outputs.imageid }}
+    value: ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:sha-${{ github.sha }}
+  digest:
+    description: "Digest of the pushed image"
+    value: ${{ steps.build-push.outputs.digest }}
 
 runs:
   using: "composite"
@@ -59,8 +62,11 @@ runs:
         context: .
         file: ./apps/${{ inputs.service-name }}/Dockerfile
         push: true
-        build-args: ${{ inputs.build-args }}
+        build-args: |
+          ${{ inputs.build-args }}
+          COMMIT_SHA=${{ github.sha }}
         tags: |
           ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:${{ steps.get-version.outputs.version }}
           ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:latest
+          ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:sha-${{ github.sha }}
         labels: ${{ steps.meta.outputs.labels }}

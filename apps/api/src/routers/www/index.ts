@@ -1,4 +1,5 @@
 import { ProviderError, RuntimeError } from "@deadlock-mods/common";
+import { desktopUpdates } from "@/lib/desktop-updates";
 import { env } from "@/lib/env";
 import { publicProcedure } from "../../lib/orpc";
 import { GitHubReleasesService } from "../../services/github-releases";
@@ -32,7 +33,7 @@ export const publicRouter = {
   getVersion: publicProcedure
     .route({ method: "GET", path: "/version" })
     .output(VersionResponseSchema)
-    .handler(getDesktopVersion),
+    .handler(() => getDesktopVersion(desktopUpdates)),
 
   getStatus: publicProcedure
     .route({ method: "GET", path: "/status" })

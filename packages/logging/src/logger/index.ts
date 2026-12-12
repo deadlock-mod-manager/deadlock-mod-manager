@@ -96,18 +96,21 @@ export type LoggerContext<T extends Record<string, unknown>> = ReturnType<
  *
  * @param app - The app name
  * @param version - The app version
+ * @param revision - Git commit of the running image
  * @param options - Logger options (to customize transports, plugins, etc)
  * @param context - Logger context (to store request-scoped context)
  */
 export const createAppLogger = <C extends Record<string, unknown>>({
   app,
   version,
+  revision,
   environment,
   options,
   context,
 }: {
   app: string;
   version?: string;
+  revision?: string;
   environment?: string;
   options?: LoggerOptions<C>;
   context?: LoggerContext<C>;
@@ -115,6 +118,7 @@ export const createAppLogger = <C extends Record<string, unknown>>({
   const logger = createLogger(options, context).withContext({
     app,
     ...(version && { version }),
+    ...(revision && { revision }),
     ...(environment && { environment }),
   });
 

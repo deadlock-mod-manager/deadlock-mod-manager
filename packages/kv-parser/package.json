@@ -38,7 +38,8 @@
     "test": "bun test",
     "clean": "cargo clean && rm -rf src/generated/*.ts",
     "check": "cargo check --locked",
-    "prepublishOnly": "pnpm run build"
+    "prepublishOnly": "pnpm run build",
+    "native:toolchain": "node ../../scripts/native-toolchain.mjs"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*"
