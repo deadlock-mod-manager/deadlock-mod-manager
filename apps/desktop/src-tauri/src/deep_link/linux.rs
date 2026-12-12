@@ -22,16 +22,18 @@ fn handles_mod_links(entry: &str) -> bool {
     return false;
   }
   for line in lines.take_while(|line| !line.starts_with('[')) {
-    if line == "Hidden=true" {
-      return false;
-    }
-    if let Some(exec) = line.strip_prefix("Exec=") {
-      forwards_url = exec
-        .split_whitespace()
-        .any(|arg| matches!(arg, "%u" | "%U"));
-    }
-    if let Some(types) = line.strip_prefix("MimeType=") {
-      mime_types = types;
+    let Some((key, value)) = line.split_once('=') else {
+      continue;
+    };
+    match (key.trim(), value.trim()) {
+      ("Hidden", "true") => return false,
+      ("Exec", exec) => {
+        forwards_url = exec
+          .split_whitespace()
+          .any(|arg| matches!(arg, "%u" | "%U"));
+      }
+      ("MimeType", types) => mime_types = types,
+      _ => {}
     }
   }
   forwards_url
@@ -127,11 +129,13 @@ mod tests {
 
     std::fs::write(&stale, ENTRY).unwrap();
     std::fs::create_dir_all(home.join("applications")).unwrap();
-    std::fs::write(
-      home.join("applications/Deadlock Mod Manager.desktop"),
-      "[Desktop Entry]\nHidden=true\n",
-    )
-    .unwrap();
+    let user_entry = home.join("applications/Deadlock Mod Manager.desktop");
+    let spaced = ENTRY.replace('=', " = ");
+    std::fs::write(&user_entry, &spaced).unwrap();
+    assert_eq!(action(), HandlerAction::RemoveLegacyHandler);
+    std::fs::write(&user_entry, format!("{spaced}\nHidden = true\n")).unwrap();
+    assert_eq!(action(), HandlerAction::Register);
+    std::fs::write(&user_entry, "[Desktop Entry]\nHidden=true\n").unwrap();
     assert_eq!(action(), HandlerAction::Register);
   }
 
