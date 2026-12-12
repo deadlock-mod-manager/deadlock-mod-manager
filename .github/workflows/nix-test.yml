@@ -129,7 +129,7 @@ jobs:
         with:
           branch: chore/nix-hashes
           title: "chore(nix): update dependency hashes"
-          paths: package.nix packages/*/package.nix apps/*/package.nix
+          paths: package.nix packages/*/package.nix
           body: Refreshes the Nix dependency hashes with `nix-update`.
           token: ${{ steps.bot-token.outputs.token }}
           auto-merge: true
