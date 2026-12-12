@@ -1,12 +1,12 @@
 import { type Context, Hono } from "hono";
 import { logger } from "@/lib/logger";
 import { HealthService } from "@/services/health";
-import { version } from "@/version";
+import { build } from "@/version";
 
 const healthRouter = new Hono();
 
 healthRouter.get("/health/live", (c: Context) =>
-  c.json({ status: "ok", version }, 200),
+  c.json({ status: "ok", ...build }, 200),
 );
 
 healthRouter.get("/health/ready", async (c: Context) => {

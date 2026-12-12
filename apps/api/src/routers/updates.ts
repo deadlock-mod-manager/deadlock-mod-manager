@@ -1,6 +1,6 @@
 import { Hono } from "hono";
+import { desktopUpdates } from "@/lib/desktop-updates";
 import {
-  DesktopUpdatesService,
   UPDATE_CHANNELS,
   UPDATE_MANIFESTS,
   type UpdateChannel,
@@ -23,10 +23,7 @@ app.get("/:channel/:manifest", async (c) => {
   }
 
   try {
-    const body = await DesktopUpdatesService.getInstance().getManifest(
-      channel,
-      manifest,
-    );
+    const body = await desktopUpdates.getManifest(channel, manifest);
     c.header(
       "Cache-Control",
       `public, max-age=${MANIFEST_CACHE_SECONDS}, s-maxage=${MANIFEST_CACHE_SECONDS}`,

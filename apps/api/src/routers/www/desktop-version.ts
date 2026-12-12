@@ -1,19 +1,9 @@
-import { VersionResponseSchema } from "../../validation/www";
+import type { DesktopUpdatesService } from "../../services/desktop-updates";
 
-export const getDesktopVersion = async () => {
+export const getDesktopVersion = async (updates: DesktopUpdatesService) => {
   try {
-    const response = await fetch(
-      "https://github.com/Stormix/deadlock-modmanager/releases/latest/download/latest.json",
-      {
-        headers: { Accept: "application/json" },
-      },
-    );
-
-    if (!response.ok) {
-      return { version: "unknown" };
-    }
-
-    return VersionResponseSchema.parse(await response.json());
+    const { version } = await updates.getManifest("stable", "latest.json");
+    return { version: version.replace(/^v/, "") };
   } catch {
     return { version: "unknown" };
   }

@@ -2,7 +2,7 @@ name: "Kubernetes Restart Deployment"
 description: "Restart Kubernetes deployment after Docker image update"
 inputs:
   service-name:
-    description: "Name of the service (api, auth, bot, lockdex, www)"
+    description: "Name of the service (api, worker, auth, bot, lockdex, www)"
     required: true
   kubeconfig:
     description: "Base64 encoded kubeconfig file"
@@ -38,16 +38,8 @@ runs:
         fi
         DEPLOYMENT_NAME="deadlock-mod-manager-${DEPLOY_SUFFIX}"
 
-        echo "Restarting deployment: $DEPLOYMENT_NAME in namespace: ${{ inputs.namespace }}"
-
-        if kubectl get deployment "$DEPLOYMENT_NAME" -n "${{ inputs.namespace }}" >/dev/null 2>&1; then
-          kubectl rollout restart deployment/"$DEPLOYMENT_NAME" -n "${{ inputs.namespace }}"
-          echo "✅ Successfully triggered restart for deployment: $DEPLOYMENT_NAME"
-        else
-          echo "⚠️  Deployment $DEPLOYMENT_NAME not found in namespace ${{ inputs.namespace }}"
-          echo "Available deployments:"
-          kubectl get deployments -n "${{ inputs.namespace }}"
-        fi
+        kubectl rollout restart "deployment/$DEPLOYMENT_NAME" -n "${{ inputs.namespace }}"
+        kubectl rollout status "deployment/$DEPLOYMENT_NAME" -n "${{ inputs.namespace }}" --timeout=10m
       shell: bash
 
     - name: Cleanup kubeconfig

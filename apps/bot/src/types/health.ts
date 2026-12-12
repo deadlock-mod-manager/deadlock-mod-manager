@@ -20,4 +20,5 @@ export interface HealthResponse {
   redis: RedisHealth;
   discord: DiscordHealth;
   version: string;
+  revision?: string;
 }
