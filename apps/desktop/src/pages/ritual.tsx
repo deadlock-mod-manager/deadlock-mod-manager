@@ -127,7 +127,12 @@ const Ritual = () => {
       </div>
     );
   }
-  if (accountId !== null && stats.isError && story === null) {
+  // Today's local matches alone would pass for the whole year.
+  if (
+    accountId !== null &&
+    stats.isError &&
+    (story === null || stats.matchesMissing)
+  ) {
     return (
       <div className='flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground'>
         {t("ritual.error")}

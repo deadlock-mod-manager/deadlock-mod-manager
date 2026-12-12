@@ -691,6 +691,8 @@ export const usePlayerStats = (
     /** Today's matches from the game, still on their way. */
     localMatchesLoading: local.isLoading,
     isError: matchHistory.isError,
+    /** The history failed with nothing cached: only today's local matches are left. */
+    matchesMissing: matchHistory.isError && !matchHistory.data,
     refetchMatches: matchHistory.refetch,
     error: matchHistory.error,
     isStale: sources.some((query) => query.data?.isStale ?? false),
