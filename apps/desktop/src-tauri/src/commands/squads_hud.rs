@@ -16,13 +16,7 @@ fn library_copy(app_handle: &AppHandle, mod_id: &str) -> Result<PathBuf, Error> 
 #[tauri::command]
 pub async fn write_squads_hud(app_handle: AppHandle, mod_id: String) -> Result<(), Error> {
   let destination = library_copy(&app_handle, &mod_id)?;
-  let pak01 = MANAGER
-    .lock()
-    .unwrap()
-    .get_steam_manager()
-    .get_game_path()
-    .map(|path| squads_hud::game_pak01(path))
-    .ok_or(Error::GamePathNotSet)?;
+  let pak01 = squads_hud::game_pak01(&super::state::game_path()?);
   tauri::async_runtime::spawn_blocking(move || squads_hud::write_library_copy(&pak01, &destination))
     .await
     .map_err(|error| Error::BackgroundTaskFailed(error.to_string()))?
@@ -42,7 +36,9 @@ pub async fn check_squads_hud(
     .map(|id| library_copy(&app_handle, id))
     .transpose()?;
   let (game_path, profile) = {
-    let manager = MANAGER.lock().unwrap();
+    let manager = MANAGER
+      .lock()
+      .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".to_string()))?;
     (
       manager.get_steam_manager().get_game_path().cloned(),
       manager.get_addons_path(profile_folder.as_deref()).ok(),

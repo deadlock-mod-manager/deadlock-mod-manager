@@ -36,7 +36,7 @@ pub(crate) enum ScriptInclude {
   List(&'static str),
 }
 
-pub(crate) fn patch_layout(base: &[u8], script: ScriptInclude) -> Result<Vec<u8>, Error> {
+fn patch_layout(base: &[u8], script: ScriptInclude) -> Result<Vec<u8>, Error> {
   let bad = |what: &str| invalid(format!("Unexpected Panorama layout: {what}"));
   let resource = Resource::parse(base).map_err(|_| bad("not a compiled resource"))?;
   let index = resource

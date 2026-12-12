@@ -126,19 +126,9 @@ pub fn update(game_path: &Path, library_copy: &Path, installed: &Path) -> Result
 
 #[cfg(test)]
 mod tests {
-  use vpk_parser::VpkParser;
-
   use super::*;
   use crate::panorama::SCRIPT_TEMPLATE;
   use vpkmanager::source2::resource::Resource;
-
-  #[test]
-  fn the_script_carries_the_bridge_source() {
-    let script = panorama::build_script(BRIDGE_SOURCE).unwrap();
-    let resource = Resource::parse(&script).unwrap();
-
-    assert_eq!(resource.data_block().unwrap(), BRIDGE_SOURCE.as_bytes());
-  }
 
   /// Builds from a real install: `DMM_GAME_PATH=/path/to/Deadlock cargo test
   /// --lib live_bridge -- --ignored`.
@@ -151,14 +141,16 @@ mod tests {
     let out = dir.path().join("pak01_dir.vpk");
     build(game, &out).unwrap();
 
-    let files = VpkParser::parse_directory_from_file(&out).unwrap();
-    let names: Vec<&str> = files.iter().map(|file| file.full_path.as_str()).collect();
-    assert!(names.contains(&SCRIPT_RESOURCE));
-    assert!(names.contains(&TEAM_LAYOUT));
+    let addon = VpkArchive::open(&out).unwrap();
+    let script = addon.extract_entry(SCRIPT_RESOURCE).unwrap();
+    assert_eq!(
+      Resource::parse(&script).unwrap().data_block().unwrap(),
+      BRIDGE_SOURCE.as_bytes()
+    );
     assert_eq!(status(game, Some(&out)), BridgeStatus::Current);
 
     // A bridge from an older build: same layout, different script.
-    let layout = expected_layout(game).unwrap();
+    let layout = addon.extract_entry(TEAM_LAYOUT).unwrap();
     pack(
       &out,
       &[
@@ -172,13 +164,6 @@ mod tests {
     update(game, &copy, &out).unwrap();
     assert_eq!(status(game, Some(&out)), BridgeStatus::Current);
     assert_eq!(fs::read(&copy).unwrap(), fs::read(&out).unwrap());
-  }
-
-  #[test]
-  fn refuses_a_file_that_is_not_a_layout() {
-    assert!(
-      panorama::patch_layout(b"not a resource", ScriptInclude::List(SCRIPT_RESOURCE)).is_err()
-    );
   }
 
   /// Packs `files` into `output`, the way an addon or the game's pak is laid out.
@@ -233,7 +218,10 @@ mod tests {
     let before = fs::read(&installed).unwrap();
 
     let copy = game.path().join(LIVE_BRIDGE_FILE);
-    assert!(update(game.path(), &copy, &installed).is_err());
+    assert!(matches!(
+      update(game.path(), &copy, &installed),
+      Err(Error::InvalidInput(_))
+    ));
     assert_eq!(fs::read(&installed).unwrap(), before);
   }
 
@@ -252,7 +240,10 @@ mod tests {
     let before = fs::read(&installed).unwrap();
 
     let copy = game.path().join(LIVE_BRIDGE_FILE);
-    assert!(update(game.path(), &copy, &installed).is_err());
+    assert!(matches!(
+      update(game.path(), &copy, &installed),
+      Err(Error::InvalidInput(_))
+    ));
     assert_eq!(fs::read(&installed).unwrap(), before);
   }
 }

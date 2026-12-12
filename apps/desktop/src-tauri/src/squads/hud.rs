@@ -321,96 +321,54 @@ mod tests {
   }
 
   #[test]
-  fn names_other_enabled_mods_that_ship_a_hud_layout() {
+  fn reports_only_other_mounted_huds_in_the_profile() {
     let root = tempfile::tempdir().unwrap();
-    let base_dir = root.path().join("citadel").join("addons").join("profile");
-    fs::create_dir_all(&base_dir).unwrap();
+    let base_dir = root.path().join("citadel/addons/profile");
     let base = ProfileBase::new(&base_dir).unwrap();
-    pack(
-      &base_dir.join("pak01_dir.vpk"),
-      &[(HUD_LAYOUT, b"a hud overhaul")],
-    );
-    pack(
-      &base_dir.join("pak02_dir.vpk"),
-      &[("models/hat.vmdl_c", b"hat")],
-    );
-    pack(
-      &base_dir.join("pak03_dir.vpk"),
-      &[(HUD_LAYOUT, b"Squads HUD")],
-    );
-    pack(
-      &base_dir.join("_disabled_pak04_dir.vpk"),
-      &[(HUD_LAYOUT, b"a disabled hud overhaul")],
-    );
     let mut manifest = ProfileVpkManifest::default();
-    for (id, vpk) in [
-      ("hud-overhaul", "pak01_dir.vpk"),
-      ("hat", "pak02_dir.vpk"),
-      ("squads-hud", "pak03_dir.vpk"),
+    for (id, vpk, entry) in [
+      ("hud-overhaul", "pak01_dir.vpk", HUD_LAYOUT),
+      ("hat", "pak02_dir.vpk", "models/hat.vmdl_c"),
+      ("squads-hud", "pak03_dir.vpk", HUD_LAYOUT),
     ] {
-      manifest.mark_enabled(
-        id,
-        vec![vpk.to_string()],
-        Vec::new(),
-        None,
-        ShardIndex::FIRST,
-      );
+      pack(&base_dir.join(vpk), &[(entry, id.as_bytes())]);
+      manifest.mark_enabled(id, vec![vpk.into()], vec![], None, ShardIndex::FIRST);
     }
-    manifest.mark_disabled(
-      "disabled-hud",
-      vec!["_disabled_pak04_dir.vpk".into()],
-      Vec::new(),
-    );
-    manifest.save(&base).unwrap();
-
-    let found = check(None, None, Some(&base), Some("squads-hud"));
-    assert_eq!(found.hud_mods.mods, ["hud-overhaul"]);
-    assert!(found.hud_mods.unmanaged.is_empty());
-  }
-
-  #[test]
-  fn names_unmanaged_paks_with_a_hud_layout_and_skips_unreadable_ones() {
-    let root = tempfile::tempdir().unwrap();
-    let base_dir = root.path().join("citadel").join("addons").join("profile");
-    fs::create_dir_all(&base_dir).unwrap();
-    let base = ProfileBase::new(&base_dir).unwrap();
-    fs::write(base_dir.join("pak01_dir.vpk"), b"not a vpk").unwrap();
-    pack(
-      &base_dir.join("pak02_dir.vpk"),
-      &[(HUD_LAYOUT, b"a hud overhaul")],
-    );
-    pack(
-      &base_dir.join("pak03_dir.vpk"),
-      &[(HUD_LAYOUT, b"a hud the user copied in")],
-    );
-    pack(
-      &base_dir.join("pak04_dir.vpk"),
-      &[("models/hat.vmdl_c", b"hat")],
+    fs::write(base_dir.join("pak04_dir.vpk"), b"not a vpk").unwrap();
+    manifest.mark_enabled(
+      "broken",
+      vec!["pak04_dir.vpk".into()],
+      vec![],
+      None,
+      ShardIndex::FIRST,
     );
     pack(
       &base_dir.join("_disabled_pak05_dir.vpk"),
-      &[(HUD_LAYOUT, b"a disabled hud")],
+      &[(HUD_LAYOUT, b"disabled")],
     );
-    let mut manifest = ProfileVpkManifest::default();
-    for (id, vpk) in [
-      ("broken", "pak01_dir.vpk"),
-      ("hud-overhaul", "pak02_dir.vpk"),
-    ] {
-      manifest.mark_enabled(
-        id,
-        vec![vpk.to_string()],
-        Vec::new(),
-        None,
-        ShardIndex::FIRST,
-      );
-    }
+    manifest.mark_disabled(
+      "disabled-hud",
+      vec!["_disabled_pak05_dir.vpk".into()],
+      vec![],
+    );
     manifest.save(&base).unwrap();
 
-    let found = check(None, None, Some(&base), None);
-    assert_eq!(found.hud_mods.mods, ["hud-overhaul"]);
+    let managed = check(None, None, Some(&base), Some("squads-hud")).hud_mods;
+    assert_eq!(managed.mods, ["hud-overhaul"]);
+    assert!(managed.unmanaged.is_empty());
+
+    for (vpk, entry) in [
+      ("pak06_dir.vpk", HUD_LAYOUT),
+      ("pak07_dir.vpk", "models/hat.vmdl_c"),
+      ("_disabled_pak08_dir.vpk", HUD_LAYOUT),
+    ] {
+      pack(&base_dir.join(vpk), &[(entry, b"unmanaged")]);
+    }
+    let all = check(None, None, Some(&base), None).hud_mods;
+    assert_eq!(all.mods, ["hud-overhaul", "squads-hud"]);
     assert_eq!(
-      found.hud_mods.unmanaged,
-      [ShardLocator::new(ShardIndex::FIRST, "pak03_dir.vpk")]
+      all.unmanaged,
+      [ShardLocator::new(ShardIndex::FIRST, "pak06_dir.vpk")]
     );
   }
 
