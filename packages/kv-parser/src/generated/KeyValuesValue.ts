@@ -3,8 +3,4 @@
 /**
  * KeyValues value type - can be string, number, object, or array
  */
-export type KeyValuesValue =
-  | string
-  | number
-  | { [key in string]?: KeyValuesValue }
-  | Array<KeyValuesValue>;
+export type KeyValuesValue = string | number | { [key in string]?: KeyValuesValue } | Array<KeyValuesValue>;

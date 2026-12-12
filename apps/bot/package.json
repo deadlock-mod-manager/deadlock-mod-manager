@@ -11,8 +11,7 @@
     "start": "bun run --preload ./src/instrument.ts ./src/index.ts",
     "test:support": "dotenv -e ../../.env -- bun run --preload ./src/instrument.ts ./src/scripts/test-support.ts",
     "test:docs-sync": "dotenv -e ../../.env -- bun run --preload ./src/instrument.ts ./src/scripts/test-documentation-sync.ts",
-    "test:nightly-testers-sync": "dotenv -e ../../.env -- bun run --preload ./src/instrument.ts ./src/scripts/test-nightly-testers-sync.ts",
-    "version:generate": "genversion -f -p ./package.json --es6 ./src/version.ts"
+    "test:nightly-testers-sync": "dotenv -e ../../.env -- bun run --preload ./src/instrument.ts ./src/scripts/test-nightly-testers-sync.ts"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*",
@@ -46,7 +45,6 @@
     "cld3-asm": "4.0.0",
     "discord-api-types": "^0.38.42",
     "discord.js": "^14.25.1",
-    "genversion": "^3.2.0",
     "hono": "^4.13.16",
     "ioredis": "^5.10.1",
     "langchain": "^1.2.37",

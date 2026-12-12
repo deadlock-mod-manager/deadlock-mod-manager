@@ -33,7 +33,10 @@
     "build": "pnpm run generate-types && cargo build --release",
     "build:debug": "pnpm run generate-types && cargo build",
     "generate-types": "cargo test --lib --quiet || node -e \"process.exit(0)\"",
-    "test": "bun test",
+    "test": "pnpm run \"/^test:.*/\"",
+    "test:ts": "bun test",
+    "test:rust": "cargo test",
+    "pretest": "pnpm run build",
     "clean": "cargo clean && rm -rf src/generated/*.ts",
     "check": "cargo check",
     "prepublishOnly": "pnpm run build"

@@ -3,13 +3,4 @@
 /**
  * Base node type
  */
-export type NodeType =
-  | "document"
-  | "keyvalue"
-  | "object"
-  | "string"
-  | "number"
-  | "comment"
-  | "whitespace"
-  | "conditional"
-  | "token";
+export type NodeType = "document" | "keyvalue" | "object" | "string" | "number" | "comment" | "whitespace" | "conditional" | "token";

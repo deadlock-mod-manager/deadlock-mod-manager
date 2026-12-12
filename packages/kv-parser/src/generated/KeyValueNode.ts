@@ -9,14 +9,4 @@ import type { WhitespaceNode } from "./WhitespaceNode";
 /**
  * Key-value pair node
  */
-export type KeyValueNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  key: StringNode;
-  value: ValueNode;
-  separator: WhitespaceNode | null;
-  conditionalSeparator: WhitespaceNode | null;
-  conditional: ConditionalNode | null;
-};
+export type KeyValueNode = { type: NodeType, start: Position, end: Position, raw: string, key: StringNode, value: ValueNode, separator: WhitespaceNode | null, conditionalSeparator: WhitespaceNode | null, conditional: ConditionalNode | null, };
