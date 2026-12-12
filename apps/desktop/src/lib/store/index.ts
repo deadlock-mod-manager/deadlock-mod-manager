@@ -1,5 +1,9 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from "zustand/middleware";
 import logger from "@/lib/logger";
 import { buildPersistMerge } from "./merge";
 import { LATEST_VERSION, safeMigrate } from "./migrate";
@@ -87,7 +91,7 @@ import {
   type SquadsState,
 } from "./slices/squads";
 import { createUISlice, uiDeepMergeKeys, type UIState } from "./slices/ui";
-import storage from "./storage";
+import stateStorage from "./storage";
 
 export type State = ModsState &
   ModGroupsState &
@@ -130,72 +134,109 @@ const allDeepMergeKeys = new Set<string>([
 
 const persistMerge = buildPersistMerge(allDeepMergeKeys);
 
-export const usePersistedStore = create<State>()(
-  persist(
-    (...a) => ({
-      ...createModsSlice(...a),
-      ...createModGroupsSlice(...a),
-      ...createProfilesSlice(...a),
-      ...createServerProfilesSlice(...a),
-      ...createGameSlice(...a),
-      ...createSettingsSlice(...a),
-      ...createNetworkSlice(...a),
-      ...createUISlice(...a),
-      ...createScrollSlice(...a),
-      ...createCrosshairSlice(...a),
-      ...createFavoritesSlice(...a),
-      ...createFeatureHintsSlice(...a),
-      ...createStatsSlice(...a),
-      ...createPerformanceSlice(...a),
-      ...createLaunchHealthSlice(...a),
-      ...createBisectSlice(...a),
-      ...createCloudBackupsSlice(...a),
-      ...createSquadsSlice(...a),
-    }),
-    {
-      name: "local-config",
-      version: LATEST_VERSION,
-      storage: createJSONStorage(() => storage),
-      skipHydration: true,
-      migrate: safeMigrate,
-      // Runs on every hydration, before the download manager scans for stale
-      // statuses that it can only clear through the active profile.
-      merge: (persisted, current) => {
-        const state = persistMerge(persisted, current);
-        state.builderGrants = builderGrantsSchema.parse(state.builderGrants);
-        return repairMissingActiveProfile(state);
+const createPersistedStore = (storage: StateStorage) => {
+  let merged = false;
+  return create<State>()(
+    persist(
+      (...a) => ({
+        ...createModsSlice(...a),
+        ...createModGroupsSlice(...a),
+        ...createProfilesSlice(...a),
+        ...createServerProfilesSlice(...a),
+        ...createGameSlice(...a),
+        ...createSettingsSlice(...a),
+        ...createNetworkSlice(...a),
+        ...createUISlice(...a),
+        ...createScrollSlice(...a),
+        ...createCrosshairSlice(...a),
+        ...createFavoritesSlice(...a),
+        ...createFeatureHintsSlice(...a),
+        ...createStatsSlice(...a),
+        ...createPerformanceSlice(...a),
+        ...createLaunchHealthSlice(...a),
+        ...createBisectSlice(...a),
+        ...createCloudBackupsSlice(...a),
+        ...createSquadsSlice(...a),
+      }),
+      {
+        name: "local-config",
+        version: LATEST_VERSION,
+        storage: createJSONStorage(() => ({
+          getItem: (key) => {
+            merged = false;
+            return storage.getItem(key);
+          },
+          setItem: (key, value) => {
+            if (merged) return storage.setItem(key, value);
+          },
+          removeItem: (key) => {
+            if (merged) return storage.removeItem(key);
+          },
+        })),
+        skipHydration: true,
+        migrate: safeMigrate,
+        // Runs on every hydration, before the download manager scans for stale
+        // statuses that it can only clear through the active profile.
+        merge: (persisted, current) => {
+          const state = persistMerge(persisted, current);
+          state.builderGrants = builderGrantsSchema.parse(state.builderGrants);
+          const repaired = repairMissingActiveProfile(state);
+          // Zustand saves migrations after merge, before hasHydrated() is true.
+          merged = true;
+          return repaired;
+        },
+        onRehydrateStorage: () => (hydrated, error) => {
+          if (error) {
+            logger.withError(error).error("Persist rehydrate failed");
+            return;
+          }
+          logger
+            .withMetadata({
+              hydratedKeys: hydrated ? Object.keys(hydrated).length : 0,
+              version: LATEST_VERSION,
+            })
+            .debug("Persist rehydrate complete");
+        },
+        partialize: (state) => {
+          const {
+            modProgress: _modProgress,
+            batchUpdateProgress: _batchUpdateProgress,
+            isSwitching: _isSwitching,
+            profileSyncRevisions: _profileSyncRevisions,
+            showWhatsNew: _showWhatsNew,
+            lastSeenVersion: _lastSeenVersion,
+            forceShowWhatsNew: _forceShowWhatsNew,
+            markVersionAsSeen: _markVersionAsSeen,
+            setShowWhatsNew: _setShowWhatsNew,
+            analysisResult: _analysisResult,
+            analysisDialogOpen: _analysisDialogOpen,
+            analysisTarget: _analysisTarget,
+            heroDetection: _heroDetection,
+            ...rest
+          } = state;
+          return rest;
+        },
       },
-      onRehydrateStorage: () => (hydrated, error) => {
-        if (error) {
-          logger.withError(error).error("Persist rehydrate failed");
-          return;
-        }
-        logger
-          .withMetadata({
-            hydratedKeys: hydrated ? Object.keys(hydrated).length : 0,
-            version: LATEST_VERSION,
-          })
-          .debug("Persist rehydrate complete");
-      },
-      partialize: (state) => {
-        const {
-          modProgress: _modProgress,
-          batchUpdateProgress: _batchUpdateProgress,
-          isSwitching: _isSwitching,
-          profileSyncRevisions: _profileSyncRevisions,
-          showWhatsNew: _showWhatsNew,
-          lastSeenVersion: _lastSeenVersion,
-          forceShowWhatsNew: _forceShowWhatsNew,
-          markVersionAsSeen: _markVersionAsSeen,
-          setShowWhatsNew: _setShowWhatsNew,
-          analysisResult: _analysisResult,
-          analysisDialogOpen: _analysisDialogOpen,
-          analysisTarget: _analysisTarget,
-          heroDetection: _heroDetection,
-          ...rest
-        } = state;
-        return rest;
-      },
-    },
-  ),
+    ),
+  );
+};
+
+type HotData = {
+  persisted?: {
+    storage: StateStorage;
+    store: ReturnType<typeof createPersistedStore>;
+  };
+};
+
+export const getPersistedStore = (storage: StateStorage, data?: HotData) => {
+  // The storage module owns both the readiness promise and the write queue.
+  if (data?.persisted?.storage === storage) return data.persisted.store;
+  const store = createPersistedStore(storage);
+  if (data) data.persisted = { storage, store };
+  return store;
+};
+
+export const usePersistedStore = getPersistedStore(
+  stateStorage,
+  import.meta.hot?.data,
 );

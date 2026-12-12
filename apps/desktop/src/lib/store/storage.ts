@@ -94,14 +94,13 @@ const storage: StateStorage = {
       markStorageReady();
       return value;
     } catch (error) {
-      // Permanent read failure: do NOT flip the gate. Leaving it closed means
-      // subsequent setItem calls drop instead of clobbering the on-disk state
-      // with whatever defaults the store has fallen back to. The app remains
-      // usable in-memory; surfacing the failure is the App's responsibility
-      // via the `storageReady` promise.
+      // Once writes are enabled, returning null lets another store persist
+      // defaults as though the state file were empty.
+      if (firstReadDone) throw error;
+
       const reason =
         error instanceof Error ? error.message : String(error ?? "unknown");
-      storageReadyResolve({ ok: false, reason });
+      lockWriteGate(reason);
       logger
         .withError(error)
         .withMetadata({ key })
