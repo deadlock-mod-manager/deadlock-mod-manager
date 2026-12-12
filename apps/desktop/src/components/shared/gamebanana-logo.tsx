@@ -9,7 +9,6 @@ export const GameBananaLogo = ({ className }: { className?: string }) => (
     alt=''
     aria-hidden
     className={cn("size-4 shrink-0 [image-rendering:pixelated]", className)}
-    draggable={false}
     src='/brand/gamebanana.png'
   />
 );
