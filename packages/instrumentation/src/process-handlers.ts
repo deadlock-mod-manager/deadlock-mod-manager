@@ -1,11 +1,13 @@
 import type { Logger } from "@deadlock-mods/logging";
 
-// Sentry's default integrations report these errors as unhandled and decide
-// whether the process exits, so these listeners only log. skipSentry keeps the
-// logger from reporting them as handled errors, and an uncaughtException
-// listener would stop Sentry from exiting.
-export const registerProcessHandlers = (logger: Logger) => {
+// Sentry reports these as unhandled. A second uncaughtException listener
+// would prevent Sentry from exiting after it sends the event.
+export const registerProcessHandlers = (
+  logger: Logger,
+  onUnhandledRejection?: () => void,
+) => {
   process.on("unhandledRejection", (reason) => {
+    onUnhandledRejection?.();
     if (reason instanceof Error) {
       logger
         .withMetadata({ skipSentry: true })
