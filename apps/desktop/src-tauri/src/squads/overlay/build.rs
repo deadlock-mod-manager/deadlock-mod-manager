@@ -18,20 +18,21 @@ use crate::errors::Error;
 ///
 /// Sound files swap at map load, but not the sound events naming them:
 /// soundsystem.dll reads every `.vsndevts` once, from its manifest, while the
-/// game starts.
-const COSMETIC_PREFIXES: [&str; 5] = [
+/// game starts. Post-processing ships with a skin's UI scenes, which load it.
+const COSMETIC_PREFIXES: [&str; 6] = [
   "models/",
   "materials/",
   "particles/",
   "panorama/images/heroes/",
   "sounds/",
+  "postprocessing/",
 ];
 
 /// The UI scenes that stage a hero outside a match: the reveal before it, the
 /// shop and the postgame portrait. Each panel reads its scene again each time
 /// it opens, so a scene packed in the map overlay replaces a skin's. The base
 /// game keeps them as loose files beside pak01, not inside it.
-const SCENE_DIRS: [&str; 3] = [
+pub(super) const SCENE_DIRS: [&str; 3] = [
   "maps/ui/hero_prefabs/",
   "maps/ui/hero_postgame_portrait/",
   "maps/ui/hero_shop/",
@@ -209,10 +210,18 @@ fn is_dead(key: &str) -> bool {
     .extension()
     .and_then(|extension| extension.to_str())
     .unwrap_or("");
+  let name = key.rsplit('/').next().unwrap_or(key);
   TOOL_OUTPUT.iter().any(|dir| key.starts_with(dir))
+    || name.starts_with("tools_")
     || key == "panorama/image_compiler.vdata_c"
-    || matches!(extension, "soc" | "vpdi_c")
+    || extension == "soc"
     || (matches!(extension, "txt" | "md") && !key.starts_with("resource/"))
+    // A scene's compiled parts beside its archive; the game reads the archive.
+    || SCENE_DIRS.iter().any(|dir| {
+      key
+        .strip_prefix(dir)
+        .is_some_and(|rest| rest.contains('/'))
+    })
 }
 
 /// Materials a skin's model names outside `materials/`: some compilers write
@@ -243,6 +252,29 @@ pub(super) fn classify(key: &str) -> PathClass {
 
 fn is_cosmetic(key: &str) -> bool {
   classify(key) == PathClass::Overlay
+}
+
+/// Names, sizes and times of the base game's loose UI scenes, which a build
+/// packs for hidden skins: a patch may change them without touching pak01.
+pub(super) fn base_scenes_identity(game_folder: &Path) -> Vec<String> {
+  let mut identity = Vec::new();
+  for dir in SCENE_DIRS {
+    let Ok(entries) = std::fs::read_dir(game_folder.join(dir)) else {
+      continue;
+    };
+    for entry in entries.flatten() {
+      let stamp = entry
+        .metadata()
+        .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+        .ok();
+      identity.push(format!(
+        "{dir}{}:{stamp:?}",
+        entry.file_name().to_string_lossy()
+      ));
+    }
+  }
+  identity.sort();
+  identity
 }
 
 /// A built overlay, and the files it cannot change before the game restarts.
@@ -319,6 +351,11 @@ pub(super) fn build_overlay(
           continue;
         }
         if !skin_keys.insert(key.clone()) {
+          // Names outside `materials/` are not namespaced by hero, so two
+          // picks may share one: the first pick keeps it.
+          if is_loose_material(&key) {
+            continue;
+          }
           return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
             path: key,
           }));
@@ -340,13 +377,19 @@ pub(super) fn build_overlay(
     for entry in open(pak)?.list_entries() {
       let key = entry_key(&entry);
       match classify(&key) {
-        PathClass::Overlay if !skin_keys.contains(&key) && !map_keys.contains(&key) => {
-          backfill.insert(key);
+        PathClass::Overlay => {
+          // Native portraits only feed the copies, so the hidden skin's stay.
+          if !native_cards && is_native_portrait(&key) {
+            kept.insert(key.clone());
+          }
+          if !skin_keys.contains(&key) && !map_keys.contains(&key) {
+            backfill.insert(key);
+          }
         }
         PathClass::LaunchOnly => {
           kept.insert(key);
         }
-        PathClass::Overlay | PathClass::Dead => {}
+        PathClass::Dead => {}
       }
     }
   }

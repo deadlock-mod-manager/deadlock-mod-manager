@@ -418,6 +418,11 @@ fn content_key(
       .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
       .ok();
     hasher.update(format!("vanilla:{identity:?}\n"));
+    if let Some(game_folder) = vanilla.parent() {
+      for scene in build::base_scenes_identity(game_folder) {
+        hasher.update(format!("scene:{scene}\n"));
+      }
+    }
   }
   Ok(format!("{:x}", hasher.finalize()))
 }

@@ -625,12 +625,16 @@ fn the_portrait_generation_wraps_after_63() {
 /// Skin A, mounted at launch, then hidden for skin B.
 const SKIN_A: Files = &[
   (MODEL, b"a model"),
+  ("panorama/images/heroes/hero_card_psd.vtex_c", b"a card"),
   ("materials/heroes/hero/skin.vmat_c", b"a material"),
   ("materials/heroes/hero/a_only.vmat_c", b"a only"),
   ("sounds/hero/voice.vsnd_c", b"a voice"),
   ("soundevents/hero/hero.vsndevts_c", b"a events"),
   ("maps/ui/hero_prefabs/hero.vpk", b"a scene"),
-  ("panorama/images/hud/abilities/hero/ult_psd.vtex_c", b"a icon"),
+  (
+    "panorama/images/hud/abilities/hero/ult_psd.vtex_c",
+    b"a icon",
+  ),
   (
     "resource/localization/citadel_heroes/citadel_heroes_english.txt",
     b"a text",
@@ -641,7 +645,10 @@ const SKIN_A: Files = &[
 
 const SKIN_B: Files = &[
   (MODEL, b"b model"),
-  ("panorama/images/hud/abilities/hero/ult_psd.vtex_c", b"b icon"),
+  (
+    "panorama/images/hud/abilities/hero/ult_psd.vtex_c",
+    b"b icon",
+  ),
 ];
 
 /// The base game's scene for the hero, a loose file beside pak01.
@@ -692,6 +699,9 @@ fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
   for (path, _) in SKIN_A {
     let packed = overlay.extract_entry(path).ok();
     match build::classify(path) {
+      build::PathClass::Overlay if path.ends_with("_card_psd.vtex_c") => {
+        assert!(built.kept.contains(*path) && packed.is_none(), "{path}");
+      }
       build::PathClass::Overlay => assert_eq!(
         packed,
         bytes_of(SKIN_B, path)
@@ -735,12 +745,19 @@ fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed_and_never_sound_e
   );
   for path in [
     "soundevents/hero/hero.vsndevts_c",
-    "maps/ui/hero_prefabs/tengu/worldnodes/mesh.vmdl_c",
     "maps/ui/team_reveal_hero/hero.vpk",
     "maps/start.vpk",
   ] {
-    assert_eq!(build::classify(path), build::PathClass::LaunchOnly, "{path}");
+    assert_eq!(
+      build::classify(path),
+      build::PathClass::LaunchOnly,
+      "{path}"
+    );
   }
+  assert_eq!(
+    build::classify("maps/ui/hero_prefabs/tengu/worldnodes/mesh.vmdl_c"),
+    build::PathClass::Dead
+  );
 }
 
 #[test]
@@ -753,7 +770,12 @@ fn materials_outside_the_materials_folder_are_packed() {
   ] {
     assert_eq!(build::classify(path), build::PathClass::Overlay, "{path}");
   }
-  for path in ["materialsx/a.vmat_c", "cache_357298885.soc", "notes.vdata_c"] {
+  for path in [
+    "materialsx/a.vmat_c",
+    "cache_357298885.soc",
+    "tools_thumbnail_cache.sqlite3",
+    "notes.vdata_c",
+  ] {
     assert_ne!(build::classify(path), build::PathClass::Overlay, "{path}");
   }
 }
@@ -766,4 +788,28 @@ fn vindictas_minimap_icon_is_a_native_portrait() {
 
   assert_eq!(fixture.apply(None, &[pick]), SquadsOverlayOutcome::Applied);
   assert!(!fixture.entries(None).contains(&icon.to_string()));
+}
+
+#[test]
+fn two_picks_sharing_a_material_name_at_the_root_both_apply() {
+  let fixture = fixture();
+  let first = fixture.skin(
+    None,
+    "100",
+    &[(MODEL, b"b model"), ("body.vmat_c", b"first")],
+  );
+  let second = fixture.skin(
+    None,
+    "200",
+    &[
+      ("models/heroes/other/other.vmdl_c", b"other"),
+      ("body.vmat_c", b"second"),
+    ],
+  );
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, "body.vmat_c"), b"first");
 }
