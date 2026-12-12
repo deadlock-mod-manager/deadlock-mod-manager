@@ -55,6 +55,7 @@
     "postinstall": "node scripts/link-claude-skills.mjs",
     "check:toolchain": "node scripts/check-toolchain.mjs",
     "test:tooling": "bun test scripts/tests/",
+    "test:rust": "node scripts/test-rust.mjs",
     "knip": "knip",
     "knip:report": "knip --reporter compact",
     "format:check": "oxfmt . --check",
