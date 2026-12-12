@@ -5,9 +5,9 @@ packages:
 
 overrides:
   typescript: "catalog:"
-  # Sentry SDK v10 is built on OpenTelemetry SDK v2, which @opentelemetry/api 1.10
-  # does not work with: spans silently stop reaching Sentry. Sentry caps it from
-  # 10.77.1 (getsentry/sentry-javascript#25717); drop this when Sentry is >=10.77.1.
+  # @opentelemetry/api 1.10 only works with OpenTelemetry SDK v3. Sentry v10 and
+  # packages/instrumentation run SDK v2, so with 1.10 spans silently stop reaching
+  # Sentry (getsentry/sentry-javascript#25717). Drop this once every OTel SDK is on v3.
   "@opentelemetry/api": <1.10.0
   # Next.js runs type-checking through the TypeScript JS API, which TypeScript 7 does not ship
   "@deadlock-mods/docs>typescript": ^6.0.3
@@ -77,7 +77,7 @@ catalog:
   vite: ^7.3.8
   "@isaacs/ttlcache": ^1.4.1
   "@keyv/redis": ^5.1.6
-  "@sentry/node": ^10.46.0
+  "@sentry/node": ^10.78.0
   cache-manager: ^7.2.8
   cacheable: ^2.3.4
   keyv: ^5.6.0

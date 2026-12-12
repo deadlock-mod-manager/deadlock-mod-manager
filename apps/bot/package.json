@@ -39,7 +39,7 @@
     "@sapphire/discord.js-utilities": "^7.3.3",
     "@sapphire/framework": "^5.5.0",
     "@sentry/node": "catalog:",
-    "@sentry/opentelemetry": "^10.46.0",
+    "@sentry/opentelemetry": "^10.78.0",
     "cache-manager": "catalog:",
     "cacheable": "catalog:",
     "cld3-asm": "4.0.0",
