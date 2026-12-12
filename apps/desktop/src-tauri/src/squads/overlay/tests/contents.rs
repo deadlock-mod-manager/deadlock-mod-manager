@@ -643,6 +643,9 @@ const SKIN_B: Files = &[
   ("panorama/images/hud/abilities/hero/ult_psd.vtex_c", b"b icon"),
 ];
 
+/// The base game's scene for the hero, a loose file beside pak01.
+const BASE_SCENE: (&str, &[u8]) = ("maps/ui/hero_prefabs/hero.vpk", b"base scene");
+
 fn bytes_of(files: Files, path: &str) -> Option<Vec<u8>> {
   files
     .iter()
@@ -659,6 +662,9 @@ fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
   pack(&map, MAP_FILES);
   let vanilla = temp.path().join("pak01_dir.vpk");
   pack(&vanilla, VANILLA);
+  let scene = temp.path().join(BASE_SCENE.0);
+  fs::create_dir_all(scene.parent().unwrap()).unwrap();
+  fs::write(&scene, BASE_SCENE.1).unwrap();
   let a = temp.path().join("pak500_dir.vpk");
   pack(&a, SKIN_A);
   let b = temp.path().join("b.vpk");
@@ -687,7 +693,9 @@ fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
     match build::classify(path) {
       build::PathClass::Overlay => assert_eq!(
         packed,
-        bytes_of(SKIN_B, path).or_else(|| bytes_of(VANILLA, path)),
+        bytes_of(SKIN_B, path)
+          .or_else(|| bytes_of(VANILLA, path))
+          .or_else(|| bytes_of(&[BASE_SCENE], path)),
         "{path}"
       ),
       build::PathClass::LaunchOnly => {
@@ -702,4 +710,33 @@ fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
     built.waiting.into_iter().collect::<Vec<_>>(),
     ["panorama/images/hud/abilities/hero/ult_psd.vtex_c"]
   );
+}
+
+#[test]
+fn a_pick_shipping_a_scene_replaces_the_hidden_skins_scene() {
+  let fixture = fixture();
+  let scene = "maps/ui/hero_prefabs/hero.vpk";
+  fixture.mount(None, "500", &[(MODEL, b"a model"), (scene, b"a scene")]);
+  let pick = fixture.skin(None, "100", &[(MODEL, b"b model"), (scene, b"b scene")]);
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[pick], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"b scene");
+}
+
+#[test]
+fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed() {
+  assert_eq!(
+    build::classify("maps/ui/hero_shop/hero_shop.vpk"),
+    build::PathClass::Overlay
+  );
+  for path in [
+    "maps/ui/hero_prefabs/tengu/worldnodes/mesh.vmdl_c",
+    "maps/ui/team_reveal_hero/hero.vpk",
+    "maps/start.vpk",
+  ] {
+    assert_eq!(build::classify(path), build::PathClass::LaunchOnly, "{path}");
+  }
 }

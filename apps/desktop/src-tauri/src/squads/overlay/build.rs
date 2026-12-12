@@ -27,6 +27,24 @@ const COSMETIC_PREFIXES: [&str; 6] = [
   "soundevents/",
 ];
 
+/// The UI scenes that stage a hero outside a match: the reveal before it, the
+/// shop and the postgame portrait. Each panel reads its scene again each time
+/// it opens, so a scene packed in the map overlay replaces a skin's. The base
+/// game keeps them as loose files beside pak01, not inside it.
+const SCENE_DIRS: [&str; 3] = [
+  "maps/ui/hero_prefabs/",
+  "maps/ui/hero_postgame_portrait/",
+  "maps/ui/hero_shop/",
+];
+
+fn is_scene(key: &str) -> bool {
+  SCENE_DIRS.iter().any(|dir| {
+    key
+      .strip_prefix(dir)
+      .is_some_and(|name| !name.contains('/') && name.ends_with(".vpk"))
+  })
+}
+
 const HERO_IMAGES: &str = "panorama/images/heroes/";
 const VERTICAL: &str = "_vertical_psd.vtex_c";
 const PORTRAITS: [&str; 5] = [
@@ -197,9 +215,10 @@ fn is_dead(key: &str) -> bool {
 pub(super) fn classify(key: &str) -> PathClass {
   if is_dead(key) {
     PathClass::Dead
-  } else if COSMETIC_PREFIXES
-    .iter()
-    .any(|prefix| key.starts_with(prefix))
+  } else if is_scene(key)
+    || COSMETIC_PREFIXES
+      .iter()
+      .any(|prefix| key.starts_with(prefix))
   {
     PathClass::Overlay
   } else {
@@ -230,7 +249,8 @@ pub(super) struct Built {
 ///
 /// Every cosmetic path a `resolved.hidden` pak ships that no skin and no map file does
 /// gets the base game's file from `vanilla`, which is only opened when there is
-/// one; paths the base game lacks are left out. Native portraits, from skins
+/// one, or for a UI scene the loose file beside it; paths the base game lacks
+/// are left out. Native portraits, from skins
 /// or the base game, only feed the copies unless `native_cards`. Together they
 /// may add at most `max_skin_bytes`, with the hero portraits copied under
 /// `generation`.
@@ -315,6 +335,16 @@ pub(super) fn build_overlay(
       }
     }
   }
+  // The base game's scenes are loose files in the game folder.
+  let game_folder = vanilla.parent().unwrap_or(Path::new(""));
+  let mut base_scenes = Vec::new();
+  for key in backfill.iter().filter(|key| is_scene(key)) {
+    if let Ok(metadata) = std::fs::metadata(game_folder.join(key)) {
+      skin_bytes += metadata.len();
+      base_scenes.push(key.clone());
+    }
+  }
+  backfill.retain(|key| !is_scene(key));
   // Opened per build, not cached: its index takes hundreds of MB next to the game.
   let base_game = if backfill.is_empty() {
     None
@@ -378,6 +408,13 @@ pub(super) fn build_overlay(
       ));
     }
   }
+  for key in &base_scenes {
+    let file = tree.join(key);
+    if let Some(parent) = file.parent() {
+      std::fs::create_dir_all(parent).map_err(Error::from)?;
+    }
+    std::fs::copy(game_folder.join(key), file).map_err(Error::from)?;
+  }
   for (to, from) in &portraits {
     let bytes = source_archive(from)
       .ok_or_else(|| failed(format!("No archive ships {from}")))?
@@ -399,7 +436,8 @@ pub(super) fn build_overlay(
   drop(base_game);
 
   let output = work.join("overlay.vpk");
-  let expected = map_entries.len() + shipped + vanilla_entries.len() + portraits.len() + 1;
+  let expected =
+    map_entries.len() + shipped + vanilla_entries.len() + base_scenes.len() + portraits.len() + 1;
   let packed_count = vpkmanager::pack_directory(&tree, &output).map_err(|error| match error {
     vpkmanager::VpkManagerError::Io(io) => BuildError::Failed(Error::Io(io)),
     other => failed(format!("Could not pack the overlay: {other}")),
