@@ -10,9 +10,8 @@ import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
 import * as schema from "../schema";
+import { testDatabaseUrl } from "../testing";
 import { type ReportClearTarget, ReportRepository } from "./reports.repository";
-
-const testDatabaseUrl = process.env.REPORTS_TEST_DATABASE_URL;
 
 describe.skipIf(!testDatabaseUrl)("clearing reports for moderation", () => {
   const databaseName = `reports_test_${randomUUID().replaceAll("-", "")}`;

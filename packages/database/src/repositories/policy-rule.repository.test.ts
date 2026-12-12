@@ -12,12 +12,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
 import * as schema from "../schema";
 import { policyRules } from "../schema/policy-rules";
+import { testDatabaseUrl } from "../testing";
 import {
   type PolicyIdentity,
   PolicyRuleRepository,
 } from "./policy-rule.repository";
 
-const testDatabaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 const CLASSIFIER = "license-classifier";
 const LIFTED = "lifted";
 const identity: PolicyIdentity = {

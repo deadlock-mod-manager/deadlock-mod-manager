@@ -12,12 +12,12 @@ import { ReportRepository } from "../repositories/reports.repository";
 import { ModAuthorRepository } from "../repositories/mod-author.repository";
 import { VpkRepository } from "../repositories/vpk.repository";
 import * as schema from "../schema";
+import { testDatabaseUrl } from "../testing";
 
 const migrationsFolder = fileURLToPath(
   new URL("../../drizzle/", import.meta.url),
 );
 const baselineEntry = journal.entries.find((entry) => entry.idx === 53);
-const testDatabaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 
 // Uses a fresh database on the explicitly supplied test server, never DATABASE_URL.
 describe.skipIf(!testDatabaseUrl)("pre-v2 migration compatibility", () => {
@@ -39,22 +39,11 @@ describe.skipIf(!testDatabaseUrl)("pre-v2 migration compatibility", () => {
     url.pathname = `/${databaseName}`;
     pool = new Pool({ connectionString: url.toString() });
 
-    // Reconstruct the affected legacy tables from the released snapshot. Other
-    // tables (including pgvector tables) are not involved in this migration.
-    const baseline = {
-      ...baselineSnapshot,
-      tables: {
-        "public.mod": baselineSnapshot.tables["public.mod"],
-        "public.mod_download": baselineSnapshot.tables["public.mod_download"],
-        "public.report": baselineSnapshot.tables["public.report"],
-        "public.vpk": baselineSnapshot.tables["public.vpk"],
-        "public.rss_item": baselineSnapshot.tables["public.rss_item"],
-      },
-      enums: { "public.vpk_state": baselineSnapshot.enums["public.vpk_state"] },
-    };
+    // Production enables pgvector outside the migrations.
+    await pool.query("CREATE EXTENSION IF NOT EXISTS vector");
     const statements = await generateMigration(
       generateDrizzleJson({}),
-      baseline,
+      baselineSnapshot,
     );
     for (const statement of statements) {
       await pool.query(statement);

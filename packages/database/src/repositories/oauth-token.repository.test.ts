@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
 import type { Database } from "../client";
 import * as schema from "../schema";
+import { testDatabaseUrl } from "../testing";
 import {
   oauthAccessToken,
   oauthClient,
@@ -15,7 +16,6 @@ import {
 } from "../schema/auth";
 import { OAuthTokenRepository } from "./oauth-token.repository";
 
-const testDatabaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 

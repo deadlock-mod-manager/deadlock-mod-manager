@@ -25,6 +25,7 @@ Await the promise, event, or state change that marks completion. Use a real dead
 - Use fake timers for code that schedules work. Assert on events and counts, never on elapsed time.
 - Fix a flaky test instead of adding a retry or a longer timeout.
 - A failing or flaky test you disable names its tracking issue on the line above: `// quarantine: #1234 <why>`. Platform and service prerequisites belong in the test's own condition (`skipIf`).
+- Postgres tests get their server from `testDatabaseUrl` in `@deadlock-mods/database/testing`, read from `MIGRATION_TEST_DATABASE_URL`: a server where the user may create databases, never `DATABASE_URL`. They skip without it, except in CI, where the run fails.
 
 ## In review
 
