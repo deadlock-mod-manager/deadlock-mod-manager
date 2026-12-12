@@ -23,6 +23,7 @@ import { serializeSubmissionRef } from "@/lib/mods/submission-ref";
 import {
   finishOneClickInstall,
   startOneClickInstall,
+  takeStartupDeepLink,
 } from "@/lib/one-click-installs";
 import { usePersistedStore } from "@/lib/store";
 import { ModStatus } from "@/types/mods";
@@ -317,11 +318,18 @@ export const useDeepLink = (installFromLink: OneClickInstall) => {
         logger.debug("Setting up deep link listener");
 
         // A clicked link shows its mod, unlike background Remote Installs.
-        unlisten = await listen<DeepLinkData>("deep-link-received", (event) =>
-          installFromLink(event.payload, "deep_link", (slug) =>
+        const install = (link: DeepLinkData) =>
+          installFromLink(link, "deep_link", (slug) =>
             navigateRef.current(`/mods/${slug}`),
-          ),
+          );
+        unlisten = await listen<DeepLinkData>("deep-link-received", (event) =>
+          install(event.payload),
         );
+
+        const startupLink = await takeStartupDeepLink();
+        if (startupLink) {
+          void install(startupLink);
+        }
       } catch (error) {
         logger.withError(error).error("Failed to setup deep link listener");
       }
