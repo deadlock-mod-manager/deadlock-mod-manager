@@ -745,6 +745,7 @@ fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed_and_never_sound_e
   );
   for path in [
     "soundevents/hero/hero.vsndevts_c",
+    "maps/ui/hero_prefabs/common.vpk",
     "maps/ui/team_reveal_hero/hero.vpk",
     "maps/start.vpk",
   ] {

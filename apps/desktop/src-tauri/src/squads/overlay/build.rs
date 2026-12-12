@@ -37,11 +37,14 @@ pub(super) const SCENE_DIRS: [&str; 3] = [
   "maps/ui/hero_shop/",
 ];
 
+/// Scenes every hero shares, which no single skin owns.
+const SHARED_SCENES: [&str; 3] = ["common.vpk", "deadpack.vpk", "default.vpk"];
+
 fn is_scene(key: &str) -> bool {
   SCENE_DIRS.iter().any(|dir| {
-    key
-      .strip_prefix(dir)
-      .is_some_and(|name| !name.contains('/') && name.ends_with(".vpk"))
+    key.strip_prefix(dir).is_some_and(|name| {
+      !name.contains('/') && name.ends_with(".vpk") && !SHARED_SCENES.contains(&name)
+    })
   })
 }
 
