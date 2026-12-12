@@ -26,6 +26,7 @@ const reliabilityCaseSchema = z.enum([
   "gamebanana-archived-files",
   "gamebanana-update-choice",
   "gamebanana-renamed-single-file",
+  "gamebanana-versioned-with-extras",
   "gamebanana-requirements",
   "gamebanana-mirror-fallback",
   "gamebanana-default-fallback",
@@ -49,6 +50,7 @@ const RENAMED_DATE = 1_785_000_000;
  * `unstoppable_6861.zip`), so it shares no base name with the installed one.
  */
 const RENAMED_FILE = "legacy_6861.zip";
+const VERSIONED_FILE = "qollock_411_10decemberhotfix_1ae20.zip";
 /**
  * GameBanana file caches as the E2E app reaches them: the app maps
  * `https://<domain>/<category>/<file>` to `/fileservers/<domain>/...` on the
@@ -119,6 +121,10 @@ const crashFingerprint = (autoexecHash: string): SessionFingerprint => ({
 });
 export async function prepareReliabilityWorld(world: CreatedWorld) {
   const scenario = reliabilityCaseSchema.parse(world.configuration.caseId);
+  const installedArchive =
+    scenario === "gamebanana-versioned-with-extras"
+      ? "qollock_405_16october.zip"
+      : "legacy.zip";
   const installed =
     scenario === "gamebanana-requirements"
       ? [BLOCKED]
@@ -148,7 +154,7 @@ export async function prepareReliabilityWorld(world: CreatedWorld) {
       downloadedAt: new Date(OLD_DATE * 1000),
       selectedDownloads: [
         {
-          name: "legacy.zip",
+          name: installedArchive,
           url: `gamebanana-file://${mod.id}/${mod === PRIMARY ? primaryFileId : Number(mod.id) + 100}`,
           size: 0,
           createdAt: new Date(OLD_DATE * 1000),
@@ -163,7 +169,7 @@ export async function prepareReliabilityWorld(world: CreatedWorld) {
             path: `${mod.id}.vpk`,
             size: reliabilityPayload(mod.id).length,
             is_selected: true,
-            archive_name: "legacy.zip",
+            archive_name: installedArchive,
           },
         ],
         total_files: 1,
@@ -275,6 +281,11 @@ export async function reliabilityRoutes(caseId: string) {
         ];
       if (scenario === "gamebanana-renamed-single-file")
         return [file(primaryFileId + 3, RENAMED_FILE, renamed, RENAMED_DATE)];
+      if (scenario === "gamebanana-versioned-with-extras")
+        return [
+          file(primaryFileId + 1, "optional_announcer.zip", blue),
+          file(primaryFileId + 3, VERSIONED_FILE, renamed, RENAMED_DATE),
+        ];
       const selected = file(
         mod === PRIMARY ? primaryFileId : Number(mod.id) + 100,
         "legacy.zip",
@@ -398,7 +409,10 @@ export async function reliabilityRoutes(caseId: string) {
           body: blue,
         },
       );
-    else if (scenario === "gamebanana-renamed-single-file")
+    else if (
+      scenario === "gamebanana-renamed-single-file" ||
+      scenario === "gamebanana-versioned-with-extras"
+    )
       routes.push({
         method: "GET",
         path: `/dl/${primaryFileId + 3}`,
@@ -604,7 +618,10 @@ export function assertReliabilityNetwork(
       downloads.map((request) => request.url),
       [`/dl/${primaryFileId}`],
     );
-  else if (id === "gamebanana-renamed-single-file")
+  else if (
+    id === "gamebanana-renamed-single-file" ||
+    id === "gamebanana-versioned-with-extras"
+  )
     assert.deepEqual(
       downloads.map((request) => request.url),
       [`/dl/${primaryFileId + 3}`],
@@ -624,6 +641,7 @@ export function assertReliabilityNetwork(
 export const reliabilityFixture = {
   PRIMARY,
   RENAMED_FILE,
+  VERSIONED_FILE,
   BASE,
   BLOCKED,
   RELIABILITY_PROFILE,
