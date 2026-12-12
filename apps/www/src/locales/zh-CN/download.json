@@ -57,6 +57,10 @@
     "windows": {
       "requirements": ""
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "",
       "runtimeNote": "",

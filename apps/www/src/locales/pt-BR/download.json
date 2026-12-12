@@ -57,6 +57,10 @@
     "windows": {
       "requirements": "Windows 10 ou 11, 64 bits"
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "64 bits, a maioria das distribuições",
       "runtimeNote": "As compilações para Linux agora utilizam por padrão o Chromium integrado, que apresenta uma renderização mais confiável do que o 'webview' do sistema.",

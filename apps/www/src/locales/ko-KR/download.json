@@ -57,6 +57,10 @@
     "windows": {
       "requirements": "Windows 10 또는 11, 64-bit"
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "64-bit, 대부분 배포판",
       "runtimeNote": "이제 Linux 버전은 시스템 WebView보다 화면 표시가 더 안정적인 내장 Chromium을 기본으로 사용합니다.",

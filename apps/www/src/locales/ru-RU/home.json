@@ -12,6 +12,7 @@
     "facts": {
       "free": "Бесплатно и с открытым кодом",
       "platforms": "Windows и Linux",
+      "platformsWithMac": "",
       "signed": "Подписанный установщик"
     },
     "screenshotAlt": "Раздел «Найти моды» в Deadlock Mod Manager во время загрузки мода",

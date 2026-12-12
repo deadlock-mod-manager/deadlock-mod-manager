@@ -57,6 +57,10 @@
     "windows": {
       "requirements": "Windows 10 ou 11, 64 bits"
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "64 bits, la plupart des distributions",
       "runtimeNote": "",
