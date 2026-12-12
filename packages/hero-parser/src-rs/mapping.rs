@@ -23,6 +23,10 @@ static HERO_MAP: LazyLock<HashMap<&'static str, HeroMapping>> = LazyLock::new(||
         ("drifter", "Drifter", "Drifter"),
         ("dynamo", "Dynamo", "Dynamo"),
         ("familiar", "Rem", "Rem"),
+        // UI scene names that differ from the model folders.
+        ("apollo", "Apollo", "Apollo"),
+        ("forge", "McGinnis", "McGinnis"),
+        ("hornet", "Vindicta", "Vindicta"),
         ("fencer", "Apollo", "Apollo"),
         ("frank", "Victor", "Victor"),
         ("frank_v2", "Victor", "Victor"),
