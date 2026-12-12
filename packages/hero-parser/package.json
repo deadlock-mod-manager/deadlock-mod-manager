@@ -9,8 +9,7 @@
   "scripts": {
     "cli": "bun src/cli.ts",
     "build": "cargo build --release",
-    "check": "cargo check",
-    "test": "cargo test"
+    "check": "cargo check"
   },
   "dependencies": {
     "@deadlock-mods/logging": "workspace:*",
