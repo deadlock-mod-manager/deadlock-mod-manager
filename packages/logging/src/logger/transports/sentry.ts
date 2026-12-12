@@ -3,8 +3,8 @@ import {
   type LogLayerTransportParams,
   LogLevel,
 } from "@loglayer/transport";
-import type { SeverityLevel } from "@sentry/node";
-import * as Sentry from "@sentry/node";
+import type { SeverityLevel } from "@sentry/core";
+import * as Sentry from "@sentry/core";
 import { omit } from "lodash";
 import { deserializeError, serializeError } from "serialize-error";
 
@@ -33,7 +33,7 @@ export class SentryTransport extends LoggerlessTransport {
         scope.setUser({ id: metadata.userId });
       }
 
-      // Uses the app's Sentry client, so apps must share this @sentry/node version.
+      // Uses the app's Sentry client, so apps must share this @sentry/core version.
       // The original Error lets Sentry skip one it has already captured.
       Sentry.captureException(
         error instanceof Error

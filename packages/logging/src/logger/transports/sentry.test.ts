@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import * as Sentry from "@sentry/node";
-import type { ErrorEvent } from "@sentry/node";
+import * as Sentry from "@sentry/bun";
+import type { ErrorEvent } from "@sentry/bun";
 import { createAppLogger } from "../index";
 
 const sentEvents: ErrorEvent[] = [];

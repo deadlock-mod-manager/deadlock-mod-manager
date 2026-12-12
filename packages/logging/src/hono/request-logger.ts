@@ -1,4 +1,6 @@
+import * as Sentry from "@sentry/core";
 import type { MiddlewareHandler } from "hono";
+import { routePath } from "hono/route";
 import type { Logger } from "../logger";
 import { createWideEvent, type WideEventContext } from "../logger/wide-event";
 import type { AppEnv } from "./app-env";
@@ -45,6 +47,12 @@ export const createRequestLogger = (
 
     c.set("wideEvent", wide);
 
+    // Sentry's Bun.serve integration opens the request's span and names it
+    // after the method and raw path.
+    const active = Sentry.getActiveSpan();
+    const requestSpan = active && Sentry.getRootSpan(active);
+    const urlName = requestSpan && Sentry.spanToJSON(requestSpan).description;
+
     await options.wideEventContext.run(wide, async () => {
       try {
         await next();
@@ -53,6 +61,15 @@ export const createRequestLogger = (
       } catch (error) {
         wide.set("status_code", 500);
         throw error;
+      } finally {
+        // oRPC names the span after the procedure. Otherwise use the route
+        // pattern, so each route groups as one transaction.
+        if (
+          requestSpan &&
+          Sentry.spanToJSON(requestSpan).description === urlName
+        ) {
+          Sentry.updateSpanName(requestSpan, `${c.req.method} ${routePath(c)}`);
+        }
       }
     });
   };

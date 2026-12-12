@@ -6,7 +6,6 @@ export const SENTRY_OPTIONS = {
   environment: env.NODE_ENV,
   tracesSampleRate: 0.01,
   ...sentryRelease,
-  skipOpenTelemetrySetup: true, // Skip OpenTelemetry setup, we'll use our own.
 };
 
 export enum MonitorSlug {

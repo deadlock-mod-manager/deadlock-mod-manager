@@ -8,6 +8,7 @@ import {
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { wideEventContext } from "@/lib/logger";
 import { appRouter } from "@/routers";
+import { RequestSpanNamePlugin } from "./request-span-name-plugin";
 
 function extractValidationIssues(
   error: unknown,
@@ -27,6 +28,7 @@ function extractValidationIssues(
 
 export const apiHandler = new OpenAPIHandler(appRouter, {
   plugins: [
+    new RequestSpanNamePlugin("/api"),
     new OpenAPIReferencePlugin({
       schemaConverters: [new ZodToJsonSchemaConverter()],
       specGenerateOptions: {

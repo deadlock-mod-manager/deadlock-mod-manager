@@ -24,7 +24,7 @@
     "@deadlock-mods/ui": "workspace:*",
     "@hono/prometheus": "^1.0.2",
     "@hono/sentry": "^1.2.2",
-    "@sentry/node": "catalog:",
+    "@sentry/bun": "catalog:",
     "@tailwindcss/vite": "^4.2.2",
     "@tanstack/react-query": "^5.95.2",
     "@tanstack/react-router": "^1.168.7",

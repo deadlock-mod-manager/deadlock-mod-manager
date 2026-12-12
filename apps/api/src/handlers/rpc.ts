@@ -6,6 +6,7 @@ import {
 import { RPCHandler } from "@orpc/server/fetch";
 import { wideEventContext } from "@/lib/logger";
 import { appRouter } from "@/routers";
+import { RequestSpanNamePlugin } from "./request-span-name-plugin";
 
 function extractValidationIssues(
   error: unknown,
@@ -24,7 +25,11 @@ function extractValidationIssues(
 }
 
 export const rpcHandler = new RPCHandler(appRouter, {
-  plugins: [new RequestHeadersPlugin(), new ResponseHeadersPlugin()],
+  plugins: [
+    new RequestHeadersPlugin(),
+    new ResponseHeadersPlugin(),
+    new RequestSpanNamePlugin("/rpc"),
+  ],
   interceptors: [
     onError((error) => {
       const validationDetails = extractValidationIssues(error);
