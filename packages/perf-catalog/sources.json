@@ -678,9 +678,9 @@
     "sqooky-default": {
       "repo": "Sqooky/OptimizationLock",
       "path": "Sqooky's .gi/gameinfo.gi",
-      "commit": "5b2cb63cd13b9ecc04298912ac7dca83b17314ef",
-      "date": "2026-12-11",
-      "sha256": "ed6513a4d89e90eb773b1a461daee1a47e450f2581b5147ee3cfe07bca12bbae"
+      "commit": "3829767a256503c70fdf41994157fa328d31fd8f",
+      "date": "2026-12-12",
+      "sha256": "f72f0085acee1238ef93e9a99e7dff743cbdf0a7f5500f793aa10b86d31cbdd3"
     },
     "sqooky-eskay": {
       "repo": "Sqooky/OptimizationLock",
@@ -784,7 +784,7 @@
       "md5": "eb997005b72f1193e7f5776a119090d9",
       "name": "Fps config For Competitive",
       "author": "Hanturaya",
-      "downloads": 35501,
+      "downloads": 39064,
       "updatedAt": "2026-02-05"
     },
     "616141": {
