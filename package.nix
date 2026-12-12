@@ -118,7 +118,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
       terminal = false;
       type = "Application";
       icon = "deadlock-mod-manager";
-      mimeTypes = [ "x-scheme-handler/deadlock-mod-manager" ];
+      mimeTypes = [
+        "x-scheme-handler/deadlock-mod-manager"
+        "x-scheme-handler/deadlock-modmanager"
+        "x-scheme-handler/dlmm"
+      ];
       categories = [
         "Utility"
         "Game"

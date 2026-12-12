@@ -290,40 +290,26 @@ pub fn handle_deep_link_url(
 }
 
 #[cfg(any(target_os = "linux", test))]
-#[derive(Debug, PartialEq, Eq)]
-enum LinuxHandlerAction {
-  Register,
-  RemoveLegacyHandler,
-  UseFlatpakDesktopFile,
-}
-
-/// The .deb, .rpm and AUR packages ship a desktop file that already handles the schemes;
-/// registering on top of it adds a second, icon-less handler.
-#[cfg(any(target_os = "linux", test))]
-fn linux_handler_action(flatpak: bool, appimage: bool, debug_build: bool) -> LinuxHandlerAction {
-  if flatpak {
-    LinuxHandlerAction::UseFlatpakDesktopFile
-  } else if appimage || debug_build {
-    LinuxHandlerAction::Register
-  } else {
-    LinuxHandlerAction::RemoveLegacyHandler
-  }
-}
+mod linux;
 
 pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Error>> {
   #[cfg(target_os = "linux")]
-  match linux_handler_action(
+  match linux::handler_action(
     crate::flatpak::running_in_flatpak(),
     app.env().appimage.is_some(),
     cfg!(debug_assertions),
+    &linux::data_dirs(
+      app.path().data_dir().ok(),
+      std::env::var_os("XDG_DATA_DIRS").as_deref(),
+    ),
   ) {
-    LinuxHandlerAction::Register => {
+    linux::HandlerAction::Register => {
       log::info!("[DeepLink] Registering deep link protocols...");
       if let Err(e) = app.deep_link().register_all() {
         log::error!("[DeepLink] Failed to register protocols: {e}");
       }
     }
-    LinuxHandlerAction::RemoveLegacyHandler => {
+    linux::HandlerAction::RemoveLegacyHandler => {
       log::info!("[DeepLink] Using packaged desktop-file protocol associations");
       for scheme in SCHEMES {
         let scheme = scheme.trim_end_matches(':');
@@ -332,7 +318,7 @@ pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Err
         }
       }
     }
-    LinuxHandlerAction::UseFlatpakDesktopFile => {
+    linux::HandlerAction::UseFlatpakDesktopFile => {
       log::info!("[DeepLink] Using Flatpak desktop-file protocol associations");
     }
   }
@@ -376,30 +362,10 @@ pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Err
 #[cfg(test)]
 mod tests {
   use super::{
-    LinuxHandlerAction, PATH_FORGE_LAUNCH, linux_handler_action, parse_query_params,
-    parse_remote_install_pair, strip_scheme, validate_mod_deep_link,
+    PATH_FORGE_LAUNCH, parse_query_params, parse_remote_install_pair, strip_scheme,
+    validate_mod_deep_link,
   };
   use crate::sync::links::join_query;
-
-  #[test]
-  fn registers_a_linux_handler_only_without_a_packaged_desktop_file() {
-    assert_eq!(
-      linux_handler_action(false, false, false),
-      LinuxHandlerAction::RemoveLegacyHandler
-    );
-    assert_eq!(
-      linux_handler_action(false, true, false),
-      LinuxHandlerAction::Register
-    );
-    assert_eq!(
-      linux_handler_action(false, false, true),
-      LinuxHandlerAction::Register
-    );
-    assert_eq!(
-      linux_handler_action(true, false, false),
-      LinuxHandlerAction::UseFlatpakDesktopFile
-    );
-  }
 
   #[test]
   fn recognises_the_forge_launch_url_the_site_fires() {
