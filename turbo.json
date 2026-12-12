@@ -46,6 +46,28 @@
     "//#lint": {},
     "//#format": {
       "cache": false
+    },
+    "@deadlock-mods/kv-parser#build": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "@deadlock-mods/kv-parser#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/build-parser-for-test.ts"
+      ]
+    },
+    "@deadlock-mods/vpk-parser#build": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "@deadlock-mods/vpk-parser#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/build-parser-for-test.ts"
+      ]
     }
   },
   "globalEnv": ["BETTERSTACK_API_KEY", "DATABASE_URL"]
