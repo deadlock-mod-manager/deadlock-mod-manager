@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createLogger } from "@/lib/logger";
 import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { usePersistedStore } from "@/lib/store";
+import type { SquadsLaunchOnly } from "@/types/generated/SquadsLaunchOnly";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
@@ -20,6 +21,7 @@ import {
   applyHideoutOverlay,
   applySquadsOverlay,
   getMatchmakingGuard,
+  getSquadsLaunchOnly,
   getSquadsSwappableSkins,
   removalCount,
   removeSquadsOverlays,
@@ -189,6 +191,31 @@ const unresolved = async (remoteId: string): Promise<OwnSkinSource> => {
  * A skin an apply would skip is "unavailable", with the reason. Null when the
  * running game mounted no profile.
  */
+/**
+ * What an own pick for `hero` leaves until the game restarts, given the skins
+ * the game mounted for it at launch. Null when the pick changes nothing, the
+ * game mounted no profile, or the pick's files cannot be resolved.
+ */
+export const pickLaunchOnly = async (
+  hero: string,
+  pick: string | null,
+  launch: readonly string[],
+  nativeCards: boolean,
+): Promise<SquadsLaunchOnly | null> => {
+  const [change] = nextMatchHeroes(
+    [],
+    [{ heroKey: hero, remoteId: pick }],
+    new Map([[hero, launch]]),
+  );
+  if (!change) return null;
+  const skin =
+    change.show === null
+      ? null
+      : await overlaySkin(change.show, activeProfileResolver(), null);
+  if (change.show !== null && !skin) return null;
+  return getSquadsLaunchOnly(skin ? [skin] : [], change.hide, nativeCards);
+};
+
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, OwnSkinSource> | null> => {

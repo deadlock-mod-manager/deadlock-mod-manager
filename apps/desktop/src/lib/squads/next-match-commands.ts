@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import logger from "@/lib/logger";
 import type { LiveMatchStatus } from "@/types/generated/LiveMatchStatus";
 import type { MatchmakingState } from "@/types/generated/MatchmakingState";
+import type { SquadsLaunchOnly } from "@/types/generated/SquadsLaunchOnly";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
@@ -37,6 +38,21 @@ export const applyHideoutOverlay = applyOverlay("dlHideout");
 export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>
   invoke<SquadsSwappableSkin[] | null>("get_squads_swappable_skins", {
     skins,
+  });
+
+/**
+ * What showing `skins` and hiding `hidden` leaves until the game restarts;
+ * null when the game mounted no profile or a skin is not on disk.
+ */
+export const getSquadsLaunchOnly = (
+  skins: SquadsOverlaySkin[],
+  hidden: string[],
+  nativeCards: boolean,
+) =>
+  invoke<SquadsLaunchOnly | null>("get_squads_launch_only", {
+    skins,
+    hidden,
+    nativeCards,
   });
 
 /** Which overlays exist, and which of them the running game has loaded. */

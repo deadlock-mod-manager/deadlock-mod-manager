@@ -110,6 +110,7 @@ mock.module("./next-match-commands", () => ({
     hideoutCards.push(nativeCards);
     return hideoutOutcome();
   },
+  getSquadsLaunchOnly: async () => null,
   getSquadsSwappableSkins: async (
     skins: SquadsOverlaySkin[],
   ): Promise<SquadsSwappableSkin[] | null> => {
