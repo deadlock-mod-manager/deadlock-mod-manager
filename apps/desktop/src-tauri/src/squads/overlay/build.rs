@@ -18,14 +18,13 @@ use crate::errors::Error;
 ///
 /// Sound files swap at map load, but not the sound events naming them:
 /// soundsystem.dll reads every `.vsndevts` once, from its manifest, while the
-/// game starts. Post-processing ships with a skin's UI scenes, which load it.
-const COSMETIC_PREFIXES: [&str; 6] = [
+/// game starts.
+const COSMETIC_PREFIXES: [&str; 5] = [
   "models/",
   "materials/",
   "particles/",
   "panorama/images/heroes/",
   "sounds/",
-  "postprocessing/",
 ];
 
 /// The UI scenes that stage a hero outside a match: the reveal before it, the
@@ -210,9 +209,9 @@ fn is_dead(key: &str) -> bool {
     .extension()
     .and_then(|extension| extension.to_str())
     .unwrap_or("");
-  let name = key.rsplit('/').next().unwrap_or(key);
   TOOL_OUTPUT.iter().any(|dir| key.starts_with(dir))
-    || name.starts_with("tools_")
+    // Editor caches at the archive's root; `materials/tools/tools_*` is game art.
+    || (!key.contains('/') && key.starts_with("tools_"))
     || key == "panorama/image_compiler.vdata_c"
     || extension == "soc"
     || (matches!(extension, "txt" | "md") && !key.starts_with("resource/"))

@@ -813,3 +813,38 @@ fn two_picks_sharing_a_material_name_at_the_root_both_apply() {
   );
   assert_eq!(fixture.entry(None, "body.vmat_c"), b"first");
 }
+
+#[test]
+fn a_patch_to_a_base_scene_alone_rebuilds_the_overlay() {
+  let fixture = fixture();
+  let scene = "maps/ui/hero_prefabs/hero.vpk";
+  let base = game_pak01(&fixture.game).with_file_name(scene);
+  fs::create_dir_all(base.parent().unwrap()).unwrap();
+  fs::write(&base, b"base scene").unwrap();
+  fixture.mount(None, "500", &[(MODEL, b"a model"), (scene, b"a scene")]);
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"base scene");
+
+  fs::write(&base, b"patched base scene").unwrap();
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"patched base scene");
+}
+
+#[test]
+fn game_art_named_like_a_tool_cache_is_still_packed() {
+  assert_eq!(
+    build::classify("materials/tools/tools_spawn_volume.vmat_c"),
+    build::PathClass::Overlay
+  );
+  assert_eq!(
+    build::classify("postprocessing/basepostprocess_deadlock.vpost_c"),
+    build::PathClass::LaunchOnly
+  );
+}
