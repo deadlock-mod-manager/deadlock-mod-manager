@@ -117,8 +117,19 @@ export const NO_FRIEND_SKINS: NextMatchSkins = {
  */
 let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
 
-const knownFriendSkins = (): NextMatchSkins | null =>
-  lastFriendSkins?.removals === removalCount() ? lastFriendSkins.skins : null;
+/**
+ * Before any cycle could tell, this session has shown no friend skin, so own
+ * picks go on alone: a closed or unreachable server must not hold them back.
+ *
+ * shortcut: an overlay a previous app session wrote while the game kept
+ * running loses its friend skins until the server answers again.
+ */
+const knownFriendSkins = (): NextMatchSkins | null => {
+  if (lastFriendSkins === null) return NO_FRIEND_SKINS;
+  return lastFriendSkins.removals === removalCount()
+    ? lastFriendSkins.skins
+    : null;
+};
 
 const findLocal = (remoteId: string) =>
   usePersistedStore
@@ -465,7 +476,8 @@ export const hideoutSettled = (): Promise<void> => hideoutQueue;
  * Puts the friend skins this session waits for and the user's own picks into
  * the next match while the game runs, or takes them out. A file the game
  * holds is retried next cycle. `next` is null when the cycle could not tell
- * the friend skins; own picks then go with the last ones known, unless the
+ * the friend skins; own picks then go with the last ones known (none before
+ * the first cycle that could tell), unless the
  * cycle is `blocked` or none are known since the last removal, which would
  * drop the friend skins already shown.
  */
