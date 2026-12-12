@@ -203,6 +203,67 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+  macos-changes:
+    name: Detect desktop Rust changes
+    runs-on: depot-ubuntu-24.04
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compare against the base
+        id: diff
+        env:
+          # A force push drops the old head from history; an empty base checks.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (!github.event.forced && github.event.before) || '' }}
+        run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" HEAD | grep -qE '^(apps/desktop/src-tauri/|packages/[^/]+/(src|src-rs)/.*\.rs$|(.*/)?Cargo\.(toml|lock)$)'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Most desktop Rust is gated per platform and nobody builds on a Mac day to
+  # day, so this is where a Windows-only call breaking macOS shows up.
+  check-macos:
+    name: Check macOS build
+    needs: macos-changes
+    if: needs.macos-changes.outputs.rust == 'true'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> apps/desktop/target
+
+      # tauri::generate_context! needs the frontend folder to exist.
+      - name: Clippy without match sync, as macOS ships
+        working-directory: apps/desktop
+        run: |
+          mkdir -p dist
+          cargo clippy --locked --all-targets --no-default-features --features tauri-wry
+
   test-rust:
     name: Run Rust Tests
     runs-on: depot-ubuntu-24.04

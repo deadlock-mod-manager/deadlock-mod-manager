@@ -31,6 +31,8 @@ pub(crate) mod steam_uri_launcher;
 pub mod vdata_history;
 pub mod vpk_manager;
 pub mod vpk_manifest;
+#[cfg(any(target_os = "macos", test))]
+pub mod wine_bottle;
 
 pub use addon_analyzer::{AddonAnalyzer, AnalyzeAddonsResult};
 pub use addons_backup_manager::AddonsBackup;

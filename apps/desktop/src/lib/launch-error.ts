@@ -1,14 +1,12 @@
-import { isTauriError } from "@/types/tauri";
+import { type ErrorKind, isTauriError } from "@/types/tauri";
 
 export function getLaunchErrorMessage<T>(
   error: T,
-  gameLaunchFailedMessage: string,
+  translated: Partial<Record<ErrorKind["kind"], string>>,
   fallbackMessage: string,
 ): string {
   if (isTauriError(error)) {
-    return error.kind === "gameLaunchFailed"
-      ? gameLaunchFailedMessage
-      : error.message;
+    return translated[error.kind] ?? error.message;
   }
 
   return error instanceof Error ? error.message : fallbackMessage;

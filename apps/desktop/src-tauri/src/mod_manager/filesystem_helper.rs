@@ -4,6 +4,11 @@ use log;
 use std::fs;
 use std::path::Path;
 
+/// NTFS and APFS (macOS's default) treat `A.vpk` and `a.vpk` as one file.
+pub const fn filenames_ignore_case() -> bool {
+  cfg!(any(windows, target_os = "macos"))
+}
+
 /// Handles file system utility operations
 pub struct FileSystemHelper;
 

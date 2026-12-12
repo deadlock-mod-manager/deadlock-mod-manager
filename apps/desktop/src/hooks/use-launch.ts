@@ -325,6 +325,11 @@ export const useLaunch = () => {
         logger.info("Launch cancelled while waiting for the game");
         return;
       }
+      if (isTauriError(error) && error.kind === "launchFromWrapper") {
+        // The mods are already mounted for this mode; only the start is manual.
+        setLastLaunchVanilla(vanilla);
+        await queryClient.invalidateQueries({ queryKey: MOD_PATHS_KEY });
+      }
       console.error(error);
       logger.errorOnly(error);
       if (isTauriError(error) && error.kind === "modDataReviewRequired") {
@@ -334,7 +339,11 @@ export const useLaunch = () => {
       toast.error(
         getLaunchErrorMessage(
           error,
-          t("errors.gameLaunchFailed"),
+          {
+            gameLaunchFailed: t("errors.gameLaunchFailed"),
+            launchFromWrapper: t("errors.launchFromWrapper"),
+            crossOverNotFound: t("errors.crossOverNotFound"),
+          },
           t("errors.genericMessage"),
         ),
       );

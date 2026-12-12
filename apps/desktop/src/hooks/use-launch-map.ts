@@ -11,6 +11,7 @@ import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
+import { isTauriError } from "@/types/tauri";
 import { getAdditionalArgs } from "@/lib/launch-options";
 
 export const useLaunchMap = (onSuccess?: () => void) => {
@@ -72,10 +73,18 @@ export const useLaunchMap = (onSuccess?: () => void) => {
     },
     onError: (error) => {
       logger.errorOnly(error);
+      // The map is prepared; the player starts the game from their wrapper.
+      if (isTauriError(error) && error.kind === "launchFromWrapper") {
+        onSuccess?.();
+      }
       toast.error(
         getLaunchErrorMessage(
           error,
-          t("errors.gameLaunchFailed"),
+          {
+            gameLaunchFailed: t("errors.gameLaunchFailed"),
+            launchFromWrapper: t("errors.launchFromWrapper"),
+            crossOverNotFound: t("errors.crossOverNotFound"),
+          },
           t("errors.genericMessage"),
         ),
       );

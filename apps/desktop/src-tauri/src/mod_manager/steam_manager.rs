@@ -114,10 +114,14 @@ impl SandboxedSteam {
 
   fn launch_request(&self, steam_uri: &str) -> SteamUriLaunchRequest {
     let (program, args) = match self {
-      Self::Flatpak => ("flatpak", vec!["run", "com.valvesoftware.Steam"]),
-      Self::Snap => ("snap", vec!["run", "steam"]),
+      Self::Flatpak => ("flatpak", ["run", "com.valvesoftware.Steam"]),
+      Self::Snap => ("snap", ["run", "steam"]),
     };
-    SteamUriLaunchRequest::wrapped(PathBuf::from(program), args, steam_uri.to_string())
+    SteamUriLaunchRequest::wrapped(
+      PathBuf::from(program),
+      args.map(std::ffi::OsString::from).to_vec(),
+      steam_uri.to_string(),
+    )
   }
 }
 
@@ -162,6 +166,27 @@ fn linux_fallback_steam_dirs(home_dir: &Path, snap_dir: &Path) -> Vec<steamlocat
   steam_dirs
 }
 
+/// Windows Steam in every Wine bottle we know of.
+#[cfg(target_os = "macos")]
+fn macos_bottle_steam_dirs() -> Vec<steamlocate::SteamDir> {
+  let Some(home) = dirs::home_dir() else {
+    return Vec::new();
+  };
+  let mut steam_dirs = Vec::new();
+  for bottle in crate::mod_manager::wine_bottle::find_steam_bottles(&home) {
+    if let Ok(steam_dir) = steamlocate::SteamDir::from_dir(&bottle.steam_root) {
+      log::info!(
+        "Steam found in {:?} bottle {:?}: {}",
+        bottle.wrapper,
+        bottle.name,
+        bottle.steam_root.display()
+      );
+      push_unique_steam_dir(&mut steam_dirs, steam_dir);
+    }
+  }
+  steam_dirs
+}
+
 /// steamlocate only reads `InstallPath` under HKLM, which a moved or restored
 /// Steam can leave missing or pointing at an old folder. Steam rewrites the
 /// per-user `SteamPath` on every start, and most installs use the default folder.
@@ -198,10 +223,28 @@ fn steam_executable(steam_dir: &steamlocate::SteamDir) -> PathBuf {
   #[cfg(target_os = "linux")]
   let steam_exe = steam_dir.path().join("steam.sh");
 
+  // Native Mac Steam can't install Deadlock; only Windows Steam in a bottle can.
   #[cfg(target_os = "macos")]
-  let steam_exe = steam_dir.path().join("steam");
+  let steam_exe = steam_dir.path().join("steam.exe");
 
   steam_exe
+}
+
+fn find_game_in(steam_dir: &steamlocate::SteamDir) -> Result<Option<PathBuf>, steamlocate::Error> {
+  // A bottle's libraryfolders.vdf records Windows paths, which steamlocate
+  // can't open on the host.
+  #[cfg(target_os = "macos")]
+  if crate::mod_manager::wine_bottle::prefix_of(steam_dir.path()).is_some() {
+    return Ok(crate::mod_manager::wine_bottle::find_app_dir(
+      steam_dir.path(),
+      DEADLOCK_APP_ID,
+    ));
+  }
+  Ok(
+    steam_dir
+      .find_app(DEADLOCK_APP_ID)?
+      .map(|(game, library)| library.resolve_app_dir(&game)),
+  )
 }
 
 fn resolve_game_from_steam_dirs(
@@ -210,9 +253,8 @@ fn resolve_game_from_steam_dirs(
   let total_candidates = steam_dirs.len();
 
   for (index, steam_dir) in steam_dirs.into_iter().enumerate() {
-    match steam_dir.find_app(DEADLOCK_APP_ID) {
-      Ok(Some((game, library))) => {
-        let game_path = library.resolve_app_dir(&game);
+    match find_game_in(&steam_dir) {
+      Ok(Some(game_path)) => {
         if game_path.exists() {
           return Some((steam_dir, game_path));
         }
@@ -398,6 +440,50 @@ impl SteamManager {
     }
   }
 
+  /// Hands the URI to the Steam in the bottle that holds the game, through the
+  /// wrapper that manages that bottle.
+  #[cfg(target_os = "macos")]
+  fn macos_uri_launch_request(&self, steam_uri: &str) -> Result<SteamUriLaunchRequest, Error> {
+    use crate::mod_manager::wine_bottle::{self, BottleLaunch};
+
+    let home = dirs::home_dir().ok_or(Error::SteamNotFound)?;
+    let bottles = wine_bottle::find_steam_bottles(&home);
+    // Only the bottle that installed the game has the mods; a game installed
+    // after startup is looked up here, since game_path is set only once.
+    let game_path = self.game_path.clone().or_else(|| {
+      self
+        .candidate_steam_dirs()
+        .iter()
+        .find_map(|steam_dir| find_game_in(steam_dir).ok().flatten())
+    });
+    let bottle = game_path
+      .as_deref()
+      .and_then(|game_path| wine_bottle::bottle_for_game(&bottles, game_path, DEADLOCK_APP_ID));
+    let Some(bottle) = bottle else {
+      log::warn!("Deadlock is not in a bottle we can launch; asking the user to start it");
+      return Err(Error::LaunchFromWrapper);
+    };
+    log::info!(
+      "Launching through {:?} bottle {:?}",
+      bottle.wrapper,
+      bottle.name
+    );
+    match wine_bottle::bottle_launch(
+      bottle,
+      &bottles,
+      steam_uri,
+      DEADLOCK_APP_ID,
+      wine_bottle::crossover_wine(&home),
+    )? {
+      BottleLaunch::Command { program, args } => Ok(SteamUriLaunchRequest::wrapped(
+        program,
+        args,
+        steam_uri.to_string(),
+      )),
+      BottleLaunch::Link(link) => Ok(SteamUriLaunchRequest::direct(PathBuf::from("open"), link)),
+    }
+  }
+
   /// Prepare a request to launch Deadlock through Steam with optional arguments.
   pub fn game_launch_request(&self, additional_args: &str) -> Result<SteamUriLaunchRequest, Error> {
     let steam_uri = format!("steam://run/{DEADLOCK_APP_ID}//{additional_args}");
@@ -427,12 +513,10 @@ impl SteamManager {
       Ok(self.linux_uri_launch_request(steam_uri, LinuxHost::detect()))
     }
 
+    // `open steam://` would reach native Mac Steam, which never has the game.
     #[cfg(target_os = "macos")]
     {
-      Ok(SteamUriLaunchRequest::direct(
-        PathBuf::from("open"),
-        steam_uri.to_string(),
-      ))
+      self.macos_uri_launch_request(steam_uri)
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
@@ -445,6 +529,12 @@ impl SteamManager {
     let mut steam_dirs = Vec::new();
 
     if let Some(steam_dir) = self.steam_dir.clone() {
+      push_unique_steam_dir(&mut steam_dirs, steam_dir);
+    }
+
+    // Ahead of steamlocate's pick, native Mac Steam, which never has the game.
+    #[cfg(target_os = "macos")]
+    for steam_dir in macos_bottle_steam_dirs() {
       push_unique_steam_dir(&mut steam_dirs, steam_dir);
     }
 
@@ -793,7 +883,10 @@ mod tests {
 
     let request = manager.linux_uri_launch_request("steam://run/1422450//", LinuxHost::Native);
     assert_eq!(request.program(), Path::new("flatpak"));
-    assert_eq!(request.launcher_args(), ["run", "com.valvesoftware.Steam"]);
+    assert_eq!(
+      request.launcher_args(),
+      ["run", "com.valvesoftware.Steam"].map(std::ffi::OsString::from)
+    );
     assert!(!request.uses_portal_timeout());
   }
 

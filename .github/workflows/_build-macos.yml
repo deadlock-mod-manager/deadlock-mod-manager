@@ -1,0 +1,75 @@
+name: Build macOS
+
+on:
+  workflow_call:
+    inputs:
+      release_id:
+        required: true
+        type: string
+      release_tag:
+        required: true
+        type: string
+      commit_short:
+        type: string
+        default: ""
+    secrets:
+      TAURI_PRIVATE_KEY:
+        required: true
+      VITE_GA_MEASUREMENT_ID:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    environment: ${{ inputs.release_tag == 'nightly' && 'Nightly' || 'Release' }}
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> apps/desktop/target
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26.13.1"
+          cache-dependency-path: pnpm-lock.yaml
+
+      - uses: pnpm/action-setup@v6
+
+      # Required by prost-build, pulled in transitively via steam-vent/valveprotos.
+      - name: Install protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Setup Bun
+        if: inputs.release_tag == 'nightly'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set nightly version
+        if: inputs.release_tag == 'nightly'
+        env:
+          COMMIT_SHORT: ${{ inputs.commit_short }}
+        run: pnpm version:nightly "$COMMIT_SHORT"
+
+      - name: Build and upload the macOS app
+        uses: ./.github/actions/build-macos
+        with:
+          release-id: ${{ inputs.release_id }}
+          release-tag: ${{ inputs.release_tag }}
+          tauri-private-key: ${{ secrets.TAURI_PRIVATE_KEY }}
+          ga-measurement-id: ${{ secrets.VITE_GA_MEASUREMENT_ID }}

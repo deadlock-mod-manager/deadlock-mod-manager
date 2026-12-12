@@ -1,13 +1,14 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Download } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
-import { FaLinux, FaWindows } from "react-icons/fa";
+import { FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import { useAnalyticsContext } from "@/components/analytics-provider";
 import { formatFileSize } from "@/lib/os-detection";
 import {
   findSignatureFor,
   getDownloadRuntime,
   getPlatformInstallers,
+  hasMacDownload,
 } from "@/lib/release-downloads";
 import type { DetectedOS, PlatformDownload } from "@/types/releases";
 
@@ -16,6 +17,11 @@ const PLATFORMS = [
     id: "windows",
     name: "Windows",
     icon: FaWindows,
+  },
+  {
+    id: "macos",
+    name: "macOS",
+    icon: FaApple,
   },
   {
     id: "linux",
@@ -123,10 +129,14 @@ export const PlatformDownloads = ({
   userOS = "unknown",
 }: PlatformDownloadsProps) => {
   const { t } = useTranslation("download");
+  // Releases from before macOS builds shipped have none; leave the row out.
+  const platforms = hasMacDownload(downloads)
+    ? PLATFORMS
+    : PLATFORMS.filter(({ id }) => id !== "macos");
 
   return (
     <div className='divide-y rounded-xl border bg-card'>
-      {PLATFORMS.map(({ id, name, icon: Icon }) => {
+      {platforms.map(({ id, name, icon: Icon }) => {
         const { primary, alternative } = getPlatformInstallers(downloads, id);
         const isLinux = id === "linux";
 
@@ -144,6 +154,11 @@ export const PlatformDownloads = ({
                 {isLinux && (
                   <p className='mt-1 text-muted-foreground text-xs'>
                     {t("platforms.linux.runtimeNote")}
+                  </p>
+                )}
+                {id === "macos" && (
+                  <p className='mt-1 text-muted-foreground text-xs'>
+                    {t("platforms.macos.setupNote")}
                   </p>
                 )}
                 {userOS === id && (

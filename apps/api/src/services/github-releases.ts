@@ -16,6 +16,7 @@ const RATE_LIMIT_RETRY_DELAY = 60 * 1000;
 
 interface CacheEntry {
   data: ReleasesResponse;
+  stableMacTag?: string;
   timestamp: number;
 }
 
@@ -68,6 +69,11 @@ export class GitHubReleasesService {
     } finally {
       this.inFlight = null;
     }
+  }
+
+  async latestStableMacTag(): Promise<string | undefined> {
+    await this.fetchReleases();
+    return this.cache?.stableMacTag;
   }
 
   private async fetchFromGitHub(): Promise<ReleasesResponse> {
@@ -149,6 +155,11 @@ export class GitHubReleasesService {
       this.retryAt = 0;
       this.cache = {
         data: result,
+        stableMacTag: publishedReleases.find(
+          (release) =>
+            !release.prerelease &&
+            release.assets.some((asset) => asset.name === "latest-macos.json"),
+        )?.tag_name,
         timestamp: Date.now(),
       };
 
