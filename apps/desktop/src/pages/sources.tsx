@@ -14,6 +14,7 @@ import {
   matchesGameBanana,
   presentContentTypes,
   sortSourceDirectory,
+  unlistedEnrolledSources,
 } from "@/lib/source-directory/utils";
 import { useSourceDirectory } from "@/hooks/use-source-directory";
 
@@ -66,6 +67,11 @@ const ModSources = () => {
       <div className='min-h-0 flex-1 overflow-y-auto pb-4'>
         <SourceDirectoryResults
           enrolledSources={enrolled.data}
+          unlistedSources={unlistedEnrolledSources(
+            enrolled.data ?? [],
+            allEntries,
+            { search, contentType },
+          )}
           entries={entries}
           isError={directory.isError}
           isPending={directory.isPending}

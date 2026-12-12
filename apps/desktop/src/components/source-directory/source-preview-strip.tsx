@@ -1,10 +1,13 @@
 import { cn } from "@deadlock-mods/ui/lib/utils";
+import { isNativeSourceImage } from "@/lib/mod-sources";
 import { isHttpsUrl } from "@/lib/source-directory/utils";
 
 const COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
 export const SourcePreviewStrip = ({ urls }: { urls: string[] }) => {
-  const images = urls.filter(isHttpsUrl).slice(0, COLUMNS.length - 1);
+  const images = urls
+    .filter((url) => isHttpsUrl(url) || isNativeSourceImage(url))
+    .slice(0, COLUMNS.length - 1);
   return (
     <div aria-hidden className='relative h-28 overflow-hidden bg-muted/40'>
       {images.length > 0 && (
