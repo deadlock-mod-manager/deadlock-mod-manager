@@ -82,9 +82,12 @@ impl MatchmakingTracker {
       (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => self.ready_at = None,
       // The line does not say ready or not, and a mode change can reset Ready
       // before the player sends it again, so any send holds until the match
-      // is over: taking Ready back is not seen. A stamp that does not parse
-      // holds at once.
-      (true, "ClientToGCPartySetReadyState") => self.ready_at = Some(at.unwrap_or(i64::MIN)),
+      // is over: taking Ready back is not seen. The first send since the last
+      // clear starts the grace, so readying again never reopens it. A stamp
+      // that does not parse holds at once.
+      (true, "ClientToGCPartySetReadyState") => {
+        self.ready_at.get_or_insert(at.unwrap_or(i64::MIN));
+      }
       (true, "ClientToGCPartyStartMatch") => {
         self.own_match_start = true;
         self.ready_at = None;
@@ -356,6 +359,12 @@ mod tests {
   #[test]
   fn readying_again_after_a_reset_still_holds_the_guard() {
     assert_eq!(guard_after(READY_TWICE), MatchmakingState::Active);
+    // The second send must not restart the 8 s grace.
+    let ready_twice = fold_phase(READY_TWICE, LivePhase::default());
+    for stamp in ["12/07 16:28:52 x", "12/07 16:28:59 x"] {
+      let now = line_time_ms(stamp).expect("stamp");
+      assert_eq!(ready_twice.matchmaking.state(now), MatchmakingState::Active);
+    }
   }
 
   #[test]
