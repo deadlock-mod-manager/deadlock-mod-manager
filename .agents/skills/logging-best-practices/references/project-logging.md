@@ -166,7 +166,8 @@ The request logger from `createObservabilityStack` writes one wide event per req
 
 - Let the error propagate, or throw a new one with `cause: error` to add a message. Hono passes thrown errors to the request logger.
 - When the request handles the error and still responds, record it with `wideEventContext.get()?.fail(error)`.
-- Where a framework turns errors into responses itself, as oRPC and Better Auth do, record them the same way from its error hook.
+- Where a framework turns errors into responses itself, as oRPC and Better Auth do, record them the same way from its error hook. The API does this for oRPC in `createHandlerOptions`; auth does not hook Better Auth's errors yet.
+- In an oRPC procedure, a 5xx `ORPCError` goes to Sentry only with a `cause`. Throw one without a cause only when the error behind it was already reported.
 
 ## Testing
 

@@ -8,6 +8,7 @@ import {
   getVpkInfoFromFile,
   parseVpk,
   parseVpkFile,
+  VpkParseError,
   VpkParser,
 } from "../src/index";
 
@@ -147,6 +148,10 @@ describe("VPK Parser FFI", () => {
 
       expect(parsed.entries).toHaveLength(3);
       expect(parsed.version).toBe(2);
+    });
+
+    it("should reject a buffer that is not a VPK as a parse error", () => {
+      expect(() => parseVpk(Buffer.from("not a vpk"))).toThrow(VpkParseError);
     });
 
     it("should reject a directory above maxDirectoryBytes", () => {

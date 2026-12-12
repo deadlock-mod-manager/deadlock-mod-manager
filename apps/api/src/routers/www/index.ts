@@ -1,4 +1,4 @@
-import { ProviderError, RuntimeError } from "@deadlock-mods/common";
+import { ProviderError } from "@deadlock-mods/common";
 import { desktopUpdates } from "@/lib/desktop-updates";
 import { env } from "@/lib/env";
 import { publicProcedure } from "../../lib/orpc";
@@ -79,19 +79,10 @@ export const publicRouter = {
   getReleases: publicProcedure
     .route({ method: "GET", path: "/releases" })
     .output(ReleasesResponseSchema)
-    .handler(async (): Promise<ReleasesResponse> => {
-      try {
-        const service = GitHubReleasesService.getInstance();
-        return await service.fetchReleases();
-      } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : "Unknown error occurred";
-        throw new RuntimeError(
-          `Failed to fetch releases: ${errorMessage}`,
-          error,
-        );
-      }
-    }),
+    .handler(
+      async (): Promise<ReleasesResponse> =>
+        GitHubReleasesService.getInstance().fetchReleases(),
+    ),
 
   getStats: publicProcedure
     .route({ method: "GET", path: "/stats" })

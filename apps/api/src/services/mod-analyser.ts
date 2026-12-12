@@ -1,5 +1,10 @@
+import { ValidationError } from "@deadlock-mods/common";
 import { type CachedVPK, db, VpkRepository } from "@deadlock-mods/database";
-import { type VpkParsed, VpkParser } from "@deadlock-mods/vpk-parser";
+import {
+  type VpkParsed,
+  VpkParseError,
+  VpkParser,
+} from "@deadlock-mods/vpk-parser";
 
 type MatchType =
   | "sha256"
@@ -177,11 +182,20 @@ export class ModAnalyser {
     return score;
   }
 
+  /** Rejects with a ValidationError when the file is not a VPK. */
   async analyseVPK(file: Buffer): Promise<VpkAnalysisResult> {
-    const parsed = VpkParser.parse(file, {
-      includeFullFileHash: true,
-      includeMerkle: true,
-    });
+    let parsed: VpkParsed;
+    try {
+      parsed = VpkParser.parse(file, {
+        includeFullFileHash: true,
+        includeMerkle: true,
+      });
+    } catch (error) {
+      if (error instanceof VpkParseError) {
+        throw new ValidationError("The file is not a valid VPK", error);
+      }
+      throw error;
+    }
 
     const modInfo = await this.getModInfo(parsed);
 

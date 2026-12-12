@@ -52,9 +52,6 @@ export const featureFlagsRouter = {
       );
 
       if (result.isErr()) {
-        logger
-          .withError(result.error)
-          .error("Failed to set user feature flag override");
         throw result.error;
       }
 
@@ -82,9 +79,6 @@ export const featureFlagsRouter = {
       );
 
       if (result.isErr()) {
-        logger
-          .withError(result.error)
-          .error("Failed to delete user feature flag override");
         throw result.error;
       }
 

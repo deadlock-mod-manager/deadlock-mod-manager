@@ -8,6 +8,7 @@
     "types": ["bun"]
   },
   "include": [
+    "src/handlers/options.test.ts",
     "src/lib/redis-options.test.ts",
     "src/providers/game-banana/response.test.ts",
     "src/providers/game-banana/detail.test.ts",
@@ -19,7 +20,8 @@
     "src/services/github-releases.test.ts",
     "src/source-directory/listing-rules.test.ts",
     "src/source-directory/outcome.test.ts",
-    "src/source-directory/validation.test.ts"
+    "src/source-directory/validation.test.ts",
+    "src/validation/vpk.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

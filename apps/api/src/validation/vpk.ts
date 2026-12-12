@@ -18,5 +18,6 @@ export const AnalyseHashesInputSchema = z
   );
 
 export const AnalyseVPKInputSchema = z.object({
-  vpk: z.file(),
+  // An empty buffer fails in bun:ffi before the parser can reject it.
+  vpk: z.file().min(1),
 });

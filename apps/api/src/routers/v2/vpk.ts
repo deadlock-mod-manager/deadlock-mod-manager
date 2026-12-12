@@ -1,3 +1,5 @@
+import { ValidationError } from "@deadlock-mods/common";
+import { VpkParseError } from "@deadlock-mods/vpk-parser";
 import { ORPCError } from "@orpc/server";
 import { VPK_CONSTANTS } from "@/lib/constants";
 import { wideEventContext } from "@/lib/logger";
@@ -59,6 +61,16 @@ export const vpkRouter = {
         // Legacy compatibility: remove with the catalog retirement (#715).
         return await withLegacyVpkMods(result);
       } catch (error) {
+        if (
+          error instanceof ValidationError &&
+          error.originalError instanceof VpkParseError
+        ) {
+          wide?.set("outcomeReason", "invalid_vpk");
+          throw new ORPCError("BAD_REQUEST", {
+            message: error.message,
+            cause: error,
+          });
+        }
         wide?.set("outcomeReason", "analysis_failed");
         throw error;
       }
