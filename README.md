@@ -43,6 +43,7 @@
   
 <!-- Distribution & Platforms -->
 [![Windows][windows-status]][windows-url]
+[![macOS][macos-status]][macos-url]
 [![winget][winget-status]][winget-url]
 [![Linux][linux-status]][linux-url]
 [![AUR][aur-status]][aur-url]
@@ -86,7 +87,9 @@ See the [features overview](https://docs.deadlockmods.app/using-mod-manager/feat
 
 ## Installation
 
-Download the latest installer for Windows or Linux (`.exe`, `.deb`, `.rpm`, `.flatpak`) from the [releases page](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest), or use a package manager. On Linux, the CEF (Chromium) builds, such as `deadlock-mod-manager-cef.flatpak`, are the recommended default:
+On macOS (Apple Silicon), Deadlock itself runs in CrossOver, Highball or Whisky; the [installation guide](https://docs.deadlockmods.app/using-mod-manager/installation) covers the setup.
+
+Download the latest installer for Windows, Linux or macOS (`.exe`, `.deb`, `.rpm`, `.flatpak`, `.dmg`) from the [releases page](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest), or use a package manager. On Linux, the CEF (Chromium) builds, such as `deadlock-mod-manager-cef.flatpak`, are the recommended default:
 
 ```bash
 # Windows (winget)
@@ -386,6 +389,8 @@ This project was only possible thanks to the amazing open source community, espe
 [contributors-url]: https://github.com/deadlock-mod-manager/deadlock-mod-manager/graphs/contributors
 [windows-status]: https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white
 [windows-url]: https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest
+[macos-status]: https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white
+[macos-url]: https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest
 [linux-status]: https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black
 [linux-url]: https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest
 [winget-status]: https://img.shields.io/winget/v/Stormix.DeadlockModManager?label=winget

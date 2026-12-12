@@ -199,21 +199,9 @@ fn probe_activity(steam_dir: &Path, account_id: u32) -> AccountActivity {
   }
 }
 
-/// Every remembered Steam account, most recently used first. Empty when Steam or
+/// Every remembered Steam account, most recently used first. Empty when
 /// `loginusers.vdf` cannot be read - the UI then asks for an account id instead of
 /// showing an error.
-pub fn list_accounts() -> Vec<SteamAccountDto> {
-  let steam = match steamlocate::SteamDir::locate() {
-    Ok(steam) => steam,
-    Err(e) => {
-      log::warn!("cannot locate Steam for account detection: {e}");
-      return Vec::new();
-    }
-  };
-  let steam_dir = steam.path().to_path_buf();
-  list_accounts_in(&steam_dir)
-}
-
 pub fn list_accounts_in(steam_dir: &Path) -> Vec<SteamAccountDto> {
   match remembered_accounts(steam_dir) {
     Ok(accounts) => rank_accounts(accounts, |account_id| probe_activity(steam_dir, account_id)),
@@ -260,17 +248,7 @@ pub fn friends_in_local_config(
   Ok(found)
 }
 
-/// The friends cached for one local account; empty when Steam or the file cannot be read.
-pub fn list_friends(steam_id64: u64) -> Vec<SteamFriendDto> {
-  match steamlocate::SteamDir::locate() {
-    Ok(steam) => list_friends_in(steam.path(), steam_id64),
-    Err(e) => {
-      log::warn!("cannot locate Steam for the friends list: {e}");
-      Vec::new()
-    }
-  }
-}
-
+/// The friends cached for one local account; empty when the file cannot be read.
 pub fn list_friends_in(steam_dir: &Path, steam_id64: u64) -> Vec<SteamFriendDto> {
   let account_id = account_id_of(steam_id64);
   let path = steam_dir

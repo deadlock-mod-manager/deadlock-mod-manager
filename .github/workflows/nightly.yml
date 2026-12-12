@@ -33,6 +33,10 @@ on:
         description: "Build for Linux"
         type: boolean
         default: true
+      build_macos:
+        description: "Build for macOS"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -104,6 +108,7 @@ jobs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
       builds_linux: ${{ steps.set-matrix.outputs.builds_linux }}
       builds_windows: ${{ steps.set-matrix.outputs.builds_windows }}
+      builds_macos: ${{ steps.set-matrix.outputs.builds_macos }}
     steps:
       - name: Prepare build matrix
         id: set-matrix
@@ -116,10 +121,12 @@ jobs:
 
           build_windows="true"
           build_linux="true"
+          build_macos="true"
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             build_windows="${{ inputs.build_windows }}"
             build_linux="${{ inputs.build_linux }}"
+            build_macos="${{ inputs.build_macos }}"
           fi
 
           if [ "$build_windows" = "true" ]; then
@@ -132,14 +139,16 @@ jobs:
             builds_linux="true"
           fi
 
-          if [ "$include" = "[]" ]; then
+          if [ "$include" = "[]" ] && [ "$build_macos" != "true" ]; then
             include=$(echo "[]" | jq -c ". + [$WINDOWS, $LINUX]")
             builds_linux="true"
             builds_windows="true"
+            build_macos="true"
           fi
 
           matrix=$(echo "$include" | jq -c '{include: .}')
 
+          echo "builds_macos=$build_macos" >> $GITHUB_OUTPUT
           echo "matrix=$matrix" >> $GITHUB_OUTPUT
           echo "builds_linux=$builds_linux" >> $GITHUB_OUTPUT
           echo "builds_windows=$builds_windows" >> $GITHUB_OUTPUT
@@ -314,9 +323,23 @@ jobs:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
       SIGNPATH_ORGANIZATION_ID: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
 
+  build-macos:
+    needs: [check-commits, prepare-matrix, create-nightly-release]
+    if: needs.prepare-matrix.outputs.builds_macos == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/_build-macos.yml
+    with:
+      release_id: ${{ needs.create-nightly-release.outputs.release_id }}
+      release_tag: nightly
+      commit_short: ${{ needs.check-commits.outputs.latest_commit }}
+    secrets:
+      TAURI_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+      VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
+
   build-nightly:
     needs: [check-commits, prepare-matrix, create-nightly-release]
-    if: needs.check-commits.outputs.should_build == 'true'
+    if: needs.prepare-matrix.outputs.builds_windows == 'true' || needs.prepare-matrix.outputs.builds_linux == 'true'
     environment: Nightly
     permissions:
       contents: write
@@ -532,25 +555,20 @@ jobs:
     runs-on: depot-ubuntu-24.04
     needs:
       [check-commits, prepare-matrix, create-nightly-release, build-nightly]
-    if: (failure() || cancelled()) && needs.check-commits.outputs.should_build == 'true'
+    if: >-
+      always() && needs.create-nightly-release.outputs.release_id != '' &&
+      (needs.build-nightly.result == 'failure' || needs.build-nightly.result == 'cancelled' ||
+       needs.prepare-matrix.result == 'failure')
 
     steps:
-      - name: Delete failed nightly release
+      - name: Delete failed nightly draft
         uses: actions/github-script@v9
         env:
           release_id: ${{ needs.create-nightly-release.outputs.release_id }}
         with:
           script: |
-            if (process.env.release_id) {
-              console.log(`Cleaning up failed nightly release: ${process.env.release_id}`);
-              try {
-                await github.rest.repos.deleteRelease({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  release_id: process.env.release_id
-                });
-                console.log('Successfully cleaned up failed release');
-              } catch (error) {
-                console.error(`Cleanup failed: ${error.message}`);
-              }
+            const params = { ...context.repo, release_id: Number(process.env.release_id) };
+            const { data: release } = await github.rest.repos.getRelease(params);
+            if (release.draft) {
+              await github.rest.repos.deleteRelease(params);
             }
