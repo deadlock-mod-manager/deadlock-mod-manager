@@ -18,6 +18,7 @@ import {
   TransparencyStatsResponseSchema,
   VersionResponseSchema,
 } from "../../validation/www";
+import { getDesktopVersion } from "./desktop-version";
 
 export const publicRouter = {
   healthCheck: publicProcedure
@@ -31,25 +32,7 @@ export const publicRouter = {
   getVersion: publicProcedure
     .route({ method: "GET", path: "/version" })
     .output(VersionResponseSchema)
-    .handler(async () => {
-      try {
-        const response = await fetch(
-          "https://github.com/Stormix/deadlock-modmanager/releases/latest/download/latest.json",
-          {
-            headers: { Accept: "application/json" },
-          },
-        );
-
-        if (!response.ok) {
-          return { version: "unknown" };
-        }
-
-        const data = (await response.json()) as { version: string };
-        return { version: data.version };
-      } catch {
-        return { version: "unknown" };
-      }
-    }),
+    .handler(getDesktopVersion),
 
   getStatus: publicProcedure
     .route({ method: "GET", path: "/status" })
