@@ -64,7 +64,10 @@ const CARD: &str = "_card_psd.vtex_c";
 fn is_native_portrait(key: &str) -> bool {
   key.strip_prefix(HERO_IMAGES).is_some_and(|name| {
     !name.contains('/')
-      && (name.ends_with(CARD) || PORTRAITS.iter().any(|suffix| name.ends_with(suffix)))
+      && (name.ends_with(CARD)
+        // Vindicta's minimap icon is `hornet_sm_png`.
+        || name.ends_with("_sm_png.vtex_c")
+        || PORTRAITS.iter().any(|suffix| name.ends_with(suffix)))
   })
 }
 
@@ -212,10 +215,22 @@ fn is_dead(key: &str) -> bool {
     || (matches!(extension, "txt" | "md") && !key.starts_with("resource/"))
 }
 
+/// Materials a skin's model names outside `materials/`: some compilers write
+/// them to `materials2/`, `materials3/` or the archive's root.
+fn is_loose_material(key: &str) -> bool {
+  match key.split_once('/') {
+    Some((folder, _)) => folder
+      .strip_prefix("materials")
+      .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())),
+    None => key.ends_with(".vmat_c") || key.ends_with(".vtex_c"),
+  }
+}
+
 pub(super) fn classify(key: &str) -> PathClass {
   if is_dead(key) {
     PathClass::Dead
   } else if is_scene(key)
+    || is_loose_material(key)
     || COSMETIC_PREFIXES
       .iter()
       .any(|prefix| key.starts_with(prefix))

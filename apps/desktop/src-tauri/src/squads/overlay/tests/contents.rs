@@ -742,3 +742,28 @@ fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed_and_never_sound_e
     assert_eq!(build::classify(path), build::PathClass::LaunchOnly, "{path}");
   }
 }
+
+#[test]
+fn materials_outside_the_materials_folder_are_packed() {
+  for path in [
+    "materials2/pocket_body.vmat_c",
+    "materials3/pocket_gun_color_png_5584056e.vtex_c",
+    "makotobody.vmat_c",
+    "makotobody_vmat_g_tnormalroughness_d52512a9.vtex_c",
+  ] {
+    assert_eq!(build::classify(path), build::PathClass::Overlay, "{path}");
+  }
+  for path in ["materialsx/a.vmat_c", "cache_357298885.soc", "notes.vdata_c"] {
+    assert_ne!(build::classify(path), build::PathClass::Overlay, "{path}");
+  }
+}
+
+#[test]
+fn vindictas_minimap_icon_is_a_native_portrait() {
+  let fixture = fixture();
+  let icon = "panorama/images/heroes/hornet_sm_png.vtex_c";
+  let pick = fixture.skin(None, "100", &[(MODEL, b"b model"), (icon, b"b icon")]);
+
+  assert_eq!(fixture.apply(None, &[pick]), SquadsOverlayOutcome::Applied);
+  assert!(!fixture.entries(None).contains(&icon.to_string()));
+}
