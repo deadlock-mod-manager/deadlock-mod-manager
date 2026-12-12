@@ -403,7 +403,8 @@ pub(super) fn launch_only(
       // soundsystem.dll keeps every `.vsnd` it has loaded until the game
       // exits, so a hidden skin's line already played keeps its audio though
       // the overlay serves another file.
-      if stays_mounted(&key, native_cards) || key.starts_with("sounds/") {
+      let heard_sound = key.starts_with("sounds/") && classify(&key) == PathClass::Overlay;
+      if stays_mounted(&key, native_cards) || heard_sound {
         found.kept.insert(key);
       }
     }

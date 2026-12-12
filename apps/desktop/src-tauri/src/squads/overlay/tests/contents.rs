@@ -883,10 +883,18 @@ fn picks_for_two_heroes_sharing_a_compiler_default_texture_both_apply() {
 fn launch_only_files_are_grouped_by_what_they_are_to_the_player() {
   let temp = tempfile::tempdir().unwrap();
   let a = temp.path().join("pak500_dir.vpk");
-  pack(&a, SKIN_A);
+  let notes: (&str, &[u8]) = ("sounds/readme.txt", b"notes");
+  pack(&a, &[SKIN_A, &[notes]].concat());
   let b = temp.path().join("b.vpk");
   let card = "panorama/images/heroes/hero_card_psd.vtex_c";
-  pack(&b, &[(MODEL, b"b model"), (card, b"b card")]);
+  pack(
+    &b,
+    &[
+      (MODEL, b"b model"),
+      (card, b"b card"),
+      ("sounds/vo/hero/line_01.vsnd_c", b"b voice"),
+    ],
+  );
   let resolved = Resolved {
     shown: vec![vec![b]],
     hidden: vec![a],

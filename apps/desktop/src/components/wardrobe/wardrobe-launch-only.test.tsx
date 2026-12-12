@@ -45,13 +45,14 @@ describe("WardrobeLaunchOnly", () => {
     const html = await render({
       kept: [
         { family: "soundEvents", files: 2 },
+        { family: "heardSounds", files: 3 },
         { family: "abilityIcons", files: 4 },
       ],
       waiting: [{ family: "heroPortraits", files: 6 }],
       untracked: ["pak29_dir.vpk"],
     });
     expect(html).toContain(
-      "your launch skin keeps its sound events (2), ability icons (4).",
+      "your launch skin keeps its sound events (2), voice lines and sounds once you have heard them (3 files), ability icons (4).",
     );
     expect(html).toContain("From your next game start: hero portraits (6).");
     expect(html).toContain("pak29_dir.vpk isn&#x27;t managed by DMM");

@@ -125,7 +125,8 @@ pub struct SquadsSwappableSkin {
 pub enum SquadsLaunchOnlyFamily {
   /// Which sound plays for each of the hero's events.
   SoundEvents,
-  /// Sound files the game already played this session, which it keeps.
+  /// The hidden skin's sound files: those already played this session keep
+  /// playing until the game restarts.
   HeardSounds,
   AbilityIcons,
   /// Hero cards and icons in the menus, minimap and scoreboard.
