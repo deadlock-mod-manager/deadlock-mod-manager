@@ -44,6 +44,8 @@ import { WardrobeStage } from "./wardrobe-stage";
 export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const requestedHero = useWardrobeDialog((s) => s.hero);
+  const [chosenHero, setChosenHero] = useState(requestedHero);
   const [previewed, setPreviewed] = useState<{
     hero: string;
     skin: WardrobeSkin | null;
@@ -58,7 +60,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     pickedHeroes,
     loaded,
     overlayPicks,
-  } = useWardrobeCatalog(mode);
+  } = useWardrobeCatalog(mode, requestedHero);
   const updateModsFilters = usePersistedStore(
     (state) => state.updateModsFilters,
   );
@@ -77,8 +79,6 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     ),
   );
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
-  const askedHero = useWardrobeDialog((s) => s.hero);
-  const [chosenHero, setChosenHero] = useState(askedHero);
   const { pick, putOn } = useWardrobePick(profileId);
 
   const hero =

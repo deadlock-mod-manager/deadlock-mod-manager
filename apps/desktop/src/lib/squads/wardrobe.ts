@@ -19,8 +19,11 @@ export type WardrobeHero = { hero: string; skinCount: number };
 export const wardrobeHeroes = (
   heroes: readonly string[],
   skinCounts: ReadonlyMap<string, number>,
+  requestedHero: string | null = null,
 ): WardrobeHero[] => {
-  const all = [...new Set([...heroes, ...skinCounts.keys()])]
+  const names = new Set([...heroes, ...skinCounts.keys()]);
+  if (requestedHero) names.add(requestedHero);
+  const all = [...names]
     .map((hero) => ({ hero, skinCount: skinCounts.get(hero) ?? 0 }))
     .sort((a, b) => a.hero.localeCompare(b.hero));
   return [

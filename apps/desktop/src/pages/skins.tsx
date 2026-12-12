@@ -13,6 +13,7 @@ import { SkinPreviewPanel } from "@/components/skins/skin-preview-panel";
 import type { SkinPreviewStatus } from "@/components/skins/skin-preview-status";
 import { SkinPreviewSwitch } from "@/components/skins/skin-preview-switch";
 import { SkinRandomizerSwitch } from "@/components/skins/skin-randomizer-switch";
+import { WardrobeButton } from "@/components/skins/wardrobe-button";
 import { useHeroSelection } from "@/hooks/use-hero-selection";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import useUninstall from "@/hooks/use-uninstall";
@@ -241,6 +242,7 @@ const Skins = () => {
       <div className='mb-5 flex items-end justify-between gap-4'>
         <PageTitle subtitle={t("skins.subtitle")} title={t("skins.title")} />
         <div className='flex shrink-0 items-center gap-2'>
+          <WardrobeButton hero={effectiveHero} />
           <SkinPreviewSwitch />
           <SkinRandomizerSwitch
             groups={groups}

@@ -21,7 +21,10 @@ const LOADED_POLL_MS = 5_000;
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 
 /** The heroes the Wardrobe lists, their skins in the library, and what each hero has picked. */
-export const useWardrobeCatalog = (mode: WardrobeMode) => {
+export const useWardrobeCatalog = (
+  mode: WardrobeMode,
+  requestedHero: string | null,
+) => {
   const localMods = usePersistedStore((state) => state.localMods);
   const hideNSFW = usePersistedStore((state) => state.nsfwSettings.hideNSFW);
   const hiddenHeroMods = usePersistedStore((state) => state.hiddenHeroMods);
@@ -60,8 +63,9 @@ export const useWardrobeCatalog = (mode: WardrobeMode) => {
             ])
             .filter(([, count]) => count > 0),
         ),
+        requestedHero,
       ),
-    [groups, visible, isHeroAvailable],
+    [groups, visible, isHeroAvailable, requestedHero],
   );
   const overlay = useQuery({
     queryKey: ["squads-overlay-status"],
