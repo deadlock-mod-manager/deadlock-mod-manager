@@ -23,7 +23,7 @@ import {
 } from "@deadlock-mods/ui/components/dashboard-sidebar";
 import { Separator } from "@deadlock-mods/ui/components/separator";
 import { Link, useLocation } from "@tanstack/react-router";
-import { Home, Megaphone } from "lucide-react";
+import { Home, Megaphone } from "@deadlock-mods/ui/icons";
 import * as React from "react";
 import Logo from "@/components/logo";
 import UserMenu from "@/components/user-menu";

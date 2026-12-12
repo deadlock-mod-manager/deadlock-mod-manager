@@ -937,9 +937,6 @@ importers:
       i18next:
         specifier: ^26.3.4
         version: 26.7.2(typescript@7.0.2)
-      lucide-react:
-        specifier: ^0.544.0
-        version: 0.544.0(react@19.2.0)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
