@@ -147,8 +147,14 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         if (recording) setRecording(null);
         saves.stopFilming();
       }
-      // A focused menu or toggle group already used the arrow key.
+      // A focused menu or toggle group already used the arrow key; a vertical
+      // menu leaves left and right unhandled, so those stay inside it too.
       if (event.defaultPrevented) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="menu"]')
+      )
+        return;
       // Pages turn on screen only, never under a save or the record intro.
       if (saves.busy || recording === "intro" || recording === "lead") return;
       if (event.key === "ArrowRight") turn(1);
