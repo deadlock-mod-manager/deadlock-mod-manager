@@ -1,4 +1,6 @@
+import * as Sentry from "@sentry/core";
 import type { MiddlewareHandler } from "hono";
+import { routePath } from "hono/route";
 import type { Logger } from "../logger";
 import { createWideEvent, type WideEventContext } from "../logger/wide-event";
 import type { AppEnv } from "./app-env";
@@ -45,6 +47,11 @@ export const createRequestLogger = (
 
     c.set("wideEvent", wide);
 
+    const active = Sentry.getActiveSpan();
+    const requestSpan = active && Sentry.getRootSpan(active);
+    const initialName =
+      requestSpan && Sentry.spanToJSON(requestSpan).description;
+
     await options.wideEventContext.run(wide, async () => {
       try {
         await next();
@@ -53,6 +60,14 @@ export const createRequestLogger = (
       } catch (error) {
         wide.set("status_code", 500);
         throw error;
+      } finally {
+        // Preserve the oRPC procedure name when Hono only sees a wildcard.
+        if (
+          requestSpan &&
+          Sentry.spanToJSON(requestSpan).description === initialName
+        ) {
+          Sentry.updateSpanName(requestSpan, `${c.req.method} ${routePath(c)}`);
+        }
       }
     });
   };

@@ -1,12 +1,12 @@
-import { setupInstrumentation } from "@deadlock-mods/instrumentation";
-import type { NodeClient } from "@sentry/node";
-import * as Sentry from "@sentry/node";
-import { SENTRY_OPTIONS } from "./lib/constants";
+import { sentryOptions } from "@deadlock-mods/instrumentation";
+import * as Sentry from "@sentry/bun";
+import { env } from "./lib/env";
+import { sentryRelease } from "./version";
 
 Sentry.init({
-  ...SENTRY_OPTIONS,
+  ...sentryOptions,
+  ...sentryRelease,
+  dsn: env.SENTRY_DSN,
+  environment: env.NODE_ENV,
+  ignoreTransactions: [...sentryOptions.ignoreTransactions, /^GET \/assets\//],
 });
-const sentryClient = Sentry.getClient<NodeClient>()!;
-const sdk = setupInstrumentation("auth", sentryClient);
-
-sdk.start();

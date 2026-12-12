@@ -5,7 +5,7 @@ import {
   Intervals,
   toStandardCronPattern,
 } from "@deadlock-mods/queue/cron";
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/bun";
 import { ResultAsync } from "neverthrow";
 import { MonitorSlug, SERVER_TIMEZONE } from "@/lib/constants";
 import {

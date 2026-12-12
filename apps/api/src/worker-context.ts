@@ -1,4 +1,4 @@
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/bun";
 import { logger } from "./lib/logger";
 
 // Services copy the parent context into child loggers during module initialization.

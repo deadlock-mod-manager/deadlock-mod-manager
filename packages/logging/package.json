@@ -14,7 +14,7 @@
     "@loglayer/plugin-opentelemetry": "2.1.6",
     "@loglayer/transport": "^2.3.13",
     "@loglayer/transport-winston": "^2.1.16",
-    "@sentry/node": "catalog:",
+    "@sentry/core": "catalog:",
     "chalk": "^5.6.2",
     "hono": "^4.13.16",
     "lodash": "^4.18.1",
@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@deadlock-mods/typescript-config": "workspace:*",
+    "@sentry/bun": "catalog:",
     "@types/lodash": "^4.17.24",
     "@types/logfmt": "^1.2.6"
   }

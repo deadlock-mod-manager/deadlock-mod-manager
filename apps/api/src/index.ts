@@ -2,7 +2,6 @@
 import "./instrument";
 
 import { prometheus } from "@hono/prometheus";
-import { sentry } from "@hono/sentry";
 import { createObservabilityStack, type AppEnv } from "@deadlock-mods/logging";
 import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
@@ -14,11 +13,7 @@ import { trimTrailingSlash } from "hono/trailing-slash";
 import { featureFlagDefinitions } from "./config/feature-flags";
 import { apiHandler } from "./handlers/api";
 import { rpcHandler } from "./handlers/rpc";
-import {
-  MODS_CACHE_CONFIG,
-  SENTRY_OPTIONS,
-  VPK_CONSTANTS,
-} from "./lib/constants";
+import { MODS_CACHE_CONFIG, VPK_CONSTANTS } from "./lib/constants";
 import { createContext } from "./lib/context";
 import { env } from "./lib/env";
 import { logger, loggerContext, wideEventContext } from "./lib/logger";
@@ -43,9 +38,6 @@ app.use(
     allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
     credentials: true,
-  }),
-  sentry({
-    ...SENTRY_OPTIONS,
   }),
   etag(),
   secureHeaders(),
