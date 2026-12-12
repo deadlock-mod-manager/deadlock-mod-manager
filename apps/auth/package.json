@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsr generate && vite build",
-    "check-types": "tsc --noEmit --skipLibCheck",
+    "check-types": "tsc --noEmit --skipLibCheck && tsc --noEmit --skipLibCheck -p tsconfig.tests.json",
     "test": "bun test",
     "start": "bun run --preload ./src/instrument.ts ./src/index.ts",
     "start:local": "dotenv -e ../../.env -- bun run --preload ./src/instrument.ts ./src/index.ts",

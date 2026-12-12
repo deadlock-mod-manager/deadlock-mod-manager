@@ -7,7 +7,7 @@
   },
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*",

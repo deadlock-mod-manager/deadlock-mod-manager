@@ -6,7 +6,8 @@
     "./auth": "./src/auth/index.ts"
   },
   "scripts": {
-    "test": "vitest"
+    "test": "vitest",
+    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json"
   },
   "dependencies": {
     "zod": "catalog:"
