@@ -5,8 +5,12 @@ inputs:
   release-id:
     description: "GitHub release ID to upload to"
     required: true
+  release-tag:
+    description: "Published tag for updater URLs, omitted for DMG-only test builds"
+    required: false
+    default: ""
   tauri-private-key:
-    description: "Tauri updater signing key; leave empty to skip the updater archive, as test releases do"
+    description: "Tauri updater signing key, required when release-tag is set"
     required: false
     default: ""
   ga-measurement-id:
@@ -32,13 +36,15 @@ runs:
     - name: Build the app
       shell: bash
       env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
         TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.tauri-private-key }}
         VITE_API_URL: https://api.deadlockmods.app
         VITE_WEB_URL: https://deadlockmods.app
         VITE_AUTH_URL: https://auth.deadlockmods.app
         VITE_GA_MEASUREMENT_ID: ${{ inputs.ga-measurement-id }}
       run: |
-        if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+        if [ -n "$RELEASE_TAG" ]; then
+          : "${TAURI_SIGNING_PRIVATE_KEY:?A release requires the updater signing key}"
           bundles=(--bundles app,dmg,updater)
         else
           bundles=(--bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}')
@@ -59,6 +65,7 @@ runs:
       uses: actions/github-script@v9
       env:
         RELEASE_ID: ${{ inputs.release-id }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
       with:
         script: |
           const fs = require('fs');
@@ -70,20 +77,34 @@ runs:
           if (dmgs.length !== 1) {
             throw new Error(`Expected one dmg, found ${dmgs.length}`);
           }
-          const uploads = [[path.join(bundle, 'dmg', dmgs[0]), dmgs[0]]];
-          const archive = path.join(bundle, 'macos', 'Deadlock Mod Manager.app.tar.gz');
-          if (fs.existsSync(archive)) {
-            const archiveName = `Deadlock Mod Manager_${version}_aarch64.app.tar.gz`;
-            uploads.push([archive, archiveName], [`${archive}.sig`, `${archiveName}.sig`]);
-          }
-
-          for (const [file, name] of uploads) {
-            await github.rest.repos.uploadReleaseAsset({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: parseInt(process.env.RELEASE_ID),
+          const upload = async (name, data) => {
+            const { data: asset } = await github.rest.repos.uploadReleaseAsset({
+              ...context.repo,
+              release_id: Number(process.env.RELEASE_ID),
               name,
-              data: fs.readFileSync(file),
+              data,
             });
-            console.log(`Uploaded ${name}`);
+            return asset.name;
+          };
+
+          // macOS may finish after publication. Never rewrite the shared latest.json.
+          const tag = process.env.RELEASE_TAG;
+          if (tag) {
+            const archive = path.join(bundle, 'macos', 'Deadlock Mod Manager.app.tar.gz');
+            const name = `Deadlock Mod Manager_${version}_aarch64.app.tar.gz`;
+            const signatureFile = fs.readFileSync(`${archive}.sig`);
+            const signature = signatureFile.toString('utf8').trim();
+            if (!signature) throw new Error('Empty macOS updater signature');
+            const uploaded = await upload(name, fs.readFileSync(archive));
+            await upload(`${name}.sig`, signatureFile);
+            const entry = {
+              signature,
+              url: `https://github.com/${context.repo.owner}/${context.repo.repo}/releases/download/${tag}/${encodeURIComponent(uploaded)}`,
+            };
+            await upload('latest-macos.json', Buffer.from(JSON.stringify({
+              version,
+              pub_date: new Date().toISOString(),
+              platforms: { 'darwin-aarch64': entry, 'darwin-aarch64-app': entry },
+            })));
           }
+          await upload(dmgs[0], fs.readFileSync(path.join(bundle, 'dmg', dmgs[0])));

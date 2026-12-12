@@ -16,7 +16,11 @@ const UPSTREAM_TIMEOUT = 10 * 1000;
 
 export const UPDATE_CHANNELS = ["stable", "nightly"] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
-export const UPDATE_MANIFESTS = ["latest.json", "latest-cef.json"] as const;
+export const UPDATE_MANIFESTS = [
+  "latest.json",
+  "latest-cef.json",
+  "latest-macos.json",
+] as const;
 export type UpdateManifestName = (typeof UPDATE_MANIFESTS)[number];
 
 const CHANNEL_PATHS = {

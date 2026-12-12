@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       release_id: ${{ steps.create-release.outputs.result }}
+      created_release_id: ${{ steps.create-release.outputs.created_release_id }}
       package_version: ${{ steps.get-version.outputs.version }}
 
     steps:
@@ -100,6 +101,7 @@ jobs:
                   draft: true,
                   prerelease: false
                 });
+                core.setOutput('created_release_id', data.id);
                 return data.id;
               } else {
                 throw error;
@@ -354,52 +356,18 @@ jobs:
 
   build-macos:
     needs: create-release
-    environment: Release
     permissions:
       contents: write
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+    uses: ./.github/workflows/_build-macos.yml
+    with:
+      release_id: ${{ needs.create-release.outputs.release_id }}
+      release_tag: v${{ needs.create-release.outputs.package_version }}
+    secrets:
+      TAURI_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+      VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: . -> apps/desktop/target
-
-      - name: Setup Node.js environment
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache-dependency-path: pnpm-lock.yaml
-
-      - uses: pnpm/action-setup@v6
-
-      # Required by prost-build, pulled in transitively via steam-vent/valveprotos.
-      - name: Install protoc
-        uses: arduino/setup-protoc@v3
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install dependencies
-        run: pnpm install
-
-      - name: Build and upload the macOS app
-        uses: ./.github/actions/build-macos
-        with:
-          release-id: ${{ needs.create-release.outputs.release_id }}
-          tauri-private-key: ${{ secrets.TAURI_PRIVATE_KEY }}
-          ga-measurement-id: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
-
-  # The only writer of latest.json after the Linux upload, so it waits for
-  # every platform.
   update-latest-json:
-    needs: [create-release, build-tauri, build-macos]
+    needs: [create-release, build-tauri]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -503,18 +471,18 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    needs: [create-release, build-tauri, build-macos]
-    if: failure()
+    needs: [create-release, build-tauri]
+    if: failure() && needs.create-release.outputs.created_release_id != ''
 
     steps:
-      - name: Delete release
+      - name: Delete failed draft
         uses: actions/github-script@v9
         env:
-          release_id: ${{ needs.create-release.outputs.release_id }}
+          release_id: ${{ needs.create-release.outputs.created_release_id }}
         with:
           script: |
-            github.rest.repos.deleteRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: process.env.release_id
-            })
+            const params = { ...context.repo, release_id: Number(process.env.release_id) };
+            const { data: release } = await github.rest.repos.getRelease(params);
+            if (release.draft) {
+              await github.rest.repos.deleteRelease(params);
+            }
