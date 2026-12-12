@@ -9,6 +9,7 @@ import {
 import { CheckIcon, InfoIcon, SwordIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useWardrobeAvailable } from "@/components/wardrobe/use-wardrobe-available";
 import type { MainRoster } from "@/lib/squads/main-priorities";
 import { usePersistedStore } from "@/lib/store";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
@@ -33,7 +34,8 @@ export const EditMainHeroesDialog = ({
   const mainHeroes = usePersistedStore((state) => state.mainHeroes);
   const mainPriorities = usePersistedStore((state) => state.mainPriorities);
   const setMainHeroes = usePersistedStore((state) => state.setMainHeroes);
-  const showWardrobe = useWardrobeDialog((state) => state.show);
+  const canPick = useWardrobeAvailable();
+  const showPicker = useWardrobeDialog((state) => state.show);
   const wornSkins = useMainHeroesWornSkins();
   const roster: MainRoster = useMemo(
     () => ({ heroes: mainHeroes, priorities: mainPriorities }),
@@ -42,9 +44,9 @@ export const EditMainHeroesDialog = ({
   const onChange = (next: MainRoster) =>
     setMainHeroes(next.heroes, next.priorities);
 
-  const changeInWardrobe = (hero: string) => {
+  const changeSkin = (hero: string) => {
     onOpenChange(false);
-    showWardrobe(undefined, hero);
+    showPicker(undefined, hero);
   };
 
   return (
@@ -90,7 +92,7 @@ export const EditMainHeroesDialog = ({
             <MainHeroesTierLegend />
             <MainHeroRoster
               onChange={onChange}
-              onChangeSkin={changeInWardrobe}
+              onChangeSkin={canPick ? changeSkin : undefined}
               roster={roster}
               wornSkins={wornSkins}
             />

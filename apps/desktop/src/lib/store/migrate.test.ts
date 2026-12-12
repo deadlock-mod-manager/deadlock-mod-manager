@@ -321,8 +321,37 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(51);
+    expect(LATEST_VERSION).toBe(52);
   });
+
+  it.each([true, false])(
+    "only carries over active next-match skins with squadsIconHud=%j",
+    (squadsIconHud) => {
+      const pick = { profileId: "default", heroKey: "Haze", remoteId: null };
+      for (const squads of [true, false]) {
+        for (const hotSwapEnabled of [true, false]) {
+          const state = {
+            activeProfileId: "default",
+            experimentalFeatures: { squads },
+            hotSwapEnabled,
+            hotSwapMatchmakingGuard: false,
+            squadsIconHud,
+            ownSkinPicks: [pick, { ...pick, profileId: "other" }],
+            shareSkins: true,
+          };
+          const enabled = squads && hotSwapEnabled;
+          const expected = {
+            ...state,
+            hotSwapEnabled: enabled,
+            squadsIconHud: enabled && squadsIconHud,
+            ownSkinPicks: enabled ? [pick] : [],
+          };
+          expect(safeMigrate(state, 51)).toEqual(expected);
+          expect(safeMigrate(state, 51)).toEqual(expected);
+        }
+      }
+    },
+  );
 
   it("limits the old Forge permission to the two previously accepted origins", () => {
     const state = { forgeInstallEnabled: true };

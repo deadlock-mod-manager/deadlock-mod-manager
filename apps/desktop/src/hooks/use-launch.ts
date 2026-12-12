@@ -25,6 +25,7 @@ import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import logger from "@/lib/logger";
+import { removeSquadsHud } from "@/lib/squads/squads-hud-library";
 import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
@@ -174,6 +175,7 @@ export const useLaunch = () => {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
     const resumeAutoReset = pauseGameinfoAutoReset();
+    let cleanUpHud = false;
     try {
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
@@ -237,6 +239,7 @@ export const useLaunch = () => {
         : (activeProfile?.folderName ?? null);
 
       // After squad skins, which may add mods the HUD must load after.
+      cleanUpHud = !vanilla;
       await squads.prepare(profileFolder);
 
       // Dialogs replace the checklist; starting the game brings it back.
@@ -295,6 +298,7 @@ export const useLaunch = () => {
         return;
       }
 
+      cleanUpHud = false;
       const state = usePersistedStore.getState();
       const enabledModCount = vanilla
         ? 0
@@ -327,6 +331,7 @@ export const useLaunch = () => {
       }
       if (isTauriError(error) && error.kind === "launchFromWrapper") {
         // The mods are already mounted for this mode; only the start is manual.
+        cleanUpHud = false;
         setLastLaunchVanilla(vanilla);
         await queryClient.invalidateQueries({ queryKey: MOD_PATHS_KEY });
       }
@@ -350,6 +355,7 @@ export const useLaunch = () => {
     } finally {
       stopWatchingCancel();
       resumeAutoReset();
+      if (cleanUpHud) await removeSquadsHud();
     }
   };
 

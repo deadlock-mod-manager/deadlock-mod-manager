@@ -36,6 +36,7 @@ type SearchableText = {
   descriptionKey?: string;
   /** Platforms that render this setting. Omitted when every platform does. */
   platforms?: Platform[];
+  requiresSkinsPage?: boolean;
 };
 
 export type SettingsSearchSection = SearchableText & {
@@ -179,12 +180,29 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
     descriptionKey: "settings.heroSkinsDescription",
     settings: [
       {
+        titleKey: "squads.settings.hotSwap.title",
+        descriptionKey: "squads.settings.hotSwap.descriptionOff",
+        platforms: ["windows"],
+      },
+      {
+        titleKey: "squads.settings.hotSwap.guard.title",
+        descriptionKey: "squads.settings.hotSwap.guard.description",
+        platforms: ["windows"],
+      },
+      {
+        titleKey: "squads.settings.hotSwap.iconHud.title",
+        descriptionKey: "squads.settings.hotSwap.iconHud.description",
+        platforms: ["windows"],
+      },
+      {
         titleKey: "settings.multipleSkins",
         descriptionKey: "settings.multipleSkinsDescription",
+        requiresSkinsPage: true,
       },
       {
         titleKey: "settings.heroExtras",
         descriptionKey: "settings.heroExtrasDescription",
+        requiresSkinsPage: true,
       },
     ],
   },
@@ -623,6 +641,7 @@ const toCandidates = (
   sections: SettingsSearchSection[],
   translate: (key: string) => string,
   platform?: Platform,
+  skinsEnabled = true,
 ): Candidate[] =>
   sections.flatMap((section) => {
     if (!rendersOn(section, platform)) return [];
@@ -655,7 +674,11 @@ const toCandidates = (
 
     return [toCandidate(section, tabLabel, tabLabel)].concat(
       (section.settings ?? [])
-        .filter((setting) => rendersOn(setting, platform))
+        .filter(
+          (setting) =>
+            rendersOn(setting, platform) &&
+            (!setting.requiresSkinsPage || skinsEnabled),
+        )
         .map((setting) =>
           toCandidate(
             setting,
@@ -683,12 +706,13 @@ export const searchSettings = (
   translate: (key: string) => string,
   sections: SettingsSearchSection[] = SETTINGS_SEARCH_INDEX,
   platform?: Platform,
+  skinsEnabled = true,
 ): SettingsSearchResult[] => {
   const normalizedQuery = normalize(query.trim());
   if (!normalizedQuery) return [];
   const terms = normalizedQuery.split(WHITESPACE_REGEX);
 
-  return toCandidates(sections, translate, platform)
+  return toCandidates(sections, translate, platform, skinsEnabled)
     .filter((candidate) =>
       terms.every((term) => candidate.haystack.includes(term)),
     )

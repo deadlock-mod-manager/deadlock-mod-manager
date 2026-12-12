@@ -1,10 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import { JoinLinkDialog } from "@/components/squads/join-link-dialog";
 import { SquadsIntro } from "@/components/squads/squads-intro";
 import { SquadsServer } from "@/components/squads/squads-server";
 import { useAuth } from "@/hooks/use-auth";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
+import {
+  HOT_SWAP_SETTINGS,
+  HOT_SWAP_TOGGLE_ID,
+} from "@/lib/squads/hot-swap-toggle";
 import { usePersistedStore } from "@/lib/store";
 import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { syncServerHost } from "@/lib/sync/server-url";
@@ -15,6 +19,10 @@ const Squads = () => {
   const enabled = useExperimentalFeature("squads");
   const serverOrigin = usePersistedStore((state) => state.syncServerUrl);
   const auth = useAuth();
+  const { hash } = useLocation();
+  if (hash === `#${HOT_SWAP_TOGGLE_ID}`) {
+    return <Navigate replace to={HOT_SWAP_SETTINGS} />;
+  }
   if (!enabled) return <Navigate replace to='/' />;
 
   const serverChosen =

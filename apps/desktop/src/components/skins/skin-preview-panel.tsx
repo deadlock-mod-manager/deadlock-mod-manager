@@ -54,14 +54,13 @@ export const SkinPreviewPanel = ({
   const title = mod?.name ?? t("skins.default");
 
   return (
-    // The panel scales with the window rather than holding one fixed width, so
-    // it keeps its share of the page from a small window up to a maximised one.
-    <aside className='flex w-[clamp(320px,28vw,640px)] shrink-0 flex-col overflow-hidden rounded-xl border bg-card'>
-      <div className='flex flex-col gap-1.5 border-b py-3 pr-2 pl-4'>
-        <span className='font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.08em]'>
-          {t("skins.preview.title")}
-        </span>
-        <h3 className='truncate pr-2 font-semibold text-sm' title={title}>
+    <aside
+      aria-label={t("skins.preview.title")}
+      className='skins-preview flex shrink-0 flex-col overflow-hidden rounded-xl border bg-card'>
+      <div className='flex min-h-[54px] flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b px-3.5 py-2.5'>
+        <h3
+          className='min-w-0 flex-1 basis-36 truncate font-semibold text-sm'
+          title={title}>
           {title}
         </h3>
         <SkinPreviewStatusRow

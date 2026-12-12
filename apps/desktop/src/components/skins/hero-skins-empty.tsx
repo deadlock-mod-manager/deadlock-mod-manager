@@ -28,14 +28,14 @@ export const HeroSkinsEmpty = ({
 
   return (
     <>
-      <section className='@container flex flex-col gap-3'>
+      <section className='flex flex-col gap-3'>
         <HeroSectionHeader
           count={0}
           hint={t("skins.skinsHint")}
           title={t("skins.skinsSection")}
         />
-        <div className='flex flex-col gap-4 rounded-xl border border-dashed p-3 @xl:flex-row @xl:items-center @xl:gap-7'>
-          <div className='w-[232px] shrink-0'>
+        <div className='flex flex-wrap items-center gap-4 rounded-xl border border-dashed p-3'>
+          <div className='w-full max-w-[232px] shrink-0'>
             <DefaultSkinCard
               canPool={false}
               disabled={disabled}
@@ -46,7 +46,7 @@ export const HeroSkinsEmpty = ({
               onWear={onWearDefault}
             />
           </div>
-          <div className='min-w-0'>
+          <div className='min-w-0 flex-1 basis-56'>
             <p className='font-semibold text-base'>
               {t("skins.emptyTitle", { hero })}
             </p>

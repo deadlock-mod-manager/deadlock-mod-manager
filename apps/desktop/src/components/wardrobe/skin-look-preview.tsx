@@ -24,7 +24,7 @@ type SkinLookPreviewProps = {
 };
 
 /** The skin's 3D model, or the hero's default model when `skin` is null. */
-export const SkinModelPreview = ({
+const SkinModelPreview = ({
   hero,
   skin,
 }: {

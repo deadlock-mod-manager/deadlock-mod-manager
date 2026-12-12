@@ -1,7 +1,23 @@
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { $, browser, expect } from "@wdio/globals";
 import type { ChainablePromiseElement } from "webdriverio";
 import { step } from "./evidence";
+
+export const captureView = async (world: string, name: string) => {
+  await browser.waitUntil(() =>
+    browser.execute(() =>
+      document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState !== "running" ||
+            animation.effect?.getTiming().iterations === Infinity,
+        ),
+    ),
+  );
+  await browser.saveScreenshot(path.join(world, "artifacts", name));
+};
 
 export const navigate = (
   destination:

@@ -5,29 +5,41 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { CheckIcon, TShirtIcon } from "@phosphor-icons/react";
+import { CheckIcon, GearSixIcon, TShirtIcon } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { heroSkinsPath } from "@/lib/hero-skins-path";
 import { useGameRunning } from "@/hooks/use-mod-health";
-import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
+import {
+  nextMatchSkinsOn,
+  nextMatchSkinsSupported,
+} from "@/lib/next-match-skins";
+import { HOT_SWAP_SETTINGS } from "@/lib/squads/hot-swap-toggle";
 import { wardrobeMode } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { WardrobeBoard } from "./wardrobe-board";
 import { WardrobeRiskNotice } from "./wardrobe-risk-notice";
 
-/** The wardrobe pop-up; picks save as they are made, so it only closes. */
+/** One hero’s skins from Squads, Friends or Live. */
 export const WardrobeDialog = () => {
   const { t } = useTranslation();
   const open = useWardrobeDialog((s) => s.open);
+  const hero = useWardrobeDialog((s) => s.hero);
   const opener = useWardrobeDialog((s) => s.opener);
   const hide = useWardrobeDialog((s) => s.hide);
   const enabled = usePersistedStore(nextMatchSkinsOn);
   const gameRunning = useGameRunning();
+  const supported = nextMatchSkinsSupported();
   const mode = wardrobeMode(gameRunning, enabled);
+  const navigate = useNavigate();
   const { key } = useLocation();
   const leftPage = useRef(false);
+
+  useEffect(() => {
+    if (enabled) usePersistedStore.getState().markFeatureUsed("wardrobe");
+  }, [enabled]);
 
   // Any way to another page (Find skins, a nav keybind) closes it.
   useEffect(() => {
@@ -38,8 +50,7 @@ export const WardrobeDialog = () => {
   return (
     <Dialog onOpenChange={(next) => !next && hide()} open={open}>
       <DialogContent
-        // A fixed height keeps the pop-up still while heroes and picks change.
-        className='flex h-[min(88vh,920px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[1160px] sm:rounded-2xl [&>button:last-child]:top-[31px] [&>button:last-child]:right-6 [&>button:last-child>svg]:size-[18px]'
+        className='flex max-h-[85vh] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[720px] [&>button:last-child]:top-6 [&>button:last-child]:right-6'
         onCloseAutoFocus={(event) => {
           // The new page owns focus.
           if (leftPage.current) {
@@ -60,22 +71,42 @@ export const WardrobeDialog = () => {
           </div>
           <div className='flex min-w-0 flex-col gap-0.5'>
             <DialogTitle className='font-bold text-xl leading-[26px]'>
-              {t("wardrobe.title")}
+              {t("wardrobe.heroTitle", { hero })}
             </DialogTitle>
             <DialogDescription className='text-[13px] leading-[17px]'>
-              {t(`squads.heroes.wardrobe.subtitle.${mode}`)}
+              {t(
+                mode === "view" && !supported
+                  ? "wardrobe.windowsOnly"
+                  : `squads.heroes.wardrobe.subtitle.${mode}`,
+              )}
             </DialogDescription>
           </div>
         </header>
         <div className='min-h-0 flex-1 overflow-y-auto'>
-          {mode === "view" && (
+          {mode === "view" && supported && (
             <div className='px-6 pt-4'>
               <WardrobeRiskNotice />
             </div>
           )}
-          <WardrobeBoard mode={mode} />
+          {hero && <WardrobeBoard key={hero} hero={hero} mode={mode} />}
         </div>
         <footer className='flex items-center justify-end gap-2.5 border-t bg-black/10 px-6 pt-[13px] pb-3.5'>
+          <Button
+            className='mr-auto'
+            onClick={() => navigate(heroSkinsPath(hero))}
+            size='sm'
+            variant='outline'>
+            {t("wardrobe.manageSkins")}
+          </Button>
+          {supported && (
+            <Button
+              icon={<GearSixIcon />}
+              onClick={() => navigate(HOT_SWAP_SETTINGS)}
+              size='sm'
+              variant='ghost'>
+              {t("wardrobe.settings")}
+            </Button>
+          )}
           <Button
             className='h-[34px] px-3.5 leading-[18px]'
             icon={<CheckIcon />}

@@ -60,6 +60,7 @@ export const SkinRandomizerSwitch = ({
   return (
     <HeaderToggle
       checked={enabled}
+      count={enabled ? randomizedHeroCount : undefined}
       description={
         enabled
           ? t("skins.randomizer.activeSummary", { count: randomizedHeroCount })
@@ -68,8 +69,7 @@ export const SkinRandomizerSwitch = ({
       icon={<Shuffle />}
       id='skin-randomizer'
       onCheckedChange={setEnabled}
-      title={t("skins.randomizer.title")}
-      tone='gold'>
+      title={t("skins.randomizer.title")}>
       <Separator className='h-5' orientation='vertical' />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

@@ -42,7 +42,8 @@ export const useWardrobePick = (profileId: ProfileId) => {
       mode: pickMode,
     }: HeroPick): Promise<PickStatus | null> => {
       const saved = { profileId, heroKey, remoteId };
-      if (pickMode !== "now") {
+      if (pickMode === "view") return null;
+      if (pickMode === "nextMatch") {
         const before = useHotSwapStatus.getState().status;
         setOwnSkinPick(saved);
         await requestReception("change");

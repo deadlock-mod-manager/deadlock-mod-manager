@@ -7,6 +7,8 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 Squads let you and your friends share the hero skins you have on. Each member can put a friend's skin on their own game, see which friends are online or playing, and see the mods the squad recommends.
 
+To change your own skins without sharing them, open [Hero Skins](/using-mod-manager/customization#hero-skins). You can leave Squads off.
+
 Squads run either on your Deadlock Mod Manager account or on a sync server run by someone you trust. Both store catalog mod ids only and never receive your mod files. A friend's skin is downloaded from the catalog on your PC.
 
 <Callout type='warn' title='Experimental'>
@@ -21,7 +23,7 @@ No server is needed this way. Squads find your friends by their Steam account, s
 1. Open **Squads** in the sidebar and choose **Use my DMM account**.
 2. Sign in if you are not signed in yet.
 3. Choose your avatar at the top right to open **Friends**. Paste a friend's Steam profile link (`steamcommunity.com/profiles/…`) or SteamID64 to send a request. They accept or decline it in their own friends panel. While you are below the friend and open-request limits, sending a request answers the same way whether or not the Steam ID has a Deadlock Mod Manager account. Only requests to people who have one are listed under **Sent**.
-4. In the panel, **Main heroes** and **Wardrobe** set which skins your friends get.
+4. Choose your [main heroes](#main-heroes) in the panel. If you enable sharing, your friends can see eligible skins for those heroes.
 
 Your friends show as one list on the Squads page. There are no squads to create or join, no invites and no squad picks; add and remove friends from the panel.
 
@@ -70,6 +72,8 @@ Nothing of yours is shared until you turn on **Share my skins with my squads** a
 
 Under **Advanced**, **Your main heroes** lets you pick up to 12 heroes you play, or choose **Edit heroes** on your own row. **Suggest from my games** fills the roster from your match history. Give a hero **priority** or **top priority** to rank it. When the roster is not empty, your squads get only those heroes' skins, and a notice on the Squads page lists the heroes whose skins stay out. Your squads see your mains next to your name.
 
+Select a main hero on your **Squads** card or in the **Friends** panel to pick a skin or return to **Default**. In the main heroes editor, use the shirt button beside the hero. Choose **Manage all skins** to open [Hero Skins](/using-mod-manager/customization#hero-skins) for the full roster. Picking a skin leaves your sharing settings unchanged.
+
 ## Friends' skins
 
 A friend's skin goes on your hero once it is downloaded and the game is closed. Nothing changes while the game runs, unless [next-match skins](#next-match-skins) are on. When they stop sharing it, your own skin goes back on. Your own skin comes first: an automatic friend's skin only goes on a hero where you have no skin on, and replacing yours is always asked. When two friends main the same hero, the one with the higher priority is worn.
@@ -90,44 +94,13 @@ A modded launch checks friends' skins first and puts on the ones that are ready.
 
 ### Next-match skins
 
-<Callout type='warn' title='Experimental, off by default'>
-  This option rewrites map files while the game runs. It was only tried in
-  private matches, never in matchmaking. Valve can check game files remotely, so
-  a penalty from the game can't be ruled out. It works on Windows only.
-</Callout>
+On Windows, [Change skins between matches](/using-mod-manager/customization#next-match-skins) applies to both your own picks and the friends' skins you agree to wear. It's experimental and pauses during matchmaking by default. A friend's skin can download while you play and appear in a later match once it's ready.
 
-Under **Advanced → Receiving**, **Change skins without restarting the game** lets a friend's new skin show from your next match while you play, instead of when you close the game. The app asks you to confirm before it turns on. A friend's skin that still needs a download is downloaded while you play and shows from a later match once it is ready. The skins you pick for yourself in the [Wardrobe](#wardrobe) show the same way.
-
-The game loads its starting map and its hideout map again each time it changes map, and looks in your addons folder before its own files. The app writes a copy of those two maps there: the game's own map, byte for byte, with your friends' skin files added. It never changes the game's own files and never writes a file the game has open, so a copy waits until the game lets go of it.
-
-The copies are removed when the game closes, before every launch, when you switch profiles, sign out, change server or turn the option off, and when the app starts or closes.
-
-**Pause while matchmaking** is on by default. It takes the copies out as soon as you start matchmaking and keeps them out until you are back in the hideout after that match. They also stay out while you are in a party someone else leads, and while the game's console log is off, since the app can then not tell matchmaking from a private match. Keep **Automatically add -condebug when needed** on in Settings, or add `-condebug` to the game's launch options.
-
-#### Icon HUD
-
-The game reads hero portraits in the top bar and kill feed only at startup. With next-match skins on, **Icon HUD** under **Advanced → Receiving** adds a small HUD mod, **Squads icon HUD**, so those portraits follow the skins shown from the next match. The mod is the game's own HUD layout with one script added, which swaps a portrait for the one in the next-match copies. Without those copies it changes nothing.
-
-- It is added only to games launched from the app, as the last mod in the load order, so another mod that changes the HUD still wins. The launch names that mod.
-- If a game update changes the HUD, the app automatically rebuilds the mod from the new layout the next time you launch. If the app can't read the layout or add the script, it skips the mod for that launch. Next-match skins still work.
-- It is removed when the game closes, when a launch stops before the game starts, and when the app starts, so a later launch from Steam does not load it. If you close the app while the game runs, it stays until the app starts again.
-- Like any HUD mod, it stays loaded until you restart the game. Turn off next-match skins and restart before ranked if you want an unmodified game.
-
-Turn off **Icon HUD**, or disable or delete the **Squads icon HUD** mod, to stop adding it.
+Your pick, including **Default**, takes priority for that hero. Friends' skins can still appear on other heroes. The same optional [portrait updates](/using-mod-manager/customization#hero-portraits) apply to both.
 
 ### NSFW skins
 
 Skins your squad members share are blocked when they are NSFW or not rated. **Allow NSFW skins from squads** under **Advanced** lifts this. It also needs NSFW content to be shown in the app's content settings.
-
-## Wardrobe
-
-The Wardrobe changes your own skin for each hero. Open it with **Ctrl+Shift+W** (**Cmd+Shift+W** on macOS), from **Change skin** on your row in a squad, from the Wardrobe card on the Squads page, or from the Live tab while the game runs.
-
-- With the game closed, a skin you pick goes on right away.
-- While the game runs with [next-match skins](#next-match-skins) on, it shows from your next match, then in the hideout. Your squads see it as soon as you pick it. The skin is installed for real when you close the game.
-- While the game runs with next-match skins off, you can only look. The Wardrobe links to the option.
-
-A skin that can't be picked says why. A skin that comes in several versions offers **Choose version**. A mod that changes core game files only goes on from **My Mods**, with the game closed. A skin too big to change mid-game waits for the game to close.
 
 ## Squad picks
 
@@ -154,11 +127,10 @@ On a sync server, once you sign in, the server operator can see your Steam ID, y
 - Turn off **Share my skins with my squads** to stop sharing in every squad, or **Share my skins in this squad** on one squad to stop sharing only there.
 - Use **Leave** on a squad to leave it. You stop seeing its skins and it stops seeing yours.
 - Use **Sign out** under **Advanced** to end your session on the server.
-- Turn off **Change skins without restarting the game** to take the next-match copies out of the game folder. Wardrobe picks still waiting are dropped.
-- Turn off **Icon HUD** to stop adding the Squads icon HUD to launches.
+- To stop all skin changes while you play, turn off **Change skins between matches** under **Settings → Mods → Hero Skins**. This discards pending skin changes.
 - Set **When a friend's skin is available** to **Do not use their skins** to stop wearing friends' skins. Friends' skins come off and your own come back once the game is closed.
 - Use **Use another server** to leave the server. Your shared skins, status and main heroes are removed from it and you are signed out. Friends' skins come off your heroes and your own come back.
-- Turn off **Squads** under **Settings → Experimental** to hide the page and stop sending your skins, status, main heroes and picks in use. Friends' skins come off your heroes and your own come back.
+- Turn off **Squads** under **Settings → Experimental** to hide the page and stop sending your skins, status, main heroes and picks in use. Signing out, switching servers or disabling Squads keeps your own skin choices and next-match settings.
 
 ## Host your own server
 

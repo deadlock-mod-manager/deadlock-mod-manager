@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { WardrobePickedDot } from "@/components/wardrobe/wardrobe-picked-dot";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import { HeroListRowSubtitle } from "@/components/skins/hero-list-row-subtitle";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ export interface HeroListEntry {
   /** The skin is rolled on launch, so the row names no skin. */
   randomized: boolean;
   conflicted: boolean;
+  pending?: boolean;
 }
 
 interface HeroListRowProps {
@@ -30,13 +32,15 @@ export const HeroListRow = ({
 
   return (
     <button
+      aria-current={isSelected ? "true" : undefined}
       className={cn(
-        "relative flex w-full shrink-0 items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-2 text-left transition-colors hover:bg-accent",
+        "relative flex w-full min-w-0 items-center gap-2 rounded-md p-1.5 text-left transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
         !modded && "py-1",
         isSelected &&
-          "bg-accent before:absolute before:top-[11px] before:bottom-[11px] before:left-0 before:w-0.5 before:rounded-full before:bg-primary",
+          "bg-primary/15 ring-1 ring-primary/40 ring-inset hover:bg-primary/20",
       )}
       onClick={() => onSelect(entry.hero)}
+      title={entry.hero}
       type='button'>
       <HeroIcon
         className={cn(
@@ -52,6 +56,7 @@ export const HeroListRow = ({
         <div
           className={cn(
             "truncate font-medium text-sm",
+            isSelected && "font-semibold text-primary",
             !modded && !isSelected && "font-normal text-muted-foreground",
           )}>
           {entry.hero}
@@ -62,8 +67,9 @@ export const HeroListRow = ({
           </div>
         )}
       </div>
+      {entry.pending && <WardrobePickedDot />}
       {modded && (
-        <span className='shrink-0 rounded-full bg-muted px-1.5 py-0.5 font-medium font-mono text-[11px] text-muted-foreground tabular-nums'>
+        <span className='shrink-0 px-1 text-muted-foreground text-xs tabular-nums'>
           <span className='sr-only'>
             {t("skins.modCount", { count: entry.modCount })}
           </span>

@@ -8,7 +8,9 @@ import {
   BULK_UPDATE_FIELDS,
   catalogVpk,
 } from "./gamebanana-fixtures";
+import { heroSkinMods } from "./hero-skins-fixtures";
 import { readPersistedDocument } from "./observations";
+import { ALPHA, prepareInstalledProfiles } from "./profile-fixtures";
 import type { CreatedWorld } from "./world";
 
 type Json = z.infer<ReturnType<typeof z.json>>;
@@ -229,6 +231,9 @@ const member = (
 const squadsRoutes = (): FixtureRoute[] => {
   const now = new Date().toISOString();
   return [
+    ...[SQUADS_PLAYER, TEAMMATE, OPPONENT].map(({ steamId }) =>
+      json("GET", `/api/v2/steam/personas/${steamId}`, null),
+    ),
     json("GET", SQUADS_SYNC_ROUTES.squads, [
       {
         id: DMM_FRIENDS_SQUAD_ID,
@@ -418,15 +423,45 @@ const writeSignedInStore = async (
 };
 
 export const prepareSquadsFriendsWorld = (world: CreatedWorld) =>
-  writeSignedInStore(world, {});
+  writeSignedInStore(world, {
+    mainHeroes: ["Haze", "Mo & Krill"],
+    foundry3dPreviewEnabled: false,
+  });
 
 /** Squads on, with the DMM account as the server and friends' skins taken without asking. */
-export const prepareSquadsReceptionWorld = (
+export const prepareSquadsReceptionWorld = async (
   world: CreatedWorld,
   origin: string,
-) =>
-  writeSignedInStore(world, {
+) => {
+  const { talon } = heroSkinMods;
+  await prepareInstalledProfiles(
+    world,
+    [{ profile: ALPHA, modIds: [talon.id] }],
+    ALPHA.id,
+  );
+  const { state } = z
+    .object({
+      state: z.object({
+        localMods: z.array(z.record(z.string(), z.json())),
+        profiles: z.record(z.string(), z.record(z.string(), z.json())),
+      }),
+    })
+    .parse(await readPersistedDocument(world.directory));
+  const mods = state.localMods.map((mod) => ({
+    ...mod,
+    name: talon.name,
+    hero: "Grey Talon",
+    detectedHero: "Grey Talon",
+  }));
+  state.profiles[ALPHA.id] = { ...state.profiles[ALPHA.id], mods };
+  await writeSignedInStore(world, {
+    localMods: mods,
+    profiles: state.profiles,
+    mainHeroes: ["Grey Talon", "Mo & Krill"],
+    mainPriorities: { "Grey Talon": "top" },
+    foundry3dPreviewEnabled: false,
     experimentalFeatures: { squads: true },
     syncServerUrl: new URL(origin).origin,
     receptionDefault: "auto",
   });
+};

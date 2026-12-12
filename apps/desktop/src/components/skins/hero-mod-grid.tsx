@@ -1,3 +1,4 @@
+import type { SkinPicker } from "@/components/wardrobe/use-skin-picker";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroBanner } from "@/components/skins/hero-banner";
@@ -12,6 +13,8 @@ import type { LocalMod } from "@/types/mods";
 
 interface HeroModGridProps {
   hero: string;
+  picker: SkinPicker | null;
+  showRandomizer: boolean;
   group: HeroModGroup<LocalMod>;
   disabled: boolean;
   onSelect: (mod: LocalMod | null, kind: HeroModKind) => void;
@@ -27,6 +30,8 @@ interface HeroModGridProps {
  */
 export const HeroModGrid = ({
   hero,
+  picker,
+  showRandomizer,
   group,
   disabled,
   onSelect,
@@ -55,7 +60,8 @@ export const HeroModGrid = ({
   });
   // Which skin the last launch rolled is meant to be found in game, so the
   // page stops pointing at it while the randomizer owns this hero.
-  const randomized = randomizerEnabled && isRandomizedPool(pool);
+  const randomized =
+    showRandomizer && randomizerEnabled && isRandomizedPool(pool);
   // Several skins at once is only a conflict while the user expects one.
   const conflicted =
     !randomized && !multipleSkinsEnabled && activeSkins.length > 1;
@@ -64,11 +70,9 @@ export const HeroModGrid = ({
   );
 
   return (
-    // The negative margin and padding keep the outline of a selected card
-    // from being clipped by the scroll container. Children must not shrink:
-    // in a scrolling flex column they would otherwise squash and overlap.
-    <div className='-ml-1 flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto pr-2 pb-1 pl-1 *:shrink-0'>
+    <div className='skins-collection flex min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border bg-background/90 pb-4 *:shrink-0 [&>:not(:first-child)]:mx-4'>
       <HeroBanner
+        picker={picker}
         disabled={disabled}
         group={group}
         hero={hero}
@@ -76,11 +80,13 @@ export const HeroModGrid = ({
         onBrowseSkins={onBrowseSkins}
         randomizedPoolSize={randomized ? pool.length : null}
       />
-      {conflicted && (
+      {conflicted && !picker && (
         <SkinConflictNotice count={activeSkins.length} hero={hero} />
       )}
-      {skins.length > 0 ? (
+      {skins.length > 0 || picker?.hasSkins ? (
         <HeroSkinsSection
+          picker={picker}
+          showRandomizer={showRandomizer}
           disabled={disabled}
           group={group}
           hero={hero}

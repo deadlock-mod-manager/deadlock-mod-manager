@@ -3,7 +3,9 @@ import { platform } from "@tauri-apps/plugin-os";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
+import { useWardrobeAvailable } from "@/components/wardrobe/use-wardrobe-available";
 import { isExperimentalFeatureOn } from "@/lib/features";
+import { nextMatchSkinsSupported } from "@/lib/next-match-skins";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import {
   SETTINGS_SEARCH_INDEX,
@@ -27,6 +29,8 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
   const pluginsEnabled = useFeatureEnabled("plugins");
   const autoexecEnabled = useFeatureEnabled("autoexec");
   const skinsEnabled = useFeatureEnabled("skins");
+  const wardrobeAvailable = useWardrobeAvailable();
+  const showSwapSettings = wardrobeAvailable && nextMatchSkinsSupported();
   const experimentalFeatures = usePersistedStore(
     (state) => state.experimentalFeatures,
   );
@@ -49,7 +53,7 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
         (section.id !== "match-sync" || isMatchSyncBuilt()) &&
         (section.tab !== "plugin" || pluginsEnabled) &&
         (section.tab !== "autoexec" || autoexecEnabled) &&
-        (section.id !== "hero-skins" || skinsEnabled) &&
+        (section.id !== "hero-skins" || skinsEnabled || showSwapSettings) &&
         (!section.experimental ||
           isExperimentalFeatureOn(
             { experimentalFeatures },
@@ -67,7 +71,7 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
             ]),
           ].join(" ")
         : t(key);
-    return searchSettings(query, translate, sections, platform());
+    return searchSettings(query, translate, sections, platform(), skinsEnabled);
   }, [
     builders,
     query,
@@ -75,6 +79,7 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
     pluginsEnabled,
     autoexecEnabled,
     skinsEnabled,
+    showSwapSettings,
     experimentalFeatures,
   ]);
 

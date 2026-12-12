@@ -7,10 +7,15 @@ import { useSyncLoginStatus } from "@/lib/sync/use-sync-auth";
 export const useWardrobeSquads = () => {
   const origin = usePersistedStore(activeSyncServerUrl) ?? "";
   const login = useSyncLoginStatus(origin, { enabled: origin !== "" });
-  const selfSteamId = login.data?.signedIn ? login.data.steamId : null;
+  const selfSteamId =
+    origin && login.isSuccess && login.data.signedIn
+      ? login.data.steamId
+      : null;
   const squads = useSquads(origin, {
     enabled: selfSteamId !== null,
     poll: false,
   });
-  return { squads: squads.data, selfSteamId };
+  return selfSteamId && squads.isSuccess
+    ? { squads: squads.data, selfSteamId }
+    : null;
 };

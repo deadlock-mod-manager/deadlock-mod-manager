@@ -847,6 +847,32 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete state.forgeInstallEnabled;
     },
   },
+  {
+    to: 52,
+    label: "standalone-next-match-skins",
+    apply: (state) => {
+      // Disabling Squads used to suspend the experiment without clearing its switch.
+      if ("hotSwapEnabled" in state) {
+        state.hotSwapEnabled =
+          state.hotSwapEnabled === true &&
+          isPlainObject(state.experimentalFeatures) &&
+          state.experimentalFeatures.squads === true;
+      }
+      // The old default was saved as true even for players who never used Squads.
+      if ("squadsIconHud" in state) {
+        state.squadsIconHud =
+          state.hotSwapEnabled === true && state.squadsIconHud === true;
+      }
+      if (Array.isArray(state.ownSkinPicks)) {
+        state.ownSkinPicks = state.hotSwapEnabled
+          ? state.ownSkinPicks.filter(
+              (pick) =>
+                isPlainObject(pick) && pick.profileId === state.activeProfileId,
+            )
+          : [];
+      }
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;

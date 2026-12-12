@@ -4701,15 +4701,16 @@
       },
       "currentTier": "(current)",
       "hotSwapConfirmTitle": "Turn on an experimental option?",
-      "hotSwapConfirmDescription": "New skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
+      "hotSwapConfirmDescription": "The app adds skins to temporary copies of game maps. This has only been tested in private matches. Valve can check game files remotely, so your account could be penalized. If Deadlock updates while the app is closed, these copies can be out of date until you reopen the app. The app removes them when the game closes, before launch and when you turn this off.",
       "hotSwapConfirmAction": "Turn on",
       "iconHud": {
-        "title": "Icon HUD",
-        "description": "Shows your squad's hero portraits in the top bar and kill feed. When you launch from the app, it builds the mod from your game's current HUD. Disabling or deleting the Squads icon HUD mod turns this off.",
-        "modDescription": "Shows your squad's hero portraits in the top bar and kill feed when you change skins between matches. Added and removed with that option.",
-        "outdated": "The Squads icon HUD is off for this launch because the game's HUD layout is incompatible. You can still change skins between matches.",
-        "unchecked": "The app couldn't check the game's HUD, so the Squads icon HUD is off for this launch. You can still change skins between matches.",
-        "overridden": "The Squads icon HUD is inactive because {{mods}} changes the HUD."
+        "name": "Hero Skin Portraits",
+        "title": "Update in-game portraits",
+        "description": "The app builds Hero Skin Portraits from the game's current HUD at launch. Disabling or deleting the mod turns this option off.",
+        "modDescription": "Updates hero portraits in the top bar and kill feed when skins change between matches. The app removes this mod after the game closes.",
+        "outdated": "Hero Skin Portraits is off for this launch because the game's HUD layout is incompatible. You can still change skins between matches.",
+        "unchecked": "The app couldn't check the game's HUD, so Hero Skin Portraits is off for this launch. You can still change skins between matches.",
+        "overridden": "Hero Skin Portraits is inactive because {{mods}} changes the HUD."
       },
       "hotSwapStatus": {
         "inUse": "Waiting for you to be back in the hideout to get your next match ready.",
@@ -4883,7 +4884,7 @@
         "sharingHere_other": "You share {{count}} skins here",
         "notSharingHere": "You don't share in this squad",
         "noSkinForHero": "No skin shared",
-        "helper": "Wardrobe sets your skin per hero. Main heroes sets which of your skins friends get."
+        "helper": "Choose a main hero to change their skin. Manage all skins opens your full collection."
       },
       "ready": {
         "title": "Before your next match",
@@ -4921,7 +4922,7 @@
           "onDetail": "Experimental: new skins go on from your next match",
           "off": "Friends' skins go on at your next launch",
           "offDetail": "Changing skins between matches is off (experimental)",
-          "turnOn": "Turn on changing skins between matches"
+          "turnOn": "Open Hero Skins settings"
         }
       }
     },
@@ -5001,29 +5002,31 @@
       "hotSwap": {
         "title": "Change skins between matches",
         "pill": "Experimental",
-        "descriptionOff": "Friends' skins go on from your next match instead of at your next launch. Risky: read the warning before turning it on.",
-        "descriptionOn": "New skins apply from your next match, including skins you choose in the Wardrobe.",
+        "descriptionOff": "Pick a skin on the Hero Skins page for your next match without restarting Deadlock. Read the experimental warning before turning this on.",
+        "descriptionOn": "Skin changes apply from your next match and stay equipped after you close the game. Turning this off discards pending picks.",
+        "sharedTiming": "Hero Skins settings control when your picks and the skins you accept from friends take effect.",
         "guard": {
           "title": "Pause while matchmaking (recommended)",
-          "description": "No new skins go on while you're queued for matchmaking; changes resume in the hideout. Custom and private lobbies keep changing."
+          "description": "Pause from queueing until you return to the hideout, while someone else leads your party, or when the console log is unavailable. You can still swap in private games you host."
         },
         "iconHud": {
-          "title": "Squad icons in the HUD",
-          "description": "Shows your squad's hero portraits in the top bar and kill feed. Off by default.",
-          "ranked": "The icon HUD stays loaded until you restart the game. Before ranked, turn it off and restart for an unmodified game."
+          "title": "Update in-game portraits",
+          "description": "Update the top bar and kill feed when skins change. The app builds Hero Skin Portraits from the game's current HUD at your next modded launch. Disabling or deleting the mod turns this off.",
+          "ranked": "The portrait HUD stays loaded until you restart Deadlock, even while swaps are paused. Before ranked, turn it off and restart the game."
         },
         "status": {
           "gameClosed": "Starts working when you launch the game.",
-          "waiting": "Nothing new yet. A friend's new skin or your Wardrobe pick goes on from your next match.",
+          "waiting": "Choose a skin on the Hero Skins page for your next match.",
           "applied": "{{heroes}}: ready from your next match",
           "appliedHideoutLater": "{{heroes}}: ready from your next match, and in the hideout after it.",
           "paused": "Paused while you're in matchmaking.",
           "pausedMember": "Works when you host the lobby. As a party member, it waits until you leave the party.",
-          "pausedNoLog": "Paused: needs a game setting. Turn it on, then restart the game.",
-          "turnOn": "Turn it on",
+          "pausedNoLog": "Swaps paused. Enable -condebug in Launch Options and restart Deadlock.",
+          "turnOn": "Open Launch Options",
           "failed": "Couldn't get your next match ready. Try again in a moment.",
           "tryAgain": "Try again",
-          "removing": "Friends' skins come off at your next match or when you close the game."
+          "cleanupFailed": "The app couldn't remove the temporary skin files. Close Deadlock and try again.",
+          "removing": "Temporary skins come off at your next match or when you close the game."
         }
       },
       "displayName": {
@@ -5311,8 +5314,8 @@
           "default": "No tier"
         },
         "defaultLook": "Default look",
-        "changeInWardrobe": "Change in Wardrobe",
-        "changeInWardrobeLabel": "Change your {{hero}} skin in the Wardrobe",
+        "changeSkin": "Change skin",
+        "changeSkinLabel": "Change skin for {{hero}}",
         "footer": "Your tier decides whose skin friends get when several of you share one for the same hero. On a tie, the skin already on stays.",
         "allHeroes": "All heroes",
         "gridHint": "Click a hero to add it or set its tier",
@@ -5320,12 +5323,10 @@
       },
       "wardrobe": {
         "subtitle": {
-          "now": "Your skins from My Mods, one per hero. The game is closed, so a pick goes on right away.",
-          "nextMatch": "Your skins from My Mods, one per hero. A pick shows from your next match, no restart needed.",
-          "view": "Your skins from My Mods, one per hero. While the game runs you can only look until changing skins between matches is on."
+          "now": "Choose one skin to equip now.",
+          "nextMatch": "Choose one skin for your next match.",
+          "view": "Turn on next-match changes to swap skins while Deadlock is running."
         },
-        "skinCount_one": "{{count}} skin in your library, plus Default",
-        "skinCount_other": "{{count}} skins in your library, plus Default",
         "done": "Done",
         "audience": {
           "seen_one": "{{names}} sees this on your {{hero}}",
@@ -5349,6 +5350,10 @@
             "title": "Only you see this",
             "body": "You aren't sharing your skins with your squads."
           },
+          "localOnly": {
+            "title": "This skin stays local",
+            "body": "Your shared loadout doesn't include this {{hero}} skin."
+          },
           "defaultLook": {
             "title": "You wear the default look",
             "body": "Friends keep their own {{hero}} skin."
@@ -5356,7 +5361,7 @@
         },
         "risk": {
           "title": "Changing skins between matches is experimental",
-          "description": "Valve can check game files, so your account could be penalised. It works when you host the lobby, pauses while you matchmake, and was tested only in private matches.",
+          "description": "Valve can check game files, so your account could be penalized. Swaps have only been tested in private matches. By default they pause during matchmaking.",
           "notNow": "Not now",
           "turnOn": "Turn on anyway"
         }
@@ -5382,19 +5387,23 @@
     }
   },
   "wardrobe": {
-    "title": "Wardrobe",
-    "heroes": "Heroes",
-    "skinCount_one": "{{count}} skin",
-    "skinCount_other": "{{count}} skins",
-    "noSkins": "No skins",
-    "picked": "New look for your next match",
+    "heroTitle": "Change {{hero}} skin",
+    "manageSkins": "Manage all skins",
+    "undo": "Undo",
+    "hiddenSkin": "Hidden skin",
+    "inUse": "You picked this skin for {{hero}}. Undo the pick or choose another skin before editing it.",
+    "liveSubtitle": "Choose a skin for your next match without restarting Deadlock.",
+    "liveHint": "Pick one skin per hero. It stays equipped after you close the game.",
+    "restartSubtitle": "Changes take effect when you restart Deadlock.",
+    "settings": "Next-match settings",
+    "windowsOnly": "Changing skins between matches is available on Windows only.",
+    "picked": "Pending skin change",
     "now": "Now",
     "next": "Next match",
     "atClose": "At game close",
     "inHideout": "In the hideout",
-    "nextLater": "Next",
+    "nextLater": "Saved",
     "installed": "Installed",
-    "wearing": "Wearing now",
     "unavailable": {
       "chooseVersion_one": "This skin needs a version picked before you can wear it.",
       "chooseVersion_other": "This skin comes in {{count}} versions. Choose one to wear it.",
@@ -5425,16 +5434,11 @@
       "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin."
     },
     "emptyHero": {
-      "title": "No {{hero}} skins yet",
-      "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play.",
-      "action": "Find skins"
-    },
-    "off": {
-      "action": "Show the option"
+      "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play."
     },
     "unmounted": {
       "title": "Skins can't change in this game session",
-      "description": "The game wasn't started with this app's mods. Launch it from this app next time to use the wardrobe."
+      "description": "The game wasn't started with this app's mods. Launch it from this app next time to change skins between matches."
     },
     "checkFailed": {
       "title": "Couldn't check your skins",
@@ -5443,17 +5447,9 @@
     },
     "pickFailed": "The {{hero}} skin you picked couldn't go on. Check {{hero}} in My Mods.",
     "entry": {
-      "ready": "Pick your own skins for your next match, without restarting the game.",
-      "closed": "Pick your own skins. With the game closed, they go on right away.",
-      "off": "Turn on \"Change skins between matches\" in Squad settings to change your own skins while you play.",
-      "open": "Open wardrobe"
-    },
-    "fromNextMatch": "From your next match",
-    "fromHideout": "Back in the hideout",
-    "fromClose": "After you close the game",
-    "fromLater": "Next",
-    "tierHint": "Right-click a hero to add it to your main heroes or set its priority",
-    "previewing": "Previewing"
+      "ready": "Choose a skin for your next match.",
+      "open": "Change {{hero}} skin"
+    }
   },
   "settings": {
     "searchPlaceholder": "Search settings",
@@ -6073,10 +6069,10 @@
     "featureTips": "Show feature tips",
     "featureTipsDescription": "Point out features you haven't tried yet, at most one tip every few days.",
     "modelPreview": "3D model preview",
-    "modelPreviewDescription": "Render skin models in Hero Skins, the Wardrobe and main heroes. Turn it off on a slower PC to see pictures instead.",
+    "modelPreviewDescription": "Render skin models in Hero Skins and main heroes. Turn it off on a slower PC to see pictures instead.",
     "modelPreviewWarning": "The preview decodes a whole character model and renders it on your GPU. It is the slowest part of opening a skin, and not every skin can be decoded. An unusual or broken model may fail to load or, rarely, upset the graphics driver. Behaviour varies between graphics drivers and platforms; switch this off if previews are slow, blank or crash.",
-    "heroSkins": "Hero Skins Page",
-    "heroSkinsDescription": "What the Hero Skins page lists, and how picking an entry there behaves.",
+    "heroSkins": "Hero Skins",
+    "heroSkinsDescription": "Choose how to manage and wear skins for each hero.",
     "multipleSkins": "Allow several skins per hero",
     "multipleSkinsDescription": "Picking a skin adds it instead of replacing the one already on. Only useful for skins that change different parts of a hero. Two full skins will fight over the same files.",
     "heroExtras": "Sort sounds and weapon skins by hero",
@@ -9985,6 +9981,10 @@
       "title": "Search every setting",
       "body": "Press this shortcut on the settings page to jump straight to the setting you need."
     },
+    "wardrobe": {
+      "title": "Swap skins without restarting Deadlock",
+      "body": "Turn on this experimental option to pick a skin right here for your next match. It works even with Squads off."
+    },
     "skinRandomizer": {
       "title": "Mix up your skins",
       "body": "Turn on the skin randomizer and each launch picks one of the skins you selected for this hero."
@@ -10206,7 +10206,7 @@
       "openKeybinds": "Open keyboard shortcuts",
       "launchModded": "Launch modded",
       "launchVanilla": "Launch vanilla",
-      "openWardrobe": "Open wardrobe",
+      "openWardrobe": "Open Hero Skins",
       "openModsFolder": "Open mods folder",
       "openGameFolder": "Open game folder",
       "openModsDataFolder": "Open app data folder",
@@ -10280,8 +10280,7 @@
       "mains_other": "Friends get your skins for your {{count}} main heroes.",
       "noMains": "Pick your main heroes so friends only get the skins for heroes you play.",
       "notSharing": "Sharing your skins is off on the Squads page.",
-      "editMains": "Main heroes",
-      "wardrobe": "Wardrobe"
+      "editMains": "Main heroes"
     },
     "squads": {
       "experimentalOff": "Turn on Squads under Settings → Experimental so your friends' skins show in your game.",

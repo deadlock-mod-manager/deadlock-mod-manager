@@ -11,8 +11,10 @@ import {
   disableSquadsHud,
   enabledInManifest,
   purgeSquadsHud,
+  recordPortraitHud,
   squadsHudsInLibrary,
   squadsHudWanted,
+  usePortraitHudSession,
 } from "@/lib/squads/squads-hud-library";
 import { planSquadsHud, withLast } from "@/lib/squads/squads-hud";
 import { usePersistedStore } from "@/lib/store";
@@ -20,7 +22,6 @@ import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
 import type { SquadsHudCheck } from "@/types/generated/SquadsHudCheck";
 import type { LocalMod } from "@/types/mods";
 
-const SQUADS_HUD_NAME = "Squads icon HUD";
 const SQUADS_HUD_AUTHOR = "Deadlock Mod Manager";
 
 /** Run right before the game starts, after every other launch step. */
@@ -53,7 +54,7 @@ const keepLast = async (profileFolder: string | null, id: string) => {
 };
 
 /**
- * Before a modded launch, builds or reuses the Squads icon HUD if wanted and
+ * Before a modded launch, builds or reuses the portrait HUD if wanted and
  * compatible with the installed game. Otherwise takes it out of the active
  * profile. The returned step runs just before the game starts and moves the
  * HUD last or turns it off if reordering fails. Failure to remove an unsafe
@@ -84,6 +85,7 @@ export const useSquadsHudLaunch = () => {
     // game runs.
     const running = await isGameRunning().catch(() => null);
     if (running === true) return nothingToFinish;
+    usePortraitHudSession.setState({ profileId: null });
     const state = usePersistedStore.getState();
     const wanted = squadsHudWanted(state);
     const [mod, ...extras] = squadsHudsInLibrary();
@@ -119,7 +121,7 @@ export const useSquadsHudLaunch = () => {
       } else if (step === "add") {
         const added = await processMod(
           {
-            name: SQUADS_HUD_NAME,
+            name: t("squads.advanced.iconHud.name"),
             author: SQUADS_HUD_AUTHOR,
             link: SQUADS_HUD_LINK,
             description: t("squads.advanced.iconHud.modDescription"),
@@ -140,6 +142,8 @@ export const useSquadsHudLaunch = () => {
 
     let announced = false;
     return async () => {
+      // Compatibility review can retry this step after mods have changed.
+      usePortraitHudSession.setState({ profileId: null });
       const hud = squadsHudsInLibrary()[0];
       if (!hud || !(await enabledInManifest(profileFolder, hud.remoteId))) {
         return;
@@ -155,9 +159,10 @@ export const useSquadsHudLaunch = () => {
         await disableSquadsHud(hud, profileFolder);
         return;
       }
-      const { mods, unmanaged } = check.hudMods;
-      if (announced || mods.length + unmanaged.length === 0) return;
+      const active = recordPortraitHud(state.activeProfileId, check.hudMods);
+      if (active || announced) return;
       announced = true;
+      const { mods, unmanaged } = check.hudMods;
       const { localMods } = usePersistedStore.getState();
       const names = [
         ...mods.map(

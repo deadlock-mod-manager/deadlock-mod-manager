@@ -4,6 +4,7 @@ import {
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
 import { Lock } from "@deadlock-mods/ui/icons";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NSFWBlur } from "@/components/mod-browsing/nsfw-blur";
 import { HeroModActionsMenu } from "@/components/skins/hero-mod-actions-menu";
@@ -17,12 +18,14 @@ import { getModCoverImage } from "@/lib/mods/mod-images";
 import type { LocalMod } from "@/types/mods";
 
 interface SkinCardProps extends SkinCardState {
+  badge?: ReactNode;
+  details?: ReactNode;
   mod: LocalMod;
   hero: string;
   onWear: () => void;
-  onTogglePool: () => void;
-  onRemove: () => void;
-  onDelete: () => void;
+  onTogglePool?: () => void;
+  onRemove?: () => void;
+  onDelete?: () => void;
 }
 
 export const SkinCard = ({
@@ -30,6 +33,7 @@ export const SkinCard = ({
   hero,
   onRemove,
   onDelete,
+  details,
   ...state
 }: SkinCardProps) => {
   const { t } = useTranslation();
@@ -42,13 +46,16 @@ export const SkinCard = ({
     <SkinCardShell
       {...state}
       hoverActions={
-        <HeroModActionsMenu
-          disabled={state.disabled}
-          hero={hero}
-          onDelete={onDelete}
-          onRemove={onRemove}
-          variant='secondary'
-        />
+        onRemove &&
+        onDelete && (
+          <HeroModActionsMenu
+            disabled={state.disabled}
+            hero={hero}
+            onDelete={onDelete}
+            onRemove={onRemove}
+            variant='secondary'
+          />
+        )
       }
       media={
         coverImage ? (
@@ -60,7 +67,7 @@ export const SkinCard = ({
             onToggleVisibility={handleNSFWToggle}>
             <img
               alt={mod.name}
-              className='h-32 w-full object-cover'
+              className='h-full w-full object-cover'
               decoding='async'
               loading='lazy'
               src={coverImage}
@@ -73,28 +80,33 @@ export const SkinCard = ({
         )
       }>
       <div className='min-w-0 flex-1'>
-        <div className='truncate font-medium text-sm'>{mod.name}</div>
-        {showLocked ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className='flex items-center gap-1 truncate text-secondary-foreground text-xs'>
-                <Lock className='h-3 w-3 shrink-0' />
-                <span className='truncate'>
-                  {t("skins.randomizer.cannotRandomize")}
-                </span>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent className='max-w-64'>
-              {t("skins.randomizer.unavailable")}
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          <div className='truncate text-muted-foreground text-xs'>
-            {mod.author}
-          </div>
-        )}
+        <div
+          className='line-clamp-2 break-words font-medium text-sm leading-tight'
+          title={mod.name}>
+          {mod.name}
+        </div>
+        {details ??
+          (showLocked ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className='flex items-center gap-1 truncate text-secondary-foreground text-xs'>
+                  <Lock className='h-3 w-3 shrink-0' />
+                  <span className='truncate'>
+                    {t("skins.randomizer.cannotRandomize")}
+                  </span>
+                </div>
+              </TooltipTrigger>
+              <TooltipContent className='max-w-64'>
+                {t("skins.randomizer.unavailable")}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <div className='truncate text-muted-foreground text-xs'>
+              {mod.author}
+            </div>
+          ))}
       </div>
-      <SkinVariantControls mod={mod} />
+      {!details && <SkinVariantControls mod={mod} />}
     </SkinCardShell>
   );
 };

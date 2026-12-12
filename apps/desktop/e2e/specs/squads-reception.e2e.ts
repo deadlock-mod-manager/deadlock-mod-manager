@@ -3,19 +3,22 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { expect } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
 import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { step } from "../support/evidence";
 import { catalogVpk } from "../support/gamebanana-fixtures";
+import { heroSkinMods } from "../support/hero-skins-fixtures";
 import { observeUntil, readPersistedDocument } from "../support/observations";
+import { ALPHA } from "../support/profile-fixtures";
 import { fixtureRequests, requestsTo } from "../support/squads-actions";
 import {
   OPPONENT,
   SQUADS_SYNC_ROUTES,
   TEAMMATE,
 } from "../support/squads-fixtures";
+import { captureView, waitForOverlaysClosed } from "../support/ui";
 import { assertOwnedWorld } from "../support/world";
 
 const squadsStateSchema = z.object({
@@ -44,7 +47,13 @@ const installedCopies = async (world: string, modName: string) => {
   const {
     configuration: { roots },
   } = await assertOwnedWorld(world);
-  const addons = path.join(roots.game, "game", "citadel", "addons");
+  const addons = path.join(
+    roots.game,
+    "game",
+    "citadel",
+    "addons",
+    ALPHA.folder,
+  );
   const expected = catalogVpk(modName);
   const copies: string[] = [];
   for (const entry of await readdir(addons, { withFileTypes: true })) {
@@ -99,6 +108,36 @@ describe("Squads over the DMM API", () => {
         requestsTo(requests, "GET", SQUADS_SYNC_ROUTES.squads).length > 0,
         "The friends squad was never read from the DMM API",
       );
+    });
+
+    await step("change a main hero's skin without leaving Squads", async () => {
+      await $('a[href="/squads"]').click();
+      const talon = $('button[aria-label="Change skin for Grey Talon"]');
+      await talon.waitForClickable();
+      await captureView(world, "squads-main-heroes.png");
+      await talon.click();
+      const picker = $('[role="dialog"] section[aria-label="Grey Talon"]');
+      await expect(picker.$('[role="button"][aria-pressed="true"]')).toHaveText(
+        expect.stringContaining(heroSkinMods.talon.name),
+      );
+      expect(await picker.$$('[role="button"][aria-pressed]')).toHaveLength(2);
+      const defaultLook = picker.$('[role="button"][aria-pressed="false"]');
+      await expect(defaultLook).toHaveAttribute("aria-disabled", "false");
+      await captureView(world, "squads-skin-picker.png");
+      await defaultLook.click();
+      await observeUntil(
+        "Only Grey Talon goes back to Default",
+        () => readSquadsState(world),
+        ({ localMods }) =>
+          localMods.some(
+            (mod) =>
+              mod.remoteId === heroSkinMods.talon.id &&
+              mod.status === "downloaded",
+          ),
+      );
+      await browser.keys("Escape");
+      await waitForOverlaysClosed();
+      await expect(talon).toBeFocused();
     });
 
     await closeApplication(world, runtime.processId);

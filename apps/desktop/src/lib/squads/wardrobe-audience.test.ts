@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import type { Squad, SquadMember } from "@deadlock-mods/shared";
-import { wardrobeAudience } from "./wardrobe-audience";
+import { ModCategory } from "@/lib/constants";
+import { ModStatus } from "@/types/mods";
+import { wardrobeAudience, wardrobeSkinSharing } from "./wardrobe-audience";
+import type { WardrobeAudienceInput } from "./wardrobe.types";
 
 const SELF = "76561190000000001";
 
@@ -45,16 +48,47 @@ const squad = (members: SquadMember[]): Squad => ({
   members,
 });
 
-const input = (squads: Squad[]) => ({
+const input = (squads: Squad[]): WardrobeAudienceInput => ({
   hero: "Haze",
-  roster: { heroes: ["Haze"], priorities: { Haze: "high" as const } },
+  roster: { heroes: ["Haze"], priorities: { Haze: "high" } },
   shareSkins: true,
-  wearsSkin: true,
+  look: "shared",
   squads,
   selfSteamId: SELF,
 });
 
 describe("wardrobe audience", () => {
+  it("does not claim a local, native or friend-placed skin is shared even when another skin is published for the hero", () => {
+    const privateIds = [
+      "local-550e8400-e29b-41d4-a716-446655440000",
+      `source-${"a".repeat(64)}`,
+      "456",
+    ];
+    const profile = {
+      mods: ["123", ...privateIds].map((remoteId) => ({
+        remoteId,
+        name: "Skin",
+        hero: null,
+        detectedHero: null,
+        heroOverride: "Haze",
+        category: ModCategory.SKINS,
+        status: ModStatus.Installed,
+        isAudio: false,
+      })),
+      friendPlacedModIds: new Set(["456"]),
+      displacedMods: [],
+      mainHeroes: ["Haze"],
+    };
+    const audience = input([squad([member(SELF, "Me"), member("2", "Kev")])]);
+    const kind = (remoteId: string) =>
+      wardrobeAudience({
+        ...audience,
+        look: wardrobeSkinSharing(profile, audience.hero, remoteId),
+      }).kind;
+    expect(kind("123")).toBe("squad");
+    for (const id of privateIds) expect(kind(id)).toBe("localOnly");
+  });
+
   it("keeps a hero outside the roster private", () => {
     expect(wardrobeAudience({ ...input([]), hero: "Abrams" }).kind).toBe(
       "private",

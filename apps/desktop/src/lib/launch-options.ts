@@ -2,7 +2,7 @@ import { CustomSettingType } from "@deadlock-mods/shared";
 import { getCustomSettings } from "@/lib/api-client";
 import { queryClient } from "@/lib/client";
 import { isLiveBridge } from "@/lib/constants";
-import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalSetting } from "@/types/settings";
 

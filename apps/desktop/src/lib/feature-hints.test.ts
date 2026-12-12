@@ -69,6 +69,7 @@ const discoveryHints: FeatureHintId[] = [
   "custom-mod-sources",
   "randomized-groups",
   "party-planner",
+  "wardrobe",
   "server-picker",
   "foundry",
   "analyze-local-mods",
@@ -108,6 +109,7 @@ describe("new feature discovery", () => {
       "custom-mod-sources",
       "randomized-groups",
       "party-planner",
+      "wardrobe",
       "analyze-local-mods",
     ] satisfies FeatureHintId[]) {
       for (const sidebar of [

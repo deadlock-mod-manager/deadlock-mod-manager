@@ -15,7 +15,10 @@ import { type State, usePersistedStore } from "@/lib/store";
 import { syncLoginStatusQuery } from "@/lib/sync/use-sync-auth";
 import type { SyncLoginStatus } from "@/lib/sync/sync-schemas";
 import { ModStatus } from "@/types/mods";
-import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
+import {
+  activeSyncServerUrl,
+  nextMatchFriendSkinsOn,
+} from "./active-sync-server";
 import {
   type BuildLoadoutInput,
   buildLoadout,
@@ -33,6 +36,12 @@ const MAX_RETRIES = 5;
 const MAX_RETRY_DELAY_MS = 30_000;
 
 type PublishVariables = { origin: string; loadout: Loadout };
+
+const mayPublish = ({ origin, loadout }: PublishVariables) => {
+  if (loadout.heroes.length === 0) return true;
+  const state = usePersistedStore.getState();
+  return state.shareSkins && activeSyncServerUrl(state) === origin;
+};
 
 /**
  * What the active profile publishes from: friend skins on it stay out, the
@@ -54,7 +63,7 @@ export const loadoutInput = (state: State): BuildLoadoutInput => {
         displaced.has(mod.remoteId) && mod.status !== ModStatus.Installed,
     ),
     mainHeroes: state.mainHeroes,
-    ownPicks: nextMatchSkinsOn(state)
+    ownPicks: nextMatchFriendSkinsOn(state)
       ? shownOwnPicks(
           state.ownSkinPicks.filter(
             (pick) => pick.profileId === state.activeProfileId,
@@ -150,7 +159,7 @@ export const syncLoadout = async (
     }
     lastPublished.set(origin, EMPTY_LOADOUT);
   }
-  if (plan.publish) {
+  if (plan.publish && mayPublish(plan.publish)) {
     await publish(plan.publish);
     // The user's own row reads the loadout back from the squads list.
     void queryClient.invalidateQueries({
@@ -164,8 +173,12 @@ export const usePublishLoadout = () => {
   const lastPublished = useRef(new Map<string, Loadout>());
   const { mutateAsync } = useMutation({
     mutationKey: ["sync", "publish-loadout"],
-    mutationFn: ({ origin, loadout }: PublishVariables) =>
-      putLoadout(origin, loadout),
+    mutationFn: async (variables: PublishVariables) => {
+      // Consent can change during the retry delay.
+      if (!mayPublish(variables)) return false;
+      await putLoadout(variables.origin, variables.loadout);
+      return true;
+    },
     meta: { skipGlobalErrorHandler: true },
     retry: (failureCount, error) =>
       failureCount < MAX_RETRIES && isRetryable(error),
@@ -175,8 +188,9 @@ export const usePublishLoadout = () => {
   useServerSync(() => {
     const publish = async (variables: PublishVariables) => {
       try {
-        await mutateAsync(variables);
-        lastPublished.current.set(variables.origin, variables.loadout);
+        if (await mutateAsync(variables)) {
+          lastPublished.current.set(variables.origin, variables.loadout);
+        }
       } catch (error) {
         logger
           .withMetadata({ origin: variables.origin })

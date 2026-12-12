@@ -1,20 +1,39 @@
 import { invoke } from "@tauri-apps/api/core";
+import { create } from "zustand";
 import { isSquadsHud } from "@/lib/constants";
 import { launchHoldsReception, useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { type State, usePersistedStore } from "@/lib/store";
 import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
 import type { SquadsHudCheck } from "@/types/generated/SquadsHudCheck";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { ModProfile, ProfileId } from "@/types/profiles";
-import { nextMatchSkinsOn } from "./active-sync-server";
 
 // Unasked work opens no dialog: the backend's game guard refuses while the
 // game runs, and callers check first.
 
-/** Next-match skins are on and the user has not turned the icon HUD off. */
 export const squadsHudWanted = (state: State): boolean =>
   nextMatchSkinsOn(state) && state.squadsIconHud;
+
+// An enabled copy in the library can still lose to another HUD at launch.
+export const usePortraitHudSession = create<{ profileId: ProfileId | null }>()(
+  () => ({ profileId: null }),
+);
+
+export const usePortraitHudActive = (): boolean => {
+  const profileId = usePersistedStore((state) => state.activeProfileId);
+  return usePortraitHudSession((session) => session.profileId === profileId);
+};
+
+export const recordPortraitHud = (
+  profileId: ProfileId,
+  { mods, unmanaged }: SquadsHudCheck["hudMods"],
+) => {
+  const active = mods.length + unmanaged.length === 0;
+  usePortraitHudSession.setState({ profileId: active ? profileId : null });
+  return active;
+};
 
 /** Every copy of the icon HUD in the active profile's library. */
 export const squadsHudsInLibrary = (): LocalMod[] =>
@@ -75,10 +94,11 @@ const libraryOf = (state: State, profile: ModProfile): LocalMod[] =>
  * Takes every copy of the icon HUD out of every profile, for callers that
  * know the game is closed. Writes nothing when no profile has it.
  */
-const removeSquadsHudFromProfiles = async (): Promise<void> => {
+const removeSquadsHudFromProfiles = async (attempt: number): Promise<void> => {
   const state = usePersistedStore.getState();
   for (const profile of Object.values(state.profiles)) {
     for (const mod of libraryOf(state, profile).filter(isSquadsHud)) {
+      if (useLaunchProgress.getState().attempt !== attempt) return;
       await purgeSquadsHud(mod, profile.folderName, profile.id).catch(
         (error) => {
           logger
@@ -92,13 +112,16 @@ const removeSquadsHudFromProfiles = async (): Promise<void> => {
 };
 
 /**
- * Takes the icon HUD out of every profile once next-match skins are off.
- * While the game runs nothing is written; it comes out once the game closes.
+ * A new launch can begin during the game probe or while another profile's
+ * HUD is being removed. Its own preparation takes over from that point.
  * A failed game probe still tries, and the backend refuses if the game runs.
  */
 export const removeSquadsHud = async (): Promise<void> => {
+  const { attempt } = useLaunchProgress.getState();
   if ((await isGameRunning().catch(() => null)) === true) return;
-  await removeSquadsHudFromProfiles();
+  if (useLaunchProgress.getState().attempt !== attempt) return;
+  usePortraitHudSession.setState({ profileId: null });
+  await removeSquadsHudFromProfiles(attempt);
 };
 
 /**
@@ -124,6 +147,8 @@ export const noteSquadsHudTurnedOff = (mod: LocalMod): void => {
 export const keepStaleSquadsHudOut = async (
   profileFolder: string | null,
 ): Promise<void> => {
+  usePortraitHudSession.setState({ profileId: null });
+  const { activeProfileId } = usePersistedStore.getState();
   for (const mod of squadsHudsInLibrary()) {
     if (!(await enabledInManifest(profileFolder, mod.remoteId))) continue;
     const check = squadsHudWanted(usePersistedStore.getState())
@@ -135,7 +160,10 @@ export const keepStaleSquadsHudOut = async (
           return null;
         })
       : null;
-    if (check?.base === "current" && check.libraryCopyCurrent) continue;
+    if (check?.base === "current" && check.libraryCopyCurrent) {
+      recordPortraitHud(activeProfileId, check.hudMods);
+      continue;
+    }
     await disableSquadsHud(mod, profileFolder);
   }
 };

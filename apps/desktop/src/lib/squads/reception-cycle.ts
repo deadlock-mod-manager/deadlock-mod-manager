@@ -36,7 +36,8 @@ import {
   ModStatus,
 } from "@/types/mods";
 import type { ProfileId } from "@/types/profiles";
-import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
+import { activeSyncServerUrl } from "./active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { type CyclePolicy, cyclePolicy, mayTouchNow } from "./cycle-policy";
 import {
   type ExecutionEvent,
@@ -57,6 +58,7 @@ import { hotSwapSkins } from "./hot-swap-skins";
 import {
   NO_FRIEND_SKINS,
   removeNextMatchSkins,
+  settlePreviousSkinSession,
   updateNextMatch,
 } from "./hot-swap";
 import { offeredAtLaunch, skinsAwaitingDownload } from "./launch-missing-skins";
@@ -86,6 +88,7 @@ import {
   type MissingSquadSkin,
   type ReceptionTrigger,
   requestReception,
+  skinSession,
 } from "./reception";
 import {
   activeSkinsByHero,
@@ -111,6 +114,7 @@ import { useSquadActivity } from "./squad-activity";
 import { mayStartSquadDownload, unusedSquadDownloads } from "./squad-downloads";
 import { cleanUpSquadsHud } from "./squads-hud-library";
 import { squadsQuery, SQUADS_POLL_INTERVAL_MS } from "./use-squads";
+import { within } from "./within";
 
 const logger = createLogger("squad-reception");
 
@@ -136,13 +140,17 @@ const noticeOnce = (key: string): boolean => {
 };
 
 /** Null when the server says the user is signed out or not let in; throws when it cannot say. */
-const fetchSquads = async (origin: string): Promise<SignedInSquads | null> => {
+const fetchSquads = async (
+  origin: string,
+  signal: AbortSignal,
+): Promise<SignedInSquads | null> => {
   const status = await queryClient.fetchQuery({
     ...syncLoginStatusQuery(origin),
     staleTime: SQUADS_POLL_INTERVAL_MS,
     meta: { skipGlobalErrorHandler: true },
   });
-  if (!status.signedIn || status.steamId === null) return null;
+  if (signal.aborted || !status.signedIn || status.steamId === null)
+    return null;
   try {
     const squads = await queryClient.fetchQuery({
       ...squadsQuery(origin),
@@ -208,7 +216,7 @@ const releaseOutdatedRecords = (state: State) => {
 
 type CycleContext = {
   policy: CyclePolicy;
-  signal: AbortSignal | undefined;
+  signal: AbortSignal;
   swap: Swap;
   profile: SwapProfile;
   catalog: ReadonlyMap<string, ModDto>;
@@ -312,7 +320,13 @@ const executorPort = (context: CycleContext): ExecutorPort => {
       return;
     }
     try {
-      const { downloads } = await getGameBananaCatalogDownloads(mod.remoteId);
+      const result = await within(
+        getGameBananaCatalogDownloads(mod.remoteId),
+        null,
+        signal,
+      );
+      if (!result || signal.aborted) return;
+      const { downloads } = result;
       const files = filesToDownload(downloads, mod.selectedFiles);
       if (files.length === 0) {
         markNeedsFileChoice(mod.remoteId, listed.name, mod.selectedFiles);
@@ -322,6 +336,7 @@ const executorPort = (context: CycleContext): ExecutorPort => {
       // A launch may have begun, the game started, the profile changed or the mod been added while the files were listed.
       const running = await isGameRunning().catch(() => true);
       if (
+        signal.aborted ||
         !mayStartSquadDownload(
           usePersistedStore.getState(),
           profile.id,
@@ -346,7 +361,7 @@ const executorPort = (context: CycleContext): ExecutorPort => {
   };
 
   return {
-    stopped: () => signal?.aborted === true,
+    stopped: () => signal.aborted,
     canChangeFiles: async () =>
       mayTouchNow(policy, profile.id) &&
       !(await isGameRunning().catch(() => true)),
@@ -637,7 +652,7 @@ const settleOffers = (
 /** One plan and its execution. */
 const planAndApply = async (
   policy: CyclePolicy,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal,
   swap: Swap,
 ): Promise<CycleOutcome> => {
   const before = usePersistedStore.getState();
@@ -654,11 +669,16 @@ const planAndApply = async (
 
   const profileId: ProfileId = before.activeProfileId;
   // Missing data must stop the cycle: planning without it restores everything.
-  const signedIn = origin === null ? null : await fetchSquads(origin);
+  const signedIn =
+    origin === null
+      ? null
+      : await within(fetchSquads(origin, signal), null, signal);
+  if (signal.aborted) return BLOCKED;
   const records = usePersistedStore
     .getState()
     .friendSkinRecords.filter((record) => record.profileId === profileId);
   if (signedIn === null) {
+    releaseHeldOffers([]);
     if (records.length === 0) return nothingToReceive();
     unlistProposals();
   }
@@ -676,9 +696,9 @@ const planAndApply = async (
   const friendSkins = friendSkinHeroes(offers, records);
   const lookup =
     members.length > 0
-      ? await lookUpCatalog([...friendSkins.keys()])
+      ? await within(lookUpCatalog([...friendSkins.keys()]), null, signal)
       : { mods: new Map<string, ModDto>(), complete: true };
-  if (lookup === null) return BLOCKED;
+  if (signal.aborted || lookup === null) return BLOCKED;
   logPendingSkins(friendSkins.keys(), lookup);
   const catalog = lookup.mods;
   if (signedIn && policy.removesUnused) {
@@ -691,7 +711,7 @@ const planAndApply = async (
   }
 
   const state = usePersistedStore.getState();
-  if (!mayTouchNow(policy, profileId)) return BLOCKED;
+  if (signal.aborted || !mayTouchNow(policy, profileId)) return BLOCKED;
   const plan = planReconciliation({
     profileId,
     members,
@@ -757,6 +777,7 @@ const planAndApply = async (
   const missing = policy.launching ? missingAtLaunch(context) : [];
   const result = await executePlan(plan, executorPort(context));
   reportEvents(result.events, context);
+  if (signal.aborted) return BLOCKED;
   if (signedIn && policy.asks) askAboutOffers(context);
   return { kind: "applied", nextMatch, missing, result };
 };
@@ -773,25 +794,43 @@ export const receptionCycle = async (
   swap: Swap,
 ): Promise<CycleOutcome> => {
   if (!(await storageReady()).ok) return BLOCKED;
+  const session = skinSession();
+  const current = signal ? AbortSignal.any([signal, session]) : session;
   await cleanUpSquadsHud();
   const policy = await cyclePolicy(trigger);
+  if (current.aborted) return BLOCKED;
   const mayTouchActive = () =>
     mayTouchNow(policy, usePersistedStore.getState().activeProfileId);
   // The next-match skins go before the installs that waited for the game to
   // close; the skins picked in game go on before friends' skins are planned.
   if (!policy.gameRunning) {
     if (!(await removeNextMatchSkins())) return BLOCKED;
-    await applyOwnSkinPicks(swap, mayTouchActive);
+    await applyOwnSkinPicks(swap, mayTouchActive, current);
+  } else if (policy.updatesNextMatch && mayTouchActive()) {
+    const reset = await settlePreviousSkinSession();
+    const state = usePersistedStore.getState();
+    // A replacement server may not answer. Restore local picks before contacting it.
+    if (
+      reset &&
+      !current.aborted &&
+      mayTouchActive() &&
+      activeSyncServerUrl(state) &&
+      nextMatchSkinsOn(state) &&
+      state.ownSkinPicks.length > 0
+    ) {
+      await updateNextMatch(true, true, NO_FRIEND_SKINS, false);
+    }
   }
   let outcome: CycleOutcome = BLOCKED;
   try {
     for (let pass = 0; pass < MAX_PASSES; pass++) {
-      outcome = await planAndApply(policy, signal, swap);
+      if (current.aborted) return BLOCKED;
+      outcome = await planAndApply(policy, current, swap);
       if (outcome.kind !== "applied" || !outcome.result.failed) break;
     }
   } finally {
     // Also after a failed cycle, so the option turned off still takes the skins out.
-    if (policy.updatesNextMatch) {
+    if (policy.updatesNextMatch && !session.aborted) {
       await updateNextMatch(
         policy.gameRunning,
         nextMatchSkinsOn(usePersistedStore.getState()),

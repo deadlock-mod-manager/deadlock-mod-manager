@@ -1,5 +1,5 @@
 import type { LoadoutMod } from "@deadlock-mods/shared";
-import type { OwnSkinPick } from "@/lib/store/slices/squads";
+import type { OwnSkinPick } from "@/lib/store/slices/next-match-skins";
 import { isOnDisk } from "@/lib/download/status";
 import type { LocalMod } from "@/types/mods";
 import type { InstallAction, ReconciliationPlan } from "./reconcile.types";

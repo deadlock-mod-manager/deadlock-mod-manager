@@ -2,7 +2,7 @@ import { launchHoldsReception, useLaunchProgress } from "@/lib/launch-progress";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 import type { ProfileId } from "@/types/profiles";
-import { nextMatchSkinsOn } from "./active-sync-server";
+import { nextMatchFriendSkinsOn } from "./active-sync-server";
 import { mayTouchProfile } from "./profile-gate";
 import type { ReceptionTrigger } from "./reception";
 
@@ -38,7 +38,7 @@ export const cyclePolicy = async (
     asks: !launching,
     downloads:
       !launching &&
-      (!gameRunning || nextMatchSkinsOn(usePersistedStore.getState())),
+      (!gameRunning || nextMatchFriendSkinsOn(usePersistedStore.getState())),
     removesUnused: !launching && !gameRunning,
     updatesNextMatch: !launching,
   };

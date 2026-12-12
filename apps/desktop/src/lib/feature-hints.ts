@@ -42,6 +42,11 @@ const FEATURE_HINTS = [
   { id: "custom-mod-sources", i18nKey: "customModSources", minAgeDays: 0 },
   { id: "randomized-groups", i18nKey: "randomizedGroups", minAgeDays: 1 },
   { id: "party-planner", i18nKey: "partyPlanner", minAgeDays: 0 },
+  {
+    id: "wardrobe",
+    i18nKey: "wardrobe",
+    minAgeDays: 0,
+  },
   { id: "analyze-local-mods", i18nKey: "analyzeLocalMods", minAgeDays: 1 },
   // Anchored in the sidebar, so they could show on any page; kept low so
   // page-specific hints win.

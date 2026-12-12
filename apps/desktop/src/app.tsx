@@ -47,6 +47,7 @@ import { useRemoteInstallPoll } from "./hooks/use-remote-install";
 import { useSourceInstall } from "./hooks/use-source-install";
 import { NativeSourceLinkHandler } from "./components/mod-sources/native-source-link-handler";
 import { SquadsRuntime } from "./components/layout/squads-runtime";
+import { SkinRuntime } from "./components/layout/skin-runtime";
 import { Layout } from "./layout";
 import { queryClient } from "./lib/client";
 import { downloadManager } from "./lib/download/manager";
@@ -58,7 +59,7 @@ import type { StorageReadyStatus } from "./lib/store/storage";
 import type { FontInfo } from "./types/mods";
 import { usePerfBackgroundSync } from "@/hooks/performance/use-perf-background-sync";
 import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
-import { useSquadsRuntimeActive } from "@/lib/squads/use-squads-runtime-active";
+import { useSkinRuntimes } from "@/lib/squads/use-skin-runtimes";
 import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
 
 interface PendingFontInstall {
@@ -92,7 +93,7 @@ const App = ({ runtime, storage }: AppProps) => {
   useHostedSourcesSync();
   // Outside SquadsRuntime, so a link that arrives while Squads is off is dropped.
   useSyncJoinLinks();
-  const squadsRuntimeActive = useSquadsRuntimeActive();
+  const { skins, squads } = useSkinRuntimes();
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();
   const hasReportedStorageFailure = useRef(false);
@@ -240,7 +241,8 @@ const App = ({ runtime, storage }: AppProps) => {
                           <LiveBridgeRenderer />
                           <GameGuardRenderer />
                           <DeepLinkListener />
-                          {squadsRuntimeActive && <SquadsRuntime />}
+                          {skins && <SkinRuntime />}
+                          {squads && <SquadsRuntime />}
                           <NativeSourceLinkHandler />
                           <RemoteInstallPairDialog />
                           <FilePermissionsRenderer />

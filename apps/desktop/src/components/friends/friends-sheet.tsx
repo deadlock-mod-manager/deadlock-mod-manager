@@ -8,7 +8,9 @@ import {
   SheetTitle,
 } from "@deadlock-mods/ui/components/sheet";
 import { LogOut } from "@deadlock-mods/ui/icons";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 import { SteamFriendAvatar } from "@/components/squads/steam-friend-avatar";
 import { FriendsPanel } from "./friends-panel";
 
@@ -28,6 +30,14 @@ export const FriendsSheet = ({
   onSignOut,
 }: FriendsSheetProps) => {
   const { t } = useTranslation();
+  const { key } = useLocation();
+  const previousPage = useRef(key);
+
+  // The account menu outlives the page, including navigation from a skin picker over this sheet.
+  useEffect(() => {
+    if (open && previousPage.current !== key) onOpenChange(false);
+    previousPage.current = key;
+  }, [key, open, onOpenChange]);
 
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>

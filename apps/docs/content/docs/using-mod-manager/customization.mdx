@@ -9,17 +9,50 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ![Hero Skins with an empty library and the default Abrams 3D preview](/assets/v2-hero-skins.webp)
 
-1. Download a hero skin from **Mods Store**.
-2. Open **Hero Skins** and find the hero using search.
-3. Select a downloaded skin, or choose **Default** for the vanilla appearance.
-4. If the skin has variants, select the ones you want active.
-5. Restart Deadlock if it is running to see the change.
+Choose your own skins in **Hero Skins** without signing in, enabling Squads or installing the Live bridge.
+
+1. Download a skin from **Mods Store**.
+2. Open **Hero Skins** from the sidebar or press **Ctrl+Shift+W** (**Cmd+Shift+W** on macOS).
+3. Find the hero and choose a skin or **Default** for the original look. If the skin has variants, select the ones you want.
+
+With Deadlock closed, your choice applies immediately to the active profile. While the game is running, changes appear after a restart. On Windows, enable [next-match skins](#next-match-skins) to switch from the same cards without restarting.
 
 Sounds and other mods appear separately from skins so you can toggle them independently. If a mod is missing or listed under the wrong hero, use **Assign Mod** or set its hero override in Mods Library. Choose **Remove from hero** to remove the hero assignment and keep the mod in your library. To remove the mod itself, delete it from the library.
 
-**Settings → Hero Skins** can group sounds and weapon skins by hero or allow several skins per hero. Use multiple skins only when they change complementary parts; two full skins can conflict.
+**Settings → Mods → Hero Skins** can group sounds and weapon skins by hero or allow several skins per hero. Use multiple skins only when they change complementary parts. Two full skins can conflict.
 
 The optional **3D preview** shows supported hero models. You can turn it off under **Settings → Application → Appearance**. A skin can work in-game even if its preview fails to decode.
+
+### Next-match skins
+
+<Callout type='warn' title='Experimental, Windows only'>
+  This feature writes temporary copies of game maps while Deadlock runs. It
+  has only been tested in private matches. Valve can check game files remotely,
+  so a penalty can't be ruled out.
+</Callout>
+
+1. Open **Next-match settings** on the Hero Skins page or go to **Settings → Mods → Hero Skins**. Turn on **Change skins between matches** and confirm the warning.
+2. Use **Launch modded** in the manager. If Deadlock is already running with your profile loaded, keep playing.
+3. In **Hero Skins**, select one skin per hero or **Default**. Use **Choose version** if prompted.
+4. Check **Now** to see what you're wearing. **Next match** marks a pick that's ready. Choose **Undo** to cancel a pending pick for that hero.
+
+You can also change skins from **Stats → Live** or [your main heroes in Squads](/using-mod-manager/squads#main-heroes). A skin that's too large to swap waits until you close the game. Enable mods that change core game files in **Mods Library** with Deadlock closed.
+
+The manager adds the selected skins to copies of the starting map and the hideout map in your addons folder. It leaves the original maps alone and waits for Deadlock to release any file it has open. The hideout may update after your next match.
+
+**Pause while matchmaking** is on by default. It removes the temporary copies from the start of matchmaking until you return to the hideout. It also pauses while someone else leads your party or the manager can't read the console log. If the log is off, enable **Automatically add -condebug when needed** under **Settings → Launch Options**, or add `-condebug` in Steam, then restart Deadlock.
+
+When Deadlock closes, the manager removes the temporary copies and installs your picks in the active profile. Switching profiles or turning off **Change skins between matches** discards pending picks. If a file is still in use when the manager closes, reopen the manager after closing Deadlock so it can finish cleanup before your next launch.
+
+### Hero portraits
+
+With next-match skins enabled, turn on **Update in-game portraits** under **Settings → Mods → Hero Skins** before launching. This adds the **Hero Skin Portraits** mod so the top bar and kill feed follow your skin changes. The loading screen and hero selection art keep the look from launch.
+
+- Other HUD mods take priority. The manager tells you which mod overrides the portraits.
+- After a game update, the manager rebuilds the mod from the installed HUD at launch. If it can't read or patch the layout, it skips the portraits. Skin changes still work.
+- The manager removes the mod when the game closes or a launch is cancelled. If you quit the manager first, reopen it after closing Deadlock to remove the mod. Disabling or deleting the mod also turns off the setting.
+
+The matchmaking pause doesn't unload a HUD mod. Before ranked, turn off **Change skins between matches** and restart Deadlock to play without these changes.
 
 ## Mod Foundry
 

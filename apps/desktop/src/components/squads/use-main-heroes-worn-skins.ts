@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
-import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 

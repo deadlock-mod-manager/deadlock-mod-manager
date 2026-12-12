@@ -9,7 +9,7 @@ import { createLogger } from "@/lib/logger";
 import { applyHeroSelection } from "@/lib/mods/hero-selection";
 import { dependentsOf } from "@/lib/mods/silent-file-tree";
 import { usePersistedStore } from "@/lib/store";
-import type { OwnSkinPick } from "@/lib/store/slices/squads";
+import type { OwnSkinPick } from "@/lib/store/slices/next-match-skins";
 import { isGameRunning } from "@/lib/tauri-commands";
 import type { LocalMod } from "@/types/mods";
 import type { ProfileId } from "@/types/profiles";
@@ -132,6 +132,7 @@ const putBack = async (
 export const applyOwnSkinPicks = async (
   swap: Swap,
   mayChangeFiles: () => boolean,
+  signal?: AbortSignal,
 ): Promise<void> => {
   const state = usePersistedStore.getState();
   if (state.ownSkinPicks.length === 0 || !mayChangeFiles()) return;
@@ -159,7 +160,7 @@ export const applyOwnSkinPicks = async (
   }
 
   for (const pick of picks) {
-    if (!onProfile()) return;
+    if (signal?.aborted || !onProfile()) return;
     const { heroKey, remoteId } = pick;
     const target = remoteId === null ? null : findMod(remoteId);
     // Such a mod never goes on unattended.
@@ -168,7 +169,9 @@ export const applyOwnSkinPicks = async (
       continue;
     }
     const tree = target && (await resolver.resolveSquadSkinTree(target));
-    const { localMods } = usePersistedStore.getState();
+    const { localMods, ownSkinPicks } = usePersistedStore.getState();
+    if (signal?.aborted || !onProfile()) return;
+    if (!ownSkinPicks.includes(pick)) continue;
     const active = (activeSkinsByHero(localMods).get(heroKey) ?? []).flatMap(
       (id) => findMod(id) ?? [],
     );

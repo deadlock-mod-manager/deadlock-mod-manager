@@ -202,6 +202,39 @@ describe("persisted store integration with real production fixture", () => {
     memory.clear();
   });
 
+  it("keeps local Wardrobe opt-in and pending picks across restarts without Squads", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const store = getPersistedStore(storageModule.default);
+    await store.persist.rehydrate();
+    const state = store.getState();
+    expect(state.hotSwapEnabled).toBe(false);
+    expect(state.squadsIconHud).toBe(false);
+    expect(state.hotSwapMatchmakingGuard).toBe(true);
+
+    const pick = {
+      profileId: state.activeProfileId,
+      heroKey: "Haze",
+      remoteId: "1",
+    };
+    state.setHotSwapEnabled(true);
+    state.setSquadsIconHud(true);
+    state.setOwnSkinPick(pick);
+    await storageModule.flushPendingWrites();
+    const restored = getPersistedStore(storageModule.default);
+    await restored.persist.rehydrate();
+    expect(restored.getState()).toMatchObject({
+      experimentalFeatures: { squads: false },
+      hotSwapEnabled: true,
+      squadsIconHud: true,
+      ownSkinPicks: [pick],
+    });
+    restored.getState().setHotSwapEnabled(false);
+    await storageModule.flushPendingWrites();
+    await store.persist.rehydrate();
+    expect(store.getState().ownSkinPicks).toEqual([]);
+    expect(store.getState().squadsIconHud).toBe(true);
+  });
+
   it("discards malformed builder grants without resetting the rest of the library", async () => {
     seedFromVersion(51, {
       localMods: seededState.localMods,

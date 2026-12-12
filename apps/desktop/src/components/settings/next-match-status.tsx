@@ -100,6 +100,14 @@ const statusLine = (
   status: HotSwapStatus | null,
 ): StatusLine | null => {
   if (!enabled) {
+    if (status?.kind === "failed") {
+      return {
+        tone: "danger",
+        icon: XCircleIcon,
+        key: `${STATUS}.cleanupFailed`,
+        action: "retry",
+      };
+    }
     return status?.kind === "removing"
       ? { tone: "removing", icon: InfoIcon, key: `${STATUS}.removing` }
       : null;
@@ -155,17 +163,17 @@ const statusLine = (
   }
 };
 
-type AdvancedHotSwapStatusProps = {
+type NextMatchStatusProps = {
   enabled: boolean;
   gameRunning: boolean;
   status: HotSwapStatus | null;
 };
 
-export const AdvancedHotSwapStatus = ({
+export const NextMatchStatus = ({
   enabled,
   gameRunning,
   status,
-}: AdvancedHotSwapStatusProps) => {
+}: NextMatchStatusProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const retry = useMutation({ mutationFn: () => requestReception("change") });

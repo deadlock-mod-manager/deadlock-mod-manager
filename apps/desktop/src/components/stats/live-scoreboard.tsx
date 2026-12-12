@@ -169,11 +169,10 @@ const LiveView = ({
   const lastMatch = [...source.matches].sort(
     (a, b) => b.start_time - a.start_time,
   )[0];
-  // Between matches the outline's middle row shows how the day is going, and
-  // the wardrobe is a click away while a skin can still change for the next one.
+  const lastHero = lastMatch && heroesById.get(lastMatch.hero_id);
   const between = (
     <>
-      <WardrobeEntry onlyWhenReady />
+      <WardrobeEntry heroName={lastHero?.name} />
       <LivePreview
         left={
           <LiveSessionCard
@@ -187,7 +186,7 @@ const LiveView = ({
           lastMatch && (
             <LiveLastMatchCard
               grade={source.finalGrades[String(lastMatch.match_id)]}
-              hero={heroesById.get(lastMatch.hero_id)}
+              hero={lastHero}
               lastMatch={lastMatch}
             />
           )
@@ -292,6 +291,7 @@ const LiveView = ({
               icon={<Radio className='h-6 w-6' />}
               title={t("stats.live.matchOverTitle")}
             />
+            <WardrobeEntry />
             <LivePreview />
           </>
         );
@@ -383,14 +383,17 @@ const LiveMatch = ({
   return (
     <>
       {isOver && (
-        <LiveMatchOverBanner
-          clock={clock}
-          inHistory={matches.some(
-            (match) => String(match.match_id) === matchId,
-          )}
-          matchId={matchId}
-          result={source.result}
-        />
+        <>
+          <LiveMatchOverBanner
+            clock={clock}
+            inHistory={matches.some(
+              (match) => String(match.match_id) === matchId,
+            )}
+            matchId={matchId}
+            result={source.result}
+          />
+          <WardrobeEntry heroName={heroName} />
+        </>
       )}
       {you ? (
         <LiveNowStrip

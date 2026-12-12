@@ -48,9 +48,8 @@ type SquadsLaunchOptions = {
 };
 
 /**
- * Everything Squads adds to a launch: friends' skins, the prompt for the ones
- * not downloaded yet, and the icon HUD. It owns the Squads steps of the
- * checklist.
+ * The portrait HUD is prepared for any modded launch. Friends' skins and
+ * their download prompt require a sync server.
  */
 export const useSquadsLaunch = () => {
   const { t } = useTranslation();
@@ -215,7 +214,7 @@ export const useSquadsLaunch = () => {
         if (useLaunchProgress.getState().isCancelled(launchId)) return false;
         // Last, so mods enabled by any step before still win over it.
         await finishHud?.();
-        return true;
+        return !useLaunchProgress.getState().isCancelled(launchId);
       },
     };
   };

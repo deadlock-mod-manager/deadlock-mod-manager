@@ -2,7 +2,7 @@ import { DeadlockHeroes } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog";
 import PageTitle from "@/components/shared/page-title";
 import { AssignModDialog } from "@/components/skins/assign-mod-dialog";
@@ -13,7 +13,12 @@ import { SkinPreviewPanel } from "@/components/skins/skin-preview-panel";
 import type { SkinPreviewStatus } from "@/components/skins/skin-preview-status";
 import { SkinPreviewSwitch } from "@/components/skins/skin-preview-switch";
 import { SkinRandomizerSwitch } from "@/components/skins/skin-randomizer-switch";
-import { WardrobeButton } from "@/components/skins/wardrobe-button";
+import { NextMatchSettingsButton } from "@/components/skins/next-match-settings-button";
+import { useSkinPicker } from "@/components/wardrobe/use-skin-picker";
+import { useGameRunning } from "@/hooks/use-mod-health";
+import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
+import { heroSkinsPath } from "@/lib/hero-skins-path";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { useHeroSelection } from "@/hooks/use-hero-selection";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import useUninstall from "@/hooks/use-uninstall";
@@ -62,8 +67,9 @@ const Skins = () => {
   const previewEnabled = usePersistedStore(
     (state) => state.foundry3dPreviewEnabled,
   );
+  const showRandomizer = useFeatureEnabled("skins");
   const randomizerEnabled = usePersistedStore(
-    (state) => state.skinRandomizerEnabled,
+    (state) => showRandomizer && state.skinRandomizerEnabled,
   );
   const randomizerSkins = usePersistedStore((state) => state.randomizerSkins);
   const randomizerDefaultHeroes = usePersistedStore(
@@ -74,7 +80,10 @@ const Skins = () => {
   const { select, remove, busyHero, installAction } = useHeroSelection();
   const { uninstall } = useUninstall();
   const isHeroAvailable = useIsHeroAvailable();
-  const [selectedHero, setSelectedHero] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const selectedHero = params.get("hero");
+  const gameRunning = useGameRunning();
+  const swapsEnabled = usePersistedStore(nextMatchSkinsOn);
   const [assigning, setAssigning] = useState(false);
   // The skin the 3D panel shows, per hero, so coming back to a hero returns to
   // what was on screen. A null entry is a deliberate pick of the default skin.
@@ -153,7 +162,7 @@ const Skins = () => {
   ]);
 
   const effectiveHero =
-    selectedHero ??
+    entries.find((entry) => entry.hero === selectedHero)?.hero ??
     entries.find((entry) => entry.modCount > 0)?.hero ??
     entries[0]?.hero ??
     null;
@@ -164,14 +173,21 @@ const Skins = () => {
   // unless the randomizer rolled it and it is meant to stay unseen.
   const hideWornSkin =
     randomizerEnabled && randomizedHeroes.has(effectiveHero ?? "");
+  const picker = useSkinPicker(
+    effectiveHero,
+    gameRunning && swapsEnabled ? "nextMatch" : null,
+    { disabled: busyHero !== null, hideWornSkin },
+  );
   const previewedId =
     effectiveHero && previewedByHero.has(effectiveHero)
       ? (previewedByHero.get(effectiveHero) ?? null)
       : hideWornSkin
         ? null
         : (selectedGroup.activeSkins[0]?.remoteId ?? null);
-  const previewedMod =
-    selectedGroup.skins.find((skin) => skin.remoteId === previewedId) ?? null;
+  const previewedMod = picker
+    ? picker.selected
+    : (selectedGroup.skins.find((skin) => skin.remoteId === previewedId) ??
+      null);
   const previewedInPool = previewedMod
     ? randomizerSkins[previewedMod.remoteId] === true &&
       canRandomizeMod(previewedMod)
@@ -181,13 +197,18 @@ const Skins = () => {
         (skin) => skin.remoteId === previewedMod.remoteId,
       )
     : selectedGroup.activeSkins.length === 0;
-  const previewStatus: SkinPreviewStatus = hideWornSkin
-    ? previewedInPool
-      ? "inPool"
-      : "notInPool"
-    : previewedWorn
-      ? "equipped"
-      : "notEquipped";
+  const previewStatus: SkinPreviewStatus =
+    picker && !picker.concealRoll
+      ? picker.pendingName
+        ? picker.timing
+        : "equipped"
+      : hideWornSkin
+        ? previewedInPool
+          ? "inPool"
+          : "notInPool"
+        : previewedWorn
+          ? "equipped"
+          : "notEquipped";
 
   const handlePreview = (mod: LocalMod | null) => {
     if (effectiveHero) {
@@ -200,6 +221,10 @@ const Skins = () => {
   const handleSelect = (mod: LocalMod | null, kind: HeroModKind) => {
     if (effectiveHero) {
       if (kind === "skin") {
+        if (picker) {
+          picker.choose(mod?.remoteId ?? null);
+          return;
+        }
         handlePreview(mod);
       }
       void select(effectiveHero, mod, kind);
@@ -221,8 +246,20 @@ const Skins = () => {
     navigate("/mods");
   };
 
+  const canEditSkin = (mod: LocalMod) => {
+    const state = usePersistedStore.getState();
+    const pick = state.ownSkinPicks.find(
+      (entry) =>
+        entry.profileId === state.activeProfileId &&
+        entry.remoteId === mod.remoteId,
+    );
+    if (!pick) return true;
+    toast.info(t("wardrobe.inUse", { hero: pick.heroKey }));
+    return false;
+  };
+
   const handleAssign = (mod: LocalMod) => {
-    if (!effectiveHero) {
+    if (!effectiveHero || !canEditSkin(mod)) {
       return;
     }
     setHeroOverride(mod.remoteId, effectiveHero);
@@ -234,50 +271,89 @@ const Skins = () => {
   };
 
   const handleDelete = (mod: LocalMod) => {
-    void uninstall(mod, true);
+    if (canEditSkin(mod)) void uninstall(mod, true);
   };
 
+  const rows = picker
+    ? entries.map((entry) => {
+        const loaded = picker.loadedSkin(entry.hero);
+        const skin = groups
+          .get(entry.hero)
+          ?.skins.find((mod) => mod.remoteId === loaded);
+        return {
+          ...entry,
+          pending: picker.pickedHeroes.has(entry.hero),
+          wearing:
+            loaded === undefined
+              ? entry.wearing
+              : loaded === null
+                ? []
+                : [skin?.name ?? t("wardrobe.hiddenSkin")],
+          randomized: entry.randomized && loaded === undefined,
+          conflicted: entry.conflicted && loaded === undefined,
+        };
+      })
+    : entries;
+  const subtitle = picker?.pause
+    ? t(`squads.settings.hotSwap.status.${picker.pause}`)
+    : gameRunning
+      ? t(picker ? "wardrobe.liveSubtitle" : "wardrobe.restartSubtitle")
+      : undefined;
+
   return (
-    <div className='flex h-full w-full flex-col overflow-hidden pr-2 pb-4 pl-4'>
-      <div className='mb-5 flex items-end justify-between gap-4'>
-        <PageTitle subtitle={t("skins.subtitle")} title={t("skins.title")} />
-        <div className='flex shrink-0 items-center gap-2'>
-          <WardrobeButton hero={effectiveHero} />
+    <div className='flex h-full w-full flex-col overflow-hidden px-4 pb-4 [container:skins/inline-size]'>
+      <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4'>
+        <PageTitle className='pt-0' title={t("skins.title")} />
+        <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
           <SkinPreviewSwitch />
-          <SkinRandomizerSwitch
-            groups={groups}
-            randomizedHeroCount={randomizedHeroes.size}
-          />
+          {showRandomizer && (
+            <SkinRandomizerSwitch
+              groups={groups}
+              randomizedHeroCount={randomizedHeroes.size}
+            />
+          )}
+          <NextMatchSettingsButton hasSkins={selectedGroup.skins.length > 0} />
         </div>
+        {subtitle && (
+          <p className='basis-full text-muted-foreground text-sm' role='status'>
+            {subtitle}
+          </p>
+        )}
       </div>
-      <div className='flex min-h-0 flex-1 gap-5'>
+      <div className='skins-layout flex min-h-0 flex-1 gap-3'>
         <HeroList
-          entries={entries}
-          onSelect={setSelectedHero}
+          entries={rows}
+          onSelect={(hero) => navigate(heroSkinsPath(hero), { replace: true })}
           selectedHero={effectiveHero}
         />
-        {effectiveHero && (
-          <HeroModGrid
-            disabled={busyHero !== null}
-            group={selectedGroup}
-            hero={effectiveHero}
-            key={effectiveHero}
-            onAssignMod={() => setAssigning(true)}
-            onBrowseSkins={handleBrowseSkins}
-            onDelete={handleDelete}
-            onRemove={(mod) => void remove(effectiveHero, mod)}
-            onSelect={handleSelect}
-          />
-        )}
-        {effectiveHero && previewEnabled && (
-          <SkinPreviewPanel
-            hero={effectiveHero}
-            mod={previewedMod}
-            onWear={() => handleSelect(previewedMod, "skin")}
-            status={previewStatus}
-            wearDisabled={busyHero !== null}
-          />
-        )}
+        <div className='skins-detail flex min-h-0 min-w-0 gap-3'>
+          {effectiveHero && (
+            <HeroModGrid
+              disabled={busyHero !== null || !!picker?.busy}
+              group={selectedGroup}
+              hero={effectiveHero}
+              key={effectiveHero}
+              picker={picker}
+              showRandomizer={showRandomizer}
+              onAssignMod={() => setAssigning(true)}
+              onBrowseSkins={handleBrowseSkins}
+              onDelete={handleDelete}
+              onRemove={(mod) => {
+                if (canEditSkin(mod)) void remove(effectiveHero, mod);
+              }}
+              onSelect={handleSelect}
+            />
+          )}
+          {effectiveHero && previewEnabled && (
+            <SkinPreviewPanel
+              hero={effectiveHero}
+              mod={previewedMod}
+              onWear={() => handleSelect(previewedMod, "skin")}
+              status={previewStatus}
+              wearDisabled={busyHero !== null || !!picker}
+            />
+          )}
+        </div>
       </div>
 
       {effectiveHero && (

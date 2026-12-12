@@ -30,6 +30,7 @@ const state = {
   downloadInBackground: true,
   setDownloadInBackground: write("downloadInBackground"),
   hotSwapEnabled: false,
+  localMods: [],
   setHotSwapEnabled: write("hotSwapEnabled"),
   dismissedFriendSkins: {},
   keepOwnSkinHeroes: [],
@@ -41,6 +42,8 @@ const idle = { isPending: false, mutate: noop };
 let ownProfile: { discoverable: boolean } | undefined = { discoverable: true };
 const discoverableCalls: boolean[] = [];
 
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
+mock.module("@/hooks/use-mod-health", () => ({ useGameRunning: () => false }));
 mock.module("@/lib/store", () => ({
   usePersistedStore: <T,>(select: (value: typeof state) => T): T =>
     select(state),
@@ -61,7 +64,7 @@ mock.module("@/lib/squads/hot-swap", () => ({
   removeNextMatchSkins: async () => true,
 }));
 mock.module("@/lib/squads/squads-hud-library", () => ({
-  removeSquadsHud: async () => undefined,
+  cleanUpSquadsHud: async () => undefined,
 }));
 mock.module("@/lib/squads/reception", () => ({
   requestReception: async () => undefined,
@@ -90,6 +93,9 @@ const switches = new Map<string, (checked: boolean) => void>();
 const selects = new Map<string, (value: string) => void>();
 let renderingSelect: ((value: string) => void) | undefined;
 mock.module("@deadlock-mods/ui/components/button", () => ({ Button: Control }));
+mock.module("@deadlock-mods/ui/components/label", () => ({
+  Label: passThrough,
+}));
 mock.module("@deadlock-mods/ui/components/switch", () => ({
   Switch: ({
     id,
@@ -139,6 +145,7 @@ mock.module("@deadlock-mods/ui/components/select", () => ({
 }));
 
 const { SquadSettingsSheet } = await import("./squad-settings-sheet");
+const { NextMatchSettings } = await import("../settings/next-match-settings");
 
 const ORIGIN = "https://sync.example.com";
 
@@ -170,8 +177,11 @@ const reset = () => {
 };
 
 describe("squad settings sheet", () => {
-  it("asks before turning on the experimental hot swap", async () => {
-    await renderSheet();
+  it("links to Hero Skins, where enabling swaps still requires confirmation", async () => {
+    const sheet = await renderSheet();
+    expect(sheet).toContain('href="/settings#toggle-squads-hot-swap"');
+    expect(switches.has("toggle-squads-hot-swap")).toBe(false);
+    await render(<NextMatchSettings />);
     reset();
 
     const toggle = switches.get("toggle-squads-hot-swap");

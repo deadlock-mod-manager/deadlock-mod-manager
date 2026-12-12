@@ -6,7 +6,6 @@ import {
   pruneMainPriorities,
 } from "@/lib/squads/main-priorities";
 import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
-import type { ProfileId } from "@/types/profiles";
 
 const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
 export type ReceptionMode = (typeof RECEPTION_MODES)[number];
@@ -30,13 +29,6 @@ export const isLaunchMissingSkins = (
   value: string,
 ): value is LaunchMissingSkins =>
   LAUNCH_MISSING_SKINS.some((choice) => choice === value);
-
-/** The user's own skin for a hero from the next match; a null mod is the game's own look. */
-export type OwnSkinPick = {
-  profileId: ProfileId;
-  heroKey: string;
-  remoteId: string | null;
-};
 
 export type SquadsState = {
   syncServerUrl: string | null;
@@ -66,14 +58,6 @@ export type SquadsState = {
   launchMissingSkins: LaunchMissingSkins;
   /** Friends' skins that pass the filters download ahead of any answer; downloading puts nothing on. */
   downloadInBackground: boolean;
-  /** Experimental: friends' skins that change while the game runs show from the next match instead of waiting for it to close. */
-  hotSwapEnabled: boolean;
-  /** Keeps next-match skins off from the start of matchmaking until back in the hideout after the match. */
-  hotSwapMatchmakingGuard: boolean;
-  /** Loads the Squads icon HUD with next-match skins; off once the user disables or deletes it. */
-  squadsIconHud: boolean;
-  /** Picked while the game runs; installed for real once it closes, then cleared. */
-  ownSkinPicks: OwnSkinPick[];
   /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
   keepOwnSkinHeroes: string[];
   /** Heroes outside the roster the user was last warned about; a hero not listed brings the warning back. */
@@ -107,13 +91,6 @@ export type SquadsState = {
   ) => void;
   setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
   setDownloadInBackground: (download: boolean) => void;
-  /** Turning it off also drops the picks: nothing would show or undo them any more. */
-  setHotSwapEnabled: (enabled: boolean) => void;
-  setHotSwapMatchmakingGuard: (enabled: boolean) => void;
-  setSquadsIconHud: (enabled: boolean) => void;
-  /** Replaces the pick for the same profile and hero. */
-  setOwnSkinPick: (pick: OwnSkinPick) => void;
-  dropOwnSkinPicks: (picks: readonly OwnSkinPick[]) => void;
   setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
   dismissOffRosterHeroes: (heroKeys: readonly string[]) => void;
   dismissSquadPick: (squadId: string, remoteId: string) => void;
@@ -193,10 +170,6 @@ export const createSquadsSlice: StateCreator<
   mainPriorities: {},
   launchMissingSkins: "download",
   downloadInBackground: true,
-  hotSwapEnabled: false,
-  hotSwapMatchmakingGuard: true,
-  squadsIconHud: true,
-  ownSkinPicks: [],
   keepOwnSkinHeroes: [],
   dismissedOffRosterHeroes: [],
   dismissedSquadPicks: {},
@@ -235,43 +208,6 @@ export const createSquadsSlice: StateCreator<
 
   setDownloadInBackground: (download) =>
     set({ downloadInBackground: download }),
-
-  setHotSwapEnabled: (enabled) =>
-    set(
-      enabled
-        ? { hotSwapEnabled: true }
-        : { hotSwapEnabled: false, ownSkinPicks: [] },
-    ),
-
-  setHotSwapMatchmakingGuard: (enabled) =>
-    set({ hotSwapMatchmakingGuard: enabled }),
-
-  setSquadsIconHud: (enabled) => set({ squadsIconHud: enabled }),
-
-  setOwnSkinPick: (pick) =>
-    set((state) => ({
-      ownSkinPicks: [
-        ...state.ownSkinPicks.filter(
-          (existing) =>
-            existing.profileId !== pick.profileId ||
-            existing.heroKey !== pick.heroKey,
-        ),
-        pick,
-      ],
-    })),
-
-  dropOwnSkinPicks: (picks) =>
-    set((state) => ({
-      ownSkinPicks: state.ownSkinPicks.filter(
-        (kept) =>
-          !picks.some(
-            (pick) =>
-              pick.profileId === kept.profileId &&
-              pick.heroKey === kept.heroKey &&
-              pick.remoteId === kept.remoteId,
-          ),
-      ),
-    })),
 
   setKeepOwnSkin: (heroKey, keep) =>
     set((state) => ({

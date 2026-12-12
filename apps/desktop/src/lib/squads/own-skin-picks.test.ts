@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { ModCategory } from "@/lib/constants";
-import type { OwnSkinPick } from "@/lib/store/slices/squads";
+import type { OwnSkinPick } from "@/lib/store/slices/next-match-skins";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import { createProfileId, type VpkManifestEntry } from "@/types/profiles";
@@ -202,6 +202,14 @@ describe("applyOwnSkinPicks", () => {
     expect(state.ownSkinPicks).toEqual([]);
     // Picked by the user, a squad download is theirs to keep.
     expect(kept).toEqual(["own-haze"]);
+  });
+
+  it("does not install a pick cleared while the profile snapshot was pending", async () => {
+    state.ownSkinPicks = [pick("own-haze")];
+    const applying = applyOwnSkinPicks(swap, () => true);
+    state.ownSkinPicks = [];
+    await applying;
+    expect(calls).toEqual([]);
   });
 
   it("takes the hero's skin off for the game's own look and lets no friend skin take it back", async () => {

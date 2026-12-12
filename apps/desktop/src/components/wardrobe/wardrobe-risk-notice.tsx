@@ -2,19 +2,11 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { LightningIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SquadConfirmDialog } from "@/components/squads/squad-confirm-dialog";
 import { squadButtonVariants } from "@/components/squads/squad-button-variants";
-import { usePersistedStore } from "@/lib/store";
+import { NextMatchConfirmation } from "./next-match-confirmation";
 
-/**
- * While the game runs, picks wait for the experimental option. It turns on
- * here, after the same risk confirmation as in Squad settings.
- */
 export const WardrobeRiskNotice = () => {
   const { t } = useTranslation();
-  const setHotSwapEnabled = usePersistedStore(
-    (state) => state.setHotSwapEnabled,
-  );
   const [dismissed, setDismissed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   if (dismissed) return null;
@@ -53,15 +45,7 @@ export const WardrobeRiskNotice = () => {
           {t("squads.heroes.wardrobe.risk.turnOn")}
         </Button>
       </div>
-      <SquadConfirmDialog
-        actionLabel={t("squads.advanced.hotSwapConfirmAction")}
-        description={t("squads.advanced.hotSwapConfirmDescription")}
-        icon={<LightningIcon />}
-        onConfirm={() => setHotSwapEnabled(true)}
-        onOpenChange={setConfirming}
-        open={confirming}
-        title={t("squads.advanced.hotSwapConfirmTitle")}
-      />
+      <NextMatchConfirmation onOpenChange={setConfirming} open={confirming} />
     </section>
   );
 };

@@ -22,8 +22,6 @@ export interface SkinCardState {
 export interface SkinCardLook {
   /** Replaces the equipped badge in wear mode; null shows none. */
   badge?: ReactNode;
-  /** Height of the image area; `h-32` by default. */
-  mediaClassName?: string;
 }
 
 interface SkinCardShellProps extends SkinCardState, SkinCardLook {
@@ -53,7 +51,6 @@ export const SkinCardShell = ({
   hoverActions,
   children,
   badge,
-  mediaClassName,
 }: SkinCardShellProps) => {
   const { t } = useTranslation();
   const pooling = mode === "pool";
@@ -104,11 +101,7 @@ export const SkinCardShell = ({
       }}
       role={pooling ? "checkbox" : "button"}
       tabIndex={inert ? -1 : 0}>
-      <div
-        className={cn(
-          "relative h-32 overflow-hidden bg-muted",
-          mediaClassName,
-        )}>
+      <div className='relative aspect-video max-h-44 min-h-[104px] w-full overflow-hidden bg-muted'>
         <div
           className={cn(
             "h-full w-full transition-[filter] ease-dmm-smooth",

@@ -1,15 +1,21 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { setImmediate } from "node:timers/promises";
 import type { CatalogSyncStatusDto } from "@/types/generated/CatalogSyncStatusDto";
 import { createProfileId } from "@/types/profiles";
 import type { NextMatchSkins } from "./hot-swap";
 
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
 const swapCalls: string[] = [];
 const loginChecks: string[] = [];
 const steps: string[] = [];
 let squadsOn = true;
+let previousSession = false;
 let gameRunning = false;
 let removalWorks = true;
 let isSwitching = false;
+let login: Promise<{ signedIn: boolean; steamId: string | null }> | undefined;
+const loginStarted = Promise.withResolvers<void>();
+const squadQueries: string[] = [];
 
 const swap = {
   uninstallMod: async () => {
@@ -33,6 +39,7 @@ mock.module("@/lib/store", () => ({
       profiles: {},
       localMods: [],
       hotSwapEnabled: true,
+      ownSkinPicks: [{ heroKey: "Haze", remoteId: "own-haze" }],
     }),
   },
 }));
@@ -51,9 +58,13 @@ mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 mock.module("@/hooks/use-download", () => ({ queueModDownload: () => {} }));
 mock.module("@/lib/sync/use-sync-auth", () => ({
   syncLoginStatusQuery: (origin: string) => ({
-    queryKey: ["sync-login", origin],
+    queryKey: ["sync-login", origin, !!login],
     queryFn: async () => {
       loginChecks.push(origin);
+      if (login) {
+        loginStarted.resolve();
+        return login;
+      }
       return { signedIn: false, steamId: null };
     },
   }),
@@ -62,10 +73,14 @@ mock.module("./use-squads", () => ({
   SQUADS_POLL_INTERVAL_MS: 60_000,
   squadsQuery: (origin: string) => ({
     queryKey: ["squads", origin],
-    queryFn: async () => [],
+    queryFn: async () => {
+      squadQueries.push(origin);
+      return [];
+    },
   }),
 }));
 mock.module("./hot-swap", () => ({
+  settlePreviousSkinSession: async () => previousSession,
   NO_FRIEND_SKINS: { skins: { ready: [], notDownloaded: [] } },
   removeNextMatchSkins: async () => {
     steps.push("remove next-match skins");
@@ -112,7 +127,8 @@ mock.module("@/lib/gamebanana-catalog", () => ({
 
 const { lookUpCatalog, receptionCycle, squadDownloadOptions } =
   await import("./reception-cycle");
-const { requestReception, setReceptionCycle } = await import("./reception");
+const { requestReception, setReceptionCycle, resetSkinSession } =
+  await import("./reception");
 const { listProposals, useSquadProposals } = await import("./proposals");
 
 const offer = {
@@ -136,6 +152,7 @@ describe("receptionCycle", () => {
     loginChecks.length = 0;
     steps.length = 0;
     squadsOn = true;
+    previousSession = false;
     gameRunning = false;
     removalWorks = true;
     isSwitching = false;
@@ -210,16 +227,53 @@ describe("receptionCycle", () => {
     ]);
   });
 
-  it("turns next-match skins off with the Squads switch, even with the option on", async () => {
+  it("prepares the next match with no friends or login checks when Squads is off", async () => {
     gameRunning = true;
     squadsOn = false;
 
     await receptionCycle("change", undefined, swap);
 
+    expect(loginChecks).toEqual([]);
     expect(steps).toEqual([
       "clean up icon HUD",
-      "next match: running=true on=false known=true blocked=false",
+      "next match: running=true on=true known=true blocked=false",
     ]);
+  });
+
+  it("restores local picks during a stalled login and continues when Squads is disabled", async () => {
+    gameRunning = true;
+    const pending = Promise.withResolvers<{
+      signedIn: boolean;
+      steamId: string;
+    }>();
+    login = pending.promise;
+    setReceptionCycle((trigger, signal) =>
+      receptionCycle(trigger, signal, swap),
+    );
+    try {
+      const old = requestReception("poll");
+      await loginStarted.promise;
+      previousSession = true;
+      const reconnect = resetSkinSession();
+      await setImmediate();
+      expect(steps.at(-1)).toBe(
+        "next match: running=true on=true known=true blocked=false",
+      );
+      steps.length = 0;
+      squadsOn = false;
+      const local = resetSkinSession();
+      await setImmediate();
+      expect(steps.at(-1)).toBe(
+        "next match: running=true on=true known=true blocked=false",
+      );
+      pending.resolve({ signedIn: true, steamId: "old" });
+      await Promise.all([old, reconnect, local]);
+      expect(squadQueries).toEqual([]);
+    } finally {
+      pending.resolve({ signedIn: true, steamId: "old" });
+      login = undefined;
+      setReceptionCycle(null);
+    }
   });
 
   it("plans again once a download started while the game runs lands, so it can show from a later match", async () => {

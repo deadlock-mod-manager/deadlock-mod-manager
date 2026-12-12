@@ -22,7 +22,6 @@ export const SkinPreviewSwitch = () => {
       id='skin-3d-preview'
       onCheckedChange={setEnabled}
       title={t("skins.preview.title")}
-      tone='primary'
     />
   );
 };

@@ -7,10 +7,7 @@ import {
   SheetTitle,
 } from "@deadlock-mods/ui/components/sheet";
 import { XIcon } from "@phosphor-icons/react";
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
-import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { AdvancedAccount } from "./advanced-account";
 import { AdvancedDownloads } from "./advanced-downloads";
 import { AdvancedHotSwap } from "./advanced-hot-swap";
@@ -28,33 +25,12 @@ export const SquadSettingsSheet = ({
   onOpenChange,
 }: SquadSettingsSheetProps) => {
   const { t } = useTranslation();
-  const { hash, key } = useLocation();
-  const linkedToHotSwap = hash === `#${HOT_SWAP_TOGGLE_ID}`;
-  const latestOnOpenChange = useRef(onOpenChange);
-
-  useEffect(() => {
-    latestOnOpenChange.current = onOpenChange;
-  });
-
-  // The Wardrobe links here to the option it needs, again on each visit.
-  useEffect(() => {
-    if (linkedToHotSwap) latestOnOpenChange.current(true);
-  }, [linkedToHotSwap, key]);
 
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent
         className='flex w-[480px] flex-col gap-0 bg-[#171412] p-0 sm:max-w-[480px]'
         hideClose
-        onOpenAutoFocus={(event) => {
-          const toggle = linkedToHotSwap
-            ? document.getElementById(HOT_SWAP_TOGGLE_ID)
-            : null;
-          if (!toggle) return;
-          event.preventDefault();
-          toggle.scrollIntoView({ block: "center" });
-          toggle.focus({ preventScroll: true });
-        }}
         side='right'>
         <SheetHeader className='flex-row items-center justify-between space-y-0 border-border border-b px-6 py-5'>
           <SheetTitle className='font-bold text-lg leading-[1.2]'>

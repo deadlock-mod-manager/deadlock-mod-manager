@@ -5,6 +5,7 @@ import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-s
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
 import type { VpkManifestEntry } from "@/types/profiles";
 
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 mock.module("@/hooks/use-install-with-collection", () => ({
   default: () => undefined,
@@ -133,6 +134,12 @@ describe("syncLoadout", () => {
 
   it("publishes nothing while the Squads switch is off", async () => {
     expect(await publishedMods(jiraiKei([]), false)).toEqual([]);
+  });
+
+  it("rechecks consent if sharing stops while login is being checked", async () => {
+    const pending = publishedMods(jiraiKei([]));
+    usePersistedStore.setState({ shareSkins: false });
+    expect(await pending).toEqual([]);
   });
 });
 

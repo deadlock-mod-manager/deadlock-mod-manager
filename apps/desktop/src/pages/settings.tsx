@@ -72,6 +72,8 @@ import { AutoResetGameinfoToggle } from "@/components/settings/auto-reset-gamein
 import { AutoFixModsToggle } from "@/components/settings/auto-fix-mods-toggle";
 import { HeroParserSettings } from "@/components/settings/hero-parser-settings";
 import { HeroSkinsSettings } from "@/components/settings/hero-skins-settings";
+import { NextMatchSettings } from "@/components/settings/next-match-settings";
+import { useWardrobeAvailable } from "@/components/wardrobe/use-wardrobe-available";
 import { BuilderSites } from "@/components/settings/builder-sites";
 import { IngestToolToggle } from "@/components/settings/ingest-tool-toggle";
 import { MatchDataOverview } from "@/components/settings/match-data-overview";
@@ -109,6 +111,8 @@ import { useAnalyticsContext } from "@/contexts/analytics-context";
 import { getCustomSettings } from "@/lib/api-client";
 import { GITHUB_REPO, SortType } from "@/lib/constants";
 import logger from "@/lib/logger";
+import { nextMatchSkinsSupported } from "@/lib/next-match-skins";
+import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { usePersistedStore } from "@/lib/store";
 import type { SettingsSearchResult } from "@/lib/settings-search";
 import { cn } from "@/lib/utils";
@@ -360,13 +364,17 @@ const CustomSettings = ({ value }: { value?: string }) => {
   const { analytics } = useAnalyticsContext();
   const location = useLocation();
   const navigate = useNavigate();
+  const linkedToSwaps = location.hash === `#${HOT_SWAP_TOGGLE_ID}`;
   const initialTab =
     value ??
+    (linkedToSwaps ? "mods" : undefined) ??
     (location.state as { activeTab?: string } | null)?.activeTab ??
     "launch-options";
   const [activeTab, setActiveTab] = useState(initialTab);
   const isAutoexecEnabled = useFeatureEnabled("autoexec");
   const isSkinsEnabled = useFeatureEnabled("skins");
+  const wardrobeAvailable = useWardrobeAvailable();
+  const showSwapSettings = wardrobeAvailable && nextMatchSkinsSupported();
   const isSquadsEnabled = useExperimentalFeature("squads");
   const minimalMode = usePersistedStore((s) => s.minimalMode);
   // A link or search can still point at the autoexec tab after it was hidden.
@@ -378,10 +386,15 @@ const CustomSettings = ({ value }: { value?: string }) => {
   const { data: remoteInstallStatus } = useRemoteInstallStatus();
 
   useEffect(() => {
-    if (value) {
-      setActiveTab(value);
-    }
-  }, [value]);
+    setActiveTab(initialTab);
+    if (!linkedToSwaps) return;
+    const frame = requestAnimationFrame(() => {
+      const toggle = document.getElementById(HOT_SWAP_TOGGLE_ID);
+      toggle?.scrollIntoView({ block: "center" });
+      toggle?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialTab, linkedToSwaps, location.key]);
 
   const goToSearchResult = ({
     tab,
@@ -709,12 +722,14 @@ const CustomSettings = ({ value }: { value?: string }) => {
               <AutoFixModsToggle />
             </Section>
 
-            {isSkinsEnabled && (
+            {(isSkinsEnabled || showSwapSettings) && (
               <Section
                 description={t("settings.heroSkinsDescription")}
+                innerClassName='flex flex-col gap-4'
                 searchId='hero-skins'
                 title={t("settings.heroSkins")}>
-                <HeroSkinsSettings />
+                {showSwapSettings && <NextMatchSettings />}
+                {isSkinsEnabled && <HeroSkinsSettings />}
               </Section>
             )}
 

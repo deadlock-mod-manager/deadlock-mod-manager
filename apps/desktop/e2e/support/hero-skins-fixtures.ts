@@ -69,7 +69,19 @@ export const prepareHeroSkinsWorld = async (world: CreatedWorld) => {
     ...persisted.state,
     localMods: mods,
     profiles,
-    experimentalFeatures: { squads: true },
+    experimentalFeatures: { squads: false },
+    featureHints: {
+      enabled: true,
+      startedAt: Date.now() - 24 * 60 * 60 * 1000,
+      // The sidebar mounts on startup and can claim the session's only tip
+      // before WebDriver reaches Hero Skins.
+      retired: {
+        "performance-configs": true,
+        "server-picker": true,
+        "server-browser": true,
+        foundry: true,
+      },
+    },
     foundry3dPreviewEnabled: false,
   };
   await writeFile(

@@ -3,8 +3,11 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { useLiveBridge } from "@/hooks/use-live-bridge";
-import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
-import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
+import {
+  nextMatchSkinsOn,
+  nextMatchSkinsSupported,
+} from "@/lib/next-match-skins";
+import { HOT_SWAP_SETTINGS } from "@/lib/squads/hot-swap-toggle";
 import {
   type SquadDownloadCounts,
   useSquadDownloadCounts,
@@ -132,22 +135,29 @@ export const useReadyChecks = (): ReadyCheck[] => {
       bridge.install.isPending,
     ),
     downloadsCheck(t, counts, preferences),
-    betweenMatches
+    !nextMatchSkinsSupported()
       ? {
-          id: "betweenMatches",
-          tone: "ok",
-          title: t(`${prefix}.on`),
-          detail: t(`${prefix}.onDetail`),
-        }
-      : {
           id: "betweenMatches",
           tone: "info",
           title: t(`${prefix}.off`),
-          detail: t(`${prefix}.offDetail`),
-          action: {
-            label: t(`${prefix}.turnOn`),
-            onClick: () => navigate(`#${HOT_SWAP_TOGGLE_ID}`),
+          detail: t("wardrobe.windowsOnly"),
+        }
+      : betweenMatches
+        ? {
+            id: "betweenMatches",
+            tone: "ok",
+            title: t(`${prefix}.on`),
+            detail: t(`${prefix}.onDetail`),
+          }
+        : {
+            id: "betweenMatches",
+            tone: "info",
+            title: t(`${prefix}.off`),
+            detail: t(`${prefix}.offDetail`),
+            action: {
+              label: t(`${prefix}.turnOn`),
+              onClick: () => navigate(HOT_SWAP_SETTINGS),
+            },
           },
-        },
   ];
 };

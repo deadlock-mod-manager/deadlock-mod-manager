@@ -1,8 +1,9 @@
 import { createLogger } from "@/lib/logger";
+import { isExperimentalFeatureOn } from "@/lib/features";
 import type { State } from "@/lib/store";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { ModGroup, ModProfileEntry, ProfileId } from "@/types/profiles";
-import { nextMatchSkinsOn } from "./active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { mayTouchProfile } from "./profile-gate";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
@@ -129,6 +130,7 @@ export const mayStartSquadDownload = (
   remoteId: string,
   gameRunning: boolean,
 ): boolean =>
+  isExperimentalFeatureOn(state, "squads") &&
   (!gameRunning || nextMatchSkinsOn(state)) &&
   mayTouchProfile(state, profileId, launchHolds) &&
   !state.localMods.some((mod) => mod.remoteId === remoteId);

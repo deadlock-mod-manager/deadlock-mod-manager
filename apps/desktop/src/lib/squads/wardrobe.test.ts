@@ -11,7 +11,6 @@ import {
   pickWaitsForClose,
   pickWornStatus,
   unavailableReason,
-  wardrobeHeroes,
   wardrobeHeroState,
   wardrobeMode,
 } from "./wardrobe";
@@ -29,25 +28,6 @@ const badges = (state: ReturnType<typeof wardrobeHeroState>) =>
         .filter(Boolean)
         .join(",")}`,
   );
-
-describe("wardrobeHeroes", () => {
-  it("lists heroes with skins first, each part by name, including heroes only the library knows", () => {
-    const heroes = wardrobeHeroes(
-      ["Haze", "Abrams", "Vindicta"],
-      new Map([
-        ["Vindicta", 1],
-        ["Custom Hero", 2],
-      ]),
-    );
-
-    expect(heroes).toEqual([
-      { hero: "Custom Hero", skinCount: 2 },
-      { hero: "Vindicta", skinCount: 1 },
-      { hero: "Abrams", skinCount: 0 },
-      { hero: "Haze", skinCount: 0 },
-    ]);
-  });
-});
 
 describe("loadedLook", () => {
   const shown = {

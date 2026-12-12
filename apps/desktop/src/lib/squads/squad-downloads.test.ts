@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
 import { mayTouchProfile } from "./profile-gate";
@@ -12,6 +12,8 @@ import {
   releaseSquadDownloads,
   unusedSquadDownloads,
 } from "./squad-downloads";
+
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
 
 const ACTIVE = createProfileId("active");
 const OTHER = createProfileId("other");
@@ -151,6 +153,15 @@ describe("squad downloads", () => {
     expect(mayStartSquadDownload(state, ACTIVE, false, "new", false)).toBe(
       true,
     );
+    expect(
+      mayStartSquadDownload(
+        { ...state, experimentalFeatures: experimental(false) },
+        ACTIVE,
+        false,
+        "new",
+        false,
+      ),
+    ).toBe(false);
     expect(
       mayStartSquadDownload(state, ACTIVE, false, "placeholder", false),
     ).toBe(false);

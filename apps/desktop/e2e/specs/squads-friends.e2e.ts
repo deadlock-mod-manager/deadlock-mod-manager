@@ -14,6 +14,7 @@ import {
   REQUESTER,
   TEAMMATE,
 } from "../support/squads-fixtures";
+import { reveal, waitForOverlaysClosed } from "../support/ui";
 
 const panel = () => $('[role="dialog"]');
 /** The text of the friends group whose heading starts with `label`, once it shows. */
@@ -123,6 +124,33 @@ describe("the friends panel", () => {
         expect.stringContaining("Turn on Squads under Settings"),
       );
     });
+
+    await step(
+      "a quick skin change returns focus to the same main",
+      async () => {
+        const haze = await $('button[aria-label="Change skin for Haze"]');
+        await reveal(haze);
+        await haze.click();
+        await expect(
+          $('[role="dialog"] section[aria-label="Haze"]'),
+        ).toBeDisplayed();
+        await browser.keys("Escape");
+        await expect(haze).toBeFocused();
+      },
+    );
+
+    await step(
+      "Manage all skins closes both overlays and keeps the selected hero",
+      async () => {
+        await $('button[aria-label="Change skin for Mo & Krill"]').click();
+        await expect(
+          $('[role="dialog"] section[aria-label="Mo & Krill"]'),
+        ).toBeDisplayed();
+        await $("button=Manage all skins").click();
+        await waitForOverlaysClosed();
+        await expect($("h2=Mo & Krill")).toBeDisplayed();
+      },
+    );
 
     await closeApplication(world, runtime.processId);
   });

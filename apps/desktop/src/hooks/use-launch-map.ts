@@ -9,6 +9,7 @@ import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-r
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
+import { removeSquadsHud } from "@/lib/squads/squads-hud-library";
 import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { isTauriError } from "@/types/tauri";
@@ -31,6 +32,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
         logger.info("Map launch ignored: another launch is in flight");
         return false;
       }
+      let cleanUpHud = false;
       try {
         await invoke("add_map_command_to_autoexec", { mapName });
 
@@ -39,12 +41,14 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
         const additionalArgs = await getAdditionalArgs();
 
+        cleanUpHud = true;
         const finishSquadsHud = await squadsLaunch.prepareHud(profileFolder);
         if (!(await prepareModFixes(profileFolder, () => {}))) return false;
         const launched = await launchWithCompatibilityReview(
           async () => {
             if (isCancelled(launchId)) return false;
             await finishSquadsHud();
+            if (isCancelled(launchId)) return false;
             return startGame({
               vanilla: false,
               additionalArgs,
@@ -57,12 +61,22 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
         if (!launched) return false;
 
+        cleanUpHud = false;
         await queryClient.invalidateQueries({
           queryKey: ["is-game-running"],
         });
         return true;
+      } catch (error) {
+        if (isTauriError(error) && error.kind === "launchFromWrapper") {
+          cleanUpHud = false;
+        }
+        throw error;
       } finally {
-        finish(launchId);
+        try {
+          if (cleanUpHud) await removeSquadsHud();
+        } finally {
+          finish(launchId);
+        }
       }
     },
     meta: {

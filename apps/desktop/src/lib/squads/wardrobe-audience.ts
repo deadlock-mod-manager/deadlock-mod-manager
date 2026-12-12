@@ -1,4 +1,6 @@
 import { normalizeHero, type SquadMember } from "@deadlock-mods/shared";
+import { type BuildLoadoutInput, buildLoadout } from "./build-loadout";
+import { loadoutSkins } from "./loadout-skins";
 import { heroTier, TIER_RANK } from "./main-priorities";
 import { memberLabel } from "./member-label";
 import { memberMains } from "./member-mains";
@@ -7,6 +9,17 @@ import type {
   WardrobeAudience,
   WardrobeAudienceInput,
 } from "./wardrobe.types";
+
+export const wardrobeSkinSharing = (
+  input: BuildLoadoutInput,
+  hero: string,
+  remoteId: string,
+) =>
+  loadoutSkins(buildLoadout(input).loadout).some(
+    (skin) => skin.hero === hero && skin.mod.remoteId === remoteId,
+  )
+    ? "shared"
+    : "localOnly";
 
 const sharesSkinFor = (member: SquadMember, hero: string) =>
   member.sharesSkins &&
@@ -32,7 +45,7 @@ export const wardrobeAudience = ({
   hero,
   roster,
   shareSkins,
-  wearsSkin,
+  look,
   squads,
   selfSteamId,
 }: WardrobeAudienceInput): WardrobeAudience => {
@@ -40,7 +53,7 @@ export const wardrobeAudience = ({
     return { kind: "private" };
   }
   if (!shareSkins) return { kind: "notSharing" };
-  if (!wearsSkin) return { kind: "defaultLook" };
+  if (look !== "shared") return { kind: look };
   if (!squads || !selfSteamId) return { kind: "shared" };
 
   const ownRank = TIER_RANK[heroTier(roster.priorities, hero)];

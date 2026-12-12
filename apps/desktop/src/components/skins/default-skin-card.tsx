@@ -5,6 +5,7 @@ import {
   type SkinCardState,
 } from "@/components/skins/skin-card-shell";
 import { useHeroArt } from "@/hooks/use-hero-art";
+import { heroCardImage } from "@/lib/foundry-default-skins";
 
 interface DefaultSkinCardProps extends SkinCardState, SkinCardLook {
   hero: string;
@@ -14,7 +15,9 @@ interface DefaultSkinCardProps extends SkinCardState, SkinCardLook {
 
 export const DefaultSkinCard = ({ hero, ...state }: DefaultSkinCardProps) => {
   const { t } = useTranslation();
-  const { portrait, backdrop } = useHeroArt(hero);
+  const art = useHeroArt(hero);
+  const portrait = heroCardImage(hero) ?? art.portrait;
+  const backdrop = art.backdrop;
 
   return (
     <SkinCardShell
@@ -33,7 +36,7 @@ export const DefaultSkinCard = ({ hero, ...state }: DefaultSkinCardProps) => {
           {portrait ? (
             <img
               alt=''
-              className='-translate-x-1/2 absolute top-1 left-1/2 w-[118px]'
+              className='relative mx-auto h-full w-auto pt-1'
               decoding='async'
               loading='lazy'
               src={portrait}

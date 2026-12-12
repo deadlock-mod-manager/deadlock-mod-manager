@@ -14,12 +14,12 @@ export const HeroSectionHeader = ({
   hint,
   action,
 }: HeroSectionHeaderProps) => (
-  <div className='flex min-h-9 items-end justify-between gap-3'>
-    <div className='min-w-0'>
-      <h3 className='flex items-center gap-2 font-semibold text-sm'>
+  <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+    <div className='min-w-0 flex-1 basis-40'>
+      <h3 className='flex items-center gap-2 font-semibold text-base'>
         {title}
         {count !== undefined && (
-          <span className='rounded-full bg-muted px-1.5 py-0.5 font-medium font-mono text-[11px] text-muted-foreground tabular-nums leading-none'>
+          <span className='font-medium text-muted-foreground text-sm tabular-nums'>
             {count}
           </span>
         )}

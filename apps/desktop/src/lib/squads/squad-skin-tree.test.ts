@@ -13,8 +13,12 @@ mock.module("@/lib/tauri-commands", () => ({
   getProfileVpkSnapshot: async () => undefined,
 }));
 
-const { rememberChosenTree, squadSkinResolver, squadSkinTree } =
-  await import("./squad-skin-tree");
+const {
+  clearChosenTrees,
+  rememberChosenTree,
+  squadSkinResolver,
+  squadSkinTree,
+} = await import("./squad-skin-tree");
 
 const mod: LocalMod = {
   id: "fixture",
@@ -228,6 +232,10 @@ describe("picking a squad skin's files unattended", () => {
     };
     rememberChosenTree(own.remoteId, RED);
     expect(await squadSkinResolver(null).resolveSquadSkinTree(own)).toBe(RED);
+    clearChosenTrees();
+    expect(
+      await squadSkinResolver("profile_b").resolveSquadSkinTree(own),
+    ).toBeNull();
   });
 });
 

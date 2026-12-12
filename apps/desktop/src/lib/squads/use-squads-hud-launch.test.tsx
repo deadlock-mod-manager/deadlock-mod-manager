@@ -9,6 +9,7 @@ import {
   type VpkManifest,
 } from "@/types/profiles";
 
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
 const toastWarning = mock((_message: string) => undefined);
 const toastInfo = mock((_message: string) => undefined);
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
@@ -158,8 +159,12 @@ mock.module("@/lib/mods/silent-file-tree", () => ({
 }));
 
 const { useSquadsHudLaunch } = await import("./use-squads-hud-launch");
-const { cleanUpSquadsHud, removeSquadsHud } =
-  await import("./squads-hud-library");
+const {
+  cleanUpSquadsHud,
+  keepStaleSquadsHudOut,
+  removeSquadsHud,
+  usePortraitHudSession,
+} = await import("./squads-hud-library");
 const { useLaunchProgress } = await import("@/lib/launch-progress");
 
 const current: SquadsHudCheck = {
@@ -303,21 +308,27 @@ describe("useSquadsHudLaunch", () => {
     expect(hudsInActiveProfile()).toHaveLength(0);
   });
 
-  it("removes it once the Squads switch is off, even with next-match skins on", async () => {
+  it("refreshes stale portraits without a Squads account and clears their status on close", async () => {
     usePersistedStore.setState((state) => ({
       experimentalFeatures: { ...state.experimentalFeatures, squads: false },
+      syncServerUrl: null,
     }));
     setProfiles([hudMod("local-hud", ModStatus.Installed)]);
+    world.manifest.mods["local-hud"] = entry(1, "pak01_dir.vpk");
+    world.check = { ...current, libraryCopyCurrent: false };
 
-    await prepare();
-    expect(commands()).not.toContain("check_squads_hud");
-    expect(hudsInActiveProfile()).toHaveLength(0);
+    const finish = await prepare();
+    await finish();
+    expect(hudsInActiveProfile().map((mod) => mod.remoteId)).toEqual([
+      "local-hud-1",
+    ]);
+    expect(usePortraitHudSession.getState().profileId).toBe(DEFAULT_PROFILE_ID);
+    await cleanUpSquadsHud();
+    expect(usePortraitHudSession.getState().profileId).toBeNull();
   });
 
-  it("only probes the game when the Squads switch is off and no HUD is in the library", async () => {
-    usePersistedStore.setState((state) => ({
-      experimentalFeatures: { ...state.experimentalFeatures, squads: false },
-    }));
+  it("only probes the game when portraits are off and no HUD is in the library", async () => {
+    usePersistedStore.setState({ squadsIconHud: false });
     setProfiles([]);
 
     const finish = await prepare();
@@ -362,6 +373,25 @@ describe("useSquadsHudLaunch", () => {
     expect(toastInfo).toHaveBeenCalledWith(
       "squads.advanced.iconHud.overridden:Mod hud-overhaul",
     );
+    expect(usePortraitHudSession.getState().profileId).toBeNull();
+  });
+
+  it("keeps an overridden HUD inactive and takes stale copies out before a direct join", async () => {
+    setProfiles([hudMod("local-hud", ModStatus.Installed)]);
+    world.manifest.mods["local-hud"] = entry(1, "pak01_dir.vpk");
+    await keepStaleSquadsHudOut(null);
+    expect(usePortraitHudSession.getState().profileId).toBe(DEFAULT_PROFILE_ID);
+    world.check = {
+      ...current,
+      hudMods: { mods: [], unmanaged: ["pak03_dir.vpk"] },
+    };
+    await keepStaleSquadsHudOut(null);
+    expect(usePortraitHudSession.getState().profileId).toBeNull();
+    expect(world.manifest.mods["local-hud"]?.enabled).toBe(true);
+
+    world.check = { ...current, libraryCopyCurrent: false };
+    await keepStaleSquadsHudOut(null);
+    expect(world.manifest.mods["local-hud"]?.enabled).toBe(false);
   });
 });
 
@@ -497,7 +527,9 @@ describe("cleanUpSquadsHud", () => {
   it("waits while a launch or the game runs, and tries when the probe fails", async () => {
     setProfiles([hudMod("local-a", ModStatus.Installed)]);
 
-    useLaunchProgress.setState({ inFlight: 7 });
+    const cleanup = cleanUpSquadsHud();
+    useLaunchProgress.getState().begin();
+    await cleanup;
     await cleanUpSquadsHud();
     useLaunchProgress.setState({ inFlight: null });
     world.running = true;

@@ -1,32 +1,25 @@
+import { normalizeHero } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowRight, Shirt } from "@deadlock-mods/ui/icons";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useGameRunning } from "@/hooks/use-mod-health";
-import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
-import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
+import { heroSkinsPath } from "@/lib/hero-skins-path";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { usePersistedStore } from "@/lib/store";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 
-interface WardrobeEntryProps {
-  /** Hides the entry unless the wardrobe can be used right now. */
-  onlyWhenReady?: boolean;
-}
-
-/** The way into the wardrobe, or to the option it needs. */
-export const WardrobeEntry = ({
-  onlyWhenReady = false,
-}: WardrobeEntryProps) => {
+/** Live can offer a quick pick for the last hero even before the next lobby exists. */
+export const WardrobeEntry = ({ heroName }: { heroName?: string }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const enabled = usePersistedStore(nextMatchSkinsOn);
   const gameRunning = useGameRunning();
   const showWardrobe = useWardrobeDialog((s) => s.show);
   const openRef = useRef<HTMLButtonElement>(null);
-  // With the game closed, picks go on right away and need no option.
-  const state = !gameRunning ? "closed" : enabled ? "ready" : "off";
-  if (onlyWhenReady && state !== "ready") return null;
+  if (!gameRunning || !enabled) return null;
+  const hero = normalizeHero(heroName);
 
   return (
     <section
@@ -37,27 +30,27 @@ export const WardrobeEntry = ({
       </div>
       <div className='min-w-0 flex-1'>
         <h2 className='font-semibold' id='wardrobe-entry-title'>
-          {t("wardrobe.title")}
+          {t("skins.title")}
         </h2>
         <p className='text-muted-foreground text-sm'>
-          {t(`wardrobe.entry.${state}`)}
+          {t("wardrobe.entry.ready")}
         </p>
       </div>
-      {state === "off" ? (
-        <Button
-          onClick={() => navigate(`/squads#${HOT_SWAP_TOGGLE_ID}`)}
-          variant='outline'>
-          {t("wardrobe.off.action")}
-        </Button>
-      ) : (
+      <div className='flex shrink-0 flex-wrap gap-2'>
+        {hero && (
+          <Button
+            onClick={() => showWardrobe(openRef.current ?? undefined, hero)}
+            ref={openRef}>
+            {t("wardrobe.entry.open", { hero })}
+          </Button>
+        )}
         <Button
           icon={<ArrowRight />}
-          onClick={() => showWardrobe(openRef.current ?? undefined)}
-          ref={openRef}
-          variant={state === "ready" ? "default" : "outline"}>
-          {t("wardrobe.entry.open")}
+          onClick={() => navigate(heroSkinsPath(hero))}
+          variant={hero ? "outline" : "default"}>
+          {t("wardrobe.manageSkins")}
         </Button>
-      )}
+      </div>
     </section>
   );
 };

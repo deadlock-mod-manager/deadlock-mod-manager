@@ -142,6 +142,35 @@ describe("searchSettings by platform", () => {
     expect(titlesFor("gpu", "linux")).toContain("settings.linuxGpuCompat");
   });
 
+  it("finds the Wardrobe controls on Windows even when the Hero Skins page is hidden", () => {
+    for (const query of [
+      "next match",
+      "pause while matchmaking",
+      "in-game portraits",
+    ]) {
+      const results = searchSettings(
+        query,
+        translate,
+        SETTINGS_SEARCH_INDEX,
+        "windows",
+        false,
+      );
+      expect(results).toContainEqual(
+        expect.objectContaining({ tab: "mods", sectionId: "hero-skins" }),
+      );
+      expect(titlesFor(query, "linux")).not.toContain(results[0].titleKey);
+    }
+    expect(
+      searchSettings(
+        "several skins",
+        translate,
+        SETTINGS_SEARCH_INDEX,
+        "windows",
+        false,
+      ),
+    ).toEqual([]);
+  });
+
   it("skips a whole section limited to other platforms", () => {
     const sections: SettingsSearchSection[] = [
       { ...SECTIONS[0], platforms: ["windows"] },

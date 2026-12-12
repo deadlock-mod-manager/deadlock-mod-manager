@@ -25,6 +25,8 @@ const chosenTrees = new Map<string, ModFileTree>();
 export const rememberChosenTree = (remoteId: string, tree: ModFileTree) =>
   chosenTrees.set(remoteId, tree);
 
+export const clearChosenTrees = () => chosenTrees.clear();
+
 /** The friend's copy of a skin, whose shared archives and VPKs pick its files. */
 type FriendSelection = Pick<LoadoutMod, "selectedFiles" | "selectedVpks">;
 

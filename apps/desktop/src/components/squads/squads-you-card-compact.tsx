@@ -1,4 +1,5 @@
 import type { Squad } from "@deadlock-mods/shared";
+import { MainHeroSkinButtons } from "./main-hero-skin-buttons";
 import { MemberRowSelfAvatar } from "./member-row-self-avatar";
 import { SquadsCard } from "./squads-card";
 import { useSquadsSession } from "./squads-session-context";
@@ -6,7 +7,7 @@ import { SquadsReadyCardSummary } from "./squads-ready-card-summary";
 import { SquadsYouCardActions } from "./squads-you-card-actions";
 import { useSquadsYou } from "./use-squads-you";
 
-/** The You card of an own server: one squad's sharing, no mains list, a readiness line. */
+/** The You card on a custom server shows what this squad receives. */
 export const SquadsYouCardCompact = ({ squad }: { squad: Squad }) => {
   const { steamId } = useSquadsSession();
   const { name, status, shared, skinName } = useSquadsYou(squad, {
@@ -26,6 +27,7 @@ export const SquadsYouCardCompact = ({ squad }: { squad: Squad }) => {
           )}
         </div>
       </header>
+      <MainHeroSkinButtons />
       <SquadsYouCardActions />
       <SquadsReadyCardSummary />
     </SquadsCard>

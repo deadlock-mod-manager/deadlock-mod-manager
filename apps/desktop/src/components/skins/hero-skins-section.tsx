@@ -5,6 +5,8 @@ import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { DefaultSkinCard } from "@/components/skins/default-skin-card";
 import { HeroSectionHeader } from "@/components/skins/hero-section-header";
 import { ShufflePoolBar } from "@/components/skins/shuffle-pool-bar";
+import type { SkinPicker } from "@/components/wardrobe/use-skin-picker";
+import { SkinPickerGrid } from "@/components/wardrobe/skin-picker-grid";
 import { SkinCard } from "@/components/skins/skin-card";
 import type { HeroModGroup } from "@/lib/mods/hero-mods";
 import {
@@ -16,6 +18,8 @@ import type { LocalMod } from "@/types/mods";
 
 interface HeroSkinsSectionProps {
   hero: string;
+  picker: SkinPicker | null;
+  showRandomizer: boolean;
   group: HeroModGroup<LocalMod>;
   disabled: boolean;
   /** The randomizer owns this hero, so which skin is on stays a surprise. */
@@ -32,6 +36,8 @@ interface HeroSkinsSectionProps {
 
 export const HeroSkinsSection = ({
   hero,
+  picker,
+  showRandomizer,
   group,
   disabled,
   randomized,
@@ -107,53 +113,63 @@ export const HeroSkinsSection = ({
         />
       ) : (
         <HeroSectionHeader
-          action={headerAction}
+          action={showRandomizer ? headerAction : undefined}
           count={skins.length}
           hint={t(
-            multipleSkinsEnabled
-              ? "skins.skinsHintMultiple"
-              : "skins.skinsHint",
+            picker
+              ? "wardrobe.liveHint"
+              : multipleSkinsEnabled
+                ? "skins.skinsHintMultiple"
+                : "skins.skinsHint",
           )}
           title={t("skins.skinsSection")}
         />
       )}
-      <div className='grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3'>
-        <DefaultSkinCard
-          canPool
-          disabled={disabled}
-          hero={hero}
-          inPool={defaultInPool}
-          isEquipped={!randomized && activeSkins.length === 0}
-          mode={mode}
-          onTogglePool={() =>
-            setRandomizerDefaultHeroes([hero], !defaultInPool)
-          }
-          onWear={() => onWear(null)}
+      {picker && !poolMode ? (
+        <SkinPickerGrid
+          picker={picker}
+          onRemove={onRemove}
+          onDelete={onDelete}
         />
-        {skins.map((mod) => {
-          const canPool = canRandomizeMod(mod);
-          const inPool = canPool && randomizerSkins[mod.remoteId] === true;
-          return (
-            <SkinCard
-              canPool={canPool}
-              disabled={disabled}
-              hero={hero}
-              inPool={inPool}
-              isEquipped={
-                !randomized &&
-                activeSkins.some((active) => active.remoteId === mod.remoteId)
-              }
-              key={mod.remoteId}
-              mod={mod}
-              mode={mode}
-              onDelete={() => onDelete(mod)}
-              onRemove={() => onRemove(mod)}
-              onTogglePool={() => setRandomizerSkins([mod.remoteId], !inPool)}
-              onWear={() => onWear(mod)}
-            />
-          );
-        })}
-      </div>
+      ) : (
+        <div className='skin-options grid'>
+          <DefaultSkinCard
+            canPool
+            disabled={disabled}
+            hero={hero}
+            inPool={defaultInPool}
+            isEquipped={!randomized && activeSkins.length === 0}
+            mode={mode}
+            onTogglePool={() =>
+              setRandomizerDefaultHeroes([hero], !defaultInPool)
+            }
+            onWear={() => onWear(null)}
+          />
+          {skins.map((mod) => {
+            const canPool = canRandomizeMod(mod);
+            const inPool = canPool && randomizerSkins[mod.remoteId] === true;
+            return (
+              <SkinCard
+                canPool={canPool}
+                disabled={disabled}
+                hero={hero}
+                inPool={inPool}
+                isEquipped={
+                  !randomized &&
+                  activeSkins.some((active) => active.remoteId === mod.remoteId)
+                }
+                key={mod.remoteId}
+                mod={mod}
+                mode={mode}
+                onDelete={() => onDelete(mod)}
+                onRemove={() => onRemove(mod)}
+                onTogglePool={() => setRandomizerSkins([mod.remoteId], !inPool)}
+                onWear={() => onWear(mod)}
+              />
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 };

@@ -36,6 +36,7 @@ import {
 import { isPlainObject } from "../merge";
 import { applyToModsInProfile } from "../utils/mod-slice";
 import { invokeGuarded } from "@/lib/game-guard";
+import type { NextMatchSkinsState } from "./next-match-skins";
 
 type DeleteProfileResult = "deleted" | "installing" | "failed";
 
@@ -207,9 +208,15 @@ const normalizeRecoveredProfileIds = (
   };
 };
 
-type ProfilesSliceStore = ProfilesState & {
-  localMods: LocalMod[];
-};
+type ProfilesSliceStore = ProfilesState &
+  Pick<NextMatchSkinsState, "ownSkinPicks"> & { localMods: LocalMod[] };
+
+// Pending Wardrobe picks belong to the game session that mounted the old profile.
+const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
+  activeProfileId,
+  localMods: [...mods],
+  ownSkinPicks: [],
+});
 
 type ActiveProfileState = Pick<
   ProfilesSliceStore,
@@ -245,6 +252,7 @@ export const repairMissingActiveProfile = <T extends ActiveProfileState>(
   return {
     ...state,
     activeProfileId: DEFAULT_PROFILE_ID,
+    ownSkinPicks: [],
     profiles: {
       ...profiles,
       [DEFAULT_PROFILE_ID]: { ...defaultProfile, mods: [...state.localMods] },
@@ -727,18 +735,14 @@ export const createProfilesSlice: StateCreator<
               lastUsed: deletedAt,
             },
           },
-          activeProfileId: DEFAULT_PROFILE_ID,
-          localMods: [...nextActiveProfile.mods],
+          ...activateProfile(DEFAULT_PROFILE_ID, nextActiveProfile.mods),
         };
       });
 
       return "deleted";
     } catch (error) {
       if (switchedToFallback) {
-        set({
-          activeProfileId: DEFAULT_PROFILE_ID,
-          localMods: [...fallbackProfile.mods],
-        });
+        set(activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods));
       }
       const log = logger
         .withMetadata({
@@ -984,8 +988,7 @@ export const createProfilesSlice: StateCreator<
 
       const now = new Date();
       set((state) => ({
-        activeProfileId: profileId,
-        localMods: [...targetProfile.mods],
+        ...activateProfile(profileId, targetProfile.mods),
         profiles: {
           ...state.profiles,
           [profileId]: {
@@ -1461,6 +1464,10 @@ export const createProfilesSlice: StateCreator<
         set({
           profiles: normalizedState.profiles,
           activeProfileId: normalizedState.activeProfileId,
+          ownSkinPicks:
+            normalizedState.activeProfileId === state.activeProfileId
+              ? state.ownSkinPicks
+              : [],
         });
 
         logger.info("Normalized recovered profile IDs from filesystem folders");
@@ -1527,8 +1534,7 @@ export const createProfilesSlice: StateCreator<
             newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
           return {
             profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
-            activeProfileId: DEFAULT_PROFILE_ID,
-            localMods: [...fallbackProfile.mods],
+            ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
           };
         });
       }

@@ -12,7 +12,8 @@ import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { useSyncLogout } from "@/lib/sync/use-sync-auth";
-import { removeSquadsOverlays } from "./next-match-commands";
+import { resetSkinSession } from "./reception";
+import { activeSyncServerUrl } from "./active-sync-server";
 import { acceptInvitation } from "./accept-invitation";
 import {
   addSquadPick,
@@ -239,7 +240,9 @@ export const useSquadsSignOut = () => {
         .warn("Could not sign out of the sync server");
     } finally {
       queryClient.removeQueries({ queryKey: squadsKey(serverOrigin) });
-      await removeSquadsOverlays();
+      if (serverOrigin === activeSyncServerUrl(usePersistedStore.getState())) {
+        void resetSkinSession();
+      }
     }
   };
 };

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
-import { nextMatchSkinsOn } from "./active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { showPause } from "./hot-swap";
 import {
   type MatchmakingPause,

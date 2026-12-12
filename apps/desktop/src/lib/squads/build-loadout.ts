@@ -10,7 +10,7 @@ import {
 import type { HeroSelectableMod } from "@/lib/mods/hero-mods";
 import { vpkPathInArchive, vpksPerArchive } from "@/lib/mods/mod-variants";
 import { parseSubmissionSlug } from "@/lib/mods/submission-ref";
-import type { OwnSkinPick } from "@/lib/store/slices/squads";
+import type { OwnSkinPick } from "@/lib/store/slices/next-match-skins";
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
 import { heroActiveSkins } from "./hero-active-skins";
 import type { HotSwapStatus } from "./hot-swap";

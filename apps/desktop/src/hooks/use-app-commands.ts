@@ -5,10 +5,11 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exit } from "@tauri-apps/plugin-process";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
-import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
+import { useLocation, useNavigate } from "react-router";
+import { useWardrobeAvailable } from "@/components/wardrobe/use-wardrobe-available";
 import type { KeybindHandlers } from "@/hooks/use-keybinds";
 import { useLaunch } from "@/hooks/use-launch";
+import { heroSkinsPath } from "@/lib/hero-skins-path";
 import { useKeybindsDialog } from "@/lib/keybinds-dialog";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
@@ -106,14 +107,14 @@ const quit = async () => {
 export const useAppCommands = (): KeybindHandlers => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const { launch } = useLaunch();
   const gamePath = usePersistedStore((s) => s.gamePath);
   const getActiveProfile = usePersistedStore((s) => s.getActiveProfile);
   const markFeatureUsed = usePersistedStore((s) => s.markFeatureUsed);
   const showKeybinds = useKeybindsDialog((s) => s.show);
-  const showWardrobe = useWardrobeDialog((s) => s.show);
-  const squadsEnabled = useExperimentalFeature("squads");
+  const wardrobeAvailable = useWardrobeAvailable();
 
   const openFolder = async (command: string, args?: InvokeArgs) => {
     try {
@@ -146,7 +147,13 @@ export const useAppCommands = (): KeybindHandlers => {
     launchModded: () => launchGame(false),
     launchVanilla: () => launchGame(true),
     openWardrobe: () => {
-      if (squadsEnabled) showWardrobe();
+      if (!wardrobeAvailable) return;
+      const picker = useWardrobeDialog.getState();
+      if (pathname === "/skins" && !picker.open) {
+        document.getElementById("hero-skins-search")?.focus();
+        return;
+      }
+      navigate(heroSkinsPath(picker.open ? picker.hero : null));
     },
     openModsFolder: () => {
       markFeatureUsed("mods-folder-shortcut");

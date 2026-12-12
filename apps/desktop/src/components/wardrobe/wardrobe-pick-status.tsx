@@ -45,9 +45,11 @@ const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
 export const WardrobePickStatus = ({
   status,
   iconHudLoaded,
+  inline,
 }: {
   status: PickStatus;
   iconHudLoaded: boolean;
+  inline: boolean;
 }) => {
   const { t } = useTranslation();
   const text = pickStatusText(t, status);
@@ -81,12 +83,18 @@ export const WardrobePickStatus = ({
       </p>
       {!PUT_ON_NOW.has(status.kind) && (
         <>
-          <p className='pl-5 text-muted-foreground'>
-            {t("wardrobe.status.keeps")}
-          </p>
-          <p className='pl-5 text-muted-foreground'>
-            {t(pickIconsKey(status.kind, iconHudLoaded))}
-          </p>
+          {!inline && (
+            <p className='pl-5 text-muted-foreground'>
+              {t("wardrobe.status.keeps")}
+            </p>
+          )}
+          {(!inline ||
+            status.kind === "ready" ||
+            status.kind === "readyHideoutLater") && (
+            <p className='pl-5 text-muted-foreground'>
+              {t(pickIconsKey(status.kind, iconHudLoaded))}
+            </p>
+          )}
         </>
       )}
     </div>

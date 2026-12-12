@@ -1,6 +1,8 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Check, Shuffle } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
+import type { PickTiming } from "@/lib/squads/wardrobe";
+import { BADGE_KEYS } from "@/components/wardrobe/wardrobe-skin-card";
 import { cn } from "@/lib/utils";
 
 /**
@@ -9,6 +11,7 @@ import { cn } from "@/lib/utils";
  * says whether the skin can come up.
  */
 export type SkinPreviewStatus =
+  | PickTiming
   | "equipped"
   | "notEquipped"
   | "inPool"
@@ -31,20 +34,25 @@ export const SkinPreviewStatusRow = ({
   const { t } = useTranslation();
 
   switch (status) {
+    case "nextMatch":
+    case "hideout":
+    case "later":
+    case "close":
+      return (
+        <span className={cn(chipClass, "bg-primary/[0.12] text-primary")}>
+          {t(BADGE_KEYS[status])}
+        </span>
+      );
     case "equipped":
       return (
-        <span
-          className={cn(
-            chipClass,
-            "self-start bg-primary/[0.12] text-primary",
-          )}>
+        <span className={cn(chipClass, "bg-primary/[0.12] text-primary")}>
           <Check className='h-3 w-3' strokeWidth={3} />
           {t("skins.equipped")}
         </span>
       );
     case "notEquipped":
       return (
-        <div className='flex items-center justify-between gap-2 pr-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           <span className={cn(chipClass, "bg-muted text-muted-foreground")}>
             {t("skins.preview.notEquipped")}
           </span>
@@ -62,7 +70,7 @@ export const SkinPreviewStatusRow = ({
         <span
           className={cn(
             chipClass,
-            "self-start bg-secondary-foreground/[0.12] text-secondary-foreground",
+            "bg-secondary-foreground/[0.12] text-secondary-foreground",
           )}>
           <Shuffle className='h-3 w-3' />
           {t("skins.randomizer.poolMember")}
@@ -70,11 +78,7 @@ export const SkinPreviewStatusRow = ({
       );
     case "notInPool":
       return (
-        <span
-          className={cn(
-            chipClass,
-            "self-start bg-muted text-muted-foreground",
-          )}>
+        <span className={cn(chipClass, "bg-muted text-muted-foreground")}>
           <Shuffle className='h-3 w-3' />
           {t("skins.randomizer.notPoolMember")}
         </span>

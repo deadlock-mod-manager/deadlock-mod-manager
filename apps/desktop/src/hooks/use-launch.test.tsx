@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { SQUADS_HUD_LINK } from "@/lib/constants";
 import type { SquadSkinsOutcome } from "@/lib/squads/squads-launch.types";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import type { MissingSquadSkin } from "@/lib/squads/reception";
@@ -258,12 +259,34 @@ describe("useLaunch icon HUD", () => {
     ]);
   });
 
-  it("does not finish the icon HUD when the launch stops before the game starts", async () => {
+  it("removes the prepared portrait HUD when the launch stops before the game starts", async () => {
     budgets.push(budget(async () => ({ kind: "none" })));
+    prepareSquadsHud.mockImplementationOnce(async () => {
+      order.push("prepareSquadsHud");
+      usePersistedStore.getState().addLocalMod({
+        ...missingSkin.listed,
+        remoteId: "local-hud",
+        remoteUrl: SQUADS_HUD_LINK,
+      });
+      return finishSquadsHud;
+    });
     prepareModFixes.mockImplementationOnce(async () => false);
 
     await renderLaunch()();
 
     expect(order).toEqual(["prepareSquadsHud"]);
+    expect(usePersistedStore.getState().localMods).toHaveLength(0);
+  });
+
+  it("honors a cancellation while ordering the portrait HUD", async () => {
+    budgets.push(budget(async () => ({ kind: "none" })));
+    finishSquadsHud.mockImplementationOnce(async () => {
+      await useLaunchProgress.getState().cancel();
+    });
+
+    await renderLaunch()();
+
+    expect(order).toEqual(["prepareSquadsHud", "prepareModFixes"]);
+    expect(useLaunchProgress.getState().inFlight).toBeNull();
   });
 });

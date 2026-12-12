@@ -1,13 +1,13 @@
-/** `work`'s result, or null once `ms` pass or `stop` aborts first; rejects only when `work` does in time. */
+/** Null if the deadline or cancellation wins. A null deadline waits for cancellation only. */
 export const within = <T>(
   work: Promise<T>,
-  ms: number,
+  ms: number | null,
   stop?: AbortSignal,
 ): Promise<T | null> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
   const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms);
+    if (ms !== null) timer = setTimeout(() => resolve(null), ms);
     onAbort = () => resolve(null);
     if (stop?.aborted) onAbort();
     stop?.addEventListener("abort", onAbort);

@@ -18,7 +18,7 @@ type MainHeroRosterProps = {
   onChange: (roster: MainRoster) => void;
   /** What each hero wears; a missing or null entry is the default look. */
   wornSkins: ReadonlyMap<string, WardrobeSkin | null>;
-  onChangeSkin: (hero: string) => void;
+  onChangeSkin?: (hero: string) => void;
 };
 
 /** The mains as squads see them, in the order they claim a hero, with the skin each one shares. */
@@ -52,7 +52,7 @@ export const MainHeroRoster = ({
             <MainHeroTierMenu hero={hero} onChange={onChange} roster={roster}>
               <button
                 aria-label={`${t(`squads.advanced.heroState.${tier}`, { hero })}, ${skin?.name ?? t("squads.heroes.mains.defaultLook")}`}
-                className='flex items-center gap-2 rounded-l-md py-1 pr-2 pl-1.5 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-primary/10'
+                className='flex items-center gap-2 rounded-l-md py-1 pr-2 pl-1.5 text-left transition-colors only:rounded-md hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-primary/10'
                 type='button'>
                 <span className='relative shrink-0'>
                   <SkinLookPreview hero={hero} skin={skin}>
@@ -84,16 +84,19 @@ export const MainHeroRoster = ({
                 </span>
               </button>
             </MainHeroTierMenu>
-            <button
-              aria-label={t("squads.heroes.mains.changeInWardrobeLabel", {
-                hero,
-              })}
-              className='flex size-8 items-center justify-center self-stretch rounded-r-md border-primary/30 border-l text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-              onClick={() => onChangeSkin(hero)}
-              title={t("squads.heroes.mains.changeInWardrobe")}
-              type='button'>
-              <TShirtIcon aria-hidden className='size-4' />
-            </button>
+            {onChangeSkin && (
+              <button
+                aria-haspopup='dialog'
+                aria-label={t("squads.heroes.mains.changeSkinLabel", {
+                  hero,
+                })}
+                className='flex size-8 items-center justify-center self-stretch rounded-r-md border-primary/30 border-l text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                onClick={() => onChangeSkin(hero)}
+                title={t("squads.heroes.mains.changeSkin")}
+                type='button'>
+                <TShirtIcon aria-hidden className='size-4' />
+              </button>
+            )}
           </li>
         );
       })}

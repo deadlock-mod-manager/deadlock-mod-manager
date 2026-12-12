@@ -2,9 +2,18 @@ import { describe, expect, it, mock } from "bun:test";
 import { setImmediate } from "node:timers/promises";
 import type { State } from "@/lib/store";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
+import { createProfileId } from "@/types/profiles";
 import type { CycleOutcome, MissingSquadSkin } from "./reception";
 
-const storeState: Pick<State, "syncServerUrl" | "experimentalFeatures"> = {
+const storeState: Pick<
+  State,
+  | "syncServerUrl"
+  | "experimentalFeatures"
+  | "ownSkinPicks"
+  | "friendSkinRecords"
+> = {
+  ownSkinPicks: [],
+  friendSkinRecords: [],
   syncServerUrl: "https://sync.example.com",
   experimentalFeatures: {
     "custom-maps": false,
@@ -69,7 +78,7 @@ describe("squad reception queue", () => {
     });
 
     const startup = requestReception("startup");
-    expect(requestReception("signIn")).toBe(startup);
+    expect(requestReception("change")).toBe(startup);
     await setImmediate();
     const poll = requestReception("poll");
     expect(requestReception("change")).toBe(poll);
@@ -181,7 +190,7 @@ describe("squad reception queue", () => {
     fetching.resolve();
   });
 
-  it("skips the launch step without a sync server", async () => {
+  it("only waits for local work at launch without a sync server", async () => {
     const ran: string[] = [];
     setReceptionCycle(async (trigger) => {
       ran.push(trigger);
@@ -192,6 +201,16 @@ describe("squad reception queue", () => {
     await launchReceptionBudget(notCancelled, 1).receive();
 
     expect(ran).toEqual([]);
+    storeState.ownSkinPicks = [
+      {
+        profileId: createProfileId("default"),
+        heroKey: "Haze",
+        remoteId: null,
+      },
+    ];
+    await launchReceptionBudget(notCancelled).receive();
+    expect(ran).toEqual(["launch"]);
+    storeState.ownSkinPicks = [];
     storeState.syncServerUrl = "https://sync.example.com";
   });
 

@@ -1,4 +1,5 @@
 import { Input } from "@deadlock-mods/ui/components/input";
+import { Search } from "@deadlock-mods/ui/icons";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -27,17 +28,23 @@ export const HeroList = ({
   const firstUnmodded = visible.findIndex((entry) => entry.modCount === 0);
 
   return (
-    <div className='flex h-full w-64 shrink-0 flex-col gap-2.5 rounded-xl border bg-card p-2.5'>
-      <Input
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={t("skins.searchPlaceholder")}
-        value={query}
-      />
-      <div className='flex flex-1 flex-col gap-0.5 overflow-y-auto'>
+    <div className='skins-roster flex shrink-0 gap-2 rounded-xl border bg-card p-2'>
+      <div className='relative flex shrink-0 items-center'>
+        <Search className='pointer-events-none absolute left-2.5 size-4 text-muted-foreground' />
+        <Input
+          aria-label={t("skins.searchPlaceholder")}
+          className='bg-background/50 pl-8'
+          id='hero-skins-search'
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("skins.searchPlaceholder")}
+          value={query}
+        />
+      </div>
+      <div className='skins-roster-rows grid min-h-0 auto-rows-min grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-0.5 overflow-y-auto'>
         {visible.map((entry, index) => (
           <Fragment key={entry.hero}>
             {index === firstUnmodded && index > 0 && (
-              <div className='shrink-0 px-2.5 pt-3.5 pb-1.5 font-semibold text-[11px] text-muted-foreground/80 uppercase tracking-[0.07em]'>
+              <div className='col-span-full px-2.5 pt-3.5 pb-1.5 font-medium text-muted-foreground text-xs'>
                 {t("skins.noModsGroup")}
               </div>
             )}

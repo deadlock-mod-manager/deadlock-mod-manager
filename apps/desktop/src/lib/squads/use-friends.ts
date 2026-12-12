@@ -16,6 +16,9 @@ import {
 } from "./friends-api";
 import { classifySquadError } from "./squads-api";
 import { squadsKey } from "./use-squads";
+import { activeSyncServerUrl } from "./active-sync-server";
+import { resetSkinSession } from "./reception";
+import { usePersistedStore } from "@/lib/store";
 
 const logger = createLogger("friends");
 
@@ -86,6 +89,12 @@ export const useDmmSquadsLoginSync = () => {
       });
       void queryClient.invalidateQueries({ queryKey: friendsKey });
       void queryClient.invalidateQueries({ queryKey: friendRequestsKey });
+      if (
+        activeSyncServerUrl(usePersistedStore.getState()) === dmmSquadsOrigin()
+      ) {
+        queryClient.removeQueries({ queryKey: squadsKey(dmmSquadsOrigin()) });
+        void resetSkinSession();
+      }
     });
   }, [queryClient]);
 };
