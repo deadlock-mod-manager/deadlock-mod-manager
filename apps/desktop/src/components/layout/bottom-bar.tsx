@@ -136,17 +136,20 @@ export const BottomBar = () => {
           <StatusIndicator
             className={apiCfg.className}
             icon={apiCfg.icon}
+            label={t(apiCfg.key)}
             tooltip={t(apiCfg.key)}
           />
           <StatusIndicator
             className={authCfg.className}
             icon={LockSimpleIcon}
+            label={t(authCfg.key)}
             tooltip={t(authCfg.key)}
           />
           {gamePath && (
             <StatusIndicator
               className={fsCfg.className}
               icon={fsCfg.icon}
+              label={t(fsCfg.key)}
               tooltip={t(fsCfg.key)}
             />
           )}

@@ -11,11 +11,14 @@ import { cn } from "@/lib/utils";
 export function StatusIndicator({
   icon: Icon,
   tooltip,
+  label,
   className,
   to,
 }: {
   icon: PhosphorIcon;
   tooltip: ReactNode;
+  /** Names an icon-only status for assistive technology and tests. */
+  label?: string;
   className?: string;
   to?: string;
 }) {
@@ -24,11 +27,17 @@ export function StatusIndicator({
     <Tooltip>
       <TooltipTrigger asChild>
         {to ? (
-          <Link className='flex items-center justify-center p-0.5' to={to}>
+          <Link
+            aria-label={label}
+            className='flex items-center justify-center p-0.5'
+            to={to}>
             {icon}
           </Link>
         ) : (
-          <div className='flex cursor-default items-center justify-center p-0.5'>
+          <div
+            aria-label={label}
+            className='flex cursor-default items-center justify-center p-0.5'
+            role={label ? "img" : undefined}>
             {icon}
           </div>
         )}

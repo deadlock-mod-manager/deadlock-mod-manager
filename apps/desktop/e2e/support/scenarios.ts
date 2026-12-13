@@ -174,6 +174,7 @@ import {
   networkDiagnosticsRoutes,
   prepareNetworkDiagnosticsWorld,
 } from "./network-diagnostics-fixtures";
+import { apiStatusDegradedRoutes } from "./api-status-fixtures";
 import { preparePerformanceWorld } from "./performance-fixtures";
 import {
   prepareSquadsFriendsWorld,
@@ -523,6 +524,13 @@ const networkDiagnostics: Definition = {
   phases: ["autotuning"],
   routes: networkDiagnosticsRoutes,
   prepare: prepareNetworkDiagnosticsWorld,
+};
+const apiStatusDegraded: Definition = {
+  ...defaults,
+  family: "diagnostics",
+  spec: "api-status",
+  phases: ["degraded"],
+  routes: apiStatusDegradedRoutes,
 };
 const modUpdates: Definition = {
   ...defaults,
@@ -1468,6 +1476,7 @@ export const scenarios = {
   "perf-gameinfo-launch": { ...performance, spec: "performance-configs" },
   "perf-editor-undo": { ...performance, spec: "performance-configs" },
   "perf-import-paste": { ...performance, spec: "performance-configs" },
+  "api-status-degraded": apiStatusDegraded,
   "network-diagnostics": networkDiagnostics,
   "network-diagnostics-internet-down": {
     ...networkDiagnostics,
