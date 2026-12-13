@@ -307,53 +307,6 @@ impl Default for FileSystemHelper {
 mod tests {
   use super::*;
 
-  /// Reading /proc/self/mem from offset 0 fails, so the copy breaks off after
-  /// creating its output, as it would on a full disk or a killed process.
-  #[cfg(target_os = "linux")]
-  #[test]
-  fn a_failed_copy_leaves_nothing_at_the_destination() {
-    let temp = tempfile::tempdir().unwrap();
-    let addons = temp.path().join("addons");
-    let dest = addons.join("1_pak01_dir.vpk");
-
-    let copy = FileSystemHelper::new().copy_file(Path::new("/proc/self/mem"), &dest);
-
-    assert!(copy.is_err());
-    assert_eq!(fs::read_dir(&addons).unwrap().count(), 0);
-  }
-
-  /// fs::copy refused anything but a regular file, and moving the mods store
-  /// deletes the source after copying it.
-  #[cfg(unix)]
-  #[test]
-  fn refuses_a_source_that_is_not_a_regular_file() {
-    let temp = tempfile::tempdir().unwrap();
-    let addons = temp.path().join("addons");
-
-    let copy = FileSystemHelper::new().copy_file(Path::new("/dev/null"), &addons.join("1.vpk"));
-
-    assert!(matches!(copy, Err(Error::InvalidInput(_))));
-    assert_eq!(fs::read_dir(&addons).unwrap().count(), 0);
-  }
-
-  /// Archives can carry read-only VPKs, and a read-only file in a profile
-  /// blocks every later write to it.
-  #[test]
-  fn copies_a_read_only_source_to_a_writable_file() {
-    let temp = tempfile::tempdir().unwrap();
-    let source = temp.path().join("source.vpk");
-    fs::write(&source, b"vpk").unwrap();
-    let mut permissions = fs::metadata(&source).unwrap().permissions();
-    permissions.set_readonly(true);
-    fs::set_permissions(&source, permissions).unwrap();
-    let dest = temp.path().join("addons").join("1_pak01_dir.vpk");
-
-    FileSystemHelper::new().copy_file(&source, &dest).unwrap();
-
-    assert_eq!(fs::read(&dest).unwrap(), b"vpk");
-    crate::mod_manager::file_permissions::ensure_file_writable(&dest).unwrap();
-  }
-
   #[test]
   fn compares_contents_not_just_sizes() {
     let temp = tempfile::tempdir().unwrap();

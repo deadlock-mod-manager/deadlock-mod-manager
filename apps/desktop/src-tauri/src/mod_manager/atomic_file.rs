@@ -14,29 +14,28 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
   #[cfg(windows)]
   crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
   let file = fs::File::open(source)?;
-  // As fs::copy does: a device would copy as an empty or endless file.
+  // A device would copy as an empty or endless file.
   if !file.metadata()?.is_file() {
     return Err(Error::InvalidInput(format!(
       "{} is not a regular file",
       source.display()
     )));
   }
-  // Never `*.vpk`, removed on drop if the copy fails, and skipped by backups
-  // if a crash leaves it behind.
+  // Not `*.vpk`, and backups skip one a crash leaves behind.
   let mut temp = tempfile::Builder::new()
     .prefix(crate::mod_manager::shard::COPY_STAGING_PREFIX)
     .tempfile_in(directory)?;
   // Not fs::copy, which carries a read-only source mode over, and a read-only
-  // file in a profile blocks every later write to it.
-  // The 1 MiB reader buffer spares Windows an 8 KiB read/write loop.
+  // file in a profile blocks every later write to it. The large buffer spares
+  // Windows io::copy's 8 KiB loop.
   let mut source = io::BufReader::with_capacity(1 << 20, file);
-  io::copy(&mut source, temp.as_file_mut())?;
+  io::copy(&mut source, &mut temp)?;
   // NTFS journals the rename but not the data, so a power loss before a sync
   // could leave the target full of NUL bytes.
   temp.as_file().sync_all()?;
-  // A virus scanner often holds a file it just saw written. Unlike fs::rename,
-  // persist clears the temporary attribute tempfile sets on Windows, and on
-  // failure it hands the file back for the next attempt.
+  // A virus scanner often holds a file it just saw written. persist clears the
+  // temporary attribute tempfile sets on Windows, and on failure it hands the
+  // file back for the next attempt.
   let mut temp = Some(temp);
   crate::mod_manager::fs_retry::retry_file_operation(
     "replace",
@@ -50,4 +49,51 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
     },
   )?;
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  /// Reading /proc/self/mem from offset 0 fails, so the copy breaks off after
+  /// creating its output, as it would on a full disk or a killed process.
+  #[cfg(target_os = "linux")]
+  #[test]
+  fn a_failed_copy_leaves_nothing_at_the_destination() {
+    let temp = tempfile::tempdir().unwrap();
+
+    let copy = super::copy(Path::new("/proc/self/mem"), &temp.path().join("1.vpk"));
+
+    assert!(copy.is_err());
+    assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
+  }
+
+  /// Moving the mods store deletes the source after copying it.
+  #[cfg(unix)]
+  #[test]
+  fn refuses_a_source_that_is_not_a_regular_file() {
+    let temp = tempfile::tempdir().unwrap();
+
+    let copy = super::copy(Path::new("/dev/null"), &temp.path().join("1.vpk"));
+
+    assert!(matches!(copy, Err(Error::InvalidInput(_))));
+    assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
+  }
+
+  /// Archives can carry read-only VPKs.
+  #[test]
+  fn copies_a_read_only_source_to_a_writable_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("source.vpk");
+    fs::write(&source, b"vpk").unwrap();
+    let mut permissions = fs::metadata(&source).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&source, permissions).unwrap();
+    let dest = temp.path().join("1_pak01_dir.vpk");
+
+    super::copy(&source, &dest).unwrap();
+
+    assert_eq!(fs::read(&dest).unwrap(), b"vpk");
+    assert!(!fs::metadata(&dest).unwrap().permissions().readonly());
+  }
 }
