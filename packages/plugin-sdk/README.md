@@ -171,5 +171,5 @@ None. The SDK only uses `postMessage`.
 
 ```bash
 pnpm --filter @deadlock-mods/plugin-sdk test
-pnpm check-types --filter=@deadlock-mods/plugin-sdk
+pnpm -w check-types --filter=@deadlock-mods/plugin-sdk
 ```
