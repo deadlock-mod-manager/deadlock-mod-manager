@@ -322,6 +322,20 @@ mod tests {
     assert_eq!(fs::read_dir(&addons).unwrap().count(), 0);
   }
 
+  /// fs::copy refused anything but a regular file, and moving the mods store
+  /// deletes the source after copying it.
+  #[cfg(unix)]
+  #[test]
+  fn refuses_a_source_that_is_not_a_regular_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let addons = temp.path().join("addons");
+
+    let copy = FileSystemHelper::new().copy_file(Path::new("/dev/null"), &addons.join("1.vpk"));
+
+    assert!(matches!(copy, Err(Error::InvalidInput(_))));
+    assert_eq!(fs::read_dir(&addons).unwrap().count(), 0);
+  }
+
   /// Archives can carry read-only VPKs, and a read-only file in a profile
   /// blocks every later write to it.
   #[test]
