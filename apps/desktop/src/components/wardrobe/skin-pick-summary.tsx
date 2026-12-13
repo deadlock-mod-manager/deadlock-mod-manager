@@ -49,13 +49,16 @@ export const SkinPickSummary = ({
           </Button>
         </div>
       )}
-      {status && !(inline && picker.pause === status.kind) && (
+      {status && (
         <>
-          <WardrobePickStatus
-            inline={inline}
-            iconHudLoaded={hudActive && !waitsForClose}
-            status={status}
-          />
+          {/* Inline, the pause shows elsewhere; what stays until restart still shows here. */}
+          {!(inline && picker.pause === status.kind) && (
+            <WardrobePickStatus
+              inline={inline}
+              iconHudLoaded={hudActive && !waitsForClose}
+              status={status}
+            />
+          )}
           <WardrobeLaunchOnly
             failed={picker.launchOnly.isError}
             launchOnly={picker.launchOnly.data}
