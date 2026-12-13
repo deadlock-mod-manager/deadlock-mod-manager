@@ -277,8 +277,8 @@
     "new": "",
     "maps": "Mapy",
     "servers": "Lista Serwerów",
-    "multiplayer": "Niestandardowe serwery",
-    "general": "Główne",
+    "play": "",
+    "gameSetup": "",
     "mods": "Modyfikacje",
     "modSources": ""
   },
@@ -6509,6 +6509,23 @@
       "github": ""
     }
   },
+  "nightlyAdvisory": {
+    "title": "",
+    "description": "",
+    "installed": "",
+    "recommended": "",
+    "installedNightly": "",
+    "recommendedStable": "",
+    "switchNote": "",
+    "acknowledge": "",
+    "keepNightly": "",
+    "switchToStable": "",
+    "checking": "",
+    "downloading": "",
+    "noStableRelease": "",
+    "badge": "",
+    "badgeLabel": ""
+  },
   "branding": {
     "nightlyBuild": "Nightly",
     "fullBuildVersion": "Pełna budowa: {{version}}",
@@ -7274,9 +7291,18 @@
           {
             "image": "",
             "caption": ""
+          },
+          {
+            "image": "",
+            "caption": ""
           }
         ],
         "features": [
+          "",
+          "",
+          "",
+          "",
+          "",
           "",
           "",
           "",
@@ -8826,6 +8852,7 @@
     "simulateMatchSyncNewInstall": "",
     "simulateMatchSyncUpdate": "",
     "resetWhatsNew": "",
+    "previewNightlyAdvisory": "",
     "files": "",
     "links": "",
     "tools": "",

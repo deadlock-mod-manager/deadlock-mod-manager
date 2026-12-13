@@ -277,8 +277,8 @@
     "new": "Yeni",
     "maps": "Haritalar",
     "servers": "Sunucu Tarayıcısı",
-    "multiplayer": "Özel Sunucular",
-    "general": "Genel",
+    "play": "",
+    "gameSetup": "",
     "mods": "Modlar",
     "modSources": ""
   },
@@ -6509,6 +6509,23 @@
       "github": "GitHub'da kaynak kodunu görüntüle"
     }
   },
+  "nightlyAdvisory": {
+    "title": "",
+    "description": "",
+    "installed": "",
+    "recommended": "",
+    "installedNightly": "",
+    "recommendedStable": "",
+    "switchNote": "",
+    "acknowledge": "",
+    "keepNightly": "",
+    "switchToStable": "",
+    "checking": "",
+    "downloading": "",
+    "noStableRelease": "",
+    "badge": "",
+    "badgeLabel": ""
+  },
   "branding": {
     "nightlyBuild": "Nightly",
     "fullBuildVersion": "Tam sürüm: {{version}}",
@@ -7274,9 +7291,18 @@
           {
             "image": "",
             "caption": ""
+          },
+          {
+            "image": "",
+            "caption": ""
           }
         ],
         "features": [
+          "",
+          "",
+          "",
+          "",
+          "",
           "",
           "",
           "",
@@ -8826,6 +8852,7 @@
     "simulateMatchSyncNewInstall": "",
     "simulateMatchSyncUpdate": "",
     "resetWhatsNew": "",
+    "previewNightlyAdvisory": "",
     "files": "",
     "links": "",
     "tools": "",

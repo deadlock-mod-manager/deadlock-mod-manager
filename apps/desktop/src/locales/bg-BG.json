@@ -277,8 +277,8 @@
     "new": "",
     "maps": "Карти",
     "servers": "Преглед на сървъри",
-    "multiplayer": "Потребителски сървъри",
-    "general": "Основно",
+    "play": "",
+    "gameSetup": "",
     "mods": "Модове",
     "modSources": ""
   },
@@ -6509,6 +6509,23 @@
       "github": ""
     }
   },
+  "nightlyAdvisory": {
+    "title": "",
+    "description": "",
+    "installed": "",
+    "recommended": "",
+    "installedNightly": "",
+    "recommendedStable": "",
+    "switchNote": "",
+    "acknowledge": "",
+    "keepNightly": "",
+    "switchToStable": "",
+    "checking": "",
+    "downloading": "",
+    "noStableRelease": "",
+    "badge": "",
+    "badgeLabel": ""
+  },
   "branding": {
     "nightlyBuild": "",
     "fullBuildVersion": "",
@@ -7274,9 +7291,18 @@
           {
             "image": "",
             "caption": ""
+          },
+          {
+            "image": "",
+            "caption": ""
           }
         ],
         "features": [
+          "",
+          "",
+          "",
+          "",
+          "",
           "",
           "",
           "",
@@ -8826,6 +8852,7 @@
     "simulateMatchSyncNewInstall": "",
     "simulateMatchSyncUpdate": "",
     "resetWhatsNew": "",
+    "previewNightlyAdvisory": "",
     "files": "",
     "links": "",
     "tools": "",
