@@ -31,10 +31,7 @@ export const useApiStatus = () => {
     if (isLoading && !data) return "unknown";
     if (isError || !data) return "offline";
 
-    const { status, db, redis } = data;
-
-    // If main status is not "ok", consider it offline
-    if (status !== "ok") return "offline";
+    const { db, redis } = data;
 
     // If database is down, consider it offline
     if (!db.alive) return "offline";

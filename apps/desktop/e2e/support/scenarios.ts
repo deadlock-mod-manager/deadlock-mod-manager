@@ -524,6 +524,26 @@ const networkDiagnostics: Definition = {
   routes: networkDiagnosticsRoutes,
   prepare: prepareNetworkDiagnosticsWorld,
 };
+const apiStatusDegraded: Definition = {
+  ...defaults,
+  family: "diagnostics",
+  spec: "api-status",
+  phases: ["degraded"],
+  routes: async () => () => [
+    {
+      method: "GET",
+      path: "/",
+      status: 200,
+      body: JSON.stringify({
+        status: "degraded",
+        db: { alive: true },
+        redis: { alive: false, configured: true },
+        version: "e2e",
+        spec: "e2e",
+      }),
+    },
+  ],
+};
 const modUpdates: Definition = {
   ...defaults,
   family: "gamebanana",
@@ -1468,6 +1488,7 @@ export const scenarios = {
   "perf-gameinfo-launch": { ...performance, spec: "performance-configs" },
   "perf-editor-undo": { ...performance, spec: "performance-configs" },
   "perf-import-paste": { ...performance, spec: "performance-configs" },
+  "api-status-degraded": apiStatusDegraded,
   "network-diagnostics": networkDiagnostics,
   "network-diagnostics-internet-down": {
     ...networkDiagnostics,
