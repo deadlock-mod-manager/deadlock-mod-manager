@@ -12,8 +12,11 @@
     "CARGO_HOME"
   ],
   "tasks": {
+    "topo": {
+      "dependsOn": ["^topo"]
+    },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["topo"]
     },
     "test": {
       "dependsOn": ["^build"]
