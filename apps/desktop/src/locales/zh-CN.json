@@ -277,8 +277,8 @@
     "new": "新",
     "maps": "地图",
     "servers": "浏览服务器",
-    "multiplayer": "自定义服务器",
-    "general": "常规",
+    "play": "",
+    "gameSetup": "",
     "mods": "模组",
     "modSources": "模组来源"
   },
@@ -6509,6 +6509,23 @@
       "github": "在 GitHub 上查看源代码"
     }
   },
+  "nightlyAdvisory": {
+    "title": "",
+    "description": "",
+    "installed": "",
+    "recommended": "",
+    "installedNightly": "",
+    "recommendedStable": "",
+    "switchNote": "",
+    "acknowledge": "",
+    "keepNightly": "",
+    "switchToStable": "",
+    "checking": "",
+    "downloading": "",
+    "noStableRelease": "",
+    "badge": "",
+    "badgeLabel": ""
+  },
   "branding": {
     "nightlyBuild": "夜间构建版",
     "fullBuildVersion": "完整构建：{{version}}",
@@ -7274,9 +7291,18 @@
           {
             "image": "",
             "caption": ""
+          },
+          {
+            "image": "",
+            "caption": ""
           }
         ],
         "features": [
+          "",
+          "",
+          "",
+          "",
+          "",
           "",
           "",
           "",
@@ -8826,6 +8852,7 @@
     "simulateMatchSyncNewInstall": "",
     "simulateMatchSyncUpdate": "",
     "resetWhatsNew": "",
+    "previewNightlyAdvisory": "",
     "files": "",
     "links": "",
     "tools": "",
