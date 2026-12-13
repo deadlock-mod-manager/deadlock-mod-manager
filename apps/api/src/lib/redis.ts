@@ -1,9 +1,9 @@
 import { createRedisCache } from "@deadlock-mods/common";
+import { redisConnectionOptions } from "@deadlock-mods/queue/connection";
 import IORedis, { type Callback, type Result } from "ioredis";
 import { CACHE_TTL } from "./constants";
 import { env } from "./env";
 import { logger } from "./logger";
-import { redisConnectionOptions } from "./redis-options";
 
 /**
  * Lua script that atomically increments a rate-limit counter and sets its TTL.
@@ -65,4 +65,5 @@ redisPublisher.on("connect", () => {
  */
 export const cache = createRedisCache(env.REDIS_URL, {
   ttl: CACHE_TTL.DEFAULT,
+  onError: (error) => logger.withError(error).warn("Redis cache error"),
 });

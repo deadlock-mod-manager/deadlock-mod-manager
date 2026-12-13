@@ -56,15 +56,19 @@ export const createNoOpCache = (): Cache => {
  * Create a Redis-backed cache using cache-manager with @keyv/redis.
  *
  * @param redisUrl - Redis connection URL (e.g., 'redis://localhost:6379')
- * @param options - Optional configuration including TTL
+ * @param options - Optional TTL, and onError for failed Redis commands, which
+ *   the store otherwise only reports as a cache miss or a no-op write
  * @returns A cache-manager Cache instance
  */
 export const createRedisCache = (
   redisUrl: string,
-  options?: { ttl?: number },
+  options?: { ttl?: number; onError?: (error: Error | string) => void },
 ): Cache => {
   const ttl = options?.ttl ?? DEFAULT_CACHE_TTL;
   const redisStore = createKeyv(redisUrl);
+  if (options?.onError) {
+    redisStore.on("error", options.onError);
+  }
 
   return createCache({
     stores: [redisStore],

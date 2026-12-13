@@ -1,8 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { createServer } from "node:net";
 import IORedis from "ioredis";
-import { z } from "zod";
-import { redisConnectionOptions } from "./redis-options";
+import { redisConnectionOptions } from "./connection";
 
 describe("Redis primary recovery", () => {
   for (const message of [
@@ -11,19 +9,21 @@ describe("Redis primary recovery", () => {
   ]) {
     it(`reconnects and resends a rejected command: ${message}`, async () => {
       let connections = 0;
-      const server = createServer((socket) => {
-        const connection = ++connections;
-        socket.on("data", () =>
-          socket.write(connection === 1 ? `-${message}\r\n` : "+PONG\r\n"),
-        );
+      const server = Bun.listen<{ connection: number }>({
+        hostname: "127.0.0.1",
+        port: 0,
+        socket: {
+          open(socket) {
+            socket.data = { connection: ++connections };
+          },
+          data(socket) {
+            socket.write(
+              socket.data.connection === 1 ? `-${message}\r\n` : "+PONG\r\n",
+            );
+          },
+        },
       });
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve),
-      );
-      const address = z
-        .object({ port: z.number().int().positive() })
-        .parse(server.address());
-      const redis = new IORedis(address.port, "127.0.0.1", {
+      const redis = new IORedis(server.port, "127.0.0.1", {
         ...redisConnectionOptions,
         enableReadyCheck: false,
         disableClientInfo: true,
@@ -33,23 +33,20 @@ describe("Redis primary recovery", () => {
         expect(connections).toBe(2);
       } finally {
         redis.disconnect();
-        await new Promise<void>((resolve, reject) =>
-          server.close((error) => (error ? reject(error) : resolve())),
-        );
+        server.stop(true);
       }
     });
   }
 
   it("does not reconnect or resend unrelated errors", () => {
     const reconnect = redisConnectionOptions.reconnectOnError;
-    if (!reconnect) throw new Error("Missing reconnect handler");
     expect(
-      reconnect(
+      reconnect?.(
         new Error(
           "WRONGTYPE Operation against a key holding the wrong kind of value",
         ),
       ),
     ).toBe(false);
-    expect(reconnect(new Error("ERR script failed"))).toBe(false);
+    expect(reconnect?.(new Error("ERR script failed"))).toBe(false);
   });
 });
