@@ -4,6 +4,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { jwt } from "better-auth/plugins";
 import { env } from "../env";
+import { logger, wideEventContext } from "../logger";
+import { withErrorReporting } from "./error-reporting";
 import { steam } from "./plugins/steam";
 
 export const auth = betterAuth({
@@ -62,7 +64,7 @@ export const auth = betterAuth({
       clientSecret: env.DISCORD_CLIENT_SECRET,
     },
   },
-  plugins: [
+  ...withErrorReporting(logger, wideEventContext, [
     steam({
       steamApiKey: env.STEAM_API_KEY,
       accountLinking: true,
@@ -97,7 +99,7 @@ export const auth = betterAuth({
         userinfo: false,
       },
     }),
-  ],
+  ]),
 });
 
 export type Auth = typeof auth;
