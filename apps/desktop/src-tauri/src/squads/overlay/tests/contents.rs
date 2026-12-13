@@ -262,6 +262,7 @@ fn hiding_a_launch_skin_of_several_paks_backfills_every_path_once() {
 }
 
 /// The cap counts what a skin adds, so a map far larger than it still builds.
+/// A card has no copy under `squads/`, so only the option adds its bytes.
 #[test]
 fn the_size_cap_counts_only_what_skins_add_to_the_map() {
   let temp = tempfile::tempdir().unwrap();
@@ -269,12 +270,18 @@ fn the_size_cap_counts_only_what_skins_add_to_the_map() {
   let large = vec![7u8; 4096];
   pack(&map, &[("maps/big/world.vwrld_c", &large)]);
   let skin = temp.path().join("skin.vpk");
-  pack(&skin, &[(MODEL, &[1u8; 1000])]);
+  pack(
+    &skin,
+    &[
+      (MODEL, &[1u8; 1000]),
+      (&portrait("haze", "card")[..], &[1u8; 500]),
+    ],
+  );
   let resolved = Resolved {
     shown: vec![vec![skin]],
     hidden: Vec::new(),
   };
-  let build = |cap: u64, name: &str| {
+  let build = |cap: u64, native_cards: bool, name: &str| {
     build::build_overlay(
       &map,
       &resolved,
@@ -282,14 +289,20 @@ fn the_size_cap_counts_only_what_skins_add_to_the_map() {
       &temp.path().join(name),
       cap,
       0,
+      native_cards,
     )
   };
 
   assert!(matches!(
-    build(999, "small"),
+    build(999, false, "small"),
     Err(build::BuildError::Refused(SquadsOverlayRefusal::TooLarge))
   ));
-  assert!(build(1000, "fits").is_ok());
+  assert!(build(1000, false, "fits").is_ok());
+  assert!(matches!(
+    build(1499, true, "cards small"),
+    Err(build::BuildError::Refused(SquadsOverlayRefusal::TooLarge))
+  ));
+  assert!(build(1500, true, "cards fit").is_ok());
 }
 
 const PORTRAIT: &str = "panorama/images/heroes/";
@@ -314,7 +327,7 @@ fn squads_entries(overlay: &Path) -> Vec<String> {
 
 /// The overlay's portraits at the paths the game itself loads.
 fn native_portraits(overlay: &Path) -> Vec<String> {
-  VpkArchive::open(overlay)
+  let mut entries: Vec<String> = VpkArchive::open(overlay)
     .unwrap()
     .list_entries()
     .into_iter()
@@ -323,7 +336,9 @@ fn native_portraits(overlay: &Path) -> Vec<String> {
         .strip_prefix(PORTRAIT)
         .is_some_and(|name| !name.contains('/') && name.ends_with("_psd.vtex_c"))
     })
-    .collect()
+    .collect();
+  entries.sort();
+  entries
 }
 
 fn squads(generation: u8, names: &[&str]) -> Vec<String> {
@@ -471,6 +486,63 @@ fn a_hidden_skin_gets_the_base_game_portraits() {
   let read = |name: &str| fixture.entry(None, &format!("{SQUADS}g1/{name}_psd.vtex_c"));
   assert_eq!(read("yamato_vertical"), b"vanilla yamato");
   assert_eq!(read("yamato_card_gloat"), b"vanilla gloat");
+
+  assert_eq!(
+    fixture.apply_cards(None, &[], &["500"], true),
+    SquadsOverlayOutcome::Applied
+  );
+  let overlay = fixture.overlay(None);
+  assert_eq!(
+    native_portraits(&overlay),
+    [gloat.as_str(), vertical.as_str()]
+  );
+  assert_eq!(fixture.entry(None, &vertical), b"vanilla yamato");
+  assert_eq!(fixture.entry(None, &gloat), b"vanilla gloat");
+  assert_eq!(
+    squads_entries(&overlay),
+    squads(2, &["yamato_vertical", "yamato_card_gloat", "marker"])
+  );
+}
+
+#[test]
+fn toggling_native_cards_rebuilds_the_overlay() {
+  let fixture = fixture();
+  let (vertical, card) = (portrait("haze", "vertical"), portrait("haze", "card"));
+  let skin = fixture.skin(None, "100", &[(&vertical, b"haze"), (&card, b"haze card")]);
+  let skins = std::slice::from_ref(&skin);
+
+  assert_eq!(
+    fixture.apply_cards(None, skins, &[], false),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.apply_cards(None, skins, &[], false),
+    SquadsOverlayOutcome::Unchanged
+  );
+  assert_eq!(
+    fixture.apply_cards(None, skins, &[], true),
+    SquadsOverlayOutcome::Applied
+  );
+  let overlay = fixture.overlay(None);
+  assert_eq!(
+    native_portraits(&overlay),
+    [card.as_str(), vertical.as_str()]
+  );
+  assert_eq!(fixture.entry(None, &card), b"haze card");
+  assert_eq!(fixture.entry(None, &vertical), b"haze");
+  assert_eq!(
+    squads_entries(&overlay),
+    squads(2, &["haze_vertical", "marker"])
+  );
+  assert_eq!(
+    fixture.apply_cards(None, skins, &[], true),
+    SquadsOverlayOutcome::Unchanged
+  );
+  assert_eq!(
+    fixture.apply_cards(None, skins, &[], false),
+    SquadsOverlayOutcome::Applied
+  );
+  assert!(native_portraits(&fixture.overlay(None)).is_empty());
 }
 
 #[test]

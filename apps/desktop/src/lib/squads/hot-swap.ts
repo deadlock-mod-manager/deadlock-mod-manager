@@ -425,7 +425,11 @@ const updateHideout = async (
   if (!wanted() || (await pausedForMatchmaking())) return false;
   let outcome: SquadsOverlayOutcome;
   try {
-    outcome = await applyHideoutOverlay(skins, hidden);
+    outcome = await applyHideoutOverlay(
+      skins,
+      hidden,
+      usePersistedStore.getState().squadsNativeCards,
+    );
   } catch (error) {
     logger.withError(error).warn("Could not prepare skins for the hideout");
     setHideout({ kind: "ready" });
@@ -612,7 +616,11 @@ export const updateNextMatch = async (
   const hidden = () => [...new Set(resolved.flatMap(({ hero }) => hero.hide))];
   const applyIfWanted = async () =>
     resolved.length > 0 && wanted() && !(await readMatchmakingPause())
-      ? applySquadsOverlay(skins(), hidden())
+      ? applySquadsOverlay(
+          skins(),
+          hidden(),
+          usePersistedStore.getState().squadsNativeCards,
+        )
       : null;
   try {
     let outcome = await applyIfWanted();

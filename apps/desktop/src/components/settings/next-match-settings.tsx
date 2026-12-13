@@ -28,6 +28,10 @@ export const NextMatchSettings = ({
   );
   const iconHud = usePersistedStore((state) => state.squadsIconHud);
   const setIconHud = usePersistedStore((state) => state.setSquadsIconHud);
+  const nativeCards = usePersistedStore((state) => state.squadsNativeCards);
+  const setNativeCards = usePersistedStore(
+    (state) => state.setSquadsNativeCards,
+  );
   const status = useHotSwapStatus((state) => state.status);
   const [confirming, setConfirming] = useState(false);
   const gameRunning = useGameRunning();
@@ -92,6 +96,14 @@ export const NextMatchSettings = ({
             id='toggle-squads-hot-swap-matchmaking-guard'
             onCheckedChange={setGuard}
             title={t("squads.settings.hotSwap.guard.title")}
+          />
+          <SettingToggleRow
+            checked={nativeCards}
+            compact={compact}
+            description={t("squads.settings.hotSwap.nativeCards.description")}
+            id='toggle-squads-native-cards'
+            onCheckedChange={setNativeCards}
+            title={t("squads.settings.hotSwap.nativeCards.title")}
           />
           <SettingToggleRow
             checked={iconHud}

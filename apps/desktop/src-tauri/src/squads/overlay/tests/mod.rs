@@ -177,7 +177,11 @@ impl Fixture {
     self.apply_with(
       profile,
       SquadsOverlayMap::Start,
-      Wanted { skins, hidden },
+      Wanted {
+        skins,
+        hidden,
+        native_cards: false,
+      },
       &space::disk_volume,
     )
   }
@@ -191,7 +195,11 @@ impl Fixture {
       .apply_with(
         profile,
         SquadsOverlayMap::DlHideout,
-        Wanted { skins, hidden: &[] },
+        Wanted {
+          skins,
+          hidden: &[],
+          native_cards: false,
+        },
         &space::disk_volume,
       )
       .unwrap()
@@ -213,6 +221,28 @@ impl Fixture {
   ) -> SquadsOverlayOutcome {
     let hidden: Vec<String> = hidden.iter().map(ToString::to_string).collect();
     self.try_apply(profile, skins, &hidden).unwrap()
+  }
+
+  fn apply_cards(
+    &self,
+    profile: Option<&str>,
+    skins: &[SquadsOverlaySkin],
+    hidden: &[&str],
+    native_cards: bool,
+  ) -> SquadsOverlayOutcome {
+    let hidden: Vec<String> = hidden.iter().map(ToString::to_string).collect();
+    self
+      .apply_with(
+        profile,
+        SquadsOverlayMap::Start,
+        Wanted {
+          skins,
+          hidden: &hidden,
+          native_cards,
+        },
+        &space::disk_volume,
+      )
+      .unwrap()
   }
 
   /// The overlay's entries but DMM's marker.

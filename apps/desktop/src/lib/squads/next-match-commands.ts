@@ -9,18 +9,21 @@ import type { SquadsOverlayStatus } from "@/types/generated/SquadsOverlayStatus"
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 
 const applyOverlay =
-  (map: SquadsOverlayMap) => (skins: SquadsOverlaySkin[], hidden: string[]) =>
+  (map: SquadsOverlayMap) =>
+  (skins: SquadsOverlaySkin[], hidden: string[], nativeCards: boolean) =>
     skins.length === 0 && hidden.length === 0
       ? invoke<SquadsOverlayOutcome>("remove_squads_overlays")
       : invoke<SquadsOverlayOutcome>("apply_squads_overlay", {
           map,
           skins,
           hidden,
+          nativeCards,
         });
 
 /**
  * Skins the running game shows from its next match, and mounted skins whose
- * files the game's own hide. Two empty lists remove them.
+ * files the game's own hide. Two empty lists remove them. `nativeCards` also
+ * replaces the hero cards the game itself loads.
  */
 export const applySquadsOverlay = applyOverlay("start");
 

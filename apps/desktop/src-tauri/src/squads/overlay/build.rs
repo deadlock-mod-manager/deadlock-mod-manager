@@ -39,9 +39,10 @@ const PORTRAITS: [&str; 5] = [
 const CARD: &str = "_card_psd.vtex_c";
 
 /// A portrait at the path the game itself loads, which the overlay leaves out
-/// so the file behind it never changes mid-session; the HUD shows the copies
-/// under `squads/` instead. A precaution after a driver crash while the game
-/// created a hero card texture from a freed buffer; the cause is not proven.
+/// unless the player opts in, so the file behind it never changes mid-session;
+/// the HUD shows the copies under `squads/` instead. A precaution after a
+/// driver crash while the game created a hero card texture from a freed
+/// buffer; the cause is not proven.
 fn is_native_portrait(key: &str) -> bool {
   key.strip_prefix(HERO_IMAGES).is_some_and(|name| {
     !name.contains('/')
@@ -181,9 +182,9 @@ fn is_cosmetic(key: &str) -> bool {
 ///
 /// Every cosmetic path a `resolved.hidden` pak ships that no skin and no map file does
 /// gets the base game's file from `vanilla`, which is only opened when there is
-/// one; paths the base game lacks are left out. Native portraits are never
-/// packed, from skins or the base game: they only feed the copies. Together
-/// they may add at most `max_skin_bytes`, with the hero portraits copied under
+/// one; paths the base game lacks are left out. Native portraits, from skins
+/// or the base game, only feed the copies unless `native_cards`. Together they
+/// may add at most `max_skin_bytes`, with the hero portraits copied under
 /// `generation`.
 ///
 /// shortcut: a hidden path that another, still shown mounted pak also ships
@@ -196,6 +197,7 @@ pub(super) fn build_overlay(
   work: &Path,
   max_skin_bytes: u64,
   generation: u8,
+  native_cards: bool,
 ) -> Result<PathBuf, BuildError> {
   let map = open(original)?;
   let map_entries = map.list_entries();
@@ -234,7 +236,7 @@ pub(super) fn build_overlay(
         }
         sources.insert(key.clone(), pick_index);
         archive_of.insert(key.clone(), selections.len());
-        if !is_native_portrait(&key) {
+        if native_cards || !is_native_portrait(&key) {
           skin_bytes += archive.entry_size(&entry).unwrap_or(0);
           selected.push(entry);
         }
@@ -263,7 +265,7 @@ pub(super) fn build_overlay(
     for key in backfill {
       if let Some(size) = base_game.entry_size(&key) {
         sources.insert(key.clone(), resolved.shown.len());
-        if !is_native_portrait(&key) {
+        if native_cards || !is_native_portrait(&key) {
           skin_bytes += size;
           vanilla_entries.push(key);
         }
@@ -415,6 +417,7 @@ mod tests {
       work.path(),
       MAX_SKIN_BYTES,
       0,
+      false,
     ) {
       Ok(packed) => packed,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
@@ -458,6 +461,7 @@ mod tests {
       work.path(),
       MAX_SKIN_BYTES,
       0,
+      false,
     ) {
       Ok(packed) => packed,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),

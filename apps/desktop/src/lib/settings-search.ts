@@ -190,6 +190,11 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
         platforms: ["windows"],
       },
       {
+        titleKey: "squads.settings.hotSwap.nativeCards.title",
+        descriptionKey: "squads.settings.hotSwap.nativeCards.description",
+        platforms: ["windows"],
+      },
+      {
         titleKey: "squads.settings.hotSwap.iconHud.title",
         descriptionKey: "squads.settings.hotSwap.iconHud.description",
         platforms: ["windows"],

@@ -7,14 +7,16 @@ use crate::squads::overlay::{
 
 /// Rebuilds the mounted profile's overlay to show exactly `skins` (one per
 /// hero) and hide the mounted mods in `hidden`. At least one must be non-empty;
-/// `remove_squads_overlays` takes them out.
+/// `remove_squads_overlays` takes them out. `native_cards` also packs the hero
+/// portraits the game loads from their own paths.
 #[tauri::command]
 pub async fn apply_squads_overlay(
   map: SquadsOverlayMap,
   skins: Vec<SquadsOverlaySkin>,
   hidden: Vec<String>,
+  native_cards: bool,
 ) -> Result<SquadsOverlayOutcome, Error> {
-  overlay::apply_to_running_game(map, skins, hidden).await
+  overlay::apply_to_running_game(map, skins, hidden, native_cards).await
 }
 
 /// Where each skin of the profile the game mounted would be read from, as
