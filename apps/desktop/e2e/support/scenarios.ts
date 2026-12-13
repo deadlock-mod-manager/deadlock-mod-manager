@@ -174,7 +174,6 @@ import {
   networkDiagnosticsRoutes,
   prepareNetworkDiagnosticsWorld,
 } from "./network-diagnostics-fixtures";
-import { apiStatusDegradedRoutes } from "./api-status-fixtures";
 import { preparePerformanceWorld } from "./performance-fixtures";
 import {
   prepareSquadsFriendsWorld,
@@ -530,7 +529,20 @@ const apiStatusDegraded: Definition = {
   family: "diagnostics",
   spec: "api-status",
   phases: ["degraded"],
-  routes: apiStatusDegradedRoutes,
+  routes: async () => () => [
+    {
+      method: "GET",
+      path: "/",
+      status: 200,
+      body: JSON.stringify({
+        status: "degraded",
+        db: { alive: true },
+        redis: { alive: false, configured: true },
+        version: "e2e",
+        spec: "e2e",
+      }),
+    },
+  ],
 };
 const modUpdates: Definition = {
   ...defaults,

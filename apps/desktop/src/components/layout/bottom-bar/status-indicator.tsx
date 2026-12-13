@@ -17,7 +17,6 @@ export function StatusIndicator({
 }: {
   icon: PhosphorIcon;
   tooltip: ReactNode;
-  /** Names an icon-only status for assistive technology and tests. */
   label?: string;
   className?: string;
   to?: string;
