@@ -242,9 +242,11 @@ export const pickIconsKey = (
     ? nativeCards
       ? "wardrobe.status.withIconHudAndCards"
       : "wardrobe.status.withIconHud"
-    : ON_THE_WAY.has(kind)
-      ? "wardrobe.status.whenShown"
-      : "wardrobe.status.iconsNextLaunch";
+    : nativeCards
+      ? "wardrobe.status.withCards"
+      : ON_THE_WAY.has(kind)
+        ? "wardrobe.status.whenShown"
+        : "wardrobe.status.iconsNextLaunch";
 
 /** Whether a pick made with the game closed is what the hero now wears. */
 export const pickWornStatus = (
