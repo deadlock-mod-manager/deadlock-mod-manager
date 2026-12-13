@@ -8,6 +8,7 @@
     "types": ["bun"]
   },
   "include": [
+    "src/handlers/options.test.ts",
     "src/lib/redis-options.test.ts",
     "src/providers/game-banana/response.test.ts",
     "src/providers/game-banana/detail.test.ts",

@@ -32,6 +32,16 @@ export function createHandlerOptions(
         }
         return next();
       },
+      // Client interceptors see only procedure errors, not malformed requests.
+      onError((error) => {
+        // An ORPCError without a cause is a response the procedure chose.
+        if (
+          !(error instanceof ORPCError) ||
+          (error.status >= 500 && error.cause)
+        ) {
+          wideEventContext.get()?.fail(error);
+        }
+      }),
     ],
     interceptors: [
       onError((error) => {

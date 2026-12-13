@@ -57,6 +57,9 @@ interface ErrorResult {
   error: string;
 }
 
+/** The native parser rejected its input, such as a buffer that is not a VPK. */
+export class VpkParseError extends RuntimeError {}
+
 /**
  * Copies a string allocated by the native library and frees it. The symbols
  * return raw pointers because Bun's `cstring` return type hands back a JS
@@ -79,7 +82,7 @@ function decodeNativeResult<T>(result: Pointer | bigint | null): T {
   const parsed = JSON.parse(takeNativeString(result)) as T | ErrorResult;
   const errorResult = parsed as ErrorResult;
   if (errorResult.error) {
-    throw new RuntimeError(errorResult.error);
+    throw new VpkParseError(errorResult.error);
   }
   return parsed as T;
 }

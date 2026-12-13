@@ -67,7 +67,10 @@ if (process.env.DMM_MOD_ANALYSER_TEST_CHILD !== "1") {
       }
     },
   }));
-  mock.module("@deadlock-mods/vpk-parser", () => ({ VpkParser: class {} }));
+  mock.module("@deadlock-mods/vpk-parser", () => ({
+    VpkParseError: class {},
+    VpkParser: class {},
+  }));
 
   const { ModAnalyser } = await import("./mod-analyser");
 
