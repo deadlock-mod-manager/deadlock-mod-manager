@@ -792,7 +792,14 @@ export const createProfilesSlice: StateCreator<
       return "deleted";
     } catch (error) {
       if (switchedToFallback) {
-        set(activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods));
+        set((state) => {
+          const rolledBackTo =
+            state.profiles[DEFAULT_PROFILE_ID] ?? fallbackProfile;
+          return {
+            profiles: { ...state.profiles, [DEFAULT_PROFILE_ID]: rolledBackTo },
+            ...activateProfile(DEFAULT_PROFILE_ID, rolledBackTo.mods),
+          };
+        });
       }
       const log = logger
         .withMetadata({
@@ -1056,16 +1063,18 @@ export const createProfilesSlice: StateCreator<
         .info("Successfully switched profile gameinfo.gi path");
 
       const now = new Date();
-      set((state) => ({
-        ...activateProfile(profileId, targetProfile.mods),
-        profiles: {
-          ...state.profiles,
-          [profileId]: {
-            ...targetProfile,
-            lastUsed: now,
+      set((state) => {
+        // A download or install for the profile may have landed during the
+        // backend switch, so activate what the store holds now.
+        const target = state.profiles[profileId] ?? targetProfile;
+        return {
+          ...activateProfile(profileId, target.mods),
+          profiles: {
+            ...state.profiles,
+            [profileId]: { ...target, lastUsed: now },
           },
-        },
-      }));
+        };
+      });
 
       await get().syncProfileEnabledMods(profileId);
     } catch (error) {
@@ -1604,43 +1613,42 @@ export const createProfilesSlice: StateCreator<
           })
           .info("Syncing unknown profile folders to state");
 
-        const newProfiles: Record<ProfileId, ModProfile> = {};
+        let addedCount = 0;
+        set((state) => {
+          const recovered: Record<ProfileId, ModProfile> = {};
 
-        for (const folderName of unknownFolders) {
-          const { profileId, displayName } =
-            getRecoveredProfileDetails(folderName);
-          const existingProfile = profiles[profileId];
+          for (const folderName of unknownFolders) {
+            const { profileId, displayName } =
+              getRecoveredProfileDetails(folderName);
+            const existingProfile = state.profiles[profileId];
 
-          newProfiles[profileId] = existingProfile
-            ? {
-                ...existingProfile,
-                folderName,
-                name: shouldReplaceRecoveredProfileName(existingProfile)
-                  ? displayName
-                  : existingProfile.name,
-              }
-            : {
-                id: profileId,
-                name: displayName,
-                description: RECOVERED_PROFILE_DESCRIPTION,
-                createdAt: new Date(),
-                lastUsed: new Date(),
-                enabledMods: {},
-                isDefault: false,
-                folderName,
-                mods: [],
-              };
-        }
+            recovered[profileId] = existingProfile
+              ? {
+                  ...existingProfile,
+                  folderName,
+                  name: shouldReplaceRecoveredProfileName(existingProfile)
+                    ? displayName
+                    : existingProfile.name,
+                }
+              : {
+                  id: profileId,
+                  name: displayName,
+                  description: RECOVERED_PROFILE_DESCRIPTION,
+                  createdAt: new Date(),
+                  lastUsed: new Date(),
+                  enabledMods: {},
+                  isDefault: false,
+                  folderName,
+                  mods: [],
+                };
+          }
 
-        set((state) => ({
-          profiles: {
-            ...state.profiles,
-            ...newProfiles,
-          },
-        }));
+          addedCount = Object.keys(recovered).length;
+          return { profiles: { ...state.profiles, ...recovered } };
+        });
 
         logger
-          .withMetadata({ count: Object.keys(newProfiles).length })
+          .withMetadata({ count: addedCount })
           .info("Added unknown profiles to state");
       }
       return result;
