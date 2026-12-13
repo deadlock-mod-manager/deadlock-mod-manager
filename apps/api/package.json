@@ -1,6 +1,9 @@
 {
   "name": "@deadlock-mods/api",
   "version": "3.10.0",
+  "exports": {
+    "./routers": "./src/routers/index.ts"
+  },
   "scripts": {
     "test": "bun test",
     "build": "tsdown",

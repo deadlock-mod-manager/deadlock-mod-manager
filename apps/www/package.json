@@ -9,6 +9,7 @@
     "start": "bun run server.ts",
     "serve": "vite preview",
     "test": "vitest run",
+    "check-types:src": "bun check --no-script -p tsconfig.typecheck.json",
     "og:generate": "tsx tools/generate-og-images.tsx"
   },
   "dependencies": {
@@ -39,6 +40,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@deadlock-mods/api": "workspace:*",
     "@deadlock-mods/crosshair": "workspace:*",
     "@deadlock-mods/kv-parser": "workspace:*",
     "@deadlock-mods/shared": "workspace:*",

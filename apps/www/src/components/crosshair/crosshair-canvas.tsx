@@ -20,7 +20,6 @@ export function CrosshairCanvas({
   config,
   interactive = true,
   width,
-  _height,
   className,
   background,
 }: CrosshairCanvasProps) {
