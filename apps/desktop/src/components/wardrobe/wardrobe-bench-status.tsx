@@ -7,7 +7,6 @@ import { pickStatusText } from "./wardrobe-pick-status";
 const PAUSES: ReadonlySet<PickStatus["kind"]> = new Set([
   "paused",
   "pausedNoLog",
-  "pausedMember",
 ]);
 
 /** That the skin test bench holds the hero, and why its build did not go in. */

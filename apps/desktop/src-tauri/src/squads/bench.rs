@@ -5,20 +5,22 @@
 //! It reads only the picked file and writes only `<mods store>/skin-bench/`:
 //! the overlay commands keep taking no path from the webview.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
-use source2_model::vpk_extract::VpkArchive;
+use source2_model::vpk_extract::{VpkArchive, entry_key};
 use tauri::Emitter;
 use ts_rs::TS;
 
 use super::overlay;
 use crate::app_runtime::AppHandle;
+use crate::commands::state::mods_store_path;
 use crate::errors::Error;
 
 pub const SKIN_BENCH_EVENT: &str = "skin-bench-updated";
@@ -89,7 +91,12 @@ fn complete_vpk_paths(path: &Path) -> Result<Vec<String>, Error> {
   if paths.is_empty() {
     return Err(Error::InvalidInput("The VPK has no files".into()));
   }
+  let mut seen = HashSet::with_capacity(paths.len());
   for entry in &paths {
+    // Lookups always return the first record for a normalized path.
+    if !seen.insert(entry_key(entry)) {
+      return Err(Error::InvalidInput(format!("Duplicate VPK entry: {entry}")));
+    }
     let size = archive
       .entry_size(entry)
       .ok_or_else(|| Error::InvalidInput(format!("Not a readable VPK: {entry} has no size")))?;
@@ -132,24 +139,57 @@ fn stamp(path: &Path) -> Stamp {
   Some((metadata.len(), metadata.modified().ok()?))
 }
 
-/// Copies each rebuild once the source looks the same twice in a row, since
-/// build tools write in several steps, until the bench stops or starts again.
-fn follow(app_handle: &AppHandle, source: &Path, session: u64, mut copied: Stamp) {
-  let mut last = copied;
+const RETRY_DELAY: Duration = Duration::from_secs(5);
+
+struct RebuildWatch {
+  last: Stamp,
+  next_attempt: Option<Instant>,
+}
+
+impl RebuildWatch {
+  fn new(copied: Stamp) -> Self {
+    Self {
+      last: copied,
+      next_attempt: None,
+    }
+  }
+
+  fn poll(
+    &mut self,
+    source: &Path,
+    store: &Path,
+    observed: Stamp,
+    now: Instant,
+  ) -> Option<Result<Option<String>, Error>> {
+    if observed != self.last {
+      self.last = observed;
+      // Build tools write in several steps. Wait for a second matching poll.
+      self.next_attempt = observed.map(|_| now);
+      return None;
+    }
+    if now < self.next_attempt? {
+      return None;
+    }
+    let result = copy_build(source, store);
+    // Invalid archives need another build. A locked file can recover on its own.
+    self.next_attempt = matches!(result, Err(Error::Io(_))).then_some(now + RETRY_DELAY);
+    Some(result)
+  }
+}
+
+fn follow(app_handle: &AppHandle, source: &Path, session: u64, copied: Stamp) {
+  let mut watch = RebuildWatch::new(copied);
   loop {
     std::thread::sleep(POLL);
-    let now = stamp(source);
-    let settled = now.is_some() && now == last && now != copied;
-    last = now;
+    let observed = stamp(source);
     let mut guard = bench();
     let Some(current) = guard.as_mut().filter(|bench| bench.session == session) else {
       return;
     };
-    if !settled {
+    let Some(result) = watch.poll(source, &current.store, observed, Instant::now()) else {
       continue;
-    }
-    copied = now;
-    match copy_build(source, &current.store) {
+    };
+    match result {
       Ok(hero) => {
         current.state.revision += 1;
         current.state.hero = hero;
@@ -157,8 +197,12 @@ fn follow(app_handle: &AppHandle, source: &Path, session: u64, mut copied: Stamp
         log::info!("Skin test bench copied build {}", current.state.revision);
       }
       Err(error) => {
-        log::warn!("Skin test bench could not copy a rebuild: {error}");
-        current.state.error = Some(error.to_string());
+        let message = error.to_string();
+        if current.state.error.as_ref() == Some(&message) {
+          continue;
+        }
+        log::warn!("Skin test bench could not copy a rebuild: {message}");
+        current.state.error = Some(message);
       }
     }
     // Sent under the lock, so a stop answers only after it.
@@ -170,18 +214,21 @@ fn follow(app_handle: &AppHandle, source: &Path, session: u64, mut copied: Stamp
 
 /// Copies `source` and follows its rebuilds, replacing any bench running.
 /// Nothing changes when the first copy fails.
-pub fn start(app_handle: AppHandle, source: &str, store: PathBuf) -> Result<SkinBench, Error> {
+pub fn start(app_handle: AppHandle, source: &str) -> Result<SkinBench, Error> {
   let source = checked_source(source)?;
   let mut guard = bench();
+  let store = mods_store_path()?;
   // Taken before the copy, so a rebuild during it is copied next.
   let copied = stamp(&source);
-  let hero = copy_build(&source, &store)?;
   let session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
   let revision = guard.as_ref().map_or(1, |bench| bench.state.revision + 1);
+  // Spawn before replacing the copy. The follower must acquire this lock
+  // and find its session before it can write anything.
   let followed = source.clone();
   std::thread::Builder::new()
     .name("skin-bench".into())
     .spawn(move || follow(&app_handle, &followed, session, copied))?;
+  let hero = copy_build(&source, &store)?;
   let state = SkinBench {
     source: source.display().to_string(),
     hero,
@@ -216,23 +263,25 @@ pub fn stop() {
 }
 
 /// Deletes a copy an earlier run left, unless a bench already runs.
-pub fn remove_leftover(store: &Path) {
+pub fn remove_leftover() {
   let guard = bench();
   if guard.is_none()
-    && let Err(error) = remove_copy(store)
+    && let Err(error) = mods_store_path().and_then(|store| remove_copy(&store))
   {
     log::warn!("Could not delete a skin test bench copy an earlier run left: {error}");
   }
 }
 
-/// Refuses `action` while a bench runs: its rebuilds keep landing in the store.
-pub fn ensure_stopped(action: &str) -> Result<(), Error> {
-  if bench().is_some() {
+/// Hold this guard before taking the manager and through the whole store
+/// operation, so a new bench cannot start with a stale destination.
+pub(crate) fn lock_stopped(action: &str) -> Result<impl Drop, Error> {
+  let guard = bench();
+  if guard.is_some() {
     return Err(Error::InvalidInput(format!(
       "Stop the skin test bench before {action}"
     )));
   }
-  Ok(())
+  Ok(guard)
 }
 
 pub fn current() -> Option<SkinBench> {
@@ -320,6 +369,59 @@ mod tests {
 
     assert_eq!(fs::read(copy_of(&store)).unwrap(), good);
     assert_eq!(fs::read_dir(bench_dir(&store)).unwrap().count(), 1);
+  }
+
+  #[test]
+  fn a_duplicate_path_cannot_hide_a_truncated_entry() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("skin.vpk");
+    pack(
+      &source,
+      &[
+        ("materials/alpha.vmat_c", &[1; 4096]),
+        ("materials/bravo.vmat_c", &[2; 4096]),
+      ],
+    );
+    let mut bytes = fs::read(&source).unwrap();
+    let second = bytes.windows(5).position(|name| name == b"bravo").unwrap();
+    bytes[second..second + 5].copy_from_slice(b"ALPHA");
+    bytes.truncate(bytes.len() - 2048);
+    fs::write(&source, bytes).unwrap();
+    assert!(complete_vpk_paths(&source).is_err());
+  }
+
+  #[test]
+  fn a_locked_destination_retries_without_another_rebuild() {
+    let temp = tempfile::tempdir().unwrap();
+    let (source, store) = (temp.path().join("skin.vpk"), temp.path().join("mods"));
+    pack(&source, &[("materials/a.vmat_c", b"first")]);
+    let mut watch = RebuildWatch::new(stamp(&source));
+    copy_build(&source, &store).unwrap();
+    pack(&source, &[("materials/a.vmat_c", b"second build")]);
+
+    let blocked = copy_of(&store);
+    fs::remove_file(&blocked).unwrap();
+    fs::create_dir(&blocked).unwrap();
+    let now = Instant::now();
+    let observed = stamp(&source);
+    assert!(watch.poll(&source, &store, observed, now).is_none());
+    assert!(matches!(
+      watch.poll(&source, &store, observed, now),
+      Some(Err(Error::Io(_)))
+    ));
+    fs::remove_dir(&blocked).unwrap();
+    assert!(watch.poll(&source, &store, observed, now + POLL).is_none());
+    let retry = now + RETRY_DELAY;
+    watch
+      .poll(&source, &store, observed, retry)
+      .unwrap()
+      .unwrap();
+    assert_eq!(fs::read(blocked).unwrap(), fs::read(&source).unwrap());
+    assert!(
+      watch
+        .poll(&source, &store, observed, retry + RETRY_DELAY)
+        .is_none()
+    );
   }
 
   #[test]

@@ -1,5 +1,4 @@
 use crate::app_runtime::AppHandle;
-use crate::commands::state::mods_store_path;
 use crate::errors::Error;
 use crate::squads::bench::{self, SkinBench};
 
@@ -15,8 +14,7 @@ async fn blocking<T: Send + 'static>(
 /// time it is rebuilt, until `stop_skin_bench`.
 #[tauri::command]
 pub async fn start_skin_bench(app_handle: AppHandle, path: String) -> Result<SkinBench, Error> {
-  let store = mods_store_path()?;
-  blocking(move || bench::start(app_handle, &path, store)).await
+  blocking(move || bench::start(app_handle, &path)).await
 }
 
 #[tauri::command]
