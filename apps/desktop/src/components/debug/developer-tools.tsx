@@ -15,6 +15,7 @@ import {
 import { useMatchSyncToggle } from "@/hooks/use-match-sync-toggle";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { useWhatsNew } from "@/hooks/use-whats-new";
+import { useNightlyAdvisoryDialog } from "@/lib/nightly-advisory";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import { usePersistedStore } from "@/lib/store";
 
@@ -32,6 +33,7 @@ export const DeveloperTools = () => {
   );
   const { showOnboarding } = useOnboarding();
   const { reset: resetWhatsNew } = useWhatsNew();
+  const showNightlyAdvisory = useNightlyAdvisoryDialog((state) => state.show);
   const [expanded, setExpanded] = useState(false);
   const localMods = usePersistedStore((s) => s.localMods);
   const confirm = useConfirm();
@@ -104,6 +106,9 @@ export const DeveloperTools = () => {
 
           <Button onClick={resetWhatsNew} variant='outline'>
             {t("debug.resetWhatsNew")}
+          </Button>
+          <Button onClick={() => showNightlyAdvisory("2.3")} variant='outline'>
+            {t("debug.previewNightlyAdvisory")}
           </Button>
         </div>
       </section>

@@ -57,7 +57,7 @@ pub(crate) fn endpoints_for(channel: &UpdateChannel) -> &'static [&'static str] 
 
 const CHANNEL_FILE: &str = "update-channel.json";
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum UpdateChannel {
   Stable,

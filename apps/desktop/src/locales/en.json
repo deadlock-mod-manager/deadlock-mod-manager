@@ -6509,6 +6509,23 @@
       "github": "View the source on GitHub"
     }
   },
+  "nightlyAdvisory": {
+    "title": "This nightly is unstable",
+    "description": "We're reworking core parts of the app. Until the next release, nightly builds may crash or break mod installs.",
+    "installed": "Installed",
+    "recommended": "Recommended",
+    "installedNightly": "{{version}} nightly, built {{date}}",
+    "recommendedStable": "{{version}} stable",
+    "switchNote": "Switching downloads stable {{version}} and restarts the app. Your settings, profiles, and downloaded mods are kept.",
+    "acknowledge": "I understand and want to stay on nightly.",
+    "keepNightly": "Keep using nightly",
+    "switchToStable": "Switch to stable {{version}}",
+    "checking": "Checking for stable {{version}}...",
+    "downloading": "Downloading {{progress}}%",
+    "noStableRelease": "No stable release is available for this installation yet. Your update channel is now Stable.",
+    "badge": "Unstable",
+    "badgeLabel": "This nightly is unstable. Show details."
+  },
   "branding": {
     "nightlyBuild": "Nightly",
     "fullBuildVersion": "Full build: {{version}}",
@@ -8826,6 +8843,7 @@
     "simulateMatchSyncNewInstall": "Simulate new install",
     "simulateMatchSyncUpdate": "Simulate update",
     "resetWhatsNew": "Reset What’s New",
+    "previewNightlyAdvisory": "Preview nightly warning",
     "files": "Mod files",
     "links": "Deep links",
     "tools": "Developer tools",

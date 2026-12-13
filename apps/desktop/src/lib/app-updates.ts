@@ -6,6 +6,8 @@ import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("app-updates");
 
+export const UPDATE_CHANNEL_QUERY_KEY = ["update-channel"] as const;
+
 export interface UpdateContext {
   channel: "stable" | "nightly";
   runtime: "wry" | "cef";
