@@ -419,14 +419,17 @@ const hideoutState = (outcome: SquadsOverlayOutcome): HideoutState => {
 const updateHideout = async (
   skins: SquadsOverlaySkin[],
   hidden: string[],
-  nativeCards: boolean,
   heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ): Promise<boolean> => {
   if (!wanted() || (await pausedForMatchmaking())) return false;
   let outcome: SquadsOverlayOutcome;
   try {
-    outcome = await applyHideoutOverlay(skins, hidden, nativeCards);
+    outcome = await applyHideoutOverlay(
+      skins,
+      hidden,
+      usePersistedStore.getState().squadsNativeCards,
+    );
   } catch (error) {
     logger.withError(error).warn("Could not prepare skins for the hideout");
     setHideout({ kind: "ready" });
@@ -472,14 +475,7 @@ const queueHideout = (
     hideoutQueue = hideoutQueue
       .then(async () => {
         if (request !== hideoutRequest) return;
-        // Read at each try, so a retry follows a card setting turned off since.
-        const waits = await updateHideout(
-          skins,
-          hidden,
-          usePersistedStore.getState().squadsNativeCards,
-          heroes,
-          wanted,
-        );
+        const waits = await updateHideout(skins, hidden, heroes, wanted);
         if (waits && request === hideoutRequest) {
           hideoutRetry = setTimeout(attempt, HIDEOUT_RETRY_MS);
         }
