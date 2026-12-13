@@ -1585,26 +1585,7 @@ export const createProfilesSlice: StateCreator<
             profileIds: profilesToRemove,
           })
           .info("Removing profiles that no longer exist in filesystem");
-
-        set((state) => {
-          const newProfiles = { ...state.profiles };
-          for (const profileId of profilesToRemove) {
-            delete newProfiles[profileId];
-          }
-          if (!profilesToRemove.includes(state.activeProfileId)) {
-            return { profiles: newProfiles };
-          }
-          // Keep the Library usable even if gameinfo.gi still points at the deleted profile.
-          const fallbackProfile =
-            newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
-          return {
-            profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
-            ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
-            pendingDefaultProfileSwitch: true,
-          };
-        });
       }
-
       if (unknownFolders.length > 0) {
         logger
           .withMetadata({
@@ -1612,45 +1593,58 @@ export const createProfilesSlice: StateCreator<
             folders: unknownFolders,
           })
           .info("Syncing unknown profile folders to state");
-
-        let addedCount = 0;
-        set((state) => {
-          const recovered: Record<ProfileId, ModProfile> = {};
-
-          for (const folderName of unknownFolders) {
-            const { profileId, displayName } =
-              getRecoveredProfileDetails(folderName);
-            const existingProfile = state.profiles[profileId];
-
-            recovered[profileId] = existingProfile
-              ? {
-                  ...existingProfile,
-                  folderName,
-                  name: shouldReplaceRecoveredProfileName(existingProfile)
-                    ? displayName
-                    : existingProfile.name,
-                }
-              : {
-                  id: profileId,
-                  name: displayName,
-                  description: RECOVERED_PROFILE_DESCRIPTION,
-                  createdAt: new Date(),
-                  lastUsed: new Date(),
-                  enabledMods: {},
-                  isDefault: false,
-                  folderName,
-                  mods: [],
-                };
-          }
-
-          addedCount = Object.keys(recovered).length;
-          return { profiles: { ...state.profiles, ...recovered } };
-        });
-
-        logger
-          .withMetadata({ count: addedCount })
-          .info("Added unknown profiles to state");
       }
+      if (profilesToRemove.length === 0 && unknownFolders.length === 0) {
+        return result;
+      }
+
+      // One update, from the store as it is now: a renamed folder removes and
+      // recovers the same profile id, which keeps its mods and metadata.
+      set((state) => {
+        const newProfiles = { ...state.profiles };
+        for (const profileId of profilesToRemove) {
+          delete newProfiles[profileId];
+        }
+
+        for (const folderName of unknownFolders) {
+          const { profileId, displayName } =
+            getRecoveredProfileDetails(folderName);
+          const existingProfile = state.profiles[profileId];
+
+          newProfiles[profileId] = existingProfile
+            ? {
+                ...existingProfile,
+                folderName,
+                name: shouldReplaceRecoveredProfileName(existingProfile)
+                  ? displayName
+                  : existingProfile.name,
+              }
+            : {
+                id: profileId,
+                name: displayName,
+                description: RECOVERED_PROFILE_DESCRIPTION,
+                createdAt: new Date(),
+                lastUsed: new Date(),
+                enabledMods: {},
+                isDefault: false,
+                folderName,
+                mods: [],
+              };
+        }
+
+        if (newProfiles[state.activeProfileId]) {
+          return { profiles: newProfiles };
+        }
+        // The fallback switch failed. The deleted profile still cannot stay
+        // active; the next switch or launch rewrites gameinfo.gi.
+        const fallbackProfile =
+          newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
+        return {
+          profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
+          ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
+          pendingDefaultProfileSwitch: true,
+        };
+      });
       return result;
     } catch (error) {
       logger.withError(error).error("Failed to sync profiles with filesystem");

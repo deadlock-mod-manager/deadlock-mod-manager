@@ -207,6 +207,28 @@ describe("syncing profiles with the filesystem", () => {
     ).toEqual(["99"]);
   });
 
+  it("keeps a profile's mods when its folder was renamed", async () => {
+    const store = createTestStore();
+    const renamedId = createProfileId("profile_123_abc");
+    profileTestBackend.listProfileFolders = async () => ["profile_123_abc_New"];
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [renamedId]: {
+          ...profileFor("profile_123_abc", [modFor("42")]),
+          folderName: "profile_123_abc_Old",
+        },
+      },
+      activeProfileId: defaultProfileId,
+    });
+
+    await store.getState().syncProfilesWithFilesystem();
+
+    const renamed = store.getState().profiles[renamedId];
+    expect(renamed?.folderName).toBe("profile_123_abc_New");
+    expect(renamed?.mods.map((mod) => mod.remoteId)).toEqual(["42"]);
+  });
+
   it("reports a failed folder scan and lets the user retry", async () => {
     const store = createTestStore();
     const { syncProfilesWithFilesystem } = store.getState();
