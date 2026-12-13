@@ -620,7 +620,11 @@ export const updateNextMatch = async (
   const hidden = () => [...new Set(resolved.flatMap(({ hero }) => hero.hide))];
   const applyIfWanted = async () =>
     resolved.length > 0 && wanted() && !(await readMatchmakingPause())
-      ? applySquadsOverlay(skins(), hidden(), state.squadsNativeCards)
+      ? applySquadsOverlay(
+          skins(),
+          hidden(),
+          usePersistedStore.getState().squadsNativeCards,
+        )
       : null;
   try {
     let outcome = await applyIfWanted();
