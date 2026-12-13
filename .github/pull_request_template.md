@@ -4,8 +4,8 @@ Use a conventional commit title in plain language, such as
 "fix(desktop): keep disabled mods disabled after a profile switch".
 A small change can cover the sections below in a few sentences without headings.
 
-First line: "Closes #123" for a bug fix, or a link to the approved proposal or
-discussion for a feature.
+First line: "Closes #123". Without write access, the issue needs the
+`accepted` label from a maintainer.
 -->
 
 ## Problem

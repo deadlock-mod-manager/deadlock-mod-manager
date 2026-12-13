@@ -571,7 +571,7 @@ Reviewing a PR takes longer than writing one. These rules keep each PR quick to 
 - **One problem per PR.** Include every change that fix or feature needs across the desktop app, API, shared packages, tests, and docs. Cleanup, refactors, and a second fix go in their own PRs.
 - **Show that it works.** Say how you found the problem, how you checked the change, and what you saw. "Tests pass" is not evidence. UI changes need before and after screenshots, and a short recording when the change is about motion or timing. Upload them to the PR instead of committing them.
 - **Discuss a change to intended behavior before you build it**; see [New Features](#new-features). Restoring documented or agreed behavior is a bug fix.
-- **Title and links.** Use a conventional commit title in plain language. For a bug fix, link the issue with `Closes #123`. For a feature, link the approved proposal or discussion.
+- **Title and links.** Use a conventional commit title in plain language. Link the issue with `Closes #123`. Without write access, you can have three PRs open at a time, and the issue needs the `accepted` label, which a maintainer adds once they agree on the bug or feature.
 - **Breaking changes and changesets.** Call out breaking changes and migrations, and add a changeset (`pnpm changeset`) for a user-visible change.
 - **AI assistance.** Disclose significant use per the [AI Policy](./AI_POLICY.md).
 
