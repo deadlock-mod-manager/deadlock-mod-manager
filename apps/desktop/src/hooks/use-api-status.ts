@@ -4,16 +4,10 @@ import {
   REFETCH_INTERVAL_API_HEALTH,
   STALE_TIME_API,
 } from "@/lib/query-constants";
+import { type ApiHealthData, type ApiStatus, resolveApiStatus } from "./api-status";
 
-export type ApiStatus = "healthy" | "degraded" | "offline" | "unknown";
-
-export interface ApiHealthData {
-  status: string;
-  db: { alive: boolean };
-  redis: { alive: boolean; configured: boolean };
-  version: string;
-  spec: string;
-}
+export type { ApiHealthData, ApiStatus };
+export { resolveApiStatus };
 
 export const useApiStatus = () => {
   const { data, isLoading, error, isError } = useQuery({
@@ -27,27 +21,8 @@ export const useApiStatus = () => {
     meta: { skipGlobalErrorHandler: true },
   });
 
-  const getApiStatus = (): ApiStatus => {
-    if (isLoading && !data) return "unknown";
-    if (isError || !data) return "offline";
-
-    const { status, db, redis } = data;
-
-    // If main status is not "ok", consider it offline
-    if (status !== "ok") return "offline";
-
-    // If database is down, consider it offline
-    if (!db.alive) return "offline";
-
-    // If redis is configured but not alive, consider it degraded
-    if (redis.configured && !redis.alive) return "degraded";
-
-    // Everything looks good
-    return "healthy";
-  };
-
   return {
-    status: getApiStatus(),
+    status: resolveApiStatus(data, { isLoading, isError }),
     data,
     isLoading: isLoading && !data,
     error,
