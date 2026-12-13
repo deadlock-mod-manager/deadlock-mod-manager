@@ -43,6 +43,7 @@ Key directories:
 - Use the initialized structured logger instead of `console.*`; follow [logging-best-practices](.agents/skills/logging-best-practices/SKILL.md) when adding or changing logging.
 - Let names, types, and small functions carry intent; add a comment only for an external constraint, non-obvious invariant, or exported API contract that the code cannot express (see [coding conventions](.agents/context/CODING.md#comments-and-validation)). Validate external data, user input, and destructive operations; trust typed internal contracts and let programming errors surface. Catch errors when recovery or useful context is possible.
 - Use `react-i18next` for any user-facing strings (check `apps/desktop/src/locales/`)
+- Always run [review-copy](.agents/skills/review-copy/SKILL.md) before finishing any task that adds, changes, or reviews user-facing text anywhere in the repo, including changesets.
 - Use React Query mutations for async operations, not manual useState loading
 - Keep React files focused on one component or responsibility. Extract substantial child components with their owning types, hooks, and helpers; avoid nested component definitions. Follow [split-react-components](.agents/skills/split-react-components/SKILL.md) when a file accumulates multiple components, preserving state ownership and behavior.
 - When debugging or verifying desktop UI, IPC, or Tauri commands, use **tauri-mcp-server** through [verify-desktop](.agents/skills/verify-desktop/SKILL.md); ask the user to start the dev server — do not start it yourself

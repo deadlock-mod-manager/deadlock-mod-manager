@@ -31,7 +31,7 @@ export const ModSourceIcon = ({
       <TooltipTrigger asChild>
         <span
           tabIndex={0}
-          aria-label={`${sourceLabel}${host ? ` · ${host}` : ""}`}
+          aria-label={host ? `${sourceLabel} (${host})` : sourceLabel}
           className='inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
           onClick={(event) => event.stopPropagation()}>
           {local ? (

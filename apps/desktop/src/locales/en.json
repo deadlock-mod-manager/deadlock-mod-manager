@@ -45,7 +45,7 @@
     "presetName": "Preset name",
     "savePreset": "Save",
     "deletePreset": "Delete preset {{name}}",
-    "presetHint": "Keep your usual locations one click away.",
+    "presetHint": "Save your current selection as a preset.",
     "playedPreset": "Where I play",
     "playedPresetHint": "Block every location you had no matches on in the last {{months}} months",
     "recentMatches_one": "{{count}} match",
@@ -102,10 +102,10 @@
     "description": "Browse mods from GameBanana and sources you add yourself.",
     "add": "Add source",
     "addTitle": "Add a mod source",
-    "addDescription": "Paste a source descriptor URL. Review its name and network origins before adding it.",
+    "addDescription": "Paste the mod source link. Check its name and the websites it can contact before adding it.",
     "descriptorUrl": "Descriptor URL",
     "preview": "Preview source",
-    "acceptOrigins": "This source can contact these origins for catalog data, downloads, and images:",
+    "acceptOrigins": "This source can use the following websites for mod listings, downloads and images:",
     "builtIn": "Built-in",
     "synced": "Synced",
     "disabled": "Disabled",
@@ -117,7 +117,7 @@
     "more": "More options for {{name}}",
     "remove": "Remove source",
     "removeTitle": "Remove {{name}}?",
-    "removeDescription": "Installed and downloaded mods stay in your library with their source details. This source will stop browsing and checking for updates. You can add it again later.",
+    "removeDescription": "Your installed and downloaded mods stay in your library with their source details. DMM stops showing this catalog and checking it for updates. You can add the source again later.",
     "authorExample": "Publish your own source",
     "selectSource": "Mod source",
     "switcherLabel": "Source",
@@ -321,7 +321,7 @@
         },
         "turnOff": {
           "title": "Undo anytime",
-          "body": "Turn off puts back every value it replaced. Your configs stay saved."
+          "body": "Turning off the config restores your previous settings and keeps any video changes you made in game. Your config stays saved."
         },
         "updates": {
           "title": "Survives game updates",
@@ -887,7 +887,7 @@
       "turnOff": "Turn off",
       "turnOffConfirm": {
         "title": "Turn off {{name}}?",
-        "body": "The mod manager removes the lines it added to gameinfo.gi and puts back the values they replaced, in video.txt too. Your configs and tweaks stay saved."
+        "body": "DMM removes the config from gameinfo.gi and restores previous video settings except those you changed in game. Your configs and tweaks stay saved."
       }
     },
     "activeStatus": {
@@ -1258,7 +1258,7 @@
       "editPool": "Edit pool",
       "poolTitle": "Shuffle pool",
       "poolCount": "{{count}} of {{total}}",
-      "poolHint": "Each launch wears one of these at random. You find out which in game.",
+      "poolHint": "Each time you launch Deadlock, your hero wears a random skin from this pool.",
       "poolNeedsMore": "Pick at least 2 to shuffle {{hero}}.",
       "poolOff": "Turn on the skin randomizer at the top to use this pool.",
       "selectAll": "Select all",
@@ -1289,7 +1289,7 @@
       "allTime": "All time",
       "about": "About stats filters",
       "reset": "Reset",
-      "hint": "Standard ranked and unranked matches only. History widgets, hero and item performance, and their global comparisons use these filters. With an end date but no start, item stats and global comparisons cover the 30 days before the end. Squad and widgets with their own API queries keep their own scope.",
+      "hint": "These filters apply to standard ranked and unranked matches in History, hero stats, item stats and global comparisons. If you select only an end date, item stats and global comparisons use the preceding 30 days. Squad and some charts use separate filters.",
       "squad": "Squad uses its own available match history. Match mode and date filters do not apply here."
     },
     "tabs": {
@@ -4708,7 +4708,7 @@
         "title": "Update in-game portraits",
         "description": "The app builds Hero Skin Portraits from the game's current HUD at launch. Disabling or deleting the mod turns this option off.",
         "modDescription": "Updates hero portraits in the top bar and kill feed when skins change between matches. The app removes this mod after the game closes.",
-        "outdated": "Hero Skin Portraits is off for this launch because the game's HUD layout is incompatible. You can still change skins between matches.",
+        "outdated": "Hero Skin Portraits is off for this launch because it doesn't support this version of Deadlock yet. You can still change skins between matches.",
         "unchecked": "The app couldn't check the game's HUD, so Hero Skin Portraits is off for this launch. You can still change skins between matches.",
         "overridden": "Hero Skin Portraits is inactive because {{mods}} changes the HUD."
       },
@@ -4763,13 +4763,13 @@
         },
         "steps": {
           "eyebrow": "HOW IT WORKS",
-          "title": "Three things happen. You only choose what you share and what you accept.",
+          "title": "Choose which skins to share and whose skins to use.",
           "mainsTitle": "You pick your main heroes",
-          "mainsBody": "Friends get the skin you wear on each one. Every other hero stays private.",
+          "mainsBody": "Pick main heroes to share only their skins. With sharing on and no heroes selected, you share all eligible active skins.",
           "shared": "Shared",
           "private": "Private",
           "downloadTitle": "Your squad gets them",
-          "downloadBody": "Each friend's app downloads your skins from GameBanana. Skins travel as mod names, never files.",
+          "downloadBody": "Friends download your skins directly from GameBanana. DMM shares the mod IDs and your file selections.",
           "downloadInitial": "M",
           "downloadWhere": "On Mina's PC",
           "downloadWhat": "Getting your Monochrome Haze",
@@ -4788,7 +4788,7 @@
         }
       },
       "setup": {
-        "subtitle": "Signed in as {{name}}. One last thing before your squad gets going.",
+        "subtitle": "Signed in as {{name}}. Choose your sharing settings.",
         "title": "How should your squad handle skins?",
         "share": {
           "title": "Share my skins with my squad",
@@ -4964,7 +4964,7 @@
       "exceptions": {
         "title": "Exceptions",
         "manage": "Manage",
-        "dialogDescription": "Lasting choices about friends' skins, each with the way back.",
+        "dialogDescription": "Review or undo your choices for friends' skins.",
         "none": "None yet. Heroes that keep your skin, skins you never wear and friends set to Off show up here.",
         "kept_one": "{{count}} hero keeps your skin",
         "kept_other": "{{count}} heroes keep your skin",
@@ -5016,7 +5016,7 @@
         "iconHud": {
           "title": "Update in-game portraits",
           "description": "Update the top bar and kill feed when skins change. The app builds Hero Skin Portraits from the game's current HUD at your next modded launch. Disabling or deleting the mod turns this off.",
-          "ranked": "The portrait HUD stays loaded until you restart Deadlock, even while swaps are paused. Before ranked, turn it off and restart the game."
+          "ranked": "Hero Skin Portraits stays active even when skin changes are paused. Turn it off and restart Deadlock before playing ranked."
         },
         "status": {
           "gameClosed": "Starts working when you launch the game.",
@@ -5151,7 +5151,7 @@
         },
         "incompatible": {
           "title": "{{host}} runs a different version",
-          "body": "This app and the server don't speak the same version. Update the app, or ask whoever runs the server to update it."
+          "body": "The app and server use different versions. Update DMM or ask the server owner to update the server."
         },
         "waiting": {
           "body": "Finish in your browser, then come back here.",
@@ -5215,7 +5215,7 @@
         },
         "failed": {
           "title": "Couldn't load your squad yet",
-          "builtIn": "Nothing is saved from before, so there's nothing to show. Try again in a moment.",
+          "builtIn": "No saved squad data is available. Try again in a moment.",
           "own": "Nothing is saved from before, so there's nothing to show. Try again in a moment, and check that {{host}} is the right address."
         },
         "notFound": {
@@ -5434,7 +5434,7 @@
       "live": "Showing in game now.",
       "keeps": "Kept after you close the game.",
       "iconsNextLaunch": "Most hero portraits update after a match. Some icons, like the in-match top bar, update the next time you start the game.",
-      "whenShown": "Model and voice: from your next match · Some icons: next time you start the game",
+      "whenShown": "Your model and voice change next match. Some icons update when you restart Deadlock.",
       "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin.",
       "withIconHudAndCards": "Model, voice, most portraits, the loading screen and Select Hero art update from your next match.",
       "withCards": "Model, voice, the loading screen and Select Hero art update from your next match. Some icons update the next time you start the game."
@@ -5494,7 +5494,7 @@
     "remoteInstall": "Remote Install",
     "remoteInstallDescription": "Queue mods on GameBanana from any device, like your phone, and they download and install here automatically.",
     "skinSync": "Squads",
-    "skinSyncDescription": "Share skins with your friends in squads. Everything about squads is on the Squads page.",
+    "skinSyncDescription": "Manage skin sharing and invitations on the Squads page.",
     "skinSyncOpenSquads": "Open Squads",
     "showWhenInGame": "Show friends when I'm playing",
     "showWhenInGameDescription": "Your squads see a controller badge while your game is running. Off: you only appear as online.",
@@ -6115,7 +6115,7 @@
       },
       "squads": {
         "title": "Squads",
-        "description": "Sign in to a sync server you or a friend runs, to share skins with friends later. Only sign-in works for now."
+        "description": "Share skins and recommend mods to friends using your DMM account or a private Squads server."
       }
     }
   },
@@ -7193,7 +7193,7 @@
           "✨ The Party tab in Stats rates every lineup your party can get in queue",
           "✨ Filter Mods, Sounds, Maps and WiPs by category and subcategory alongside the hero filter",
           "✨ Watch YouTube and Vimeo videos from GameBanana on mod pages. Videos on NSFW mods follow your blur setting",
-          "✨ Block Deadlock matchmaking servers in the server picker, with recent match counts and a Where I play preset",
+          "✨ Block relay locations in Server Picker to influence matchmaking. See where you've played recently or use the Where I play preset",
           "✨ Library groups can turn on one random mod each time you launch",
           "✨ Remove hero parts like hats or capes in the Mod Foundry",
           "✨ 3D previews handle animated materials, particle effects and cloth-heavy skins better. Switch to the original model to compare",
@@ -7220,9 +7220,9 @@
           "📦 Load-order changes skip redrawing unchanged mods. Queued changes skip redundant saves",
           "📦 Startup loads only your current language. Smaller theme images reduce installer and update downloads",
           "📦 GameBanana catalog and mod data use less bandwidth, and conflict icons load smaller covers",
-          "📦 Match sync makes fewer requests to deadlock-api, returns to untried matches sooner and skips your matches that already have salts, saving daily quota for missing ones",
+          "📦 Match sync skips matches that already have the data it needs, leaving more of the daily request limit for missing matches",
           "📦 The Foundry frees old texture previews after each edit",
-          "📦 Full compatibility rechecks check two mods at once",
+          "📦 Full compatibility checks now process two mods at a time",
           "🔧 Fixed freezes and runaway memory on Linux, and running out of memory when the skin randomizer runs at launch",
           "🔧 Compatibility fixes stay working after game or app updates, mod changes and closing the game. Fixes prepared while a mod is disabled load when you enable it",
           "🔧 Mods enabled during a compatibility check no longer get stuck at Needs an update",
@@ -10015,7 +10015,7 @@
     },
     "minimalMode": {
       "title": "Keep only mod management",
-      "body": "Switch DMM to minimal mode and keep only mod management, like the good ol' v0.10.0. Your features come back when you switch it off."
+      "body": "Minimal DMM turns off optional features and keeps mod management available. Turn it off to restore your previous choices."
     },
     "settingsSearch": {
       "title": "Search every setting",
@@ -10113,10 +10113,10 @@
     "effectDiagnostics_one": "{{count}} preview limitation",
     "effectDiagnostics_other": "{{count}} preview limitations",
     "particleIssues": {
-      "unsupported": "An authored operation is unsupported. Try isolating another emitter.",
+      "unsupported": "The preview can't display part of this effect. Try another emitter.",
       "blocked": "This emitter needs unsupported geometry or inputs and is hidden.",
       "approximation": "This part of the effect uses a preview approximation.",
-      "unsupported-input": "An authored input is unavailable. Use preview overrides to inspect it.",
+      "unsupported-input": "This effect needs an input the preview can't provide. Try setting the input manually.",
       "invalid-definition": "This effect definition could not be read. Try another effect.",
       "system-limit": "The effect exceeds the preview budget; some emitters are hidden.",
       "missing-texture": "A required texture could not be loaded. Check that the mod and game assets are available.",
@@ -10327,7 +10327,7 @@
       "notUsed": "Your friends' skins show in your game once Squads use your DMM account.",
       "otherServer": "Squads use your own sync server. Switch to your DMM account to share skins with these friends instead.",
       "use": "Use my DMM account for Squads",
-      "howItWorks": "A friend's skins go on once you play in the same match, from the next match on. This needs the Live bridge from Stats → Live.",
+      "howItWorks": "After you play together, your friend's skins can appear starting with your next match. Enable the Live Scoreboard Bridge in Stats → Live.",
       "open": "Open Squads",
       "switchTitle": "Use your DMM account instead of your own server?"
     },
