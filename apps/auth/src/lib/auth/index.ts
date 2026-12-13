@@ -5,7 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { jwt } from "better-auth/plugins";
 import { env } from "../env";
 import { logger, wideEventContext } from "../logger";
-import { errorReportingOptions, withErrorReporting } from "./error-reporting";
+import { withErrorReporting } from "./error-reporting";
 import { steam } from "./plugins/steam";
 
 export const auth = betterAuth({
@@ -37,7 +37,6 @@ export const auth = betterAuth({
     },
   },
   trustedOrigins: env.CORS_ORIGIN,
-  ...errorReportingOptions(logger, wideEventContext),
   emailAndPassword: {
     enabled: true,
   },
@@ -65,7 +64,7 @@ export const auth = betterAuth({
       clientSecret: env.DISCORD_CLIENT_SECRET,
     },
   },
-  plugins: withErrorReporting(wideEventContext, [
+  ...withErrorReporting(logger, wideEventContext, [
     steam({
       steamApiKey: env.STEAM_API_KEY,
       accountLinking: true,
