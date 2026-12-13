@@ -1632,11 +1632,12 @@ export const createProfilesSlice: StateCreator<
               };
         }
 
-        if (newProfiles[state.activeProfileId]) {
+        if (!profilesToRemove.includes(state.activeProfileId)) {
           return { profiles: newProfiles };
         }
-        // The fallback switch failed. The deleted profile still cannot stay
-        // active; the next switch or launch rewrites gameinfo.gi.
+        // The fallback switch failed. The removed profile can't stay active,
+        // even when its renamed folder recovers it: gameinfo.gi points at the old
+        // folder until the pending switch to Default succeeds.
         const fallbackProfile =
           newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
         return {
@@ -1645,6 +1646,15 @@ export const createProfilesSlice: StateCreator<
           pendingDefaultProfileSwitch: true,
         };
       });
+
+      if (unknownFolders.length > 0) {
+        const recoveredIds = unknownFolders.map(
+          (folderName) => getRecoveredProfileDetails(folderName).profileId,
+        );
+        logger
+          .withMetadata({ count: new Set(recoveredIds).size })
+          .info("Added unknown profiles to state");
+      }
       return result;
     } catch (error) {
       logger.withError(error).error("Failed to sync profiles with filesystem");

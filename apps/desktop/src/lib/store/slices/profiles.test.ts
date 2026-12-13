@@ -376,6 +376,37 @@ describe("syncing profiles with the filesystem", () => {
     expect(store.getState().activeProfileId).toBe(other);
     expect(mounted).toBe("other");
   });
+
+  it("falls back to Default when the active profile's folder was renamed and the switch fails", async () => {
+    const store = createTestStore();
+    const renamedId = createProfileId("profile_123_abc");
+    profileTestBackend.listProfileFolders = async () => ["profile_123_abc_New"];
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("gameinfo.gi validation failed");
+    };
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [renamedId]: {
+          ...profileFor("profile_123_abc", [modFor("42")]),
+          folderName: "profile_123_abc_Old",
+        },
+      },
+      activeProfileId: renamedId,
+      // Unsaved library changes the fallback switch writes into the profile.
+      localMods: [modFor("42"), modFor("43")],
+    });
+
+    await store.getState().syncProfilesWithFilesystem();
+
+    const state = store.getState();
+    expect(state.activeProfileId).toBe(defaultProfileId);
+    expect(state.profiles[renamedId]?.folderName).toBe("profile_123_abc_New");
+    expect(state.profiles[renamedId]?.mods.map((mod) => mod.remoteId)).toEqual([
+      "42",
+      "43",
+    ]);
+  });
 });
 
 it("keeps a pick through a failed switch and never reapplies it after leaving the profile", async () => {
