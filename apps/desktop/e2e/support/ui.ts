@@ -27,8 +27,7 @@ export const navigate = (
     | "settings"
     | "skins"
     | "stats"
-    | "performance"
-    | "debug",
+    | "performance",
 ) =>
   step(`open ${destination}`, async () => {
     const link = await $(`a[href="/${destination}"]`);

@@ -3,7 +3,7 @@ import { $, $$, browser, expect } from "@wdio/globals";
 import { step } from "./evidence";
 import { observeUntil } from "./observations";
 import { readShardStore } from "./shard-oracle";
-import { navigate, openOrdering, waitForClickable } from "./ui";
+import { openOrdering, waitForClickable } from "./ui";
 
 const card = (modId: string) =>
   `//*[@title="${modId}"]/ancestor::*[.//button[@role="switch"]][1]`;
@@ -144,7 +144,13 @@ export type ShardStatus = { shardsInUse: string; gameinfo: string };
 
 export const openShardStatus = () =>
   step("open shard status", async () => {
-    await navigate("debug");
+    // Debug has no sidebar link outside development builds; route there
+    // in-app so the document and its state survive.
+    await browser.execute(() => {
+      history.pushState(null, "", "/debug");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect(browser).toHaveUrl(expect.stringContaining("/debug"));
     await $("button*=Resync").waitForClickable();
   });
 
