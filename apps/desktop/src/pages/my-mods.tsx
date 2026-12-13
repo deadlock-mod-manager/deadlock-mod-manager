@@ -423,15 +423,17 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
     query,
     selectedCategories,
     selectedHeroes,
-    totalPages,
   };
   const [pagination, setPagination] = useState({
     page: 0,
     filters: pageFilters,
   });
   const { page } = pagination;
+  const lastPage = Math.max(totalPages - 1, 0);
   if (page > 0 && !shallow(pagination.filters, pageFilters)) {
     setPagination({ page: 0, filters: pageFilters });
+  } else if (page > lastPage) {
+    setPagination({ page: lastPage, filters: pageFilters });
   }
 
   const groupedDisplayMods = useMemo(() => {
