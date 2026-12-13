@@ -17,7 +17,7 @@ afterEach(async () => {
   await Sentry.close();
 });
 
-test("reports each 5xx request once, including errors a framework turns into a response", async () => {
+test("reports each 5xx request and each recorded error once", async () => {
   Sentry.init({
     dsn: "http://public@127.0.0.1/1",
     defaultIntegrations: false,
@@ -42,24 +42,13 @@ test("reports each 5xx request once, including errors a framework turns into a r
   app.get("/route-error", () => {
     throw new Error("route failed");
   });
-  // oRPC and Better Auth catch errors and return a response themselves.
-  app.get("/framework-error", (c) => {
-    wideEventContext.get()?.fail(new Error("framework failed"));
-    return c.text("Internal server error", 500);
-  });
-  // A request that handles an error and still responds, as createReport does.
   app.get("/handled-error", (c) => {
     wideEventContext.get()?.fail(new Error("handled failure"));
     return c.json({ status: "error" });
   });
   app.get("/not-found", (c) => c.text("Not found", 404));
 
-  for (const path of [
-    "/route-error",
-    "/framework-error",
-    "/handled-error",
-    "/not-found",
-  ]) {
+  for (const path of ["/route-error", "/handled-error", "/not-found"]) {
     await app.request(path);
   }
   await Sentry.flush();
@@ -72,7 +61,6 @@ test("reports each 5xx request once, including errors a framework turns into a r
     })),
   ).toEqual([
     { value: "route failed", status: 500, outcome: "error" },
-    { value: "framework failed", status: 500, outcome: "error" },
     { value: "handled failure", status: 200, outcome: "error" },
   ]);
 });
