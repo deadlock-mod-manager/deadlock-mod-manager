@@ -11,7 +11,6 @@
 
 pub mod protocol;
 
-use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -20,7 +19,7 @@ use source2_model::vpk_extract::VpkArchive;
 use ts_rs::TS;
 
 use crate::errors::Error;
-use crate::panorama::{self, LayoutError, ScriptInclude, replace_with};
+use crate::panorama::{self, LayoutError, ScriptInclude};
 
 /// The bridge's file in its mod's `files` folder in the mods store.
 pub const LIVE_BRIDGE_FILE: &str = "dmm-live-bridge.vpk";
@@ -118,16 +117,14 @@ pub fn update(game_path: &Path, library_copy: &Path, installed: &Path) -> Result
     )));
   }
   build(game_path, library_copy)?;
-  replace_with(installed, |temp| {
-    fs::copy(library_copy, temp)?;
-    Ok(())
-  })
+  crate::mod_manager::atomic_file::copy(library_copy, installed)
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
   use crate::panorama::SCRIPT_TEMPLATE;
+  use std::fs;
   use vpkmanager::source2::resource::Resource;
 
   /// Builds from a real install: `DMM_GAME_PATH=/path/to/Deadlock cargo test

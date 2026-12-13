@@ -138,7 +138,7 @@ pub(crate) fn expected_layout(
 
 /// Has `write` fill a temporary file next to `destination`, then renames it
 /// over `destination`, so nothing ever reads half a file.
-pub(crate) fn replace_with(
+fn replace_with(
   destination: &Path,
   write: impl FnOnce(&Path) -> Result<(), Error>,
 ) -> Result<(), Error> {
@@ -148,8 +148,7 @@ pub(crate) fn replace_with(
   fs::create_dir_all(parent)?;
   // Closed so `write` can replace it, and still removed if anything fails.
   let temp = tempfile::Builder::new()
-    .prefix(".dmm-panorama")
-    .suffix(".vpk")
+    .prefix(crate::mod_manager::shard::COPY_STAGING_PREFIX)
     .tempfile_in(parent)?
     .into_temp_path();
   write(&temp)?;

@@ -301,7 +301,7 @@ impl AddonsBackupManager {
       .unwrap_or(1)
   }
 
-  fn copy_tree(source: &Path, destination: &Path) -> std::io::Result<BackupStats> {
+  fn copy_tree(source: &Path, destination: &Path) -> Result<BackupStats, Error> {
     fs::create_dir_all(destination)?;
     let mut stats = BackupStats::default();
 
@@ -337,8 +337,8 @@ impl AddonsBackupManager {
       if file_type.is_dir() {
         stats.add(Self::copy_tree(&source_path, &destination_path)?);
       } else if file_type.is_file() {
-        let bytes = fs::copy(&source_path, &destination_path)?;
-        stats.bytes += bytes;
+        crate::mod_manager::atomic_file::copy(&source_path, &destination_path)?;
+        stats.bytes += fs::metadata(&destination_path)?.len();
         stats.files += 1;
         if source_path
           .extension()
