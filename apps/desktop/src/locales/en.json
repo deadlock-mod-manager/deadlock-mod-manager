@@ -5011,7 +5011,7 @@
         },
         "nativeCards": {
           "title": "Update Select Hero and loading screen art (can crash)",
-          "description": "Your picks also show on Select Hero and the loading screen. This art changes at most matches, and each change can crash Deadlock. The risk lasts until you restart the game, even after you turn this off."
+          "description": "Skin changes also show on Select Hero and the loading screen. This art changes at most matches, and each change can crash Deadlock. The risk lasts until you restart the game, even after you turn this off."
         },
         "iconHud": {
           "title": "Update in-game portraits",
@@ -5436,8 +5436,8 @@
       "iconsNextLaunch": "Most hero portraits update after a match. Some icons, like the in-match top bar, update the next time you start the game.",
       "whenShown": "Model and voice: from your next match · Some icons: next time you start the game",
       "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin.",
-      "withIconHudAndCards": "Model, voice, portraits, the loading screen and Select Hero art update from your next match.",
-      "withCards": "Model, voice, most portraits, the loading screen and Select Hero art update from your next match. Some icons, like the in-match top bar, update the next time you start the game."
+      "withIconHudAndCards": "Model, voice, most portraits, the loading screen and Select Hero art update from your next match.",
+      "withCards": "Model, voice, the loading screen and Select Hero art update from your next match. Some icons update the next time you start the game."
     },
     "emptyHero": {
       "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play."
