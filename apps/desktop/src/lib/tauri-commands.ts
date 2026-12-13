@@ -83,6 +83,9 @@ export const getRuntimeKind = async (): Promise<"wry" | "cef"> => {
 export const getUpdateChannel = () =>
   invoke<"stable" | "nightly">("get_update_channel");
 
+export const setUpdateChannel = (channel: "stable" | "nightly") =>
+  invoke<void>("set_update_channel", { channel });
+
 export const getMachineUid = () => invoke<string | null>("get_machine_uid");
 
 export const isFlatpak = async (): Promise<boolean> => {

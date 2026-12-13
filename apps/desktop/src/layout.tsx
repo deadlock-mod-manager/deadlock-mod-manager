@@ -14,6 +14,7 @@ import { GameConfigBanner } from "./components/layout/game-config-banner";
 import { GlobalFileDrop } from "./components/layout/global-file-drop";
 import { AddModDialog } from "./components/mod-creation/add-mod-dialog";
 import { LaunchOverlay } from "./components/layout/launch-overlay";
+import { NightlyAdvisoryDialog } from "./components/layout/nightly-advisory-dialog";
 import { Titlebar } from "./components/layout/titlebar";
 import { WhatsNewDialog } from "./components/layout/whats-new-dialog";
 import { GlobalAudioPlayer } from "./components/global-audio-player";
@@ -21,9 +22,13 @@ import { ScrollBackButtonProvider } from "./contexts/scroll-back-button-context"
 import { useExternalPluginNotifications } from "./hooks/use-external-plugins";
 import { usePageTracking } from "./hooks/use-page-tracking";
 import { useWhatsNew } from "./hooks/use-whats-new";
+import { useNightlyAdvisoryDialog } from "./lib/nightly-advisory";
 
 export const Layout = ({ children }: { children: React.ReactNode }) => {
   const { showWhatsNew, markVersionAsSeen } = useWhatsNew();
+  const advisoryOpen = useNightlyAdvisoryDialog(
+    (state) => state.stableVersion !== null,
+  );
   usePageTracking();
   useExternalPluginNotifications();
 
@@ -63,9 +68,10 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
 
       <Dialog
         onOpenChange={(open) => !open && markVersionAsSeen()}
-        open={showWhatsNew}>
+        open={showWhatsNew && !advisoryOpen}>
         <WhatsNewDialog onClose={markVersionAsSeen} />
       </Dialog>
+      <NightlyAdvisoryDialog />
     </>
   );
 };

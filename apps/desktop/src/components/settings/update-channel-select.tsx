@@ -14,9 +14,10 @@ import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { SettingRow } from "@/components/settings/setting-row";
 import { UpdateChannelNotes } from "@/components/settings/update-channel-notes";
+import { UPDATE_CHANNEL_QUERY_KEY } from "@/lib/app-updates";
 import { usePersistedStore } from "@/lib/store";
+import { setUpdateChannel } from "@/lib/tauri-commands";
 
-const UPDATE_CHANNEL_QUERY_KEY = ["update-channel"] as const;
 const DESCRIPTION_ID = "settings-update-channel-description";
 const NOTES_ID = "settings-update-channel-notes";
 
@@ -33,8 +34,7 @@ export const UpdateChannelSelect = () => {
   });
 
   const { mutate: setChannel } = useMutation({
-    mutationFn: (newChannel: string) =>
-      invoke("set_update_channel", { channel: newChannel }),
+    mutationFn: setUpdateChannel,
     onSuccess: (_data, newChannel) => {
       queryClient.setQueryData(UPDATE_CHANNEL_QUERY_KEY, newChannel);
       toast.info(t("settings.updateChannelRestartRequired"));
