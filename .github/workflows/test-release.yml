@@ -257,7 +257,7 @@ jobs:
         if: matrix.platform == 'ubuntu-24.04'
         uses: ./.github/actions/install-flatpak-sdk
         with:
-          runtime-version: "49"
+          runtime-version: "51"
 
       - name: Install pnpm
         run: npm install -g pnpm

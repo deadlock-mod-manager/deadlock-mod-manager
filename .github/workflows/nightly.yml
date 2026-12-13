@@ -412,7 +412,7 @@ jobs:
         if: matrix.os == 'linux'
         uses: ./.github/actions/install-flatpak-sdk
         with:
-          runtime-version: "49"
+          runtime-version: "51"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

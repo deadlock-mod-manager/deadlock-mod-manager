@@ -231,11 +231,11 @@ jobs:
         if: matrix.os == 'linux'
         uses: ./.github/actions/install-flatpak-sdk
         with:
-          runtime-version: "49"
+          runtime-version: "51"
 
       - name: Install Electron base app (Flatpak base for CEF)
         if: matrix.os == 'linux'
-        run: flatpak install --user -y flathub org.electronjs.Electron2.BaseApp//24.08
+        run: flatpak install --user -y flathub org.electronjs.Electron2.BaseApp//26.08
 
       - name: Install dependencies
         run: pnpm install
