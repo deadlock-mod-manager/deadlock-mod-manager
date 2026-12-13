@@ -7145,8 +7145,16 @@
     },
     "versions": {
       "2.4.0": {
-        "title": "Party lineups and more control over your mods",
+        "title": "Squads, next-match skins and macOS support",
         "highlights": [
+          {
+            "image": "/whats-new/2.4.0-squads.webp",
+            "caption": "Squads"
+          },
+          {
+            "image": "/whats-new/2.4.0-next-match-skins.webp",
+            "caption": "Changing skins between matches in Hero Skins"
+          },
           {
             "image": "/whats-new/2.4.0-1-party-tab.webp",
             "caption": "Party tab in Stats"
@@ -7165,6 +7173,17 @@
           }
         ],
         "features": [
+          "✨ Swap hero skins between matches in Hero Skins without restarting Deadlock. This is experimental, so read the warning before turning it on",
+          "✨ Try experimental Squads: share skins and main heroes with friends, see their skins in matches you play together, and recommend mods to each other",
+          "✨ macOS support on Apple Silicon through CrossOver, Highball or Whisky",
+          "✨ Pick a browser builder by URL or from the community directory, with separate 1-click permissions for each site",
+          "✨ Add several VPKs as one custom mod and toggle its parts in Manage files. The Add mod dialog detects category, cover and map name",
+          "✨ Turn off extras in the new Features tab, or all at once with Minimal DMM",
+          "✨ Customizable keyboard shortcuts, with F11 to maximize or restore the window",
+          "✨ List view in the Mods Store. Sounds open in list view by default",
+          "✨ A License tab on mod pages shows each mod's GameBanana license",
+          "✨ Filter Stats by ranked season and end date. Match details show abandoned matches and the teammates who left",
+          "🔌 Plugins can read the game file types you approve and install mods they build",
           "✨ The Party tab in Stats rates every lineup your party can get in queue",
           "✨ Filter Mods, Sounds, Maps and WiPs by category and subcategory alongside the hero filter",
           "✨ Watch YouTube and Vimeo videos from GameBanana on mod pages. Videos on NSFW mods follow your blur setting",
@@ -7179,13 +7198,14 @@
           "✨ Compatibility reports check HUD mods against the game's current layouts and let you copy the results for support",
           "✨ Analyze asks before re-adding leftover files and offers to remove files it can't place",
           "✨ Tips explain new mod, performance and matchmaking features",
-          "✨ Add mod sources and install from them in the app or through links on their websites",
+          "✨ Add mod sources, browse community ones on the new Mod Sources page, and install from them in the app or through links on their websites",
           "✨ Disable a mod by unchecking all its variants or files in Manage files",
           "✨ Turn off the map mod launch warning from the dialog or Settings",
           "🎨 The Hero Skins page has hero banners, sound rows and a shuffle pool mode",
           "🎨 New Le Deadlock theme",
           "🎨 Drag the dashboard hero and trending rows to scroll, or use their draggable scrollbars",
           "🎨 Menu items and sliders show a pointer cursor, and disabled sliders are dimmed",
+          "🎨 Sidebar count badges show in the Nightshift, Bloodmoon and Tea themes",
           "📦 Performance configs back up your video settings before applying their own and show which settings you changed in game",
           "📦 Analyze runs faster and uses less memory, identifying up to four unknown files at once",
           "📦 ZIP and 7z imports read the file list without unpacking the archive",
@@ -7196,6 +7216,8 @@
           "📦 GameBanana catalog and mod data use less bandwidth, and conflict icons load smaller covers",
           "📦 Match sync makes fewer requests to deadlock-api, returns to untried matches sooner and skips your matches that already have salts, saving daily quota for missing ones",
           "📦 The Foundry frees old texture previews after each edit",
+          "📦 Full compatibility rechecks check two mods at once",
+          "🔧 Fixed freezes and runaway memory on Linux, and running out of memory when the skin randomizer runs at launch",
           "🔧 Compatibility fixes stay working after game or app updates, mod changes and closing the game. Fixes prepared while a mod is disabled load when you enable it",
           "🔧 Mods enabled during a compatibility check no longer get stuck at Needs an update",
           "📁 Profile imports and backup restores keep each mod's chosen variant and list any mods they couldn't install",
@@ -7219,7 +7241,19 @@
           "🔧 Fixed launching Deadlock on NixOS",
           "🔧 Flatpak: fixed false crash reports, silent audio previews, and the Live tab and Stop failing to detect the running game",
           "🔧 The Collapse menu button and collapsed sidebar items are no longer cut off",
-          "🔧 Settings explains nightly and rollback builds and no longer offers older nightlies"
+          "🔧 Settings explains nightly and rollback builds and no longer offers older nightlies",
+          "🔧 Discord Game Presence no longer needs -condebug on every launch",
+          "📥 Updates are detected when mods like QoL Lock rename releases alongside optional files",
+          "📥 Cancelled downloads no longer install, and files uploaded moments ago install instead of failing a checksum check",
+          "📁 The Default profile's mods no longer load under other profiles, and a failed or interrupted save no longer overwrites or blocks your profiles",
+          "🔧 Fixed map launches, server joins and crash relaunches overlapping another launch",
+          "🔧 1-click links that start the app now install their mod. Linux packages no longer list the app twice when opening them",
+          "🔧 Player stats no longer count non-scored matches as losses",
+          "🔧 Trending mods rank by recent downloads, so the dashboard rows stop repeating",
+          "🔧 The Foundry keeps your edits when reverting a file fails",
+          "🔧 Saved compatibility reviews reset when a mod's archive changes",
+          "🔧 Fixed wrong or missing map names on the Custom Maps tab, and crosshair previews for heroes without a custom gap",
+          "🔧 Steam accounts are detected when local.vdf uses lowercase keys"
         ]
       },
       "2.3.0": {

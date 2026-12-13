@@ -1,5 +1,14 @@
 # @deadlock-mods/instrumentation
 
+## 0.1.17
+
+### Patch Changes
+
+- f93c634: Report process errors once and restart the bot after unhandled rejections
+- 56938d2: Identify service builds by Git revision in diagnostics and error reports
+- Updated dependencies [56938d2]
+  - @deadlock-mods/logging@0.2.1
+
 ## 0.1.16
 
 ### Patch Changes

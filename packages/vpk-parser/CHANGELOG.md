@@ -1,5 +1,14 @@
 # @deadlock-mods/vpk-parser
 
+## 1.1.1
+
+### Patch Changes
+
+- cb61c00: Reject malformed VPKs with oversized file names instead of running out of memory
+- eac0355: Bound archive extraction and VPK parsing against decompression bombs
+- Updated dependencies [eac0355]
+  - @deadlock-mods/common@1.4.0
+
 ## 1.1.0
 
 ### Minor Changes

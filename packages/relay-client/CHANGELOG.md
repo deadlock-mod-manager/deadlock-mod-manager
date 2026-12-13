@@ -1,5 +1,12 @@
 # @deadlock-mods/relay-client
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [eac0355]
+  - @deadlock-mods/common@1.4.0
+
 ## 0.2.1
 
 ### Patch Changes

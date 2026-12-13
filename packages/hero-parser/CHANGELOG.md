@@ -1,5 +1,15 @@
 # @deadlock-mods/hero-parser
 
+## 1.1.4
+
+### Patch Changes
+
+- Updated dependencies [cb61c00]
+- Updated dependencies [eac0355]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/vpk-parser@1.1.1
+  - @deadlock-mods/logging@0.2.1
+
 ## 1.1.3
 
 ### Patch Changes

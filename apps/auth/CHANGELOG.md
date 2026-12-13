@@ -1,5 +1,23 @@
 # @deadlock-mods/auth
 
+## 1.2.2
+
+### Patch Changes
+
+- 55d2924: Trace each request as one Sentry transaction and keep request secrets out of it
+- ad0b660: Update Better Auth to 1.7.16 with its latest security fixes
+- 56938d2: Identify service builds by Git revision in diagnostics and error reports
+- Updated dependencies [f93c634]
+- Updated dependencies [eac0355]
+- Updated dependencies [da57863]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/instrumentation@0.1.17
+  - @deadlock-mods/database@2.7.0
+  - @deadlock-mods/shared@2.7.0
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/logging@0.2.1
+  - @deadlock-mods/feature-flags@0.2.15
+
 ## 1.2.1
 
 ### Patch Changes

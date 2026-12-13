@@ -1,5 +1,32 @@
 # @deadlock-mods/bot
 
+## 1.8.0
+
+### Minor Changes
+
+- ecd15cf: Add a browser builder by URL or pick one from the community directory
+- eac0355: Add a Mod Sources page to browse and preview community mod sources
+
+### Patch Changes
+
+- f93c634: Report process errors once and restart the bot after unhandled rejections
+- 56938d2: Report handled bot errors to Sentry after startup
+- 56938d2: Identify service builds by Git revision in diagnostics and error reports
+- Updated dependencies [f93c634]
+- Updated dependencies [eac0355]
+- Updated dependencies [cb61c00]
+- Updated dependencies [da57863]
+- Updated dependencies [eac0355]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/instrumentation@0.1.17
+  - @deadlock-mods/database@2.7.0
+  - @deadlock-mods/shared@2.7.0
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/vpk-parser@1.1.1
+  - @deadlock-mods/logging@0.2.1
+  - @deadlock-mods/feature-flags@0.2.15
+  - @deadlock-mods/queue@0.2.2
+
 ## 1.7.1
 
 ### Patch Changes

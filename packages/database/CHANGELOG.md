@@ -1,5 +1,19 @@
 # @deadlock-mods/database
 
+## 2.7.0
+
+### Minor Changes
+
+- eac0355: Add a Mod Sources page to browse and preview community mod sources
+
+### Patch Changes
+
+- da57863: Keep the services running when Postgres closes idle database connections
+- Updated dependencies [eac0355]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/logging@0.2.1
+
 ## 2.6.1
 
 ### Patch Changes

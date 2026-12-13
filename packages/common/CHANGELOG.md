@@ -1,5 +1,11 @@
 # @deadlock-mods/common
 
+## 1.4.0
+
+### Minor Changes
+
+- eac0355: Add a Mod Sources page to browse and preview community mod sources
+
 ## 1.3.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @deadlock-mods/shared
 
+## 2.7.0
+
+### Minor Changes
+
+- eac0355: Add a Mod Sources page to browse and preview community mod sources
+
 ## 2.6.0
 
 ### Minor Changes

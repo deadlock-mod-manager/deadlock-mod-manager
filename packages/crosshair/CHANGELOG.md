@@ -1,5 +1,13 @@
 # @deadlock-mods/crosshair
 
+## 0.2.11
+
+### Patch Changes
+
+- 896d275: Fix crosshair previews breaking for heroes without a custom gap
+- Updated dependencies [eac0355]
+  - @deadlock-mods/shared@2.7.0
+
 ## 0.2.10
 
 ### Patch Changes
