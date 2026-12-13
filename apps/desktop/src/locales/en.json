@@ -5439,6 +5439,24 @@
       "withIconHudAndCards": "Model, voice, most portraits, the loading screen and Select Hero art update from your next match.",
       "withCards": "Model, voice, the loading screen and Select Hero art update from your next match. Some icons update the next time you start the game."
     },
+    "launchOnly": {
+      "kept": "Until you restart the game, your launch skin keeps its {{families}}.",
+      "waiting": "From your next game start: {{families}}.",
+      "checkFailed": "Couldn't check what stays until you restart the game.",
+      "untracked_one": "{{paks}} isn't managed by DMM, so it stays until you restart the game.",
+      "untracked_other": "{{paks}} aren't managed by DMM, so they stay until you restart the game.",
+      "family": {
+        "soundEvents": "sound events ({{count}})",
+        "heardSounds": "voice lines and sounds once you have heard them ({{count}} files)",
+        "abilityIcons": "ability icons ({{count}})",
+        "heroPortraits": "hero portraits ({{count}})",
+        "heroText": "hero name and text ({{count}})",
+        "interface": "interface changes ({{count}})",
+        "scenes": "shared scenes and effects ({{count}})",
+        "gameData": "gameplay data ({{count}})",
+        "other": "other files ({{count}})"
+      }
+    },
     "emptyHero": {
       "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play."
     },

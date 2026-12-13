@@ -621,3 +621,357 @@ fn the_portrait_generation_wraps_after_63() {
     squads(0, &["haze_vertical", "marker"])
   );
 }
+
+/// Skin A, mounted at launch, then hidden for skin B.
+const SKIN_A: Files = &[
+  (MODEL, b"a model"),
+  ("panorama/images/heroes/hero_card_psd.vtex_c", b"a card"),
+  ("materials/heroes/hero/skin.vmat_c", b"a material"),
+  ("materials/heroes/hero/a_only.vmat_c", b"a only"),
+  ("sounds/hero/voice.vsnd_c", b"a voice"),
+  ("soundevents/hero/hero.vsndevts_c", b"a events"),
+  ("maps/ui/hero_prefabs/hero.vpk", b"a scene"),
+  (
+    "panorama/images/hud/abilities/hero/ult_psd.vtex_c",
+    b"a icon",
+  ),
+  (
+    "resource/localization/citadel_heroes/citadel_heroes_english.txt",
+    b"a text",
+  ),
+  ("README.txt", b"a readme"),
+  ("_vrad3/scene_info.kv3", b"a bake"),
+];
+
+const SKIN_B: Files = &[
+  (MODEL, b"b model"),
+  (
+    "panorama/images/hud/abilities/hero/ult_psd.vtex_c",
+    b"b icon",
+  ),
+];
+
+/// The base game's scene for the hero, a loose file beside pak01.
+const BASE_SCENE: (&str, &[u8]) = ("maps/ui/hero_prefabs/hero.vpk", b"base scene");
+
+fn bytes_of(files: Files, path: &str) -> Option<Vec<u8>> {
+  files
+    .iter()
+    .find(|(name, _)| *name == path)
+    .map(|(_, bytes)| bytes.to_vec())
+}
+
+/// The rule behind a swap: each file of A is served from B or the base game,
+/// named as kept until the game restarts, or never read by the game.
+#[test]
+fn every_file_of_a_hidden_skin_is_replaced_kept_or_dead() {
+  let temp = tempfile::tempdir().unwrap();
+  let map = temp.path().join("start.vpk");
+  pack(&map, MAP_FILES);
+  let vanilla = temp.path().join("pak01_dir.vpk");
+  pack(&vanilla, VANILLA);
+  let scene = temp.path().join(BASE_SCENE.0);
+  fs::create_dir_all(scene.parent().unwrap()).unwrap();
+  fs::write(&scene, BASE_SCENE.1).unwrap();
+  let a = temp.path().join("pak500_dir.vpk");
+  pack(&a, SKIN_A);
+  let b = temp.path().join("b.vpk");
+  pack(&b, SKIN_B);
+  let work = temp.path().join("work");
+  fs::create_dir_all(&work).unwrap();
+
+  let Ok(built) = build::build_overlay(
+    &map,
+    &Resolved {
+      shown: vec![vec![b]],
+      hidden: vec![a],
+    },
+    &vanilla,
+    &work,
+    build::MAX_SKIN_BYTES,
+    0,
+    false,
+  ) else {
+    panic!("the overlay did not build");
+  };
+
+  let overlay = VpkArchive::open(&built.path).unwrap();
+  for (path, _) in SKIN_A {
+    let packed = overlay.extract_entry(path).ok();
+    match build::classify(path) {
+      build::PathClass::Overlay if path.ends_with("_card_psd.vtex_c") => {
+        assert!(
+          built.launch_only.kept.contains(*path) && packed.is_none(),
+          "{path}"
+        );
+      }
+      build::PathClass::Overlay => assert_eq!(
+        packed,
+        bytes_of(SKIN_B, path)
+          .or_else(|| bytes_of(VANILLA, path))
+          .or_else(|| bytes_of(&[BASE_SCENE], path)),
+        "{path}"
+      ),
+      build::PathClass::LaunchOnly => {
+        assert!(
+          built.launch_only.kept.contains(*path) && packed.is_none(),
+          "{path}"
+        );
+      }
+      build::PathClass::Dead => {
+        assert!(
+          packed.is_none() && !built.launch_only.kept.contains(*path),
+          "{path}"
+        );
+      }
+    }
+  }
+  assert_eq!(
+    built.launch_only.waiting.into_iter().collect::<Vec<_>>(),
+    ["panorama/images/hud/abilities/hero/ult_psd.vtex_c"]
+  );
+}
+
+#[test]
+fn a_pick_shipping_a_scene_replaces_the_hidden_skins_scene() {
+  let fixture = fixture();
+  let scene = "maps/ui/hero_prefabs/hero.vpk";
+  fixture.mount(None, "500", &[(MODEL, b"a model"), (scene, b"a scene")]);
+  let pick = fixture.skin(None, "100", &[(MODEL, b"b model"), (scene, b"b scene")]);
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[pick], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"b scene");
+}
+
+#[test]
+fn only_scene_archives_at_the_top_of_a_scene_folder_are_packed_and_never_sound_events() {
+  assert_eq!(
+    build::classify("maps/ui/hero_shop/hero_shop.vpk"),
+    build::PathClass::Overlay
+  );
+  for path in [
+    "soundevents/hero/hero.vsndevts_c",
+    "maps/ui/team_reveal_hero/hero.vpk",
+    "maps/start.vpk",
+  ] {
+    assert_eq!(
+      build::classify(path),
+      build::PathClass::LaunchOnly,
+      "{path}"
+    );
+  }
+  assert_eq!(
+    build::classify("maps/ui/hero_prefabs/tengu/worldnodes/mesh.vmdl_c"),
+    build::PathClass::Dead
+  );
+}
+
+#[test]
+fn materials_outside_the_materials_folder_are_packed() {
+  for path in [
+    "materials2/pocket_body.vmat_c",
+    "materials3/pocket_gun_color_png_5584056e.vtex_c",
+    "makotobody.vmat_c",
+    "makotobody_vmat_g_tnormalroughness_d52512a9.vtex_c",
+  ] {
+    assert_eq!(build::classify(path), build::PathClass::Overlay, "{path}");
+  }
+  for path in [
+    "materialsx/a.vmat_c",
+    "cache_357298885.soc",
+    "tools_thumbnail_cache.sqlite3",
+    "notes.vdata_c",
+  ] {
+    assert_ne!(build::classify(path), build::PathClass::Overlay, "{path}");
+  }
+}
+
+#[test]
+fn vindictas_minimap_icon_is_a_native_portrait() {
+  let fixture = fixture();
+  let icon = "panorama/images/heroes/hornet_sm_png.vtex_c";
+  let pick = fixture.skin(None, "100", &[(MODEL, b"b model"), (icon, b"b icon")]);
+
+  assert_eq!(fixture.apply(None, &[pick]), SquadsOverlayOutcome::Applied);
+  assert!(!fixture.entries(None).contains(&icon.to_string()));
+}
+
+#[test]
+fn two_picks_sharing_a_material_name_at_the_root_both_apply() {
+  let fixture = fixture();
+  let first = fixture.skin(
+    None,
+    "100",
+    &[(MODEL, b"b model"), ("body.vmat_c", b"first")],
+  );
+  let second = fixture.skin(
+    None,
+    "200",
+    &[
+      ("models/heroes/other/other.vmdl_c", b"other"),
+      ("body.vmat_c", b"second"),
+    ],
+  );
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, "body.vmat_c"), b"first");
+}
+
+#[test]
+fn a_patch_to_a_base_scene_alone_rebuilds_the_overlay() {
+  let fixture = fixture();
+  let scene = "maps/ui/hero_prefabs/hero.vpk";
+  let base = game_pak01(&fixture.game).with_file_name(scene);
+  fs::create_dir_all(base.parent().unwrap()).unwrap();
+  fs::write(&base, b"base scene").unwrap();
+  fixture.mount(None, "500", &[(MODEL, b"a model"), (scene, b"a scene")]);
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"base scene");
+
+  fs::write(&base, b"patched base scene").unwrap();
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"patched base scene");
+}
+
+#[test]
+fn game_art_named_like_a_tool_cache_is_still_packed() {
+  assert_eq!(
+    build::classify("materials/tools/tools_spawn_volume.vmat_c"),
+    build::PathClass::Overlay
+  );
+  assert_eq!(
+    build::classify("postprocessing/basepostprocess_deadlock.vpost_c"),
+    build::PathClass::LaunchOnly
+  );
+}
+
+#[test]
+fn picks_for_two_heroes_sharing_a_compiler_default_texture_both_apply() {
+  let fixture = fixture();
+  let texture = "materials/default/default_ao_tga_559f1ac6.vtex_c";
+  let first = fixture.skin(None, "100", &[(MODEL, b"b model"), (texture, b"first")]);
+  let second = fixture.skin(
+    None,
+    "200",
+    &[
+      ("models/heroes/other/other.vmdl_c", b"other"),
+      (texture, b"second"),
+    ],
+  );
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, texture), b"first");
+}
+
+#[test]
+fn launch_only_files_are_grouped_by_what_they_are_to_the_player() {
+  let temp = tempfile::tempdir().unwrap();
+  let a = temp.path().join("pak500_dir.vpk");
+  let notes: (&str, &[u8]) = ("sounds/readme.txt", b"notes");
+  pack(&a, &[SKIN_A, &[notes]].concat());
+  let b = temp.path().join("b.vpk");
+  let card = "panorama/images/heroes/hero_card_psd.vtex_c";
+  pack(
+    &b,
+    &[
+      (MODEL, b"b model"),
+      (card, b"b card"),
+      ("sounds/vo/hero/line_01.vsnd_c", b"b voice"),
+    ],
+  );
+  let resolved = Resolved {
+    shown: vec![vec![b]],
+    hidden: vec![a],
+  };
+
+  let Ok(found) = build::launch_only(&resolved, false) else {
+    panic!("the skins did not read");
+  };
+  let summary = found.summary(Vec::new());
+  let group = |family, files| SquadsLaunchOnlyGroup { family, files };
+  assert_eq!(
+    summary.kept,
+    [
+      group(SquadsLaunchOnlyFamily::SoundEvents, 1),
+      group(SquadsLaunchOnlyFamily::HeardSounds, 1),
+      group(SquadsLaunchOnlyFamily::AbilityIcons, 1),
+      group(SquadsLaunchOnlyFamily::HeroPortraits, 1),
+      group(SquadsLaunchOnlyFamily::HeroText, 1),
+    ]
+  );
+  assert_eq!(
+    summary.waiting,
+    [group(SquadsLaunchOnlyFamily::HeroPortraits, 1)]
+  );
+
+  let Ok(with_cards) = build::launch_only(&resolved, true) else {
+    panic!("the skins did not read");
+  };
+  assert!(with_cards.waiting.is_empty());
+}
+
+#[test]
+fn an_untracked_pak_is_matched_to_the_swap_by_hero() {
+  let temp = tempfile::tempdir().unwrap();
+  let a = temp.path().join("pak500_dir.vpk");
+  pack(
+    &a,
+    &[("models/heroes_wip/wraith/wraith.vmdl_c", b"a model")],
+  );
+  let clips = temp.path().join("pak29_dir.vpk");
+  pack(
+    &clips,
+    &[("models/heroes_wip/wraith/clips/run.vnmclip_c", b"clip")],
+  );
+  let other_card = temp.path().join("pak30_dir.vpk");
+  pack(
+    &other_card,
+    &[("panorama/images/heroes/haze_card_psd.vtex_c", b"haze")],
+  );
+  let heroes_of = |pak: &PathBuf| match build::heroes_in([pak]) {
+    Ok(heroes) => heroes,
+    Err(_) => panic!("{} did not read", pak.display()),
+  };
+
+  let swapped = heroes_of(&a);
+  assert_eq!(swapped, ["Wraith"].into());
+  assert!(!heroes_of(&clips).is_disjoint(&swapped));
+  assert!(heroes_of(&other_card).is_empty());
+}
+
+#[test]
+fn picks_sharing_a_scene_every_hero_shares_both_apply() {
+  let fixture = fixture();
+  let scene = "maps/ui/hero_prefabs/common.vpk";
+  let first = fixture.skin(None, "100", &[(MODEL, b"b model"), (scene, b"first")]);
+  let second = fixture.skin(
+    None,
+    "200",
+    &[
+      ("models/heroes/other/other.vmdl_c", b"other"),
+      (scene, b"second"),
+    ],
+  );
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, scene), b"first");
+}

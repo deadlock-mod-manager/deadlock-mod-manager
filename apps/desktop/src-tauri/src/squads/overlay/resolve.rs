@@ -5,15 +5,18 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use super::build::{self, BuildError};
 use super::files::profile_addons;
 use super::lifecycle::{blocking, mounted_game};
 use super::{
-  SquadsOverlayRefusal, SquadsOverlaySkin, SquadsSkinSource, SquadsSwappableSkin, Wanted,
+  SquadsLaunchOnly, SquadsOverlayRefusal, SquadsOverlaySkin, SquadsSkinSource, SquadsSwappableSkin,
+  Wanted,
 };
+use crate::commands::mod_folder_repair::untracked_files;
 use crate::errors::Error;
 use crate::mod_manager::ModManager;
 use crate::mod_manager::file_tree::is_plain_vpk_name;
-use crate::mod_manager::shard::ProfileBase;
+use crate::mod_manager::shard::{ProfileBase, ShardLocator};
 use crate::mod_manager::vpk_manager::VpkManager;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 
@@ -106,6 +109,19 @@ impl<'a> SkinLookup<'a> {
       }
     }
     Ok(unavailable)
+  }
+
+  /// Paks the game mounts that no manifest entry owns.
+  fn untracked_paks(&self) -> Result<Vec<String>, Error> {
+    Ok(
+      untracked_files(&self.base, &self.manifest)?
+        .into_iter()
+        .filter(|name| {
+          let file = name.rsplit('/').next().unwrap_or(name);
+          VpkManager::enabled_vpk_number(&file.to_ascii_lowercase()).is_some()
+        })
+        .collect(),
+    )
   }
 
   /// The files of the `hidden` mods the game mounted at launch; a mod it did
@@ -261,4 +277,54 @@ pub(crate) async fn swappable_skins_in_running_game(
     return Ok(None);
   };
   blocking(move || swappable_skins(&addons, &game.store, &skins).map(Some)).await
+}
+
+/// What a swap to `skins`, hiding `hidden`, leaves until the game restarts, as
+/// an apply would resolve them. `None` when the game did not mount a DMM
+/// profile or a skin is not on disk.
+pub(crate) async fn launch_only_in_running_game(
+  skins: Vec<SquadsOverlaySkin>,
+  hidden: Vec<String>,
+  native_cards: bool,
+) -> Result<Option<SquadsLaunchOnly>, Error> {
+  let game = mounted_game()?;
+  let Some(addons) = game
+    .profile
+    .and_then(|profile| profile_addons(&game.game_path, profile.as_deref()))
+  else {
+    return Ok(None);
+  };
+  blocking(move || {
+    let wanted = Wanted {
+      skins: &skins,
+      hidden: &hidden,
+      native_cards,
+    };
+    let lookup = SkinLookup::load(&addons, &game.store)?;
+    let Ok(resolved) = resolve_skins(&lookup, wanted)? else {
+      return Ok(None);
+    };
+    let found = match build::launch_only(&resolved, native_cards) {
+      Ok(found) => found,
+      Err(BuildError::Failed(error)) => return Err(error),
+      Err(BuildError::Refused(_)) => return Ok(None),
+    };
+    let swapped = match build::heroes_in(resolved.shown.iter().flatten().chain(&resolved.hidden)) {
+      Ok(heroes) => heroes,
+      Err(BuildError::Failed(error)) => return Err(error),
+      Err(BuildError::Refused(_)) => BTreeSet::new(),
+    };
+    let mut untracked = Vec::new();
+    for name in lookup.untracked_paks()? {
+      let pak = lookup.base.locator_path(&ShardLocator::parse(&name)?);
+      match build::heroes_in([&pak]) {
+        Ok(heroes) if !heroes.is_disjoint(&swapped) => untracked.push(name),
+        Ok(_) | Err(BuildError::Refused(_)) => {}
+        // Not DMM's file; one that does not read hides nothing else.
+        Err(BuildError::Failed(error)) => log::warn!("Skipped untracked pak {name}: {error}"),
+      }
+    }
+    Ok(Some(found.summary(untracked)))
+  })
+  .await
 }

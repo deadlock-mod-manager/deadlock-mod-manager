@@ -19,6 +19,7 @@ import { wardrobePickStatus } from "@/lib/squads/wardrobe-pick-status";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 import { useWardrobeCatalog } from "./use-wardrobe-catalog";
+import { useWardrobeLaunchOnly } from "./use-wardrobe-launch-only";
 import { useWardrobePick } from "./use-wardrobe-pick";
 
 export type SkinPicker = NonNullable<ReturnType<typeof useSkinPicker>>;
@@ -61,6 +62,14 @@ export const useSkinPicker = (
     enabled: mode !== null && skinIds.length > 0,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
+  });
+  const launchOnly = useWardrobeLaunchOnly({
+    enabled: mode === "nextMatch",
+    profileId,
+    hero,
+    pick: hero ? picks.get(hero) : undefined,
+    launch: group?.activeSkins.map((mod) => mod.remoteId) ?? [],
+    sources: sources.data,
   });
   const undo = useMutation({
     mutationFn: async ({
@@ -156,6 +165,7 @@ export const useSkinPicker = (
     mode,
     cards,
     sources,
+    launchOnly,
     timing,
     status,
     waitsForClose,

@@ -46,7 +46,7 @@ pub(crate) use lifecycle::{
   init, remove_after_game_exit, remove_all_overlays, remove_before_launch, remove_for_guard,
   remove_for_profile_switch, remove_on_exit, status_of_overlays, sweep_leftovers_once,
 };
-pub(crate) use resolve::swappable_skins_in_running_game;
+pub(crate) use resolve::{launch_only_in_running_game, swappable_skins_in_running_game};
 
 /// One overlay operation at a time: the reception poll, launch and the
 /// settings toggle can all reach these files.
@@ -116,6 +116,52 @@ pub enum SquadsSkinSource {
 pub struct SquadsSwappableSkin {
   pub mod_id: String,
   pub source: SquadsSkinSource,
+}
+
+/// What a group of launch-only files is to the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum SquadsLaunchOnlyFamily {
+  /// Which sound plays for each of the hero's events.
+  SoundEvents,
+  /// The hidden skin's sound files: those already played this session keep
+  /// playing until the game restarts.
+  HeardSounds,
+  AbilityIcons,
+  /// Hero cards and icons in the menus, minimap and scoreboard.
+  HeroPortraits,
+  /// Hero names and descriptions.
+  HeroText,
+  /// Panorama layouts, styles, scripts and videos.
+  Interface,
+  /// Post-processing and scenes every hero shares.
+  Scenes,
+  /// Gameplay scripts and data.
+  GameData,
+  Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SquadsLaunchOnlyGroup {
+  pub family: SquadsLaunchOnlyFamily,
+  pub files: u32,
+}
+
+/// The files of a swap that only a game restart changes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SquadsLaunchOnly {
+  /// Of the hidden skins: they stay until the game restarts.
+  pub kept: Vec<SquadsLaunchOnlyGroup>,
+  /// Of the shown skins: they show from the next launch.
+  pub waiting: Vec<SquadsLaunchOnlyGroup>,
+  /// Paks the game mounted that DMM does not track and that ship files of
+  /// the swapped heroes: nothing hides them before the game restarts.
+  pub untracked: Vec<String>,
 }
 
 /// What one overlay shows, and the mounted mods whose cosmetic files it hides.

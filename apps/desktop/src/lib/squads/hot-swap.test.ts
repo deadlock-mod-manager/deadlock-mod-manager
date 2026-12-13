@@ -85,6 +85,11 @@ mock.module("@/lib/store", () => ({
     }),
   },
 }));
+const launchOnlyCalls: {
+  skins: string[];
+  hidden: string[];
+  nativeCards: boolean;
+}[] = [];
 mock.module("./next-match-commands", () => ({
   applySquadsOverlay: async (
     skins: SquadsOverlaySkin[],
@@ -109,6 +114,18 @@ mock.module("./next-match-commands", () => ({
     hideoutApplied.push(skins.map((skin) => skin.modId));
     hideoutCards.push(nativeCards);
     return hideoutOutcome();
+  },
+  getSquadsLaunchOnly: async (
+    skins: SquadsOverlaySkin[],
+    hidden: string[],
+    nativeCards: boolean,
+  ): Promise<null> => {
+    launchOnlyCalls.push({
+      skins: skins.map((skin) => skin.modId),
+      hidden,
+      nativeCards,
+    });
+    return null;
   },
   getSquadsSwappableSkins: async (
     skins: SquadsOverlaySkin[],
@@ -153,6 +170,7 @@ const {
   hideoutSettled,
   ownSkinSourcesWhileClosed,
   pauseNextMatch,
+  pickLaunchOnly,
   removeNextMatchSkins,
   settlePreviousSkinSession,
   swappableOwnSkins,
@@ -866,6 +884,37 @@ describe("swappableOwnSkins", () => {
 
     expect(await swappableOwnSkins(["a"])).toBeNull();
     unmounted = false;
+  });
+});
+
+describe("pickLaunchOnly", () => {
+  it("asks about the pick shown over the launch skin it hides", async () => {
+    launchOnlyCalls.length = 0;
+
+    await pickLaunchOnly("Haze", "own-haze", ["haze-launch"], true);
+
+    expect(launchOnlyCalls).toEqual([
+      { skins: ["own-haze"], hidden: ["haze-launch"], nativeCards: true },
+    ]);
+  });
+
+  it("asks about the default look hiding the launch skin", async () => {
+    launchOnlyCalls.length = 0;
+
+    await pickLaunchOnly("Haze", null, ["haze-launch"], false);
+
+    expect(launchOnlyCalls).toEqual([
+      { skins: [], hidden: ["haze-launch"], nativeCards: false },
+    ]);
+  });
+
+  it("asks nothing when the pick is the only launch skin", async () => {
+    launchOnlyCalls.length = 0;
+
+    expect(
+      await pickLaunchOnly("Haze", "haze-launch", ["haze-launch"], false),
+    ).toBeNull();
+    expect(launchOnlyCalls).toEqual([]);
   });
 });
 

@@ -27,7 +27,7 @@ use crate::squads::guard;
 use crate::squads::hud::game_pak01;
 
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 10;
+const BUILD_VERSION: u32 = 11;
 /// The HUD script looks for portraits in `g0` to `g63`.
 const GENERATIONS: u8 = 64;
 
@@ -275,7 +275,15 @@ fn ensure_built(
     plan.generation,
     plan.native_cards,
   ) {
-    Ok(output) => output,
+    Ok(built) => {
+      log_launch_only(map, "kept from hidden skins", &built.launch_only.kept);
+      log_launch_only(
+        map,
+        "waiting for the next launch",
+        &built.launch_only.waiting,
+      );
+      built.path
+    }
     Err(BuildError::Refused(reason)) => {
       record.map(map).last_failure = Some(failure(BuildFailure::Refused(reason.clone())));
       return Ok(ControlFlow::Break(refused(reason)));
@@ -295,6 +303,22 @@ fn ensure_built(
   };
   record.map(map).pending = Some(built.clone());
   Ok(ControlFlow::Continue(built))
+}
+
+/// Names the launch-only files a build leaves as they are, by folder.
+fn log_launch_only(map: SquadsOverlayMap, what: &str, files: &BTreeSet<String>) {
+  if files.is_empty() {
+    return;
+  }
+  let folders: BTreeSet<&str> = files
+    .iter()
+    .map(|file| file.rsplit_once('/').map_or("", |(folder, _)| folder))
+    .collect();
+  log::info!(
+    "Squads overlay {}: {} launch-only files {what} until the game restarts, in {folders:?}",
+    map.file_name(),
+    files.len()
+  );
 }
 
 /// Copies the pending build into the game folder once its destination is free.
@@ -398,6 +422,11 @@ fn content_key(
       .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
       .ok();
     hasher.update(format!("vanilla:{identity:?}\n"));
+    if let Some(game_folder) = vanilla.parent() {
+      for scene in build::base_scenes_identity(game_folder) {
+        hasher.update(format!("scene:{scene}\n"));
+      }
+    }
   }
   Ok(format!("{:x}", hasher.finalize()))
 }

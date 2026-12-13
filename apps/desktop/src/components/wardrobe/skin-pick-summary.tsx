@@ -3,6 +3,7 @@ import { ArrowUUpLeftIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { usePortraitHudActive } from "@/lib/squads/squads-hud-library";
 import type { SkinPicker } from "./use-skin-picker";
+import { WardrobeLaunchOnly } from "./wardrobe-launch-only";
 import { WardrobePickStatus } from "./wardrobe-pick-status";
 import { BADGE_KEYS } from "./wardrobe-skin-card";
 
@@ -48,12 +49,21 @@ export const SkinPickSummary = ({
           </Button>
         </div>
       )}
-      {status && !(inline && picker.pause === status.kind) && (
-        <WardrobePickStatus
-          inline={inline}
-          iconHudLoaded={hudActive && !waitsForClose}
-          status={status}
-        />
+      {status && (
+        <>
+          {/* Inline, the pause shows elsewhere; what stays until restart still shows here. */}
+          {!(inline && picker.pause === status.kind) && (
+            <WardrobePickStatus
+              inline={inline}
+              iconHudLoaded={hudActive && !waitsForClose}
+              status={status}
+            />
+          )}
+          <WardrobeLaunchOnly
+            failed={picker.launchOnly.isError}
+            launchOnly={picker.launchOnly.data}
+          />
+        </>
       )}
     </div>
   );

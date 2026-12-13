@@ -198,7 +198,8 @@ fn staging_folders(base: &ProfileBase) -> Result<(Vec<String>, Vec<String>), Err
   Ok((pending, recovered))
 }
 
-fn untracked_files(
+/// The VPKs in the profile that no manifest entry owns, by wire name.
+pub(crate) fn untracked_files(
   base: &ProfileBase,
   manifest: &ProfileVpkManifest,
 ) -> Result<Vec<String>, Error> {

@@ -8,6 +8,12 @@ pub use cache::VpkEntryCache;
 pub use mapping::{canonical_sound_codename, sound_codename_for_hero};
 pub use types::HeroDetectionResult;
 
+/// The hero an internal name (a model folder or UI scene name) belongs to, by
+/// its enum key.
+pub fn hero_key(internal_name: &str) -> Option<&'static str> {
+    lookup_hero(internal_name).map(|hero| hero.enum_key)
+}
+
 use mapping::{HERO_PATH_PREFIXES, enum_key_for_display, lookup_hero, lookup_sound_hero};
 use std::collections::HashMap;
 use std::path::Path;
@@ -18,6 +24,22 @@ const CRITICAL_GAME_PATHS: [&str; 3] = [
     "scripts/heroes.vdata_c",
     "scripts/generic_data.vdata_c",
 ];
+
+/// A hero's UI scenes, named after the hero: `<name>.vpk`,
+/// `<name>_postgame_portrait.vpk` and `<name>_shop.vpk`.
+const SCENE_FOLDERS: [(&str, &str); 3] = [
+    ("maps/ui/hero_prefabs/", ".vpk"),
+    ("maps/ui/hero_postgame_portrait/", "_postgame_portrait.vpk"),
+    ("maps/ui/hero_shop/", "_shop.vpk"),
+];
+
+fn scene_name(path: &str) -> Option<&str> {
+    SCENE_FOLDERS.iter().find_map(|(folder, suffix)| {
+        path.strip_prefix(folder)?
+            .strip_suffix(suffix)
+            .filter(|name| !name.is_empty() && !name.contains('/'))
+    })
+}
 
 fn extract_internal_name(path: &str) -> Option<&str> {
     let path = path.strip_prefix("materials/").unwrap_or(path);
@@ -74,6 +96,7 @@ pub fn detect_hero_from_paths(paths: &[String]) -> HeroDetectionResult {
 fn detect<'a>(paths: impl Iterator<Item = &'a str>) -> HeroDetectionResult {
     let mut hero_counts: HashMap<String, usize> = HashMap::new();
     let mut sound_hero_counts: HashMap<String, usize> = HashMap::new();
+    let mut scene_hero_counts: HashMap<String, usize> = HashMap::new();
     let mut internal_names: Vec<String> = Vec::new();
     let mut critical_paths: Vec<String> = Vec::new();
     let mut has_visual = false;
@@ -86,6 +109,17 @@ fn detect<'a>(paths: impl Iterator<Item = &'a str>) -> HeroDetectionResult {
             }
             if let Some(hero) = lookup_hero(name) {
                 *hero_counts.entry(hero.enum_key.to_string()).or_insert(0) += 1;
+            }
+        }
+
+        if let Some(name) = scene_name(path) {
+            if !internal_names.iter().any(|known| known == name) {
+                internal_names.push(name.to_string());
+            }
+            if let Some(hero) = lookup_hero(name) {
+                *scene_hero_counts
+                    .entry(hero.enum_key.to_string())
+                    .or_insert(0) += 1;
             }
         }
 
@@ -111,6 +145,13 @@ fn detect<'a>(paths: impl Iterator<Item = &'a str>) -> HeroDetectionResult {
         "other"
     };
 
+    // A skin shipping only UI scenes names its hero by them, unless model
+    // folders already did.
+    let hero_counts = if hero_counts.is_empty() {
+        scene_hero_counts
+    } else {
+        hero_counts
+    };
     let (hero, hero_display, category) = if hero_counts.is_empty() {
         match sole_leader(&sound_hero_counts) {
             Some(display) => (
@@ -171,6 +212,39 @@ mod tests {
         assert!(super::detect_hero_from_paths(&mixed).hero.is_none());
     }
     use super::*;
+
+    #[test]
+    fn a_skin_shipping_only_ui_scenes_takes_its_hero_from_their_names() {
+        for (paths, hero) in [
+            (vec!["maps/ui/hero_prefabs/vampirebat.vpk"], "Mina"),
+            (
+                vec!["maps/ui/hero_postgame_portrait/haze_postgame_portrait.vpk"],
+                "Haze",
+            ),
+            (vec!["maps/ui/hero_shop/wraith_shop.vpk"], "Wraith"),
+            (vec!["maps/ui/hero_prefabs/prof_dynamo.vpk"], "Dynamo"),
+            (vec!["maps/ui/hero_prefabs/forge.vpk"], "McGinnis"),
+            (vec!["maps/ui/hero_prefabs/hornet.vpk"], "Vindicta"),
+            (
+                vec![
+                    "maps/ui/hero_prefabs/haze.vpk",
+                    "models/heroes_wip/wraith/wraith.vmdl_c",
+                ],
+                "Wraith",
+            ),
+        ] {
+            let paths: Vec<String> = paths.into_iter().map(String::from).collect();
+            let result = detect_hero_from_paths(&paths);
+            assert_eq!(result.hero.as_deref(), Some(hero), "{paths:?}");
+        }
+        for path in [
+            "maps/ui/hero_prefabs/common.vpk",
+            "maps/ui/hero_prefabs/tengu/worldnodes/mesh.vmdl_c",
+        ] {
+            let result = detect_hero_from_paths(&[path.to_string()]);
+            assert_eq!(result.hero, None, "{path}");
+        }
+    }
 
     #[test]
     fn test_detect_drifter() {

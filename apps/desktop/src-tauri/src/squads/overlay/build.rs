@@ -8,24 +8,55 @@ use std::path::{Path, PathBuf};
 use source2_model::Source2Error;
 use source2_model::vpk_extract::{VpkArchive, entry_key};
 
-use super::SquadsOverlayRefusal;
 use super::resolve::Resolved;
+use super::{
+  SquadsLaunchOnly, SquadsLaunchOnlyFamily, SquadsLaunchOnlyGroup, SquadsOverlayRefusal,
+};
 use crate::errors::Error;
 
 /// What draws or voices a hero; never scripts, vdata or the rest of panorama.
 /// Hero and ability icons that heroes.vdata and abilities.vdata name stay as
 /// loaded at startup; other hero images may load lazily and update.
 ///
-/// Experiment, not verified in game: sounds and sound events, on the
-/// assumption that the game reads them again at world load as it does models.
-const COSMETIC_PREFIXES: [&str; 6] = [
+/// Sound files swap at map load, but not the sound events naming them:
+/// soundsystem.dll reads every `.vsndevts` once, from its manifest, while the
+/// game starts.
+const COSMETIC_PREFIXES: [&str; 5] = [
   "models/",
   "materials/",
   "particles/",
   "panorama/images/heroes/",
   "sounds/",
-  "soundevents/",
 ];
+
+/// The UI scenes that stage a hero outside a match: the reveal before it, the
+/// shop and the postgame portrait. Each panel reads its scene again each time
+/// it opens, so a scene packed in the map overlay replaces a skin's. The base
+/// game keeps them as loose files beside pak01, not inside it.
+pub(super) const SCENE_DIRS: [&str; 3] = [
+  "maps/ui/hero_prefabs/",
+  "maps/ui/hero_postgame_portrait/",
+  "maps/ui/hero_shop/",
+];
+
+/// Scenes every hero shares, so two picks may both ship one; `deadpack` is
+/// Deadman Danny's.
+const SHARED_SCENES: [&str; 2] = ["common.vpk", "default.vpk"];
+
+fn is_shared_scene(key: &str) -> bool {
+  is_scene(key)
+    && SHARED_SCENES
+      .iter()
+      .any(|name| key.ends_with(&format!("/{name}")))
+}
+
+fn is_scene(key: &str) -> bool {
+  SCENE_DIRS.iter().any(|dir| {
+    key
+      .strip_prefix(dir)
+      .is_some_and(|name| !name.contains('/') && name.ends_with(".vpk"))
+  })
+}
 
 const HERO_IMAGES: &str = "panorama/images/heroes/";
 const VERTICAL: &str = "_vertical_psd.vtex_c";
@@ -46,7 +77,10 @@ const CARD: &str = "_card_psd.vtex_c";
 fn is_native_portrait(key: &str) -> bool {
   key.strip_prefix(HERO_IMAGES).is_some_and(|name| {
     !name.contains('/')
-      && (name.ends_with(CARD) || PORTRAITS.iter().any(|suffix| name.ends_with(suffix)))
+      && (name.ends_with(CARD)
+        // Vindicta's minimap icon is `hornet_sm_png`.
+        || name.ends_with("_sm_png.vtex_c")
+        || PORTRAITS.iter().any(|suffix| name.ends_with(suffix)))
   })
 }
 
@@ -166,10 +200,225 @@ fn open(path: &Path) -> Result<VpkArchive, BuildError> {
     .map_err(|error| failed_with(format!("Could not read {}", path.display()), error))
 }
 
-fn is_cosmetic(key: &str) -> bool {
-  COSMETIC_PREFIXES
-    .iter()
-    .any(|prefix| key.starts_with(prefix))
+/// What becomes of a file a skin ships when another skin takes its hero's
+/// place mid-session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PathClass {
+  /// Read again at map load: the overlay serves the shown skin's copy or the
+  /// base game's.
+  Overlay,
+  /// Read once while the game starts, or never released by the panels that
+  /// show it: the hidden skin's copy stays until the game restarts, and the
+  /// shown skin's waits for the next launch.
+  LaunchOnly,
+  /// Never read by the game: readmes and the tools' own output.
+  Dead,
+}
+
+const TOOL_OUTPUT: [&str; 2] = ["_bakeresourcecache/", "_vrad3/"];
+
+fn is_dead(key: &str) -> bool {
+  let extension = Path::new(key)
+    .extension()
+    .and_then(|extension| extension.to_str())
+    .unwrap_or("");
+  TOOL_OUTPUT.iter().any(|dir| key.starts_with(dir))
+    // Editor caches at the archive's root; `materials/tools/tools_*` is game art.
+    || (!key.contains('/') && key.starts_with("tools_"))
+    || key == "panorama/image_compiler.vdata_c"
+    || extension == "soc"
+    || (matches!(extension, "txt" | "md") && !key.starts_with("resource/"))
+    // A scene's compiled parts beside its archive; the game reads the archive.
+    || SCENE_DIRS.iter().any(|dir| {
+      key
+        .strip_prefix(dir)
+        .is_some_and(|rest| rest.contains('/'))
+    })
+}
+
+/// Materials a skin's model names outside `materials/`: some compilers write
+/// them to `materials2/`, `materials3/` or the archive's root.
+fn is_loose_material(key: &str) -> bool {
+  match key.split_once('/') {
+    Some((folder, _)) => folder
+      .strip_prefix("materials")
+      .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())),
+    None => key.ends_with(".vmat_c") || key.ends_with(".vtex_c"),
+  }
+}
+
+/// Textures the model compiler writes for every skin from the same defaults.
+/// Their bytes differ between skins, but decoded copies from four mods were
+/// pixel-identical (2026-12-12).
+const COMPILER_DEFAULTS: [&str; 5] = [
+  "materials/default/",
+  "materials/abstract/",
+  "materials/blends/",
+  "materials/concrete/",
+  "materials/simple/",
+];
+
+fn is_compiler_default(key: &str) -> bool {
+  COMPILER_DEFAULTS.iter().any(|dir| key.starts_with(dir))
+}
+
+pub(super) fn classify(key: &str) -> PathClass {
+  if is_dead(key) {
+    PathClass::Dead
+  } else if is_scene(key)
+    || is_loose_material(key)
+    || COSMETIC_PREFIXES
+      .iter()
+      .any(|prefix| key.starts_with(prefix))
+  {
+    PathClass::Overlay
+  } else {
+    PathClass::LaunchOnly
+  }
+}
+
+/// Names, sizes and times of the base game's loose UI scenes, which a build
+/// packs for hidden skins: a patch may change them without touching pak01.
+pub(super) fn base_scenes_identity(game_folder: &Path) -> Vec<String> {
+  let mut identity = Vec::new();
+  for dir in SCENE_DIRS {
+    let Ok(entries) = std::fs::read_dir(game_folder.join(dir)) else {
+      continue;
+    };
+    for entry in entries.flatten() {
+      let stamp = entry
+        .metadata()
+        .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+        .ok();
+      identity.push(format!(
+        "{dir}{}:{stamp:?}",
+        entry.file_name().to_string_lossy()
+      ));
+    }
+  }
+  identity.sort();
+  identity
+}
+
+/// A built overlay, and the files it cannot change before the game restarts.
+pub(super) struct Built {
+  pub(super) path: PathBuf,
+  pub(super) launch_only: LaunchOnly,
+}
+
+/// The files of a swap that only a restart changes.
+#[derive(Debug, Default)]
+pub(super) struct LaunchOnly {
+  /// Files of the hidden skins, which stay.
+  pub(super) kept: BTreeSet<String>,
+  /// Files of the shown skins, which wait for the next launch.
+  pub(super) waiting: BTreeSet<String>,
+}
+
+/// Whether the overlay leaves `key` out, so the copy mounted at launch stays.
+fn stays_mounted(key: &str, native_cards: bool) -> bool {
+  match classify(key) {
+    PathClass::LaunchOnly => true,
+    // Native portraits only feed the copies under `squads/`.
+    PathClass::Overlay => !native_cards && is_native_portrait(key),
+    PathClass::Dead => false,
+  }
+}
+
+fn family(key: &str) -> SquadsLaunchOnlyFamily {
+  use SquadsLaunchOnlyFamily as F;
+  if key.starts_with("soundevents/") {
+    F::SoundEvents
+  } else if key.starts_with("sounds/") {
+    F::HeardSounds
+  } else if key.starts_with("panorama/images/hud/abilities/") {
+    F::AbilityIcons
+  } else if is_native_portrait(key) {
+    F::HeroPortraits
+  } else if key.starts_with("resource/localization/") {
+    F::HeroText
+  } else if key.starts_with("panorama/") {
+    F::Interface
+  } else if key.starts_with("maps/") || key.starts_with("postprocessing/") {
+    F::Scenes
+  } else if key.starts_with("scripts/") {
+    F::GameData
+  } else {
+    F::Other
+  }
+}
+
+fn groups(files: &BTreeSet<String>) -> Vec<SquadsLaunchOnlyGroup> {
+  let mut counts = BTreeMap::new();
+  for file in files {
+    *counts.entry(family(file)).or_insert(0u32) += 1;
+  }
+  counts
+    .into_iter()
+    .map(|(family, files)| SquadsLaunchOnlyGroup { family, files })
+    .collect()
+}
+
+impl LaunchOnly {
+  pub(super) fn summary(&self, untracked: Vec<String>) -> SquadsLaunchOnly {
+    SquadsLaunchOnly {
+      kept: groups(&self.kept),
+      waiting: groups(&self.waiting),
+      untracked,
+    }
+  }
+}
+
+/// The heroes whose model folders or UI scenes `paks` ship, by enum key.
+pub(super) fn heroes_in<'a>(
+  paks: impl IntoIterator<Item = &'a PathBuf>,
+) -> Result<BTreeSet<&'static str>, BuildError> {
+  let mut heroes = BTreeSet::new();
+  for pak in paks {
+    let paths: Vec<String> = open(pak)?
+      .list_entries()
+      .iter()
+      .map(|entry| entry_key(entry))
+      .collect();
+    heroes.extend(
+      hero_parser::detect_hero_from_paths(&paths)
+        .internal_names
+        .iter()
+        .filter_map(|name| hero_parser::hero_key(name)),
+    );
+  }
+  Ok(heroes)
+}
+
+/// What `build_overlay` would leave as it is, read from the archives'
+/// directories alone, so it can be shown before any build.
+pub(super) fn launch_only(
+  resolved: &Resolved,
+  native_cards: bool,
+) -> Result<LaunchOnly, BuildError> {
+  let mut found = LaunchOnly::default();
+  for pak in &resolved.hidden {
+    for entry in open(pak)?.list_entries() {
+      let key = entry_key(&entry);
+      // soundsystem.dll keeps every `.vsnd` it has loaded until the game
+      // exits, so a hidden skin's line already played keeps its audio though
+      // the overlay serves another file.
+      let heard_sound = key.starts_with("sounds/") && classify(&key) == PathClass::Overlay;
+      if stays_mounted(&key, native_cards) || heard_sound {
+        found.kept.insert(key);
+      }
+    }
+  }
+  // A pick's sound files reach every line not played yet, so they do not wait.
+  for pak in resolved.shown.iter().flatten() {
+    for entry in open(pak)?.list_entries() {
+      let key = entry_key(&entry);
+      if stays_mounted(&key, native_cards) {
+        found.waiting.insert(key);
+      }
+    }
+  }
+  Ok(found)
 }
 
 /// Writes the overlay for the map copy at `original` into `work`, and returns
@@ -182,7 +431,8 @@ fn is_cosmetic(key: &str) -> bool {
 ///
 /// Every cosmetic path a `resolved.hidden` pak ships that no skin and no map file does
 /// gets the base game's file from `vanilla`, which is only opened when there is
-/// one; paths the base game lacks are left out. Native portraits, from skins
+/// one, or for a UI scene the loose file beside it; paths the base game lacks
+/// are left out. Native portraits, from skins
 /// or the base game, only feed the copies unless `native_cards`. Together they
 /// may add at most `max_skin_bytes`, with the hero portraits copied under
 /// `generation`.
@@ -198,7 +448,7 @@ pub(super) fn build_overlay(
   max_skin_bytes: u64,
   generation: u8,
   native_cards: bool,
-) -> Result<PathBuf, BuildError> {
+) -> Result<Built, BuildError> {
   let map = open(original)?;
   let map_entries = map.list_entries();
   let map_keys: HashSet<String> = map_entries.iter().map(|path| entry_key(path)).collect();
@@ -218,8 +468,9 @@ pub(super) fn build_overlay(
       let mut selected = Vec::new();
       for entry in archive.list_entries() {
         let key = entry_key(&entry);
-        if !is_cosmetic(&key) {
-          continue;
+        match classify(&key) {
+          PathClass::Overlay => {}
+          PathClass::LaunchOnly | PathClass::Dead => continue,
         }
         if map_keys.contains(&key) {
           return Err(BuildError::Refused(SquadsOverlayRefusal::MapOverlap {
@@ -230,6 +481,11 @@ pub(super) fn build_overlay(
           continue;
         }
         if !skin_keys.insert(key.clone()) {
+          // Not namespaced by hero, so two picks may share one: the first
+          // pick keeps it.
+          if is_loose_material(&key) || is_compiler_default(&key) || is_shared_scene(&key) {
+            continue;
+          }
           return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
             path: key,
           }));
@@ -249,11 +505,28 @@ pub(super) fn build_overlay(
   for pak in &resolved.hidden {
     for entry in open(pak)?.list_entries() {
       let key = entry_key(&entry);
-      if is_cosmetic(&key) && !skin_keys.contains(&key) && !map_keys.contains(&key) {
+      if classify(&key) == PathClass::Overlay
+        && !skin_keys.contains(&key)
+        && !map_keys.contains(&key)
+      {
         backfill.insert(key);
       }
     }
   }
+  // The base game's scenes are loose files in the game folder.
+  let game_folder = vanilla.parent().unwrap_or(Path::new(""));
+  let mut base_scenes = Vec::new();
+  for key in backfill.iter().filter(|key| is_scene(key)) {
+    match std::fs::metadata(game_folder.join(key)) {
+      Ok(metadata) => {
+        skin_bytes += metadata.len();
+        base_scenes.push(key.clone());
+      }
+      Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+      Err(error) => return Err(Error::from(error).into()),
+    }
+  }
+  backfill.retain(|key| !is_scene(key));
   // Opened per build, not cached: its index takes hundreds of MB next to the game.
   let base_game = if backfill.is_empty() {
     None
@@ -317,6 +590,13 @@ pub(super) fn build_overlay(
       ));
     }
   }
+  for key in &base_scenes {
+    let file = tree.join(key);
+    if let Some(parent) = file.parent() {
+      std::fs::create_dir_all(parent).map_err(Error::from)?;
+    }
+    std::fs::copy(game_folder.join(key), file).map_err(Error::from)?;
+  }
   for (to, from) in &portraits {
     let bytes = source_archive(from)
       .ok_or_else(|| failed(format!("No archive ships {from}")))?
@@ -338,7 +618,8 @@ pub(super) fn build_overlay(
   drop(base_game);
 
   let output = work.join("overlay.vpk");
-  let expected = map_entries.len() + shipped + vanilla_entries.len() + portraits.len() + 1;
+  let expected =
+    map_entries.len() + shipped + vanilla_entries.len() + base_scenes.len() + portraits.len() + 1;
   let packed_count = vpkmanager::pack_directory(&tree, &output).map_err(|error| match error {
     vpkmanager::VpkManagerError::Io(io) => BuildError::Failed(Error::Io(io)),
     other => failed(format!("Could not pack the overlay: {other}")),
@@ -351,7 +632,10 @@ pub(super) fn build_overlay(
   // The unpacked copy of a map is as large as the map; only the archive is needed now.
   let _ = std::fs::remove_dir_all(&tree);
   verify_map_entries(&map, &map_entries, &output)?;
-  Ok(output)
+  Ok(Built {
+    path: output,
+    launch_only: launch_only(resolved, native_cards)?,
+  })
 }
 
 /// `pack_directory` lowercases paths and rejects extension-less files, so every
@@ -419,7 +703,7 @@ mod tests {
       0,
       false,
     ) {
-      Ok(packed) => packed,
+      Ok(built) => built.path,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
       Err(BuildError::Failed(error)) => panic!("failed: {error}"),
     };
@@ -446,7 +730,7 @@ mod tests {
       .count();
     let cosmetic = entries
       .iter()
-      .filter(|entry| is_cosmetic(&entry_key(entry)))
+      .filter(|entry| classify(&entry_key(entry)) == PathClass::Overlay)
       .count();
     println!(
       "{map}: {} entries, {uppercase} with uppercase, {no_extension} without extension, {cosmetic} cosmetic",
@@ -463,7 +747,7 @@ mod tests {
       0,
       false,
     ) {
-      Ok(packed) => packed,
+      Ok(built) => built.path,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
       Err(BuildError::Failed(error)) => panic!("failed: {error}"),
     };
