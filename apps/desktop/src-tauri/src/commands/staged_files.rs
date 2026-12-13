@@ -34,7 +34,11 @@ pub async fn place_staged_file(
     crate::forge_bridge::begin_placement(&staged)?;
   }
   if tokio::fs::rename(&staged, &destination).await.is_err() {
-    tokio::fs::copy(&staged, &destination).await?;
+    tokio::task::spawn_blocking(move || {
+      crate::mod_manager::atomic_file::copy(&staged, &destination)
+    })
+    .await
+    .map_err(|error| Error::BackgroundTaskFailed(format!("Copy task failed: {error}")))??;
   }
 
   Ok(())

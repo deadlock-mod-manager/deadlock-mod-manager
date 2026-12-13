@@ -768,7 +768,7 @@ impl VpkSnapshot {
         failures.push(format!("failed to create {}: {error}", parent.display()));
         continue;
       }
-      if let Err(error) = fs::copy(backup, destination) {
+      if let Err(error) = crate::mod_manager::atomic_file::copy(backup, destination) {
         failures.push(format!(
           "failed to restore {}: {error}",
           destination.display()

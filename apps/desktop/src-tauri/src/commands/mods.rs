@@ -1287,7 +1287,7 @@ pub async fn switch_mod_download_variant(
         .map(|_| path)
     }) {
       let staged_path = staging_dir.path().join(original);
-      filesystem.copy_file(src, &staged_path)?;
+      std::fs::copy(src, &staged_path)?;
       staged_pairs.push((original.clone(), staged_path));
     }
   }

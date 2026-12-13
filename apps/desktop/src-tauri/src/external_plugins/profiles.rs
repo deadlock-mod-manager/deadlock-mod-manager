@@ -96,11 +96,7 @@ fn mod_id(plugin_id: &str, profile_folder: &str) -> String {
 fn retain_source(mods_store: &Path, mod_id: &str, source: &Path) -> Result<(), Error> {
   let files = mods_store.join(mod_id).join("files");
   fs::create_dir_all(&files)?;
-  let retained = files.join("artifact_dir.vpk");
-  let partial = retained.with_extension("part");
-  fs::copy(source, &partial)?;
-  fs::rename(partial, retained)?;
-  Ok(())
+  crate::mod_manager::atomic_file::copy(source, &files.join("artifact_dir.vpk"))
 }
 
 #[derive(Default)]

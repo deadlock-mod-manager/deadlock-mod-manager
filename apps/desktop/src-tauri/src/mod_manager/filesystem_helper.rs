@@ -47,9 +47,7 @@ impl FileSystemHelper {
     }
 
     log::debug!("Copying file from {:?} to {:?}", src, dest);
-    crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
-    fs::copy(src, dest)?;
-    Ok(())
+    crate::mod_manager::atomic_file::copy(src, dest)
   }
 
   /// Replaces `dest`. Falls back to copying when the rename fails: across
@@ -67,7 +65,7 @@ impl FileSystemHelper {
     if renamed.is_ok() {
       return Ok(());
     }
-    fs::copy(src, dest)?;
+    crate::mod_manager::atomic_file::copy(src, dest)?;
     if let Err(error) = fs::remove_file(src) {
       log::warn!("Moved {src:?} by copying but could not remove it: {error}");
     }
@@ -289,7 +287,7 @@ impl FileSystemHelper {
             fs::remove_file(&src_path)?;
           }
         } else {
-          fs::copy(&src_path, &dest_path)?;
+          crate::mod_manager::atomic_file::copy(&src_path, &dest_path)?;
           fs::remove_file(&src_path)?;
         }
       }
@@ -308,6 +306,39 @@ impl Default for FileSystemHelper {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  /// Reading /proc/self/mem from offset 0 fails, so the copy breaks off after
+  /// creating its output, as it would on a full disk or a killed process.
+  #[cfg(target_os = "linux")]
+  #[test]
+  fn a_failed_copy_leaves_nothing_at_the_destination() {
+    let temp = tempfile::tempdir().unwrap();
+    let addons = temp.path().join("addons");
+    let dest = addons.join("1_pak01_dir.vpk");
+
+    let copy = FileSystemHelper::new().copy_file(Path::new("/proc/self/mem"), &dest);
+
+    assert!(copy.is_err());
+    assert_eq!(fs::read_dir(&addons).unwrap().count(), 0);
+  }
+
+  /// Archives can carry read-only VPKs, and a read-only file in a profile
+  /// blocks every later write to it.
+  #[test]
+  fn copies_a_read_only_source_to_a_writable_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("source.vpk");
+    fs::write(&source, b"vpk").unwrap();
+    let mut permissions = fs::metadata(&source).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&source, permissions).unwrap();
+    let dest = temp.path().join("addons").join("1_pak01_dir.vpk");
+
+    FileSystemHelper::new().copy_file(&source, &dest).unwrap();
+
+    assert_eq!(fs::read(&dest).unwrap(), b"vpk");
+    crate::mod_manager::file_permissions::ensure_file_writable(&dest).unwrap();
+  }
 
   #[test]
   fn compares_contents_not_just_sizes() {

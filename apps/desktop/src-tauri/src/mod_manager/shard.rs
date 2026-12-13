@@ -381,12 +381,14 @@ pub fn is_internal_artifact(name: &str) -> bool {
     || name == REORDER_STAGING_DIR
     || name.starts_with(UPDATE_STAGING_PREFIX)
     || name.starts_with(DELETE_STAGING_PREFIX)
+    || name.starts_with(COPY_STAGING_PREFIX)
 }
 
 pub(crate) const CLEAR_STAGING_DIR: &str = ".dmm-clear";
 pub(crate) const REORDER_STAGING_DIR: &str = ".dmm-reorder";
 pub(crate) const UPDATE_STAGING_PREFIX: &str = ".dmm-update-";
 pub(crate) const DELETE_STAGING_PREFIX: &str = ".dmm-deleting-";
+pub(crate) const COPY_STAGING_PREFIX: &str = ".dmm-copy-";
 
 fn file_name_of(value: &str) -> String {
   Path::new(value)
