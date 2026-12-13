@@ -1,5 +1,5 @@
 import type { SapphireClient } from "@sapphire/framework";
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/bun";
 import { logger } from "@/lib/logger";
 import { cronService } from "@/services/cron";
 

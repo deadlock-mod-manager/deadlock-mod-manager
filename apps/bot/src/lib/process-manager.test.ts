@@ -1,6 +1,6 @@
 import { expect, it, mock, spyOn } from "bun:test";
 import { createMockLogger } from "@deadlock-mods/logging";
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/bun";
 
 function runBot(scenario: string) {
   const result = Bun.spawnSync(
@@ -99,7 +99,10 @@ if (scenario) {
   }, 25_000);
 
   it("bounds both cron and Sentry when the bot is disabled", () => {
-    expect(runBot("disabled")).toEqual({ code: 1, steps: ["cron", "flush"] });
+    expect(runBot("disabled")).toEqual({
+      code: 1,
+      steps: ["cron", "flush"],
+    });
   }, 25_000);
 
   it("escalates a graceful shutdown on rejection without repeating cleanup", () => {
@@ -112,7 +115,10 @@ if (scenario) {
   it.each(["SIGINT", "SIGTERM"])(
     "drains and exits cleanly on %s",
     (signal) => {
-      expect(runBot(signal)).toEqual({ code: 0, steps: ["cron", "discord"] });
+      expect(runBot(signal)).toEqual({
+        code: 0,
+        steps: ["cron", "discord"],
+      });
     },
     25_000,
   );

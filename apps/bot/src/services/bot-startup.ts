@@ -9,12 +9,10 @@ import { SourceDirectoryAnnouncementsProcessor } from "@/processors/source-direc
 import { cronService } from "@/services/cron";
 import { FeatureFlagsService } from "@/services/feature-flags";
 import { PatternSyncService } from "@/services/pattern-sync";
-import { PromptSyncService } from "@/services/prompt-sync";
 
 export class BotStartupService {
   async initialize(client: SapphireClient): Promise<void> {
     if (env.AI_SUPPORT_ENABLED) {
-      await this.syncPrompts();
       await this.bootstrapFeatureFlags();
       await this.initializePatternSync();
     } else {
@@ -22,11 +20,6 @@ export class BotStartupService {
     }
     await this.setupCronJobs();
     await this.loginToDiscord(client);
-  }
-
-  private async syncPrompts(): Promise<void> {
-    const promptSync = new PromptSyncService();
-    await promptSync.syncPrompts();
   }
 
   private async bootstrapFeatureFlags(): Promise<void> {
