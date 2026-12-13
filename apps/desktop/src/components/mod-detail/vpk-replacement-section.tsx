@@ -78,6 +78,7 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
       }),
   });
   if (!eligible) return <p role='status'>{t("modding.install")}</p>;
+  const busy = picker.isPending || replace.isPending;
 
   return (
     <section className='space-y-4 border-t pt-5'>
@@ -141,7 +142,7 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
             {matches && !watching?.error && (
               <Button
                 icon={<ArrowsLeftRightIcon />}
-                disabled={picker.isPending}
+                disabled={busy}
                 onClick={() => setReview(revision)}>
                 {t("modding.review")}
               </Button>
@@ -149,7 +150,7 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
             <Button
               icon={<FolderOpenIcon />}
               variant={paths.length ? "outline" : "default"}
-              disabled={picker.isPending}
+              disabled={busy}
               onClick={() => picker.mutate()}>
               {t(paths.length ? "modding.change" : "modding.choose")}
             </Button>

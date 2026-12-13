@@ -13,7 +13,7 @@ export const BuildHistory = () => {
       </h2>
       <ul className='divide-y divide-border/70 text-[13px]'>
         {history.map((build) => (
-          <li className='flex items-center gap-2 py-2' key={build.time}>
+          <li className='flex items-center gap-2 py-2' key={build.id}>
             {build.error ? (
               <WarningIcon
                 aria-hidden

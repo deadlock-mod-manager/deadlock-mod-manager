@@ -25,6 +25,7 @@ const buildHistory = z.object({
   history: z
     .array(
       z.object({
+        id: z.uuid().default(() => crypto.randomUUID()),
         revision: z.int().positive(),
         time: timestamp,
         error: z.boolean(),
@@ -67,7 +68,12 @@ export const recordBuild = (bench: SkinBench) => {
   const recent = {
     lastCopiedAt: bench.error ? previous.lastCopiedAt : time,
     history: [
-      { revision: bench.revision, error: !!bench.error, time },
+      {
+        id: crypto.randomUUID(),
+        revision: bench.revision,
+        error: !!bench.error,
+        time,
+      },
       ...previous.history,
     ].slice(0, 5),
   };

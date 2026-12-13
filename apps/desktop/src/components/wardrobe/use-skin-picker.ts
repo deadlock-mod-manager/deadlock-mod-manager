@@ -211,6 +211,7 @@ export const useSkinPicker = (
     selected: cards.find(({ card }) => card.selected)?.mod ?? null,
     wearsSkin: ownSelectedId !== undefined && ownSelectedId !== null,
     hasSkins:
+      benchRuns ||
       cards.length > 1 ||
       state.cards.some((card) => card.now && card.remoteId !== null),
     pendingName: !state.pending
