@@ -3,6 +3,8 @@
 //! then replaces it. An error or a crash never leaves a partial file there.
 
 use crate::errors::Error;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::{fs, io, path::Path};
 
 /// `dest`'s directory must exist.
@@ -22,9 +24,12 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
     )));
   }
   // Not `*.vpk`, and backups skip one a crash leaves behind.
-  let mut temp = tempfile::Builder::new()
-    .prefix(crate::mod_manager::shard::COPY_STAGING_PREFIX)
-    .tempfile_in(directory)?;
+  let mut builder = tempfile::Builder::new();
+  builder.prefix(crate::mod_manager::shard::COPY_STAGING_PREFIX);
+  // tempfile creates owner-only files; this gives the mode a new file gets.
+  #[cfg(unix)]
+  builder.permissions(fs::Permissions::from_mode(0o666));
+  let mut temp = builder.tempfile_in(directory)?;
   // Not fs::copy, which carries a read-only source mode over, and a read-only
   // file in a profile blocks every later write to it. The large buffer spares
   // Windows io::copy's 8 KiB loop.
@@ -95,5 +100,10 @@ mod tests {
 
     assert_eq!(fs::read(&dest).unwrap(), b"vpk");
     assert!(!fs::metadata(&dest).unwrap().permissions().readonly());
+    #[cfg(unix)]
+    assert_eq!(
+      fs::metadata(&dest).unwrap().permissions().mode() & 0o044,
+      0o044
+    );
   }
 }

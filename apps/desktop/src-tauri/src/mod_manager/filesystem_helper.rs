@@ -283,10 +283,10 @@ impl FileSystemHelper {
               "Destination file exists with different size, saving as: {:?}",
               conflict_path
             );
-            fs::copy(&src_path, &conflict_path)?;
+            crate::mod_manager::atomic_file::copy(&src_path, &conflict_path)?;
             fs::remove_file(&src_path)?;
           }
-        } else {
+        } else if fs::rename(&src_path, &dest_path).is_err() {
           crate::mod_manager::atomic_file::copy(&src_path, &dest_path)?;
           fs::remove_file(&src_path)?;
         }
