@@ -66,7 +66,9 @@ describe("scenario selection", () => {
     const gate = jobs["check-types"];
     expect(gate.name).toBe("Type Check");
     expect(gate.needs).toEqual(["static-checks", "desktop-critical"]);
-    expect(gate.if).toBe("always()");
+    expect(gate.if).toBe(
+      "always() && (github.event_name != 'push' || !cancelled())",
+    );
     expect(jobs["desktop-critical"].needs).toBe("static-checks");
     expect(jobs["desktop-critical"].if).toBe(
       "needs.static-checks.outputs.desktop == 'true'",
