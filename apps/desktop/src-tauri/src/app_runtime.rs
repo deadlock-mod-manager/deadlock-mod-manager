@@ -53,7 +53,7 @@ fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
   if lock_host == hostname {
     return;
   }
-  if std::os::unix::net::UnixStream::connect(profile.join("SingletonSocket")).is_ok() {
+  if socket_may_be_live(profile.join("SingletonSocket")) {
     return;
   }
   // The log plugin isn't up before the runtime starts.
@@ -61,6 +61,20 @@ fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
     Ok(()) => eprintln!("[CEF] Removed a stale profile lock from host {lock_host}"),
     Err(error) => eprintln!("[CEF] Could not remove the stale profile lock: {error}"),
   }
+}
+
+/// A hung instance with a full backlog would block `connect` for good, and
+/// this runs before the window exists, so an answer that doesn't come in time
+/// counts as live.
+#[cfg(all(target_os = "linux", any(test, feature = "cef")))]
+fn socket_may_be_live(socket: std::path::PathBuf) -> bool {
+  let (sender, receiver) = std::sync::mpsc::channel();
+  std::thread::spawn(move || {
+    let _ = sender.send(std::os::unix::net::UnixStream::connect(socket).is_ok());
+  });
+  receiver
+    .recv_timeout(std::time::Duration::from_millis(200))
+    .unwrap_or(true)
 }
 
 #[cfg(all(test, target_os = "linux"))]
