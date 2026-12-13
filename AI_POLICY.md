@@ -44,7 +44,7 @@ This disclosure isn't about gatekeeping—it helps maintainers calibrate their r
 
 We do not accept drive-by PRs that look like someone pointed an agent at our issue tracker and hit "go." Specifically:
 
-- **PRs must link an accepted issue, with three open at a time.** The [pull request guidelines](./CONTRIBUTING.md#pull-request-guidelines) explain both rules. If there's no issue, open one first or discuss it in our [Discord](https://deadlockmods.app/discord), then wait for the `accepted` label.
+- **PRs must link a planned issue, with three open at a time.** The [pull request guidelines](./CONTRIBUTING.md#pull-request-guidelines) explain both rules. If there's no issue, open one first or discuss it in our [Discord](https://deadlockmods.app/discord), then wait for the `Planned` label.
 - **Bulk AI-generated refactors will be closed.** Unless you've discussed the refactor with maintainers beforehand.
 - **AI-generated issues and bug reports will be closed.** If you haven't personally verified the bug exists, don't report it.
 

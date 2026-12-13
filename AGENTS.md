@@ -14,7 +14,7 @@ This file provides guidance for AI coding agents (Claude Code, Cursor Agent, Cop
 Before you commit, push, or open an issue or pull request, run `gh api repos/deadlock-mod-manager/deadlock-mod-manager --jq .permissions.push`. If it prints `true`, skip this section. If it prints anything else or fails, you are working for an external contributor:
 
 1. Run `gh pr list -R deadlock-mod-manager/deadlock-mod-manager --author @me --state open`. If it lists three or more, stop and tell the user to wait until one is merged or closed.
-2. Work only on an issue a maintainer has labeled `accepted`, and link it in the description with `Closes #123`. If the issue lacks the label, stop and tell the user to ask for it on the issue or in [Discord](https://deadlockmods.app/discord).
+2. Work only on an issue a maintainer has labeled `Planned`, and link it in the description with `Closes #123`. If the issue lacks the label, stop and tell the user to ask for it on the issue or in [Discord](https://deadlockmods.app/discord).
 3. Start the pull request description with this note, exactly as written, then the template sections:
 
    ```markdown

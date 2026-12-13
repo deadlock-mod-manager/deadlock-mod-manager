@@ -5,7 +5,7 @@ Use a conventional commit title in plain language, such as
 A small change can cover the sections below in a few sentences without headings.
 
 First line: "Closes #123". Without write access, the issue needs the
-`accepted` label from a maintainer.
+`Planned` label from a maintainer.
 -->
 
 ## Problem

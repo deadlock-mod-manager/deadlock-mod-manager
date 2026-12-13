@@ -24,11 +24,11 @@ concurrency:
 
 jobs:
   gate:
-    name: Accepted issue and review note
+    name: Planned issue and review note
     if: github.repository_owner == 'deadlock-mod-manager' && github.event_name != 'schedule'
     runs-on: depot-ubuntu-24.04
     steps:
-      - name: Check accepted issue and review note
+      - name: Check planned issue and review note
         uses: actions/github-script@v9
         env:
           BYPASS: ${{ vars.EXTERNAL_PR_GATE_BYPASS }}
@@ -65,17 +65,17 @@ jobs:
               }`,
               { owner, repo, number },
             );
-            const accepted = repository.pullRequest.closingIssuesReferences.nodes.some(
+            const planned = repository.pullRequest.closingIssuesReferences.nodes.some(
               (issue) =>
                 issue.repository.nameWithOwner === `${owner}/${repo}` &&
-                issue.labels.nodes.some((label) => label.name === "accepted"),
+                issue.labels.nodes.some((label) => label.name === "Planned"),
             );
 
             const problems = [
               unreviewed &&
                 "The review note is still at the top of the description. Delete it once you have read every line of the diff.",
-              !accepted &&
-                "Link an issue a maintainer has labeled `accepted` with `Closes #123`. Once it has the label, edit the description to run this check again.",
+              !planned &&
+                "Link an issue a maintainer has labeled `Planned` with `Closes #123`. Once it has the label, edit the description to run this check again.",
             ].filter(Boolean);
             core.info(problems.join("\n") || `#${number} passes.`);
             if (context.eventName === "workflow_dispatch") {
