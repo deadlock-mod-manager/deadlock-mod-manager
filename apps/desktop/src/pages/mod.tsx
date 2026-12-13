@@ -44,7 +44,7 @@ import { ModLicense } from "@/components/mod-detail/mod-license";
 import { ModVideos } from "@/components/mod-detail/mod-videos";
 import { MapHowToPlay } from "@/components/mod-detail/map-how-to-play";
 import { SupportAuthor } from "@/components/mod-detail/support-author";
-import { VpkReplacementSection } from "@/components/mod-detail/vpk-replacement-section";
+import { moddingUrl } from "@/lib/modding";
 import { ModPageSkeleton } from "@/components/mod-detail/mod-page-skeleton";
 import { ModOptionsDialog } from "@/components/mod-management/mod-options-dialog";
 import { ModHealthAlert } from "@/components/mod-health/mod-health-alert";
@@ -144,7 +144,6 @@ const Mod = () => {
   // Retrying resets a failed query to pending, so keep the failure until it loads.
   const filesLoadFailed = !filesLoaded && filesErrorCount > 0;
 
-  const developerMode = usePersistedStore((state) => state.developerMode);
   const setModDownloads = usePersistedStore((state) => state.setModDownloads);
   const localMod = usePersistedStore((state) =>
     findLocalMod(state.localMods, mod?.remoteId),
@@ -214,8 +213,7 @@ const Mod = () => {
   const hasFilesTab =
     downloadableFileCount > 0 ||
     (!!mod?.downloadable && filesLoadFailed) ||
-    !!installedVpks?.length ||
-    (developerMode && !!localMod);
+    !!localMod;
 
   const modOptions = useModOptions(localMod ?? null);
 
@@ -706,8 +704,12 @@ const Mod = () => {
                   <InstalledVpksSection vpks={installedVpks} />
                 )}
 
-                {developerMode && localMod && (
-                  <VpkReplacementSection mod={localMod} />
+                {localMod && (
+                  <Button
+                    variant='outline'
+                    onClick={() => navigate(moddingUrl(localMod))}>
+                    {t("modding.open")}
+                  </Button>
                 )}
               </TabsContent>
             )}

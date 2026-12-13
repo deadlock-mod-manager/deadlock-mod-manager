@@ -122,7 +122,6 @@ const seededState = {
   },
   telemetrySettings: { analyticsEnabled: false, hasSeenTelemetryPrompt: false },
   perItemNSFWOverrides: {},
-  developerMode: false,
   ingestToolEnabled: true,
   autoUpdateEnabled: true,
   crosshairsEnabled: true,
@@ -233,6 +232,18 @@ describe("persisted store integration with real production fixture", () => {
     await store.persist.rehydrate();
     expect(store.getState().ownSkinPicks).toEqual([]);
     expect(store.getState().squadsIconHud).toBe(true);
+  });
+
+  it("drops the old developer switch when restoring a saved library", async () => {
+    seedFromVersion(52, {
+      developerMode: true,
+      localMods: seededState.localMods,
+    });
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const state = usePersistedStore.getState();
+    expect(state).not.toHaveProperty("developerMode");
+    expect(state.localMods).toHaveLength(seededState.localMods.length);
   });
 
   it("discards malformed builder grants without resetting the rest of the library", async () => {

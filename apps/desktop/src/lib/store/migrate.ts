@@ -873,6 +873,13 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       }
     },
   },
+  {
+    to: 53,
+    label: "remove-developer-mode",
+    apply: (state) => {
+      delete state.developerMode;
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;

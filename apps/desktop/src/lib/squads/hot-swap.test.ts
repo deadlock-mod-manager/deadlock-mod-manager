@@ -658,7 +658,11 @@ describe("updateNextMatch", () => {
     ];
     useSkinBench.setState({ bench: bench("Haze") });
     await updateNextMatch(true, true, next([]), false);
+    await sandboxSettled();
+    removalDeferred = true;
+    expect(await pauseNextMatch("matchmaking")).toBe(false);
     useSkinBench.setState({ bench: null });
+    removalDeferred = false;
     await updateNextMatch(true, true, next([]), false);
     await sandboxSettled();
     expect(sandboxApplied).toEqual([["skin-bench"], ["own-haze"]]);

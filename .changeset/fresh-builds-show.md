@@ -2,4 +2,4 @@
 "@deadlock-mods/desktop": minor
 ---
 
-Test a skin you are building in game, picked from the Mod Foundry
+Test skin builds and update installed VPKs from the Modding page

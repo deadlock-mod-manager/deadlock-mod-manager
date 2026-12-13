@@ -12,6 +12,55 @@
 @tailwind utilities;
 
 @layer components {
+  .modding-library-row {
+    grid-template-columns: minmax(0, 1fr) auto 1rem;
+  }
+
+  .modding-arrow,
+  .modding-art,
+  .modding-library-detail {
+    display: none;
+  }
+
+  @container modding (width >= 620px) {
+    .modding-review {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .modding-illustrated {
+      width: clamp(62%, 32rem, 70%);
+    }
+
+    .modding-art {
+      display: block;
+      width: clamp(30%, 100% - 32rem, 38%);
+    }
+  }
+
+  @container modding (width >= 740px) {
+    .modding-steps-horizontal {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 2.5rem;
+    }
+
+    .modding-steps-horizontal .modding-arrow {
+      display: block;
+    }
+
+    .modding-live {
+      grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr);
+      column-gap: 3rem;
+    }
+
+    .modding-library-row {
+      grid-template-columns: minmax(0, 1fr) 12rem 7rem 1rem;
+    }
+
+    .modding-library-detail {
+      display: flex;
+    }
+  }
+
   .skins-detail,
   .skins-collection,
   .skins-roster-rows {

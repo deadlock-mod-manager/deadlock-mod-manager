@@ -138,16 +138,14 @@ export const expectOrderingDialog = (order: readonly string[]) =>
   });
 
 const stat = (label: string) =>
-  $(`//span[normalize-space()="${label}"]/following-sibling::span`);
+  $(`//dt[normalize-space()="${label}"]/following-sibling::dd`);
 
 export type ShardStatus = { shardsInUse: string; gameinfo: string };
 
 export const openShardStatus = () =>
   step("open shard status", async () => {
-    await navigate("developer");
-    await $("button*=Resync").waitForDisplayed();
-    // The report is cached between visits; read the disk as it is now.
-    await $("button*=Refresh").click();
+    await navigate("debug");
+    await $("button*=Resync").waitForClickable();
   });
 
 export const expectShardStatus = (expected: ShardStatus) =>

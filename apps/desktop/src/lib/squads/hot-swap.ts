@@ -396,7 +396,6 @@ const readMatchmakingPause = async (): Promise<MatchmakingPause | null> => {
 export const showPause = (pause: MatchmakingPause) => {
   setStatus({ kind: "paused", reason: pause });
   useOverlayPicks.setState({ picks: {} });
-  sandboxInSet = false;
 };
 
 /**
@@ -410,7 +409,9 @@ export const pauseNextMatch = async (
   showPause(pause);
   if (!usePersistedStore.getState().gamePath) return true;
   const outcome = await removeSquadsOverlays();
-  return outcome !== null && outcome.status !== "deferred";
+  if (!outcome || outcome.status === "deferred") return false;
+  sandboxInSet = false;
+  return true;
 };
 
 /** Pauses when it must; true when it did, so the caller writes nothing. */

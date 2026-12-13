@@ -321,7 +321,7 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(52);
+    expect(LATEST_VERSION).toBe(53);
   });
 
   it.each([true, false])(

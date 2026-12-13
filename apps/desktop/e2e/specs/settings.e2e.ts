@@ -17,7 +17,6 @@ import {
 
 const applicationToggles = [
   { id: "toggle-setting-auto-update", key: "autoUpdateEnabled", value: true },
-  { id: "toggle-setting-developer-mode", key: "developerMode", value: true },
   {
     id: "toggle-setting-model-preview",
     key: "foundry3dPreviewEnabled",

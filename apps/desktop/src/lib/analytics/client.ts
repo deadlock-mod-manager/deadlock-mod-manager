@@ -153,8 +153,8 @@ export const screenName = (pathname: string): string => {
     ["/crosshairs", "crosshairs"],
     ["/skins", "skins"],
     ["/stats", "stats"],
+    ["/modding", "modding"],
     ["/foundry", "foundry"],
-    ["/developer", "developer"],
     ["/debug", "debug"],
   ]);
   return screens.get(pathname) ?? "other";

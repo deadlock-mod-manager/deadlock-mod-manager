@@ -16,9 +16,8 @@ import Dashboard from "./pages/dashboard";
 import Debug from "./pages/debug";
 import { DebugViewer } from "./pages/debug-viewer";
 import Contributors from "./pages/contributors";
-import Developer from "./pages/developer";
 import Downloads from "./pages/downloads";
-import Foundry from "./pages/foundry";
+import Modding from "./pages/modding";
 
 import Mod from "./pages/mod";
 import Performance from "./pages/performance";
@@ -119,7 +118,10 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route element={<CustomSettings />} path='/settings' />
               <Route element={<Squads />} path='/squads' />
               <Route element={<Contributors />} path='/contributors' />
-              <Route element={<Developer />} path='/developer' />
+              <Route
+                element={<Navigate replace to='/debug' />}
+                path='/developer'
+              />
               <Route
                 element={
                   <FeatureRouteGate feature='plugins'>
@@ -173,11 +175,12 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route
                 element={
                   <FeatureRouteGate feature='foundry'>
-                    <Foundry />
+                    <Modding foundry />
                   </FeatureRouteGate>
                 }
                 path='/foundry'
               />
+              <Route element={<Modding />} path='/modding' />
               <Route
                 element={
                   <FeatureRouteGate feature='performance'>

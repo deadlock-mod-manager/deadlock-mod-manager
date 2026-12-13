@@ -54,7 +54,6 @@ import AddSettingDialog from "@/components/settings/add-setting";
 import { AddonsBackupManagement } from "@/components/settings/addons-backup-management";
 import { AutoUpdateToggle } from "@/components/settings/auto-update-toggle";
 import { AutoexecSettings } from "@/components/settings/autoexec-settings";
-import { DeveloperModeToggle } from "@/components/settings/developer-mode-toggle";
 import { FeatureFlagsSettings } from "@/components/settings/feature-flags-settings";
 import { FeaturesSettings } from "@/components/settings/features-settings";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
@@ -798,7 +797,6 @@ const CustomSettings = ({ value }: { value?: string }) => {
                 <TrayToggles />
                 <AutoUpdateToggle />
                 <UpdateChannelSelect />
-                <DeveloperModeToggle />
                 <BuilderSites />
                 <LinuxGpuToggle />
                 <KeybindSettings />

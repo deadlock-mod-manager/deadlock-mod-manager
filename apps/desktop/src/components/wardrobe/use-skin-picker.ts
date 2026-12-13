@@ -223,6 +223,7 @@ export const useSkinPicker = (
     undo:
       mode === "nextMatch" &&
       !benchRuns &&
+      worn !== SKIN_BENCH_ID &&
       state.pending &&
       currentPick !== undefined
         ? () => undo.mutate({ heroKey: hero, remoteId: currentPick, worn })

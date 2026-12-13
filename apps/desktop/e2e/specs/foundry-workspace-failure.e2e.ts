@@ -36,6 +36,7 @@ describe("Foundry workspace preparation failure", () => {
     await step(
       "open the skin with a file blocking its workspace directory",
       async () => {
+        await $('a[href="/modding"]').click();
         await $('a[href="/foundry"]').click();
         await $('button[role="tab"]*=Installed skins').click();
         await $(`//button[.//*[@title="${FOUNDRY_MOD_NAME}"]]`).click();

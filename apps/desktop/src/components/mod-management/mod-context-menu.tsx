@@ -1,3 +1,6 @@
+import { useNavigate } from "react-router";
+import { moddingUrl } from "@/lib/modding";
+import { HammerIcon } from "@phosphor-icons/react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -60,6 +63,7 @@ export const ModContextMenu = ({
   children,
 }: ModContextMenuProps) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
   const markFeatureUsed = usePersistedStore((state) => state.markFeatureUsed);
   const profileId = usePersistedStore((state) => state.activeProfileId);
@@ -150,6 +154,10 @@ export const ModContextMenu = ({
           onSuggest={() => openSuggestDialog(mod)}
         />
         <ContextMenuSeparator />
+        <ContextMenuItem onClick={() => navigate(moddingUrl(mod))}>
+          <HammerIcon className='mr-2 size-4' />
+          {t("modding.open")}
+        </ContextMenuItem>
         <ContextMenuItem onClick={handleOpenInGame}>
           <FolderOpen className='mr-2 h-4 w-4' />
           {t("contextMenu.openInGame")}

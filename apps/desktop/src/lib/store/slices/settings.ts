@@ -54,7 +54,6 @@ export type SettingsState = {
   nsfwSettings: NSFWSettings;
   telemetrySettings: TelemetrySettings;
   perItemNSFWOverrides: Record<string, boolean>; // modId -> isVisible
-  developerMode: boolean;
   ingestToolEnabled: boolean;
   autoUpdateEnabled: boolean;
   showModUpdateBadges: boolean;
@@ -111,9 +110,6 @@ export type SettingsState = {
 
   // Telemetry settings management
   updateTelemetrySettings: (updates: Partial<TelemetrySettings>) => void;
-
-  // Developer mode management
-  setDeveloperMode: (enabled: boolean) => void;
 
   // Ingest tool management
   setIngestToolEnabled: (enabled: boolean) => void;
@@ -181,7 +177,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   nsfwSettings: DEFAULT_NSFW_SETTINGS,
   telemetrySettings: DEFAULT_TELEMETRY_SETTINGS,
   perItemNSFWOverrides: {},
-  developerMode: false,
   ingestToolEnabled: true,
   autoUpdateEnabled: true,
   showModUpdateBadges: true,
@@ -294,12 +289,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   updateTelemetrySettings: (updates: Partial<TelemetrySettings>) =>
     set((state) => ({
       telemetrySettings: { ...state.telemetrySettings, ...updates },
-    })),
-
-  // Developer mode management
-  setDeveloperMode: (enabled: boolean) =>
-    set(() => ({
-      developerMode: enabled,
     })),
 
   // Ingest tool management

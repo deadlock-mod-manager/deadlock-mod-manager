@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
@@ -61,11 +62,18 @@ export const SkinPickSummary = ({
         </div>
       )}
       {benchRuns && (
-        <WardrobeBenchStatus
-          hero={picker.hero}
-          status={status}
-          waitsForClose={waitsForClose}
-        />
+        <>
+          <WardrobeBenchStatus
+            hero={picker.hero}
+            status={status}
+            waitsForClose={waitsForClose}
+          />
+          <Link
+            className='text-xs text-primary underline'
+            to='/modding?active=1'>
+            {t("modding.manage")}
+          </Link>
+        </>
       )}
       {status && (
         <>
