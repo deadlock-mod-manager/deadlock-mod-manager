@@ -16,7 +16,19 @@
       "dependsOn": ["^topo"]
     },
     "check-types": {
+      "dependsOn": ["check-types:src", "check-types:tests"]
+    },
+    "check-types:src": {
       "dependsOn": ["topo"]
+    },
+    "check-types:tests": {
+      "dependsOn": ["topo"]
+    },
+    "typegen": {
+      "outputs": [".next/types/**", "next-env.d.ts"]
+    },
+    "@deadlock-mods/docs#check-types:src": {
+      "dependsOn": ["topo", "typegen"]
     },
     "test": {
       "dependsOn": ["^build"]

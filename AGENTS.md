@@ -97,7 +97,7 @@ Run from the repo root. Script names are in the root and per-package `package.js
 
 - TypeScript tests: `bun test <path>` or `pnpm --filter @deadlock-mods/<package> test`. `packages/shared` uses Vitest; the rest use `bun:test`. Run the smallest relevant suite.
 - Rust tests: run `cargo test` and other desktop cargo commands from `apps/desktop` (the crate is `src-tauri`), where `.cargo/config.toml` sets the linker and keeps output in `apps/desktop/target`. The workspace manifest and `Cargo.lock` are at the repo root. `pnpm test:rust` runs the tests of every crate under `packages/`, using the same commands as CI. Pre-commit (lefthook) runs `cargo clippy --all-targets` on Rust changes in `apps/desktop`, `packages/deadlock-match-sync`, and `packages/vpk-parser`.
-- Give every workspace with a `tsconfig.json` a `check-types` script that also type-checks its tests, through a `tsconfig.tests.json` when the production config excludes them, because turbo skips a workspace without one. `apps/www` is the exception until it stops importing API sources directly.
+- Type-check with `bun check --no-script`; without `--no-script`, it runs a package's `check` script (cargo in the Rust parsers). Give every workspace with a `tsconfig.json` a `check-types:src` script, plus `check-types:tests` with `-p tsconfig.tests.json` when the production config excludes tests, because turbo skips a workspace without them. The turbo `check-types` task runs both: check one workspace with `pnpm check-types --filter=<package>`. `apps/www` is the exception until it stops importing API sources directly.
 - After CEF builds (`dev:cef`, `build:cef*`), run `pnpm --filter desktop cef:cleanup` to restore the default Wry build.
 - API and database scripts read the root `.env` (template: `env.example`).
 
@@ -138,5 +138,4 @@ Turborepo configuration, task behavior, and CLI commands can vary between instal
 Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
 
 This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-
 <!-- END:turborepo-agent-rules -->

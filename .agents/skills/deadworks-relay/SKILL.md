@@ -105,7 +105,7 @@ Work outside-in. Do **not** start from the UI; types must flow downward.
 1. **Relay client schemas** (`packages/relay-client/src/schemas.ts`)
    - Mirror the spec exactly. This package is the boundary with the relay mesh.
    - Use `.optional().default(...)` for fields the spec marks optional with a documented default; use plain `.optional()` otherwise.
-   - Run `pnpm --filter @deadlock-mods/relay-client build` (or `tsc --noEmit`) to type-check.
+   - Run `pnpm check-types --filter=@deadlock-mods/relay-client` to type-check.
 2. **Relay client transport** (`packages/relay-client/src/client.ts`)
    - Add/remove methods to match new endpoints (e.g. if events, auth challenge, or gossip endpoints become client-relevant).
    - Keep the circuit breaker and retry behavior — those are DMM concerns, not protocol.
@@ -136,10 +136,10 @@ The API aggregator caches list/detail responses in Redis (`CACHE_TTL.SERVERS_LIS
 Run each of these and fix issues before stopping:
 
 ```bash
-pnpm --filter @deadlock-mods/relay-client check-types
-pnpm --filter @deadlock-mods/shared check-types
-pnpm --filter @deadlock-mods/api check-types
-pnpm --filter @deadlock-mods/desktop check-types
+pnpm check-types --filter=@deadlock-mods/relay-client
+pnpm check-types --filter=@deadlock-mods/shared
+pnpm check-types --filter=@deadlock-mods/api
+pnpm check-types --filter=@deadlock-mods/desktop
 pnpm lint:fix
 pnpm format:fix
 ```
