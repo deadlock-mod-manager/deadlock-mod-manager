@@ -4,6 +4,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { jwt } from "better-auth/plugins";
 import { env } from "../env";
+import { wideEventContext } from "../logger";
+import { recordAuthError } from "./error-handler";
 import { steam } from "./plugins/steam";
 
 export const auth = betterAuth({
@@ -32,6 +34,11 @@ export const auth = betterAuth({
     customRules: {
       // The API introspects every bearer token here from shared server IPs.
       "/oauth2/userinfo": false,
+    },
+  },
+  onAPIError: {
+    onError(error) {
+      recordAuthError(error, wideEventContext.get());
     },
   },
   trustedOrigins: env.CORS_ORIGIN,
