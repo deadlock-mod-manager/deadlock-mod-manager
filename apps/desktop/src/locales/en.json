@@ -4410,7 +4410,7 @@
         "gameNotRunning": "New skins wait until the game is running",
         "tooLarge": "New skins wait until the game closes: together they're over 512 MB",
         "lowDiskSpace": "New skins wait for free disk space. Free some space on the drive the game or this app is on",
-        "matchmaking": "New skins wait until you're back in the hideout: the matchmaking pause holds them"
+        "matchmaking": "New skins wait until you're back in the hideout: Pause while matchmaking is holding them"
       },
       "skipped": {
         "not-in-catalog": "Left {{name}}'s {{hero}} skin off: not in the catalog",
@@ -5023,7 +5023,7 @@
           "waiting": "Choose a skin on the Hero Skins page for your next match.",
           "applied": "{{heroes}}: ready from your next match",
           "appliedHideoutLater": "{{heroes}}: ready from your next match, and in the hideout after it.",
-          "paused": "Paused while you're ready or in matchmaking.",
+          "paused": "Paused while you're ready in a party or in matchmaking.",
           "pausedNoLog": "Swaps paused. Enable -condebug in Launch Options and restart Deadlock.",
           "turnOn": "Open Launch Options",
           "failed": "Couldn't get your next match ready. Try again in a moment.",
@@ -5425,7 +5425,7 @@
       "ready": "Ready: shows from your next match.",
       "readyHideoutLater": "Ready: shows from your next match, and back in the hideout after your next match.",
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
-      "paused": "Paused while you are ready or in matchmaking. It applies once you're back in the hideout.",
+      "paused": "Paused while you're ready in a party or in matchmaking. It applies once you're back in the hideout.",
       "pausedNoLog": "Paused: the game's console log is off, so the app can't tell when a match is starting. Turn on -condebug in Settings, then restart the game.",
       "waitsForClose": "This one can't change between matches. It goes on when you close the game.",
       "failed": "Couldn't get your next match ready. Try again in a moment.",

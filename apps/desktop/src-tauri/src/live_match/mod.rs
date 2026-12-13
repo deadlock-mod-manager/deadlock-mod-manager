@@ -157,7 +157,7 @@ enum LogEvent<'a> {
   QueueStarted(i64),
   /// The player cancelled matchmaking, or the GC ended it.
   QueueStopped,
-  /// A GC message about parties or lobby invites, sent by the client or not.
+  /// A GC message about parties, sent by the client or not.
   PartyMessage {
     sent: bool,
     name: &'a str,
@@ -187,8 +187,7 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     .expect("invalid regex")
   });
   static PARTY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*(?:Party|LobbyInvite)\w*)\)")
-      .expect("invalid regex")
+    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*Party\w*)\)").expect("invalid regex")
   });
 
   // Checked first: a bridge line carries player names, which must never read
@@ -210,7 +209,7 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     let (name, _) = rest.split_once('"')?;
     return Some(LogEvent::Map(name));
   }
-  if line.contains("[GCClient]") && (line.contains("Party") || line.contains("LobbyInvite")) {
+  if line.contains("[GCClient]") && line.contains("Party") {
     let capture = PARTY.captures(line)?;
     return Some(LogEvent::PartyMessage {
       sent: &capture[1] == "Send",
