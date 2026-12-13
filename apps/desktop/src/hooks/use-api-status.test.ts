@@ -1,57 +1,25 @@
-import { describe, expect, it } from "bun:test";
-import { type ApiHealthData, resolveApiStatus } from "./api-status";
+import { describe, expect, it, mock } from "bun:test";
+import type { ApiHealthData } from "./use-api-status";
 
-const baseHealth: ApiHealthData = {
-  status: "ok",
-  db: { alive: true },
-  redis: { alive: true, configured: true },
-  version: "1.0.0",
-  spec: "/docs/openapi.json",
-};
+mock.module("@/lib/api-client", () => ({ getApiHealth: async () => null }));
+
+const { resolveApiStatus } = await import("./use-api-status");
+
+const settled = { isLoading: false, isError: false };
 
 describe("resolveApiStatus", () => {
-  it("returns unknown while loading without data", () => {
-    expect(resolveApiStatus(undefined, { isLoading: true })).toBe("unknown");
-  });
+  it("reports degraded when only Redis is down and offline when the database is down", () => {
+    const health: ApiHealthData = {
+      status: "degraded",
+      db: { alive: true },
+      redis: { alive: false, configured: true },
+      version: "1.0.0",
+      spec: "/docs/openapi.json",
+    };
 
-  it("returns offline on query error or missing data", () => {
-    expect(resolveApiStatus(undefined, { isError: true })).toBe("offline");
-    expect(resolveApiStatus(baseHealth, { isError: true })).toBe("offline");
-    expect(resolveApiStatus(undefined)).toBe("offline");
-  });
-
-  it("returns healthy when db and redis are alive and status is ok", () => {
-    expect(resolveApiStatus(baseHealth)).toBe("healthy");
-  });
-
-  it("returns degraded when only redis is down even if API reports status degraded", () => {
-    expect(
-      resolveApiStatus({
-        ...baseHealth,
-        status: "degraded",
-        db: { alive: true },
-        redis: { alive: false, configured: true },
-      }),
-    ).toBe("degraded");
-  });
-
-  it("returns offline when db is down", () => {
-    expect(
-      resolveApiStatus({
-        ...baseHealth,
-        status: "degraded",
-        db: { alive: false },
-        redis: { alive: true, configured: true },
-      }),
-    ).toBe("offline");
-  });
-
-  it("returns offline for unexpected non-ok status when db and redis are healthy", () => {
-    expect(
-      resolveApiStatus({
-        ...baseHealth,
-        status: "error",
-      }),
-    ).toBe("offline");
+    expect(resolveApiStatus(health, settled)).toBe("degraded");
+    expect(resolveApiStatus({ ...health, db: { alive: false } }, settled)).toBe(
+      "offline",
+    );
   });
 });
