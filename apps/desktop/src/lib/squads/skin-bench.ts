@@ -39,12 +39,12 @@ export const sandboxCopy = (
 export const benchPick = (): { heroKey: string; remoteId: string } | null => {
   const { bench } = useSkinBench.getState();
   const heroKey = normalizeHero(bench?.hero);
-  return bench && heroKey ? { heroKey, remoteId: bench.modId } : null;
+  return bench && heroKey ? { heroKey, remoteId: SKIN_BENCH_ID } : null;
 };
 
 /** Whether `remoteId` names the bench's copy, which only the mod library holds. */
 export const isBenchSkin = (remoteId: string): boolean =>
-  useSkinBench.getState().bench?.modId === remoteId;
+  remoteId === SKIN_BENCH_ID && useSkinBench.getState().bench !== null;
 
 /** The name of the file the bench follows. */
 export const benchFileName = (bench: SkinBench): string =>

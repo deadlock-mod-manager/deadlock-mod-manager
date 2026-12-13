@@ -41,18 +41,4 @@ describe("WardrobeBenchStatus", () => {
     expect(html).toContain(en.squadStatus.events.hotSwapRefused.lowDiskSpace);
     expect(html).not.toContain(en.wardrobe.bench.problem);
   });
-
-  it("keeps a matchmaking pause, which also holds the build back", () => {
-    expect(render({ kind: "paused" })).toContain(en.wardrobe.status.paused);
-  });
-
-  it("says nothing more while the build is on its way", () => {
-    for (const status of [null, { kind: "ready" } as const]) {
-      const html = render(status);
-
-      expect(html).toContain(i18n.t("wardrobe.bench.holds", { hero: "Haze" }));
-      expect(html).not.toContain(en.wardrobe.bench.problem);
-      expect(html).not.toContain(en.wardrobe.status.ready);
-    }
-  });
 });

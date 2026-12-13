@@ -195,7 +195,6 @@ const { resetSkinSession } = await import("./reception");
 const { useSkinBench } = await import("./skin-bench");
 
 const bench = (hero: string | null) => ({
-  modId: "skin-bench",
   source: "C:/build/haze.vpk",
   hero,
   revision: 1,

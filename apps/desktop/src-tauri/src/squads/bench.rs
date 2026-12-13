@@ -35,8 +35,6 @@ const POLL: Duration = Duration::from_millis(500);
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct SkinBench {
-  /// The library id the next-match skins read the copy under.
-  pub mod_id: String,
   pub source: String,
   /// The hero the copy's files name, as hero detection reports it.
   pub hero: Option<String>,
@@ -112,7 +110,10 @@ fn copy_build(source: &Path, store: &Path) -> Result<Option<String>, Error> {
   fs::create_dir_all(&files)?;
   // Beside `files`, which the overlay lists for `.vpk` copies.
   let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
-  io::copy(&mut fs::File::open(source)?, temp.as_file_mut())?;
+  io::copy(
+    &mut io::BufReader::with_capacity(1 << 20, fs::File::open(source)?),
+    temp.as_file_mut(),
+  )?;
   let paths = complete_vpk_paths(temp.path())?;
   let hero = hero_parser::detect_hero_from_paths(&paths).hero;
   // Not while an overlay build reads the previous copy.
@@ -182,7 +183,6 @@ pub fn start(app_handle: AppHandle, source: &str, store: PathBuf) -> Result<Skin
     .name("skin-bench".into())
     .spawn(move || follow(&app_handle, &followed, session, copied))?;
   let state = SkinBench {
-    mod_id: BENCH_MOD_ID.to_string(),
     source: source.display().to_string(),
     hero,
     revision,
@@ -223,6 +223,16 @@ pub fn remove_leftover(store: &Path) {
   {
     log::warn!("Could not delete a skin test bench copy an earlier run left: {error}");
   }
+}
+
+/// Refuses `action` while a bench runs: its rebuilds keep landing in the store.
+pub fn ensure_stopped(action: &str) -> Result<(), Error> {
+  if bench().is_some() {
+    return Err(Error::InvalidInput(format!(
+      "Stop the skin test bench before {action}"
+    )));
+  }
+  Ok(())
 }
 
 pub fn current() -> Option<SkinBench> {

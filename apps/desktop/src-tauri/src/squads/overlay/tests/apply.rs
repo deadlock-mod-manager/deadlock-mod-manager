@@ -670,6 +670,7 @@ fn the_sandbox_gets_its_own_overlay_which_removal_takes_out() {
   assert!(!sandbox.exists());
 }
 
+#[cfg(windows)]
 #[test]
 fn a_sandbox_the_game_holds_waits_without_building() {
   use std::os::windows::fs::OpenOptionsExt;

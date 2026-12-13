@@ -10,10 +10,9 @@ import { useMutation } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SquadConfirmDialog } from "@/components/squads/squad-confirm-dialog";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
-import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { requestReception } from "@/lib/squads/reception";
 import {
   benchFileName,
@@ -23,6 +22,8 @@ import {
   useSkinBench,
 } from "@/lib/squads/skin-bench";
 import { usePersistedStore } from "@/lib/store";
+import { NextMatchConfirmation } from "@/components/wardrobe/next-match-confirmation";
+import { SectionLabel } from "./foundry-export-section-label";
 
 /** One line of the bench's card; a warning is red with an icon. */
 const BenchLine = ({
@@ -51,9 +52,6 @@ export const SkinBenchPanel = ({ path }: { path?: string }) => {
   const nextMatchOn = usePersistedStore(nextMatchSkinsOn);
   const bench = useSkinBench((state) => state.bench);
   const sandbox = useSkinBench((state) => state.sandbox);
-  const setHotSwapEnabled = usePersistedStore(
-    (state) => state.setHotSwapEnabled,
-  );
   const [confirmingHotSwap, setConfirmingHotSwap] = useState(false);
 
   // The runtime, which also loads it, does not run while next-match skins are off.
@@ -129,9 +127,7 @@ export const SkinBenchPanel = ({ path }: { path?: string }) => {
 
   return (
     <section className='flex flex-col gap-3'>
-      <p className='font-semibold text-[10px] text-muted-foreground uppercase tracking-[0.08em]'>
-        {t("skinBench.title")}
-      </p>
+      <SectionLabel>{t("skinBench.title")}</SectionLabel>
       <div className='flex flex-col gap-2.5 rounded-lg border bg-card p-3.5'>
         {bench && following ? (
           <>
@@ -194,14 +190,9 @@ export const SkinBenchPanel = ({ path }: { path?: string }) => {
           </>
         )}
       </div>
-      <SquadConfirmDialog
-        actionLabel={t("squads.advanced.hotSwapConfirmAction")}
-        description={t("squads.advanced.hotSwapConfirmDescription")}
-        icon={<LightningIcon />}
-        onConfirm={() => setHotSwapEnabled(true)}
+      <NextMatchConfirmation
         onOpenChange={setConfirmingHotSwap}
         open={confirmingHotSwap}
-        title={t("squads.advanced.hotSwapConfirmTitle")}
       />
     </section>
   );
