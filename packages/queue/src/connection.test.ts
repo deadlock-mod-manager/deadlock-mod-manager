@@ -40,14 +40,13 @@ describe("Redis primary recovery", () => {
 
   it("does not reconnect or resend unrelated errors", () => {
     const reconnect = redisConnectionOptions.reconnectOnError;
-    if (!reconnect) throw new Error("Missing reconnect handler");
     expect(
-      reconnect(
+      reconnect?.(
         new Error(
           "WRONGTYPE Operation against a key holding the wrong kind of value",
         ),
       ),
     ).toBe(false);
-    expect(reconnect(new Error("ERR script failed"))).toBe(false);
+    expect(reconnect?.(new Error("ERR script failed"))).toBe(false);
   });
 });

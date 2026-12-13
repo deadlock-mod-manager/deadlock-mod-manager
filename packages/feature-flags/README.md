@@ -57,7 +57,6 @@ const segmentRepository = new SegmentRepository(db, logger);
 // Initialize cache (Redis-backed)
 const cache = createRedisCache(process.env.REDIS_URL, {
   ttl: FEATURE_FLAG_CACHE_TTL,
-  // Failed Redis commands are otherwise only a cache miss or a dropped write.
   onError: (error) => logger.withError(error).warn("Redis cache error"),
 });
 

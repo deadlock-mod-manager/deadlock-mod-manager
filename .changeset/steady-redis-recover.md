@@ -3,4 +3,4 @@
 "@deadlock-mods/lockdex": patch
 ---
 
-Keep the bot and lockdex writing to Redis after a Redis failover
+Keep the bot and lockdex writing to Redis after a failover
