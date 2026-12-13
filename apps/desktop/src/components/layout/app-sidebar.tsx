@@ -279,14 +279,18 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       icon: GearIcon,
       group: "app",
     },
-    {
-      id: "debug",
-      title: () => <span>{t("debug.title")}</span>,
-      tooltipLabel: t("debug.title"),
-      url: "/debug",
-      icon: BugBeetleIcon,
-      group: "app",
-    },
+    ...(import.meta.env.DEV
+      ? [
+          {
+            id: "debug",
+            title: () => <span>{t("debug.title")}</span>,
+            tooltipLabel: t("debug.title"),
+            url: "/debug",
+            icon: BugBeetleIcon,
+            group: "app",
+          } satisfies SidebarItem,
+        ]
+      : []),
     {
       id: "documentation",
       title: () => <span>{t("help.documentation")}</span>,
