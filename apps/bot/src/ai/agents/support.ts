@@ -2,7 +2,6 @@ import { RuntimeError } from "@deadlock-mods/common";
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import type { ChatPromptTemplate } from "@langchain/core/prompts";
 import { ConsoleCallbackHandler } from "@langchain/core/tracers/console";
-import { CallbackHandler } from "@langfuse/langchain";
 import { createAgent } from "langchain";
 import { err, ok } from "neverthrow";
 import { DrizzleChatMessageHistory } from "@/lib/chat-history";
@@ -54,12 +53,6 @@ export class SupportAgent extends Agent {
 
     const prompt = promptResult.value;
 
-    const langfuseCallback = new CallbackHandler({
-      sessionId,
-      userId,
-      tags,
-    });
-
     const documentationTool = createDocumentationSearchTool(
       this.documentationRetriever,
     );
@@ -71,10 +64,7 @@ export class SupportAgent extends Agent {
 
     const agent = createAgent({
       model: this.llm.withConfig({
-        callbacks: [
-          langfuseCallback,
-          ...(env.DEBUG ? [new ConsoleCallbackHandler()] : []),
-        ],
+        callbacks: env.DEBUG ? [new ConsoleCallbackHandler()] : [],
       }),
       tools,
     });

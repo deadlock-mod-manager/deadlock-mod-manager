@@ -95,9 +95,6 @@ export const envSchema = z.object({
     .default("1322369692962390119")
     .transform((val) => val.split(",").map((id) => id.trim())),
   OPENAI_API_KEY: z.string(),
-  LANGFUSE_SECRET_KEY: z.string(),
-  LANGFUSE_PUBLIC_KEY: z.string(),
-  LANGFUSE_BASE_URL: z.string().url().default("https://cloud.langfuse.com"),
   DEBUG: z
     .string()
     .default("false")

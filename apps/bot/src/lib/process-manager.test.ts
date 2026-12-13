@@ -66,13 +66,6 @@ if (scenario) {
       },
     },
   }));
-  mock.module("@/lib/langfuse-tracing", () => ({
-    langfuseTracerProvider: {
-      async forceFlush() {
-        process.stdout.write("langfuse ");
-      },
-    },
-  }));
   spyOn(Sentry, "flush").mockImplementation(async () => {
     process.stdout.write("flush ");
     if (scenario === "disabled") {
@@ -101,21 +94,21 @@ if (scenario) {
   it("restarts on a rejection during login even if cleanup fails", () => {
     expect(runBot("reject")).toEqual({
       code: 1,
-      steps: ["cron", "discord", "langfuse", "flush"],
+      steps: ["cron", "discord", "flush"],
     });
   }, 25_000);
 
   it("bounds both cron and Sentry when the bot is disabled", () => {
     expect(runBot("disabled")).toEqual({
       code: 1,
-      steps: ["cron", "langfuse", "flush"],
+      steps: ["cron", "flush"],
     });
   }, 25_000);
 
   it("escalates a graceful shutdown on rejection without repeating cleanup", () => {
     expect(runBot("overlap")).toEqual({
       code: 1,
-      steps: ["cron", "discord", "langfuse", "flush"],
+      steps: ["cron", "discord", "flush"],
     });
   }, 25_000);
 
@@ -124,7 +117,7 @@ if (scenario) {
     (signal) => {
       expect(runBot(signal)).toEqual({
         code: 0,
-        steps: ["cron", "discord", "langfuse"],
+        steps: ["cron", "discord"],
       });
     },
     25_000,

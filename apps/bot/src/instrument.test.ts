@@ -18,8 +18,6 @@ test("reports handled bot errors once after the instrumentation preload", () => 
         DATABASE_URL: "postgres://localhost/test",
         BOT_TOKEN: "test",
         OPENAI_API_KEY: "test",
-        LANGFUSE_SECRET_KEY: "test",
-        LANGFUSE_PUBLIC_KEY: "test",
       },
       timeout: 15_000,
     },
