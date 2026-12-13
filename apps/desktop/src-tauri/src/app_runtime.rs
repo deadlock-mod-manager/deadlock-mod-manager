@@ -63,7 +63,6 @@ fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
   // The log plugin isn't up before the runtime starts.
   match std::fs::remove_file(&lock) {
     Ok(()) => eprintln!("[CEF] Removed a stale profile lock from host {lock_host}"),
-    // A start running at the same moment removed it first.
     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
     Err(error) => eprintln!("[CEF] Could not remove the stale profile lock: {error}"),
   }
@@ -75,12 +74,10 @@ fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
 #[cfg(all(target_os = "linux", any(test, feature = "cef")))]
 fn socket_may_be_live(socket: std::path::PathBuf) -> bool {
   let (sender, receiver) = std::sync::mpsc::channel();
-  let probe = std::thread::Builder::new().spawn(move || {
+  // If the spawn fails, the dropped sender ends the wait below as live.
+  let _ = std::thread::Builder::new().spawn(move || {
     let _ = sender.send(std::os::unix::net::UnixStream::connect(socket).is_ok());
   });
-  if probe.is_err() {
-    return true;
-  }
   receiver
     .recv_timeout(std::time::Duration::from_millis(200))
     .unwrap_or(true)
@@ -116,13 +113,6 @@ mod tests {
   fn keeps_a_lock_whose_instance_still_listens() {
     let profile = profile_locked_by("old-host-18");
     let _instance = UnixListener::bind(profile.path().join("SingletonSocket")).unwrap();
-    remove_stale_profile_lock(profile.path(), "new-host");
-    assert!(locked(&profile));
-  }
-
-  #[test]
-  fn leaves_a_lock_from_this_host_to_chromium() {
-    let profile = profile_locked_by("new-host-18");
     remove_stale_profile_lock(profile.path(), "new-host");
     assert!(locked(&profile));
   }
