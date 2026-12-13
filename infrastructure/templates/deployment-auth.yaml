@@ -50,6 +50,12 @@ spec:
             capabilities:
               add:
               - NET_BIND_SERVICE
+          {{- if .Values.deployments.auth.preStopSleepSeconds }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.deployments.auth.preStopSleepSeconds }}
+          {{- end }}
           {{- if .Values.deployments.auth.healthCheck.startup.enabled }}
           startupProbe:
             httpGet:

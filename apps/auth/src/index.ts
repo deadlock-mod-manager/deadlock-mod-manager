@@ -99,9 +99,9 @@ const main = async () => {
 
   logger.withMetadata({ port: server.port }).info("Auth server started");
 
-  const shutdown = (signal: NodeJS.Signals) => {
+  const shutdown = async (signal: NodeJS.Signals) => {
     logger.withMetadata({ signal }).info("Auth server shutting down");
-    server.stop();
+    await server.stop();
     process.exit(0);
   };
 
