@@ -14,7 +14,11 @@ import { ModStatus } from "@/types/mods";
 import { NextMatchStatus } from "./next-match-status";
 import { SettingToggleRow } from "./setting-row";
 
-export const NextMatchSettings = () => {
+export const NextMatchSettings = ({
+  compact = false,
+}: {
+  compact?: boolean;
+}) => {
   const { t } = useTranslation();
   const enabled = usePersistedStore(nextMatchSkinsOn);
   const setEnabled = usePersistedStore((state) => state.setHotSwapEnabled);
@@ -46,6 +50,7 @@ export const NextMatchSettings = () => {
     <div className='flex flex-col gap-3'>
       <SettingToggleRow
         checked={enabled}
+        compact={compact}
         description={t(
           enabled
             ? "squads.settings.hotSwap.descriptionOn"
@@ -74,9 +79,15 @@ export const NextMatchSettings = () => {
         status={status}
       />
       {enabled && (
-        <div className='flex flex-col gap-4 border-l-2 pl-4'>
+        <div
+          className={
+            compact
+              ? "flex flex-col gap-4 pt-1"
+              : "flex flex-col gap-4 border-l-2 pl-4"
+          }>
           <SettingToggleRow
             checked={guard}
+            compact={compact}
             description={t("squads.settings.hotSwap.guard.description")}
             id='toggle-squads-hot-swap-matchmaking-guard'
             onCheckedChange={setGuard}
@@ -84,6 +95,7 @@ export const NextMatchSettings = () => {
           />
           <SettingToggleRow
             checked={iconHud}
+            compact={compact}
             description={t("squads.settings.hotSwap.iconHud.description")}
             id='toggle-squads-icon-hud'
             onCheckedChange={setIconHud}

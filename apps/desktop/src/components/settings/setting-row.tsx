@@ -69,6 +69,7 @@ export const SwitchStatus = ({
 type SettingToggleRowProps = {
   id: string;
   title: string;
+  compact?: boolean;
   description?: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -80,6 +81,7 @@ type SettingToggleRowProps = {
 export const SettingToggleRow = ({
   id,
   title,
+  compact,
   description,
   checked,
   onCheckedChange,
@@ -88,6 +90,38 @@ export const SettingToggleRow = ({
   notes,
 }: SettingToggleRowProps) => {
   const descriptionId = description ? `${id}-description` : undefined;
+  const control = (
+    <Switch
+      aria-describedby={descriptionId}
+      aria-label={title}
+      checked={checked}
+      disabled={disabled}
+      id={id}
+      onCheckedChange={onCheckedChange}
+    />
+  );
+
+  if (compact) {
+    return (
+      <div className='space-y-1.5'>
+        <div className='flex items-center justify-between gap-3'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Label className='font-semibold text-sm' htmlFor={id}>
+              {title}
+            </Label>
+            {extra}
+          </div>
+          {control}
+        </div>
+        {description && (
+          <p className='text-muted-foreground text-sm' id={descriptionId}>
+            {description}
+          </p>
+        )}
+        {notes}
+      </div>
+    );
+  }
 
   return (
     <SettingRow
@@ -96,14 +130,7 @@ export const SettingToggleRow = ({
       extra={extra}
       notes={notes}
       title={title}>
-      <Switch
-        aria-describedby={descriptionId}
-        aria-label={title}
-        checked={checked}
-        disabled={disabled}
-        id={id}
-        onCheckedChange={onCheckedChange}
-      />
+      {control}
       <SwitchStatus checked={checked} htmlFor={id} />
     </SettingRow>
   );

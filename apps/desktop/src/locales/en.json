@@ -1247,7 +1247,7 @@
       "inactiveSummary": "Off, skins stay as you set them",
       "activeSummary_one": "{{count}} hero gets a random skin on every launch",
       "activeSummary_other": "{{count}} heroes get a random skin on every launch",
-      "bulk": "Bulk",
+      "managePools": "Manage shuffle pools for all heroes",
       "selectAllHeroes": "Select all skins on every hero",
       "includeDefaultAll": "Include the default skin for every hero",
       "excludeDefaultAll": "Exclude the default skin for every hero",

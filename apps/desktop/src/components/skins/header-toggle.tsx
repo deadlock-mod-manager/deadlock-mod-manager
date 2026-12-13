@@ -30,7 +30,7 @@ export const HeaderToggle = ({
   count,
   children,
 }: HeaderToggleProps) => (
-  <div className='flex items-center gap-2'>
+  <div className='flex items-center gap-1'>
     <Tooltip>
       <TooltipTrigger asChild>
         <div className='flex min-h-8 items-center gap-2.5'>
