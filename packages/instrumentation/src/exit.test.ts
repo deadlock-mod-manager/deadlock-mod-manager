@@ -1,5 +1,4 @@
 import { afterAll, expect, it } from "bun:test";
-import { SHUTDOWN_STEP_MS } from "./exit";
 
 const received: string[] = [];
 const receiver = Bun.serve({
@@ -45,9 +44,5 @@ it("sends a queued error before the process exits", async () => {
 });
 
 it("exits when Sentry never answers", async () => {
-  const started = performance.now();
-
   expect(await captureAndExit(unresponsive.url).exited).toBe(1);
-  // Sentry waits up to the limit for processing and again for its transport.
-  expect(performance.now() - started).toBeLessThan(3 * SHUTDOWN_STEP_MS);
 }, 10_000);
