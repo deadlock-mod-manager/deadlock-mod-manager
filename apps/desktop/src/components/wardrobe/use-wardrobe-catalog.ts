@@ -1,14 +1,12 @@
+import { normalizeHero } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { filterHiddenNSFWItems } from "@/lib/mods/nsfw-visibility";
 import { useOverlayPicks } from "@/lib/squads/hot-swap";
 import { getSquadsOverlayStatus } from "@/lib/squads/next-match-commands";
-import {
-  loadedLook,
-  type WardrobeMode,
-  wardrobeHeroState,
-} from "@/lib/squads/wardrobe";
+import { useSkinBench } from "@/lib/squads/skin-bench";
+import { type WardrobeMode, wardrobeHeroLook } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 
 /** How often a live picker asks whether the game has loaded a pick. */
@@ -24,6 +22,9 @@ export const useWardrobeCatalog = (mode: WardrobeMode | null) => {
   const profileId = usePersistedStore((state) => state.activeProfileId);
   const ownSkinPicks = usePersistedStore((state) => state.ownSkinPicks);
   const overlayPicks = useOverlayPicks((state) => state.picks);
+  const bench = useSkinBench((state) => state.bench);
+  // The bench's build only goes into the next map, over the user's pick.
+  const benchHero = mode === "nextMatch" ? normalizeHero(bench?.hero) : null;
 
   const groups = useMemo(
     () =>
@@ -68,22 +69,21 @@ export const useWardrobeCatalog = (mode: WardrobeMode | null) => {
   const pickedHeroes = useMemo(
     () =>
       new Set(
-        [...picks].flatMap(([hero, remoteId]) => {
+        [...picks.keys(), ...(benchHero ? [benchHero] : [])].filter((hero) => {
           const group = groups?.get(hero);
-          const ids = group?.skins.map((mod) => mod.remoteId) ?? [];
-          const installed = group?.activeSkins.map((mod) => mod.remoteId);
-          return wardrobeHeroState(
-            ids,
-            installed ?? [],
-            undefined,
-            remoteId,
-            loadedLook(hero, remoteId, loaded, overlayPicks),
-          ).pending
-            ? [hero]
-            : [];
+          return wardrobeHeroLook({
+            hero,
+            skinIds: group?.skins.map((mod) => mod.remoteId) ?? [],
+            installedIds: group?.activeSkins.map((mod) => mod.remoteId) ?? [],
+            sources: undefined,
+            pick: picks.get(hero),
+            benchRuns: hero === benchHero,
+            loaded,
+            shown: overlayPicks,
+          }).pending;
         }),
       ),
-    [picks, groups, loaded, overlayPicks],
+    [picks, groups, loaded, overlayPicks, benchHero],
   );
   return {
     profileId,
@@ -93,5 +93,7 @@ export const useWardrobeCatalog = (mode: WardrobeMode | null) => {
     pickedHeroes,
     loaded,
     overlayPicks,
+    bench,
+    benchHero,
   };
 };
