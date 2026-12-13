@@ -5009,6 +5009,10 @@
           "title": "",
           "description": ""
         },
+        "nativeCards": {
+          "title": "",
+          "description": ""
+        },
         "iconHud": {
           "title": "",
           "description": "",
@@ -5431,7 +5435,9 @@
       "keeps": "",
       "iconsNextLaunch": "",
       "whenShown": "",
-      "withIconHud": ""
+      "withIconHud": "",
+      "withIconHudAndCards": "",
+      "withCards": ""
     },
     "emptyHero": {
       "description": ""

@@ -45,7 +45,7 @@
     "presetName": "Nome da predefinição",
     "savePreset": "Salvar",
     "deletePreset": "Excluir predefinição {{name}}",
-    "presetHint": "Mantenha sua região a um clique de distância.",
+    "presetHint": "",
     "playedPreset": "Onde eu jogo",
     "playedPresetHint": "Bloquear todos os locais as quais não houve partida nos últimos {{months}} meses",
     "recentMatches_one": "{{count}} partida",
@@ -102,10 +102,10 @@
     "description": "Navegue pelos mods do GameBanana e outras origens que você mesmo pode adicionar.",
     "add": "Adicionar origem",
     "addTitle": "Adicionar uma fonte de mods",
-    "addDescription": "Cole a URL da origem. Revise seu nome e origem antes de adicioná-lo.",
+    "addDescription": "",
     "descriptorUrl": "URL",
     "preview": "Pré-visualizar origem",
-    "acceptOrigins": "Este mod pode se conectar a estas origens para obter dados do catálogo, downloads e imagens:",
+    "acceptOrigins": "",
     "builtIn": "Integrado",
     "synced": "Sincronizado",
     "disabled": "Desabilitado",
@@ -117,7 +117,7 @@
     "more": "Mais opções para {{name}}",
     "remove": "Remover Fonte",
     "removeTitle": "Remover {{name}}?",
-    "removeDescription": "Mods instalados e baixados permanecem na biblioteca com detalhes e a origem do download. A fonte do download irá parar de pesquisar e verificar por atualizações. Você pode alterar isso mais tarde.",
+    "removeDescription": "",
     "authorExample": "Publique sua própria fonte",
     "selectSource": "Origem do mod",
     "switcherLabel": "",
@@ -5009,6 +5009,10 @@
           "title": "",
           "description": ""
         },
+        "nativeCards": {
+          "title": "",
+          "description": ""
+        },
         "iconHud": {
           "title": "",
           "description": "",
@@ -5431,7 +5435,9 @@
       "keeps": "",
       "iconsNextLaunch": "",
       "whenShown": "",
-      "withIconHud": ""
+      "withIconHud": "",
+      "withIconHudAndCards": "",
+      "withCards": ""
     },
     "emptyHero": {
       "description": ""
