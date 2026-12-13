@@ -7,7 +7,7 @@
     "./anti-slop": "./src/plugins/anti-slop/index.ts"
   },
   "scripts": {
-    "check-types": "tsc --noEmit"
+    "check-types:src": "bun check --no-script"
   },
   "dependencies": {
     "@oxlint/plugins": "1.65.0"

@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit --skipLibCheck && tsc --noEmit --skipLibCheck -p tsconfig.tests.json",
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json",
     "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "dotenv -e ../../.env -- bun run --preload ./src/instrument.ts --watch ./src/index.ts",
     "start": "bun run --preload ./src/instrument.ts ./src/index.ts",

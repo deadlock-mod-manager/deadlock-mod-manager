@@ -15,7 +15,8 @@
   },
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit --skipLibCheck"
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/shared": "workspace:*",

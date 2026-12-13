@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "rootDir": "."
+  },
+  "include": [
+    "test/**/*.test.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

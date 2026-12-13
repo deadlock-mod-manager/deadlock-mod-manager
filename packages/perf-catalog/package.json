@@ -10,7 +10,7 @@
     "./catalog.json": "./data/catalog.json"
   },
   "scripts": {
-    "check-types": "tsc --noEmit --skipLibCheck",
+    "check-types:src": "bun check --no-script",
     "test": "bun test",
     "generate": "bun scripts/generate.ts",
     "generate:check": "bun scripts/generate.ts --check"

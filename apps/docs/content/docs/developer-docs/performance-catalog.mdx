@@ -114,6 +114,6 @@ The desktop app downloads the file from GameBanana itself and runs it through th
 
 ```bash
 pnpm --filter @deadlock-mods/perf-catalog test     # catalog invariants
-pnpm --filter @deadlock-mods/perf-catalog check-types
+pnpm -w check-types --filter=@deadlock-mods/perf-catalog
 (cd apps/desktop && cargo test catalog::tests)     # the Rust reader parses the bundled file
 ```

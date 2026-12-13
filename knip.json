@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["check"],
   "workspaces": {
     ".": {
       "entry": ["scripts/*.{ts,mjs}"],
@@ -32,6 +33,9 @@
       ],
       "webdriver-io": {
         "config": []
+      },
+      "typescript": {
+        "config": ["tsconfig.json", "tsconfig.e2e.json"]
       }
     },
     "apps/docs": {

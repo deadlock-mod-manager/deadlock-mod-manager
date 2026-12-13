@@ -38,8 +38,6 @@
 ["devDependencies","apps/lockdex/package.json",[["","@types/uuid"]]]
 ["devDependencies","packages/distributed-lock/package.json",[["","@types/uuid"]]]
 ["devDependencies","packages/hero-parser/package.json",[["","@deadlock-mods/typescript-config"]]]
-["devDependencies","packages/hero-parser/package.json",[["","bun-types"]]]
-["devDependencies","packages/kv-parser/package.json",[["","bun-types"]]]
 ["duplicates","apps/api/src/lib/orpc.ts",[["","o"],["","publicProcedure"]]]
 ["duplicates","apps/bot/src/lib/redis.ts",[["","default"],["","redis"]]]
 ["duplicates","apps/desktop/src/components/layout/branding.tsx",[["","BrandingHeader"],["","default"]]]

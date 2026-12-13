@@ -9,7 +9,9 @@
     "./cron": "./src/cron/index.ts"
   },
   "scripts": {
-    "test": "bun test"
+    "test": "bun test",
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*",
