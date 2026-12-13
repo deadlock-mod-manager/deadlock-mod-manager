@@ -15,7 +15,10 @@ export const envSchema = z.object({
     ),
   POD_NAME: z.string().optional(),
   BOT_TOKEN: z.string(),
-  BOT_ENABLED: z.coerce.boolean().default(false),
+  BOT_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((val) => val === "true"),
   AI_SUPPORT_ENABLED: aiSupportEnabledSchema,
   FORUM_CHANNEL_ID: z.string().default("1412799289301925908"),
   SUPPORT_CHANNEL_ID: z.string().default("1431734280463188100"),
