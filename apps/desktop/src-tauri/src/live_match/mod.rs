@@ -394,14 +394,14 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
 
   let since = crate::game_session::running_since();
   let written = crate::game_session::current_run_log(&path);
-  let Some(phase) = phase(&path, since, written) else {
+  let Some((phase, now_ms)) = phase(&path, since, written) else {
     return LiveMatchStatus {
       console_log_available: true,
       ..LiveMatchStatus::default()
     };
   };
   let matchmaking = if written {
-    phase.matchmaking.state(Local::now().timestamp_millis())
+    phase.matchmaking.state(now_ms)
   } else {
     MatchmakingState::Unknown
   };
@@ -416,7 +416,8 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
   }
 }
 
-fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<LivePhase> {
+/// The phase, latched at the returned clock sample, which its state must use.
+fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<(LivePhase, i64)> {
   use std::io::{Read, Seek, SeekFrom};
 
   let mut state = STATE.lock().ok()?;
@@ -436,8 +437,10 @@ fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<L
     };
   }
   state.written = written;
+  let now_ms = Local::now().timestamp_millis();
+  state.phase.matchmaking.latch_ready(now_ms);
   if len == state.offset {
-    return Some(state.phase.clone());
+    return Some((state.phase.clone(), now_ms));
   }
 
   let mut file = std::fs::File::open(path).ok()?;
@@ -447,7 +450,7 @@ fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<L
 
   // Stop at the last complete line so a half-written one is re-read next time.
   let Some(end) = buf.iter().rposition(|byte| *byte == b'\n') else {
-    return Some(state.phase.clone());
+    return Some((state.phase.clone(), now_ms));
   };
   let chunk = String::from_utf8_lossy(&buf[..=end]).into_owned();
 
@@ -471,7 +474,9 @@ fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<L
   {
     state.phase = fold_phase(&chunk, previous);
   }
-  Some(state.phase.clone())
+  let now_ms = Local::now().timestamp_millis();
+  state.phase.matchmaking.latch_ready(now_ms);
+  Some((state.phase.clone(), now_ms))
 }
 
 #[cfg(test)]
