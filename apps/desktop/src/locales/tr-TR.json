@@ -5024,7 +5024,6 @@
           "applied": "",
           "appliedHideoutLater": "",
           "paused": "",
-          "pausedMember": "",
           "pausedNoLog": "",
           "turnOn": "",
           "failed": "",
@@ -5428,7 +5427,6 @@
       "inMatch": "",
       "paused": "",
       "pausedNoLog": "",
-      "pausedMember": "",
       "waitsForClose": "",
       "failed": "",
       "live": "",
@@ -5438,6 +5436,24 @@
       "withIconHud": "",
       "withIconHudAndCards": "",
       "withCards": ""
+    },
+    "launchOnly": {
+      "kept": "",
+      "waiting": "",
+      "checkFailed": "",
+      "untracked_one": "",
+      "untracked_other": "",
+      "family": {
+        "soundEvents": "",
+        "heardSounds": "",
+        "abilityIcons": "",
+        "heroPortraits": "",
+        "heroText": "",
+        "interface": "",
+        "scenes": "",
+        "gameData": "",
+        "other": ""
+      }
     },
     "emptyHero": {
       "description": ""

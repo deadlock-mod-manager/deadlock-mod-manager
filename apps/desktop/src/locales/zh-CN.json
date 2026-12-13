@@ -5024,7 +5024,6 @@
           "applied": "",
           "appliedHideoutLater": "",
           "paused": "",
-          "pausedMember": "",
           "pausedNoLog": "",
           "turnOn": "",
           "failed": "",
@@ -5428,7 +5427,6 @@
       "inMatch": "",
       "paused": "",
       "pausedNoLog": "",
-      "pausedMember": "",
       "waitsForClose": "",
       "failed": "",
       "live": "",
@@ -5438,6 +5436,24 @@
       "withIconHud": "",
       "withIconHudAndCards": "",
       "withCards": ""
+    },
+    "launchOnly": {
+      "kept": "",
+      "waiting": "",
+      "checkFailed": "",
+      "untracked_one": "",
+      "untracked_other": "",
+      "family": {
+        "soundEvents": "",
+        "heardSounds": "",
+        "abilityIcons": "",
+        "heroPortraits": "",
+        "heroText": "",
+        "interface": "",
+        "scenes": "",
+        "gameData": "",
+        "other": ""
+      }
     },
     "emptyHero": {
       "description": ""
@@ -6787,7 +6803,7 @@
     "analysisError": "分析本地插件失败",
     "registrationError": "无法注册 {{modName}}",
     "registrationErrorDetail": "无法注册 {{modName}}：{{error}}",
-    "restoreFromRecordsInterrupted": "DMM 记录中包含此模组，但恢复过程被中断。请重新运行“分析本地插件”。",
+    "restoreFromRecordsInterrupted": "DMM 记录中包含此模组，但恢复过程被中断。请重新运行“分析本地附加文件”。",
     "foundAddons": "找到的插件",
     "noAddonsFound": "在你的游戏目录中未找到插件",
     "noIdentifiedAddons": "未识别出任何模组",
