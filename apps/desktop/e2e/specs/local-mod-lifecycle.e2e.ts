@@ -86,20 +86,23 @@ describe("local mod lifecycle", () => {
         await $('a[href="/modding"]').click();
         const picker = $("button=Choose a VPK");
         await picker.waitForDisplayed();
-        await browser.execute((button) => {
-          const transfer = new DataTransfer();
-          transfer.items.add(new File(["fixture"], "test.vpk"));
-          const drag = (type: string) =>
-            new DragEvent(type, {
-              bubbles: true,
-              cancelable: true,
-              dataTransfer: transfer,
-            });
-          document.body.dispatchEvent(drag("dragenter"));
-          button.dispatchEvent(drag("dragenter"));
-          button.dispatchEvent(drag("dragover"));
-          button.dispatchEvent(drag("drop"));
-        }, picker);
+        await browser.execute(
+          (button) => {
+            const transfer = new DataTransfer();
+            transfer.items.add(new File(["fixture"], "test.vpk"));
+            const drag = (type: string) =>
+              new DragEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                dataTransfer: transfer,
+              });
+            document.body.dispatchEvent(drag("dragenter"));
+            button.dispatchEvent(drag("dragenter"));
+            button.dispatchEvent(drag("dragover"));
+            button.dispatchEvent(drag("drop"));
+          },
+          await picker,
+        );
         await expect(
           $('//*[@data-sonner-toast and contains(., "original VPK")]'),
         ).toBeDisplayed();
