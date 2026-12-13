@@ -939,6 +939,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@deadlock-mods/api':
+        specifier: workspace:*
+        version: link:../api
       '@deadlock-mods/crosshair':
         specifier: workspace:*
         version: link:../../packages/crosshair
