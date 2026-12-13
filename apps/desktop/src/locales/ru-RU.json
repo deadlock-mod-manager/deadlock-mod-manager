@@ -45,7 +45,7 @@
     "presetName": "Название предустановки",
     "savePreset": "Сохранить",
     "deletePreset": "Удалить предустановку {{name}}",
-    "presetHint": "Сохраните привычные местоположения для доступа одним нажатием.",
+    "presetHint": "",
     "playedPreset": "Где я играю",
     "playedPresetHint": "Блокировать все местоположения без матчей за последние {{months}} мес",
     "recentMatches_one": "{{count}} матч",
@@ -102,10 +102,10 @@
     "description": "Просматривайте моды из GameBanana и добавленных вами источников.",
     "add": "Добавить источник",
     "addTitle": "Добавить источник модов",
-    "addDescription": "Вставьте URL дескриптора источника. Перед добавлением проверьте его название и сетевые адреса.",
+    "addDescription": "",
     "descriptorUrl": "URL дескриптора",
     "preview": "Предпросмотр источника",
-    "acceptOrigins": "Этот источник может обращаться к следующим источникам для получения данных каталога, загрузок и изображений:",
+    "acceptOrigins": "",
     "builtIn": "Встроенный",
     "synced": "Синхронизирован",
     "disabled": "Отключён",
@@ -117,7 +117,7 @@
     "more": "Дополнительные действия для {{name}}",
     "remove": "Удалить источник",
     "removeTitle": "Удалить {{name}}?",
-    "removeDescription": "Установленные и загруженные моды останутся в вашей библиотеке вместе с данными об их источнике. Просмотр и проверка обновлений из этого источника прекратятся. Позже вы сможете добавить его снова.",
+    "removeDescription": "",
     "authorExample": "Опубликовать собственный источник",
     "selectSource": "Источник модов",
     "switcherLabel": "",
@@ -5009,6 +5009,10 @@
           "title": "",
           "description": ""
         },
+        "nativeCards": {
+          "title": "",
+          "description": ""
+        },
         "iconHud": {
           "title": "",
           "description": "",
@@ -5431,7 +5435,9 @@
       "keeps": "",
       "iconsNextLaunch": "",
       "whenShown": "",
-      "withIconHud": ""
+      "withIconHud": "",
+      "withIconHudAndCards": "",
+      "withCards": ""
     },
     "emptyHero": {
       "description": ""
