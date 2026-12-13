@@ -21,13 +21,15 @@ pnpm add @deadlock-mods/distributed-lock
 ```typescript
 import { DistributedLockService } from "@deadlock-mods/distributed-lock";
 import { db } from "@deadlock-mods/database";
+import { logger } from "./lib/logger";
 
 // Create service instance
-const lockService = new DistributedLockService(db, {
+const lockService = new DistributedLockService(db, logger, {
   defaultInstanceId: "my-app-instance-1",
 });
 
-// Acquire a lock
+// Acquire a lock. Resolves to null while another instance holds it;
+// database errors reject.
 const lock = await lockService.acquireLock("critical-job", {
   timeout: 10 * 60 * 1000, // 10 minutes
   heartbeatInterval: 30 * 1000, // 30 seconds
@@ -65,14 +67,14 @@ process.on("SIGTERM", () => {
 #### Constructor
 
 ```typescript
-new DistributedLockService(database: Database, config?: DistributedLockConfig)
+new DistributedLockService(database: Database, logger: Logger, config?: DistributedLockConfig)
 ```
 
 #### Methods
 
-- `acquireLock(jobName: string, options?: LockOptions): Promise<AcquiredLock | null>`
-- `isLocked(jobName: string): Promise<boolean>`
-- `getLockInfo(jobName: string): Promise<LockInfo>`
+- `acquireLock(jobName: string, options?: LockOptions): Promise<AcquiredLock | null>`: `null` while another instance holds the lock; rejects when the database fails
+- `isLocked(jobName: string): Promise<boolean>`: rejects when the database fails
+- `getLockInfo(jobName: string): Promise<LockInfo>`: rejects when the database fails
 - `cleanup(): void`
 
 ### Types
