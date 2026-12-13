@@ -56,9 +56,15 @@ fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
   if socket_may_be_live(profile.join("SingletonSocket")) {
     return;
   }
+  // Another start may have replaced the lock while the probe waited.
+  if !std::fs::read_link(&lock).is_ok_and(|current| current == target) {
+    return;
+  }
   // The log plugin isn't up before the runtime starts.
   match std::fs::remove_file(&lock) {
     Ok(()) => eprintln!("[CEF] Removed a stale profile lock from host {lock_host}"),
+    // A start running at the same moment removed it first.
+    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
     Err(error) => eprintln!("[CEF] Could not remove the stale profile lock: {error}"),
   }
 }
@@ -69,9 +75,12 @@ fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
 #[cfg(all(target_os = "linux", any(test, feature = "cef")))]
 fn socket_may_be_live(socket: std::path::PathBuf) -> bool {
   let (sender, receiver) = std::sync::mpsc::channel();
-  std::thread::spawn(move || {
+  let probe = std::thread::Builder::new().spawn(move || {
     let _ = sender.send(std::os::unix::net::UnixStream::connect(socket).is_ok());
   });
+  if probe.is_err() {
+    return true;
+  }
   receiver
     .recv_timeout(std::time::Duration::from_millis(200))
     .unwrap_or(true)
