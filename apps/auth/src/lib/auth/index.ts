@@ -2,10 +2,10 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { db, schema } from "@deadlock-mods/database";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { isAPIError } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 import { env } from "../env";
 import { wideEventContext } from "../logger";
-import { recordAuthError } from "./error-handler";
 import { steam } from "./plugins/steam";
 
 export const auth = betterAuth({
@@ -37,8 +37,11 @@ export const auth = betterAuth({
     },
   },
   onAPIError: {
+    // Better Auth turns these errors into responses, so Hono's onError never sees them.
     onError(error) {
-      recordAuthError(error, wideEventContext.get());
+      if (!isAPIError(error) || error.statusCode >= 500) {
+        wideEventContext.get()?.fail(error);
+      }
     },
   },
   trustedOrigins: env.CORS_ORIGIN,
