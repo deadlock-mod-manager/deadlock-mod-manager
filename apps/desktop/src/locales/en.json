@@ -277,8 +277,8 @@
     "new": "New",
     "maps": "Maps",
     "servers": "Server Browser",
-    "multiplayer": "Custom Servers",
-    "general": "General",
+    "play": "Play",
+    "gameSetup": "Game Setup",
     "mods": "Mods",
     "modSources": "Mod Sources"
   },

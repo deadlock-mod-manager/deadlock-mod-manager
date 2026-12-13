@@ -81,7 +81,7 @@ type SidebarItem = {
   /** An external plugin's own glyph tile instead of an icon. */
   pluginTile?: Pick<ExternalPluginSummary, "icon" | "accent">;
   className?: string;
-  group: string;
+  group: GroupId;
   /** Shows a "New" badge until the user opens the page. */
   isNew?: boolean;
   hintId?: FeatureHintId;
@@ -94,12 +94,13 @@ type SidebarItem = {
 };
 
 const GROUP_ORDER = [
-  "general",
+  "home",
   "mods",
-  "multiplayer",
   "customization",
+  "play",
+  "gameSetup",
   "plugins",
-  "tools",
+  "app",
 ] as const;
 
 type GroupId = (typeof GROUP_ORDER)[number];
@@ -129,30 +130,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("navigation.dashboard"),
       url: "/",
       icon: HouseIcon,
-      group: "general",
-    },
-    {
-      id: "downloads",
-      title: ({ downloads }) => (
-        <div className='flex w-full items-center justify-between'>
-          <span>{t("navigation.downloads")}</span>
-          {downloads !== undefined && downloads > 0 && (
-            <Badge className='px-1 py-0.1 text-xs'>{downloads}</Badge>
-          )}
-        </div>
-      ),
-      tooltipLabel: t("navigation.downloads"),
-      url: "/downloads",
-      icon: DownloadIcon,
-      group: "general",
-    },
-    {
-      id: "settings",
-      title: () => <span>{t("navigation.settings")}</span>,
-      tooltipLabel: t("navigation.settings"),
-      url: "/settings",
-      icon: GearIcon,
-      group: "general",
+      group: "home",
     },
     {
       id: "my-mods",
@@ -182,6 +160,21 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       group: "mods",
     },
     {
+      id: "downloads",
+      title: ({ downloads }) => (
+        <div className='flex w-full items-center justify-between'>
+          <span>{t("navigation.downloads")}</span>
+          {downloads !== undefined && downloads > 0 && (
+            <Badge className='px-1 py-0.1 text-xs'>{downloads}</Badge>
+          )}
+        </div>
+      ),
+      tooltipLabel: t("navigation.downloads"),
+      url: "/downloads",
+      icon: DownloadIcon,
+      group: "mods",
+    },
+    {
       id: "mod-sources",
       title: () => <span>{t("navigation.modSources")}</span>,
       tooltipLabel: t("navigation.modSources"),
@@ -207,7 +200,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("navigation.servers"),
       url: "/servers",
       icon: HardDrivesIcon,
-      group: "multiplayer",
+      group: "play",
     },
     {
       id: "crosshairs",
@@ -233,7 +226,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("navigation.squads"),
       url: "/squads",
       icon: UsersThreeIcon,
-      group: "customization",
+      group: "play",
       experimental: "squads",
     },
     {
@@ -253,7 +246,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("navigation.performance"),
       url: "/performance",
       icon: GaugeIcon,
-      group: "customization",
+      group: "gameSetup",
       isNew: true,
     },
     {
@@ -264,7 +257,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("serverPicker.title"),
       url: "/server-picker",
       icon: GlobeHemisphereWestIcon,
-      group: "customization",
+      group: "gameSetup",
       isNew: true,
     },
     {
@@ -274,9 +267,17 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("navigation.stats"),
       url: "/stats",
       icon: ChartLineUpIcon,
-      group: "customization",
+      group: "play",
       isNew: true,
       activeOnChildren: true,
+    },
+    {
+      id: "settings",
+      title: () => <span>{t("navigation.settings")}</span>,
+      tooltipLabel: t("navigation.settings"),
+      url: "/settings",
+      icon: GearIcon,
+      group: "app",
     },
     {
       id: "debug",
@@ -284,7 +285,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("debug.title"),
       url: "/debug",
       icon: BugBeetleIcon,
-      group: "tools",
+      group: "app",
     },
     {
       id: "documentation",
@@ -292,7 +293,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("help.documentation"),
       external: "https://docs.deadlockmods.app/",
       icon: QuestionIcon,
-      group: "tools",
+      group: "app",
     },
     {
       id: "experimental",
@@ -300,7 +301,7 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("settings.experimental"),
       url: "/settings/experimental",
       icon: FlagIcon,
-      group: "tools",
+      group: "app",
     },
   ];
 };
@@ -473,7 +474,7 @@ export const AppSidebar = () => {
   const pluginItems: SidebarItem[] = [
     ...(externalPlugins.data ?? [])
       .filter((plugin) => plugin.hasUi)
-      .map((plugin) => {
+      .map((plugin): SidebarItem => {
         const dot = pluginAttentionColor(plugin);
         return {
           id: `external-plugin:${plugin.id}`,
@@ -529,13 +530,14 @@ export const AppSidebar = () => {
   ]);
 
   const groupLabels = {
-    general: t("navigation.general", "General"),
-    mods: t("navigation.mods", "Mods"),
-    multiplayer: t("navigation.multiplayer"),
+    home: null,
+    mods: t("navigation.mods"),
     customization: t("navigation.customization"),
+    play: t("navigation.play"),
+    gameSetup: t("navigation.gameSetup"),
     plugins: t("navigation.plugins"),
-    tools: t("settings.tools"),
-  } satisfies Record<GroupId, string>;
+    app: null,
+  } satisfies Record<GroupId, string | null>;
 
   return (
     <Sidebar
@@ -548,19 +550,20 @@ export const AppSidebar = () => {
       <SidebarContent className='group-data-[collapsible=icon]:[scrollbar-color:auto] group-data-[collapsible=icon]:[scrollbar-width:auto]'>
         {GROUP_ORDER.map((group) => {
           const groupItems = allItems.filter((item) => item.group === group);
+          const label = groupLabels[group];
           if (groupItems.length === 0) return null;
           return (
             <SidebarGroup
-              className={group === "tools" ? "mt-auto shrink-0" : "shrink-0"}
+              className={group === "app" ? "mt-auto shrink-0" : "shrink-0"}
               key={group}>
-              {group === "tools" ? (
+              {group === "app" ? (
                 <>
                   {SidebarFooterExtra ? <SidebarFooterExtra /> : null}
                   {SidebarContentExtra ? <SidebarContentExtra /> : null}
                 </>
               ) : null}
               {group !== GROUP_ORDER[0] ? <CollapsedSeparator /> : null}
-              <SidebarGroupLabel>{groupLabels[group]}</SidebarGroupLabel>
+              {label ? <SidebarGroupLabel>{label}</SidebarGroupLabel> : null}
               <SidebarGroupContent>
                 <SidebarMenu>
                   {groupItems.map((item) => {
