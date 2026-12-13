@@ -23,7 +23,6 @@ const ICONS = {
   inMatch: <Clock className='h-3.5 w-3.5' />,
   paused: <Clock className='h-3.5 w-3.5' />,
   pausedNoLog: <AlertTriangle className='h-3.5 w-3.5' />,
-  pausedMember: <Clock className='h-3.5 w-3.5' />,
   waitsForClose: <Clock className='h-3.5 w-3.5' />,
   refused: <AlertTriangle className='h-3.5 w-3.5' />,
   failed: <AlertTriangle className='h-3.5 w-3.5' />,
@@ -79,7 +78,6 @@ export const WardrobePickStatus = ({
             status.kind === "preparing" ||
             status.kind === "inMatch" ||
             status.kind === "paused" ||
-            status.kind === "pausedMember" ||
             status.kind === "waitsForClose") &&
             "text-foreground/80",
         )}>

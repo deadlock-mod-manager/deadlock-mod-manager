@@ -157,10 +157,12 @@ enum LogEvent<'a> {
   QueueStarted(i64),
   /// The player cancelled matchmaking, or the GC ended it.
   QueueStopped,
-  /// A GC message about parties or lobby invites, sent by the client or not.
+  /// A GC message about parties, sent by the client or not.
   PartyMessage {
     sent: bool,
     name: &'a str,
+    /// The line's stamp, in Unix milliseconds.
+    at: Option<i64>,
   },
   /// A local bot match starts; it has no matchmaking.
   BotMatch,
@@ -185,8 +187,7 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     .expect("invalid regex")
   });
   static PARTY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*(?:Party|LobbyInvite)\w*)\)")
-      .expect("invalid regex")
+    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*Party\w*)\)").expect("invalid regex")
   });
 
   // Checked first: a bridge line carries player names, which must never read
@@ -208,11 +209,12 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     let (name, _) = rest.split_once('"')?;
     return Some(LogEvent::Map(name));
   }
-  if line.contains("[GCClient]") && (line.contains("Party") || line.contains("LobbyInvite")) {
+  if line.contains("[GCClient]") && line.contains("Party") {
     let capture = PARTY.captures(line)?;
     return Some(LogEvent::PartyMessage {
       sent: &capture[1] == "Send",
       name: capture.get(2)?.as_str(),
+      at: protocol::line_time_ms(line),
     });
   }
   if line.contains("Local bot match") {
@@ -289,7 +291,9 @@ fn fold_observing(
         phase.queued_since = None;
         phase.matchmaking.queue_stopped();
       }
-      LogEvent::PartyMessage { sent, name } => phase.matchmaking.party_message(sent, name),
+      LogEvent::PartyMessage { sent, name, at } => {
+        phase.matchmaking.party_message(sent, name, at);
+      }
       LogEvent::BotMatch => phase.matchmaking.bot_match(),
       LogEvent::Map(name) => phase.matchmaking.map_loaded(name),
       LogEvent::LobbyCreated { lobby_id, match_id } => {
@@ -397,7 +401,7 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
     };
   };
   let matchmaking = if written {
-    phase.matchmaking.state()
+    phase.matchmaking.state(Local::now().timestamp_millis())
   } else {
     MatchmakingState::Unknown
   };

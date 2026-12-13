@@ -751,18 +751,6 @@ describe("updateNextMatch", () => {
     }
   });
 
-  it("tells a party member why the skins stay off", async () => {
-    matchmaking = "member";
-
-    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
-
-    expect(applied).toEqual([]);
-    expect(useHotSwapStatus.getState().status).toEqual({
-      kind: "paused",
-      reason: "partyMember",
-    });
-  });
-
   it("keeps an apply that finished during the pause's removal", async () => {
     const fresh: HotSwapStatus = {
       kind: "applied",

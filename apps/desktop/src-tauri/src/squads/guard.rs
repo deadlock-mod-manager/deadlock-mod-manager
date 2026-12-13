@@ -110,7 +110,6 @@ mod tests {
   fn holds_whenever_the_log_cannot_say_idle() {
     for guard in [
       Some(MatchmakingState::Active),
-      Some(MatchmakingState::Member),
       Some(MatchmakingState::Unknown),
       None,
     ] {

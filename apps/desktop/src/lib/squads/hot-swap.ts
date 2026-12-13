@@ -61,10 +61,9 @@ export type HotSwapStatus =
   | { kind: "nothing" }
   | { kind: "needsDownload" }
   /**
-   * Off from the start of matchmaking until back in the hideout after the
-   * match, while in a party someone else leads (whose matches start without a
-   * log line), or because the console log cannot tell matchmaking from a
-   * private match.
+   * Off from Ready in a party or the start of matchmaking until back in the
+   * hideout after the match, or because the console log cannot tell when a
+   * match is starting.
    */
   | { kind: "paused"; reason: MatchmakingPause }
   | { kind: "failed" };

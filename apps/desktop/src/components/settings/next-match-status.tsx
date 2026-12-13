@@ -85,7 +85,6 @@ const PAUSED_LINE = {
     icon: PauseCircleIcon,
     key: `${STATUS}.paused`,
   },
-  partyMember: { tone: "plain", icon: InfoIcon, key: `${STATUS}.pausedMember` },
   noConsoleLog: {
     tone: "warning",
     icon: WarningIcon,

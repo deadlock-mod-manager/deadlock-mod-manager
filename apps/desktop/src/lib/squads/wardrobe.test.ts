@@ -256,10 +256,10 @@ describe("pickStatus", () => {
 
   it("says a pick waits out a matchmaking pause", () => {
     expect(
-      (["matchmaking", "noConsoleLog", "partyMember"] as const).map(
+      (["matchmaking", "noConsoleLog"] as const).map(
         (reason) => pickStatus("Haze", { kind: "paused", reason }, false).kind,
       ),
-    ).toEqual(["paused", "pausedNoLog", "pausedMember"]);
+    ).toEqual(["paused", "pausedNoLog"]);
   });
 
   it("tells why the hideout's copy cannot go in when the user can fix it", () => {
@@ -394,7 +394,6 @@ describe("pendingPickTiming", () => {
   });
 
   it("promises no moment while skin changes are off or failed", () => {
-    expect(pendingPickTiming({ kind: "pausedMember" }, false)).toBe("later");
     expect(pendingPickTiming({ kind: "pausedNoLog" }, false)).toBe("later");
     expect(pendingPickTiming({ kind: "failed" }, false)).toBe("later");
   });
