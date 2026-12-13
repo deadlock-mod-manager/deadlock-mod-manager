@@ -286,9 +286,14 @@ impl FileSystemHelper {
             crate::mod_manager::atomic_file::copy(&src_path, &conflict_path)?;
             fs::remove_file(&src_path)?;
           }
-        } else if fs::rename(&src_path, &dest_path).is_err() {
-          crate::mod_manager::atomic_file::copy(&src_path, &dest_path)?;
-          fs::remove_file(&src_path)?;
+        } else {
+          // A relative link moved elsewhere can dangle, so copy what it points to.
+          let renamed =
+            !entry.file_type()?.is_symlink() && fs::rename(&src_path, &dest_path).is_ok();
+          if !renamed {
+            crate::mod_manager::atomic_file::copy(&src_path, &dest_path)?;
+            fs::remove_file(&src_path)?;
+          }
         }
       }
     }

@@ -3,8 +3,6 @@
 //! then replaces it. An error or a crash never leaves a partial file there.
 
 use crate::errors::Error;
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::{fs, io, path::Path};
 
 /// `dest`'s directory must exist.
@@ -23,35 +21,32 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
       source.display()
     )));
   }
-  // Not `*.vpk`, and backups skip one a crash leaves behind.
-  let mut builder = tempfile::Builder::new();
-  builder.prefix(crate::mod_manager::shard::COPY_STAGING_PREFIX);
-  // tempfile creates owner-only files; this gives the mode a new file gets.
-  #[cfg(unix)]
-  builder.permissions(fs::Permissions::from_mode(0o666));
-  let mut temp = builder.tempfile_in(directory)?;
+  // Not `*.vpk`, and backups skip one a crash leaves behind. Opened by std, as
+  // tempfile's own open marks the file temporary on Windows and owner-only on
+  // Unix.
+  let mut temp = tempfile::Builder::new()
+    .prefix(crate::mod_manager::shard::COPY_STAGING_PREFIX)
+    .make_in(directory, |path| {
+      fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+    })?;
   // Not fs::copy, which carries a read-only source mode over, and a read-only
   // file in a profile blocks every later write to it. The large buffer spares
   // Windows io::copy's 8 KiB loop.
   let mut source = io::BufReader::with_capacity(1 << 20, file);
-  io::copy(&mut source, &mut temp)?;
+  io::copy(&mut source, temp.as_file_mut())?;
   // NTFS journals the rename but not the data, so a power loss before a sync
   // could leave the target full of NUL bytes.
   temp.as_file().sync_all()?;
-  // A virus scanner often holds a file it just saw written. persist clears the
-  // temporary attribute tempfile sets on Windows, and on failure it hands the
-  // file back for the next attempt.
-  let mut temp = Some(temp);
+  // A virus scanner often holds a file it just saw written. std's rename, not
+  // tempfile's persist, which hands Windows a path it rejects past MAX_PATH.
+  let temp = temp.into_temp_path();
   crate::mod_manager::fs_retry::retry_file_operation(
     "replace",
     &dest.display().to_string(),
-    || {
-      let file = temp.take().expect("a failed persist returns the file");
-      file.persist(dest).map(drop).map_err(|error| {
-        temp = Some(error.file);
-        error.error
-      })
-    },
+    || fs::rename(&temp, dest),
   )?;
   Ok(())
 }
@@ -59,6 +54,8 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
   use super::*;
+  #[cfg(unix)]
+  use std::os::unix::fs::PermissionsExt;
 
   /// Reading /proc/self/mem from offset 0 fails, so the copy breaks off after
   /// creating its output, as it would on a full disk or a killed process.
@@ -101,9 +98,26 @@ mod tests {
     assert_eq!(fs::read(&dest).unwrap(), b"vpk");
     assert!(!fs::metadata(&dest).unwrap().permissions().readonly());
     #[cfg(unix)]
-    assert_eq!(
-      fs::metadata(&dest).unwrap().permissions().mode() & 0o044,
-      0o044
-    );
+    {
+      let created = temp.path().join("created.vpk");
+      fs::write(&created, b"").unwrap();
+      let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+      assert_eq!(mode(&dest), mode(&created));
+    }
+  }
+
+  /// Game folders in deep Steam libraries pass Windows' 260-character limit.
+  #[test]
+  fn copies_into_a_folder_past_max_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("source.vpk");
+    fs::write(&source, b"vpk").unwrap();
+    let folder = temp.path().join("a".repeat(120)).join("b".repeat(120));
+    fs::create_dir_all(&folder).unwrap();
+    let dest = folder.join("pak01_dir.vpk");
+
+    super::copy(&source, &dest).unwrap();
+
+    assert_eq!(fs::read(&dest).unwrap(), b"vpk");
   }
 }

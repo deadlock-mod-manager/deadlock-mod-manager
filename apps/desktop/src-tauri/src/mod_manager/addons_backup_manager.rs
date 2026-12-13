@@ -338,7 +338,7 @@ impl AddonsBackupManager {
         stats.add(Self::copy_tree(&source_path, &destination_path)?);
       } else if file_type.is_file() {
         crate::mod_manager::atomic_file::copy(&source_path, &destination_path)?;
-        stats.bytes += entry.metadata()?.len();
+        stats.bytes += fs::metadata(&destination_path)?.len();
         stats.files += 1;
         if source_path
           .extension()
