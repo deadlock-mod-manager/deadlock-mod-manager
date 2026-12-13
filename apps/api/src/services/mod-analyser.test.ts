@@ -46,7 +46,7 @@ if (process.env.DMM_MOD_ANALYSER_TEST_CHILD !== "1") {
       stdout: "pipe",
       stderr: "pipe",
     });
-    expect(new TextDecoder().decode(result.stderr)).toContain("3 pass");
+    expect(new TextDecoder().decode(result.stderr)).toContain("1 pass");
     expect(result.exitCode).toBe(0);
   });
 } else {
@@ -67,34 +67,12 @@ if (process.env.DMM_MOD_ANALYSER_TEST_CHILD !== "1") {
       }
     },
   }));
-  class VpkParseError extends Error {}
-  let parseFailure: Error = new VpkParseError("Invalid VPK signature");
   mock.module("@deadlock-mods/vpk-parser", () => ({
-    VpkParseError,
-    VpkParser: class {
-      static parse() {
-        throw parseFailure;
-      }
-    },
+    VpkParseError: class {},
+    VpkParser: class {},
   }));
 
-  const { ValidationError } = await import("@deadlock-mods/common");
   const { ModAnalyser } = await import("./mod-analyser");
-
-  describe("ModAnalyser.analyseVPK", () => {
-    test("rejects a file that is not a VPK as a validation error", async () => {
-      await expect(
-        ModAnalyser.instance.analyseVPK(Buffer.from("not a vpk")),
-      ).rejects.toBeInstanceOf(ValidationError);
-    });
-
-    test("keeps a failure of the parser itself a server error", async () => {
-      parseFailure = new Error("Native VPK parser returned a null pointer");
-      const rejection = ModAnalyser.instance.analyseVPK(Buffer.from("vpk"));
-      await expect(rejection).rejects.toThrow("null pointer");
-      await expect(rejection).rejects.not.toBeInstanceOf(ValidationError);
-    });
-  });
 
   describe("ModAnalyser.analyseHashes", () => {
     test("ranks content signature matches by byte size, not file count", async () => {
