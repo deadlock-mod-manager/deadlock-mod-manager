@@ -5,7 +5,10 @@ import "./instrument";
 
 import { prometheus } from "@hono/prometheus";
 import { createObservabilityStack, type AppEnv } from "@deadlock-mods/logging";
-import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
+import {
+  exitProcess,
+  registerProcessHandlers,
+} from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { cors } from "hono/cors";
@@ -102,7 +105,7 @@ const main = async () => {
   const shutdown = async (signal: NodeJS.Signals) => {
     logger.withMetadata({ signal }).info("Auth server shutting down");
     await server.stop();
-    process.exit(0);
+    await exitProcess(0);
   };
 
   process.on("SIGTERM", () => shutdown("SIGTERM"));
@@ -110,8 +113,8 @@ const main = async () => {
 };
 
 if (import.meta.main) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.withError(error).error("Error starting the application");
-    process.exit(1);
+    await exitProcess(1);
   });
 }
