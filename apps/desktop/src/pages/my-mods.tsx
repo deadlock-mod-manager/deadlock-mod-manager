@@ -442,10 +442,11 @@ const MyMods = () => {
     [activeProfileId],
   );
 
-  // Reset to first page whenever the filtered set changes, and clamp if totalPages shrinks
+  // Reset to the first page when the filters or the profile change
   useEffect(() => {
     setPage(0);
   }, [
+    activeProfileId,
     activeTab,
     filterMode,
     sortType,
@@ -457,8 +458,12 @@ const MyMods = () => {
     query,
     selectedCategories,
     selectedHeroes,
-    totalPages,
   ]);
+
+  // Removing the last mod on the last page must stay on the new last page.
+  useEffect(() => {
+    setPage((current) => Math.min(current, Math.max(totalPages - 1, 0)));
+  }, [totalPages]);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
