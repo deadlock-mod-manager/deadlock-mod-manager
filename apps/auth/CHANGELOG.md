@@ -1,5 +1,11 @@
 # @deadlock-mods/auth
 
+## 1.2.3
+
+### Patch Changes
+
+- 0b1bee2: Finish requests in progress before the API and auth stop for a deploy
+
 ## 1.2.2
 
 ### Patch Changes

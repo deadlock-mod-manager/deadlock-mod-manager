@@ -7277,6 +7277,10 @@
             "caption": "Changing skins between matches in Hero Skins"
           },
           {
+            "image": "/whats-new/2.4.0-modding.webp",
+            "caption": "Live test on the Modding page"
+          },
+          {
             "image": "/whats-new/2.4.0-1-party-tab.webp",
             "caption": "Party tab in Stats"
           },
@@ -7294,8 +7298,11 @@
           }
         ],
         "features": [
-          "✨ Swap hero skins between matches in Hero Skins without restarting Deadlock. This is experimental, so read the warning before turning it on",
+          "✨ Swap hero skins between matches in Hero Skins without restarting Deadlock, and in a party until you click Ready. This is experimental, so read the warning before turning it on",
           "✨ Try experimental Squads: share skins and main heroes with friends, see their skins in matches you play together, and recommend mods to each other",
+          "✨ The new Modding page has Live test, which shows your skin edits in game without restarting Deadlock. It can also replace an installed mod's VPK files with your new build",
+          "✨ Optionally show your next-match skin on Select Hero and the loading screen. Changing this art can crash Deadlock, so it stays off unless you turn it on",
+          "✨ When a nightly build is flagged as unstable, nightly users get a warning and can switch back to stable, keeping their settings, profiles and downloaded mods",
           "✨ macOS support on Apple Silicon through CrossOver, Highball or Whisky",
           "✨ Pick a browser builder by URL or from the community directory, with separate 1-click permissions for each site",
           "✨ Add several VPKs as one custom mod and toggle its parts in Manage files. The Add mod dialog detects category, cover and map name",
@@ -7374,7 +7381,9 @@
           "🔧 The Foundry keeps your edits when reverting a file fails",
           "🔧 Saved compatibility reviews reset when a mod's archive changes",
           "🔧 Fixed wrong or missing map names on the Custom Maps tab, and crosshair previews for heroes without a custom gap",
-          "🔧 Steam accounts are detected when local.vdf uses lowercase keys"
+          "🔧 Steam accounts are detected when local.vdf uses lowercase keys",
+          "🔧 Fixed the Linux CEF build crashing at startup after a hostname change",
+          "📥 A failed or interrupted copy no longer leaves half-copied VPKs in the game folder"
         ]
       },
       "2.3.0": {

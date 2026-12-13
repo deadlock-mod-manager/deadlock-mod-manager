@@ -1,5 +1,16 @@
 # api
 
+## 3.10.1
+
+### Patch Changes
+
+- 0b1bee2: Finish requests in progress before the API and auth stop for a deploy
+- 980177c: Return HTTP 400 for uploads that aren't valid VPK files
+- Updated dependencies [bde85d3]
+- Updated dependencies [980177c]
+  - @deadlock-mods/distributed-lock@1.0.18
+  - @deadlock-mods/vpk-parser@1.1.2
+
 ## 3.10.0
 
 ### Minor Changes

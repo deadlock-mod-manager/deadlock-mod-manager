@@ -4,6 +4,8 @@
 
 ### Minor Changes
 
+- 0c2c130: Test skin builds and update installed VPKs from the Modding page
+- f210c50: Warn nightly users about unstable builds and let them switch back to stable
 - c60a579: Add several VPKs as one custom mod whose parts you toggle in Manage files
 - ecd15cf: Add a browser builder by URL or pick one from the community directory
 - 8b22951: Show squad hero portraits in the top bar and kill feed with next-match skins
@@ -62,6 +64,14 @@
 
 ### Patch Changes
 
+- 09f5b3d: Show API issues instead of offline when only the API cache is down
+- 1f170cd: Clarify which skins Squads shares and which settings DMM restores
+- 4cf0bdf: Say what "Pause while matchmaking" removes, and in which matches
+- ad861f1: Swap a next-match pick's hero UI scenes and loose materials too, and list in the Wardrobe what the launch skin keeps until the game restarts
+- 4cf0bdf: Let party members change skins between matches until they click Ready
+- 0297a6a: Add an opt-in setting that shows your next-match skin on Select Hero and the loading screen
+- 01a2a00: Fix the Linux CEF build crashing at startup after a hostname change
+- d626712: Fix half-copied VPKs left in the game folder when a copy fails or is cut off
 - 896d275: Fix crosshair previews breaking for heroes without a custom gap
 - 76dcb76: Open next-match settings in Hero Skins and group randomizer actions
 - 55efc6b: Show an error when cancelling a launch fails and keep its progress visible
@@ -201,6 +211,7 @@
 - 9a5de5f: Stop reinstalling a mod from re-enabling variants disabled in Manage files
 - 4b641d9: Refuse to edit malformed game config files instead of rewriting them
 - 42b7203: Show files already added from Analyze as in your library and stop duplicate adds
+- Updated dependencies [980177c]
 - Updated dependencies [896d275]
 - Updated dependencies [eac0355]
 - Updated dependencies [cb61c00]
@@ -209,11 +220,11 @@
 - Updated dependencies [0a05843]
 - Updated dependencies [072b9fe]
 - Updated dependencies [9fab2e1]
-  - @deadlock-mods/hero-parser@1.1.4
+  - @deadlock-mods/hero-parser@1.1.5
   - @deadlock-mods/shared@2.7.0
   - @deadlock-mods/crosshair@0.2.11
   - @deadlock-mods/common@1.4.0
-  - @deadlock-mods/vpk-parser@1.1.1
+  - @deadlock-mods/vpk-parser@1.1.2
 
 ## 2.3.0
 

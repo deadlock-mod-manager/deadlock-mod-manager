@@ -1,5 +1,15 @@
 # @deadlock-mods/lockdex
 
+## 0.5.1
+
+### Patch Changes
+
+- 3b0dc33: Recover bot and lockdex Redis writes after a failover, except cache writes
+- Updated dependencies [bde85d3]
+- Updated dependencies [980177c]
+  - @deadlock-mods/distributed-lock@1.0.18
+  - @deadlock-mods/vpk-parser@1.1.2
+
 ## 0.5.0
 
 ### Minor Changes

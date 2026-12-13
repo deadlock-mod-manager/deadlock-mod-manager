@@ -1,5 +1,15 @@
 # @deadlock-mods/bot
 
+## 1.8.1
+
+### Patch Changes
+
+- 481eda3: Keep the Discord bot disabled when BOT_ENABLED is set to "false"
+- 2902ae4: Stop sending support conversations to Langfuse and Sentry
+- 3b0dc33: Recover bot and lockdex Redis writes after a failover, except cache writes
+- Updated dependencies [980177c]
+  - @deadlock-mods/vpk-parser@1.1.2
+
 ## 1.8.0
 
 ### Minor Changes

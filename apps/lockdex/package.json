@@ -1,6 +1,6 @@
 {
   "name": "@deadlock-mods/lockdex",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "scripts": {
     "test": "bun test",
     "check-types:src": "bun check --no-script",
