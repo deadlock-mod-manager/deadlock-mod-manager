@@ -74,7 +74,7 @@ peerDependencyRules:
     "tailwindcss-animate>tailwindcss": "3"
 
 catalog:
-  vite: ^8.4.2
+  vite: ^7.3.8
   "@isaacs/ttlcache": ^1.4.1
   "@keyv/redis": ^5.1.6
   # Sentry shares the active client only across matching SDK versions.
