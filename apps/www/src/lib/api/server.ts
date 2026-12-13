@@ -1,7 +1,7 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { createServerFn } from "@tanstack/react-start";
-import type { AppRouterClient } from "../../../../api/src/routers/index";
+import type { AppRouterClient } from "@deadlock-mods/api/routers";
 import { ensureValidToken } from "../auth/server";
 import { SERVER_URL } from "../config";
 
@@ -42,27 +42,22 @@ export const listAllAnnouncements = createServerFn({ method: "GET" }).handler(
 
 export const createAnnouncement = createServerFn({ method: "POST" })
   .inputValidator(
-    (data: { title: string; content: string; type: string }) => data,
+    (data: Parameters<AppRouterClient["createAnnouncement"]>[0]) => data,
   )
   .handler(async ({ data }) => {
     const token = await ensureValidToken();
     const client = createAuthenticatedClient(token);
-    return client.createAnnouncement(
-      data as Parameters<AppRouterClient["createAnnouncement"]>[0],
-    );
+    return client.createAnnouncement(data);
   });
 
 export const updateAnnouncement = createServerFn({ method: "POST" })
   .inputValidator(
-    (data: { id: string; title?: string; content?: string; type?: string }) =>
-      data,
+    (data: Parameters<AppRouterClient["updateAnnouncement"]>[0]) => data,
   )
   .handler(async ({ data }) => {
     const token = await ensureValidToken();
     const client = createAuthenticatedClient(token);
-    return client.updateAnnouncement(
-      data as Parameters<AppRouterClient["updateAnnouncement"]>[0],
-    );
+    return client.updateAnnouncement(data);
   });
 
 export const deleteAnnouncement = createServerFn({ method: "POST" })
