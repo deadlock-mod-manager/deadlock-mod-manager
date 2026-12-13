@@ -109,7 +109,9 @@ jobs:
   check-types:
     name: Type Check
     needs: [static-checks, desktop-critical]
-    if: always()
+    # A skipped required check counts as passing, so only pushes to main may
+    # skip the gate when a newer push cancels the run.
+    if: always() && (github.event_name != 'push' || !cancelled())
     runs-on: depot-ubuntu-24.04
     steps:
       # Keep the existing required check name so rulesets enforce both paths.
