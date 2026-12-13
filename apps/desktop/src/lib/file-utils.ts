@@ -101,7 +101,7 @@ const WRITE_CHUNK_BYTES = 8 * 1024 * 1024;
 
 // Written in slices: a mod can be close to a gigabyte, and holding it whole in
 // the renderer, then sending it in one IPC body, can crash the webview.
-export const writeFileInChunks = async (
+const writeFileInChunks = async (
   absolutePath: string,
   file: Blob,
   onProgress?: (written: number, total: number) => void,

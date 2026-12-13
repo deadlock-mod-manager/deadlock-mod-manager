@@ -63,7 +63,7 @@ export const prepareShardWorld = async (world: CreatedWorld): Promise<void> => {
     ],
     SHARDS.id,
   );
-  // Shard status lives on the developer page. The specs count badges across all
+  // The specs count badges across all
   // 101 mods, so Linux's default library pagination is turned off.
   const storePath = path.join(world.configuration.roots.appData, "state.json");
   const store = z
@@ -79,7 +79,6 @@ export const prepareShardWorld = async (world: CreatedWorld): Promise<void> => {
         ...persisted,
         state: {
           ...persisted.state,
-          developerMode: true,
           settings: {
             ...z
               .record(z.string(), z.json())

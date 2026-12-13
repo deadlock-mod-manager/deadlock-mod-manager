@@ -34,6 +34,12 @@ export const applySquadsOverlay = applyOverlay("start");
  */
 export const applyHideoutOverlay = applyOverlay("dlHideout");
 
+/**
+ * The same skins in the sandbox's map, for the skin test bench. The game holds
+ * it while the player is in the sandbox, so it goes in back in the hideout.
+ */
+export const applySandboxOverlay = applyOverlay("newPlayerBasics");
+
 /** Where each skin's files are in the profile the running game mounted; null when it mounted none. */
 export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>
   invoke<SquadsSwappableSkin[] | null>("get_squads_swappable_skins", {

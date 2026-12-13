@@ -13,6 +13,7 @@ import {
 import { receptionCycle } from "@/lib/squads/reception-cycle";
 import { clearChosenTrees } from "@/lib/squads/squad-skin-tree";
 import { useMatchmakingGuard } from "@/lib/squads/use-matchmaking-guard";
+import { useSkinBenchEvents } from "@/lib/squads/use-skin-bench-events";
 import { type State, usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 
@@ -54,6 +55,7 @@ export const SkinRuntime = () => {
   });
 
   useMatchmakingGuard(gameRunning === true);
+  useSkinBenchEvents();
 
   useEffect(() => {
     latestSwap.current = swap;

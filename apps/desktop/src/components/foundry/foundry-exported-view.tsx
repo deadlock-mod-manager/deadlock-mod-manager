@@ -6,6 +6,8 @@ import type { FoundryExportResult } from "@/types/foundry";
 import { useFoundry } from "./foundry-context";
 import { type Change } from "./use-foundry-export-changes";
 import { GROUP_ICONS } from "./foundry-export-change-row";
+import { nextMatchSkinsSupported } from "@/lib/next-match-skins";
+import { selectBuild } from "@/lib/modding";
 
 export const ExportedView = ({
   result,
@@ -78,6 +80,16 @@ export const ExportedView = ({
               );
             })}
           </div>
+        )}
+        {result.destination === "file" && nextMatchSkinsSupported() && (
+          <Button
+            onClick={() => {
+              selectBuild(result.outputPath);
+              onClose();
+              navigate("/modding");
+            }}>
+            {t("modding.export")}
+          </Button>
         )}
       </div>
       <div className='shrink-0 space-y-2 border-t px-6 py-4'>

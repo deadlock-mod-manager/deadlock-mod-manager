@@ -286,6 +286,7 @@ pub(crate) fn sweep_leftovers_once() {
     return;
   }
   tauri::async_runtime::spawn_blocking(|| {
+    crate::squads::bench::remove_leftover();
     // A failed check keeps them: removing a running session's skins is worse.
     let running = MANAGER
       .lock()

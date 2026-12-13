@@ -63,21 +63,12 @@ export const FoundryEmptyState = () => {
   const prompt = useBuilderPrompt();
 
   return (
-    <div className='flex h-full w-full gap-7'>
-      <div className='flex min-w-0 flex-1 flex-col gap-4'>
-        <div className='shrink-0 space-y-1'>
-          <h1 className='font-semibold text-[22px]'>{t("foundry.title")}</h1>
-          <p className='text-[13px] text-muted-foreground'>
-            {t("foundry.picker.subtitle")}
-          </p>
-        </div>
-        <FoundrySkinPicker className='flex-1' />
-      </div>
-
-      <aside className='flex w-72 shrink-0 flex-col gap-3 pt-[62px]'>
-        <p className='font-semibold text-[10px] text-muted-foreground uppercase tracking-[0.08em]'>
+    <div className='flex h-full min-h-0 gap-7'>
+      <FoundrySkinPicker className='min-w-0 flex-1' />
+      <aside className='flex w-72 shrink-0 flex-col gap-3 overflow-y-auto'>
+        <h2 className='font-semibold text-sm'>
           {t("foundry.picker.moreWays")}
-        </p>
+        </h2>
         {forge && (
           <ExternalLink
             description={t("foundry.picker.forgeDescription")}

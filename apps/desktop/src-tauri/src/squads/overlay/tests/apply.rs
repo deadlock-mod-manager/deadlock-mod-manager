@@ -628,3 +628,100 @@ fn an_overlay_the_game_holds_without_sharing_stays_unchanged() {
   );
   drop(held);
 }
+
+#[test]
+fn the_sandbox_gets_its_own_overlay_which_removal_takes_out() {
+  let fixture = fixture();
+  pack(
+    &original_map(&fixture.game, SquadsOverlayMap::NewPlayerBasics),
+    &[("maps/new_player_basics/world.vwrld_c", b"sandbox world")],
+  );
+  let skin = fixture.skin(None, "100", HERO);
+  let outcome = fixture
+    .apply_with(
+      None,
+      SquadsOverlayMap::NewPlayerBasics,
+      Wanted {
+        skins: &[skin],
+        hidden: &[],
+        native_cards: false,
+      },
+      &space::disk_volume,
+    )
+    .unwrap();
+  assert_eq!(outcome, SquadsOverlayOutcome::Applied);
+  let sandbox = overlay_path(&fixture.game, None, SquadsOverlayMap::NewPlayerBasics).unwrap();
+  assert!(sandbox.ends_with("maps/new_player_basics.vpk"));
+  let archive = VpkArchive::open(&sandbox).unwrap();
+  assert!(archive.contains_entry("maps/new_player_basics/world.vwrld_c"));
+  assert_eq!(
+    archive
+      .extract_entry("models/heroes/hero/hero.vmdl_c")
+      .unwrap(),
+    b"model"
+  );
+  assert!(!fixture.overlay(None).exists());
+  assert!(is_overlay_path(&fixture.game, &sandbox));
+
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!sandbox.exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_sandbox_the_game_holds_waits_without_building() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  pack(
+    &original_map(&fixture.game, SquadsOverlayMap::NewPlayerBasics),
+    &[("maps/new_player_basics/world.vwrld_c", b"sandbox world")],
+  );
+  let skin = fixture.skin(None, "100", HERO);
+  let sandbox = |skins: &[SquadsOverlaySkin]| {
+    fixture
+      .apply_with(
+        None,
+        SquadsOverlayMap::NewPlayerBasics,
+        Wanted {
+          skins,
+          hidden: &[],
+          native_cards: false,
+        },
+        &space::disk_volume,
+      )
+      .unwrap()
+  };
+  assert_eq!(
+    sandbox(std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Applied
+  );
+  let overlay = overlay_path(&fixture.game, None, SquadsOverlayMap::NewPlayerBasics).unwrap();
+  let next = fixture.skin(
+    None,
+    "200",
+    &[("models/heroes/other/other.vmdl_c", b"other")],
+  );
+
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(&overlay)
+    .unwrap();
+  assert_eq!(
+    sandbox(&[skin.clone(), next.clone()]),
+    SquadsOverlayOutcome::Deferred
+  );
+  assert!(
+    map_state(&fixture.record, SquadsOverlayMap::NewPlayerBasics)
+      .pending
+      .is_none()
+  );
+  assert!(!pending_path(&fixture.record, SquadsOverlayMap::NewPlayerBasics).exists());
+  drop(held);
+
+  assert_eq!(sandbox(&[skin, next]), SquadsOverlayOutcome::Applied);
+}

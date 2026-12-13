@@ -7,14 +7,16 @@
 //! restart. Addon paks, by contrast, are only read at startup.
 //!
 //! `start.vpk` loads with every match and is free in the hideout;
-//! `dl_hideout.vpk` is held open in the hideout and free during a match. Each
-//! is built once its skins change and kept beside the record until its
+//! `dl_hideout.vpk` is held open in the hideout and free during a match;
+//! `new_player_basics.vpk`, the sandbox, only for the skin test bench. Each is
+//! built once its skins change and kept beside the record until its
 //! destination is free.
 //!
 //! These commands run while the game runs, so they bypass the game guard; path
 //! confinement is their protection. They take no path from the webview, and
-//! only ever write or delete `<addons>[/profile_*]/maps/{start,dl_hideout}.vpk`
-//! and their temp file. Deletion and overwriting are further limited to files
+//! only ever write or delete
+//! `<addons>[/profile_*]/maps/{start,dl_hideout,new_player_basics}.vpk` and
+//! their temp file. Deletion and overwriting are further limited to files
 //! DMM wrote: an overlay carries DMM's marker entry.
 //!
 //! A skin pak mounted at launch cannot be unmounted. The overlay hides one by
@@ -52,7 +54,7 @@ pub(crate) use resolve::{launch_only_in_running_game, swappable_skins_in_running
 /// settings toggle can all reach these files.
 static OVERLAY_LOCK: Mutex<()> = Mutex::new(());
 
-fn lock() -> MutexGuard<'static, ()> {
+pub(in crate::squads) fn lock() -> MutexGuard<'static, ()> {
   OVERLAY_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -64,15 +66,19 @@ pub enum SquadsOverlayMap {
   Start,
   /// The hideout, about 300 MB. Never `dl_midtown.vpk`, the match map.
   DlHideout,
+  /// The sandbox, about 300 MB, for the skin test bench: free in the hideout
+  /// and held while the player is in the sandbox.
+  NewPlayerBasics,
 }
 
 impl SquadsOverlayMap {
-  const ALL: [Self; 2] = [Self::Start, Self::DlHideout];
+  const ALL: [Self; 3] = [Self::Start, Self::DlHideout, Self::NewPlayerBasics];
 
   fn file_name(self) -> &'static str {
     match self {
       Self::Start => "start.vpk",
       Self::DlHideout => "dl_hideout.vpk",
+      Self::NewPlayerBasics => "new_player_basics.vpk",
     }
   }
 
@@ -222,7 +228,7 @@ pub enum SquadsOverlayOutcome {
   Applied,
   Unchanged,
   /// The game holds the file open; retry later. start.vpk is free in the
-  /// hideout, dl_hideout.vpk during a match.
+  /// hideout, dl_hideout.vpk during a match or in the sandbox.
   Deferred,
   Refused {
     reason: SquadsOverlayRefusal,

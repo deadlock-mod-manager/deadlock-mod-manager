@@ -265,7 +265,6 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
         titleKey: "settings.updateChannel",
         descriptionKey: "settings.updateChannelDescription",
       },
-      { titleKey: "settings.developerMode" },
       {
         titleKey: "builders.settingsTitle",
         descriptionKey: "builders.settingsDescription",

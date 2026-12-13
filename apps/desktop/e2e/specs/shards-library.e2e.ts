@@ -104,6 +104,8 @@ describe("addon shards in the library", () => {
       });
       await step("resync gameinfo.gi", async () => {
         await $("button*=Resync").click();
+        await $('[role="alertdialog"]').$("button=Resync").click();
+        await $("button*=Resync").waitForClickable();
         await expectShardStatus({ shardsInUse: "1 / 10", gameinfo: "In sync" });
       });
       await assertShardLayout(world, "resynced", {

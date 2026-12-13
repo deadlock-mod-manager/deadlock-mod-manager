@@ -392,7 +392,10 @@ impl ModManager {
       if !path.is_dir() {
         continue;
       }
-      if entry.file_name().to_string_lossy().starts_with("local-") {
+      let name = entry.file_name();
+      let name = name.to_string_lossy();
+      // The skin test bench's copy goes with the bench, not with the cache.
+      if name.starts_with("local-") || name == crate::squads::bench::BENCH_MOD_ID {
         continue;
       }
       freed += dir_size(&path);

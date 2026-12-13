@@ -19,6 +19,7 @@ import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { type MatchmakingPause, matchmakingPause } from "./matchmaking-guard";
 import {
   applyHideoutOverlay,
+  applySandboxOverlay,
   applySquadsOverlay,
   getMatchmakingGuard,
   getSquadsLaunchOnly,
@@ -26,6 +27,12 @@ import {
   removalCount,
   removeSquadsOverlays,
 } from "./next-match-commands";
+import {
+  benchPick,
+  isBenchSkin,
+  sandboxCopy,
+  useSkinBench,
+} from "./skin-bench";
 import { type SquadSkinResolver, squadSkinResolver } from "./squad-skin-tree";
 import { activeSkinsByHero } from "./reception-input";
 import { skinSession } from "./reception";
@@ -154,6 +161,7 @@ const overlaySkin = async (
   resolver: SquadSkinResolver,
   friend: HotSwapSkin | null,
 ): Promise<SquadsOverlaySkin | null> => {
+  if (isBenchSkin(remoteId)) return { modId: remoteId, vpkNames: [] };
   const local = findLocal(remoteId);
   if (!local || local.usesCriticalPaths) return null;
   if (local.status === ModStatus.Installed) {
@@ -345,6 +353,13 @@ const recordOutcome = (
   }
 };
 
+/**
+ * Set once a bench put the sandbox in the set. Its copy then follows the
+ * picks after the bench stops, so the stopped build leaves it, until a
+ * removal or a pause takes every map out.
+ */
+let sandboxInSet = false;
+
 /** False while the game holds the file or the removal failed; a later cycle retries. */
 export const removeNextMatchSkins = async (): Promise<boolean> => {
   if (!usePersistedStore.getState().gamePath) return true;
@@ -360,6 +375,7 @@ export const removeNextMatchSkins = async (): Promise<boolean> => {
   setStatus(null);
   friendOverlays.clear();
   useOverlayPicks.setState({ picks: {} });
+  sandboxInSet = false;
   return true;
 };
 
@@ -393,7 +409,9 @@ export const pauseNextMatch = async (
   showPause(pause);
   if (!usePersistedStore.getState().gamePath) return true;
   const outcome = await removeSquadsOverlays();
-  return outcome !== null && outcome.status !== "deferred";
+  if (!outcome || outcome.status === "deferred") return false;
+  sandboxInSet = false;
+  return true;
 };
 
 /** Pauses when it must; true when it did, so the caller writes nothing. */
@@ -437,12 +455,31 @@ const hideoutState = (outcome: SquadsOverlayOutcome): HideoutState => {
     : { kind: "ready" };
 };
 
+/** Maps the game holds while the player is in them, so their copy may wait. */
+type HeldMap = Extract<SquadsOverlayMap, "dlHideout" | "newPlayerBasics">;
+
+const APPLY_HELD_MAP = {
+  dlHideout: applyHideoutOverlay,
+  newPlayerBasics: applySandboxOverlay,
+} satisfies Record<HeldMap, typeof applyHideoutOverlay>;
+
+/** Shows what a held map's copy left: the hideout in the status, the sandbox on the bench. Null when it threw. */
+const reportHeldMap = (map: HeldMap, outcome: SquadsOverlayOutcome | null) => {
+  if (map === "dlHideout") {
+    setHideout(outcome ? hideoutState(outcome) : { kind: "ready" });
+  } else {
+    useSkinBench.setState({ sandbox: sandboxCopy(outcome) });
+  }
+};
+
 /**
- * Puts the same skins in the hideout's map. Only the next match depends on
- * it, so a problem here is logged and only drops the hideout from the status.
- * True when the game holds the map, so the copy waits.
+ * Puts the same skins in a map the game holds while the player is in it. Only
+ * a later map load depends on it, so a problem here is logged and leaves the
+ * next match's status alone. True when the game holds the map, so the copy
+ * waits.
  */
-const updateHideout = async (
+const updateHeldMap = async (
+  map: HeldMap,
   skins: SquadsOverlaySkin[],
   hidden: string[],
   heroes: readonly NextMatchHero[],
@@ -451,14 +488,17 @@ const updateHideout = async (
   if (!wanted() || (await pausedForMatchmaking())) return false;
   let outcome: SquadsOverlayOutcome;
   try {
-    outcome = await applyHideoutOverlay(
+    outcome = await APPLY_HELD_MAP[map](
       skins,
       hidden,
       usePersistedStore.getState().squadsNativeCards,
     );
   } catch (error) {
-    logger.withError(error).warn("Could not prepare skins for the hideout");
-    setHideout({ kind: "ready" });
+    logger
+      .withError(error)
+      .withMetadata({ map })
+      .warn("Could not prepare skins for a held map");
+    reportHeldMap(map, null);
     return false;
   }
   if (await pausedForMatchmaking()) return false;
@@ -468,62 +508,88 @@ const updateHideout = async (
   }
   if (outcome.status === "refused") {
     logger
-      .withMetadata({ reason: outcome.reason })
-      .info("Skins cannot show in the hideout");
+      .withMetadata({ map, reason: outcome.reason })
+      .info("Skins cannot show in a held map");
   }
-  setOverlayPicks("dlHideout", outcome, heroes);
-  setHideout(hideoutState(outcome));
+  setOverlayPicks(map, outcome, heroes);
+  reportHeldMap(map, outcome);
   return outcome.status === "deferred";
 };
 
 /**
- * The game frees the hideout's map only while a match runs, which can be
+ * The game frees a held map only while the player is elsewhere, which can be
  * shorter than a reception cycle; a built copy that waits is retried this often.
  */
-export const HIDEOUT_RETRY_MS = 2_000;
+export const HELD_MAP_RETRY_MS = 2_000;
 
-let hideoutQueue: Promise<void> = Promise.resolve();
-let hideoutSession: AbortSignal | undefined;
-let hideoutRequest = 0;
-let hideoutRetry: ReturnType<typeof setTimeout> | undefined;
+type HeldMapCopy = {
+  queue: Promise<void>;
+  /** The skin session of the latest copy, so a stale one is waited out. */
+  session?: AbortSignal;
+  request: number;
+  retry?: ReturnType<typeof setTimeout>;
+};
 
-/** Copies the skins into the hideout, retrying while the game holds it, until a newer set replaces them. */
-const queueHideout = (
+const heldMapCopy = (): HeldMapCopy => ({
+  queue: Promise.resolve(),
+  request: 0,
+});
+
+const heldMapCopies = {
+  dlHideout: heldMapCopy(),
+  newPlayerBasics: heldMapCopy(),
+} satisfies Record<HeldMap, HeldMapCopy>;
+
+/** Copies the skins into a held map, retrying while the game holds it, until a newer set replaces them. */
+const queueHeldMap = (
+  map: HeldMap,
   skins: SquadsOverlaySkin[],
   hidden: string[],
   heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ) => {
-  const request = ++hideoutRequest;
-  hideoutSession = skinSession();
-  clearTimeout(hideoutRetry);
+  const copy = heldMapCopies[map];
+  const request = ++copy.request;
+  copy.session = skinSession();
+  clearTimeout(copy.retry);
   const attempt = () => {
-    hideoutQueue = hideoutQueue
+    copy.queue = copy.queue
       .then(async () => {
-        if (request !== hideoutRequest) return;
-        const waits = await updateHideout(skins, hidden, heroes, wanted);
-        if (waits && request === hideoutRequest) {
-          hideoutRetry = setTimeout(attempt, HIDEOUT_RETRY_MS);
+        if (request !== copy.request) return;
+        const waits = await updateHeldMap(map, skins, hidden, heroes, wanted);
+        if (waits && request === copy.request) {
+          copy.retry = setTimeout(attempt, HELD_MAP_RETRY_MS);
         }
       })
       .catch((error) => {
-        logger.withError(error).warn("Could not prepare skins for the hideout");
+        logger
+          .withError(error)
+          .withMetadata({ map })
+          .warn("Could not prepare skins for a held map");
       });
   };
   attempt();
 };
 
 /** Settles once the hideout copies started so far are done; a cycle does not wait for them. */
-export const hideoutSettled = (): Promise<void> => hideoutQueue;
+export const hideoutSettled = (): Promise<void> =>
+  heldMapCopies.dlHideout.queue;
+
+/** The same for the sandbox's copies, which only the skin test bench starts. */
+export const sandboxSettled = (): Promise<void> =>
+  heldMapCopies.newPlayerBasics.queue;
 
 /** Retire the last account's copies before any new server or profile lookup can stall. */
 export const settlePreviousSkinSession = async (): Promise<boolean> => {
-  // An old hideout write can still remove both maps as it finishes.
-  const previous = hideoutSession?.aborted === true;
-  if (previous) {
-    await hideoutSettled();
-    hideoutSession = undefined;
+  // An old held-map write can still remove every map as it finishes.
+  const stale = Object.values(heldMapCopies).filter(
+    (copy) => copy.session?.aborted === true,
+  );
+  for (const copy of stale) {
+    await copy.queue;
+    copy.session = undefined;
   }
+  const previous = stale.length > 0;
   if ([...friendOverlays.values()].some((session) => session.aborted)) {
     await removeNextMatchSkins();
     return true;
@@ -551,17 +617,22 @@ export const updateNextMatch = async (
   };
   rememberFriendSkins();
   const state = usePersistedStore.getState();
+  const bench = blocked ? null : benchPick();
   const picks = blocked
     ? []
-    : state.ownSkinPicks.filter(
-        (pick) => pick.profileId === state.activeProfileId,
-      );
+    : [
+        ...state.ownSkinPicks.filter(
+          (pick) => pick.profileId === state.activeProfileId,
+        ),
+        ...(bench ? [bench] : []),
+      ];
   const hasOwnOverlay = Object.values(useOverlayPicks.getState().picks).some(
     (map) => map.size > 0,
   );
+  // A stopped bench's build may still be in the maps: the set is rewritten without it.
   const friends =
     next ??
-    (!blocked && (picks.length > 0 || hasOwnOverlay)
+    (!blocked && (picks.length > 0 || hasOwnOverlay || sandboxInSet)
       ? knownFriendSkins()
       : null);
   const memberName = (memberId: string) =>
@@ -678,12 +749,21 @@ export const updateNextMatch = async (
     const shown = resolved.map(({ hero }) => hero);
     recordOutcome(outcome, shown, memberName);
     setOverlayPicks("start", outcome, shown);
+    if (outcome.status === "refused" && bench) {
+      reportHeldMap("newPlayerBasics", outcome);
+    }
     if (outcome.status !== "refused") {
       // Building the hideout's 300 MB map takes seconds; a pick shows as soon as the match's map is in.
-      queueHideout(skins(), hidden(), shown, wanted);
+      queueHeldMap("dlHideout", skins(), hidden(), shown, wanted);
+      // Only the bench's author tests in the sandbox: its 300 MB map is not built otherwise.
+      if (bench) sandboxInSet = true;
+      if (sandboxInSet) {
+        queueHeldMap("newPlayerBasics", skins(), hidden(), shown, wanted);
+      }
     }
   } catch (error) {
     setStatus({ kind: "failed" });
+    if (bench) reportHeldMap("newPlayerBasics", null);
     logger.withError(error).warn("Could not prepare skins for the next match");
   }
 };

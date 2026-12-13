@@ -11,6 +11,7 @@ import {
   pickWaitsForClose,
   pickWornStatus,
   unavailableReason,
+  wardrobeHeroLook,
   wardrobeHeroState,
   wardrobeMode,
 } from "./wardrobe";
@@ -225,6 +226,87 @@ const applied = (heroes: string[], hideoutPending = false): HotSwapStatus => ({
   heroes,
   at: 0,
   hideout: { kind: hideoutPending ? "pending" : "ready" },
+});
+
+describe("wardrobeHeroLook", () => {
+  const sources = new Map<string, OwnSkinSource>([
+    ["launch", { source: "mounted" }],
+    ["other", { source: "profile" }],
+  ]);
+  const look = (
+    pick: string | null | undefined,
+    benchRuns: boolean,
+    loaded: Parameters<typeof wardrobeHeroLook>[0]["loaded"] = [],
+    worn?: string | null,
+  ) => {
+    const state = wardrobeHeroLook({
+      hero: "Haze",
+      skinIds: ["launch", "other"],
+      installedIds: [],
+      sources,
+      pick,
+      benchRuns,
+      loaded,
+      shown: Object.fromEntries(
+        loaded.map((map) => [map, new Map([["Haze", worn ?? null]])]),
+      ),
+    });
+    return { pending: state.pending, live: state.live, badges: badges(state) };
+  };
+
+  it("puts a running bench's build next on its hero, even without a pick", () => {
+    expect(look(undefined, true)).toEqual({
+      pending: true,
+      live: false,
+      badges: [
+        "default:",
+        "launch:now",
+        "other:",
+        "skin-bench:selected,next,unavailable",
+      ],
+    });
+  });
+
+  it("wears the bench's build the sandbox loaded, over the user's pick", () => {
+    expect(look("other", true, ["newPlayerBasics"], "skin-bench")).toEqual({
+      pending: false,
+      live: true,
+      badges: [
+        "default:",
+        "launch:installed",
+        "other:",
+        "skin-bench:now,selected,unavailable",
+      ],
+    });
+  });
+
+  it("names a stopped bench's build the loaded hideout still shows", () => {
+    expect([
+      look("other", false, ["dlHideout"], "skin-bench"),
+      look(undefined, false, ["dlHideout"], "skin-bench"),
+    ]).toEqual([
+      {
+        pending: true,
+        live: false,
+        badges: [
+          "default:",
+          "launch:installed",
+          "other:selected,next",
+          "skin-bench:now,unavailable",
+        ],
+      },
+      {
+        pending: false,
+        live: false,
+        badges: [
+          "default:",
+          "launch:installed",
+          "other:",
+          "skin-bench:now,selected,unavailable",
+        ],
+      },
+    ]);
+  });
 });
 
 describe("pickStatus", () => {

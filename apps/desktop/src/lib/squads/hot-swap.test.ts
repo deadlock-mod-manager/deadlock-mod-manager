@@ -16,6 +16,7 @@ const applied: string[][] = [];
 const hideoutApplied: string[][] = [];
 const hideoutCards: boolean[] = [];
 let nativeCardsOn = false;
+const sandboxApplied: string[][] = [];
 let hideoutOutcome = async (): Promise<SquadsOverlayOutcome> => ({
   status: "applied",
 });
@@ -26,6 +27,7 @@ const PROFILE = createProfileId("default");
 let removals = 0;
 let unavailable = new Set<string>();
 let duringApply = () => {};
+let startRefusal: "tooLarge" | null = null;
 let removalFails = false;
 let removalDeferred = false;
 let duringRemoval = () => {};
@@ -98,6 +100,9 @@ mock.module("./next-match-commands", () => ({
     applied.push(skins.map((skin) => skin.modId));
     hiddenSent.push(hidden);
     duringApply();
+    if (startRefusal) {
+      return { status: "refused", reason: { kind: startRefusal } };
+    }
     const missing = skins.find((skin) => unavailable.has(skin.modId));
     return missing
       ? {
@@ -126,6 +131,12 @@ mock.module("./next-match-commands", () => ({
       nativeCards,
     });
     return null;
+  },
+  applySandboxOverlay: async (
+    skins: SquadsOverlaySkin[],
+  ): Promise<SquadsOverlayOutcome> => {
+    sandboxApplied.push(skins.map((skin) => skin.modId));
+    return { status: "applied" };
   },
   getSquadsSwappableSkins: async (
     skins: SquadsOverlaySkin[],
@@ -166,13 +177,14 @@ mock.module("./squad-skin-tree", () => ({
 }));
 
 const {
-  HIDEOUT_RETRY_MS,
+  HELD_MAP_RETRY_MS,
   hideoutSettled,
   ownSkinSourcesWhileClosed,
   pauseNextMatch,
   pickLaunchOnly,
   removeNextMatchSkins,
   settlePreviousSkinSession,
+  sandboxSettled,
   swappableOwnSkins,
   updateNextMatch,
   useHotSwapStatus,
@@ -180,6 +192,14 @@ const {
 } = await import("./hot-swap");
 const { useSquadActivity } = await import("./squad-activity");
 const { resetSkinSession } = await import("./reception");
+const { useSkinBench } = await import("./skin-bench");
+
+const bench = (hero: string | null) => ({
+  source: "C:/build/haze.vpk",
+  hero,
+  revision: 1,
+  error: null,
+});
 
 const PAUSED: HotSwapStatus = { kind: "paused", reason: "matchmaking" };
 
@@ -207,12 +227,15 @@ describe("updateNextMatch", () => {
     hideoutApplied.length = 0;
     hideoutCards.length = 0;
     nativeCardsOn = false;
+    sandboxApplied.length = 0;
+    useSkinBench.setState({ bench: null, sandbox: null });
     hideoutOutcome = async () => ({ status: "applied" });
     hiddenSent.length = 0;
     ownSkinPicks = [];
     removals = 0;
     unavailable = new Set();
     duringApply = () => {};
+    startRefusal = null;
     removalFails = false;
     removalDeferred = false;
     duringRemoval = () => {};
@@ -254,14 +277,14 @@ describe("updateNextMatch", () => {
       hideoutOutcome = async () => ({ status: held ? "deferred" : "applied" });
       await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
       await hideoutSettled();
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
       expect(hideoutApplied).toEqual([["a"], ["a"]]);
 
       held = false;
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
 
       expect(hideoutApplied).toEqual([["a"], ["a"], ["a"]]);
@@ -282,7 +305,7 @@ describe("updateNextMatch", () => {
       await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
       await hideoutSettled();
       nativeCardsOn = false;
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
 
       expect(hideoutCards).toEqual([true, false]);
@@ -298,12 +321,12 @@ describe("updateNextMatch", () => {
       await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
       await updateNextMatch(true, true, next([skin("Haze", "b")]), false);
       await hideoutSettled();
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
       expect(hideoutApplied).toEqual([["a"], ["b"], ["b"]]);
 
       await removeNextMatchSkins();
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
       expect(hideoutApplied).toEqual([["a"], ["b"], ["b"]]);
     } finally {
@@ -586,6 +609,97 @@ describe("updateNextMatch", () => {
     });
   });
 
+  it("builds the sandbox only for a bench with a hero", async () => {
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+    await updateNextMatch(true, true, next([]), false);
+    useSkinBench.setState({ bench: bench(null) });
+    await updateNextMatch(true, true, next([]), false);
+    await sandboxSettled();
+
+    expect(applied).toEqual([["own-haze"], ["own-haze"]]);
+    expect(sandboxApplied).toEqual([]);
+  });
+
+  it("leaves the bench out while the cycle is blocked", async () => {
+    useSkinBench.setState({ bench: bench("Haze") });
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), true);
+    await sandboxSettled();
+
+    expect({ applied, sandboxApplied }).toEqual({
+      applied: [["b"]],
+      sandboxApplied: [],
+    });
+  });
+
+  it("wears the bench's build over the own pick for its hero, in the sandbox too", async () => {
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+    useSkinBench.setState({ bench: bench("Haze") });
+
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+    await hideoutSettled();
+    await sandboxSettled();
+
+    expect({ applied, hiddenSent, hideoutApplied, sandboxApplied }).toEqual({
+      applied: [["b", "skin-bench"]],
+      hiddenSent: [["haze-launch"]],
+      hideoutApplied: [["b", "skin-bench"]],
+      sandboxApplied: [["b", "skin-bench"]],
+    });
+    expect(useSkinBench.getState().sandbox).toEqual({ kind: "ready" });
+  });
+
+  it("puts the picks back in the sandbox once the bench stops, until a removal", async () => {
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+    useSkinBench.setState({ bench: bench("Haze") });
+    await updateNextMatch(true, true, next([]), false);
+    await sandboxSettled();
+    removalDeferred = true;
+    expect(await pauseNextMatch("matchmaking")).toBe(false);
+    useSkinBench.setState({ bench: null });
+    removalDeferred = false;
+    await updateNextMatch(true, true, next([]), false);
+    await sandboxSettled();
+    expect(sandboxApplied).toEqual([["skin-bench"], ["own-haze"]]);
+
+    expect(await removeNextMatchSkins()).toBe(true);
+    await updateNextMatch(true, true, next([]), false);
+    await sandboxSettled();
+    expect(sandboxApplied).toEqual([["skin-bench"], ["own-haze"]]);
+  });
+
+  it("takes a stopped bench's build out even when the cycle cannot tell the friend skins", async () => {
+    useSkinBench.setState({ bench: bench("Haze") });
+    await updateNextMatch(true, true, next([]), false);
+    await hideoutSettled();
+    await sandboxSettled();
+    expect(applied).toEqual([["skin-bench"]]);
+    useSkinBench.setState({ bench: null });
+
+    await updateNextMatch(true, true, null, false);
+    expect(removals).toBe(1);
+    await updateNextMatch(true, true, null, false);
+    expect(removals).toBe(1);
+  });
+
+  it("tells the bench why its build did not go in", async () => {
+    useSkinBench.setState({ bench: bench("Haze") });
+    startRefusal = "tooLarge";
+    await updateNextMatch(true, true, next([]), false);
+    await sandboxSettled();
+
+    expect(sandboxApplied).toEqual([]);
+    expect(useSkinBench.getState().sandbox).toEqual({
+      kind: "refused",
+      reason: "tooLarge",
+    });
+  });
+
   it("remembers the own picks each written map shows until a removal", async () => {
     ownSkinPicks = [
       { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
@@ -800,9 +914,9 @@ describe("updateNextMatch", () => {
       expect(hideoutApplied).toEqual([["a"]]);
 
       matchmaking = "active";
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
-      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      jest.advanceTimersByTime(HELD_MAP_RETRY_MS);
       await hideoutSettled();
 
       expect(hideoutApplied).toEqual([["a"]]);

@@ -1,3 +1,4 @@
+import { useSkinBench } from "@/lib/squads/skin-bench";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Dialog, DialogTrigger } from "@deadlock-mods/ui/components/dialog";
 import { Separator } from "@deadlock-mods/ui/components/separator";
@@ -16,7 +17,6 @@ import {
 import {
   BugBeetleIcon,
   ChartLineUpIcon,
-  CodeIcon,
   CrosshairIcon,
   DownloadIcon,
   FlagIcon,
@@ -99,15 +99,29 @@ const GROUP_ORDER = [
   "multiplayer",
   "customization",
   "plugins",
-  "developer",
+  "tools",
 ] as const;
 
 type GroupId = (typeof GROUP_ORDER)[number];
 
-const getSidebarItems = (
-  t: (key: string) => string,
-  developerMode: boolean,
-): SidebarItem[] => {
+const ModdingLabel = () => {
+  const { t } = useTranslation();
+  const watching = useSkinBench((s) => s.bench !== null);
+  return (
+    <span className='flex items-center gap-2'>
+      {t("modding.title")}
+      {watching && (
+        <span
+          role='img'
+          aria-label={t("modding.watching")}
+          className='size-2 rounded-full bg-current'
+        />
+      )}
+    </span>
+  );
+};
+
+const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
   return [
     {
       id: "dashboard",
@@ -224,11 +238,9 @@ const getSidebarItems = (
     },
     {
       id: "foundry",
-      feature: "foundry",
-      hintId: "foundry",
-      title: () => <span>{t("navigation.foundry")}</span>,
-      tooltipLabel: t("navigation.foundry"),
-      url: "/foundry",
+      title: () => <ModdingLabel />,
+      tooltipLabel: t("modding.title"),
+      url: "/modding",
       icon: HammerIcon,
       group: "customization",
       isNew: true,
@@ -266,37 +278,21 @@ const getSidebarItems = (
       isNew: true,
       activeOnChildren: true,
     },
-    ...(developerMode
-      ? [
-          {
-            id: "developer",
-            title: () => <span>{t("navigation.developer")}</span>,
-            tooltipLabel: t("navigation.developer"),
-            url: "/developer",
-            icon: CodeIcon,
-            group: "developer" as const,
-          },
-        ]
-      : []),
-    ...(import.meta.env.DEV
-      ? [
-          {
-            id: "debug",
-            title: () => <span>{t("debug.title")}</span>,
-            tooltipLabel: t("debug.title"),
-            url: "/debug",
-            icon: BugBeetleIcon,
-            group: "developer" as const,
-          },
-        ]
-      : []),
+    {
+      id: "debug",
+      title: () => <span>{t("debug.title")}</span>,
+      tooltipLabel: t("debug.title"),
+      url: "/debug",
+      icon: BugBeetleIcon,
+      group: "tools",
+    },
     {
       id: "documentation",
       title: () => <span>{t("help.documentation")}</span>,
       tooltipLabel: t("help.documentation"),
       external: "https://docs.deadlockmods.app/",
       icon: QuestionIcon,
-      group: "developer",
+      group: "tools",
     },
     {
       id: "experimental",
@@ -304,7 +300,7 @@ const getSidebarItems = (
       tooltipLabel: t("settings.experimental"),
       url: "/settings/experimental",
       icon: FlagIcon,
-      group: "developer",
+      group: "tools",
     },
   ];
 };
@@ -382,7 +378,8 @@ const SidebarItemComponent = ({
 
   const titleProps = {
     isActive: item.url
-      ? location.pathname === item.url ||
+      ? (item.url === "/modding" && location.pathname === "/foundry") ||
+        location.pathname === item.url ||
         (item.activeOnChildren === true &&
           location.pathname.startsWith(`${item.url}/`))
       : false,
@@ -456,7 +453,6 @@ export const AppSidebar = () => {
       state.perfHistory.length > 0 ||
       Object.keys(state.perfUserConfigs).length > 0,
   );
-  const developerMode = usePersistedStore((state) => state.developerMode);
   const SidebarContentExtra = useThemeOverride("sidebarContentExtra");
   const SidebarFooterExtra = useThemeOverride("sidebarFooterExtra");
   const enabledExperimental = usePersistedStore(
@@ -510,7 +506,7 @@ export const AppSidebar = () => {
   ];
 
   const allItems = [
-    ...getSidebarItems(t, developerMode),
+    ...getSidebarItems(t),
     ...(isPluginsEnabled ? pluginItems : []),
   ].filter(
     (item) =>
@@ -538,7 +534,7 @@ export const AppSidebar = () => {
     multiplayer: t("navigation.multiplayer"),
     customization: t("navigation.customization"),
     plugins: t("navigation.plugins"),
-    developer: t("navigation.developer", "Developer"),
+    tools: t("settings.tools"),
   } satisfies Record<GroupId, string>;
 
   return (
@@ -555,11 +551,9 @@ export const AppSidebar = () => {
           if (groupItems.length === 0) return null;
           return (
             <SidebarGroup
-              className={
-                group === "developer" ? "mt-auto shrink-0" : "shrink-0"
-              }
+              className={group === "tools" ? "mt-auto shrink-0" : "shrink-0"}
               key={group}>
-              {group === "developer" ? (
+              {group === "tools" ? (
                 <>
                   {SidebarFooterExtra ? <SidebarFooterExtra /> : null}
                   {SidebarContentExtra ? <SidebarContentExtra /> : null}
