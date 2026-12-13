@@ -462,7 +462,6 @@ let hideoutRetry: ReturnType<typeof setTimeout> | undefined;
 const queueHideout = (
   skins: SquadsOverlaySkin[],
   hidden: string[],
-  nativeCards: boolean,
   heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ) => {
@@ -473,10 +472,11 @@ const queueHideout = (
     hideoutQueue = hideoutQueue
       .then(async () => {
         if (request !== hideoutRequest) return;
+        // Read at each try, so a retry follows a card setting turned off since.
         const waits = await updateHideout(
           skins,
           hidden,
-          nativeCards,
+          usePersistedStore.getState().squadsNativeCards,
           heroes,
           wanted,
         );
@@ -654,7 +654,7 @@ export const updateNextMatch = async (
     setOverlayPicks("start", outcome, shown);
     if (outcome.status !== "refused") {
       // Building the hideout's 300 MB map takes seconds; a pick shows as soon as the match's map is in.
-      queueHideout(skins(), hidden(), state.squadsNativeCards, shown, wanted);
+      queueHideout(skins(), hidden(), shown, wanted);
     }
   } catch (error) {
     setStatus({ kind: "failed" });

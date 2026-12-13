@@ -14,6 +14,8 @@ import type { HotSwapSkin } from "./hot-swap-skins";
 mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
 const applied: string[][] = [];
 const hideoutApplied: string[][] = [];
+const hideoutCards: boolean[] = [];
+let nativeCardsOn = false;
 let hideoutOutcome = async (): Promise<SquadsOverlayOutcome> => ({
   status: "applied",
 });
@@ -51,6 +53,7 @@ mock.module("@/lib/store", () => ({
       gamePath: "game",
       hotSwapEnabled: true,
       hotSwapMatchmakingGuard: guardOn,
+      squadsNativeCards: nativeCardsOn,
       experimentalFeatures: { squads: true },
       activeProfileId: PROFILE,
       ownSkinPicks,
@@ -100,8 +103,11 @@ mock.module("./next-match-commands", () => ({
   },
   applyHideoutOverlay: async (
     skins: SquadsOverlaySkin[],
+    _hidden: string[],
+    nativeCards: boolean,
   ): Promise<SquadsOverlayOutcome> => {
     hideoutApplied.push(skins.map((skin) => skin.modId));
+    hideoutCards.push(nativeCards);
     return hideoutOutcome();
   },
   getSquadsSwappableSkins: async (
@@ -181,6 +187,8 @@ describe("updateNextMatch", () => {
   beforeEach(() => {
     applied.length = 0;
     hideoutApplied.length = 0;
+    hideoutCards.length = 0;
+    nativeCardsOn = false;
     hideoutOutcome = async () => ({ status: "applied" });
     hiddenSent.length = 0;
     ownSkinPicks = [];
@@ -243,6 +251,23 @@ describe("updateNextMatch", () => {
         kind: "applied",
         hideout: { kind: "ready" },
       });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("retries the hideout with the card setting of the moment", async () => {
+    jest.useFakeTimers();
+    try {
+      nativeCardsOn = true;
+      hideoutOutcome = async () => ({ status: "deferred" });
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+      await hideoutSettled();
+      nativeCardsOn = false;
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+
+      expect(hideoutCards).toEqual([true, false]);
     } finally {
       jest.useRealTimers();
     }
