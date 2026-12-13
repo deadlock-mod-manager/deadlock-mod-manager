@@ -1,11 +1,11 @@
 id: dev.stormix.deadlock-mod-manager
 
 runtime: org.gnome.Platform
-runtime-version: "49"
+runtime-version: "51"
 sdk: org.gnome.Sdk
 
 base: org.electronjs.Electron2.BaseApp
-base-version: "24.08"
+base-version: "26.08"
 
 command: deadlock-mod-manager
 
