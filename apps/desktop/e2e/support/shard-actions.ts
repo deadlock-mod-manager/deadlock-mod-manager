@@ -152,6 +152,10 @@ export const openShardStatus = () =>
     });
     await expect(browser).toHaveUrl(expect.stringContaining("/debug"));
     await $("button*=Resync").waitForClickable();
+    // Reopening the page it is already on keeps the earlier report.
+    await $(
+      '//button[contains(., "Resync")]/preceding-sibling::button[contains(., "Refresh")]',
+    ).click();
   });
 
 export const expectShardStatus = (expected: ShardStatus) =>
