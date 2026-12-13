@@ -1247,7 +1247,7 @@
       "inactiveSummary": "",
       "activeSummary_one": "{{count}} 位英雄每次启动都会随机获得皮肤",
       "activeSummary_other": "{{count}} 位英雄每次启动都会随机获得皮肤",
-      "bulk": "批量",
+      "managePools": "",
       "selectAllHeroes": "选中所有英雄的全部皮肤",
       "includeDefaultAll": "为所有英雄纳入默认皮肤",
       "excludeDefaultAll": "为所有英雄排除默认皮肤",
@@ -4704,6 +4704,7 @@
       "hotSwapConfirmDescription": "",
       "hotSwapConfirmAction": "",
       "iconHud": {
+        "name": "",
         "title": "",
         "description": "",
         "modDescription": "",
@@ -5003,6 +5004,7 @@
         "pill": "",
         "descriptionOff": "",
         "descriptionOn": "",
+        "sharedTiming": "",
         "guard": {
           "title": "",
           "description": ""
@@ -5023,6 +5025,7 @@
           "turnOn": "",
           "failed": "",
           "tryAgain": "",
+          "cleanupFailed": "",
           "removing": ""
         }
       },
@@ -5311,8 +5314,8 @@
           "default": ""
         },
         "defaultLook": "",
-        "changeInWardrobe": "",
-        "changeInWardrobeLabel": "",
+        "changeSkin": "",
+        "changeSkinLabel": "",
         "footer": "",
         "allHeroes": "",
         "gridHint": "",
@@ -5324,8 +5327,6 @@
           "nextMatch": "",
           "view": ""
         },
-        "skinCount_one": "",
-        "skinCount_other": "",
         "done": "",
         "audience": {
           "seen_one": "",
@@ -5346,6 +5347,10 @@
             "body": ""
           },
           "notSharing": {
+            "title": "",
+            "body": ""
+          },
+          "localOnly": {
             "title": "",
             "body": ""
           },
@@ -5382,11 +5387,16 @@
     }
   },
   "wardrobe": {
-    "title": "",
-    "heroes": "",
-    "skinCount_one": "",
-    "skinCount_other": "",
-    "noSkins": "",
+    "heroTitle": "",
+    "manageSkins": "",
+    "undo": "",
+    "hiddenSkin": "",
+    "inUse": "",
+    "liveSubtitle": "",
+    "liveHint": "",
+    "restartSubtitle": "",
+    "settings": "",
+    "windowsOnly": "",
     "picked": "",
     "now": "",
     "next": "",
@@ -5394,7 +5404,6 @@
     "inHideout": "",
     "nextLater": "",
     "installed": "",
-    "wearing": "",
     "unavailable": {
       "chooseVersion_one": "",
       "chooseVersion_other": "",
@@ -5425,12 +5434,7 @@
       "withIconHud": ""
     },
     "emptyHero": {
-      "title": "",
-      "description": "",
-      "action": ""
-    },
-    "off": {
-      "action": ""
+      "description": ""
     },
     "unmounted": {
       "title": "",
@@ -5444,16 +5448,8 @@
     "pickFailed": "",
     "entry": {
       "ready": "",
-      "closed": "",
-      "off": "",
       "open": ""
-    },
-    "fromNextMatch": "",
-    "fromHideout": "",
-    "fromClose": "",
-    "fromLater": "",
-    "tierHint": "",
-    "previewing": ""
+    }
   },
   "settings": {
     "searchPlaceholder": "搜索设置",
@@ -6075,8 +6071,8 @@
     "modelPreview": "3D 模型预览",
     "modelPreviewDescription": "",
     "modelPreviewWarning": "",
-    "heroSkins": "英雄皮肤页面",
-    "heroSkinsDescription": "英雄皮肤页面列出哪些内容，以及在那里选择条目时的行为。",
+    "heroSkins": "",
+    "heroSkinsDescription": "",
     "multipleSkins": "允许一位英雄有多个皮肤",
     "multipleSkinsDescription": "",
     "heroExtras": "按英雄归类音效与武器皮肤",
@@ -9985,6 +9981,10 @@
       "title": "",
       "body": ""
     },
+    "wardrobe": {
+      "title": "",
+      "body": ""
+    },
     "skinRandomizer": {
       "title": "",
       "body": ""
@@ -10280,8 +10280,7 @@
       "mains_other": "",
       "noMains": "",
       "notSharing": "",
-      "editMains": "",
-      "wardrobe": ""
+      "editMains": ""
     },
     "squads": {
       "experimentalOff": "",
