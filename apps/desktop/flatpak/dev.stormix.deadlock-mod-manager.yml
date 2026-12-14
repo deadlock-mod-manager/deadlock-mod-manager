@@ -1,7 +1,7 @@
 id: dev.stormix.deadlock-mod-manager
 
 runtime: org.gnome.Platform
-runtime-version: "49"
+runtime-version: "51"
 sdk: org.gnome.Sdk
 
 command: deadlock-mod-manager

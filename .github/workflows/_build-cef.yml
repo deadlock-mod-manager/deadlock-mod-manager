@@ -197,12 +197,6 @@ jobs:
             libprotobuf-dev \
             xvfb
 
-      - name: Install Flatpak SDK (Linux only)
-        if: matrix.os == 'linux'
-        uses: ./.github/actions/install-flatpak-sdk
-        with:
-          runtime-version: "49"
-
       - name: Install dependencies
         run: pnpm install
 
