@@ -59,11 +59,9 @@ export const AboutDialog = () => {
           </span>
           <span className='font-medium font-mono text-gray-400 text-xs'>
             {t("about.tauriVersion")} {tauriVersion}
-            {runtimeKind === "cef" && (
-              <span className='ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-500 text-[10px]'>
-                CEF
-              </span>
-            )}
+            <span className='ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-500 text-[10px]'>
+              {runtimeKind.toUpperCase()}
+            </span>
           </span>
         </DialogTitle>
       </DialogHeader>

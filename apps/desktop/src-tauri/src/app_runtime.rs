@@ -1,11 +1,4 @@
-// CEF builds patch `tauri` to the upstream `feat/cef` branch, where the
-// runtime lives in its own crate instead of behind a `tauri` feature
-// (see `scripts/cef-patch.ts`).
-#[cfg(feature = "cef")]
 pub type AppRuntime = tauri_runtime_cef::CefRuntime;
-
-#[cfg(not(feature = "cef"))]
-pub type AppRuntime = tauri::Wry;
 
 pub type AppHandle = tauri::AppHandle<AppRuntime>;
 
@@ -13,7 +6,6 @@ pub type AppHandle = tauri::AppHandle<AppRuntime>;
 /// detects that case for AppImages. It also ignores Chromium switches passed on
 /// the real command line, so `--no-sandbox` has to be set here. On Linux this
 /// also clears a profile lock that would stop CEF from starting.
-#[cfg(feature = "cef")]
 pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
   use tauri_runtime_cef::SandboxPolicy;
   let sandbox = if crate::flatpak::running_in_flatpak() {
@@ -21,7 +13,66 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
   } else {
     SandboxPolicy::Auto
   };
-  let runtime = tauri_runtime_cef::Cef::default().sandbox(sandbox);
+  // Browser suggestions, translation and autofill have no role in the app.
+  // Leave Chromium's security services and component updates enabled.
+  let runtime = tauri_runtime_cef::Cef::default()
+    .sandbox(sandbox)
+    .disable_features([
+      "AimServerEligibilityEnabled",
+      "AimServerRequestOnStartupEnabled",
+      "AutofillServerCommunication",
+      "OptimizationHints",
+      "Translate",
+      "TranslateRankerQuery",
+      "TranslateRankerEnforcement",
+    ]);
+  // Isolated CI containers may lack both user namespaces and a setuid helper.
+  #[cfg(all(target_os = "linux", feature = "e2e-harness", debug_assertions))]
+  let runtime = if crate::runtime_environment::current().e2e().is_some()
+    && std::env::var("DMM_E2E_NO_SANDBOX").as_deref() == Ok("1")
+  {
+    runtime.sandbox(SandboxPolicy::Disabled)
+  } else {
+    runtime
+  };
+  #[cfg(debug_assertions)]
+  let runtime = {
+    let variable = if crate::runtime_environment::current().e2e().is_some() {
+      "DMM_E2E_CDP_PORT"
+    } else {
+      "DMM_DEV_CDP_PORT"
+    };
+    match std::env::var(variable)
+      .ok()
+      .and_then(|value| value.parse::<u16>().ok())
+    {
+      Some(port @ 1024..) => runtime.remote_debugging(tauri_runtime_cef::RemoteDebugging::Port {
+        port,
+        allowed_origins: Vec::new(),
+      }),
+      _ => runtime,
+    }
+  };
+  if let Some(configuration) = crate::runtime_environment::current().e2e() {
+    // Chromium's own background services would otherwise contact Google during
+    // fixture-only tests. Windows Chromium ignores the HTTP_PROXY environment.
+    let proxy = configuration.endpoint(crate::runtime_environment::ServiceName::DmmApi);
+    return runtime
+      .root_cache_path(configuration.roots.webview_data.join("cef"))
+      .command_line_arg("--proxy-server", Some(proxy))
+      .component_updates(false)
+      // Chromium still checks components on demand when periodic updates are off.
+      .command_line_arg(
+        "--component-updater",
+        Some(format!("url-source={proxy}/chromium/components")),
+      )
+      .command_line_args([
+        ("--disable-background-networking", None::<String>),
+        ("--disable-extensions", None),
+        ("--disable-sync", None),
+      ])
+      .disable_features(["NetworkTimeServiceQuerying"]);
+  }
   // The runtime's own default, set explicitly so the lock check below uses
   // the same profile.
   let Some(profile) = dirs::cache_dir().map(|cache| cache.join(identifier).join("cef")) else {
@@ -40,7 +91,7 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
 /// only while its `SingletonSocket` accepts connections. That can't see an
 /// instance on another machine sharing this cache directory, the case
 /// Chromium's host check is for, so it would be unlocked too.
-#[cfg(all(target_os = "linux", any(test, feature = "cef")))]
+#[cfg(target_os = "linux")]
 fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
   let lock = profile.join("SingletonLock");
   let Ok(target) = std::fs::read_link(&lock) else {
@@ -71,7 +122,7 @@ fn remove_stale_profile_lock(profile: &std::path::Path, hostname: &str) {
 /// A hung instance with a full backlog would block `connect` for good, and
 /// this runs before the window exists, so an answer that doesn't come in time
 /// counts as live.
-#[cfg(all(target_os = "linux", any(test, feature = "cef")))]
+#[cfg(target_os = "linux")]
 fn socket_may_be_live(socket: std::path::PathBuf) -> bool {
   let (sender, receiver) = std::sync::mpsc::channel();
   // If the spawn fails, the dropped sender ends the wait below as live.

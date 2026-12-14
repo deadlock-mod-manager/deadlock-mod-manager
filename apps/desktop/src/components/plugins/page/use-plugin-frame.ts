@@ -74,9 +74,9 @@ export const usePluginFrame = (pluginId: string, live: boolean) => {
   useEffect(() => {
     const frame = frameRef.current;
     if (!token || !frame) return;
+    const relayOrigin = new URL(frame.src).origin;
     const send = (message: HostMessage) =>
-      // Sandboxed frames have an opaque origin, so the target cannot be named.
-      frame.contentWindow?.postMessage(encodeMessage(message), "*");
+      frame.contentWindow?.postMessage(encodeMessage(message), relayOrigin);
     const sendContext = () => {
       const context = readHostContext(i18n.language);
       setColorScheme(context.theme.colorScheme);
@@ -86,7 +86,8 @@ export const usePluginFrame = (pluginId: string, live: boolean) => {
     // Calls are attributed to the view this page embedded, never to
     // anything the frame says about itself.
     const onMessage = async (event: MessageEvent<JsonValue>) => {
-      if (event.source !== frame.contentWindow) return;
+      if (event.source !== frame.contentWindow || event.origin !== relayOrigin)
+        return;
       const message = parseFrameMessage(event.data);
       if (!message) return;
       if (message.type === "ready") {

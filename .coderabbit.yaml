@@ -82,7 +82,7 @@ reviews:
     # ── General Conventions ───────────────────────────────────────────
     - path: "**"
       instructions: >-
-        This is a Tauri v2 desktop app monorepo (React + Rust) for managing
+        This is a Tauri v3 alpha desktop app monorepo (React + Rust) for managing
         Deadlock game mods. AGENTS.md and .agents/context/ describe project conventions
         — treat them as soft guidelines to inform reviews, not as a checklist to
         nitpick contributors. When a convention is relevant, link to the project
@@ -99,9 +99,9 @@ reviews:
     # ── Tauri Desktop App ──────────────────────────────────────────────
     - path: "apps/desktop/src-tauri/**"
       instructions: >-
-        This is the Tauri v2 Rust backend. Review for memory safety, proper error
+        This is the Tauri v3 alpha Rust backend. Review for memory safety, proper error
         handling with anyhow/thiserror, correct use of Tauri commands and state
-        management. Check that Tauri plugin usage follows v2 patterns. Ensure
+        management. Check that plugins support the CEF runtime. Ensure
         no panics in production code paths — use Result types. Watch for
         thread-safety issues with shared state.
 

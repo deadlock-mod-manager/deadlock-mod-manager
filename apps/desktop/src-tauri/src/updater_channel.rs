@@ -23,35 +23,12 @@ const MACOS_NIGHTLY_ENDPOINTS: [&str; 2] = [
   "https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/download/nightly/latest-macos.json",
 ];
 
-const CEF_STABLE_ENDPOINTS: [&str; 2] = [
-  "https://api.deadlockmods.app/updates/stable/latest-cef.json",
-  "https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest/download/latest-cef.json",
-];
-const CEF_NIGHTLY_ENDPOINTS: [&str; 2] = [
-  "https://api.deadlockmods.app/updates/nightly/latest-cef.json",
-  "https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/download/nightly/latest-cef.json",
-];
-
 pub(crate) fn endpoints_for(channel: &UpdateChannel) -> &'static [&'static str] {
-  match channel {
-    UpdateChannel::Stable => {
-      if cfg!(feature = "cef") {
-        &CEF_STABLE_ENDPOINTS
-      } else if cfg!(target_os = "macos") {
-        &MACOS_STABLE_ENDPOINTS
-      } else {
-        &STABLE_ENDPOINTS
-      }
-    }
-    UpdateChannel::Nightly => {
-      if cfg!(feature = "cef") {
-        &CEF_NIGHTLY_ENDPOINTS
-      } else if cfg!(target_os = "macos") {
-        &MACOS_NIGHTLY_ENDPOINTS
-      } else {
-        &NIGHTLY_ENDPOINTS
-      }
-    }
+  match (channel, cfg!(target_os = "macos")) {
+    (UpdateChannel::Stable, true) => &MACOS_STABLE_ENDPOINTS,
+    (UpdateChannel::Nightly, true) => &MACOS_NIGHTLY_ENDPOINTS,
+    (UpdateChannel::Stable, false) => &STABLE_ENDPOINTS,
+    (UpdateChannel::Nightly, false) => &NIGHTLY_ENDPOINTS,
   }
 }
 

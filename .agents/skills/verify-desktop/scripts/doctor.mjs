@@ -2,7 +2,6 @@
 // verify-desktop drives. Exits 0 only when the instance is worth driving.
 // Usage: node .agents/skills/verify-desktop/scripts/doctor.mjs
 import { readFile } from "node:fs/promises";
-import { connect } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,33 +21,18 @@ const status = (url) =>
     () => "nothing",
   );
 
-// driver_session start has no timeout and hangs on a stale bridge port, so the
-// bridge only counts as ready when a WebSocket upgrade answers 101 in time.
-const bridgeStatusLine = () =>
-  new Promise((done) => {
-    const socket = connect({ host: "127.0.0.1", port: 9223 });
-    const finish = (line) => {
-      socket.destroy();
-      done(line);
-    };
-    socket.setTimeout(TIMEOUT_MS, () => finish("nothing"));
-    socket.on("error", () => finish("nothing"));
-    socket.on("connect", () =>
-      socket.write(
-        [
-          "GET / HTTP/1.1",
-          "Host: 127.0.0.1:9223",
-          "Connection: Upgrade",
-          "Upgrade: websocket",
-          "Sec-WebSocket-Version: 13",
-          "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
-          "",
-          "",
-        ].join("\r\n"),
-      ),
-    );
-    socket.once("data", (chunk) => finish(chunk.toString().split("\r\n")[0]));
-  });
+const hasDevTarget = async () => {
+  const targets = await fetch("http://127.0.0.1:9223/json/list", {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    redirect: "error",
+  }).then((response) => response.json());
+  return Array.isArray(targets) && targets.some(
+    (target) => target?.type === "page" &&
+      typeof target.url === "string" &&
+      target.url.startsWith("http://localhost:1420/") &&
+      typeof target.webSocketDebuggerUrl === "string",
+  );
+};
 
 const apiUrl = async () => {
   const env = await readFile(join(root, ".env"), "utf8").catch(() => "");
@@ -67,16 +51,16 @@ report(
   vite === "200",
   vite === "200"
     ? "http://localhost:1420 answers 200"
-    : `http://localhost:1420 answered '${vite}'; ask the user to run 'pnpm desktop:dev'`,
+    : `http://localhost:1420 answered '${vite}'; ask the user to run 'pnpm desktop:dev:cdp'`,
 );
 
-const bridge = await bridgeStatusLine();
+const ready = await hasDevTarget().catch(() => false);
 report(
-  "bridge",
-  bridge.includes(" 101 "),
-  bridge.includes(" 101 ")
-    ? `127.0.0.1:9223 upgraded (${bridge})`
-    : `127.0.0.1:9223 answered '${bridge}'; the window may still be compiling, be a CEF/E2E/release build, or be stuck`,
+  "cdp",
+  ready,
+  ready
+    ? "127.0.0.1:9223 exposes the desktop dev page"
+    : "No dev page on 127.0.0.1:9223. Ask the user to run pnpm desktop:dev:cdp",
 );
 
 const api = await apiUrl();
@@ -99,6 +83,6 @@ console.log(
 console.log(
   failures === 0
     ? "doctor: ready to drive"
-    : `doctor: ${failures} check(s) failed; do not call driver_session`,
+    : `doctor: ${failures} check(s) failed; do not attach Playwright`,
 );
 process.exit(failures);

@@ -1,9 +1,12 @@
 {
   "mcpServers": {
-    "tauri-mcp-server": {
+    "desktop": {
       "command": "npx",
       "args": [
-        "@hypothesi/tauri-mcp-server"
+        "-y",
+        "@playwright/mcp@0.0.86",
+        "--cdp-endpoint",
+        "http://127.0.0.1:9223"
       ]
     },
     "transcripts": {

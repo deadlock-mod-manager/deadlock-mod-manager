@@ -77,7 +77,6 @@ import { BuilderSites } from "@/components/settings/builder-sites";
 import { IngestToolToggle } from "@/components/settings/ingest-tool-toggle";
 import { MatchDataOverview } from "@/components/settings/match-data-overview";
 import { LanguageSettings } from "@/components/settings/language-settings";
-import { LinuxGpuToggle } from "@/components/settings/linux-gpu-toggle";
 import { LoggingSettings } from "@/components/settings/logging-settings";
 import { MatchSyncSettings } from "@/components/settings/match-sync-settings";
 import { FeatureTipsToggle } from "@/components/settings/feature-tips-toggle";
@@ -798,7 +797,6 @@ const CustomSettings = ({ value }: { value?: string }) => {
                 <AutoUpdateToggle />
                 <UpdateChannelSelect />
                 <BuilderSites />
-                <LinuxGpuToggle />
                 <KeybindSettings />
               </div>
             </Section>

@@ -16,7 +16,7 @@ type EventHold = {
 
 declare global {
   interface Window {
-    // Tauri 2 keeps each webview's event listeners here, by event name and id.
+    // Tauri keeps each webview's event listeners here, by event name and id.
     __internal_unstable_listeners_object_id__?: Record<
       string,
       Record<string, { handlerId: number }>

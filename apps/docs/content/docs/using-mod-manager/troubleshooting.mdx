@@ -40,32 +40,14 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 #### Linux Solutions
 
-1. **Install Dependencies**
+1. **Check the display server.** Chromium uses X11. Install XWayland if you use Wayland.
+2. **Install the package through your package manager** so it can resolve missing libraries, including GTK4. On Ubuntu or Debian, run the following command from your downloads folder.
 
    ```bash
-   # Ubuntu/Debian
-   sudo apt update
-   sudo apt install libwebkit2gtk-4.0-dev libappindicator3-dev librsvg2-dev
-
-   # Arch Linux
-   sudo pacman -S webkit2gtk gtk3 librsvg
-
-   # Fedora
-   sudo dnf install webkit2gtk3-devel gtk3-devel librsvg2-devel
+   sudo apt install ./Deadlock.Mod.Manager_*_amd64.deb
    ```
 
-2. **Fix Wayland + NVIDIA Issues**
-
-   ```bash
-   # Launch with environment variable
-   WEBKIT_DISABLE_COMPOSITING_MODE=1 deadlock-modmanager
-   ```
-
-3. **Permissions Issues**
-   ```bash
-   # Make AppImage executable
-   chmod +x deadlock-modmanager-*.AppImage
-   ```
+3. If the file picker fails to open, check that `xdg-desktop-portal` and a backend for your desktop are running. See [Linux runtime dependencies](/developer-docs/development-setup#linux-runtime-dependencies) for the package names.
 
 ### Windows: App Closes Instantly on Launch
 
@@ -96,30 +78,7 @@ The space in a Windows username or install path is not related to this crash.
 
 ### Flatpak Opens to a Grey Screen on NVIDIA
 
-**Symptoms:** The Flatpak application opens, but its window stays grey or blank on Linux with an NVIDIA GPU.
-
-**Community-reported workaround:** Community member **optimisticlucio** shared this workaround in [issue #281](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/281#issuecomment-4524881230). They reported that manually disabling WebKit's DMA-BUF renderer fixed the grey screen, even with matching host and Flatpak NVIDIA drivers. Flatpak's sandbox can prevent automatic NVIDIA detection from enabling this workaround.
-
-#### Apply the Rendering Workaround
-
-Fully quit Deadlock Mod Manager, including any running tray instance. Run these commands in a terminal on your Linux host:
-
-```bash
-flatpak override --user --env=WEBKIT_DISABLE_DMABUF_RENDERER=1 dev.stormix.deadlock-mod-manager
-flatpak run dev.stormix.deadlock-mod-manager
-```
-
-The override persists for your user and applies when launching from the desktop menu too. It disables one WebKit rendering path and may reduce rendering performance.
-
-To remove this override later, fully quit the app, run the following command, and launch it again:
-
-```bash
-flatpak override --user --unset-env=WEBKIT_DISABLE_DMABUF_RENDERER dev.stormix.deadlock-mod-manager
-```
-
-#### If the Screen Still Stays Grey
-
-Community contributor **Mackamuir** also suggested checking for mismatched host and Flatpak NVIDIA drivers in [issue #281](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/281#issuecomment-4122315691):
+Check whether the NVIDIA drivers on the host match the drivers in Flatpak, as **Mackamuir** suggested in [issue #281](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/281#issuecomment-4122315691).
 
 ```bash
 nvidia-smi
@@ -129,7 +88,7 @@ flatpak update
 
 Compare the driver version reported by `nvidia-smi` with the installed `org.freedesktop.Platform.GL.nvidia-*` runtime. Flatpak encodes version dots as hyphens: for example, driver `570.124.04` corresponds to `nvidia-570-124-04`. Multiple installed NVIDIA runtimes are normal; look for one matching your host driver. After updating, fully quit and relaunch the app.
 
-If the issue persists, share those command outputs, your Linux distribution, app version, and whether the rendering override helped in [issue #281](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/281).
+If the issue persists, share those command outputs, your Linux distribution and your app version in [issue #281](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/281).
 
 ### Game Detection Problems
 
@@ -378,8 +337,6 @@ After a Deadlock update, check the mod's health badge in Mods Library. Mods mark
    - Try different window sizes
 
 #### Responsiveness Issues
-
-If the app is slow or laggy, install the [CEF build](./installation#optional-cef-builds) first. It bundles Chromium, which generally performs better than the system webview, especially on Linux. On Ubuntu/Debian, switch the APT repository to the `cef` component as described in the [installation guide](./installation#ubuntudebian-apt).
 
 1. **High CPU Usage**
    - Check for runaway processes in Task Manager

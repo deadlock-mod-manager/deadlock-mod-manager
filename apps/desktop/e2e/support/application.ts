@@ -32,9 +32,17 @@ export type ApplicationStatus = {
 
 export const startApplication = () =>
   step("application ready", async () => {
-    const runtime = await browser.execute(() =>
-      window.__TAURI_INTERNALS__.invoke<ApplicationStatus>("e2e_status"),
+    await browser.waitUntil(() =>
+      browser.execute(() => Boolean(window["__TAURI_INTERNALS__"]?.invoke)),
     );
+    const runtime = await browser.execute(() =>
+      window["__TAURI_INTERNALS__"].invoke<ApplicationStatus>("e2e_status"),
+    );
+    expect(runtime.processId).toBe(Number(process.env.DMM_E2E_APP_PID));
+    expect(path.join(runtime.roots.world, "artifacts")).toBe(
+      process.env.DMM_E2E_ARTIFACTS,
+    );
+    expect(runtime.runtime).toBe("cef");
     expect(runtime.runId).toBe(process.env.DMM_E2E_RUN_ID);
     expect(runtime.caseId).toBe(process.env.DMM_E2E_CASE_ID);
     const phase = process.env.DMM_E2E_PHASE;
@@ -51,7 +59,9 @@ export const startApplication = () =>
     const unseen = await browser.execute(
       async () =>
         localStorage.getItem("lastSeenVersion") !==
-        (await window.__TAURI_INTERNALS__.invoke<string>("plugin:app|version")),
+        (await window["__TAURI_INTERNALS__"].invoke<string>(
+          "plugin:app|version",
+        )),
     );
     if (unseen) {
       const dismiss = await $("button=Got it!");

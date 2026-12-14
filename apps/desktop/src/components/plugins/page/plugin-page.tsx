@@ -91,7 +91,8 @@ export const PluginPage = ({ plugin }: { plugin: ExternalPluginSummary }) => {
                 key={frame.frameKey}
                 ref={frame.frameRef}
                 referrerPolicy='no-referrer'
-                sandbox='allow-scripts'
+                // oxlint-disable-next-line react/iframe-missing-sandbox -- Only the trusted cross-origin relay needs a named origin. Its guest has a separate opaque sandbox.
+                sandbox='allow-scripts allow-same-origin'
                 src={frame.src}
                 style={{ colorScheme: frame.colorScheme }}
                 title={plugin.name}

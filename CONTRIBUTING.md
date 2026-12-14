@@ -38,7 +38,7 @@ Before you begin, ensure you have the following installed:
 - **Bun** (>= 1.4.5) - [Install here](https://bun.sh/)
 - **pnpm** (12.26.0) - Install the version pinned in `package.json` with `npm install -g pnpm@12.26.0`
 - **Docker** - For local database development
-- **Rust** - For desktop app development (install via [rustup](https://rustup.rs/))
+- **Rust** (>= 1.95) - For desktop app development (install via [rustup](https://rustup.rs/))
 - **Git** - For version control
 
 **Option 2: Nix Development Environment (Recommended for Linux)**
@@ -50,60 +50,47 @@ If you're on Linux, you can use Nix to automatically set up a complete developme
 
 See [Development with Nix](#development-with-nix) section below for setup instructions.
 
+#### Desktop runtime
+
+The desktop app uses Tauri v3 alpha and [CEF](https://v3.tauri.app/develop/cef/). `pnpm desktop:dev` and `pnpm --filter desktop build` use the workspace Tauri CLI and the root `Cargo.lock`. The first build downloads Chromium. Run direct Cargo commands such as `cargo check --locked` and `cargo test --locked` from `apps/desktop`.
+
+On Windows, install the Visual Studio C++ Build Tools and Windows SDK. On macOS, install Xcode. Both platforms also need CMake and Ninja.
+
 #### Linux System Dependencies
 
-For Tauri development on Linux, you'll need additional system dependencies:
+CEF uses GTK4 and X11. Install XWayland if you run a Wayland session. File dialogs use a desktop portal such as `xdg-desktop-portal-gtk`.
 
 **Arch Linux / CachyOS / Manjaro:**
 
 ```bash
 sudo pacman -S --needed \
-  webkit2gtk-4.1 \
   base-devel \
   curl \
   wget \
   file \
   openssl \
-  gtk3 \
-  libappindicator \
+  gtk4 \
+  libxkbcommon-x11 \
+  nss \
+  xdg-desktop-portal-gtk \
   librsvg \
-  xdotool \
-  gst-plugins-base \
-  gst-plugins-good \
   dbus \
   protobuf
 ```
-
-**Note for Linux users:**
-
-The application automatically sets WebKitGTK environment variables on Linux to handle:
-
-- NVIDIA GPU rendering issues (GBM buffer errors)
-- Blank page rendering on X11
-- Wayland compatibility (including Hyprland)
-
-These fixes are configured in `src-tauri/src/lib.rs` and applied automatically:
-
-```bash
-pnpm dev
-```
-
-**Performance Note:** To ensure compatibility across different GPU drivers and display servers, hardware acceleration is partially disabled. This may result in reduced UI performance, which is a known trade-off for webkit2gtk compatibility on Linux.
-
-The above packages include GStreamer plugins needed for media playback in webkit2gtk.
 
 **Ubuntu / Debian:**
 
 ```bash
 sudo apt update
-sudo apt install libwebkit2gtk-4.1-dev \
-  build-essential \
+sudo apt install build-essential \
   curl \
   wget \
   file \
   libssl-dev \
-  libgtk-3-dev \
-  libayatana-appindicator3-dev \
+  libgtk-4-dev \
+  libxkbcommon-x11-0 \
+  libnss3 \
+  xdg-desktop-portal-gtk \
   librsvg2-dev \
   libdbus-1-dev \
   protobuf-compiler \
@@ -115,17 +102,19 @@ sudo apt install libwebkit2gtk-4.1-dev \
 **Fedora:**
 
 ```bash
-sudo dnf install webkit2gtk4.1-devel \
-  openssl-devel \
+sudo dnf install openssl-devel \
   curl \
   wget \
   file \
-  gtk3-devel \
+  gtk4-devel \
+  libxkbcommon-x11 \
+  nss \
+  xdg-desktop-portal-gtk \
   dbus-devel \
   protobuf-compiler
 ```
 
-See [Tauri Prerequisites](https://tauri.app/start/prerequisites/) for other distributions.
+See [Tauri Prerequisites](https://v3.tauri.app/start/prerequisites/) for other distributions.
 
 ### Quick Start
 
@@ -469,7 +458,7 @@ kache doctor --probe
 
 `kache init` sets `rustc-wrapper` in `~/.cargo/config.toml`, so it applies to every Cargo project on the machine.
 
-`cargo build` in `apps/desktop`, dev profile, 16 cores, Windows on NTFS:
+These timings came from an earlier Tauri v2 development build in `apps/desktop` on a 16-core Windows machine with NTFS.
 
 | Build                             | Without Kache | With Kache |
 | --------------------------------- | ------------- | ---------- |
@@ -479,7 +468,7 @@ kache doctor --probe
 
 - A new worktree restores the app library (about 50 s to compile) instead of rebuilding it.
 - Run `pnpm install` before the first build in a new worktree. Without `node_modules`, Kache hashes every file in the checkout first, which adds 40 to 90 s.
-- `pnpm desktop:dev:light` leaves out plugins and match sync, which drops 192 of 907 compile units, including `aws-lc-sys`, Wasmtime and the Steam protobufs.
+- `pnpm desktop:dev:light` skips external plugins and match sync.
 - The first edit to a crate in a checkout compiles it in full before incremental rebuilds resume.
 - To bypass Kache for one command, set `RUSTC_WRAPPER` to an empty value. `KACHE_DISABLED=1` also turns off incremental compilation.
 - On NTFS, restored files are copies; cap the store with `kache config set cache.local_max_size 30GiB`.
@@ -687,11 +676,10 @@ Contributors are recognized in:
 **Tauri Issues:**
 
 - Ensure Rust is installed and up to date: `rustup update`
-- Check Tauri v2 compatibility for any new dependencies
+- Check that new dependencies support the pinned Tauri v3 alpha and CEF
 - **Linux users**: Verify system dependencies are installed (see [Linux System Dependencies](#linux-system-dependencies) above)
 - Common missing dependencies on Linux:
-  - `webkit2gtk-4.1`: Required for webview rendering
-  - `libgtk-3-dev` / `gtk3`: Required for GTK integration
+  - `libgtk-4-dev` / `gtk4` for CEF
   - `openssl-dev` / `libssl-dev`: Required for HTTPS/TLS support
 
 **Database Issues:**

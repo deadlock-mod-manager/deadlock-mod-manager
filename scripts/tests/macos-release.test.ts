@@ -69,8 +69,8 @@ for (const tag of ["v2.4.0", "nightly"]) {
   });
 }
 
-test("test releases only upload the DMG", async () => {
-  expect([...(await upload("")).keys()]).toEqual(["Manager_aarch64.dmg"]);
+test("test releases only upload the CEF DMG", async () => {
+  expect([...(await upload("")).keys()]).toEqual(["Manager_aarch64-cef.dmg"]);
 });
 
 test("an empty signature stops macOS publication", async () => {

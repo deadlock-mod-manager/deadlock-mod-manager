@@ -565,6 +565,7 @@ dependencies = [
  "dmm-plugin-sdk",
  "getrandom 0.4.2",
  "log",
+ "rustix",
  "serde",
  "serde_json",
  "sha2 0.10.9",

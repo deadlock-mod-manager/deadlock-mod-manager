@@ -67,7 +67,6 @@ export type SettingsState = {
   multipleSkinsEnabled: boolean;
   /** Whether weapon skins, sounds and the like get listed under a hero too. */
   heroExtrasEnabled: boolean;
-  linuxGpuOptimization: "auto" | "on" | "off";
   /** Linux only: blur NSFW thumbnails through a canvas instead of CSS filters. */
   linuxCanvasNSFWBlur: boolean;
   enabledPlugins: Record<string, boolean>; // pluginId -> isEnabled
@@ -127,8 +126,6 @@ export type SettingsState = {
   setMultipleSkinsEnabled: (enabled: boolean) => void;
   setHeroExtrasEnabled: (enabled: boolean) => void;
 
-  // Linux GPU optimization management
-  setLinuxGpuOptimization: (value: "auto" | "on" | "off") => void;
   setLinuxCanvasNSFWBlur: (enabled: boolean) => void;
 
   setGamePresenceEnabled: (enabled: boolean) => void;
@@ -185,7 +182,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   crosshairsEnabled: true,
   multipleSkinsEnabled: false,
   heroExtrasEnabled: false,
-  linuxGpuOptimization: "auto",
   linuxCanvasNSFWBlur: true,
   enabledPlugins: {},
   gamePresenceEnabled: true,
@@ -335,11 +331,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
       heroExtrasEnabled: enabled,
     })),
 
-  // Linux GPU optimization management
-  setLinuxGpuOptimization: (value: "auto" | "on" | "off") =>
-    set(() => ({
-      linuxGpuOptimization: value,
-    })),
   setLinuxCanvasNSFWBlur: (enabled: boolean) =>
     set(() => ({
       linuxCanvasNSFWBlur: enabled,

@@ -58,7 +58,9 @@ describe("GameBanana 1-click links", () => {
     // Find a broken mod tests only the mods the profile counts as enabled.
     await step("open Find a broken mod", async () => {
       await navigate("my-mods");
-      await $('button[aria-label="More actions"]').click();
+      const actions = $('button[aria-label="More actions"]');
+      await actions.waitForClickable();
+      await actions.click();
       await browser.keys("ArrowDown");
       await $(
         '//*[@role="menuitem" and normalize-space()="Find a broken mod"]',

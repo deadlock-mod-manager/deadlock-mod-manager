@@ -141,7 +141,7 @@
       },
       "tech": {
         "title": "Under the hood",
-        "body": "Deadlock Mod Manager is built on Tauri and uses your system's webview. Grimoire is an Electron app that bundles its own Chromium."
+        "body": "Both apps include Chromium. Deadlock Mod Manager uses Tauri and Grimoire uses Electron."
       }
     },
     "sources": "Based on each project's README, docs and releases in October 2026. Spotted something out of date? <link>Let us know</link>."

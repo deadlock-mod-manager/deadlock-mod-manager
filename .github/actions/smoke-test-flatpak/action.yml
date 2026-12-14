@@ -8,9 +8,6 @@ inputs:
   expected-version:
     description: "Version expected in the bundle's newest AppStream release"
     required: true
-  runtime-kind:
-    description: "Runtime variant used to label diagnostics (wry or cef)"
-    required: true
   app-id:
     description: "Flatpak application ID"
     required: false
@@ -30,18 +27,15 @@ runs:
 
         BUNDLE_PATH="${{ inputs.bundle-path }}"
         EXPECTED_VERSION="${{ inputs.expected-version }}"
-        RUNTIME_KIND="${{ inputs.runtime-kind }}"
         APP_ID="${{ inputs.app-id }}"
         STARTUP_SECONDS="${{ inputs.startup-seconds }}"
-        LOG_DIR="${RUNNER_TEMP}/flatpak-smoke-${RUNTIME_KIND}"
+        LOG_DIR="$(mktemp -d "${RUNNER_TEMP}/flatpak-smoke.XXXXXX")"
         RUNTIME_DIR="${LOG_DIR}/runtime"
 
-        mkdir -p "${LOG_DIR}"
-        rm -rf "${RUNTIME_DIR}"
         mkdir -m 700 "${RUNTIME_DIR}"
 
         print_diagnostics() {
-          echo "::group::Flatpak smoke diagnostics (${RUNTIME_KIND})"
+          echo "::group::Flatpak smoke diagnostics"
           flatpak info --user "${APP_ID}" || true
           flatpak ps || true
           for log in "${LOG_DIR}"/*.log; do
@@ -55,7 +49,9 @@ runs:
         cleanup() {
           local status=$?
           trap - EXIT
-          flatpak kill "${APP_ID}" 2>/dev/null || true
+          if [ -s "${LOG_DIR}/instance-id" ]; then
+            flatpak kill "$(<"${LOG_DIR}/instance-id")" 2>/dev/null || true
+          fi
           for pid in "${WESTON_PID:-}" "${XVFB_PID:-}" "${DBUS_PID:-}"; do
             [ -n "${pid}" ] && kill "${pid}" 2>/dev/null || true
           done
@@ -133,8 +129,7 @@ runs:
           exit 1
         fi
 
-        # Like a desktop Wayland session, also provide X11: the CEF runtime only
-        # supports X11 and wry falls back to it when Wayland window creation fails.
+        # CEF uses X11 even on Wayland desktops with XWayland.
         Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp \
           3> "${LOG_DIR}/xvfb-display" > "${LOG_DIR}/xvfb.log" 2>&1 &
         XVFB_PID=$!
@@ -161,7 +156,6 @@ runs:
         INSTALLED_COMMIT="$(flatpak info --user --show-commit "${APP_ID}")"
         UPDATE_REPO="${LOG_DIR}/update-repo"
         UPDATE_BUNDLE="${LOG_DIR}/update.flatpak"
-        rm -rf "${UPDATE_REPO}" "${UPDATE_BUNDLE}"
         ostree init --mode=archive-z2 --repo="${UPDATE_REPO}"
         flatpak build-import-bundle "${UPDATE_REPO}" "${BUNDLE_PATH}"
         flatpak build-commit-from --force --timestamp=NOW \
@@ -181,20 +175,20 @@ runs:
           exit 1
         fi
 
-        flatpak run "${APP_ID}" > "${LOG_DIR}/app.log" 2>&1 &
+        flatpak run --instance-id-fd=3 "${APP_ID}" 3> "${LOG_DIR}/instance-id" > "${LOG_DIR}/app.log" 2>&1 &
         APP_PID=$!
 
         for _ in $(seq 1 "${STARTUP_SECONDS}"); do
           if ! kill -0 "${APP_PID}" 2>/dev/null; then
             wait "${APP_PID}" || status=$?
-            echo "ERROR: ${RUNTIME_KIND} Flatpak exited during startup (status ${status:-0})"
+            echo "ERROR: Flatpak exited during startup (status ${status:-0})"
             exit 1
           fi
           sleep 1
         done
 
-        if ! flatpak ps --columns=application | grep -Fxq "${APP_ID}"; then
-          echo "ERROR: ${RUNTIME_KIND} Flatpak was not alive after ${STARTUP_SECONDS} seconds"
+        if ! flatpak ps --columns=instance | grep -Fxq "$(<"${LOG_DIR}/instance-id")"; then
+          echo "ERROR: Flatpak was not alive after ${STARTUP_SECONDS} seconds"
           exit 1
         fi
 
@@ -205,9 +199,8 @@ runs:
         # CEF forwards the URL through Chromium's process singleton, after which
         # cef::initialize fails in the launcher and tauri-runtime-cef reports it
         # as WebviewRuntimeNotInstalled. Any other failure is a real error.
-        if [ "${DEEP_LINK_STATUS}" -ne 0 ] && { [ "${RUNTIME_KIND}" != "cef" ] \
-          || ! grep -Fq 'WebviewRuntimeNotInstalled' "${LOG_DIR}/deep-link.log"; }; then
-          echo "ERROR: ${RUNTIME_KIND} deep-link launch exited with status ${DEEP_LINK_STATUS}"
+        if [ "${DEEP_LINK_STATUS}" -ne 0 ] && ! grep -Fq 'WebviewRuntimeNotInstalled' "${LOG_DIR}/deep-link.log"; then
+          echo "ERROR: deep-link launch exited with status ${DEEP_LINK_STATUS}"
           exit 1
         fi
         for _ in $(seq 1 20); do
@@ -217,12 +210,12 @@ runs:
         done
         if ! grep -Fq '[DeepLink] Processing deep link URL' \
           "${LOG_DIR}/app.log"; then
-          echo "ERROR: ${RUNTIME_KIND} Flatpak did not route a deep link to the running app"
+          echo "ERROR: Flatpak did not route a deep link to the running app"
           exit 1
         fi
         if grep -Fq 'Failed to run OS command xdg-mime' "${LOG_DIR}/app.log"; then
-          echo "ERROR: ${RUNTIME_KIND} Flatpak attempted redundant xdg-mime registration"
+          echo "ERROR: Flatpak attempted redundant xdg-mime registration"
           exit 1
         fi
 
-        echo "${RUNTIME_KIND} Flatpak remained alive for ${STARTUP_SECONDS} seconds"
+        echo "Flatpak remained alive for ${STARTUP_SECONDS} seconds"

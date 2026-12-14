@@ -19,25 +19,29 @@ export interface ParsedReleaseAsset {
   runtime: RuntimeKind;
 }
 
-const getRuntime = (name: string): RuntimeKind =>
-  /(?:^|[._-])cef(?:[._-]|$)/.test(name) ? "cef" : "wry";
+const isPortableArchive = (name: string): boolean =>
+  /-portable\.zip(?:\.sig)?$/i.test(name);
 
 const getLinuxArchitecture = (name: string): "x64" | "arm64" =>
   name.includes("arm64") || name.includes("aarch64") ? "arm64" : "x64";
 
 export const parseReleaseAsset = (
   filename: string,
+  defaultRuntime: RuntimeKind = "wry",
 ): ParsedReleaseAsset | null => {
   const name = filename.toLowerCase();
   if (name.endsWith(".json")) return null;
-  const runtime = getRuntime(name);
+  const runtime =
+    /(?:^|[._-])cef(?:[._-]|$)/.test(name) || isPortableArchive(name)
+      ? "cef"
+      : defaultRuntime;
 
   // The Microsoft Store installer is only linked from the Store listing.
   if (/-store\.exe(?:\.sig)?$/.test(name)) {
     return null;
   }
 
-  if (/-portable\.exe(?:\.sig)?$/.test(name)) {
+  if (isPortableArchive(name) || /-portable\.exe(?:\.sig)?$/.test(name)) {
     return {
       platform: "windows",
       architecture: name.includes("arm64") ? "arm64" : "x64",
@@ -149,9 +153,15 @@ export const transformReleaseAssets = (
   release: GitHubRelease,
 ): PlatformDownload[] => {
   const downloads: PlatformDownload[] = [];
+  // The portable ZIP replaced the single EXE when CEF took over the unsuffixed filenames.
+  const defaultRuntime = release.assets.some((asset) =>
+    isPortableArchive(asset.name),
+  )
+    ? "cef"
+    : "wry";
 
   for (const asset of release.assets) {
-    const parsedAsset = parseReleaseAsset(asset.name);
+    const parsedAsset = parseReleaseAsset(asset.name, defaultRuntime);
     if (!parsedAsset) {
       continue;
     }
@@ -170,7 +180,7 @@ export const transformReleaseAssets = (
 
   return downloads.sort((left, right) => {
     if (left.runtime !== right.runtime) {
-      return left.runtime === "wry" ? -1 : 1;
+      return left.runtime === "cef" ? -1 : 1;
     }
     return left.filename.localeCompare(right.filename);
   });

@@ -28,8 +28,7 @@
         "@wdio/cli",
         "@wdio/local-runner",
         "@wdio/mocha-framework",
-        "@wdio/spec-reporter",
-        "@wdio/tauri-service"
+        "@wdio/spec-reporter"
       ],
       "webdriver-io": {
         "config": []

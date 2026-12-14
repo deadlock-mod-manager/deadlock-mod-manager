@@ -63,14 +63,14 @@
     },
     "linux": {
       "requirements": "64-bit, most distributions",
-      "runtimeNote": "Linux builds now default to bundled Chromium, which renders more reliably than the system webview.",
-      "alternative": "System webview builds",
-      "alternativeDescription": "Use the system WebKitGTK webview instead of bundled Chromium. Smaller download, but slower or blank on some setups. Both Flatpaks install as the same app, so installing one replaces the other."
+      "runtimeNote": "Chromium uses X11. On Wayland, you’ll need XWayland.",
+      "alternative": "Older Linux builds",
+      "alternativeDescription": "Older Linux releases included a system webview package."
     },
     "detected": "Detected system",
     "noBuilds": "No {{platform}} builds for this version.",
-    "experimental": "Experimental Chromium builds",
-    "experimentalDescription": "Bundles the Chromium (CEF) engine instead of the system webview. Larger and less tested; only try these if the standard build has rendering problems."
+    "experimental": "Earlier Chromium builds",
+    "experimentalDescription": "Earlier releases offered Chromium as a separate download."
   },
   "installer": {
     "recommended": "Recommended",
@@ -93,7 +93,8 @@
       },
       "portable": {
         "label": "Portable",
-        "description": "Run directly without installing (.exe)"
+        "description": "Run directly without installing (.exe)",
+        "extract": "Extract the entire ZIP, then run the app from that folder."
       },
       "dmg": {
         "label": "Disk image",

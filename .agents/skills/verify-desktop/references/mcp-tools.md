@@ -1,29 +1,27 @@
-# Tauri MCP tools
+# Playwright MCP tools for CEF
 
-Read the connected server's tool schemas before calling tools. The bridge listens on `127.0.0.1:9223` in supported debug builds; the user starts the app. If connection fails, use `get_setup_instructions` before changing project files to fix connectivity.
-
-## Tool selection
+Use the project's `desktop` server. It attaches to the existing CEF instance at `http://127.0.0.1:9223`. Read the connected tool schemas before use.
 
 | Goal | Tool |
 | --- | --- |
-| Connect, check session, disconnect | `driver_session` with `action: "start"`, `"status"`, or `"stop"` |
-| Confirm UI appearance | `webview_screenshot` |
-| Find controls, roles, and refs | `webview_dom_snapshot` with `type: "accessibility"` |
-| Inspect DOM structure and selectors | `webview_dom_snapshot` with `type: "structure"` |
-| Click, type, scroll, or navigate | `webview_interact` using snapshot refs or CSS/text selectors |
-| Inspect webview console errors | `read_logs` with `source: "console"` |
-| Read app metadata, Tauri version, and windows | `ipc_get_backend_state` |
-| Execute JavaScript or invoke a Rust command | `webview_execute_js` |
-| Watch frontend/Rust IPC | `ipc_monitor` followed by `ipc_get_captured` |
-| Wait for an element or IPC event | `webview_wait_for` |
+| Identify the dev page | `browser_tabs` with the list action and `browser_evaluate` |
+| Inspect roles and refs | `browser_snapshot` |
+| Capture visible state | `browser_take_screenshot` |
+| Interact | `browser_click`, `browser_type`, `browser_press_key` |
+| Wait for text | `browser_wait_for` |
+| Inspect console errors | `browser_console_messages` |
+| Read state or invoke a Rust command | `browser_evaluate` with a function |
 
-`ipc_execute_command` can return "Unsupported Tauri command" for an app command. Use `webview_execute_js` with an IIFE instead:
+Verify the origin is `http://localhost:1420` and the identifier is `dev.stormix.deadlock-mod-manager` using this evaluation function.
 
 ```javascript
-(() => {
-  const { invoke } = window.__TAURI__.core;
-  return invoke("is_game_running");
-})();
+async () => ({ origin: location.origin, identifier: await window.__TAURI__.app.getIdentifier() })
 ```
 
-After changing a desktop UI or command, navigate to the affected view, perform the user action, capture screenshots and DOM evidence, inspect the IPC or persisted side effect, and check logs if anything fails. Follow the main skill's evidence and cleanup requirements.
+Use read-only invocations to confirm a side effect. For example, read the default profile's installed VPKs with the following function.
+
+```javascript
+() => window.__TAURI__.core.invoke("get_profile_installed_vpks", { profileFolder: null })
+```
+
+CDP exposes the webview. Native file pickers and Rust IPC traces require separate evidence from the isolated E2E harness or application logs. Avoid closing the attached tab or browser.

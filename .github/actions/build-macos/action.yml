@@ -50,7 +50,7 @@ runs:
           bundles=(--bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}')
         fi
         pnpm --filter @deadlock-mods/desktop tauri build "${bundles[@]}" \
-          -- --no-default-features --features tauri-wry
+          --features plugins -- --no-default-features
 
     # Bundling rewrites the app after the linker signed it. macOS calls an app
     # with a broken signature "damaged" and offers no way to open it, while a
@@ -87,7 +87,6 @@ runs:
             return asset.name;
           };
 
-          // macOS may finish after publication. Never rewrite the shared latest.json.
           const tag = process.env.RELEASE_TAG;
           if (tag) {
             const archive = path.join(bundle, 'macos', 'Deadlock Mod Manager.app.tar.gz');
@@ -107,4 +106,4 @@ runs:
               platforms: { 'darwin-aarch64': entry, 'darwin-aarch64-app': entry },
             })));
           }
-          await upload(dmgs[0], fs.readFileSync(path.join(bundle, 'dmg', dmgs[0])));
+          await upload(dmgs[0].replace(/\.dmg$/, '-cef.dmg'), fs.readFileSync(path.join(bundle, 'dmg', dmgs[0])));

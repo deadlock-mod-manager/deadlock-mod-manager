@@ -7,29 +7,33 @@ pkgrel=1
 arch=('x86_64')
 url='https://github.com/deadlock-mod-manager/deadlock-mod-manager'
 license=('GPL-3.0-only')
-depends=('webkit2gtk-4.1' 'cairo' 'desktop-file-utils' 'xdg-utils' 'gdk-pixbuf2'
-         'glib2' 'gtk3' 'libsoup3' 'pango' 'openssl' 'bzip2' 'hicolor-icon-theme'
-         'gst-plugins-good' 'glibc' 'libgcc' 'libstdc++' 'dbus')
+depends=('gtk4' 'nss' 'nspr' 'alsa-lib' 'libcups' 'libxkbcommon-x11' 'mesa'
+         'desktop-file-utils' 'xdg-utils' 'hicolor-icon-theme' 'openssl' 'bzip2'
+         'glibc' 'libgcc' 'libstdc++' 'dbus' 'xdg-desktop-portal')
+optdepends=('xdg-desktop-portal-gtk: file dialogs on desktops without a portal backend')
 provides=('deadlock-modmanager')
 conflicts=('deadlock-modmanager' 'deadlock-modmanager-git')
 options=('!strip')
 # Versioned local names: makepkg reuses cached sources by filename, so an
 # unversioned name keeps a previous release's file and fails the checksum.
-source=("deadlock-modmanager-${pkgver}.deb::https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/download/v${_pkgver}/Deadlock.Mod.Manager_${_pkgver}_amd64.deb"
+_suffix=
+if [[ ${_pkgver} == 2.3.0 ]]; then _suffix=-cef; fi
+source=("deadlock-modmanager-${pkgver}${_suffix}.deb::https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/download/v${_pkgver}/Deadlock.Mod.Manager_${_pkgver}_amd64${_suffix}.deb"
         "deadlock-modmanager-${pkgver}.desktop::https://raw.githubusercontent.com/deadlock-mod-manager/deadlock-mod-manager/v${_pkgver}/distribution/aur/deadlock-modmanager.desktop"
         "dev.stormix.deadlock-mod-manager-${pkgver}.metainfo.xml::https://raw.githubusercontent.com/deadlock-mod-manager/deadlock-mod-manager/v${_pkgver}/apps/desktop/src-tauri/dev.stormix.deadlock-mod-manager.metainfo.xml")
-sha256sums=('2cfe40a6ef57ebb306a78e7458dad6c7d2021ce7753631f8d8985e8691591f94'
+sha256sums=('1687b15fbc04b502d7fb03096a03f2f527adf037388972988105a85768cff598'
             '74f91f52da072e31df1dd9df8e7339aa6328e8f6ed11e9b565858c6b9fab0740'
             '9972534fb418587adc14ec23c231f60c0082bc317072c5ae69a6e1e48018a7c5')
 
 package() {
-    tar xf data.tar.gz -C "${pkgdir}"
+    bsdtar xf data.tar.* -C "${pkgdir}"
 
     local _hicolor="${pkgdir}/usr/share/icons/hicolor"
 
-    # Rename binary and icons to match package name
-    mv "${pkgdir}/usr/bin/deadlock-mod-manager" \
-        "${pkgdir}/usr/bin/deadlock-modmanager"
+    install -d "${pkgdir}/usr/lib"
+    mv "${pkgdir}/usr/share/Deadlock Mod Manager" "${pkgdir}/usr/lib/deadlock-modmanager"
+    rm "${pkgdir}/usr/bin/deadlock-mod-manager"
+    ln -s ../lib/deadlock-modmanager/deadlock-mod-manager "${pkgdir}/usr/bin/deadlock-modmanager"
 
     # The .deb's 2x icon lands in "256x256@2", which no icon theme reads
     if [ -d "${_hicolor}/256x256@2/apps" ]; then

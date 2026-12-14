@@ -82,17 +82,6 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   let mut builder =
     tauri::Builder::<app_runtime::AppRuntime>::new().plugin(tauri_plugin_dialog::init());
 
-  #[cfg(all(debug_assertions, desktop, feature = "tauri-wry"))]
-  {
-    if runtime_environment::current().e2e().is_none() {
-      builder = builder.plugin(
-        tauri_plugin_mcp_bridge::Builder::new()
-          .bind_address("127.0.0.1")
-          .build(),
-      );
-    }
-  }
-
   #[cfg(desktop)]
   {
     if runtime_environment::current().e2e().is_none() {
@@ -104,10 +93,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   runtime_environment::apply_to_context(&mut context);
   updater_channel::apply_to_context(&mut context);
 
-  #[cfg(feature = "cef")]
-  {
-    builder = builder.runtime(app_runtime::cef_runtime(&context.config().identifier));
-  }
+  builder = builder.runtime(app_runtime::cef_runtime(&context.config().identifier));
 
   let log_file_target = runtime_environment::current()
     .e2e()
@@ -150,18 +136,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         .build(),
     );
 
-  #[cfg(feature = "e2e-harness")]
-  {
-    // tauri-plugin-wdio installs a fallback logger during setup. Register it
-    // after the application logger so the plugin observes the existing logger
-    // instead of preventing tauri-plugin-log from initializing.
-    builder = builder.plugin(tauri_plugin_wdio::init());
-    if std::env::var("WDIO_EMBEDDED_SERVER").as_deref() == Ok("true") {
-      builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    }
-  }
-
-  #[cfg(all(feature = "plugins", not(feature = "cef")))]
+  #[cfg(feature = "plugins")]
   {
     builder = external_plugins::frames::register(builder);
   }
@@ -174,9 +149,9 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .setup(|app| {
       #[cfg(feature = "e2e-harness")]
       {
-        let capability = tauri::ipc::CapabilityBuilder::new("e2e-wdio")
+        let capability = tauri::ipc::CapabilityBuilder::new("e2e")
           .window("main")
-          .permission("wdio:default")
+          .permission("core:window:allow-set-size")
           .permission_scoped(
             "fs:scope",
             {
@@ -203,11 +178,6 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
               .collect(),
             Vec::<serde_json::Value>::new(),
           );
-        let capability = if std::env::var("WDIO_EMBEDDED_SERVER").as_deref() == Ok("true") {
-          capability.permission("wdio-webdriver:default")
-        } else {
-          capability
-        };
         app.add_capability(capability)?;
       }
 
@@ -271,7 +241,6 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
           dmm_plugin_runtime::WorkerLauncher::current_exe(plugins_root)?,
           std::sync::Arc::new(external_plugins::profiles::DesktopAdapter::default()),
         )?);
-        #[cfg(not(feature = "cef"))]
         {
           use tauri::Emitter;
           let handle = app.handle().clone();
@@ -303,14 +272,8 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
               );
             }
           }));
-          #[cfg(windows)]
-          {
-            plugin_host.start_scheduler();
-            if let Some(window) = app.get_webview_window("main") {
-              external_plugins::frames::guard_navigation(&window);
-            }
-          }
         }
+        plugin_host.start_scheduler();
         external_plugins::events::init(&plugin_host, app.handle().clone());
         app.manage(plugin_host);
       }
@@ -460,7 +423,6 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::app::get_machine_uid,
       flatpak::is_flatpak,
       flatpak::update_flatpak,
-      commands::app::is_linux_gpu_optimization_active,
       commands::archive::extract_archive,
       commands::folders::remove_mod_folder,
       commands::vpk::parse_vpk_file,

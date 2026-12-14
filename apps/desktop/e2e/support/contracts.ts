@@ -23,8 +23,6 @@ export const SERVICE_NAMES: readonly ServiceName[] = [
   "connectivity",
 ];
 
-export type DriverProvider = "embedded" | "external";
-
 export type E2eRoots = {
   world: string;
   game: string;

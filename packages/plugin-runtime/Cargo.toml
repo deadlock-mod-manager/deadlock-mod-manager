@@ -30,6 +30,10 @@ wasmparser = { version = "0.262", default-features = false, features = [
   "features",
 ] }
 
+[target.'cfg(unix)'.dependencies]
+# Open plugin files relative to the granted directory without following links or blocking on FIFOs.
+rustix = { version = "1", features = ["fs"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
   "Wdk_Foundation",

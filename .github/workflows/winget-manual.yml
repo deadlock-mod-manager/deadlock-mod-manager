@@ -18,9 +18,11 @@ jobs:
       - name: Validate release exists
         uses: actions/github-script@v9
         id: validate-release
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         with:
           script: |
-            const tag = '${{ inputs.release_tag }}';
+            const tag = process.env.RELEASE_TAG;
 
             try {
               const { data: release } = await github.rest.repos.getReleaseByTag({
@@ -39,8 +41,8 @@ jobs:
                 return;
               }
               
-              // List assets for debugging
-              const exeAssets = release.assets.filter(asset => asset.name.endsWith('-setup.exe') && !asset.name.endsWith('-cef-setup.exe'));
+              const exeAssets = release.assets.filter(asset => /[-.]setup\.exe$/i.test(asset.name));
+              const hasCef = exeAssets.some(asset => /[-.]cef[-.]setup\.exe$/i.test(asset.name));
               console.log(`EXE assets found: ${exeAssets.map(a => a.name).join(', ')}`);
               
               if (exeAssets.length === 0) {
@@ -51,6 +53,9 @@ jobs:
               core.setOutput('release-validated', 'true');
               core.setOutput('release-name', release.name);
               core.setOutput('exe-count', exeAssets.length);
+              core.setOutput('installers-regex', hasCef
+                ? '(?i)^.*[-.]cef[-.]setup\\.exe$'
+                : '(?i)^.*[-.]setup\\.exe$');
               
             } catch (error) {
               if (error.status === 404) {
@@ -67,7 +72,7 @@ jobs:
           identifier: Stormix.DeadlockModManager
           fork-user: stormix
           release-tag: ${{ inputs.release_tag }}
-          installers-regex: '(?i)^(?!.*-cef-).*[-.]setup\.exe$'
+          installers-regex: ${{ steps.validate-release.outputs.installers-regex }}
           max-versions-to-keep: 5
           token: ${{ secrets.WINGET_TOKEN }}
 

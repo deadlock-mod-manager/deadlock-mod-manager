@@ -57,7 +57,7 @@ pub fn get_runtime_bootstrap() -> RuntimeBootstrap {
     state_file_recovery: crate::state_file::recovery(),
     features: BuildFeatures {
       match_sync: cfg!(feature = "match-sync"),
-      plugins: cfg!(all(feature = "plugins", windows, not(feature = "cef"))),
+      plugins: cfg!(feature = "plugins"),
     },
   }
 }
@@ -114,23 +114,8 @@ pub async fn is_auto_update_disabled() -> Result<bool, Error> {
 }
 
 #[tauri::command]
-pub async fn is_linux_gpu_optimization_active() -> Result<bool, Error> {
-  #[cfg(target_os = "linux")]
-  {
-    let active = std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_ok_and(|value| value == "1");
-    log::info!("Linux GPU compat workaround active: {active}");
-    Ok(active)
-  }
-
-  #[cfg(not(target_os = "linux"))]
-  {
-    Ok(false)
-  }
-}
-
-#[tauri::command]
 pub fn get_runtime_kind() -> &'static str {
-  if cfg!(feature = "cef") { "cef" } else { "wry" }
+  "cef"
 }
 
 #[tauri::command]

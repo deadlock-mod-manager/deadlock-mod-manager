@@ -160,7 +160,7 @@ python examples/mod-source/build-fixtures.py
 ```sh
 node --test examples/mod-source/check.test.mjs
 cd apps/desktop
-cargo test --lib --no-default-features --features tauri-wry providers::native_sources::integration_fixture_tests
+cargo test --lib --no-default-features providers::native_sources::integration_fixture_tests
 ```
 
 The Rust fixtures serve these same documents over an isolated loopback HTTP

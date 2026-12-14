@@ -18,13 +18,14 @@ Any request reveals your IP address to the server that receives it. That applies
 | [deadlock-api](#deadlock-api)                | Hero and item data, Steam account IDs for Stats, match IDs and salts        | Partly on, see below      |
 | [Steam](#steam)                              | News requests; your Steam session if you enable Match Data Sharing          | Sharing off               |
 | [Discord](#discord)                          | Your current game state, through the Discord app on your PC                 | On                        |
+| [Chromium services](#chromium-services)      | Browser version, operating system, language and region                      | On                        |
 | [Google Analytics](#google-analytics)        | Feature usage events tied to a machine ID                                   | Off until you agree       |
 | [GitHub](#github)                            | Update checks, update downloads, the contributor list                       | On                        |
 | [Game servers](#game-servers)                | Pings, and downloads of the files a server requires                         | Only when you use Servers |
 
 ## What can identify you
 
-The app sends three identifiers. Nothing else it sends is tied to you.
+Deadlock Mod Manager uses three identifiers.
 
 - **Machine ID**, a value your operating system generates for this PC. Sent to Google Analytics if you enable analytics, and to Deadlock Mods when you share a profile or report a mod. Stored in the [`profiles`](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/packages/database/src/schema/profiles.ts) and [`reports`](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/packages/database/src/schema/reports.ts) tables.
 - **Steam account ID**, the numeric ID of your Steam account. Sent to deadlock-api for Stats and, if you enable it, Match Data Sharing.
@@ -116,6 +117,12 @@ The app reads your Steam account from local files and sends nothing to Steam to 
 ### Discord
 
 **Discord Game Presence** talks only to the Discord app on your PC. It shares your game state (menu, queue, match, or spectating), your hero, party size, how long you have been playing, and any custom text you set. Discord shows this on your profile. To show hero names and portraits, the app loads the hero list from deadlock-api about once a day. Turn it off under **Settings → Discord** (on by default).
+
+### Chromium services
+
+Deadlock Mod Manager includes Chromium (CEF) on every platform. Chromium can contact Google to check the time and update security and browser components. These requests can include your Chromium version, operating system, language and region.
+
+Turning off **Usage Analytics** leaves these browser requests enabled.
 
 ### Google Analytics
 

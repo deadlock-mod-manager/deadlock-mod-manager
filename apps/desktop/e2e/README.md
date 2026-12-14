@@ -2,7 +2,9 @@
 
 This harness launches the compiled Tauri application in a disposable, owned test world. Every filesystem root exposed to DMM is redirected beneath `.e2e/worlds`, production builds reject the E2E configuration variable, and E2E builds refuse to start without a validated configuration.
 
-The default and required provider is WDIO's embedded server. The external `tauri-driver` provider remains available for transport comparison when the host supports it. This follows [Tauri's current recommendation](https://v2.tauri.app/develop/tests/webdriver/): use `@wdio/tauri-service`, whose embedded provider works without a separate platform driver.
+Install [ChromeDriver](https://googlechromelabs.github.io/chrome-for-testing/) for the Chromium build bundled with CEF. Put `chromedriver` on `PATH` or set `DMM_E2E_CHROMEDRIVER` to the executable's absolute path. The doctor checks the major version against the `cef` crate in `Cargo.lock`. You can find the exact ChromeDriver version used by CI in [the desktop E2E setup action](../../../.github/actions/setup-desktop-e2e/action.yml).
+
+The supervisor starts a fresh CEF app and ChromeDriver on separate loopback ports for each phase. WebdriverIO uses WebDriver Classic and ChromeDriver attaches to the app through the Chrome DevTools Protocol (CDP). The harness checks the app's process ID and world before exercising it. Each phase writes separate `app-*.log`, `chromedriver-*.log` and `wdio-*.log` files to the world's `artifacts` directory. When running a prebuilt harness, keep the Chromium libraries, resources and locales beside the executable.
 
 ```powershell
 pnpm --filter @deadlock-mods/desktop e2e:build
@@ -10,15 +12,14 @@ pnpm --filter @deadlock-mods/desktop e2e:doctor
 pnpm --filter @deadlock-mods/desktop e2e:test
 pnpm --filter @deadlock-mods/desktop exec tsx e2e/cli.ts list
 pnpm --filter @deadlock-mods/desktop e2e:test -- --suite gamebanana --keep
-pnpm --filter @deadlock-mods/desktop e2e:qualify -- --provider embedded
-pnpm --filter @deadlock-mods/desktop e2e:qualify -- --provider external
+pnpm --filter @deadlock-mods/desktop e2e:qualify
 ```
 
 ## Linux
 
-The harness also runs on Linux/WebKitGTK through the same embedded provider. The E2E build redirects `TMPDIR` and the XDG data, config, cache and state directories into the world's `webview-data` root, so WebKitGTK, GTK and Mesa stay inside the disposable world. Scenarios declare their supported platforms; the native-input cases (`local-mod-lifecycle`, `profiles-pointer`, `profiles-keyboard`) and `filesystem-lock` (Windows `FileShare.None`) are Windows-only, and suites skip them elsewhere.
+CEF requires GTK 4 and an X11 display. Under Wayland, make sure XWayland provides `DISPLAY`. Each world keeps Chromium's profile in `webview-data` and has its own temporary and XDG directories. Suites skip cases that require Windows, including `filesystem-lock` (Windows `FileShare.None`).
 
-Install the Tauri build prerequisites (WebKitGTK 4.1, librsvg, appindicator, protobuf) plus Xvfb, then run headless:
+For headless runs, install the Tauri CEF build prerequisites, matching ChromeDriver, Xvfb and D-Bus.
 
 ```bash
 pnpm --filter @deadlock-mods/desktop e2e:build
@@ -195,7 +196,7 @@ pnpm --filter @deadlock-mods/desktop e2e:test -- --case profiles-keyboard --keep
 
 Each scenario moves Alpha's first mod to last through the ordering dialog, saves through the real Rust command, switches to Beta, restarts with Beta active, and switches back to Alpha. The oracle checks persisted profile and library state, manifest slots, exact file inventories, distinct VPK payload hashes, protected files, and active game search paths. Beta remains byte-identical to its initial fixture; Alpha remains byte-identical after its reorder while switching and restarting. Artifacts include `profiles-*.json` checkpoints and `native-input.log`.
 
-The pinned embedded driver's Windows pointer implementation dispatches mouse events, which do not activate Radix's pointer menu or dnd-kit's pointer sensor. These scenarios use the existing FlaUI helper for native clicks and dragging, and scan-code keyboard input for Space/Down/Down/Space. WebDriver focuses the keyboard handle and verifies DOM state. No core IPC response or application state is substituted. The helper validates the owned world, executable and PID, converts viewport coordinates with per-monitor DPI awareness, and requires the owned window to have focus before sending input. Run native scenarios serially on an interactive Windows desktop; they bring the test window to the foreground.
+These scenarios use the FlaUI helper for native clicks and dragging, and scan-code keyboard input for Space/Down/Down/Space. WebDriver focuses the keyboard handle and verifies DOM state. No core IPC response or application state is substituted. The helper validates the owned world, executable and PID, converts viewport coordinates with per-monitor DPI awareness, and requires the owned window to have focus before sending input. Run native scenarios serially on an interactive Windows desktop. They bring the test window to the foreground.
 
 Successful worlds are deleted after their artifacts and filesystem inventories are written. Failed worlds are retained and printed by the CLI. `--keep` retains a successful single run for inspection. Cleanup only operates on directories beneath `.e2e/worlds` whose manifest identifies the harness as owner. Each run records live changes in `artifacts/filesystem.ndjson` and writes complete before/after SHA-256 inventories for every managed root. Restoring a test means deleting its disposable world; a test never edits the developer's real installation.
 
@@ -306,7 +307,7 @@ pnpm --filter @deadlock-mods/desktop e2e:test -- --case grimoire-import --keep
 
 ## Filesystem recovery scenarios
 
-These cases run with the same `e2e:test -- --case <case> --keep` command after `e2e:build`. Run them serially on Windows/Wry.
+These cases run with the same `e2e:test -- --case <case> --keep` command after `e2e:build`. Run them serially on Windows.
 
 | Case | Behavior checked |
 | --- | --- |
@@ -325,7 +326,7 @@ Backups use UI controls. Filesystem mutations use the existing `reorder_mods_by_
 
 The compile-gated `e2e_faults` module only accepts a PID-bound arm file for the matching crash case in its owned world. It writes and syncs a checkpoint marker, then exits without running destructors. The supervisor verifies the marker's PID/run/profile, the exact stage/place/manifest journal, and the payloads still on disk. There is no crash hook in an ordinary build, no mocked core IPC, and no harness rewrite of a failed transaction's files or manifest.
 
-Ordinary M5 restarts close the main window through Tauri, wait for the process to exit, and verify the persisted profile store. WDIO's Windows teardown sends a terminating signal that can interrupt a store write during background hero detection; it is unsuitable for an ordinary restart. After proving process exit, the worker retires its dead WebDriver session so teardown does not send DELETE to the closed embedded server. Every phase still requires a zero WDIO exit status. Normal-exit evidence is checked again by the supervisor; timeouts, signals, missing markers, or failed assertions fail the run. Switching profiles creates `gameinfo.gi.bak`, which must match the initial gameinfo bytes exactly.
+Ordinary M5 restarts close the main window through Tauri, wait for the process to exit, and verify the persisted profile store. A forced exit can interrupt a store write during background hero detection. ChromeDriver stays alive until WDIO finishes session teardown. Every phase requires a zero WDIO exit status. The supervisor checks normal-exit evidence again and rejects missing markers, timeouts and failed assertions. Switching profiles creates `gameinfo.gi.bak`, which must match the initial gameinfo bytes exactly.
 
 Artifacts include `filesystem-baseline.json`, per-step `filesystem-*.json`, `filesystem-rollback.json`, `phase-completed-*.json`, backup evidence, and crash marker/journal/disk evidence. Lock handles are released in `finally`; the helper also has a bounded lifetime. Worlds with failures remain available for diagnosis. Synthetic profile archives contain no hero assets and are seeded as already indexed, keeping unrelated background discovery out of these scenarios.
 
@@ -444,7 +445,9 @@ runs it with fixed seeds, each as its own job: `0`, `887` and `4` on Windows, an
 entry to the matrix `include` in `.github/workflows/desktop-e2e.yml`. Failed
 worlds and artifacts are uploaded, so a failing seed can be replayed locally.
 
-## Qualification status
+## Previous Windows/Wry qualification
+
+These results predate the CEF migration. Run `e2e:qualify` against the current build to check ChromeDriver startup and teardown.
 
 All seven M5 cases passed repeated retry-free Windows/Wry worlds, with a fresh process for recovery and independent disk/store evidence. The final backup replace and merge cases each passed two consecutive worlds; the 100-mod shard case passed three consecutive worlds after fixing normal shutdown and preindexing the synthetic fixtures. Successful M5 worlds took approximately 20–26 seconds and had no unmatched fixture requests. These cases exposed two production defects that are fixed here: completed rollbacks left their transaction journal behind, and reorder bypassed the journal-aware manifest commit method. The Rust mod-manager suite and the harness suite both pass, including checks that reject wrong payloads, false shard ownership, unexpected files, and foreign/live crash markers.
 
@@ -455,10 +458,6 @@ The profile pointer and keyboard scenarios each passed three consecutive retry-f
 The local-mod lifecycle passed 10 consecutive retry-free Windows/Wry runs in 24.5–27.2 seconds per world, with two application processes per run. A final verification after adding bounded inventory retries for transient Windows file locks passed both the lifecycle and the intentional-timeout cleanup probe. The inventory still fails if a file remains locked; it never skips a locked file.
 
 The embedded provider passed 10 consecutive fresh-process runs on Windows/Wry with retries disabled, followed by an intentional timeout that was surfaced and torn down correctly. Fresh runs took 10.6–14.7 seconds (about 11.6 seconds on average), including world creation, application and driver startup, UI and Rust assertions, artifact capture, shutdown, and cleanup across every managed root.
-
-The external provider currently cannot be required on Windows hosts with WebView2 Runtime 150 or newer when the application runs elevated. WebView2 ignores the remote-debugging switch used by `tauri-driver`, so session creation times out even with a matching EdgeDriver. This is tracked upstream in [webdriverio/desktop-mobile#542](https://github.com/webdriverio/desktop-mobile/issues/542) with the Tauri fix in `wry#1782`. Keep embedded as the required provider until that upstream fix reaches DMM's Wry version.
-
-`@wdio/tauri-service` 1.3.0 also emits a non-fatal `sessionId is required` warning while clearing its mock store after an embedded session has already closed. It does not change the WDIO exit status or leave the application running. Treat it as service noise and remove this note when the package fixes its after-session cleanup.
 
 Native Windows dialogs are outside the webview DOM and cannot be driven by WebDriver. The lifecycle scenario uses the narrowly scoped FlaUI helper for picker selection while keeping the app's real dialog plugin and Rust continuation in the flow.
 

@@ -76,7 +76,7 @@ export const isAutoUpdateDisabled = async (): Promise<boolean> => {
   return await invoke("is_auto_update_disabled");
 };
 
-export const getRuntimeKind = async (): Promise<"wry" | "cef"> => {
+export const getRuntimeKind = async (): Promise<"cef"> => {
   return await invoke("get_runtime_kind");
 };
 

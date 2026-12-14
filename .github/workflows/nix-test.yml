@@ -7,6 +7,7 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "package.nix"
+      - "cef.nix"
       - "Cargo.toml"
       - "Cargo.lock"
       - "apps/desktop/**"
@@ -135,10 +136,20 @@ jobs:
           auto-merge: true
 
   build-nightly:
-    name: Build Nightly Package
+    name: Build and launch nightly (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: depot-ubuntu-24.04-8
+            cores: 8
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            cores: 4
     env:
-      NIX_BUILD_CORES: "8"
-    runs-on: depot-ubuntu-24.04-8
+      NIX_BUILD_CORES: ${{ matrix.cores }}
+    runs-on: ${{ matrix.runner }}
     needs: update-hashes
     steps:
       # Not nothing-but-nix: it's GitHub-hosted-only and leaves / with 2GB, which ENOSPCs the runner.
@@ -167,6 +178,7 @@ jobs:
 
       # The only job that pushes, so the cache holds nightly builds rather than CI tooling.
       - name: Use Cachix binary cache
+        if: matrix.arch == 'x86_64'
         uses: cachix/cachix-action@v18
         with:
           name: deadlock-mod-manager
@@ -174,12 +186,31 @@ jobs:
 
       - name: Build nightly package
         run: |
-          nix build .#nightly --print-build-logs
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          nix build .#nightly --cores "$NIX_BUILD_CORES" --print-build-logs
 
-      - name: Check binary
+      - name: Launch the packaged desktop
         run: |
-          nix run .#nightly -- --version || true
-          nix path-info .#nightly
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dbus-x11 x11-utils xauth xvfb
+          export HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash -eu <<'SH'
+          ./result/bin/deadlock-mod-manager > "$HOME/app.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for _ in {1..60}; do
+            kill -0 "$pid" 2>/dev/null || break
+            if xwininfo -root -tree | grep -F 'Deadlock Mod Manager'; then
+              sleep 5
+              kill -0 "$pid" 2>/dev/null && exit 0
+              break
+            fi
+            sleep 1
+          done
+          cat "$HOME/app.log"
+          exit 1
+          SH
 
       - name: Show package info
         run: |

@@ -36,7 +36,7 @@ When adding or reviewing a `useEffect`, read React's [You Might Not Need an Effe
 
 Let clear names, explicit types, and small functions explain what the code does. Add a comment only when it supplies information the code cannot express:
 
-- **External constraints and invariants**: platform or runtime quirks (Flatpak, WebKitGTK, Steam, Valve formats, CI coupling), ordering or concurrency requirements, and deliberate non-obvious tradeoffs.
+- **External constraints and invariants**: platform or runtime quirks (Flatpak, CEF, Steam, Valve formats, CI coupling), ordering or concurrency requirements, and deliberate non-obvious tradeoffs.
 - **Exported API contracts**: JSDoc or doc comments on public exports in shared packages or complex interfaces when behavior, units, or edge cases are not obvious from the signature. Keep unexported helpers self-describing through their names and types.
 - **Tracked debt**: link `TODO`, `FIXME`, `HACK`, and `XXX` notes to an issue (`TODO(#123)` or a URL) rather than leaving untracked reminders. Delete dead code instead of commenting it out; git history preserves it.
 - **Single source of facts**: rely on the constant or expression itself for defaults, timeouts, and limits rather than restating values in prose where they can drift, and structure multi-step code into named helpers rather than `Step 1:` / narrating comments.

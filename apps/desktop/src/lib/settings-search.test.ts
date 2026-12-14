@@ -135,13 +135,6 @@ describe("searchSettings by platform", () => {
     expect(titlesFor("tray", "windows")).toContain("settings.closeToTray");
   });
 
-  it("hides the Linux GPU toggle elsewhere", () => {
-    expect(titlesFor("gpu", "windows")).not.toContain(
-      "settings.linuxGpuCompat",
-    );
-    expect(titlesFor("gpu", "linux")).toContain("settings.linuxGpuCompat");
-  });
-
   it("finds the Wardrobe controls on Windows even when the Hero Skins page is hidden", () => {
     for (const query of [
       "next match",

@@ -7,11 +7,11 @@ pkgrel=1
 arch=('x86_64')
 url='https://github.com/deadlock-mod-manager/deadlock-mod-manager'
 license=('GPL-3.0-only')
-makedepends=('cargo' 'cargo-tauri' 'nodejs' 'pnpm' 'protobuf'
-             'libayatana-appindicator')
-depends=('webkit2gtk-4.1' 'cairo' 'desktop-file-utils' 'xdg-utils' 'gdk-pixbuf2'
-         'glib2' 'gtk3' 'libsoup3' 'pango' 'openssl' 'bzip2' 'hicolor-icon-theme'
-         'gst-plugins-good' 'glibc' 'libgcc' 'libstdc++' 'dbus')
+makedepends=('cargo' 'nodejs' 'pnpm' 'protobuf' 'cmake' 'ninja')
+depends=('gtk4' 'nss' 'nspr' 'alsa-lib' 'libcups' 'libxkbcommon-x11' 'mesa'
+         'desktop-file-utils' 'xdg-utils' 'hicolor-icon-theme' 'openssl' 'bzip2'
+         'glibc' 'libgcc' 'libstdc++' 'dbus' 'xdg-desktop-portal')
+optdepends=('xdg-desktop-portal-gtk: file dialogs on desktops without a portal backend')
 conflicts=('deadlock-modmanager-bin' 'deadlock-modmanager-git')
 source=("${pkgname}-${_pkgver}.tar.gz::https://github.com/deadlock-mod-manager/deadlock-mod-manager/archive/refs/tags/v${_pkgver}.tar.gz")
 sha256sums=('540ffc60e442027976ae2f0ea7f882b2647173fcb610ea77e31a6e1198e09544')
@@ -19,9 +19,7 @@ sha256sums=('540ffc60e442027976ae2f0ea7f882b2647173fcb610ea77e31a6e1198e09544')
 prepare() {
     cd "${srcdir}/deadlock-mod-manager-${_pkgver}/apps/desktop"
 
-    # v1.1.0's desktop install still pulls sharp via better-auth's next peer, and a
-    # system libvips makes sharp build from source with npm. Drop once _pkgver moves
-    # past 1.1.0.
+    # Prevent sharp from compiling against the host's libvips.
     export SHARP_IGNORE_GLOBAL_LIBVIPS=1
     # The root impeccable devDependency pulls puppeteer, whose postinstall downloads Chrome.
     export PUPPETEER_SKIP_DOWNLOAD=1
@@ -36,24 +34,30 @@ build() {
     export CXX=g++
     export CFLAGS+=" -ffat-lto-objects"
     export CXXFLAGS+=" -ffat-lto-objects"
-    export CARGO_TARGET_DIR=target
+    export CARGO_TARGET_DIR="${srcdir}/deadlock-mod-manager-${_pkgver}/apps/desktop/target"
     export VITE_API_URL="https://api.deadlockmods.app"
     export VITE_WEB_URL="https://deadlockmods.app"
     export VITE_AUTH_URL="https://auth.deadlockmods.app"
 
     cd "${srcdir}/deadlock-mod-manager-${_pkgver}/apps/desktop"
-    cargo tauri build --no-bundle -- --frozen
+    pnpm exec tauri build --no-bundle -- --frozen
 }
 
 package() {
     local _srcroot="${srcdir}/deadlock-mod-manager-${_pkgver}"
     local _tauri="${_srcroot}/apps/desktop/src-tauri"
+    local _release="${_srcroot}/apps/desktop/target/release"
+    local _lib="${pkgdir}/usr/lib/deadlock-modmanager"
 
     install -Dm644 "${_srcroot}/distribution/aur/deadlock-modmanager.desktop" \
         "${pkgdir}/usr/share/applications/deadlock-modmanager.desktop"
 
-    install -Dm755 "${_tauri}/target/release/deadlock-mod-manager" \
-        "${pkgdir}/usr/bin/deadlock-modmanager"
+    # Chromium loads its libraries and locale packs relative to the executable.
+    install -d "${pkgdir}/usr/bin" "${_lib}/locales"
+    install -m755 "${_release}"/{deadlock-mod-manager,libcef.so,libvk_swiftshader.so,libvulkan.so.1} "${_lib}"
+    install -m644 "${_release}"/{*.pak,icudtl.dat,v8_context_snapshot.bin,vk_swiftshader_icd.json} "${_lib}"
+    install -m644 "${_release}"/locales/*.pak "${_lib}/locales"
+    ln -s ../lib/deadlock-modmanager/deadlock-mod-manager "${pkgdir}/usr/bin/deadlock-modmanager"
     install -Dm644 "${_tauri}/icons/32x32.png" \
         "${pkgdir}/usr/share/icons/hicolor/32x32/apps/deadlock-modmanager.png"
     install -Dm644 "${_tauri}/icons/128x128.png" \

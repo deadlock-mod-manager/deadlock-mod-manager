@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { processExists, runProcess } from "./process-control";
+import { loopbackPort, withLoopbackServer } from "./cef";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -59,6 +60,103 @@ it("cleans up an interrupted process", async () => {
     expect(processExists(Number(result.output.split("\n")[0]))).toBe(false);
   } finally {
     clearTimeout(timer);
+  }
+});
+
+for (const fault of ["driver startup", "application shutdown"]) {
+  it(`reaps the app and rejects a failed ${fault}`, async () => {
+    const options = await setup();
+    const port = await loopbackPort();
+    let appPid = 0;
+    await expect(
+      withLoopbackServer(
+        {
+          ...options,
+          expectedExitCode: 0,
+          args: [
+            "-e",
+            `require("node:http").createServer((_, res) => res.end(String(process.pid))).listen(${port}, "127.0.0.1")`,
+          ],
+        },
+        `http://127.0.0.1:${port}/json/list`,
+        async (response) => {
+          appPid = Number(await response.text());
+          return true;
+        },
+        async (pid) => {
+          expect(pid).toBe(appPid);
+          if (fault === "application shutdown")
+            return { exitCode: 0, output: "" };
+          const driverPort = await loopbackPort();
+          return withLoopbackServer(
+            {
+              ...options,
+              outputPath: path.join(options.cwd, "driver.log"),
+              args: ["-e", "process.exit(7)"],
+            },
+            `http://127.0.0.1:${driverPort}/status`,
+            async () => true,
+            async () => {
+              throw new Error("Cannot run tests without a driver");
+            },
+          );
+        },
+      ),
+    ).rejects.toThrow(
+      fault === "driver startup" ? "exited with code 7" : "expected 0",
+    );
+    expect(processExists(appPid)).toBe(false);
+  });
+}
+
+it("keeps the CEF checkpoint exit code when the phase finishes before the app", async () => {
+  const options = await setup();
+  const port = await loopbackPort();
+  const launcher = `
+    const child = require("node:child_process").spawn(process.execPath,
+      ["-e", "setTimeout(()=>{},10000)"], { stdio: "inherit", windowsHide: true });
+    const fs = require("node:fs");
+    fs.writeFileSync("pid", String(child.pid));
+    fs.watch(".", (_, file) => {
+      if (file === "checkpoint") process.exit(86);
+    });
+    require("node:http").createServer((_, res) => res.end("ready"))
+      .listen(${port}, "127.0.0.1");
+  `;
+  // The synchronous write ends the phase before Node can deliver the exit
+  // event. The descendant still owns both output pipes at that point.
+  const script = `
+    import { withLoopbackServer } from ${JSON.stringify(new URL("./cef.ts", import.meta.url).href)};
+    import { writeFileSync } from "node:fs";
+    await withLoopbackServer({
+      ...${JSON.stringify(options)}, executable: process.execPath,
+      args: ["-e", ${JSON.stringify(launcher)}],
+      closeOutputOnExit: true, expectedExitCode: 86,
+    }, "http://127.0.0.1:${port}/json/list", async response => await response.text() === "ready", async () => {
+      writeFileSync(${JSON.stringify(path.join(options.cwd, "checkpoint"))}, "");
+      return { exitCode: 0, output: "" };
+    });
+  `;
+  try {
+    await promisify(execFile)(
+      "node",
+      ["--import", "tsx", "--input-type=module", "-e", script],
+      {
+        cwd: fileURLToPath(new URL("../../", import.meta.url)),
+        windowsHide: true,
+        timeout: 5000,
+      },
+    );
+    expect(await readFile(options.outputPath, "utf8")).not.toContain(
+      "Supervisor termination",
+    );
+  } finally {
+    const pid = z.coerce
+      .number()
+      .int()
+      .positive()
+      .parse(await readFile(path.join(options.cwd, "pid"), "utf8"));
+    if (processExists(pid)) process.kill(pid, "SIGKILL");
   }
 });
 

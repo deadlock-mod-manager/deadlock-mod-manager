@@ -50,8 +50,12 @@ const InstallerRow = ({
       ? download.installerType
       : null;
   const label = type ? t(`installer.types.${type}.label`) : download.filename;
-  const description = type ? t(`installer.types.${type}.description`) : "";
-  const runtime = getDownloadRuntime(download);
+  const description =
+    type === "portable" && download.filename.toLowerCase().endsWith(".zip")
+      ? t("installer.types.portable.extract")
+      : type
+        ? t(`installer.types.${type}.description`)
+        : "";
 
   const handleClick = () => {
     if (analytics.isEnabled) {
@@ -67,16 +71,13 @@ const InstallerRow = ({
       <div className='min-w-0 flex-1'>
         <p className='font-medium text-sm'>
           {label}
-          <span className='ml-2 rounded border px-1.5 py-0.5 font-normal text-muted-foreground text-xs'>
-            {t(`installer.runtime.${runtime}`)}
-          </span>
           {recommended && (
             <span className='ml-2 font-normal text-primary text-xs'>
               {t("installer.recommended")}
             </span>
           )}
         </p>
-        <p className='mt-0.5 truncate text-muted-foreground text-xs'>
+        <p className='mt-0.5 text-muted-foreground text-xs'>
           {description}
           <span aria-hidden='true'> · </span>
           <span className='tabular-nums'>{formatFileSize(download.size)}</span>
@@ -137,8 +138,10 @@ export const PlatformDownloads = ({
   return (
     <div className='divide-y rounded-xl border bg-card'>
       {platforms.map(({ id, name, icon: Icon }) => {
-        const { primary, alternative } = getPlatformInstallers(downloads, id);
-        const isLinux = id === "linux";
+        const installers = getPlatformInstallers(downloads, id);
+        const showLinuxRuntimeNote =
+          id === "linux" &&
+          installers.some((download) => getDownloadRuntime(download) === "cef");
 
         return (
           <div
@@ -151,7 +154,7 @@ export const PlatformDownloads = ({
                 <p className='mt-1 text-muted-foreground text-xs'>
                   {t(`platforms.${id}.requirements`)}
                 </p>
-                {isLinux && (
+                {showLinuxRuntimeNote && (
                   <p className='mt-1 text-muted-foreground text-xs'>
                     {t("platforms.linux.runtimeNote")}
                   </p>
@@ -170,13 +173,13 @@ export const PlatformDownloads = ({
             </div>
 
             <div className='min-w-0'>
-              {primary.length === 0 ? (
+              {installers.length === 0 ? (
                 <p className='py-3 text-muted-foreground text-sm'>
                   {t("platforms.noBuilds", { platform: name })}
                 </p>
               ) : (
                 <ul className='divide-y divide-border/60'>
-                  {primary.map((download, index) => (
+                  {installers.map((download, index) => (
                     <InstallerRow
                       download={download}
                       key={download.filename}
@@ -186,33 +189,6 @@ export const PlatformDownloads = ({
                     />
                   ))}
                 </ul>
-              )}
-
-              {alternative.length > 0 && (
-                <div className='border-border/60 border-t pt-3'>
-                  <p className='text-muted-foreground text-xs'>
-                    {isLinux
-                      ? t("platforms.linux.alternative")
-                      : t("platforms.experimental", {
-                          total: alternative.length,
-                        })}
-                  </p>
-                  <p className='py-1 text-muted-foreground text-xs'>
-                    {isLinux
-                      ? t("platforms.linux.alternativeDescription")
-                      : t("platforms.experimentalDescription")}
-                  </p>
-                  <ul className='divide-y divide-border/60'>
-                    {alternative.map((download) => (
-                      <InstallerRow
-                        download={download}
-                        key={download.filename}
-                        signature={findSignatureFor(downloads, download)}
-                        version={version}
-                      />
-                    ))}
-                  </ul>
-                </div>
               )}
             </div>
           </div>

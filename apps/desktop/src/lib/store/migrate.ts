@@ -880,6 +880,13 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete state.developerMode;
     },
   },
+  {
+    to: 54,
+    label: "remove-linux-gpu-workaround",
+    apply: (state) => {
+      delete state.linuxGpuOptimization;
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;
