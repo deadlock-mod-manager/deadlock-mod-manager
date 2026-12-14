@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use hero_parser::HERO_PATH_PREFIXES;
 use vpk_parser::VpkParser;
 
 use crate::errors::Error;
@@ -92,7 +93,10 @@ fn sort_store_candidates(candidates: &mut [PathBuf]) {
 /// them. The hero table's file names then rule out accessories such as a shield.
 fn is_body_model(path: &str, body_names: Option<&HashSet<String>>) -> bool {
   let path = path.to_ascii_lowercase();
-  if !path.starts_with("models/heroes") || !path.ends_with(".vmdl_c") {
+  let in_hero_folder = HERO_PATH_PREFIXES
+    .iter()
+    .any(|prefix| path.starts_with(prefix));
+  if !in_hero_folder || !path.ends_with(".vmdl_c") {
     return false;
   }
   match body_names {
@@ -269,7 +273,11 @@ mod tests {
         "pak10_dir.vpk",
         "models/heroes_wip/bookworm/bookworm_shield.vmdl_c",
       ),
-      write_vpk(dir, "pak11_dir.vpk", "models/custom/hero/bookworm.vmdl_c"),
+      write_vpk(
+        dir,
+        "pak11_dir.vpk",
+        "models/heroes_custom/bookworm/bookworm.vmdl_c",
+      ),
       write_vpk(
         dir,
         "pak12_dir.vpk",
