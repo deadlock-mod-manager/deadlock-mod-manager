@@ -112,6 +112,14 @@ export const featureFlagDefinitions: FeatureFlagDefinition[] = [
     exposed: true,
   },
   {
+    name: "nightly-advisory",
+    description:
+      "Stable version nightly users are advised to switch back to; empty for none",
+    type: "string",
+    defaultValue: "",
+    exposed: true,
+  },
+  {
     name: "gamebanana-direct-client",
     description: "Read the desktop mod catalog directly from GameBanana",
     type: "boolean",
