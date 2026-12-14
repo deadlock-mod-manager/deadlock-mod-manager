@@ -106,10 +106,8 @@ yay -S deadlock-modmanager
 # Nix nightly (prebuilt via the deadlock-mod-manager Cachix cache)
 nix run github:deadlock-mod-manager/deadlock-mod-manager#nightly
 
-# Gentoo (third-party ::deftera overlay)
-sudo eselect repository add deftera git https://github.com/Deftera186/deftera-overlay.git
-sudo emaint sync --repo deftera
-sudo emerge -av games-util/deadlock-modmanager-bin
+# Gentoo (download the Flatpak from GitHub Releases first)
+flatpak install ./deadlock-mod-manager.flatpak
 ```
 
 See the [installation guide](https://docs.deadlockmods.app/using-mod-manager/installation) for platform-specific steps, the portable Windows ZIP and the development AUR package.
