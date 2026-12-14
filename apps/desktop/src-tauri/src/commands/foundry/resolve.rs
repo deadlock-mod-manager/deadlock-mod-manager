@@ -11,6 +11,7 @@ use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 use crate::commands::state::MANAGER;
 
 use super::paint::is_weapon_path;
+use super::vdata::canonical_body_file_names;
 
 /// Recursively collect `.vpk` files under `dir` (bounded depth), skipping the
 /// multi-part companion archives (`*_NNN.vpk`) so only dir/standalone VPKs match.
@@ -87,25 +88,44 @@ fn sort_store_candidates(candidates: &mut [PathBuf]) {
   });
 }
 
-fn has_hero_body_model(vpk: &Path) -> bool {
+/// Matches bodies the way the preview picks them: by the hero table's file
+/// name, so accessories don't count and relocated bodies do. Without the table,
+/// any non-weapon model under `models/heroes*` counts.
+fn is_body_model(path: &str, body_names: Option<&HashSet<String>>) -> bool {
+  let path = path.to_ascii_lowercase();
+  if !path.ends_with(".vmdl_c") {
+    return false;
+  }
+  match body_names {
+    Some(names) => names.contains(path.rsplit('/').next().unwrap_or(&path)),
+    None => path.starts_with("models/heroes") && !is_weapon_path(&path),
+  }
+}
+
+fn has_body_model(vpk: &Path, body_names: Option<&HashSet<String>>) -> bool {
   VpkParser::parse_directory_from_file(vpk).is_ok_and(|entries| {
-    entries.iter().any(|entry| {
-      let path = entry.full_path.to_ascii_lowercase();
-      path.starts_with("models/heroes") && path.ends_with(".vmdl_c") && !is_weapon_path(&path)
-    })
+    entries
+      .iter()
+      .any(|entry| is_body_model(&entry.full_path, body_names))
   })
 }
 
 /// A skin split across several VPKs keeps its body model in only one of them,
 /// so prefer that one and fall back to the first candidate.
-fn pick_primary_vpk(candidates: &[PathBuf]) -> Option<&PathBuf> {
+fn pick_primary_vpk(
+  candidates: &[PathBuf],
+  load_body_names: impl FnOnce() -> Option<HashSet<String>>,
+) -> Option<&PathBuf> {
   match candidates {
     [] => None,
     [only] => Some(only),
-    _ => candidates
-      .iter()
-      .find(|candidate| has_hero_body_model(candidate))
-      .or(candidates.first()),
+    _ => {
+      let body_names = load_body_names();
+      candidates
+        .iter()
+        .find(|candidate| has_body_model(candidate, body_names.as_ref()))
+        .or(candidates.first())
+    }
   }
 }
 
@@ -176,7 +196,7 @@ pub fn foundry_resolve_mod_vpk(
     }
   }
 
-  let Some(chosen) = pick_primary_vpk(&candidates) else {
+  let Some(chosen) = pick_primary_vpk(&candidates, canonical_body_file_names) else {
     return Err(Error::InvalidInput(format!(
       "no VPK found for mod {mod_id}"
     )));
@@ -225,6 +245,48 @@ mod tests {
       ),
     ];
 
-    assert_eq!(pick_primary_vpk(&candidates), Some(&candidates[2]));
+    assert_eq!(pick_primary_vpk(&candidates, || None), Some(&candidates[2]));
+  }
+
+  fn bookworm_body() -> Option<HashSet<String>> {
+    Some(HashSet::from(["bookworm.vmdl_c".to_string()]))
+  }
+
+  #[test]
+  fn an_accessory_model_does_not_count_as_the_body() {
+    let addons = tempfile::tempdir().unwrap();
+    let dir = addons.path();
+    let candidates = [
+      write_vpk(
+        dir,
+        "pak10_dir.vpk",
+        "models/heroes_wip/bookworm/bookworm_shield.vmdl_c",
+      ),
+      write_vpk(
+        dir,
+        "pak11_dir.vpk",
+        "models/heroes_wip/bookworm/bookworm.vmdl_c",
+      ),
+    ];
+
+    assert_eq!(
+      pick_primary_vpk(&candidates, bookworm_body),
+      Some(&candidates[1])
+    );
+  }
+
+  #[test]
+  fn a_relocated_body_counts_as_the_body() {
+    let addons = tempfile::tempdir().unwrap();
+    let dir = addons.path();
+    let candidates = [
+      write_vpk(dir, "pak10_dir.vpk", "materials/bookworm/body_color.vtex_c"),
+      write_vpk(dir, "pak11_dir.vpk", "models/custom/hero/bookworm.vmdl_c"),
+    ];
+
+    assert_eq!(
+      pick_primary_vpk(&candidates, bookworm_body),
+      Some(&candidates[1])
+    );
   }
 }

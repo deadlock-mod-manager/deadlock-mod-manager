@@ -18,7 +18,7 @@
 //! Rem's is `familiar_wip`, and the reworked heroes land in `heroes_wip` rather
 //! than on their stale `heroes_staging` twin.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -188,6 +188,17 @@ pub(crate) fn canonical_model_entry(hero_name: &str) -> Option<String> {
   codename_candidates(hero_name)
     .into_iter()
     .find_map(|codename| models.get(&codename).cloned())
+}
+
+/// Lowercase file names of every hero body in the table, such as `bookworm.vmdl_c`.
+pub(crate) fn canonical_body_file_names() -> Option<HashSet<String>> {
+  let models = hero_models()?;
+  Some(
+    models
+      .values()
+      .map(|path| file_name_of(&path.to_ascii_lowercase()).to_string())
+      .collect(),
+  )
 }
 
 fn file_name_of(path: &str) -> &str {
