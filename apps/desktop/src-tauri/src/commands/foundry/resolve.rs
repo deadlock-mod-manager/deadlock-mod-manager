@@ -3,10 +3,14 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use vpk_parser::VpkParser;
+
 use crate::errors::Error;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 
 use crate::commands::state::MANAGER;
+
+use super::paint::is_weapon_path;
 
 /// Recursively collect `.vpk` files under `dir` (bounded depth), skipping the
 /// multi-part companion archives (`*_NNN.vpk`) so only dir/standalone VPKs match.
@@ -83,6 +87,28 @@ fn sort_store_candidates(candidates: &mut [PathBuf]) {
   });
 }
 
+fn has_hero_body_model(vpk: &Path) -> bool {
+  VpkParser::parse_directory_from_file(vpk).is_ok_and(|entries| {
+    entries.iter().any(|entry| {
+      let path = entry.full_path.to_ascii_lowercase();
+      path.starts_with("models/heroes") && path.ends_with(".vmdl_c") && !is_weapon_path(&path)
+    })
+  })
+}
+
+/// A skin split across several VPKs keeps its body model in only one of them,
+/// so prefer that one and fall back to the first candidate.
+fn pick_primary_vpk(candidates: &[PathBuf]) -> Option<&PathBuf> {
+  match candidates {
+    [] => None,
+    [only] => Some(only),
+    _ => candidates
+      .iter()
+      .find(|candidate| has_hero_body_model(candidate))
+      .or(candidates.first()),
+  }
+}
+
 /// Resolve the absolute path to a mod's primary VPK from the DMM mod store
 /// (`<app_local_data>/mods/<mod_id>/`). Downloaded mods keep their VPK under
 /// `verified-vpk/`, local mods under `files/`, so the whole mod folder is
@@ -150,7 +176,7 @@ pub fn foundry_resolve_mod_vpk(
     }
   }
 
-  let Some(chosen) = candidates.first() else {
+  let Some(chosen) = pick_primary_vpk(&candidates) else {
     return Err(Error::InvalidInput(format!(
       "no VPK found for mod {mod_id}"
     )));
@@ -163,4 +189,42 @@ pub fn foundry_resolve_mod_vpk(
   );
 
   Ok(chosen.to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+  use std::fs;
+
+  use super::*;
+
+  fn write_vpk(dir: &Path, name: &str, entry: &str) -> PathBuf {
+    let source = tempfile::tempdir().unwrap();
+    let file = source.path().join(entry);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, b"data").unwrap();
+    let vpk = dir.join(name);
+    vpkmanager::pack_directory(source.path(), &vpk).unwrap();
+    vpk
+  }
+
+  #[test]
+  fn a_split_skin_resolves_to_the_vpk_with_the_body_model() {
+    let addons = tempfile::tempdir().unwrap();
+    let dir = addons.path();
+    let candidates = [
+      write_vpk(dir, "pak56_dir.vpk", "materials/magician/body_color.vtex_c"),
+      write_vpk(
+        dir,
+        "pak57_dir.vpk",
+        "models/abilities/rabbit/rabbit.vmdl_c",
+      ),
+      write_vpk(
+        dir,
+        "pak58_dir.vpk",
+        "models/heroes_staging/magician_v2/magician.vmdl_c",
+      ),
+    ];
+
+    assert_eq!(pick_primary_vpk(&candidates), Some(&candidates[2]));
+  }
 }
