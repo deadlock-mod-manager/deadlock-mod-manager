@@ -1,11 +1,12 @@
 # Maintainer: stormix <hello@stormix.co>
 pkgname=deadlock-modmanager-git
 pkgver=1.0.0.r16.g2868189
-pkgrel=4
+pkgrel=5
 pkgdesc='A mod manager for the Valve game Deadlock (git)'
 arch=('x86_64')
 url='https://github.com/deadlock-mod-manager/deadlock-mod-manager'
 license=('GPL-3.0-only')
+options=('!debug')
 makedepends=('git' 'cargo' 'nodejs' 'pnpm' 'protobuf' 'cmake' 'ninja')
 depends=('gtk4' 'nss' 'nspr' 'alsa-lib' 'libcups' 'libxkbcommon-x11' 'mesa'
          'desktop-file-utils' 'xdg-utils' 'hicolor-icon-theme' 'openssl' 'bzip2'
@@ -38,6 +39,9 @@ build() {
     export CFLAGS+=" -ffat-lto-objects"
     export CXXFLAGS+=" -ffat-lto-objects"
     export CARGO_TARGET_DIR="${srcdir}/${pkgname}/apps/desktop/target"
+    # Match the nightly build to limit peak memory during linking.
+    export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-thin}"
+    export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-16}"
     export VITE_API_URL="https://api.deadlockmods.app"
     export VITE_WEB_URL="https://deadlockmods.app"
     export VITE_AUTH_URL="https://auth.deadlockmods.app"

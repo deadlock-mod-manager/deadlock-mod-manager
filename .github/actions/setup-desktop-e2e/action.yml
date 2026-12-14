@@ -42,6 +42,10 @@ runs:
         curl --fail --silent --show-error --retry 3 --output chromedriver.zip \
           "https://storage.googleapis.com/chrome-for-testing-public/$DRIVER_VERSION/$platform/chromedriver-$platform.zip"
         echo "$sha256  chromedriver.zip" | sha256sum --check
-        unzip -q chromedriver.zip
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          pwsh -NoProfile -NonInteractive -Command 'Expand-Archive -LiteralPath chromedriver.zip -DestinationPath .'
+        else
+          unzip -q chromedriver.zip
+        fi
         "./chromedriver-$platform/$driver" --version
         echo "DMM_E2E_CHROMEDRIVER=$RUNNER_TEMP/chromedriver-$platform/$driver" >> "$GITHUB_ENV"
