@@ -192,16 +192,15 @@ pub(crate) fn canonical_model_entry(hero_name: &str) -> Option<String> {
 
 /// Lowercase file names of every hero body in the table, such as `bookworm.vmdl_c`.
 pub(crate) fn canonical_body_file_names() -> Option<HashSet<String>> {
-  let models = hero_models()?;
-  Some(
+  hero_models().map(|models| {
     models
       .values()
-      .map(|path| file_name_of(&path.to_ascii_lowercase()).to_string())
-      .collect(),
-  )
+      .map(|path| file_name_of(path).to_ascii_lowercase())
+      .collect()
+  })
 }
 
-fn file_name_of(path: &str) -> &str {
+pub(super) fn file_name_of(path: &str) -> &str {
   path.rsplit('/').next().unwrap_or(path)
 }
 

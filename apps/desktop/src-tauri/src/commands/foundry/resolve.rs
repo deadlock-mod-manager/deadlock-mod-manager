@@ -11,7 +11,7 @@ use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 use crate::commands::state::MANAGER;
 
 use super::paint::is_weapon_path;
-use super::vdata::canonical_body_file_names;
+use super::vdata::{canonical_body_file_names, file_name_of};
 
 /// Recursively collect `.vpk` files under `dir` (bounded depth), skipping the
 /// multi-part companion archives (`*_NNN.vpk`) so only dir/standalone VPKs match.
@@ -88,16 +88,15 @@ fn sort_store_candidates(candidates: &mut [PathBuf]) {
   });
 }
 
-/// Matches bodies the way the preview picks them: by the hero table's file
-/// name, so accessories don't count and relocated bodies do. Without the table,
-/// any non-weapon model under `models/heroes*` counts.
+/// Hero table bodies match by file name, so accessories such as a shield don't
+/// count and a body a mod relocated outside `models/heroes` does.
 fn is_body_model(path: &str, body_names: Option<&HashSet<String>>) -> bool {
   let path = path.to_ascii_lowercase();
   if !path.ends_with(".vmdl_c") {
     return false;
   }
   match body_names {
-    Some(names) => names.contains(path.rsplit('/').next().unwrap_or(&path)),
+    Some(names) => names.contains(file_name_of(&path)),
     None => path.starts_with("models/heroes") && !is_weapon_path(&path),
   }
 }
@@ -135,7 +134,19 @@ fn pick_primary_vpk(
 /// scanned. Installed mods may no longer have a cached VPK, so the active
 /// profile's addons folder is used as a fallback.
 #[tauri::command]
-pub fn foundry_resolve_mod_vpk(
+pub async fn foundry_resolve_mod_vpk(
+  mod_id: String,
+  installed_vpks: Option<Vec<String>>,
+  profile_folder: Option<String>,
+) -> Result<String, Error> {
+  tauri::async_runtime::spawn_blocking(move || {
+    resolve_mod_vpk(mod_id, installed_vpks, profile_folder)
+  })
+  .await
+  .map_err(|e| Error::InvalidInput(format!("VPK resolve task failed: {e}")))?
+}
+
+fn resolve_mod_vpk(
   mod_id: String,
   installed_vpks: Option<Vec<String>>,
   profile_folder: Option<String>,
@@ -228,7 +239,7 @@ mod tests {
   }
 
   #[test]
-  fn a_split_skin_resolves_to_the_vpk_with_the_body_model() {
+  fn without_the_hero_table_a_split_skin_resolves_to_the_heroes_model() {
     let addons = tempfile::tempdir().unwrap();
     let dir = addons.path();
     let candidates = [
@@ -248,12 +259,8 @@ mod tests {
     assert_eq!(pick_primary_vpk(&candidates, || None), Some(&candidates[2]));
   }
 
-  fn bookworm_body() -> Option<HashSet<String>> {
-    Some(HashSet::from(["bookworm.vmdl_c".to_string()]))
-  }
-
   #[test]
-  fn an_accessory_model_does_not_count_as_the_body() {
+  fn the_hero_table_skips_accessories_and_accepts_relocated_bodies() {
     let addons = tempfile::tempdir().unwrap();
     let dir = addons.path();
     let candidates = [
@@ -262,27 +269,9 @@ mod tests {
         "pak10_dir.vpk",
         "models/heroes_wip/bookworm/bookworm_shield.vmdl_c",
       ),
-      write_vpk(
-        dir,
-        "pak11_dir.vpk",
-        "models/heroes_wip/bookworm/bookworm.vmdl_c",
-      ),
-    ];
-
-    assert_eq!(
-      pick_primary_vpk(&candidates, bookworm_body),
-      Some(&candidates[1])
-    );
-  }
-
-  #[test]
-  fn a_relocated_body_counts_as_the_body() {
-    let addons = tempfile::tempdir().unwrap();
-    let dir = addons.path();
-    let candidates = [
-      write_vpk(dir, "pak10_dir.vpk", "materials/bookworm/body_color.vtex_c"),
       write_vpk(dir, "pak11_dir.vpk", "models/custom/hero/bookworm.vmdl_c"),
     ];
+    let bookworm_body = || Some(HashSet::from(["bookworm.vmdl_c".to_string()]));
 
     assert_eq!(
       pick_primary_vpk(&candidates, bookworm_body),
