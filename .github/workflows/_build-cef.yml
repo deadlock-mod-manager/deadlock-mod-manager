@@ -252,8 +252,17 @@ jobs:
             package=${packages[0]}
             if [ "$format" = deb ]; then
               dpkg-deb --contents "$package" > "$RUNNER_TEMP/$format.files"
+              requires=$(dpkg-deb --field "$package" Depends | sed 's/, */\n/g')
+              gles=libgles2
             else
               rpm -qlp "$package" > "$RUNNER_TEMP/$format.files"
+              requires=$(rpm -qp --requires "$package")
+              gles='libGLESv2.so.2()(64bit)'
+            fi
+            # GTK loads GLES at startup through libepoxy, so ldd misses it.
+            if ! grep -Fxq "$gles" <<< "$requires"; then
+              echo "::error::$package is missing the $gles dependency"
+              exit 1
             fi
             for file in libcef.so locales/en-US.pak icudtl.dat; do
               if ! grep -Fq "/$file" "$RUNNER_TEMP/$format.files"; then
