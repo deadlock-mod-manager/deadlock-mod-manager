@@ -88,7 +88,9 @@ diesel_migrations = "2.3.2"
 libsqlite3-sys = { version = "0.38", features = ["bundled"] }
 futures = "0.3"
 # Let the desktop portal own dialogs outside Chromium's GTK event loop.
-tauri-plugin-dialog = { version = "3.0.0-alpha.4", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-dialog = { version = "3.0.0-alpha.4", default-features = false, features = [
+  "xdg-portal",
+] }
 memchr = "2.8.0"
 notify = "8.2.0"
 clap = { version = "4.6", features = ["derive"] }
@@ -110,7 +112,9 @@ dmm-plugin-runtime = { path = "../../../packages/plugin-runtime", optional = tru
 tempfile = "3.27.0"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
-tauri-plugin-single-instance = { version = "3.0.0-alpha.3", features = ["deep-link"] }
+tauri-plugin-single-instance = { version = "3.0.0-alpha.3", features = [
+  "deep-link",
+] }
 
 # No tray on Linux: GNOME hides tray icons without an extension, and the
 # appindicator library isn't available everywhere the app ships
