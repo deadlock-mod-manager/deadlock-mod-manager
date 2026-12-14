@@ -57,7 +57,7 @@ impl GameBananaClient {
     Self::with_base_and_config(api_base, legacy_api_base, TransportConfig::default())
   }
 
-  fn with_base_and_config(
+  pub(super) fn with_base_and_config(
     api_base: String,
     legacy_api_base: String,
     config: TransportConfig,
@@ -179,29 +179,39 @@ impl GameBananaClient {
     submissions: &[SubmissionRef],
     cancel: &CancellationToken,
   ) -> Result<Vec<Option<BulkHydration>>, Error> {
-    let url = item_data_url(
-      &self.legacy_api_base,
-      submissions,
-      BULK_FIELDS,
-      MAX_HYDRATION_ITEMS,
-      "bulk hydration",
-    )?;
-    let value = self
-      .transport
-      .get_json::<serde_json::Value>("bulk hydration", url, cancel)
-      .await?;
-    if let Some(error) = core_error(&value) {
-      return Err(Error::ProviderInvalidResponse(format!(
-        "bulk hydration failed: {error}"
-      )));
+    let url = |items: &[SubmissionRef]| {
+      item_data_url(
+        &self.legacy_api_base,
+        items,
+        BULK_FIELDS,
+        MAX_HYDRATION_ITEMS,
+        "bulk hydration",
+      )
+    };
+    let request = url(submissions)?;
+    if submissions.len() == 1 {
+      let value = self
+        .transport
+        .get_json("bulk hydration", request, cancel)
+        .await?;
+      return parse_hydration(value, 1);
     }
-    let records = BulkHydration::parse_many(value);
-    if records.len() != submissions.len() {
-      return Err(Error::ProviderInvalidResponse(format!(
-        "bulk hydration returned {} records for {} submissions",
-        records.len(),
-        submissions.len()
-      )));
+    if let Some(value) = self
+      .transport
+      .get_batch_json("bulk hydration", request, cancel)
+      .await?
+    {
+      return parse_hydration(value, submissions.len());
+    }
+
+    // Split only once. Validate each half before joining because results are positional.
+    let mut records = Vec::with_capacity(submissions.len());
+    for batch in submissions.chunks(submissions.len().div_ceil(2)) {
+      let value = self
+        .transport
+        .get_json("bulk hydration", url(batch)?, cancel)
+        .await?;
+      records.extend(parse_hydration(value, batch.len())?);
     }
     Ok(records)
   }
@@ -289,6 +299,25 @@ impl GameBananaClient {
     }
     Ok(records)
   }
+}
+
+fn parse_hydration(
+  value: serde_json::Value,
+  expected: usize,
+) -> Result<Vec<Option<BulkHydration>>, Error> {
+  if let Some(error) = core_error(&value) {
+    return Err(Error::ProviderInvalidResponse(format!(
+      "bulk hydration failed: {error}"
+    )));
+  }
+  let records = BulkHydration::parse_many(value);
+  if records.len() != expected {
+    return Err(Error::ProviderInvalidResponse(format!(
+      "bulk hydration returned {} records for {expected} submissions",
+      records.len()
+    )));
+  }
+  Ok(records)
 }
 
 fn index_url(

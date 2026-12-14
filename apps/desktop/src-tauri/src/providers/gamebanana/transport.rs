@@ -95,6 +95,27 @@ impl GameBananaTransport {
       .await
   }
 
+  /// A truncated batch can be cached. Return None so the caller can request smaller batches.
+  pub(super) async fn get_batch_json(
+    &self,
+    operation: &'static str,
+    url: reqwest::Url,
+    cancel: &CancellationToken,
+  ) -> Result<Option<serde_json::Value>, Error> {
+    self
+      .fetch(
+        operation,
+        url,
+        cancel,
+        false,
+        |response| match parse_json_body(&response.body) {
+          Err(error) if error.is_eof() => Ok(None),
+          result => result.map(Some),
+        },
+      )
+      .await
+  }
+
   pub async fn get_json_or_rejection<T>(
     &self,
     operation: &'static str,
@@ -317,8 +338,11 @@ impl RequestBudget {
   async fn acquire(&self, cancel: &CancellationToken) -> Result<(), Error> {
     loop {
       let wait = {
-        let now = Instant::now();
         let mut requests = self.requests.lock().await;
+        if cancel.is_cancelled() {
+          return Err(Error::ProviderCancelled);
+        }
+        let now = Instant::now();
         while requests
           .front()
           .is_some_and(|timestamp| now.duration_since(*timestamp) >= self.window)
@@ -396,6 +420,8 @@ mod tests {
     parse_retry_after, retry_delay,
   };
   use crate::errors::Error;
+  use crate::providers::SubmissionRef;
+  use crate::providers::gamebanana::GameBananaClient;
   use flate2::Compression;
   use flate2::write::GzEncoder;
   use serde_json::{Value, json};
@@ -449,6 +475,13 @@ mod tests {
       waiter.await.unwrap(),
       Err(crate::errors::Error::ProviderCancelled)
     ));
+
+    let available = RequestBudget::new(1, Duration::from_secs(60));
+    assert!(matches!(
+      available.acquire(&cancel).await,
+      Err(Error::ProviderCancelled)
+    ));
+    assert!(available.requests.lock().await.is_empty());
   }
 
   #[tokio::test]
@@ -603,6 +636,42 @@ mod tests {
     let invalid = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnope").await;
     let result = transport.get_json::<Value>("index", invalid, &cancel).await;
     assert!(matches!(result, Err(Error::ProviderInvalidResponse(_))));
+  }
+
+  #[tokio::test]
+  async fn cached_truncation_splits_hydration_without_shifting_missing_records() {
+    let (url, _) = serve_with(3, |_, request| {
+      let ids = reqwest::Url::parse(&format!(
+        "http://localhost{}",
+        request.split_whitespace().nth(1).unwrap()
+      ))
+      .unwrap()
+      .query_pairs()
+      .filter(|(key, _)| key == "itemid[]")
+      .map(|(_, id)| id.parse::<u64>().unwrap())
+      .collect::<Vec<_>>();
+      let body = match ids.as_slice() {
+        [11, 12, 13] => r#"[["truncated"#,
+        [11, 12] => r#"[["First",1,"","","","",[]],null]"#,
+        [13] => r#"{"name":"Last","downloads":3}"#,
+        _ => panic!("unexpected batch {ids:?}"),
+      };
+      http_ok(None, body.as_bytes())
+    })
+    .await;
+    let base = url.join("/").unwrap().to_string();
+    let client =
+      GameBananaClient::with_base_and_config(base.clone(), base, TransportConfig::default())
+        .unwrap();
+    let submissions = ["11", "12", "13"].map(|id| SubmissionRef::parse_slug(id).unwrap());
+    let records = client
+      .bulk_hydrate(&submissions, &CancellationToken::new())
+      .await
+      .unwrap();
+    assert_eq!(records.len(), 3);
+    assert_eq!(records[0].as_ref().unwrap().name, "First");
+    assert!(records[1].is_none());
+    assert_eq!(records[2].as_ref().unwrap().name, "Last");
   }
 
   #[tokio::test]
