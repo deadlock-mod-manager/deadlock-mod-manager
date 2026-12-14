@@ -2,6 +2,58 @@ pub type AppRuntime = tauri_runtime_cef::CefRuntime;
 
 pub type AppHandle = tauri::AppHandle<AppRuntime>;
 
+/// Chromium can wait for KWallet or a desktop portal before loading the app.
+/// Mapping an empty main window then can hide the prompt behind it.
+#[cfg(target_os = "linux")]
+pub fn defer_main_window(
+  builder: tauri::Builder<AppRuntime>,
+  context: &mut tauri::Context<AppRuntime>,
+) -> tauri::Builder<AppRuntime> {
+  use std::{sync::Arc, time::Duration};
+  use tauri::webview::PageLoadEvent;
+  use tokio::sync::Notify;
+
+  let Some(main) = context
+    .config_mut()
+    .app
+    .windows
+    .iter_mut()
+    .find(|window| window.label == "main" && window.visible)
+  else {
+    return builder;
+  };
+  main.visible = false;
+
+  let loaded = Arc::new(Notify::new());
+  let ready = loaded.clone();
+  builder.plugin(
+    tauri::plugin::Builder::<AppRuntime>::new("linux-startup")
+      .on_page_load(move |webview, page| {
+        // CEF first loads an internal data: URL before the app document.
+        if webview.label() == "main"
+          && matches!(page.url().scheme(), "http" | "https")
+          && matches!(page.event(), PageLoadEvent::Finished)
+        {
+          loaded.notify_one();
+        }
+      })
+      .on_window_ready(move |window| {
+        if window.label() != "main" {
+          return;
+        }
+        let ready = ready.clone();
+        tauri::async_runtime::spawn(async move {
+          // A failed navigation must still leave a window the user can close.
+          let _ = tokio::time::timeout(Duration::from_secs(60), ready.notified()).await;
+          if let Err(error) = window.show() {
+            log::error!("[CEF] Could not show the main window: {error}");
+          }
+        });
+      })
+      .build(),
+  )
+}
+
 /// Chromium can't create its sandbox inside Flatpak's, and the runtime only
 /// detects that case for AppImages. It also ignores Chromium switches passed on
 /// the real command line, so `--no-sandbox` has to be set here. On Linux this

@@ -94,6 +94,10 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   updater_channel::apply_to_context(&mut context);
 
   builder = builder.runtime(app_runtime::cef_runtime(&context.config().identifier));
+  #[cfg(target_os = "linux")]
+  {
+    builder = app_runtime::defer_main_window(builder, &mut context);
+  }
 
   let log_file_target = runtime_environment::current()
     .e2e()

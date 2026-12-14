@@ -23,6 +23,17 @@ const persistedStateSchema = z.object({
 describe("DMM native smoke", () => {
   it("clicks through the About UI and reaches Rust IPC", async () => {
     const application = await startApplication();
+    // CDP can drive the page even when the native window is still hidden.
+    await browser.waitUntil(
+      () =>
+        browser.execute(() =>
+          window["__TAURI_INTERNALS__"].invoke<boolean>(
+            "plugin:window|is_visible",
+            { label: "main" },
+          ),
+        ),
+      { timeoutMsg: "The main window stayed hidden after startup" },
+    );
     const persistedState = await browser.execute(async () => {
       const bootstrap = await window["__TAURI_INTERNALS__"].invoke<{
         stateStorePath: string;
