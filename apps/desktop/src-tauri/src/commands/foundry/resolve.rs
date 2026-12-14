@@ -88,16 +88,16 @@ fn sort_store_candidates(candidates: &mut [PathBuf]) {
   });
 }
 
-/// Hero table bodies match by file name, so accessories such as a shield don't
-/// count and a body a mod relocated outside `models/heroes` does.
+/// Only the hero folders count, because Foundry import detects the hero from
+/// them. The hero table's file names then rule out accessories such as a shield.
 fn is_body_model(path: &str, body_names: Option<&HashSet<String>>) -> bool {
   let path = path.to_ascii_lowercase();
-  if !path.ends_with(".vmdl_c") {
+  if !path.starts_with("models/heroes") || !path.ends_with(".vmdl_c") {
     return false;
   }
   match body_names {
     Some(names) => names.contains(file_name_of(&path)),
-    None => path.starts_with("models/heroes") && !is_weapon_path(&path),
+    None => !is_weapon_path(&path),
   }
 }
 
@@ -260,7 +260,7 @@ mod tests {
   }
 
   #[test]
-  fn the_hero_table_skips_accessories_and_accepts_relocated_bodies() {
+  fn the_hero_table_picks_the_body_in_a_hero_folder() {
     let addons = tempfile::tempdir().unwrap();
     let dir = addons.path();
     let candidates = [
@@ -270,12 +270,17 @@ mod tests {
         "models/heroes_wip/bookworm/bookworm_shield.vmdl_c",
       ),
       write_vpk(dir, "pak11_dir.vpk", "models/custom/hero/bookworm.vmdl_c"),
+      write_vpk(
+        dir,
+        "pak12_dir.vpk",
+        "models/heroes_wip/bookworm/bookworm.vmdl_c",
+      ),
     ];
     let bookworm_body = || Some(HashSet::from(["bookworm.vmdl_c".to_string()]));
 
     assert_eq!(
       pick_primary_vpk(&candidates, bookworm_body),
-      Some(&candidates[1])
+      Some(&candidates[2])
     );
   }
 }
