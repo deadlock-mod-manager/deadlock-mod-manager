@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import path from "node:path";
 import { access, readFile, writeFile } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import {
   assertOwnedWorld,
   collectFileInventory,
@@ -18,6 +20,61 @@ afterEach(async () => {
 });
 
 describe("isolated E2E worlds", () => {
+  it.skipIf(process.platform !== "win32")(
+    "waits for a slow Windows lock helper and releases the VPK on worker exit",
+    async () => {
+      const world = await createWorld({
+        runId: "unit-run",
+        caseId: "filesystem-lock",
+        attempt: 1,
+        fixtureOrigin: "http://127.0.0.1:43123",
+      });
+      worlds.push(world.directory);
+      const addons = path.join(
+        world.configuration.roots.game,
+        "game",
+        "citadel",
+        "addons",
+      );
+      const target = path.join(addons, "locked.vpk");
+      await writeFile(target, "retained bytes");
+      const before = await collectFileInventory(addons);
+      const worker = `
+        import assert from "node:assert/strict";
+        import { subscribe } from "node:diagnostics_channel";
+        import { readFile } from "node:fs/promises";
+        import { mock } from "node:test";
+        import { holdVpkLock } from "./e2e/support/windows-lock.ts";
+
+        // Advance the worker clock after spawn, before PowerShell can report ready.
+        mock.timers.enable({ apis: ["setTimeout"] });
+        subscribe("child_process", () => queueMicrotask(() => mock.timers.tick(10_001)));
+        await holdVpkLock(process.argv[1], process.argv[2]);
+        await assert.rejects(readFile(process.argv[2]), { code: "EBUSY" });
+        process.exit(0);
+      `;
+      await promisify(execFile)(
+        "node",
+        [
+          "--import",
+          "tsx",
+          "--input-type=module",
+          "-e",
+          worker,
+          world.directory,
+          target,
+        ],
+        {
+          cwd: fileURLToPath(new URL("../../", import.meta.url)),
+          windowsHide: true,
+          timeout: 15_000,
+        },
+      );
+      expect(await collectFileInventory(addons)).toEqual(before);
+    },
+    20_000,
+  );
+
   it.skipIf(process.platform !== "win32")(
     "waits for a Windows file lock instead of omitting the file",
     async () => {
