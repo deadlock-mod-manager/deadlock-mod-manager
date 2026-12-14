@@ -59,7 +59,7 @@ modules:
       - |
         set -e
         mkdir -p /app/share
-        cp -a "deb-extract/usr/share/Deadlock Mod Manager" /app/share/deadlock-mod-manager
+        cp -a deb-extract/usr/share/Deadlock.Mod.Manager /app/share/deadlock-mod-manager
         rm -f /app/share/deadlock-mod-manager/chrome-sandbox
         install -Dm755 launcher.sh /app/bin/deadlock-mod-manager
 

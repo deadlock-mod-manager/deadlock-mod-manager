@@ -67,6 +67,7 @@ pub(super) fn handler_action(
   // A standalone release or a temporary Nix shell may have no desktop entry
   // visible to the user's desktop session.
   let packaged = [
+    "Deadlock.Mod.Manager.desktop",
     "Deadlock Mod Manager.desktop",
     "deadlock-modmanager.desktop",
     "deadlock-mod-manager.desktop",
@@ -117,6 +118,7 @@ mod tests {
     assert_eq!(action(), HandlerAction::Register);
 
     for name in [
+      "Deadlock.Mod.Manager.desktop",
       "Deadlock Mod Manager.desktop",
       "deadlock-modmanager.desktop",
       "deadlock-mod-manager.desktop",

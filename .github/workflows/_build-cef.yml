@@ -264,8 +264,9 @@ jobs:
               echo "::error::$package is missing the $gles dependency"
               exit 1
             fi
-            for file in libcef.so locales/en-US.pak icudtl.dat; do
-              if ! grep -Fq "/$file" "$RUNNER_TEMP/$format.files"; then
+            # Chromium splits the sandbox helper path at spaces on Ubuntu.
+            for file in deadlock-mod-manager chrome-sandbox libcef.so locales/en-US.pak icudtl.dat; do
+              if ! grep -Fq "usr/share/Deadlock.Mod.Manager/$file" "$RUNNER_TEMP/$format.files"; then
                 echo "::error::$package is missing $file"
                 exit 1
               fi
