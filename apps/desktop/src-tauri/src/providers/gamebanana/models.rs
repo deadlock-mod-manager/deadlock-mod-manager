@@ -711,14 +711,19 @@ impl BulkHydration {
 
   fn from_array(value: serde_json::Value) -> Option<Self> {
     let values = value.as_array()?;
+    let (text, files) = match values.get(5..)? {
+      [text, files] => (text.as_str().unwrap_or_default(), files),
+      [files] if files.is_object() || files.is_array() => ("", files),
+      _ => return None,
+    };
     Some(Self {
       name: values.first()?.as_str()?.to_string(),
       download_count: values.get(1)?.as_u64()?,
       category: values.get(2)?.as_str().unwrap_or_default().to_string(),
       root_category: values.get(3)?.as_str().unwrap_or_default().to_string(),
       description: values.get(4)?.as_str().unwrap_or_default().to_string(),
-      text: values.get(5)?.as_str().unwrap_or_default().to_string(),
-      files_updated_at: latest_file_date(values.get(6)?),
+      text: text.to_string(),
+      files_updated_at: latest_file_date(files),
     })
   }
 

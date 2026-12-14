@@ -52,6 +52,12 @@ pub struct GameBananaTransport {
   config: TransportConfig,
 }
 
+enum ResponseMode {
+  Json,
+  Batch,
+  WithRejections,
+}
+
 impl GameBananaTransport {
   pub fn new(config: TransportConfig) -> Result<Self, Error> {
     if config.max_concurrency == 0 || config.max_requests_per_window == 0 {
@@ -89,13 +95,13 @@ impl GameBananaTransport {
     T: DeserializeOwned,
   {
     self
-      .fetch(operation, url, cancel, false, |response| {
+      .fetch(operation, url, cancel, ResponseMode::Json, |response| {
         parse_json_body(&response.body)
       })
       .await
   }
 
-  /// A truncated batch can be cached. Return None so the caller can request smaller batches.
+  /// Return None for empty or truncated JSON so the caller can change the requested fields.
   pub(super) async fn get_batch_json(
     &self,
     operation: &'static str,
@@ -107,7 +113,7 @@ impl GameBananaTransport {
         operation,
         url,
         cancel,
-        false,
+        ResponseMode::Batch,
         |response| match parse_json_body(&response.body) {
           Err(error) if error.is_eof() => Ok(None),
           result => result.map(Some),
@@ -125,7 +131,9 @@ impl GameBananaTransport {
   where
     T: DeserializeOwned,
   {
-    let response = self.fetch(operation, url, cancel, true, Ok).await?;
+    let response = self
+      .fetch(operation, url, cancel, ResponseMode::WithRejections, Ok)
+      .await?;
     // GameBanana reports some rejections, like Remote Install's NOT_ENROLLED, with HTTP 200.
     let rejection = parse_json_body::<ApiErrorBody>(&response.body)
       .ok()
@@ -151,7 +159,7 @@ impl GameBananaTransport {
     operation: &'static str,
     url: reqwest::Url,
     cancel: &CancellationToken,
-    read_client_errors: bool,
+    mode: ResponseMode,
     parse: impl Fn(FetchedBody) -> serde_json::Result<T>,
   ) -> Result<T, Error> {
     for attempt in 0..=self.config.max_retries {
@@ -205,7 +213,9 @@ impl GameBananaTransport {
         continue;
       }
 
-      if !(status.is_success() || read_client_errors && status.is_client_error()) {
+      if !(status.is_success()
+        || matches!(mode, ResponseMode::WithRejections) && status.is_client_error())
+      {
         return Err(Error::ProviderInvalidResponse(format!(
           "{operation} failed with HTTP {status}"
         )));
@@ -244,7 +254,8 @@ impl GameBananaTransport {
       )?;
 
       // GameBanana sometimes sends HTTP 200 with an empty body or a partial JSON document.
-      if status.is_success() && body.trim_ascii().is_empty() {
+      if status.is_success() && !matches!(mode, ResponseMode::Batch) && body.trim_ascii().is_empty()
+      {
         if attempt == self.config.max_retries {
           return Err(Error::ProviderUnavailable(format!(
             "{operation} returned an empty response"
@@ -639,39 +650,35 @@ mod tests {
   }
 
   #[tokio::test]
-  async fn cached_truncation_splits_hydration_without_shifting_missing_records() {
-    let (url, _) = serve_with(3, |_, request| {
-      let ids = reqwest::Url::parse(&format!(
-        "http://localhost{}",
-        request.split_whitespace().nth(1).unwrap()
-      ))
-      .unwrap()
-      .query_pairs()
-      .filter(|(key, _)| key == "itemid[]")
-      .map(|(_, id)| id.parse::<u64>().unwrap())
-      .collect::<Vec<_>>();
-      let body = match ids.as_slice() {
-        [11, 12, 13] => r#"[["truncated"#,
-        [11, 12] => r#"[["First",1,"","","","",[]],null]"#,
-        [13] => r#"{"name":"Last","downloads":3}"#,
-        _ => panic!("unexpected batch {ids:?}"),
-      };
-      http_ok(None, body.as_bytes())
-    })
-    .await;
-    let base = url.join("/").unwrap().to_string();
-    let client =
-      GameBananaClient::with_base_and_config(base.clone(), base, TransportConfig::default())
-        .unwrap();
+  async fn incomplete_batches_fall_back_to_summaries_without_shifting_missing_records() {
     let submissions = ["11", "12", "13"].map(|id| SubmissionRef::parse_slug(id).unwrap());
-    let records = client
-      .bulk_hydrate(&submissions, &CancellationToken::new())
-      .await
-      .unwrap();
-    assert_eq!(records.len(), 3);
-    assert_eq!(records[0].as_ref().unwrap().name, "First");
-    assert!(records[1].is_none());
-    assert_eq!(records[2].as_ref().unwrap().name, "Last");
+    for incomplete in ["", r#"[["First",1,"","","Summary","truncated"#] {
+      let (url, _) = serve_with(2, move |attempt, request| {
+        let body = if request.contains("%2Ctext%2C") {
+          incomplete
+        } else {
+          assert_eq!(attempt, 1);
+          r#"[["First",1,"","","Summary",[{"_idRow":7,"_tsDateAdded":123}]],null,["Last",3,"","","",[]]]"#
+        };
+        http_ok(None, body.as_bytes())
+      })
+      .await;
+      let base = url.join("/").unwrap().to_string();
+      let client =
+        GameBananaClient::with_base_and_config(base.clone(), base, TransportConfig::default())
+          .unwrap();
+      let records = client
+        .bulk_hydrate(&submissions, &CancellationToken::new())
+        .await
+        .unwrap();
+      assert_eq!(records.len(), 3);
+      let first = records[0].as_ref().unwrap();
+      assert_eq!(first.description, "Summary");
+      assert!(first.text.is_empty());
+      assert_eq!(first.files_updated_at, Some(123));
+      assert!(records[1].is_none());
+      assert_eq!(records[2].as_ref().unwrap().name, "Last");
+    }
   }
 
   #[tokio::test]
