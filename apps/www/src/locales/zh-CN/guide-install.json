@@ -1,79 +1,79 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "如何安装 Deadlock 模组",
+    "title": "如何安装 Deadlock 模组（2026 指南）| Deadlock Mod Manager",
+    "description": "Deadlock 模组安装分步指南：使用 Deadlock Mod Manager 一键安装 GameBanana 模组，或通过 addons 文件夹与 gameinfo.gi 手动安装。"
   },
   "faqs": {
     "howTo": {
-      "question": "",
-      "answer": ""
+      "question": "怎么给 Deadlock 安装模组？",
+      "answer": "安装 Deadlock Mod Manager，让它自动定位你的游戏目录，接着在“模组商店”下载模组，最后点击“启动模组版游戏”即可。应用会自动为你处理 addons 文件夹和 gameinfo.gi。"
     },
     "addonsFolder": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock 的 addons 文件夹在哪里？",
+      "answer": "它位于你的 Deadlock 安装目录下的 game/citadel/addons。在 Windows 上，默认路径通常为 C:\\Program Files (x86)\\Steam\\steamapps\\common\\Deadlock\\game\\citadel\\addons。如果该 addons 文件夹不存在，手动新建一个即可。"
     },
     "gameinfo": {
-      "question": "",
-      "answer": ""
+      "question": "为什么要修改 gameinfo.gi？",
+      "answer": "只有当 gameinfo.gi 将 addons 文件夹列入搜索路径时，Deadlock 才会加载其中的文件；否则游戏会直接忽略你的模组。使用 Deadlock Mod Manager 启动模组版游戏时，应用会自动帮你加上这一项。"
     },
     "uninstall": {
-      "question": "",
-      "answer": ""
+      "question": "如何卸载 Deadlock 模组？",
+      "answer": "在应用内，你可以直接在“模组库”中移除模组，或在“设置”中使用“清除所有模组”。如果只是想临时不带模组游玩，选择“启动纯净版游戏”即可。若采用手动方式，只需删除 addons 文件夹中的 .vpk 文件。"
     },
     "linux": {
-      "question": "",
-      "answer": ""
+      "question": "可以在 Linux 或 Steam Deck 上安装 Deadlock 模组吗？",
+      "answer": "可以。Deadlock Mod Manager 支持 Linux 系统（包括处于桌面模式的 Steam Deck），可通过我们的 APT 软件源安装，也提供 .deb、RPM、Flatpak、AUR 以及 nixpkgs 软件包。"
     }
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": ""
+    "eyebrow": "指南",
+    "title": "如何安装 Deadlock 模组",
+    "intro": "给 Deadlock 装模组有两种方式：用 Deadlock Mod Manager 轻点几下自动搞定，或者手动配置 addons 文件夹。两种方式都可行，但使用应用还能帮你自动保持模组更新，随时还原也更轻松。"
   },
   "app": {
-    "title": "",
-    "intro": "",
+    "title": "使用 Deadlock Mod Manager 安装模组",
+    "intro": "最快捷、也是我们最推荐的方式。首次设置大约只需两分钟。",
     "steps": {
       "download": {
-        "title": "",
-        "body": ""
+        "title": "下载应用",
+        "body": "前往<link>下载页面</link>获取。Windows 版本提供已签名的安装程序；Linux 则提供 APT 软件源以及 .deb、RPM、Flatpak、AUR 和 nixpkgs 软件包。"
       },
       "detect": {
-        "title": "",
-        "body": ""
+        "title": "定位 Deadlock 游戏目录",
+        "body": "应用会自动检测你的 Steam 安装目录。如果你将 Deadlock 安装在其他库文件夹中，可在“设置”中手动指定路径。"
       },
       "pick": {
-        "title": "",
-        "body": ""
+        "title": "挑选模组",
+        "body": "打开“模组商店”，按英雄和分类搜索或筛选，然后点击“下载”。"
       },
       "launch": {
-        "title": "",
-        "body": ""
+        "title": "启动模组版游戏",
+        "body": "点击“启动模组版游戏”。应用会在启动游戏前自动启用所选模组并配置好 gameinfo.gi。"
       }
     },
     "figure": {
-      "alt": "",
-      "caption": ""
+      "alt": "Deadlock Mod Manager 中的“启动模组版游戏”按钮与已安装模组列表",
+      "caption": "一键应用所有模组并启动 Deadlock。"
     }
   },
   "manual": {
-    "title": "",
-    "intro": "",
+    "title": "手动安装模组",
+    "intro": "如果你不想使用模组管理器，下面就是它在后台为你代劳的全部步骤。",
     "steps": {
-      "extract": "",
-      "addons": "",
-      "copy": "",
-      "gameinfo": "",
-      "launch": ""
+      "extract": "从 GameBanana 下载模组并解压压缩包。你需要里面的 <code>.vpk</code> 文件，文件名通常类似 <code>pak01_dir.vpk</code>。",
+      "addons": "打开你的 Deadlock 安装目录，进入 <code>game/citadel</code>。如果里面还没有 <code>addons</code> 文件夹，请新建一个。",
+      "copy": "将 <code>.vpk</code> 文件复制到 <code>game/citadel/addons</code> 中。每个模组都需要独立的编号，如有重名请依次重命名：<code>pak01_dir.vpk</code>、<code>pak02_dir.vpk</code>，依此类推。当两个模组修改了同一个文件时，编号决定最终加载哪一个。",
+      "gameinfo": "用文本编辑器打开 <code>game/citadel/gameinfo.gi</code>。在 <code>SearchPaths</code> 代码块中，找到 <code>Write citadel</code> 并在其正上方添加这两行：",
+      "launch": "保存文件并启动 Deadlock。Steam 的“验证游戏文件的完整性”以及部分游戏更新会重置 <code>gameinfo.gi</code>，遇到这些情况后需要重新添加这两行。"
     },
-    "outro": ""
+    "outro": "最后这一步，正是游戏更新后模组“突然失效”的最常见原因。Deadlock Mod Manager 会在每次启动模组版游戏时自动重新写入该路径，还可以在你退出游戏后自动移除，让你直接从 Steam 启动时始终保持纯净版。"
   },
   "after": {
-    "title": "",
-    "conflicts": "",
-    "updates": "",
-    "profiles": "",
-    "docs": ""
+    "title": "安装完成后",
+    "conflicts": "<strong>冲突：</strong>修改了相同文件的两个模组无法同时生效。应用会发出提醒，并允许你调整加载顺序。",
+    "updates": "<strong>更新：</strong>每当 Deadlock 发布补丁后，记得在“模组库”中检查模组更新。",
+    "profiles": "<strong>配置文件：</strong>可为不同组合建立独立的配置文件（例如仅含皮肤的配置文件），并通过配置文件 ID 分享给好友。",
+    "docs": "更多详情请参阅<link>快速入门文档</link>。"
   }
 }

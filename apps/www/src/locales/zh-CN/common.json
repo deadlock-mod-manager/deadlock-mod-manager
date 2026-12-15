@@ -1,211 +1,211 @@
 {
   "privacy": {
-    "updated": "",
-    "scope": "",
-    "desktopCollection": "",
-    "serverStorage": "",
+    "updated": "最后更新：2026 年 10 月 21 日",
+    "scope": "本政策适用于 Deadlock Mod Manager 桌面应用、deadlockmods.app 以及我们的 Discord 社区机器人。桌面应用相关的数据收集与设置说明见下文；“Discord 机器人”部分则说明我们如何处理 Discord 数据。",
+    "desktopCollection": "桌面应用在你的电脑本地运行，并与在线服务通信以实现模组浏览和下载等功能。它也会按照本政策所述收集技术与使用数据。",
+    "serverStorage": "API 通信均采用 HTTPS 加密。服务器端服务还会存储提供相应功能所需的数据，包括“Discord 机器人”部分所述的 Discord 标识符和社区管理记录。",
     "sections": {
-      "discord": "",
-      "updates": "",
-      "changes": "",
-      "contact": ""
+      "discord": "6. Discord 机器人",
+      "updates": "7. 更新",
+      "changes": "8. 隐私政策变更",
+      "contact": "9. 联系我们"
     },
     "discord": {
-      "dataTitle": "",
-      "data": "",
-      "languageTitle": "",
-      "language": "",
-      "languageData": "",
-      "sharingTitle": "",
-      "sharing": "",
-      "retentionTitle": "",
-      "retention": "",
-      "controlsTitle": "",
-      "controls": "",
-      "contact": ""
+      "dataTitle": "数据与用途",
+      "data": "我们的 Discord 机器人会按需处理消息文本、用户与身份组信息、服务器、频道、子区及消息标识符，以及命令输入，用于管理社区论坛、提供已保存的支持回复并执行频道规则。社区管理记录可能包含命令提交内容及其提交者。机器人的回复和警告将依据频道权限对外可见。此项数据处理独立于桌面应用的分析统计设置。",
+      "languageTitle": "英语发言审核",
+      "language": "启用后，语言审核会检查由管理员选定频道及其子区中的普通消息，并跳过私信、机器人、Webhook 和系统消息。它会忽略较短或难以判定的文本，对高置信度识别为非英语的消息发出提醒，并在超过设定的警告次数上限后删除后续违规消息。默认情况下，在固定 30 分钟窗口内累计发出 3 次警告后，后续违规消息将被删除。自动语言检测可能存在误判；如对审核操作有异议，请联系服务器工作人员。",
+      "languageData": "语言检测在我们的机器人服务器本地运行。该功能仅在内存中处理消息文本，不会存储消息正文，也不会将其发送至外部 AI 或翻译服务。临时警告计数以及服务器、用户和已处理消息的标识符会存入 Redis 并设置过期时间（通常为 30 分钟）。管理员可将此时长配置为 1 分钟至 24 小时。",
+      "sharingTitle": "服务提供商与 AI",
+      "sharing": "Discord 会将消息和交互内容传递给机器人，并接收其回复与审核操作。我们的托管、数据库和诊断服务提供商将处理运行与排查这些功能所需的数据。机器人诊断信息可能会按照上文“崩溃报告”部分所链接的政策发送至 Sentry。审核操作日志仅包含标识符、检测到的语言、执行的操作及错误信息，不包含消息正文。我们已停用机器人先前的 AI 支持和 AI 消息分流功能，也不会使用 Discord 消息内容训练 AI 或机器学习模型。",
+      "retentionTitle": "保留与删除",
+      "retention": "临时语言审核记录会如上所述自动过期。该过期机制不适用于诊断日志或已保存的社区管理记录，这些记录将保留至依据管理员或服务提供商的保留设置予以清除为止。在 Discord 中删除消息并不会自动清除已存储在 Discord 之外的记录。你可以联系我们，请求访问或删除与你 Discord 账号关联的机器人数据（包括已下线支持功能所留存的任何记录）。我们会核实该请求确实涉及你的账号，并说明出于安全或法律原因必须保留的任何数据。",
+      "controlsTitle": "你的选择与联系方式",
+      "controls": "自动语言审核不提供针对单个用户的退出命令。管理员可以禁用该功能，并选择或排除特定频道。在已启用该功能的频道中，不提及机器人也无法避开审核。如需了解其他可用频道或请求删除数据，请咨询服务器工作人员。禁用桌面应用的分析统计功能不会停用 Discord 机器人的数据处理。",
+      "contact": "如有关于机器人隐私的疑问，或需提交数据访问或删除请求，请通过我们的 <discord>Discord 社区</discord>私信联系服务器工作人员。请附上你的 Discord 用户 ID 以及相关频道或子区信息，以便我们定位你的记录。切勿在公开的 GitHub Issue 中发布消息内容、凭据或其他隐私信息。"
     }
   },
   "language": {
-    "label": ""
+    "label": "语言"
   },
   "navbar": {
-    "homepage": "",
-    "primaryNav": "",
-    "mobileNav": "",
-    "openMenu": "",
-    "download": "",
+    "homepage": "首页",
+    "primaryNav": "主导航",
+    "mobileNav": "移动端导航",
+    "openMenu": "打开菜单",
+    "download": "下载",
     "links": {
-      "mods": "",
-      "skins": "",
-      "commissions": "",
-      "features": "",
-      "themes": "",
-      "tools": "",
-      "docs": ""
+      "mods": "模组",
+      "skins": "皮肤",
+      "commissions": "定制委托",
+      "features": "功能",
+      "themes": "主题",
+      "tools": "工具",
+      "docs": "文档"
     }
   },
   "userMenu": {
-    "signIn": "",
-    "signInButton": "",
-    "signOut": "",
-    "dashboard": "",
-    "avatarFallback": ""
+    "signIn": "登录",
+    "signInButton": "登录",
+    "signOut": "退出登录",
+    "dashboard": "主页",
+    "avatarFallback": "用户"
   },
   "footer": {
-    "tagline": "",
-    "disclaimer": "",
+    "tagline": "一款小巧的开源应用，用于安装和管理 Valve 游戏 Deadlock 的模组。",
+    "disclaimer": "与 Valve 无关。“Deadlock”及相关标识均为 Valve Corporation 的商标。",
     "headings": {
-      "links": "",
-      "guides": "",
-      "support": "",
-      "partners": ""
+      "links": "链接",
+      "guides": "指南",
+      "support": "支持",
+      "partners": "合作伙伴"
     },
     "links": {
-      "download": "",
-      "sourceCode": "",
-      "changelog": "",
-      "v2": "",
-      "commissions": "",
-      "documentation": "",
-      "faq": "",
-      "reportBug": ""
+      "download": "下载",
+      "sourceCode": "源代码",
+      "changelog": "更新日志",
+      "v2": "V2 新特性",
+      "commissions": "定制委托",
+      "documentation": "使用文档",
+      "faq": "常见问题",
+      "reportBug": "反馈问题"
     },
     "legal": {
-      "privacy": "",
-      "terms": "",
-      "transparency": ""
+      "privacy": "隐私政策",
+      "terms": "服务条款",
+      "transparency": "透明度"
     },
-    "madeBy": ""
+    "madeBy": "{{copyright}}。由 <link>Stormix</link> 用 <heart /> 打造。"
   },
   "statusWidget": {
-    "checking": "",
-    "refresh": "",
+    "checking": "正在检查状态…",
+    "refresh": "刷新状态",
     "status": {
-      "operational": "",
-      "downtime": "",
-      "degraded": "",
-      "unknown": ""
+      "operational": "所有系统运行正常",
+      "downtime": "所有系统均已中断",
+      "degraded": "部分系统服务降级",
+      "unknown": "状态未知"
     }
   },
   "cta": {
-    "downloadStarted": "",
-    "sendToPc": "",
+    "downloadStarted": "下载已开始。运行安装程序，然后点击“启动模组版游戏”即可。",
+    "sendToPc": "在电脑上获取",
     "sendNotes": {
-      "copied": "",
-      "shared": "",
-      "failed": ""
+      "copied": "链接已复制，请在你的 Windows 或 Linux 电脑上打开。",
+      "shared": "链接已发送，请在你的 Windows 或 Linux 电脑上打开。",
+      "failed": "请在你的 Windows 或 Linux 电脑上打开 {{url}}。"
     }
   },
   "platformDownload": {
-    "download": "",
-    "windows": "",
-    "linux": "",
-    "macos": "",
-    "available": "",
-    "availableWithMac": "",
-    "version": "",
-    "versionWithArch": ""
+    "download": "下载",
+    "windows": "下载 Windows 版",
+    "linux": "下载 Linux 版",
+    "macos": "下载 Apple Silicon Mac 版",
+    "available": "支持 Windows 与 Linux",
+    "availableWithMac": "支持 Windows、macOS 与 Linux",
+    "version": "版本 {{version}}（{{os}}）",
+    "versionWithArch": "版本 {{version}}（{{os}}，{{arch}}）"
   },
   "modCard": {
-    "heroSkin": "",
+    "heroSkin": "{{hero}} 皮肤",
     "categories": {
-      "skins": "",
-      "qualityOfLife": ""
+      "skins": "皮肤",
+      "qualityOfLife": "体验优化"
     },
-    "byline": "",
-    "bylineWithDownloads": "",
+    "byline": "{{kind}} · 作者：{{author}}",
+    "bylineWithDownloads": "{{kind}} · 作者：{{author}} · {{downloads}} 次下载",
     "alt": {
-      "heroSkin": "",
-      "skins": "",
-      "qualityOfLife": ""
+      "heroSkin": "{{name}}，Deadlock 的 {{hero}} 皮肤",
+      "skins": "{{name}}，一款 Deadlock 皮肤模组",
+      "qualityOfLife": "{{name}}，一款 Deadlock 体验优化模组"
     }
   },
   "guidePage": {
-    "allDownloads": "",
-    "questions": "",
-    "relatedGuides": ""
+    "allDownloads": "所有下载",
+    "questions": "常见问题",
+    "relatedGuides": "相关指南"
   },
   "guides": {
     "mods": {
-      "label": "",
-      "description": ""
+      "label": "Deadlock 模组",
+      "description": "浏览 GameBanana 模组并一键安装。"
     },
     "skins": {
-      "label": "",
-      "description": ""
+      "label": "Deadlock 皮肤",
+      "description": "挑选英雄皮肤、实时预览，并可随时切换回原版。"
     },
     "install": {
-      "label": "",
-      "description": ""
+      "label": "如何安装 Deadlock 模组",
+      "description": "无论是否使用本应用，几分钟即可完成模组配置。"
     },
     "notWorking": {
-      "label": "",
-      "description": ""
+      "label": "游戏更新后模组失效",
+      "description": "修复在 Deadlock 更新后损坏或失效的模组。"
     },
     "grimoire": {
-      "label": "",
-      "description": ""
+      "label": "Deadlock Mod Manager 与 Grimoire 对比",
+      "description": "对比这两款开源模组管理器的特点与差异。"
     },
     "os5": {
-      "label": "",
-      "description": ""
+      "label": "拒绝访问（os error 5）",
+      "description": "只读文件或以管理员身份安装的模组阻止了文件修改。"
     },
     "os740": {
-      "label": "",
-      "description": ""
+      "label": "需要提升权限（os error 740）",
+      "description": "Steam 被设置为以管理员身份运行。"
     },
     "modOrder": {
-      "label": "",
-      "description": ""
+      "label": "保存模组顺序失败",
+      "description": "游戏或其他应用正在占用模组文件。"
     },
     "download": {
-      "label": "",
-      "description": ""
+      "label": "下载失败或下载缓慢",
+      "description": "排查 GameBanana 限速、杀毒软件拦截及网络问题。"
     },
     "fatal": {
-      "label": "",
-      "description": ""
+      "label": "启动 Deadlock 时出现 Fatal Error",
+      "description": "无法加载布局文件（Unable to load layout file）、找不到子元素（Unable to find child）等报错。"
     }
   },
   "fallbacks": {
     "error": {
-      "title": "",
-      "staleBuild": "",
-      "body": "",
-      "reload": "",
-      "retry": "",
-      "goHome": "",
-      "stillBroken": ""
+      "title": "此页面未能正常加载",
+      "staleBuild": "网站刚刚完成更新，请重新加载以获取最新版本。",
+      "body": "加载此页面时服务端发生了错误。请重试，或返回首页。",
+      "reload": "重新加载",
+      "retry": "重试",
+      "goHome": "返回首页",
+      "stillBroken": "问题依旧？<link>在 GitHub 上告知我们</link>。"
     },
     "notFound": {
-      "title": "",
-      "body": "",
-      "goHome": "",
-      "download": ""
+      "title": "找不到页面",
+      "body": "此页面不存在或已被移动。",
+      "goHome": "返回首页",
+      "download": "下载应用"
     }
   },
   "errorPages": {
-    "returnHome": "",
-    "escape": "",
+    "returnHome": "返回首页",
+    "escape": "逃离虚空",
     "notFound": {
       "meta": {
-        "title": "",
-        "description": ""
+        "title": "找不到页面 | Deadlock Mod Manager",
+        "description": "此页面不存在。返回 Deadlock Mod Manager 下载应用或试用网页工具。"
       },
-      "title": "",
-      "body": "",
-      "stillLooking": "",
-      "hint": ""
+      "title": "迷失于异界之门",
+      "body": "此页面在异度涡旋期间穿过异界之门消失了。就连店主也无法在他的货架上找到它！",
+      "stillLooking": "还是找不到你需要的内容？",
+      "hint": "不妨翻阅<oracle>《纽约神谕报》</oracle>获取最新动态，或返回<home>被诅咒的纽约城</home>继续你的模组仪式。"
     },
     "forbidden": {
       "meta": {
-        "title": "",
-        "description": ""
+        "title": "拒绝访问 | Deadlock Mod Manager",
+        "description": "你没有权限查看此页面。"
       },
-      "title": "",
-      "body": "",
-      "needAccess": "",
-      "hint": ""
+      "title": "拒绝访问",
+      "body": "这片领域受到强大结界的保护。没有正式授权，就连守护神也无法为你放行！",
+      "needAccess": "需要访问此区域？",
+      "hint": "请联系管理员，或查阅<oracle>《纽约神谕报》</oracle>获取帮助。返回<home>被诅咒的纽约城</home>以继续你的模组仪式。"
     }
   }
 }

@@ -1,168 +1,168 @@
 {
   "meta": {
-    "title": "",
-    "description": "",
-    "keywords": ""
+    "title": "Deadlock 随机生成器：随机英雄与物品出装",
+    "description": "随机抽取一位 Deadlock 英雄、一套按购买顺序排列的合规物品出装、技能加点顺序以及三条勇气挑战规则。支持分享种子，随时无限重抽。",
+    "keywords": "deadlock 随机生成器, deadlock 随机出装, deadlock 终极勇气, deadlock 随机英雄, deadlock 出装生成器"
   },
   "error": {
-    "title": "",
-    "description": "",
-    "retry": ""
+    "title": "无法完成随机抽取",
+    "description": "英雄与物品数据来自 Deadlock API，但接口未响应。",
+    "retry": "重试"
   },
   "skeleton": {
-    "heading": ""
+    "heading": "Deadlock 随机生成器：随机英雄与物品出装"
   },
   "toolbar": {
     "copyLink": {
-      "idle": "",
-      "copied": "",
-      "failed": ""
+      "idle": "复制链接",
+      "copied": "已复制",
+      "failed": "复制失败"
     },
-    "reroll": ""
+    "reroll": "重新抽取"
   },
   "sections": {
-    "trigger": "",
-    "label": "",
+    "trigger": "抽取内容",
+    "label": "为我抽取",
     "options": {
-      "build": "",
-      "abilities": "",
-      "rules": ""
+      "build": "出装顺序",
+      "abilities": "技能",
+      "rules": "规则"
     }
   },
   "heroPicker": {
-    "anyHero": "",
-    "label": ""
+    "anyHero": "任意英雄",
+    "label": "目标英雄"
   },
   "hero": {
-    "heading": "",
-    "headingWithRole": "",
-    "youArePlaying": "",
-    "role": ""
+    "heading": "本局你将使用 {{hero}}",
+    "headingWithRole": "本局你将使用 {{hero}}，{{role}}",
+    "youArePlaying": "本局你将使用",
+    "role": "{{role}}。"
   },
   "facts": {
-    "complexity": "",
-    "lane": "",
-    "archetype": "",
-    "tags": "",
-    "mandate": "",
-    "buildCost": "",
-    "souls": "",
-    "abilityPriority": "",
-    "abilityPriorityHint": "",
-    "total": ""
+    "complexity": "复杂程度",
+    "lane": "分路",
+    "archetype": "定位",
+    "tags": "标签",
+    "mandate": "作战方针",
+    "buildCost": "出装花费",
+    "souls": "魂魄",
+    "abilityPriority": "加点优先级",
+    "abilityPriorityHint": "4 次解锁 · 32 技能点",
+    "total": "总计"
   },
   "headings": {
-    "build": "",
-    "skills": "",
-    "rules": ""
+    "build": "按顺序出装。",
+    "skills": "技能加点顺序，1–16。",
+    "rules": "挑战规则。"
   },
   "footer": {
-    "credit": ""
+    "credit": "英雄、物品与美术资源由 <link>Deadlock API</link> 提供。"
   },
   "lanes": {
-    "yellow": "",
-    "blue": "",
-    "green": ""
+    "yellow": "黄路",
+    "blue": "蓝路",
+    "green": "绿路"
   },
   "mandates": {
     "gunslinger": {
-      "label": "",
-      "blurb": ""
+      "label": "枪手",
+      "blurb": "你的大部分魂魄都投入了枪械。趁敌方还没出护甲，用火力压制赢下每一次换血。"
     },
     "caster": {
-      "label": "",
-      "blurb": ""
+      "label": "施法者",
+      "blurb": "这套随机配置围绕你的技能构建。把冷却时间留给真正关键的团战。"
     },
     "bulwark": {
-      "label": "",
-      "blurb": ""
+      "label": "壁垒",
+      "blurb": "你优先堆高了生存能力。走上分路，成为寸步不让的那个人。"
     }
   },
   "categories": {
-    "weapon": "",
-    "vitality": "",
-    "spirit": ""
+    "weapon": "武器",
+    "vitality": "活力",
+    "spirit": "元灵"
   },
   "challenges": {
     "exactOrder": {
-      "title": "",
-      "detail": ""
+      "title": "按序购买",
+      "detail": "严格从上到下按顺序购买出装。即使买得起下一级物品也不能跳买。升级项则可在凑够魂魄时随时购买。"
     },
     "noRecall": {
-      "title": "",
-      "detail": ""
+      "title": "15:00 后禁止基地购物",
+      "detail": "比赛时间超过 15 分钟后，所有物品购买都必须在己方基地之外完成。"
     },
     "parry": {
-      "title": "",
-      "detail": ""
+      "title": "逢近战必格挡",
+      "detail": "每次面对挥向你的近战攻击，都必须尝试格挡。选择硬换伤害即算挑战失败。"
     },
     "noZipline": {
-      "title": "",
-      "detail": ""
+      "title": "禁乘滑索",
+      "detail": "前 10 分钟禁止使用滑索。走路去吧。"
     },
     "meleeOpening": {
-      "title": "",
-      "detail": ""
+      "title": "拳头开路",
+      "detail": "在买下第一件 2 级物品前，近战是你对敌方玩家造成伤害的唯一方式。"
     },
     "ultOnCooldown": {
-      "title": "",
-      "detail": ""
+      "title": "有大就放",
+      "detail": "终极技能冷却一转好就必须立刻释放。想留着等更好时机即算挑战失败。"
     },
     "noRetreat": {
-      "title": "",
-      "detail": ""
+      "title": "绝不后撤",
+      "detail": "绝不脱离由你先手挑起的对线战斗。要么打赢，要么从出生点走回来。"
     },
     "soulCap": {
-      "title": "",
-      "detail": ""
+      "title": "绝不攒魂",
+      "detail": "一旦攒够出装中下一件物品的价格，就立刻去买。手头魂魄超出其价格仍继续囤积即算挑战失败。"
     },
     "oneLane": {
-      "title": "",
-      "detail": ""
+      "title": "死守分路",
+      "detail": "在抽中分路的第一个卫士倒下前，一直留在原分路。不许游走支援，也不许刷野。"
     },
     "noCancel": {
-      "title": "",
-      "detail": ""
+      "title": "施法不悔",
+      "detail": "每个已经起手施放的技能都必须完整放完。取消施法即算挑战失败。"
     },
     "callout": {
-      "title": "",
-      "detail": ""
+      "title": "公屏明牌",
+      "detail": "在开局屏障落下前，在所有人聊天频道中打出你的英雄、分路和首件物品。"
     },
     "noHeal": {
-      "title": "",
-      "detail": ""
+      "title": "禁基地回血",
+      "detail": "绝不在己方基地中恢复生命值。只能依靠生命恢复、吸取生命和治疗物品。"
     }
   },
   "abilities": {
-    "fallback": "",
-    "ultimate": "",
-    "maxFirst": "",
-    "unlockedAt": "",
-    "upgradeAt": "",
-    "unlock": "",
-    "cost": "",
-    "spent": "",
-    "srUnlock": "",
-    "srUpgrade": ""
+    "fallback": "技能 {{slot}}",
+    "ultimate": "大招",
+    "maxFirst": "优先点满",
+    "unlockedAt": "第 {{position}} 步解锁",
+    "upgradeAt": "第 {{position}} 步进行第 {{upgrade}} 次升级",
+    "unlock": "解锁",
+    "cost": "+{{cost}} 技能点",
+    "spent": "{{spent}} 技能点",
+    "srUnlock": "{{ability}}，解锁",
+    "srUpgrade": "{{ability}}，第 {{step}} 次升级"
   },
   "item": {
-    "tier": "",
-    "active": "",
-    "activeTitle": "",
-    "tooltipHeader": "",
+    "tier": "{{tier}} 级",
+    "active": "主动",
+    "activeTitle": "主动物品",
+    "tooltipHeader": "{{category}} · {{tier}} 级 · <souls>{{cost}}</souls>",
     "sectionKinds": {
-      "active": "",
-      "passive": ""
+      "active": "主动",
+      "passive": "被动"
     },
-    "ariaUpgrade": "",
-    "ariaItem": "",
-    "categoryChange": "",
-    "upgrade": "",
-    "upgradePriceTitle": "",
-    "goodFit": "",
-    "goodFitTitle": "",
-    "imbueOn": "",
-    "imbueOnUntilUpgraded": "",
-    "imbueLapsesTitle": ""
+    "ariaUpgrade": "{{item}}，升级为 {{upgrade}}",
+    "ariaItem": "{{item}}，{{category}} {{tier}} 级",
+    "categoryChange": "{{category}} →",
+    "upgrade": "· 升级",
+    "upgradePriceTitle": "总价 {{total}} 魂魄，已抵扣购买 {{item}} 花费的 {{paid}} 魂魄",
+    "goodFit": "高度契合",
+    "goodFitTitle": "在选配数据中对该英雄评分很高",
+    "imbueOn": "加强 {{ability}}",
+    "imbueOnUntilUpgraded": "升级前加强 {{ability}}",
+    "imbueLapsesTitle": "{{item}} 仅加强单个技能，升级为 {{upgrade}} 后则对所有技能生效"
   }
 }

@@ -1,72 +1,72 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "保存模组顺序失败",
+    "title": "Deadlock Mod Manager“保存模组顺序失败”修复方法",
+    "description": "在 Deadlock Mod Manager 中遇到“保存模组顺序失败”？关闭 Deadlock、解除被占用的 .vpk 文件并修复文件夹权限，然后重新保存加载顺序。"
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "errorSource": ""
+    "eyebrow": "错误修复",
+    "title": "保存模组顺序失败",
+    "intro": "保存加载顺序时，应用会重命名你的模组文件，使 Deadlock 按新顺序加载它们。如果某个文件正被占用或受权限保护，重命名操作就会回滚，并弹出此错误。提示下方的具体信息会说明原因。",
+    "errorSource": "Deadlock Mod Manager（在“管理模组加载顺序”中保存后）"
   },
   "errorText": {
-    "message": "",
+    "message": "保存模组顺序失败 / Failed to save mod order",
     "causes": {
-      "gameRunning": "",
-      "fileInUse": "",
-      "vpkInUse": "",
-      "accessDenied": "",
-      "shardsFull": ""
+      "gameRunning": "Game is running（游戏正在运行）",
+      "fileInUse": "另一个程序正在使用此文件，进程无法访问。 (os error 32) / The process cannot access the file because it is being used by another process. (os error 32)",
+      "vpkInUse": "VPK files are in use and cannot be deleted（VPK 文件正在使用中，无法删除）",
+      "accessDenied": "拒绝访问。 (os error 5) / Access is denied. (os error 5)",
+      "shardsFull": "All addon shard folders are full（所有附加文件分片文件夹已满）"
     }
   },
   "causes": {
-    "title": "",
-    "intro": "",
-    "os5Link": "",
+    "title": "对照错误信息，按项修复",
+    "intro": "查看通知中“保存模组顺序失败”下方的具体提示，并对照下方列表处理。",
+    "os5Link": "修复 os error 5",
     "items": {
       "gameRunning": {
-        "fix": ""
+        "fix": "彻底退出 Deadlock（包括系统托盘中的图标），然后重新保存顺序。如果游戏刚刚关闭，请等待几秒让进程完全退出。"
       },
       "fileInUse": {
-        "fix": ""
+        "fix": "其他程序正占用某个 .vpk 文件。请关闭打开了 addons 文件夹的文件资源管理器窗口，以及 VPK 查看器和压缩软件。杀毒软件扫描也可能短暂占用文件，可等待几秒后重试，或将 Deadlock 文件夹加入杀毒软件排除项。"
       },
       "vpkInUse": {
-        "fix": ""
+        "fix": "原因与上一项相同：关闭游戏以及任何打开了模组文件的程序，然后重试。"
       },
       "accessDenied": {
-        "fix": ""
+        "fix": "Windows 阻止了对 addons 文件夹的修改。请按照 os error 5 修复指南清除只读属性并解决权限问题。"
       },
       "shardsFull": {
-        "fix": ""
+        "fix": "你启用的 .vpk 文件数量已超过游戏可加载的上限。请禁用暂不使用的模组，然后再重新保存顺序。"
       }
     }
   },
   "nothingMatches": {
-    "title": "",
+    "title": "如果以上情况均不匹配",
     "steps": {
-      "restart": "",
-      "checkInstalls": "",
-      "saveAgain": "",
-      "discord": ""
+      "restart": "关闭 Deadlock，并重启 Deadlock Mod Manager。",
+      "checkInstalls": "打开“模组库”，检查所有模组是否都已安装完成。如有卡住的模组，请将其移除后重新安装。",
+      "saveAgain": "再次点击“更改模组顺序”并保存。",
+      "discord": "仍然失败？请将完整报错信息以及你的应用版本号发送到 <discord>Discord</discord> 寻求帮助。"
     }
   },
   "faqs": {
     "why": {
-      "question": "",
-      "answer": ""
+      "question": "为什么 Deadlock Mod Manager 无法保存我的模组顺序？",
+      "answer": "保存顺序会重命名 addons 文件夹中的 .vpk 文件，让游戏按新顺序加载它们。如果 Deadlock 正在运行、其他程序占用了某个 .vpk 文件，或者 Windows 拒绝访问该文件夹，保存操作就会失败。"
     },
     "loseMods": {
-      "question": "",
-      "answer": ""
+      "question": "保存顺序失败会导致我的模组丢失吗？",
+      "answer": "不会。当任意步骤失败时，应用都会回滚重命名操作，你的模组会保持原有顺序并继续保留在本地。解决报错原因后重新保存即可。"
     },
     "whileOpen": {
-      "question": "",
-      "answer": ""
+      "question": "可以在 Deadlock 运行时更改加载顺序吗？",
+      "answer": "不可以。游戏运行时会持续占用 .vpk 文件，因此请先关闭 Deadlock。更改将在你下次启动模组版游戏时生效。"
     },
     "whatChanges": {
-      "question": "",
-      "answer": ""
+      "question": "模组顺序究竟会影响什么？",
+      "answer": "当两个模组替换了同一个文件时，游戏只能加载其中一个版本，而模组顺序决定了最终生效的是哪一个。彼此没有文件冲突的模组按任意顺序加载效果都一样。"
     }
   }
 }

@@ -1,63 +1,63 @@
 {
   "meta": {
-    "title": "",
-    "description": ""
+    "title": "适用于 Deadlock gameinfo.gi 的 Valve KeyValues（VDF）解析器",
+    "description": "直接粘贴或拖放 Valve KeyValues（VDF）文件（例如 Deadlock 的 gameinfo.gi），即可在浏览器中即时解析并以树形结构浏览，不会上传任何数据。"
   },
   "page": {
-    "title": "",
-    "description": ""
+    "title": "KeyValues 解析器",
+    "description": "解析并可视化查看 gameinfo.gi 等 Valve KeyValues（VDF）文件"
   },
   "input": {
-    "title": "",
-    "description": "",
-    "paste": "",
-    "upload": "",
-    "loadSample": "",
-    "clear": "",
-    "placeholder": "",
-    "dropActive": "",
-    "drop": "",
-    "browse": ""
+    "title": "输入",
+    "description": "选择提供 KeyValues 内容的方式",
+    "paste": "粘贴 / 编辑",
+    "upload": "上传文件",
+    "loadSample": "加载示例",
+    "clear": "清空",
+    "placeholder": "在此粘贴你的 KeyValues 内容…",
+    "dropActive": "松开以放置文件",
+    "drop": "将 KeyValues 文件拖放到此处",
+    "browse": "或点击浏览文件（.gi、.vdf、.kv、.txt）"
   },
   "toasts": {
-    "invalidFile": "",
-    "loaded": "",
-    "readAsTextFailed": "",
-    "readFailed": "",
-    "sampleLoaded": "",
-    "cleared": "",
-    "copied": ""
+    "invalidFile": "请上传有效的文件",
+    "loaded": "已加载 {{file}}",
+    "readAsTextFailed": "无法将文件读取为文本",
+    "readFailed": "读取文件失败",
+    "sampleLoaded": "已加载示例 gameinfo.gi",
+    "cleared": "已清空内容",
+    "copied": "已复制到剪贴板"
   },
   "viewer": {
-    "parsing": "",
-    "parseError": "",
-    "failed": "",
-    "parseFailed": "",
-    "line": "",
-    "column": "",
-    "valid": "",
-    "original": "",
-    "jsonOutput": "",
-    "treeView": "",
-    "switchToTree": "",
-    "switchToJson": "",
-    "fixErrors": "",
-    "empty": "",
-    "copy": "",
-    "copied": ""
+    "parsing": "正在解析…",
+    "parseError": "解析错误",
+    "failed": "失败",
+    "parseFailed": "解析 KeyValues 内容失败",
+    "line": "行：{{line}}",
+    "column": "列：{{column}}",
+    "valid": "✓ 有效",
+    "original": "原始内容",
+    "jsonOutput": "JSON 输出",
+    "treeView": "树形视图",
+    "switchToTree": "切换到树形视图",
+    "switchToJson": "切换到 JSON",
+    "fixErrors": "修复上方错误后即可查看解析结果",
+    "empty": "输入 KeyValues 内容即可查看解析结果",
+    "copy": "复制",
+    "copied": "已复制！"
   },
   "stats": {
-    "line": "",
-    "lines": "",
-    "character": "",
-    "characters": "",
-    "key": "",
-    "keys": ""
+    "line": "{{value}} 行",
+    "lines": "{{value}} 行",
+    "character": "{{value}} 个字符",
+    "characters": "{{value}} 个字符",
+    "key": "{{value}} 个键",
+    "keys": "{{value}} 个键"
   },
   "tree": {
-    "title": "",
-    "expandAll": "",
-    "collapseAll": "",
-    "items": ""
+    "title": "解析结构",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠",
+    "items": "[{{value}} 项]"
   }
 }

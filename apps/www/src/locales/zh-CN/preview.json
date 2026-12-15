@@ -1,453 +1,453 @@
 {
   "themes": {
     "default": {
-      "name": "",
-      "description": ""
+      "name": "默认",
+      "description": "经典的 Deadlock Mod Manager 外观。"
     },
     "bloodmoon": {
-      "name": "",
-      "description": ""
+      "name": "Bloodmoon",
+      "description": "带有黑红渐变和深红色点缀的暗黑主题。"
     },
     "nightshift": {
-      "name": "",
-      "description": ""
+      "name": "Nightshift",
+      "description": "以青绿色点缀的赛博朋克主题，搭配精致的界面元素。"
     },
     "lovelock": {
-      "name": "",
-      "description": ""
+      "name": "Lovelock",
+      "description": "温馨的梅子色主题，带有柔和的粉色光晕。"
     },
     "tea": {
-      "name": "",
-      "description": ""
+      "name": "Tea",
+      "description": "向 Snipztea 致敬的温馨主题。"
     },
     "arcane": {
-      "name": "",
-      "description": ""
+      "name": "Arcane",
+      "description": "精致利落的暗黑主题，带有粉红色光晕。"
     },
     "deadlock-api": {
-      "name": "",
-      "description": ""
+      "name": "Deadlock API",
+      "description": "OLED 纯黑底色，配以电光红发光效果。"
     },
     "oled": {
-      "name": "",
-      "description": ""
+      "name": "OLED",
+      "description": "纯黑背景搭配炭黑界面层次，专为 OLED 显示器打造。"
     }
   },
   "categories": {
-    "skins": "",
-    "qualityOfLife": ""
+    "skins": "皮肤",
+    "qualityOfLife": "体验优化"
   },
   "titlebar": {
-    "profile": "",
-    "launchVanilla": "",
-    "launchModded": "",
-    "enabledMods": "",
-    "stopGame": "",
-    "signIn": ""
+    "profile": "默认配置文件",
+    "launchVanilla": "启动纯净版游戏",
+    "launchModded": "启动模组版游戏",
+    "enabledMods": "{{total}} 个模组",
+    "stopGame": "停止游戏",
+    "signIn": "登录"
   },
   "sidebar": {
-    "label": "",
-    "byline": "",
+    "label": "应用预览",
+    "byline": "<version>{{version}}</version> · Stormix 制作",
     "groups": {
-      "general": "",
-      "mods": "",
-      "customServers": "",
-      "customization": ""
+      "general": "常规",
+      "mods": "模组",
+      "customServers": "自定义服务器",
+      "customization": "自定义"
     },
     "items": {
-      "dashboard": "",
-      "downloads": "",
-      "settings": "",
-      "library": "",
-      "store": "",
-      "servers": "",
-      "crosshairs": "",
-      "skins": "",
-      "autoexec": "",
-      "stats": ""
+      "dashboard": "主页",
+      "downloads": "下载",
+      "settings": "设置",
+      "library": "模组库",
+      "store": "模组商店",
+      "servers": "服务器浏览器",
+      "crosshairs": "准星",
+      "skins": "英雄皮肤",
+      "autoexec": "Autoexec 配置",
+      "stats": "统计"
     },
-    "documentation": "",
-    "needHelp": "",
-    "expand": "",
-    "collapse": ""
+    "documentation": "文档",
+    "needHelp": "需要帮助？",
+    "expand": "展开菜单",
+    "collapse": "折叠菜单"
   },
   "bottomBar": {
-    "status": "",
+    "status": "状态：",
     "statuses": {
-      "online": "",
-      "signedIn": "",
-      "mirror": "",
-      "heroData": ""
+      "online": "在线",
+      "signedIn": "已登录",
+      "mirror": "镜像源",
+      "heroData": "英雄数据"
     },
-    "downloading": "",
-    "volume": "",
-    "checkUpdates": ""
+    "downloading": "{{total}} 个下载中",
+    "volume": "音量：",
+    "checkUpdates": "检查更新"
   },
   "launch": {
-    "title": "",
+    "title": "正在启动 Deadlock",
     "steps": {
-      "checkingFiles": "",
-      "skippingMods": "",
-      "applyingMods": "",
-      "noMods": "",
-      "starting": ""
+      "checkingFiles": "正在检查游戏文件",
+      "skippingMods": "正在跳过模组",
+      "applyingMods": "正在应用模组（{{count}}）",
+      "noMods": "未启用模组，以纯净模式启动",
+      "starting": "正在启动 Deadlock"
     },
     "stepState": {
-      "done": "",
-      "active": "",
-      "pending": ""
+      "done": "已完成",
+      "active": "进行中",
+      "pending": "等待中"
     },
     "running": {
-      "title": "",
-      "modded": "",
-      "vanilla": ""
+      "title": "Deadlock 正在运行",
+      "modded": "你的模组已生效。",
+      "vanilla": "正在以纯净模式游玩，未加载模组。"
     },
     "closed": {
-      "title": "",
-      "description": ""
+      "title": "Deadlock 已关闭",
+      "description": "已返回管理器。"
     }
   },
   "mod": {
-    "installed": "",
-    "updatedRecently": "",
-    "updated": "",
-    "byAuthor": "",
-    "enable": "",
-    "remove": "",
-    "download": "",
-    "downloading": "",
+    "installed": "已安装",
+    "updatedRecently": "最近更新",
+    "updated": "已更新",
+    "byAuthor": "作者：{{author}}",
+    "enable": "启用 {{name}}",
+    "remove": "移除 {{name}}",
+    "download": "下载 {{name}}",
+    "downloading": "正在下载 {{name}}",
     "installedToast": {
-      "title": "",
-      "description": ""
+      "title": "模组已安装",
+      "description": "{{name}} 已就绪，可以开始游玩。"
     }
   },
   "dashboard": {
-    "title": "",
-    "subtitle": "",
-    "featured": "",
-    "featuredBy": "",
-    "viewMod": "",
+    "title": "主页",
+    "subtitle": "发现精选、热门和全新模组",
+    "featured": "本周精选模组",
+    "featuredBy": "作者：<author>{{author}}</author>",
+    "viewMod": "查看模组",
     "stats": {
-      "installed": "",
-      "updates": "",
-      "inQueue": ""
+      "installed": "已安装",
+      "updates": "更新",
+      "inQueue": "排队中"
     },
-    "browseStore": "",
-    "trending": ""
+    "browseStore": "浏览商店",
+    "trending": "<accent>{{category}}</accent> 热门"
   },
   "store": {
-    "title": "",
-    "subtitle": "",
+    "title": "模组商店",
+    "subtitle": "来自 GameBanana 目录的示例模组。",
     "tabs": {
-      "mods": "",
-      "sounds": "",
-      "collections": "",
-      "wips": ""
+      "mods": "模组",
+      "sounds": "音效",
+      "collections": "合集",
+      "wips": "开发中"
     },
-    "searchLabel": "",
-    "searchPlaceholder": "",
-    "heroLabel": "",
-    "allHeroes": "",
-    "categoryLabel": "",
-    "allCategories": "",
-    "sortLabel": "",
+    "searchLabel": "搜索模组",
+    "searchPlaceholder": "搜索模组或作者",
+    "heroLabel": "英雄",
+    "allHeroes": "所有英雄",
+    "categoryLabel": "类别",
+    "allCategories": "所有类别",
+    "sortLabel": "排序",
     "sort": {
-      "default": "",
-      "updated": "",
-      "downloads": "",
-      "rating": ""
+      "default": "默认",
+      "updated": "最后更新",
+      "downloads": "下载次数",
+      "rating": "评分"
     },
     "empty": {
-      "title": "",
-      "description": ""
+      "title": "未找到模组",
+      "description": "请尝试其他搜索词或清除筛选条件。"
     }
   },
   "library": {
-    "title": "",
-    "count": "",
-    "subtitle": "",
-    "checkUpdates": "",
+    "title": "模组库",
+    "count": "<strong>{{enabled}}</strong>/{{total}} 个模组",
+    "subtitle": "你已下载或安装的模组",
+    "checkUpdates": "检查更新",
     "upToDate": {
-      "title": "",
-      "description": ""
+      "title": "所有模组均为最新版本",
+      "description": "目前没有需要更新的内容。"
     },
-    "filterLabel": "",
+    "filterLabel": "模组库筛选",
     "tabs": {
-      "all": "",
-      "installed": "",
-      "downloaded": ""
+      "all": "全部",
+      "installed": "已安装",
+      "downloaded": "已下载"
     },
     "empty": {
-      "title": "",
-      "description": "",
-      "action": ""
+      "title": "未安装模组",
+      "description": "你还没有安装任何模组。先去浏览可用模组吧。",
+      "action": "访问模组页面"
     }
   },
   "downloads": {
-    "title": "",
-    "subtitle": "",
+    "title": "下载",
+    "subtitle": "追踪你的模组下载进度",
     "empty": {
-      "title": "",
-      "description": "",
-      "action": ""
+      "title": "当前没有下载任务",
+      "description": "你在模组商店发起的下载会显示在这里。",
+      "action": "浏览商店"
     }
   },
   "crosshairs": {
-    "title": "",
-    "subtitle": "",
-    "apply": "",
+    "title": "准星",
+    "subtitle": "创建并自定义你的准星",
+    "apply": "应用准星",
     "applied": {
-      "title": "",
-      "description": ""
+      "title": "准星已应用",
+      "description": "已写入你的 autoexec，下场比赛即可生效。"
     },
-    "settings": "",
+    "settings": "准星设置",
     "sliders": {
-      "gap": "",
-      "width": "",
-      "height": "",
-      "dotOpacity": ""
+      "gap": "间距",
+      "width": "宽度",
+      "height": "高度",
+      "dotOpacity": "中心点不透明度"
     },
-    "color": "",
+    "color": "颜色",
     "swatches": {
-      "white": "",
-      "gold": "",
-      "green": "",
-      "cyan": "",
-      "pink": ""
+      "white": "白色",
+      "gold": "金色",
+      "green": "绿色",
+      "cyan": "青色",
+      "pink": "粉色"
     },
-    "preview": "",
-    "aimHint": ""
+    "preview": "预览",
+    "aimHint": "将光标移至预览区域上方以测试瞄准。"
   },
   "skins": {
-    "title": "",
-    "subtitle": "",
-    "noneDownloaded": "",
-    "default": "",
-    "downloaded": "",
+    "title": "英雄皮肤",
+    "subtitle": "为每位英雄设置当前使用的皮肤",
+    "noneDownloaded": "未下载任何皮肤",
+    "default": "默认",
+    "downloaded": "已下载皮肤：{{count}}",
     "empty": {
-      "title": "",
-      "description": "",
-      "action": ""
+      "title": "暂无 {{hero}} 的皮肤",
+      "description": "从模组商店下载皮肤后，即可在这里挑选使用。",
+      "action": "浏览 {{hero}} 的皮肤"
     },
-    "vanilla": ""
+    "vanilla": "纯净版外观，不使用皮肤模组"
   },
   "servers": {
-    "title": "",
-    "subtitle": "",
+    "title": "服务器浏览器",
+    "subtitle": "浏览自定义 Deadlock 服务器",
     "columns": {
-      "name": "",
-      "players": "",
-      "map": "",
-      "ping": ""
+      "name": "名称",
+      "players": "玩家",
+      "map": "地图",
+      "ping": "延迟"
     },
-    "requiredModsBadge": "",
-    "ping": "",
+    "requiredModsBadge": "{{total}} 个所需模组",
+    "ping": "{{ping}} ms",
     "details": {
-      "map": "",
-      "players": "",
-      "region": "",
-      "requiredMods": ""
+      "map": "地图",
+      "players": "玩家",
+      "region": "地区",
+      "requiredMods": "所需模组"
     },
-    "join": "",
-    "full": "",
+    "join": "加入服务器",
+    "full": "服务器已满",
     "joining": {
-      "title": "",
-      "withMods": "",
-      "withoutMods": ""
+      "title": "正在加入 {{name}}",
+      "withMods": "正在先安装所需模组，随后自动连接。",
+      "withoutMods": "将打开 Deadlock 并自动连接。"
     }
   },
   "screens": {
-    "foundryAlt": "",
-    "autoexecAlt": "",
-    "statsAlt": ""
+    "foundryAlt": "带有英雄模型预览的模组工坊界面",
+    "autoexecAlt": "带有命令库的 Autoexec 配置界面",
+    "statsAlt": "展示胜率、KDA 与近期状态走势的统计界面"
   },
   "settings": {
-    "title": "",
-    "navLabel": "",
+    "title": "设置",
+    "navLabel": "设置分区",
     "groups": {
-      "game": "",
-      "application": "",
-      "advanced": ""
+      "game": "游戏",
+      "application": "应用程序",
+      "advanced": "高级"
     },
     "nav": {
-      "launchOptions": "",
-      "game": "",
-      "application": "",
-      "themes": "",
-      "network": "",
-      "tools": "",
-      "backups": "",
-      "logging": "",
-      "privacy": ""
+      "launchOptions": "启动选项",
+      "game": "游戏",
+      "application": "应用程序",
+      "themes": "主题",
+      "network": "网络",
+      "tools": "工具",
+      "backups": "备份",
+      "logging": "日志",
+      "privacy": "隐私"
     },
     "themes": {
-      "title": "",
-      "description": "",
-      "predefined": "",
-      "custom": "",
-      "active": "",
-      "inactive": ""
+      "title": "主题",
+      "description": "为应用选择一个主题。",
+      "predefined": "预设主题",
+      "custom": "自定义主题",
+      "active": "已激活",
+      "inactive": "未激活"
     },
     "system": {
-      "title": "",
-      "description": "",
+      "title": "系统设置",
+      "description": "模组管理器设置。这些设置不影响游戏。",
       "autoReapply": {
-        "label": "",
-        "description": ""
+        "label": "自动重新应用模组",
+        "description": "启动模组管理器时自动重新应用模组。"
       },
       "heroConflict": {
-        "label": "",
-        "description": ""
+        "label": "英雄模组冲突警告",
+        "description": "当为已启用模组的英雄再启用第二个模组时显示警告。"
       },
       "paginated": {
-        "label": "",
-        "description": ""
+        "label": "分页浏览",
+        "description": "将模组商店和模组库分页显示，而非连续滚动列表。"
       }
     },
     "appearance": {
-      "title": "",
-      "description": "",
+      "title": "外观",
+      "description": "自定义应用程序的外观。",
       "geometry": {
-        "label": "",
-        "description": ""
+        "label": "神秘几何图案",
+        "description": "在背景中显示装饰性的神秘符印与曼陀罗图案。"
       },
       "animateGeometry": {
-        "label": "",
-        "description": ""
+        "label": "神秘几何动画",
+        "description": "让背景符印缓慢旋转并律动。"
       }
     },
     "discord": {
-      "title": "",
-      "description": "",
+      "title": "Discord 游戏状态",
+      "description": "通过 Discord Rich Presence 展示你的 Deadlock 实时状态，例如当前英雄、比赛模式、队伍人数等。",
       "toggle": {
-        "label": "",
-        "description": ""
+        "label": "Discord 游戏状态",
+        "description": "自定义 Deadlock 在你的 Discord 个人资料上的显示方式。"
       },
       "preview": {
-        "title": "",
-        "description": ""
+        "title": "预览",
+        "description": "查看你的 Discord 状态在示例值下的显示效果。"
       },
       "example": {
-        "details": "",
-        "state": ""
+        "details": "在大本营梦游",
+        "state": "正在游玩标准对战（6v6）· 3 / 6"
       },
-      "disabled": ""
+      "disabled": "Discord 游戏状态显示已禁用"
     },
     "network": {
-      "title": "",
-      "description": "",
+      "title": "下载路由",
+      "description": "选择模组下载连接到 GameBanana 文件服务器的方式。默认使用 API 提供的标准下载链接。",
       "default": {
-        "title": "",
-        "body": ""
+        "title": "默认",
+        "body": "来自 API 的标准下载链接"
       },
       "auto": {
-        "title": "",
-        "body": ""
+        "title": "自动",
+        "body": "最佳延迟或吞吐量"
       }
     },
     "backups": {
-      "title": "",
-      "description": "",
-      "create": "",
+      "title": "模组备份",
+      "description": "创建和恢复已安装模组的备份。",
+      "create": "创建备份",
       "autoBackup": {
-        "label": "",
-        "description": ""
+        "label": "更新前自动备份",
+        "description": "批量更新模组前自动创建模组备份"
       },
       "columns": {
-        "date": "",
-        "vpkFiles": "",
-        "size": ""
+        "date": "日期",
+        "vpkFiles": "VPK 文件",
+        "size": "大小"
       },
-      "restore": "",
+      "restore": "恢复",
       "created": {
-        "title": "",
-        "description": ""
+        "title": "备份创建成功",
+        "description": "已保存 {{total}} 个 VPK 文件。"
       },
       "restored": {
-        "title": "",
-        "description": ""
+        "title": "备份恢复成功",
+        "description": "已恢复 {{date}} 的备份。"
       }
     },
     "game": {
       "path": {
-        "title": "",
-        "description": ""
+        "title": "游戏路径",
+        "description": "Deadlock 游戏安装的路径。模组管理器会自动检测，但你可以根据需要手动设置。"
       },
-      "autoDetect": "",
+      "autoDetect": "自动检测",
       "detected": {
-        "title": "",
-        "description": ""
+        "title": "游戏路径自动检测成功",
+        "description": "已在你的 Steam 库中找到 Deadlock。"
       },
       "protection": {
-        "title": "",
-        "description": ""
+        "title": "游玩时的保护",
+        "description": "当 Deadlock 正在运行时更改模组，模组管理器会如何处理。"
       },
       "blockChanges": {
-        "label": "",
-        "description": ""
+        "label": "Deadlock 运行时阻止更改",
+        "description": "在游戏运行时拒绝安装、移除或调整模组顺序，因为 Deadlock 会占用相关文件，应用到一半的更改可能会破坏你的加载顺序。"
       }
     },
     "privacy": {
-      "title": "",
-      "description": "",
+      "title": "隐私与内容",
+      "description": "控制如何显示和过滤 NSFW（不适宜工作场所观看）内容。",
       "hideNsfw": {
-        "label": "",
-        "description": ""
+        "label": "隐藏 NSFW 内容",
+        "description": "从列表和搜索结果中完全隐藏标记为 NSFW 的模组"
       },
       "disableBlur": {
-        "label": "",
-        "description": ""
+        "label": "禁用 NSFW 模糊",
+        "description": "显示 NSFW 内容时不应用任何模糊效果（内容仍会显示 NSFW 徽章）"
       },
       "analytics": {
-        "title": "",
-        "description": ""
+        "title": "使用情况分析",
+        "description": "通过发送匿名使用统计与功能分析数据，帮助改进应用程序"
       }
     },
     "launchOptions": {
-      "title": "",
-      "description": "",
+      "title": "启动选项",
+      "description": "自定义游戏的启动选项。无论选择何种游戏模式（纯净版或模组版），这些选项都会生效。",
       "vanilla": {
-        "label": "",
-        "description": ""
+        "label": "纯净模式",
+        "description": "以纯净模式启动游戏，不添加额外参数。"
       },
       "autoexec": {
-        "label": "",
-        "description": ""
+        "label": "Autoexec 配置",
+        "description": "在游戏启动时运行你的 autoexec.cfg。"
       }
     },
     "autoexec": {
-      "description": "",
-      "whatIs": "",
-      "explanation": "",
-      "usage": ""
+      "description": "管理你的 autoexec.cfg 文件。更改需要重新启动游戏。",
+      "whatIs": "什么是 Autoexec 配置？",
+      "explanation": "Autoexec 是一种 CFG 文件，可在启动游戏时自动执行其中设置的控制台变量（可理解为控制台命令）。",
+      "usage": "模组管理器会使用此文件自动应用准星设置，无需在控制台中手动输入命令。如果你想添加更多命令，仍可手动编辑该文件。"
     },
     "tools": {
-      "title": "",
-      "description": "",
+      "title": "工具",
+      "description": "用于管理模组的实用功能",
       "openGameFolder": {
-        "label": "",
-        "description": ""
+        "label": "打开游戏文件夹",
+        "description": "在文件管理器中打开 Deadlock 的安装目录。"
       },
-      "open": "",
+      "open": "打开",
       "clearCache": {
-        "label": "",
-        "description": ""
+        "label": "清除下载缓存",
+        "description": "移除缓存的下载文件。你已安装的模组不受影响。"
       },
-      "clear": ""
+      "clear": "清除"
     },
     "logging": {
-      "title": "",
-      "description": "",
+      "title": "日志",
+      "description": "访问日志文件以排查问题。",
       "logs": {
-        "label": "",
-        "description": ""
+        "label": "模组管理器日志",
+        "description": "用于调试问题的应用程序日志。"
       },
-      "openFolder": "",
+      "openFolder": "打开文件夹",
       "crashDumps": {
-        "label": "",
-        "description": ""
+        "label": "Deadlock 崩溃转储",
+        "description": "Deadlock 崩溃时生成的调试用崩溃转储文件。"
       },
-      "openLatest": ""
+      "openLatest": "打开最新"
     }
   }
 }
