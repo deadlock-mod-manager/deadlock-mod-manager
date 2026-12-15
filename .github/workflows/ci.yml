@@ -228,7 +228,7 @@ jobs:
         working-directory: apps/desktop
         run: |
           mkdir -p dist
-          cargo clippy --locked --all-targets --no-default-features --features tauri-wry
+          cargo clippy --locked --all-targets --no-default-features --features plugins
 
   test-rust:
     name: Run Rust Tests
@@ -259,13 +259,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libwebkit2gtk-4.1-0=2.44.0-2 \
-            libwebkit2gtk-4.1-dev=2.44.0-2 \
-            libjavascriptcoregtk-4.1-0=2.44.0-2 \
-            libjavascriptcoregtk-4.1-dev=2.44.0-2 \
-            gir1.2-javascriptcoregtk-4.1=2.44.0-2 \
-            gir1.2-webkit2-4.1=2.44.0-2 \
-            libappindicator3-dev \
+            libgtk-4-dev libssl-dev libnss3 libasound2t64 libgbm1 libcups2t64 libxkbcommon-x11-0 cmake ninja-build \
             librsvg2-dev
 
       - name: Install Rust
@@ -292,11 +286,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Nightly CEF builds resolve against Cargo.cef.lock, so dependency changes
-      # must be synced there before merge.
-      - name: Check CEF lockfile
-        run: pnpm --filter @deadlock-mods/desktop cef:check-lockfile
-
       # Desktop cargo commands run from apps/desktop so its .cargo/config.toml
       # keeps the build in apps/desktop/target, the directory cached above.
       # Skip list mirrors checkFlags in package.nix so CI and the Nix build agree.
@@ -312,13 +301,12 @@ jobs:
       - name: Check server picker
         run: cargo clippy --manifest-path packages/deadlock-server-picker/Cargo.toml --locked --all-targets -- -D warnings
 
-      - name: Check build with plugins
+      - name: Check desktop build with plugins
         working-directory: apps/desktop
-        run: cargo check --locked --all-targets --features plugins
+        run: cargo check --locked --all-targets
 
       # Builds without match sync must keep compiling.
       - name: Check build without match sync
         working-directory: apps/desktop
         run: |
-          cargo check --locked --all-targets \
-            --no-default-features --features tauri-wry
+          cargo check --locked --all-targets --no-default-features

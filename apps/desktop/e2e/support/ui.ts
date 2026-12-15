@@ -60,9 +60,7 @@ export const waitForOverlaysClosed = () =>
       ),
     { timeoutMsg: "A dialog or menu did not finish closing" },
   );
-// Look the element up again on every poll. The embedded WebKitGTK driver keeps
-// evaluating a node React has replaced instead of reporting it stale, so a
-// cached element's waitForDisplayed() can stay false although the page shows it.
+// React can replace the matching node between polls.
 export const waitForDisplayed = (selector: string) =>
   browser.waitUntil(async () => (await $(selector)).isDisplayed(), {
     timeoutMsg: `${selector} was not displayed`,
@@ -74,12 +72,12 @@ export const waitForClickable = (selector: string) =>
 export const openOrdering = () =>
   step("open mod ordering", async () => {
     await expect($('[role="dialog"]')).not.toBeDisplayed();
-    const menu = await $('button[aria-label="More actions"]');
-    await menu.waitForClickable();
-    await menu.click();
-    await expect(menu).toBeFocused();
+    const trigger = await $('button[aria-label="More actions"]');
+    await trigger.waitForClickable();
+    await trigger.click();
+    await expect($('[role="menu"]')).toBeFocused();
     await browser.keys("ArrowDown");
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await $(
       '//*[@role="menuitem" and normalize-space()="Change Mods Order"]',
     ).click();

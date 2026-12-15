@@ -26,13 +26,12 @@
       rust-overlay,
     }:
     let
-      # Package only supports Linux (Tauri with GTK/WebKit)
+      # CEF binary archives are pinned for both Linux architectures.
       linuxSystems = [
         "x86_64-linux"
         "aarch64-linux"
       ];
     in
-    # Dev shells and packages for Linux systems only
     flake-utils.lib.eachSystem linuxSystems (
       system:
       let
@@ -40,7 +39,7 @@
         pkgs = import nixpkgs {
           inherit system overlays;
         };
-        isLinux = builtins.elem system linuxSystems;
+        cef = pkgs.callPackage ./cef.nix { };
 
         # Rust toolchain for Tauri and native libraries
         rustToolchain = pkgs.rust-bin.stable.latest.default.override {
@@ -57,23 +56,13 @@
 
         # System libraries needed for Tauri
         tauriLibraries = with pkgs; [
-          webkitgtk_4_1
-          gtk3
+          gtk4
           cairo
           gdk-pixbuf
           glib
           dbus
           openssl
           librsvg
-          libsoup_3
-          # tauri-cli looks it up at build time
-          libayatana-appindicator
-          # GStreamer for media playback
-          gst_all_1.gstreamer
-          gst_all_1.gst-plugins-base
-          gst_all_1.gst-plugins-good
-          gst_all_1.gst-plugins-bad
-          # TLS support for WebKitGTK (needed for HTTPS in WebView)
           glib-networking
         ];
 
@@ -130,12 +119,10 @@
 
       in
       {
-        # Packages only available on Linux (Tauri with GTK/WebKit)
-        packages = pkgs.lib.optionalAttrs isLinux {
-          # Desktop application (main mod manager)
-          # cargoHash is managed by CI workflow
+        packages = {
           default = pkgs.callPackage ./package.nix {
             src = nightlySrc;
+            inherit cef;
           };
 
           nightly = self.packages.${system}.default;
@@ -144,13 +131,11 @@
           # feature, harness frontend, e2e Tauri config) but keeps the Nix
           # packaging and wrapper so scenarios exercise what Nix users run.
           e2e = self.packages.${system}.default.overrideAttrs (prev: {
-            cargoBuildFeatures = [ "e2e-harness" ];
-            tauriBuildFlags = [
-              "--config"
-              "src-tauri/tauri.e2e.conf.json"
-            ];
+            cargoBuildType = "debug";
+            cargoBuildFeatures = prev.cargoBuildFeatures ++ [ "e2e-harness" ];
             env = prev.env // {
               VITE_DMM_E2E_HARNESS = "1";
+              TAURI_CONFIG = builtins.readFile ./apps/desktop/src-tauri/tauri.e2e.conf.json;
             };
             # The default package already runs the Rust tests.
             doCheck = false;
@@ -168,10 +153,10 @@
           };
         };
 
-        # Dev shell only available on Linux (requires GTK/WebKit)
-        devShells = pkgs.lib.optionalAttrs isLinux {
+        devShells = {
           default = pkgs.mkShell {
             inherit buildInputs nativeBuildInputs;
+            CEF_PATH = cef;
 
             packages = with pkgs; [
               # Rust toolchain
@@ -199,6 +184,9 @@
 
               # Build tools
               gnumake
+              cmake
+              ninja
+              protobuf
               gcc
 
               # Additional utilities

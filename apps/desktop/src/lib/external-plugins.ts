@@ -85,9 +85,9 @@ export const externalPluginViewQueryKey = (pluginId: string) =>
 export const openExternalPluginView = (pluginId: string) =>
   invoke<string>("external_plugins_open_view", { pluginId });
 
-/** Where the plugin protocol serves `frame/<view token>/` for embedded views. */
+/** Where the plugin protocol serves `host/<view token>/` for embedded views. */
 export const externalPluginFrameUrl = (token: string) =>
-  `${convertFileSrc("", "dmm-plugin")}frame/${token}/`;
+  `${convertFileSrc("", "dmm-plugin")}host/${token}/`;
 
 /** Relays a call from the frame this page embedded with `token`. */
 export const callExternalPluginFrame = (

@@ -503,45 +503,33 @@ worker code is ours, and Wasmtime's isolation is the boundary for guest code.
 
 ## Plugin views
 
-The app shows a plugin's interface inside its own window, on the `/ext/<id>`
-page, as `<iframe sandbox="allow-scripts">` loading
-`dmm-plugin://localhost/frame/<id>/` (`http://dmm-plugin.localhost/` on
-Windows). The empty path serves the manifest's `ui` entry page.
+On `/ext/<id>` the app embeds a trusted relay at
+`http://dmm-plugin.localhost/host/<token>/`. The relay embeds the plugin at
+`/frame/<token>/` in an iframe with `sandbox="allow-scripts"`. Only the relay
+keeps its origin. The plugin cannot read either parent document.
 
-- Without `allow-same-origin` the frame's origin is opaque. WebView2 still
-  injects `__TAURI_INTERNALS__` into it, but Tauri rejects its IPC requests
-  (`Origin: null`), and its `postMessage` IPC fallback never reaches the
-  backend. It cannot read the app document, navigate the app, or open popups.
-- Assets come only from that plugin's `ui` directory, for enabled plugins, with
-  `default-src 'none'; script-src <plugin origin>; connect-src 'none'` and the
-  rest of the policy in `frames.rs`, plus `nosniff` and `no-store`.
-  `frame-ancestors` admits only the app's own origins.
-- The frame element gets the same `color-scheme` the page sends the plugin, so
-  the app's backdrop shows through the frame.
-
-## Platform support
-
-- **Wry on Windows (WebView2)** is the only verified target. The isolation
-  above was checked in the running app with a probe page served like a plugin.
-- **Wry on Linux and macOS** fail closed for installation, activation and
-  frame calls until the same checks pass on WebKit. Revoke, remove and
-  disabling remain available, and no background ticks run.
-- **CEF builds** fail closed the same way, and the `dmm-plugin` protocol is not
-  registered.
+- The relay's `frame-src` policy confines guest navigations to the active
+  view. It accepts messages only from that opaque frame and the app window.
+  The app binds calls to the view token it opened.
+- The host validates the token and plugin generation on each request. The
+  empty asset path selects the manifest's `ui` entry. Assets come from its
+  directory with the policy in `frames.rs`, including `connect-src 'none'`.
+- Standard CEF builds include plugin support on Windows, Linux and macOS.
+  Users enable the experimental feature and review each plugin's permissions.
 
 ## Residual risks
 
 - Frame isolation rests on the browser's sandbox and Tauri's origin check, and
-  must be re-verified when Tauri, Wry or WebView2 change how they inject or
+  must be re-verified when Tauri or CEF change how they inject or
   route IPC.
 - A plugin frame shares the app's renderer process; a hung frame is not
   detected yet.
 - The worker runs native host code with the user's OS rights; a Wasmtime escape
   would have them too. No OS-level sandbox is applied.
-- File paths are checked component by component before each operation, not
-  opened through handles, so another process that swaps a folder for a
-  junction between the check and the open could redirect one operation. The
-  plugin itself cannot create links.
+- Writes and Unix reads open each subfolder relative to its parent handle.
+  Directory listings, metadata queries and Windows reads still use paths.
+  Another process could redirect one of these operations by swapping a
+  directory for a link after validation. Plugins cannot create links.
 - Plugin fetches ignore the app's proxy setting, so they fail on networks that
   only allow traffic through a proxy.
 - Permissions authorize real access: a plugin granted both `files` (or

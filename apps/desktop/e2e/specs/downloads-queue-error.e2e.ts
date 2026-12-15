@@ -46,8 +46,7 @@ describe("download queue errors", () => {
         await browser.waitUntil(async () => (await errorToasts().length) > 0, {
           timeoutMsg: "The refused download showed no error",
         });
-        // Pointer movement over the stack fans it out and holds the toasts for
-        // the screenshot. WebDriver's pointer doesn't reach Sonner in WebKitGTK.
+        // Hovering keeps the toast stack expanded for the screenshot.
         await browser.execute(
           (toaster: HTMLElement) => {
             toaster.dispatchEvent(
@@ -56,8 +55,6 @@ describe("download queue errors", () => {
           },
           await $("[data-sonner-toaster]"),
         );
-        // Sonner slides and fades toasts in. WebKitGTK's element location
-        // ignores the slide, so the fade must finish too.
         let previous = "";
         await browser.waitUntil(
           async () => {

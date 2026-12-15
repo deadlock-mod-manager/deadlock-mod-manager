@@ -40,6 +40,21 @@ const WITHOUT_INSIGHTS = DEFAULT_OVERVIEW.filter(
 );
 const MY_STATS = ["global.bans", "insights"];
 
+// ChromeDriver attaches after CEF starts, without its window automation extension.
+const resizeWindow = async (width: number) => {
+  await browser.execute(
+    (targetWidth: number) =>
+      window["__TAURI_INTERNALS__"].invoke("plugin:window|set_size", {
+        label: "main",
+        value: { Logical: { width: targetWidth, height: 800 } },
+      }),
+    width,
+  );
+  await browser.waitUntil(
+    async () => (await browser.execute(() => window.innerWidth)) === width,
+  );
+};
+
 const addTab = (entry: string) =>
   step(`add a tab: ${entry}`, async () => {
     await openMenu($('[data-testid="stats-add-tab"]'));
@@ -86,7 +101,7 @@ const expectActiveTabInView = () =>
 describe("stats dashboard tabs", () => {
   it("builds tabs from templates and by hand, and keeps them after a restart", async () => {
     const runtime = await startApplication();
-    await browser.setWindowSize(1024, 800);
+    await resizeWindow(1024);
     const world = runtime.roots.world;
     const phase = process.env.DMM_E2E_PHASE;
     assert(phase === "tabs" || phase === "restart-tabs");
@@ -98,11 +113,11 @@ describe("stats dashboard tabs", () => {
       await step(
         "the Meta template brings its widgets, all loaded",
         async () => {
-          await browser.setWindowSize(1600, 800);
+          await resizeWindow(1600);
           await addTab("Meta");
           await expectActiveTab("Meta");
           await expectActiveTabInView();
-          await browser.setWindowSize(1024, 800);
+          await resizeWindow(1024);
           await expectActiveTabInView();
           await expectWidgetSources(META_TEMPLATE);
           for (const source of META_TEMPLATE)

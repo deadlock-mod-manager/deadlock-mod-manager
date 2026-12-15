@@ -2,14 +2,6 @@ name: Nightly Build
 
 env:
   NODE_VERSION: "26.13.1"
-  # Nightly-only trial: thin LTO with parallel codegen cuts Rust build time
-  # by roughly half for a ~10% larger binary. Stable releases keep the
-  # fat-LTO profile from the root Cargo.toml.
-  CARGO_PROFILE_RELEASE_LTO: thin
-  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-  # Keep the sccache server alive through long link and bundle steps so the
-  # end-of-job stats are not reset by the default 10-minute idle shutdown.
-  SCCACHE_IDLE_TIMEOUT: "0"
 
 concurrency:
   group: nightly-build
@@ -264,6 +256,8 @@ jobs:
               "",
               "**Warning:** This is a nightly build and may contain unstable features or bugs.",
               "",
+              "Upgrading from an older .deb or .rpm? Use apt, dnf or zypper to install the downloaded package so you get GTK4 and OpenGL ES. The in-app updater can’t install missing libraries.",
+              "",
               "## Changes in this nightly build",
               "",
               commits || "No commits found",
@@ -302,20 +296,16 @@ jobs:
             return data.id;
 
   build-cef:
-    needs: [check-commits, create-nightly-release]
-    if: needs.check-commits.outputs.should_build == 'true'
+    needs: [check-commits, prepare-matrix, create-nightly-release]
+    if: needs.prepare-matrix.outputs.builds_windows == 'true' || needs.prepare-matrix.outputs.builds_linux == 'true'
     permissions:
       contents: write
     uses: ./.github/workflows/_build-cef.yml
     with:
       release_id: ${{ needs.create-nightly-release.outputs.release_id }}
-      version: nightly
+      build_matrix: ${{ needs.prepare-matrix.outputs.matrix }}
       nightly: true
       commit_short: ${{ needs.check-commits.outputs.latest_commit }}
-      signpath_policy: test-signing
-      sign_windows: false
-      runner_linux: depot-ubuntu-24.04-8
-      runner_windows: depot-windows-2025
       environment: Nightly
     secrets:
       TAURI_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
@@ -337,194 +327,20 @@ jobs:
       TAURI_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
       VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
 
-  build-nightly:
-    needs: [check-commits, prepare-matrix, create-nightly-release]
-    if: needs.prepare-matrix.outputs.builds_windows == 'true' || needs.prepare-matrix.outputs.builds_linux == 'true'
-    environment: Nightly
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare-matrix.outputs.matrix) }}
-
-    runs-on: ${{ matrix.platform }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-
-      - name: Setup sccache
-        uses: mozilla-actions/sccache-action@v0.0.11
-
-      - name: Configure sccache for cargo
-        shell: bash
-        run: |
-          SCCACHE_WRAPPER="${SCCACHE_PATH//\\//}"
-          echo "RUSTC_WRAPPER=${SCCACHE_WRAPPER}" >> "$GITHUB_ENV"
-          mkdir -p "$CARGO_HOME"
-          printf '[build]\nrustc-wrapper = "%s"\n' "$SCCACHE_WRAPPER" >> "$CARGO_HOME/config.toml"
-
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: . -> apps/desktop/target
-          key: nightly-${{ matrix.os }}
-          cache-on-failure: true
-
-      - uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js environment
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      # Required by prost-build, pulled in transitively via steam-vent/valveprotos.
-      - name: Install protoc
-        uses: arduino/setup-protoc@v3
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install apt dependencies (ubuntu only)
-        if: matrix.os == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-0=2.44.0-2 \
-            libwebkit2gtk-4.1-dev=2.44.0-2 \
-            libjavascriptcoregtk-4.1-0=2.44.0-2 \
-            libjavascriptcoregtk-4.1-dev=2.44.0-2 \
-            gir1.2-javascriptcoregtk-4.1=2.44.0-2 \
-            gir1.2-webkit2-4.1=2.44.0-2 \
-            libappindicator3-dev \
-            librsvg2-dev \
-            flatpak \
-            flatpak-builder \
-            weston \
-            xvfb
-
-      - name: Install Flatpak SDK (ubuntu only)
-        if: matrix.os == 'linux'
-        uses: ./.github/actions/install-flatpak-sdk
-        with:
-          runtime-version: "49"
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies
-        run: pnpm install
-
-      - name: Update version with commit hash
-        id: desktop-version
-        shell: bash
-        run: |
-          pnpm version:nightly ${{ needs.check-commits.outputs.latest_commit }}
-          echo "version=$(node -p "require('./apps/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      # Linux build - upload directly to release
-      - name: Build the app (Linux)
-        if: matrix.os == 'linux'
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-          VITE_API_URL: https://api.deadlockmods.app
-          VITE_WEB_URL: https://deadlockmods.app
-          VITE_AUTH_URL: https://auth.deadlockmods.app
-          VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
-        with:
-          projectPath: ./apps/desktop
-          releaseId: ${{ needs.create-nightly-release.outputs.release_id }}
-          tauriScript: pnpm tauri
-          # No RPM: since Tauri CLI 2.12 the bundler rejects the "-" in nightly
-          # versions, and RPM's "~" form isn't valid semver for the app.
-          args: "--bundles deb,updater"
-
-      - name: Build Flatpak bundle (Linux)
-        if: matrix.os == 'linux'
-        uses: ./.github/actions/build-flatpak-bundle
-        with:
-          bundle-filename: deadlock-mod-manager.flatpak
-          app-version: ${{ steps.desktop-version.outputs.version }}
-
-      - name: Smoke test Flatpak bundle (Linux)
-        if: matrix.os == 'linux'
-        uses: ./.github/actions/smoke-test-flatpak
-        with:
-          bundle-path: deadlock-mod-manager.flatpak
-          expected-version: ${{ steps.desktop-version.outputs.version }}
-          runtime-kind: wry
-
-      - name: Upload Flatpak to release (Linux)
-        if: matrix.os == 'linux'
-        uses: actions/github-script@v9
-        env:
-          RELEASE_ID: ${{ needs.create-nightly-release.outputs.release_id }}
-        with:
-          script: |
-            const fs = require('fs');
-            const releaseId = parseInt(process.env.RELEASE_ID);
-            const content = fs.readFileSync('deadlock-mod-manager.flatpak');
-            await github.rest.repos.uploadReleaseAsset({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: releaseId,
-              name: 'deadlock-mod-manager.flatpak',
-              data: content
-            });
-            console.log('Successfully uploaded Flatpak bundle');
-
-      # Windows build - upload unsigned artifact for separate SignPath workflow
-      - name: Build the app (Windows)
-        if: matrix.os == 'windows'
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-          VITE_API_URL: https://api.deadlockmods.app
-          VITE_WEB_URL: https://deadlockmods.app
-          VITE_AUTH_URL: https://auth.deadlockmods.app
-          VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
-        with:
-          projectPath: ./apps/desktop
-          args: "--bundles nsis,updater"
-
-      - name: Stage standalone Windows executable
-        if: matrix.os == 'windows'
-        shell: pwsh
-        run: |
-          $version = (Get-Content -LiteralPath apps/desktop/package.json -Raw | ConvertFrom-Json).version
-          Copy-Item -LiteralPath apps/desktop/target/release/deadlock-mod-manager.exe -Destination "apps/desktop/target/release/bundle/nsis/Deadlock Mod Manager_${version}_x64-portable.exe"
-
-      - name: Upload unsigned Windows artifact
-        if: matrix.os == 'windows'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: windows-unsigned-nightly
-          path: apps/desktop/target/release/bundle/nsis/*.exe
-          if-no-files-found: error
-
   trigger-windows-signing:
     needs:
       [
         check-commits,
         prepare-matrix,
         create-nightly-release,
-        build-nightly,
         build-cef,
+        build-macos,
       ]
     if: >-
-      always() &&
+      !cancelled() &&
       needs.check-commits.outputs.should_build == 'true' &&
-      needs.build-nightly.result == 'success' &&
+      needs.build-cef.result == 'success' &&
+      (needs.prepare-matrix.outputs.builds_macos != 'true' || needs.build-macos.result == 'success') &&
       needs.prepare-matrix.outputs.builds_windows == 'true'
     runs-on: depot-ubuntu-24.04
     permissions:
@@ -554,11 +370,16 @@ jobs:
       contents: write
     runs-on: depot-ubuntu-24.04
     needs:
-      [check-commits, prepare-matrix, create-nightly-release, build-nightly]
+      [
+        check-commits,
+        prepare-matrix,
+        create-nightly-release,
+        build-cef,
+        build-macos,
+      ]
     if: >-
       always() && needs.create-nightly-release.outputs.release_id != '' &&
-      (needs.build-nightly.result == 'failure' || needs.build-nightly.result == 'cancelled' ||
-       needs.prepare-matrix.result == 'failure')
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
 
     steps:
       - name: Delete failed nightly draft

@@ -98,6 +98,8 @@ pub enum CallOutcome {
 }
 
 pub struct Supervisor {
+  #[cfg(test)]
+  pub before_spawn: Mutex<Option<fn(&PluginHost)>>,
   launcher: WorkerLauncher,
   slots: Mutex<HashMap<String, Arc<Mutex<Slot>>>>,
   children: Mutex<HashMap<String, Arc<Mutex<Option<Child>>>>>,
@@ -136,6 +138,8 @@ fn kill(child: &Mutex<Option<Child>>) {
 impl Supervisor {
   pub fn new(launcher: WorkerLauncher) -> Self {
     Self {
+      #[cfg(test)]
+      before_spawn: Mutex::new(None),
       launcher,
       slots: Mutex::new(HashMap::new()),
       children: Mutex::new(HashMap::new()),
@@ -434,12 +438,27 @@ impl Supervisor {
 
     let result = match slot.process.take() {
       Some(process) => Ok(process),
-      None => self.spawn(plugin).map_err(Failure::Crash),
+      None => {
+        #[cfg(test)]
+        if let Some(hook) = lock(&self.before_spawn).take() {
+          hook(host);
+        }
+        self.spawn(plugin).map_err(Failure::Crash)
+      }
     }
     .and_then(|mut process| {
       slot.next_call += 1;
       let id = slot.next_call;
-      let result = self.exchange(host, plugin, &mut process, id, input);
+      // Revocation can miss a child that has yet to register, or kill a
+      // worker whose reply is already queued. Check both boundaries.
+      let authorize = || {
+        host
+          .authorize(&plugin.id, plugin.generation)
+          .map_err(Failure::Denied)
+      };
+      let result = authorize()
+        .and_then(|_| self.exchange(host, plugin, &mut process, id, input))
+        .and_then(|reply| authorize().map(|_| reply));
       if result.is_ok() {
         slot.process = Some(process);
       } else {

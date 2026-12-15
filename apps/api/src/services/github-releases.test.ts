@@ -24,6 +24,41 @@ const createRelease = (assets: GitHubAsset[]): GitHubRelease => ({
 });
 
 describe("GitHubReleasesService runtime policy", () => {
+  test("recognizes CEF-only releases and the portable Windows archive", () => {
+    const release = createRelease([
+      createAsset("DMM_x64-setup.exe"),
+      createAsset("DMM_x64-setup.exe.sig"),
+      createAsset("DMM_x64-store.exe"),
+      createAsset("DMM_amd64.deb"),
+      createAsset("DMM-1.x86_64.rpm"),
+      createAsset("deadlock-mod-manager.flatpak"),
+      createAsset("DMM_aarch64-cef.dmg"),
+      createAsset("DMM_x64-portable.zip"),
+      createAsset("DMM_x64-portable.zip.sig"),
+    ]);
+
+    const downloads = transformReleaseAssets(release);
+
+    expect(downloads).toHaveLength(8);
+    expect(downloads.every((download) => download.runtime === "cef")).toBe(
+      true,
+    );
+    expect(downloads).toContainEqual(
+      expect.objectContaining({
+        filename: "DMM_x64-portable.zip",
+        platform: "windows",
+        architecture: "x64",
+        installerType: "portable",
+      }),
+    );
+    expect(downloads).toContainEqual(
+      expect.objectContaining({
+        filename: "DMM_x64-portable.zip.sig",
+        installerType: "sig",
+      }),
+    );
+  });
+
   test("distinguishes Wry and CEF assets", () => {
     expect(parseReleaseAsset("deadlock-mod-manager.flatpak")?.runtime).toBe(
       "wry",
@@ -36,22 +71,32 @@ describe("GitHubReleasesService runtime policy", () => {
     ).toBe("cef");
   });
 
-  test("lists the Apple Silicon dmg but not the macOS updater archive", () => {
+  test("recognizes CEF and older Apple Silicon DMGs and omits the updater archive", () => {
     const release = createRelease([
       createAsset("latest-macos.json"),
       createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.dmg"),
+      createAsset("Deadlock.Mod.Manager_1.2.3_aarch64-cef.dmg"),
       createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.app.tar.gz"),
       createAsset("Deadlock.Mod.Manager_1.2.3_aarch64.app.tar.gz.sig"),
     ]);
 
     const downloads = transformReleaseAssets(release);
 
-    expect(downloads).toHaveLength(1);
-    expect(downloads[0]).toMatchObject({
-      platform: "macos",
-      architecture: "arm64",
-      installerType: "dmg",
-    });
+    expect(downloads).toHaveLength(2);
+    expect(downloads).toMatchObject([
+      {
+        platform: "macos",
+        architecture: "arm64",
+        installerType: "dmg",
+        runtime: "cef",
+      },
+      {
+        platform: "macos",
+        architecture: "arm64",
+        installerType: "dmg",
+        runtime: "wry",
+      },
+    ]);
   });
 
   test("lists published CEF assets without requiring release metadata", () => {
@@ -68,10 +113,12 @@ describe("GitHubReleasesService runtime policy", () => {
     ]);
   });
 
-  test("lists CEF targets after the Wry default", () => {
+  test("lists CEF downloads before the Wry alternatives", () => {
     const release = createRelease([
-      createAsset("deadlock-mod-manager-cef.flatpak"),
       createAsset("deadlock-mod-manager.flatpak"),
+      createAsset("deadlock-mod-manager-setup.exe"),
+      createAsset("deadlock-mod-manager-cef.flatpak"),
+      createAsset("deadlock-mod-manager-cef-setup.exe"),
       createAsset(
         "deadlock-mod-manager-cef-linux-x86_64-flatpak.verified.json",
       ),
@@ -79,12 +126,15 @@ describe("GitHubReleasesService runtime policy", () => {
 
     const downloads = transformReleaseAssets(release);
 
-    expect(downloads).toHaveLength(2);
     expect(downloads.map((download) => download.runtime)).toEqual([
-      "wry",
       "cef",
+      "cef",
+      "wry",
+      "wry",
     ]);
-    expect(downloads[1]?.installerType).toBe("flatpak");
+    expect(
+      downloads.filter((download) => download.installerType === "flatpak"),
+    ).toHaveLength(2);
   });
 
   test("labels the portable executable and excludes the Store installer", () => {

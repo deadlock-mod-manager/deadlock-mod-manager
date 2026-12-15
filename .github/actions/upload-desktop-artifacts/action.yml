@@ -1,0 +1,33 @@
+name: "Upload desktop packages"
+description: "Upload staged desktop packages and signatures to a GitHub release."
+
+inputs:
+  release-id:
+    description: "GitHub release ID"
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Upload packages and signatures
+      uses: actions/github-script@v9
+      env:
+        RELEASE_ID: ${{ inputs.release-id }}
+      with:
+        script: |
+          const fs = require('fs');
+          const path = require('path');
+          const directory = 'artifact-output';
+          const files = fs.readdirSync(directory);
+          if (!files.length) throw new Error('No desktop packages to upload');
+          for (const name of files) {
+            const file = path.join(directory, name);
+            const stats = fs.statSync(file);
+            if (!stats.isFile() || !stats.size) throw new Error(`Invalid release asset: ${file}`);
+            await github.rest.repos.uploadReleaseAsset({
+              ...context.repo,
+              release_id: Number(process.env.RELEASE_ID),
+              name,
+              data: fs.readFileSync(file)
+            });
+          }

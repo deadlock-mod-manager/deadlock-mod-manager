@@ -41,10 +41,6 @@ import "./index.css";
 import "./lib/i18n";
 import { initializeApplication } from "./lib/application-bootstrap";
 
-if (import.meta.env.VITE_DMM_E2E_HARNESS === "1") {
-  await import("@wdio/tauri-plugin");
-}
-
 const application = await initializeApplication();
 
 const MapsRouteGate = () => {

@@ -57,7 +57,7 @@ impl GameBananaClient {
     Self::with_base_and_config(api_base, legacy_api_base, TransportConfig::default())
   }
 
-  fn with_base_and_config(
+  pub(super) fn with_base_and_config(
     api_base: String,
     legacy_api_base: String,
     config: TransportConfig,
@@ -179,17 +179,34 @@ impl GameBananaClient {
     submissions: &[SubmissionRef],
     cancel: &CancellationToken,
   ) -> Result<Vec<Option<BulkHydration>>, Error> {
-    let url = item_data_url(
-      &self.legacy_api_base,
-      submissions,
-      BULK_FIELDS,
-      MAX_HYDRATION_ITEMS,
-      "bulk hydration",
-    )?;
-    let value = self
+    let url = |fields: &[&str]| {
+      item_data_url(
+        &self.legacy_api_base,
+        submissions,
+        fields,
+        MAX_HYDRATION_ITEMS,
+        "bulk hydration",
+      )
+    };
+    let value = match self
       .transport
-      .get_json::<serde_json::Value>("bulk hydration", url, cancel)
-      .await?;
+      .get_batch_json("bulk hydration", url(BULK_FIELDS)?, cancel)
+      .await?
+    {
+      Some(value) => value,
+      None => {
+        // Omitting long descriptions bypasses GameBanana's cached partial response.
+        let fields = BULK_FIELDS
+          .iter()
+          .copied()
+          .filter(|field| *field != "text")
+          .collect::<Vec<_>>();
+        self
+          .transport
+          .get_json("bulk hydration", url(&fields)?, cancel)
+          .await?
+      }
+    };
     if let Some(error) = core_error(&value) {
       return Err(Error::ProviderInvalidResponse(format!(
         "bulk hydration failed: {error}"

@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "bun:test";
-import { readFile } from "node:fs/promises";
+import { lstat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import type { ScenarioId } from "./scenarios";
 import { runE2eWorld } from "./supervisor";
 import { removeOwnedWorld } from "./world";
@@ -13,7 +14,6 @@ it("rejects native desktop scenarios before launching without explicit opt-in", 
   let launched = false;
   await expect(
     runE2eWorld({
-      provider: "embedded",
       runId: "native-opt-in",
       caseId: "profiles-pointer",
       attempt: 1,
@@ -28,7 +28,6 @@ it("rejects native desktop scenarios before launching without explicit opt-in", 
 for (const fault of ["launch", "oracle"]) {
   it(`retains final inventories and the original ${fault} failure`, async () => {
     const result = await runE2eWorld({
-      provider: "embedded",
       runId: "supervisor-unit",
       caseId: "about-smoke",
       attempt: 1,
@@ -63,10 +62,46 @@ for (const fault of ["launch", "oracle"]) {
   });
 }
 
+it.skipIf(process.platform !== "linux")(
+  "keeps Chromium's socket path short and removes the temporary alias after launch failure",
+  async () => {
+    let temporary = "";
+    const result = await runE2eWorld({
+      runId: "long-run-identifier-for-chromium-socket-regression",
+      caseId: "about-smoke",
+      attempt: 1,
+      runPhase: async (environment) => {
+        const config = await readFile(
+          z.string().parse(environment.DMM_E2E_CONFIG),
+          "utf8",
+        );
+        temporary = z
+          .object({ roots: z.object({ temporary: z.string() }) })
+          .parse(JSON.parse(config)).roots.temporary;
+        await writeFile(path.join(temporary, "probe"), "owned");
+        throw new Error("synthetic launch failure");
+      },
+    });
+    worlds.push(result.worldDirectory);
+    expect(
+      await readFile(
+        path.join(result.worldDirectory, "temporary", "probe"),
+        "utf8",
+      ),
+    ).toBe("owned");
+    const socket = path.join(
+      temporary,
+      "org.chromium.Chromium.XXXXXX",
+      "SingletonSocket",
+    );
+    expect(Buffer.byteLength(socket)).toBeLessThan(108);
+    await expect(lstat(temporary)).rejects.toMatchObject({ code: "ENOENT" });
+  },
+);
+
 it("serves hero assets used after installs and launch preparation without unexpected requests", async () => {
   let checked = false;
   const result = await runE2eWorld({
-    provider: "embedded",
     runId: "hero-assets",
     caseId: "about-smoke",
     attempt: 1,
@@ -92,7 +127,6 @@ it("answers catalog sync's category requests, after a case's own", async () => {
   const categories = async (caseId: ScenarioId) => {
     const bodies: unknown[] = [];
     const result = await runE2eWorld({
-      provider: "embedded",
       runId: "categories",
       caseId,
       attempt: 1,

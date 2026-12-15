@@ -11,14 +11,14 @@ A user changes a setting, leaves the page, and finds it as they left it. The val
 
 - Sidebar `Settings`, then the `Backups` tab, then the automatic backup switch.
 
-## Driving it with tauri-mcp
+## Driving it with Playwright MCP
 
 Preconditions:
 
-- Doctor passes and `driver_session` is started.
+- Doctor passes and Playwright is attached to the dev app.
 
 - **Open the tab.** Click `a[href="/settings"]`, then `[data-settings-tab="backups"]`. Its `aria-selected` becomes `true`.
-- **Record before.** Read `aria-checked` on `#toggle-auto-backup` (with `webview_find_element`). Call it `<before>`.
+- **Record before.** Read `aria-checked` on `#toggle-auto-backup` (with `browser_evaluate`). Call it `<before>`.
 - **Flip.** Click `#toggle-auto-backup`. `aria-checked` becomes the opposite of `<before>`.
 - **Survive navigation.** Click `a[href="/my-mods"]`, then return to Settings > Backups. `#toggle-auto-backup` still shows the flipped value.
 - **Stored value.** In Bash, `grep -o '"backupEnabled":[a-z]*' "$APPDATA/dev.stormix.deadlock-mod-manager/state.json"` shows the flipped value. Save the output.

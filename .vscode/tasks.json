@@ -12,7 +12,7 @@
       "isBackground": true,
       // change this to your `beforeDevCommand`:
       "command": "pnpm",
-      "args": ["dev"],
+      "args": ["ui:dev"],
       "problemMatcher": [
         {
           "owner": "typescript",
@@ -48,7 +48,7 @@
       "type": "shell",
       // change this to your `beforeBuildCommand`:
       "command": "pnpm",
-      "args": ["build"],
+      "args": ["ui:build"],
       "options": {
         "cwd": "${workspaceFolder}/apps/desktop"
       }

@@ -270,11 +270,6 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
         descriptionKey: "builders.settingsDescription",
       },
       {
-        titleKey: "settings.linuxGpuCompat",
-        descriptionKey: "settings.linuxGpuCompatDescription",
-        platforms: ["linux"],
-      },
-      {
         titleKey: "keybinds.title",
         descriptionKey: "keybinds.rowDescription",
       },

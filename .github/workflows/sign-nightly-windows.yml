@@ -31,8 +31,6 @@ jobs:
   sign-windows:
     runs-on: windows-latest
     environment: Nightly
-    outputs:
-      has-cef: ${{ steps.download-cef.outcome == 'success' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -55,124 +53,21 @@ jobs:
           name: windows-unsigned-nightly
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./unsigned-regular
+          path: C:/t/release
 
-      - name: Download unsigned CEF Windows artifact
-        id: download-cef
-        continue-on-error: true
-        uses: actions/download-artifact@v8.0.2
+      - name: Sign and bundle Windows app
+        uses: ./.github/actions/package-windows
         with:
-          name: windows-unsigned-cef-nightly
-          run-id: ${{ inputs.source_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./unsigned-cef
-
-      - name: Collect unsigned executables
-        shell: bash
-        run: |
-          mkdir -p ./unsigned-combined
-          shopt -s nullglob
-          for f in ./unsigned-regular/*.exe; do
-            cp "$f" "./unsigned-combined/$(basename "$f")"
-          done
-          for f in ./unsigned-cef/*.exe; do
-            cp "$f" "./unsigned-combined/$(basename "$f")"
-          done
-
-          echo "Combined unsigned executables:"
-          ls -la ./unsigned-combined
-
-      - name: Sign Windows executables
-        uses: ./.github/actions/signpath-sign
-        with:
-          unsigned-artifact-path: ./unsigned-combined/*.exe
-          output-directory: ./signed-all
+          app-version: ${{ inputs.nightly_version }}
           signpath-api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           signpath-organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
-          signpath-project-slug: deadlock-mod-manager
           signpath-signing-policy: test-signing
           tauri-private-key: ${{ secrets.TAURI_PRIVATE_KEY }}
 
-      - name: Split signed artifacts
-        shell: bash
-        run: |
-          mkdir -p ./artifact-output ./cef-artifacts
-          shopt -s nullglob
-          for file in ./signed-all/*; do
-            base="$(basename "$file")"
-            if [[ "$base" == *-cef-setup.exe* ]]; then
-              mv "$file" "./cef-artifacts/$base"
-            else
-              mv "$file" "./artifact-output/$base"
-            fi
-          done
-
-          echo "Regular signed artifacts:"
-          ls -la ./artifact-output
-          echo "CEF signed artifacts:"
-          ls -la ./cef-artifacts
-
-      - name: Upload signed regular artifacts to release
-        uses: actions/github-script@v9
-        env:
-          RELEASE_ID: ${{ inputs.release_id }}
+      - name: Upload signed artifacts to release
+        uses: ./.github/actions/upload-desktop-artifacts
         with:
-          script: |
-            const fs = require('fs');
-            const path = require('path');
-
-            const releaseId = parseInt(process.env.RELEASE_ID);
-            const artifactDir = './artifact-output';
-            const files = fs.readdirSync(artifactDir);
-
-            for (const file of files) {
-              const filePath = path.join(artifactDir, file);
-              const stats = fs.statSync(filePath);
-
-              if (stats.isFile()) {
-                const sanitizedName = file.trim();
-                const content = fs.readFileSync(filePath);
-                await github.rest.repos.uploadReleaseAsset({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  release_id: releaseId,
-                  name: sanitizedName,
-                  data: content
-                });
-                console.log(`Uploaded ${sanitizedName}`);
-              }
-            }
-
-      - name: Upload signed CEF artifacts to release
-        if: steps.download-cef.outcome == 'success'
-        uses: actions/github-script@v9
-        env:
-          RELEASE_ID: ${{ inputs.release_id }}
-        with:
-          script: |
-            const fs = require('fs');
-            const path = require('path');
-
-            const releaseId = parseInt(process.env.RELEASE_ID);
-            const artifactDir = './cef-artifacts';
-            const files = fs.readdirSync(artifactDir);
-
-            for (const file of files) {
-              const filePath = path.join(artifactDir, file);
-              const stats = fs.statSync(filePath);
-
-              if (stats.isFile()) {
-                const content = fs.readFileSync(filePath);
-                await github.rest.repos.uploadReleaseAsset({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  release_id: releaseId,
-                  name: file,
-                  data: content
-                });
-                console.log(`Uploaded CEF artifact ${file}`);
-              }
-            }
+          release-id: ${{ inputs.release_id }}
 
       - name: Upload signed Windows artifact
         uses: actions/upload-artifact@v7.0.2
@@ -181,128 +76,24 @@ jobs:
           path: ./artifact-output/*
           if-no-files-found: error
 
-  update-latest-json-linux:
+  update-latest-json:
     needs: sign-windows
-    if: inputs.builds_linux == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
-      - name: Download signed Windows artifact
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: windows-nightly-signed
-          path: ./release-artifacts/windows
-
-      - name: Update latest.json
+      - name: Publish both updater feeds
         uses: ./.github/actions/update-latest-json
-        with:
-          release-id: ${{ inputs.release_id }}
-          signed-artifact-path: ./release-artifacts/windows
-          version: nightly
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-  update-latest-json-windows-only:
-    needs: sign-windows
-    if: inputs.builds_linux != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Upload latest.json to release (Windows-only nightly)
-        uses: actions/github-script@v9
-        env:
-          RELEASE_ID: ${{ inputs.release_id }}
-          NIGHTLY_VERSION: ${{ inputs.nightly_version }}
-        with:
-          script: |
-            function toGitHubAssetName(name) {
-              return name
-                .trim()
-                .replace(/[^a-zA-Z0-9_-]/g, '.')
-                .replace(/\.+/g, '.');
-            }
-
-            const releaseId = parseInt(process.env.RELEASE_ID);
-            const nightlyVersion = process.env.NIGHTLY_VERSION;
-
-            const { data: release } = await github.rest.repos.getRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: releaseId
-            });
-
-            const exeAsset = release.assets.find(a => a.name.endsWith('-setup.exe') && !a.name.includes('-cef-'));
-            const sigAsset = release.assets.find(a => a.name.endsWith('-setup.exe.sig') && !a.name.includes('-cef-'));
-
-            if (!exeAsset || !sigAsset) {
-              throw new Error('Signed Windows NSIS artifacts not found on release');
-            }
-
-            const sigResponse = await github.rest.repos.getReleaseAsset({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              asset_id: sigAsset.id,
-              headers: { Accept: 'application/octet-stream' }
-            });
-            const signature = Buffer.from(sigResponse.data).toString('utf8').trim();
-            const baseDownloadUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/releases/download/nightly`;
-            const githubAssetName = toGitHubAssetName(exeAsset.name);
-            const exeUrl = `${baseDownloadUrl}/${githubAssetName}`;
-
-            const latestJson = {
-              version: nightlyVersion,
-              notes: 'Nightly build',
-              pub_date: new Date().toISOString(),
-              platforms: {
-                'windows-x86_64': { signature, url: exeUrl },
-                'windows-x86_64-nsis': { signature, url: exeUrl }
-              }
-            };
-
-            const existingLatest = release.assets.find(a => a.name === 'latest.json');
-            if (existingLatest) {
-              await github.rest.repos.deleteReleaseAsset({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                asset_id: existingLatest.id
-              });
-            }
-
-            await github.rest.repos.uploadReleaseAsset({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: releaseId,
-              name: 'latest.json',
-              data: Buffer.from(JSON.stringify(latestJson, null, 2))
-            });
-
-            console.log('Successfully uploaded latest.json (Windows-only nightly)');
-
-  update-latest-cef-json:
-    needs: sign-windows
-    if: needs.sign-windows.outputs.has-cef == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-
-      - name: Update latest-cef.json
-        uses: ./.github/actions/update-latest-cef-json
         with:
           release-id: ${{ inputs.release_id }}
           version: nightly
           app-version: ${{ inputs.nightly_version }}
+          builds-linux: ${{ inputs.builds_linux }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
   publish-nightly:
-    needs:
-      - sign-windows
-      - update-latest-json-linux
-      - update-latest-json-windows-only
-    if: >-
-      always() &&
-      needs.sign-windows.result == 'success' &&
-      (needs.update-latest-json-linux.result == 'success' || needs.update-latest-json-windows-only.result == 'success')
+    needs: [sign-windows, update-latest-json]
     runs-on: ubuntu-latest
     permissions:
       contents: write

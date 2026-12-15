@@ -846,6 +846,23 @@ fn notifications_are_rate_limited_per_plugin() {
 }
 
 #[test]
+fn revoking_before_worker_registration_rejects_the_call_and_reaps_the_worker() {
+  let fixture = fixture();
+  fixture.install("0.1.0");
+  let generation = fixture.enable();
+  *fixture.host.supervisor.before_spawn.lock().unwrap() = Some(|host| {
+    host.revoke(ID).unwrap();
+  });
+  assert_eq!(
+    fixture.call(generation, "echo", Value::Null),
+    Err(SessionDenied::Stale)
+  );
+  assert!(!fixture.host.supervisor.is_running(ID));
+  let renewed = fixture.enable();
+  assert!(fixture.call(renewed, "echo", Value::Null).is_ok());
+}
+
+#[test]
 fn disable_revoke_and_update_retire_sessions() {
   let fixture = fixture();
   fixture.install("0.1.0");

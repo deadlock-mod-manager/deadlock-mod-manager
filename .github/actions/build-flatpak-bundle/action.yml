@@ -96,7 +96,9 @@ runs:
         tree.write(destination, encoding="UTF-8", xml_declaration=True)
         PY
 
-        flatpak-builder --user --force-clean --repo="${REPO_DIR}" "${BUILD_DIR}" "${MANIFEST}"
+        flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+        flatpak-builder --user --assumeyes --install-deps-from=flathub \
+          --force-clean --repo="${REPO_DIR}" "${BUILD_DIR}" "${MANIFEST}"
         flatpak build-bundle "${REPO_DIR}" "${BUNDLE_FILENAME}" "${APP_ID}"
 
         if [ "${OUTPUT_DIR}" != "." ]; then

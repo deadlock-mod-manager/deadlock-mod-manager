@@ -108,9 +108,6 @@ export const NSFWBlur = ({
   const linuxCanvasNSFWBlur = usePersistedStore(
     (state) => state.linuxCanvasNSFWBlur,
   );
-  // WebKitGTK's compositor stalls or crashes on pages with many filter and
-  // backdrop-filter layers (#1041), so Linux blurs image thumbnails through a
-  // canvas instead. Other content keeps the CSS blur.
   const canvasBlur =
     linuxCanvasNSFWBlur &&
     platform() === "linux" &&

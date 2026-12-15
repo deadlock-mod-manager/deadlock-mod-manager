@@ -106,6 +106,7 @@ import {
   unknownFileRoutes,
 } from "./non-loaded-file-fixtures";
 import { createArchive } from "./archive-fixtures";
+import { prepareExternalPluginWorld } from "./external-plugin-fixtures";
 import { randomBytes } from "node:crypto";
 import { contentRoutes, prepareContentWorld } from "./content-fixtures";
 import { preparePresenceCache } from "./settings-fixtures";
@@ -157,6 +158,7 @@ import {
   renamedPacksRoutes,
 } from "./renamed-packs-fixtures";
 import { monkeyRoutes, prepareMonkeyWorld } from "./monkey-fixtures";
+import { monkeyStepCount, monkeyTimeoutMs } from "./monkey-plan";
 import {
   appUpdateRoutes,
   prepareAppUpdateWorld,
@@ -897,6 +899,11 @@ export const scenarios = {
     phases: ["configure", "restart-keybinds"],
   },
   "about-smoke": smoke,
+  "external-plugin": {
+    ...smoke,
+    spec: "external-plugin",
+    prepare: prepareExternalPluginWorld,
+  },
   "app-update-download": {
     ...defaults,
     family: "updater",
@@ -1527,6 +1534,12 @@ export const parseScenarioId = (value = "about-smoke"): ScenarioId => {
 export const scenarioPhases = (id: ScenarioId) => scenarios[id].phases;
 export const scenarioSpec = (id: ScenarioId) =>
   `./specs/${scenarios[id].spec}.e2e.ts`;
+
+// WDIO's per-test timeout cannot be extended from inside a Mocha spec.
+export const scenarioTimeoutMs = (id: ScenarioId) => {
+  if (id === "monkey") return monkeyTimeoutMs(monkeyStepCount());
+  return scenarios[id].family === "local-large" ? 300_000 : 90_000;
+};
 export const selectScenarios = (
   suite: string,
   platform: NodeJS.Platform = process.platform,

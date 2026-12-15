@@ -125,7 +125,6 @@ const seededState = {
   ingestToolEnabled: true,
   autoUpdateEnabled: true,
   crosshairsEnabled: true,
-  linuxGpuOptimization: "auto",
   enabledPlugins: {},
   backupMode: "always" as const,
   maxBackupCount: 5,
@@ -374,7 +373,7 @@ describe("persisted store integration with real production fixture", () => {
       addedFilter: { period: "any", from: "", to: "" },
     });
     expect(s.crosshairFilters).toEqual(seededState.crosshairFilters);
-    expect(s.linuxGpuOptimization).toBe("auto");
+    expect(s).not.toHaveProperty("linuxGpuOptimization");
     expect(s.backupMode).toBe(seededState.backupMode);
     expect(s.maxBackupCount).toBe(seededState.maxBackupCount);
     expect(s.gamePath).toBe(seededState.gamePath);

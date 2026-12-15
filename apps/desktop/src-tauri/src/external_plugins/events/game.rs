@@ -32,9 +32,6 @@ const OBSERVED_TYPES: &[HostEventType] = &[
 ];
 
 pub fn start(host: &Arc<PluginHost>, app: AppHandle) {
-  if cfg!(feature = "cef") || !cfg!(windows) {
-    return;
-  }
   let weak = Arc::downgrade(host);
   if let Err(error) = std::thread::Builder::new()
     .name("plugin-game-observations".into())

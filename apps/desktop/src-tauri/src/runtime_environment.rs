@@ -382,13 +382,6 @@ pub fn configure_process() {
   unsafe {
     std::env::set_var("TMP", &configuration.roots.temporary);
     std::env::set_var("TEMP", &configuration.roots.temporary);
-    #[cfg(target_os = "windows")]
-    std::env::set_var(
-      "WEBVIEW2_USER_DATA_FOLDER",
-      &configuration.roots.webview_data,
-    );
-    // WebKitGTK, GTK and Mesa resolve their storage and caches through the
-    // XDG base directories rather than an explicit webview data folder.
     #[cfg(target_os = "linux")]
     {
       std::env::set_var("TMPDIR", &configuration.roots.temporary);

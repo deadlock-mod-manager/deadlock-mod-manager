@@ -61,6 +61,19 @@ dedupePeerDependents: true
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeExclude:
+  # CLI alpha.7 bundles Chromium 156 without the removed ANGLE DLLs. Remove after 2026-12-20.
+  - "@tauri-apps/cli@3.0.0-alpha.7"
+  - "@tauri-apps/cli-darwin-arm64@3.0.0-alpha.7"
+  - "@tauri-apps/cli-darwin-x64@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-arm-gnueabihf@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-arm64-gnu@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-arm64-musl@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-riscv64-gnu@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-x64-gnu@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-x64-musl@3.0.0-alpha.7"
+  - "@tauri-apps/cli-win32-arm64-msvc@3.0.0-alpha.7"
+  - "@tauri-apps/cli-win32-ia32-msvc@3.0.0-alpha.7"
+  - "@tauri-apps/cli-win32-x64-msvc@3.0.0-alpha.7"
   # CVE-2026-102989 fix (react-start 1.168.60 / start-server-core 1.169.39) is newer than the release-age window
   - "@tanstack/*"
 pmOnFail: ignore

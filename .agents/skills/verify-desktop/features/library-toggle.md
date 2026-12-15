@@ -13,16 +13,16 @@ A user disables a mod in the Mods Library (`/my-mods`) and its VPKs leave the ac
 - Sidebar `Mods Library`, then the switch on the mod's card.
 - Sidebar `Mods Library`, type in the search box, then the switch on the filtered card.
 
-## Driving it with tauri-mcp
+## Driving it with Playwright MCP
 
 Preconditions:
 
 - The default profile is active (topbar `Active Profile` shows it) and holds at least one enabled mod. Note its name as `<name>`.
-- Doctor passes and `driver_session` is started.
+- Doctor passes and Playwright is attached to the dev app.
 
-- **Open the library.** Click `a[href="/my-mods"]`. `webview_wait_for` selector `[data-library-mod]` appears.
-- **Record files before.** `webview_execute_js` `(async () => await window.__TAURI__.core.invoke("get_profile_installed_vpks", { profileFolder: null }))()`. Save the result as `toggle-before.json`.
-- **Find the mod.** `webview_keyboard` `type` into `#search` the text `<name>`. The card for `<name>` is the first result.
+- **Open the library.** Click `a[href="/my-mods"]`. Wait for a library card (`[data-library-mod]`) in `browser_snapshot`.
+- **Record files before.** `browser_evaluate` `() => window.__TAURI__.core.invoke("get_profile_installed_vpks", { profileFolder: null })`. Save the result as `toggle-before.json`.
+- **Find the mod.** Use `browser_type` into `#search` the text `<name>`. The card for `<name>` is the first result.
 - **Disable.** Snapshot and screenshot, then click `[aria-label="Enable mod <name>"]`. The switch's `aria-checked` becomes `false`.
 - **Confirm disable on disk.** Run the same `invoke` and save `toggle-after-disable.json`. The VPKs that belonged to `<name>` are gone from the list; every other entry is unchanged.
 - **Enable.** Click the same switch. `aria-checked` returns to `true`.

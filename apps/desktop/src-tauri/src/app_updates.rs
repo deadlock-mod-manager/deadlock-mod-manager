@@ -40,7 +40,7 @@ impl UpdateContext {
     };
     Self {
       channel,
-      runtime: if cfg!(feature = "cef") { "cef" } else { "wry" },
+      runtime: "cef",
       installer,
       target,
     }

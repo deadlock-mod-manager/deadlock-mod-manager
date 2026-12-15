@@ -860,8 +860,8 @@ fn canonical_pick(path: &Path, kind: ExternalPluginFileKind) -> Result<PathBuf, 
     }
     ExternalPluginFileKind::File if path.exists() => {
       let canonical = fs::canonicalize(path)?;
-      if canonical.is_dir() {
-        return Err(invalid("Select a file, not a folder"));
+      if !canonical.is_file() {
+        return Err(invalid("Select a regular file"));
       }
       Ok(canonical)
     }

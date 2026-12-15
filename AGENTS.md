@@ -61,7 +61,7 @@ Key directories:
 - Always run [review-copy](.agents/skills/review-copy/SKILL.md) before finishing any task that adds, changes, or reviews user-facing text anywhere in the repo, including changesets.
 - Use React Query mutations for async operations, not manual useState loading
 - Keep React files focused on one component or responsibility. Extract substantial child components with their owning types, hooks, and helpers; avoid nested component definitions. Follow [split-react-components](.agents/skills/split-react-components/SKILL.md) when a file accumulates multiple components, preserving state ownership and behavior.
-- When debugging or verifying desktop UI, IPC, or Tauri commands, use **tauri-mcp-server** through [verify-desktop](.agents/skills/verify-desktop/SKILL.md); ask the user to start the dev server — do not start it yourself
+- For desktop UI, IPC, or command verification, use **Playwright MCP** through [verify-desktop](.agents/skills/verify-desktop/SKILL.md). Ask the user to start the dev app. Never start it yourself.
 - When a plan, design doc, or PR description covers a real call-flow change that a tree would help reviewers understand, optionally use [calldiff](.agents/skills/calldiff/SKILL.md). Do not add call-stack diffs to routine chat summaries.
 - Create a changeset for user-visible features, fixes, breaking changes, security fixes, and notable performance improvements; follow [changeset](.agents/skills/changeset/SKILL.md). Skip documentation, formatting, internal tooling, and changes without user impact.
 
@@ -96,7 +96,7 @@ For changes to cancellation, retries, locks, authorization, or filesystem mutati
 
 | Layer             | Technology                           |
 | ----------------- | ------------------------------------ |
-| Desktop Framework | Tauri v2                             |
+| Desktop Framework | Tauri v3 alpha with CEF              |
 | Frontend          | React + TypeScript + Tailwind CSS v4 |
 | Backend (Desktop) | Rust                                 |
 | API Server        | Bun + Hono                           |
@@ -114,14 +114,14 @@ Run from the repo root. Script names are in the root and per-package `package.js
 - TypeScript tests: `bun test <path>` or `pnpm --filter @deadlock-mods/<package> test`. `packages/shared` uses Vitest; the rest use `bun:test`. Run the smallest relevant suite.
 - Rust tests: run `cargo test` and other desktop cargo commands from `apps/desktop` (the crate is `src-tauri`), where `.cargo/config.toml` sets the linker and keeps output in `apps/desktop/target`. The workspace manifest and `Cargo.lock` are at the repo root. `pnpm test:rust` runs the tests of every crate under `packages/`, using the same commands as CI. Pre-commit (lefthook) runs `cargo clippy --all-targets` on Rust changes in `apps/desktop`, `packages/deadlock-match-sync`, and `packages/vpk-parser`.
 - Type-check with `bun check --no-script`; without `--no-script`, it runs a package's `check` script (cargo in the Rust parsers). Give every workspace with a `tsconfig.json` a `check-types:src` script, plus `check-types:tests` with `-p tsconfig.tests.json` when the production config excludes tests, because turbo skips a workspace without them. The turbo `check-types` task runs both: check one workspace with `pnpm check-types --filter=<package>`. `apps/www` is the exception until it stops importing API sources directly.
-- After CEF builds (`dev:cef`, `build:cef*`), run `pnpm --filter desktop cef:cleanup` to restore the default Wry build.
+- The desktop uses CEF on all platforms. Run Cargo commands without a runtime feature.
 - API and database scripts read the root `.env` (template: `env.example`).
 
 ## Desktop architecture
 
 Read the [domain model](apps/docs/content/docs/developer-docs/domain-model.mdx) before touching discovery, downloads, installation, or profiles.
 
-Tauri dependencies and APIs must stay on v2. Before changing desktop dependencies, configuration, or capabilities, read [Tauri conventions](.agents/context/TAURI.md).
+Before changing desktop dependencies, configuration, or capabilities, read [Tauri conventions](.agents/context/TAURI.md).
 
 - **Rust owns local game files.** Commands live in `apps/desktop/src-tauri/src/commands/` and are registered in `invoke_handler` in `src-tauri/src/lib.rs`. Install and VPK logic lives in `src-tauri/src/mod_manager/`.
 - **Generated IPC types.** Rust structs derive `ts-rs` and export to `apps/desktop/src/types/generated/`. After changing an exported Rust type, run `pnpm --filter desktop generate-types` instead of editing the generated files.

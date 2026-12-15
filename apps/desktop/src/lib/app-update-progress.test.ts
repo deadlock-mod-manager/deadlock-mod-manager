@@ -8,7 +8,7 @@ import {
 const available: UpdateCheckResponse = {
   context: {
     channel: "nightly",
-    runtime: "wry",
+    runtime: "cef",
     installer: "nsis",
     target: "windows-x86_64",
   },

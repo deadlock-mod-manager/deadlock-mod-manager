@@ -94,6 +94,6 @@ pnpm check-types && pnpm lint:fix && pnpm format:fix
 
 `cargo test` in `src-tauri` rewrites `apps/desktop/src/types/generated/*.ts` unformatted; run `pnpm exec oxfmt --write apps/desktop/src/types/generated` before reading the diff, so only real changes remain.
 
-With the dev app running, check through tauri-mcp-server that the hero has a portrait on the Skins page and in the Foundry default skins, or is hidden there while pre-release.
+With the dev app running, check through [verify-desktop](../verify-desktop/SKILL.md) that the hero has a portrait on the Skins page and in the Foundry default skins, or is hidden there while pre-release.
 
 Done when all commands pass, the diff touches every file from step 2 (or carries the written skip reason), and the hero renders with a portrait - or is hidden because it has none yet - in the running app.

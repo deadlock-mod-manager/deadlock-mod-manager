@@ -1,25 +1,16 @@
 # Tauri conventions
 
-Use Tauri v2 consistently across Rust dependencies, JavaScript dependencies, configuration, and API calls.
+Use the published [Tauri 3 alpha](https://v3.tauri.app/start/migrate/from-tauri-2/) crates and npm packages. Keep Rust and JavaScript plugins on compatible releases. Check both lockfiles and let the CLI verify versions.
 
-## Dependencies
+## CEF
 
-- Rust `tauri`, `tauri-build`, and `tauri-plugin-*` dependencies must use v2-compatible requirements; `"2"` is the preferred major-version requirement.
-- JavaScript `@tauri-apps/*` packages must stay on v2-compatible versions, such as `^2.x.x` or `~2.x.x`. Avoid wildcard or unbounded requirements that could resolve to another major version.
-- When adding a plugin, consult the [official v2 plugin list](https://v2.tauri.app/plugin/). Update both Rust and JavaScript sides when the plugin has both.
-- Read release notes and test affected behavior after updates. Replace v1 dependencies and API calls with their v2 equivalents.
-- Investigate version conflicts through dependency requirements and `Cargo.lock`; keep both sides on compatible v2 versions.
+- All desktop builds use [CEF](https://v3.tauri.app/develop/cef/). The first build downloads Chromium. Run direct Cargo commands in `apps/desktop`.
+- Standard builds include experimental external plugins. Keep guest views in opaque sandboxed frames and test navigation, IPC isolation and revocation with the `external-plugin` E2E scenario.
+- Keep Linux file dialogs on the desktop portal. A separate GTK event loop can dispatch CEF callbacks on the wrong thread.
+- When updating CEF, match the Chromium build in ChromeDriver, Nix and CI. Check Windows installer files and Linux dependencies before shipping.
 
-## Configuration and capabilities
+## Capabilities and verification
 
-- Tauri configuration uses the [v2 schema](https://schema.tauri.app/config/2.0.0).
-- Define permissions in capability files under `apps/desktop/src-tauri/capabilities/`, rather than in the main Tauri config.
-- The debug Wry MCP bridge permission lives in `apps/desktop/src-tauri/capabilities/wry/mcp-bridge.json`. The bridge is registered in `apps/desktop/src-tauri/src/lib.rs` only for supported debug builds.
+Use the schema bundled with the workspace CLI. Define permissions in `apps/desktop/src-tauri/capabilities/`. Scope fixture permissions to the isolated E2E world in the Rust setup hook.
 
-For desktop UI, IPC, or command verification, use [verify-desktop](../skills/verify-desktop/SKILL.md). The user starts the dev app.
-
-## Before finishing
-
-- Check Rust and JavaScript dependencies for incompatible major versions.
-- Verify the capability files cover the plugin permissions.
-- Test the changed plugin or command behavior in the running debug app.
+For desktop UI, IPC or command verification, use [verify-desktop](../skills/verify-desktop/SKILL.md). The user starts the dev app. Keep unauthenticated CDP disabled outside opt-in debug sessions and isolated tests.

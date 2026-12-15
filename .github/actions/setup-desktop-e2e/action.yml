@@ -1,5 +1,9 @@
 name: Setup desktop E2E
 description: Install the JavaScript and native helper runtimes without starting an application
+inputs:
+  chromedriver:
+    description: Install the ChromeDriver matching CEF for a scenario runner
+    default: "false"
 runs:
   using: composite
   steps:
@@ -17,3 +21,31 @@ runs:
         dotnet-version: "10.0.x"
     - shell: bash
       run: pnpm install --frozen-lockfile
+    - name: Install ChromeDriver for CEF
+      if: inputs.chromedriver == 'true'
+      shell: bash
+      env:
+        # Match the Chromium build in the CEF distribution pinned by Cargo.lock.
+        DRIVER_VERSION: "156.0.8078.80"
+      run: |
+        set -euo pipefail
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          platform=win64
+          driver=chromedriver.exe
+          sha256=d9e6ac0f49ead56069e4809384e21e024baaa924b6c8bfe0e593506499c57364
+        else
+          platform=linux64
+          driver=chromedriver
+          sha256=cae58bbd262ba5c8a0ce2540f44254b6e789efc4fe9b18bbb4a00487a9f5859e
+        fi
+        cd "$RUNNER_TEMP"
+        curl --fail --silent --show-error --retry 3 --output chromedriver.zip \
+          "https://storage.googleapis.com/chrome-for-testing-public/$DRIVER_VERSION/$platform/chromedriver-$platform.zip"
+        echo "$sha256  chromedriver.zip" | sha256sum --check
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          pwsh -NoProfile -NonInteractive -Command 'Expand-Archive -LiteralPath chromedriver.zip -DestinationPath .'
+        else
+          unzip -q chromedriver.zip
+        fi
+        "./chromedriver-$platform/$driver" --version
+        echo "DMM_E2E_CHROMEDRIVER=$RUNNER_TEMP/chromedriver-$platform/$driver" >> "$GITHUB_ENV"

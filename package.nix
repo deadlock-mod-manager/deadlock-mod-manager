@@ -1,30 +1,30 @@
 {
   lib,
+  stdenv,
   rustPlatform,
   src,
   pnpm_12,
   fetchPnpmDeps,
   pnpmConfigHook,
   pkg-config,
-  wrapGAppsHook3,
+  wrapGAppsHook4,
+  copyDesktopItems,
+  cef,
+  cmake,
+  ninja,
   desktop-file-utils,
-  webkitgtk_4_1,
   cairo,
   gdk-pixbuf,
   glib,
   glib-networking,
-  gtk3,
-  libsoup_3,
-  libayatana-appindicator,
+  gtk4,
   pango,
   aws-lc,
   openssl,
   sqlite,
   bzip2,
-  gst_all_1,
   makeDesktopItem,
   fontconfig,
-  cargo-tauri,
   nodejs_26,
   protobuf,
 }:
@@ -37,28 +37,28 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # No cargoRoot: Cargo.lock is at the repo root.
   buildAndTestSubdir = "apps/desktop";
 
-  cargoHash = "sha256-g3wR1alv2fY3K/IuW3vXsSejp8duzkifIapnAUrELd0=";
+  cargoHash = "sha256-D6luYtxyYmPKRLmiJ8ArospxBIHOk4vyd/TTq/nyMBs=";
 
   nativeBuildInputs = [
-    rustPlatform.cargoSetupHook cargo-tauri.hook nodejs_26
+    rustPlatform.cargoSetupHook
+    nodejs_26
+    cmake
+    ninja
+    copyDesktopItems
 
     pnpmConfigHook
     pnpm_12
     pkg-config
-    wrapGAppsHook3
+    wrapGAppsHook4
     protobuf
   ];
 
   buildInputs = [
-    webkitgtk_4_1
     cairo
     gdk-pixbuf
     glib
     glib-networking
-    gtk3
-    libsoup_3
-    # Only for tauri-cli's build-time lookup; the Linux build has no tray
-    libayatana-appindicator
+    gtk4
     pango
 
     aws-lc
@@ -66,11 +66,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sqlite
     bzip2
     desktop-file-utils
-
-    gst_all_1.gstreamer
-    gst_all_1.gst-plugins-base
-    gst_all_1.gst-plugins-good
-    gst_all_1.gst-plugins-bad
   ];
 
   pnpmRoot = ".";
@@ -83,7 +78,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pnpm = pnpm_12;
     fetcherVersion = 4;
     sourceRoot = "source";
-    hash = "sha256-jWh5lN+SSyQFR9krqIFn0fjrJIMWwT8HV/E7VKTzdMM=";
+    hash = "sha256-GPp4W/Jfzbt3buxnwyPiTbcsoC54pkPBXzMu422dnFo=";
   };
 
   postPatch = ''
@@ -91,7 +86,26 @@ rustPlatform.buildRustPackage (finalAttrs: {
       --replace '"createUpdaterArtifacts": true' '"createUpdaterArtifacts": false'
   '';
 
-  # Environment variables
+  dontUseCmakeConfigure = true;
+  dontUseNinjaBuild = true;
+  dontUseNinjaInstall = true;
+  dontUseNinjaCheck = true;
+  buildFeatures = [ "tauri/custom-protocol" ];
+  preBuild = ''
+    export CARGO_BUILD_BUILD_DIR="$PWD/target"
+    pnpm --filter @deadlock-mods/desktop ui:build
+  '';
+  installPhase = ''
+    runHook preInstall
+    install -Dm755 "target/${stdenv.hostPlatform.rust.rustcTarget}/$cargoBuildType/deadlock-mod-manager" \
+      "$out/bin/deadlock-mod-manager"
+    install -Dm644 apps/desktop/src-tauri/icons/128x128.png \
+      "$out/share/icons/hicolor/128x128/apps/deadlock-mod-manager.png"
+    ln -s ${cef}/*.{so,pak,dat,bin,json} ${cef}/libvulkan.so.1 ${cef}/locales "$out/bin/"
+    runHook postInstall
+  '';
+
+  env.CEF_PATH = cef;
   env.VITE_API_URL = "https://api.deadlockmods.app";
 
   # Skip tests that require network access
@@ -99,15 +113,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "--skip=download_manager::downloader::tests::test_download_file"
   ];
 
+  # Chromium's executable shared libraries must stay beside the wrapped binary.
+  dontWrapGApps = true;
   preFixup = ''
     gappsWrapperArgs+=(
       --set FONTCONFIG_FILE "${fontconfig.out}/etc/fonts/fonts.conf"
---set TAURI_DIST_DIR "$out/share/deadlock-modmanager/dist"
-
       --set DISABLE_UPDATE_DESKTOP_DATABASE 1
       --prefix PATH : ${lib.makeBinPath [ desktop-file-utils ]}
       --add-flags "--disable-auto-update"
     )
+    wrapGApp "$out/bin/deadlock-mod-manager"
   '';
 
   desktopItems = [
@@ -138,7 +153,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       mistyttm
       schromp
     ];
-    platforms = lib.platforms.linux;
+    platforms = [ "x86_64-linux" "aarch64-linux" ];
     mainProgram = "deadlock-mod-manager";
   };
 })

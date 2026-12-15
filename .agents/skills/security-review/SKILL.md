@@ -16,7 +16,7 @@ https://cheatsheetseries.owasp.org/
 
 # Security Review
 
-Review code for exploitable vulnerabilities in a Tauri 2.x desktop app with a Rust backend,
+Review code for exploitable vulnerabilities in a Tauri 3 alpha desktop app with a Rust backend,
 React/TypeScript webview frontend, and Hono/oRPC API server.
 
 ## Scope

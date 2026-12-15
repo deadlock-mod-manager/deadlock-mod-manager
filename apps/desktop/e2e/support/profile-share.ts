@@ -32,11 +32,8 @@ export const toastTexts = () =>
     ),
   );
 
-/** Closes every open dialog through its own Close button. */
 const closeDialogs = async () => {
   for (let attempt = 0; attempt < 10; attempt += 1) {
-    // Look the button up fresh each time: WebKitGTK reports a re-rendered
-    // dialog's button as stale.
     const open = await browser.execute(() => {
       const buttons = [
         ...document.querySelectorAll<HTMLButtonElement>(

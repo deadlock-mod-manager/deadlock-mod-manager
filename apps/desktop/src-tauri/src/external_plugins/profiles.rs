@@ -319,6 +319,12 @@ impl HostAdapter for DesktopAdapter {
           mod_dir.join("metadata.json"),
           serde_json::to_vec(&metadata).map_err(|error| Error::InvalidInput(error.to_string()))?,
         )?;
+        // A replacement can keep the same size and timestamp, even if a later step fails.
+        self
+          .cache
+          .lock()
+          .map_err(|_| Error::InvalidInput("cache poisoned".into()))?
+          .take();
         manager.update_mod_from_prepared(
           &mod_id,
           plugin_name,
@@ -336,7 +342,7 @@ impl HostAdapter for DesktopAdapter {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
+  use crate::mod_manager::{shard::ProfileBase, vpk_manifest::ProfileVpkManifest};
   fn vpk(name: &str) -> Vec<u8> {
     let mut tree = b"txt\0 \0".to_vec();
     tree.extend_from_slice(name.as_bytes());
@@ -403,6 +409,10 @@ mod tests {
     let dir = tempfile::tempdir().unwrap();
     let profiles = adapter(dir.path());
     let plugin = "example.creator-workspace-bridge";
+    let id = mod_id(plugin, "test-profile");
+    let citadel = dir.path().join("game/citadel");
+    let base = ProfileBase::new(citadel.join("addons/test-profile")).unwrap();
+    let modified = SystemTime::now();
     for name in ["old", "new", "old"] {
       let source = dir.path().join(format!("{name}.vpk"));
       fs::write(&source, vpk(name)).unwrap();
@@ -415,6 +425,15 @@ mod tests {
           source: &source,
         })
         .unwrap();
+      let manifest = ProfileVpkManifest::load(&base).unwrap();
+      let entry = &manifest.mods[&id];
+      assert!(entry.enabled);
+      fs::File::options()
+        .write(true)
+        .open(&entry.file_paths(&base)[0])
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
       assert_eq!(
         profiles.installed_hash(plugin, "test-profile").unwrap(),
         Some(digest.clone())
@@ -422,19 +441,13 @@ mod tests {
       let retained = dir
         .path()
         .join("mods-store")
-        .join(mod_id(plugin, "test-profile"))
+        .join(&id)
         .join("files/artifact_dir.vpk");
       assert_eq!(hash(&retained).unwrap(), digest);
     }
-    let citadel = dir.path().join("game/citadel");
-    let manifest = ProfileVpkManifest::load(
-      &crate::mod_manager::shard::ProfileBase::new(citadel.join("addons/test-profile")).unwrap(),
-    )
-    .unwrap();
-    assert!(manifest.mods[&mod_id(plugin, "test-profile")].enabled);
     let listed = profiles.profile_mods("test-profile").unwrap();
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].id, mod_id(plugin, "test-profile"));
+    assert_eq!(listed[0].id, id);
     assert_eq!(listed[0].name.as_deref(), Some("Bridge"));
     assert!(listed[0].enabled);
     assert_eq!(listed[0].files.len(), 1);
@@ -447,14 +460,8 @@ mod tests {
       fs::read(citadel.join("addons/other-profile/untouched.vpk")).unwrap(),
       b"other"
     );
-    assert_ne!(
-      mod_id(plugin, "test-profile"),
-      mod_id(plugin, "other-profile")
-    );
-    assert_ne!(
-      mod_id(plugin, "test-profile"),
-      mod_id("example.other", "test-profile")
-    );
+    assert_ne!(id, mod_id(plugin, "other-profile"));
+    assert_ne!(id, mod_id("example.other", "test-profile"));
   }
   #[test]
   fn validates_existing_profiles() {

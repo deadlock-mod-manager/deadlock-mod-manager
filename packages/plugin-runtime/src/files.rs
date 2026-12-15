@@ -163,8 +163,13 @@ impl Resolved {
   }
 }
 
+fn is_special(meta: &fs::Metadata) -> bool {
+  !meta.is_dir() && !meta.is_file() && !is_redirect(meta)
+}
+
 fn lstat(path: &Path) -> Result<Option<fs::Metadata>, FileError> {
   match fs::symlink_metadata(path) {
+    Ok(meta) if is_special(&meta) => Err(denied("Only regular files and folders are accessible")),
     Ok(meta) => Ok(Some(meta)),
     Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
     Err(error) => Err(error.into()),
@@ -257,6 +262,17 @@ impl Scope<'_> {
         }
         Err(invalid("path is empty"))
       }
+    }
+  }
+
+  fn file_components<'a>(
+    &self,
+    path: Option<&'a str>,
+    name: &'a str,
+  ) -> Result<(&Path, Vec<&'a str>), FileError> {
+    match path {
+      Some(path) => Ok((self.root, components(path)?)),
+      None => Ok((self.root.parent().ok_or_else(redirected)?, vec![name])),
     }
   }
 
@@ -375,6 +391,7 @@ pub fn list(scope: &Scope<'_>, path: Option<&str>) -> Result<Listing, FileError>
       continue;
     };
     if is_redirect(&meta)
+      || is_special(&meta)
       || (!meta.is_dir() && !extension_allowed(scope.extensions, Path::new(&name)))
     {
       continue;
@@ -422,6 +439,13 @@ pub fn read(
   if length == 0 || length > MAX_READ_BYTES {
     return Err(invalid("length must be 1-1048576 bytes"));
   }
+  #[cfg(unix)]
+  let mut file = {
+    let name = resolved.name();
+    let (root, names) = scope.file_components(path, &name)?;
+    anchored::open(root, &names)?
+  };
+  #[cfg(windows)]
   let mut file = fs::File::open(&resolved.path)?;
   let size = file.metadata()?.len();
   let mut bytes = Vec::new();
@@ -472,32 +496,74 @@ pub fn write(scope: &Scope<'_>, path: Option<&str>, bytes: &[u8]) -> Result<Reso
     std::process::id(),
     chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
   );
-  #[cfg(windows)]
-  {
-    let name = resolved.name();
-    let (root, names) = match path {
-      Some(path) => (scope.root, components(path)?),
-      None => (
-        scope.root.parent().ok_or_else(redirected)?,
-        vec![name.as_str()],
-      ),
-    };
-    anchored::replace(root, &names, &temporary, bytes)?;
-  }
-  #[cfg(not(windows))]
-  {
-    let parent = resolved
-      .path
-      .parent()
-      .ok_or_else(|| invalid("path has no parent folder"))?;
-    let temporary = parent.join(temporary);
-    let result = fs::write(&temporary, bytes).and_then(|()| fs::rename(&temporary, &resolved.path));
-    if let Err(error) = result {
-      let _ = fs::remove_file(&temporary);
-      return Err(error.into());
+  let name = resolved.name();
+  let (root, names) = scope.file_components(path, &name)?;
+  anchored::replace(root, &names, &temporary, bytes)?;
+  Ok(resolved)
+}
+
+#[cfg(unix)]
+mod anchored {
+  use super::{FileError, denied, redirected};
+  use rustix::fs::{AtFlags, Mode, OFlags, openat, renameat, unlinkat};
+  use std::fs::File;
+  use std::io::Write;
+  use std::os::fd::OwnedFd;
+  use std::path::Path;
+
+  impl From<rustix::io::Errno> for FileError {
+    fn from(error: rustix::io::Errno) -> Self {
+      Self::Io(error.into())
     }
   }
-  Ok(resolved)
+
+  fn parent<'a>(root: &Path, names: &[&'a str]) -> Result<(OwnedFd, &'a str), FileError> {
+    let (name, folders) = names.split_last().ok_or_else(redirected)?;
+    let dir_flags = OFlags::CLOEXEC | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::RDONLY;
+    let mut folder = rustix::fs::open(root, dir_flags, Mode::empty())?;
+    for part in folders {
+      folder = openat(&folder, *part, dir_flags, Mode::empty())?;
+    }
+    Ok((folder, *name))
+  }
+
+  pub(super) fn open(root: &Path, names: &[&str]) -> Result<File, FileError> {
+    // A FIFO swapped in after resolution must not hold the worker slot during revocation.
+    let (folder, name) = parent(root, names)?;
+    let file = File::from(openat(
+      &folder,
+      name,
+      OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::RDONLY,
+      Mode::empty(),
+    )?);
+    if !file.metadata()?.is_file() {
+      return Err(denied("Only regular files are accessible"));
+    }
+    Ok(file)
+  }
+
+  pub(super) fn replace(
+    root: &Path,
+    names: &[&str],
+    temporary: &str,
+    bytes: &[u8],
+  ) -> Result<(), FileError> {
+    let (folder, name) = parent(root, names)?;
+    let mut file = File::from(openat(
+      &folder,
+      temporary,
+      OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC | OFlags::WRONLY,
+      Mode::RUSR | Mode::WUSR,
+    )?);
+    let result = file
+      .write_all(bytes)
+      .and_then(|()| renameat(&folder, temporary, &folder, name).map_err(Into::into));
+    if let Err(error) = result {
+      let _ = unlinkat(&folder, temporary, AtFlags::empty());
+      return Err(error.into());
+    }
+    Ok(())
+  }
 }
 
 /// Writes through handles opened from the granted folder instead of paths,
@@ -924,6 +990,47 @@ mod tests {
     ));
     assert_eq!(fs::read(granted.outside.join("c.json")).unwrap(), b"{}");
     assert!(!granted.outside.join(".c.json.dmm-part").exists());
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn omits_special_files_and_refuses_to_open_or_replace_them() {
+    let granted = granted();
+    let scope = folder(&granted.root, &[]);
+    let path = granted.root.join("pipe");
+    rustix::fs::mkfifoat(rustix::fs::CWD, &path, rustix::fs::Mode::RUSR).unwrap();
+    assert!(matches!(
+      info(&scope, Some("pipe")),
+      Err(FileError::Denied(_))
+    ));
+    assert!(
+      list(&scope, None)
+        .unwrap()
+        .entries
+        .iter()
+        .all(|entry| entry.name != "pipe")
+    );
+    assert!(matches!(
+      write(&scope, Some("pipe"), b"x"),
+      Err(FileError::Denied(_))
+    ));
+    assert!(matches!(
+      anchored::open(&granted.root, &["pipe"]),
+      Err(FileError::Denied(_))
+    ));
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn writes_refuse_swapped_subfolders_and_never_reuse_a_temporary_file() {
+    let granted = granted();
+    std::os::unix::fs::symlink(&granted.outside, granted.root.join("link")).unwrap();
+    assert!(anchored::open(&granted.root, &["link", "c.json"]).is_err());
+    assert!(anchored::replace(&granted.root, &["link", "c.json"], ".tmp", b"x").is_err());
+    assert_eq!(fs::read(granted.outside.join("c.json")).unwrap(), b"{}");
+    fs::write(granted.root.join(".tmp"), b"keep").unwrap();
+    assert!(anchored::replace(&granted.root, &["a.json"], ".tmp", b"x").is_err());
+    assert_eq!(fs::read(granted.root.join(".tmp")).unwrap(), b"keep");
   }
 
   #[cfg(unix)]

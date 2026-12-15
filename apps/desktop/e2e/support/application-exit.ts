@@ -10,14 +10,7 @@ import { step } from "./evidence";
 
 export const retireClosedApplication = async (pid: number): Promise<void> => {
   for (let attempt = 0; attempt < 150; attempt++) {
-    if (!processExists(pid)) {
-      // The embedded server died with its app. Retire the client session so
-      // WDIO does not send DELETE to a server whose exit we just verified.
-      // @wdio/globals only proxies reads; update the injected instance itself.
-      globalThis.browser.sessionId = "";
-      assert.equal(browser.sessionId, "");
-      return;
-    }
+    if (!processExists(pid)) return;
     await setTimeout(100);
   }
   throw new Error("Application did not exit");
@@ -57,7 +50,7 @@ export const closeApplication = async (
     // close lets Tauri finish its exit-time store save; Windows SIGTERM does not.
     await browser.execute(() => {
       window.setTimeout(() => {
-        void window.__TAURI_INTERNALS__.invoke("plugin:window|close", {
+        void window["__TAURI_INTERNALS__"].invoke("plugin:window|close", {
           label: "main",
         });
       }, 100);

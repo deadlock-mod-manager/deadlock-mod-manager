@@ -57,6 +57,7 @@
     "files.readonlyInclude": {
       "**/routeTree.gen.ts": true,
     },
+    "rust-analyzer.cargo.features": ["deadlock-mod-manager/cef"],
     "rust-analyzer.linkedProjects": [
       "Cargo.toml",
       "packages/dmp-parser/Cargo.toml",

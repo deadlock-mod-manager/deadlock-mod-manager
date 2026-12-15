@@ -51,11 +51,11 @@ jobs:
           # libvips makes sharp attempt a source build during pnpm install;
           # keep it installed so that regression is caught here.
           - pkg: deadlock-modmanager
-            extra-packages: libvips
+            extra-packages: libvips git
           - pkg: deadlock-modmanager-git
             extra-packages: libvips git
     steps:
-      # Before checkout, so -git gets a real clone instead of a tarball.
+      # The source recipes need a real clone for git archive and git describe.
       - name: Install build dependencies
         run: pacman -Syu --noconfirm base-devel ${{ matrix.extra-packages }}
 
@@ -71,6 +71,18 @@ jobs:
           useradd -m builder
           echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
           chown -R builder:builder distribution/aur/${{ matrix.pkg }}
+
+      - name: Test the stable recipe against the candidate release archive
+        if: matrix.pkg == 'deadlock-modmanager'
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          pkgbuild=distribution/aur/deadlock-modmanager/PKGBUILD
+          version=$(grep '^_pkgver=' "$pkgbuild" | cut -d= -f2)
+          git archive --prefix="deadlock-mod-manager-$version/" --format=tar.gz HEAD > /tmp/candidate.tar.gz
+          checksum=$(sha256sum /tmp/candidate.tar.gz | cut -d' ' -f1)
+          sed -i -e 's|^source=.*|source=("file:///tmp/candidate.tar.gz")|' \
+            -e "s|^sha256sums=.*|sha256sums=('$checksum')|" "$pkgbuild"
 
       - name: Point -git at this commit
         if: matrix.pkg == 'deadlock-modmanager-git'
@@ -101,6 +113,13 @@ jobs:
             echo "ERROR: usr/bin/deadlock-modmanager not packaged!"
             exit 1
           fi
+
+          for file in deadlock-mod-manager libcef.so locales/en-US.pak icudtl.dat resources.pak; do
+            if ! grep -Fxq "usr/lib/deadlock-modmanager/$file" <<< "$contents"; then
+              echo "ERROR: Missing Chromium runtime file $file"
+              exit 1
+            fi
+          done
 
           desktops=$(echo "$contents" | grep 'usr/share/applications/.*\.desktop$' || true)
           if [ "$desktops" != "usr/share/applications/deadlock-modmanager.desktop" ]; then

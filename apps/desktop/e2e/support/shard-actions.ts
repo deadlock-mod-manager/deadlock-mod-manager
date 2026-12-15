@@ -16,9 +16,7 @@ export const searchLibrary = async (query: string) => {
   await search.waitForDisplayed();
   await search.setValue(query);
 };
-// The debounced search re-sorts the grid after typing and React replaces the
-// cards. A held node then never recovers on Windows or WebKitGTK, so these
-// helpers look their element up again on every poll.
+// Debounced search can replace the cards after typing.
 export const findMod = async (modId: string) => {
   await searchLibrary(modId);
   // Clicks land on screen coordinates, so wait until the card stops moving:
