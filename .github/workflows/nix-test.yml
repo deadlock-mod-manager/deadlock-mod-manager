@@ -191,6 +191,7 @@ jobs:
 
       - name: Launch the packaged desktop
         run: |
+          sudo ln -sfn "$(nix build --inputs-from . nixpkgs#mesa --no-link --print-out-paths)" /run/opengl-driver
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends dbus-x11 x11-utils xauth xvfb
           export HOME="$(mktemp -d)"
@@ -257,6 +258,6 @@ jobs:
             bun --version
 
             echo 'Checking development tools...'
-            biome --version || echo 'biome not in PATH'
+            lefthook version
             turbo --version
           "

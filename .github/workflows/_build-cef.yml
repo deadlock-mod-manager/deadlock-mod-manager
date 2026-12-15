@@ -293,11 +293,7 @@ jobs:
           bundle-path: artifact-output/deadlock-mod-manager.flatpak
           expected-version: ${{ steps.desktop-version.outputs.version }}
 
-      # sccache doesn't cover build scripts, proc macros or cef-dll-sys's C++ wrapper,
-      # so a fresh C:/t rebuilds every dependency. Nightly keeps the tree. The key
-      # names what makes a tree incompatible (cargo still decides what is fresh),
-      # and after a lockfile change the newest older tree seeds the new key.
-      # v1 is the prune rules' version. Release builds stay clean.
+      # sccache misses build scripts, proc macros and CEF's C++ wrapper.
       - name: Restore Windows CEF target (nightly only)
         id: cef-target
         if: inputs.nightly == true && matrix.os == 'windows'

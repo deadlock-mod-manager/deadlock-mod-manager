@@ -256,6 +256,8 @@ jobs:
               "",
               "**Warning:** This is a nightly build and may contain unstable features or bugs.",
               "",
+              "Upgrading from an older .deb or .rpm? Use apt, dnf or zypper to install the downloaded package so you get GTK4 and OpenGL ES. The in-app updater can’t install missing libraries.",
+              "",
               "## Changes in this nightly build",
               "",
               commits || "No commits found",

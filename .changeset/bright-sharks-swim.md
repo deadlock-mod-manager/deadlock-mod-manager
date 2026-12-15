@@ -2,4 +2,4 @@
 "@deadlock-mods/desktop": patch
 ---
 
-Fix a startup crash on Linux systems missing OpenGL ES
+Install DEB or RPM updates with apt, dnf or zypper to get GTK4 and OpenGL ES

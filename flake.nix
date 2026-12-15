@@ -32,7 +32,6 @@
         "aarch64-linux"
       ];
     in
-    # Dev shells and packages for Linux systems only
     flake-utils.lib.eachSystem linuxSystems (
       system:
       let
@@ -40,7 +39,6 @@
         pkgs = import nixpkgs {
           inherit system overlays;
         };
-        isLinux = builtins.elem system linuxSystems;
         cef = pkgs.callPackage ./cef.nix { };
 
         # Rust toolchain for Tauri and native libraries
@@ -121,10 +119,7 @@
 
       in
       {
-        # Packages only available on Linux
-        packages = pkgs.lib.optionalAttrs isLinux {
-          # Desktop application (main mod manager)
-          # cargoHash is managed by CI workflow
+        packages = {
           default = pkgs.callPackage ./package.nix {
             src = nightlySrc;
             inherit cef;
@@ -158,8 +153,7 @@
           };
         };
 
-        # Dev shell only available on Linux
-        devShells = pkgs.lib.optionalAttrs isLinux {
+        devShells = {
           default = pkgs.mkShell {
             inherit buildInputs nativeBuildInputs;
             CEF_PATH = cef;

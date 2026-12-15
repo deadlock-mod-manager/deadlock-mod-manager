@@ -41,11 +41,9 @@ import { Callout } from "fumadocs-ui/components/callout";
 #### Linux Solutions
 
 1. **Check the display server.** Chromium uses X11. Install XWayland if you use Wayland.
-2. **Install the package through your package manager** so it can resolve missing libraries, including GTK4. On Ubuntu or Debian, run the following command from your downloads folder.
+2. **Check for missing libraries after an update.** Older versions of the in-app updater can’t install missing dependencies such as GTK4 or OpenGL ES. [Install the downloaded package](/using-mod-manager/installation#linux-installation) with `apt` on Debian or Ubuntu, `dnf` on Fedora, or `zypper` on openSUSE.
 
-   ```bash
-   sudo apt install ./Deadlock.Mod.Manager_*_amd64.deb
-   ```
+   If Debian or Ubuntu reports that the package is unconfigured, run `sudo apt --fix-broken install` and review the proposed changes before confirming.
 
 3. If the file picker fails to open, check that `xdg-desktop-portal` and a backend for your desktop are running. See [Linux runtime dependencies](/developer-docs/development-setup#linux-runtime-dependencies) for the package names.
 
