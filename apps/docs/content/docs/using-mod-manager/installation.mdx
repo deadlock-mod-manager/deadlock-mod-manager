@@ -199,6 +199,13 @@ nix.settings = {
 
 Without the cache, Nix builds the app from source, which takes a while.
 
+`main` can be ahead of the cache while CI is still building, or after a build fails. The `cachix` branch only moves once a build is in the cache, so point your flake input at it to download the nightly instead of compiling it:
+
+```nix
+# flake.nix
+inputs.deadlock-mod-manager.url = "github:deadlock-mod-manager/deadlock-mod-manager/cachix";
+```
+
 #### Gentoo
 
 Available via the third-party [`::deftera`](https://github.com/Deftera186/deftera-overlay) overlay.
