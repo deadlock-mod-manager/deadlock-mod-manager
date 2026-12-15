@@ -1,84 +1,84 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "Deadlock 模组无法生效",
+    "title": "更新后 Deadlock 模组无法生效？排查与修复指南 | Deadlock Mod Manager",
+    "description": "更新后 Deadlock 模组不再加载或游戏崩溃？逐步解决 gameinfo.gi 被重置、过期的 HUD 模组、文件冲突以及模组管理器异常问题。"
   },
   "faqs": {
     "afterUpdate": {
-      "question": "",
-      "answer": ""
+      "question": "为什么 Deadlock 更新后我的模组就失效了？",
+      "answer": "Deadlock 更新通常会覆盖 gameinfo.gi，从而移除指示游戏加载 addons 文件夹的那一行。通过 Deadlock Mod Manager 点击“启动模组版游戏”即可自动补回，也可以手动重新添加。"
     },
     "crash": {
-      "question": "",
-      "answer": ""
+      "question": "为什么游戏更新后装了模组会闪退崩溃？",
+      "answer": "最常见的原因是 HUD 和界面类模组已经过时。先禁用这些模组再启动游戏，待作者发布兼容更新后再逐一重新启用。"
     },
     "manager": {
-      "question": "",
-      "answer": ""
+      "question": "为什么 Deadlock Mod Manager 无法正常工作？",
+      "answer": "请先更新到最新版本。如果应用无法定位游戏，请在“设置”中手动指定 Deadlock 安装目录。对于 Linux Flatpak 版本出现的灰屏或文件夹选择器崩溃问题，故障排查文档中提供了详细的解决方法。"
     },
     "reinstall": {
-      "question": "",
-      "answer": ""
+      "question": "每次 Deadlock 更新后都需要重新安装所有模组吗？",
+      "answer": "不需要。你的 .vpk 文件依然完好地留在 addons 文件夹中。通常只需修复 gameinfo.gi，而应用每次“启动模组版游戏”时都会自动完成这一步。"
     }
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": ""
+    "eyebrow": "故障排查",
+    "title": "更新后 Deadlock 模组无法生效？",
+    "intro": "Valve 发布补丁后，绝大多数模组失效都归结于三个原因：gameinfo.gi 被重置、HUD 模组过时，或两个模组争用同一文件。以下是逐项修复方法。"
   },
   "quickFix": {
-    "title": "",
+    "title": "快速修复",
     "steps": {
-      "updateApp": "",
-      "updateMods": "",
-      "disableHud": "",
-      "reenable": ""
+      "updateApp": "前往<link>下载页面</link>将 Deadlock Mod Manager 更新至最新版本。",
+      "updateMods": "在“模组库”中检查模组更新。",
+      "disableHud": "先禁用 HUD 和界面类模组，再点击<strong>启动模组版游戏</strong>。",
+      "reenable": "逐个重新启用模组，排查出仍有问题的那一个。"
     }
   },
   "fixes": {
-    "title": "",
-    "why": "",
-    "fix": "",
+    "title": "常见症状与修复方法",
+    "why": "原因：",
+    "fix": "解决方法：",
     "items": {
       "ignored": {
-        "title": "",
-        "cause": "",
-        "fix": ""
+        "title": "游戏完全忽略了所有模组",
+        "cause": "Deadlock 更新或 Steam 的文件完整性验证替换了 gameinfo.gi，导致游戏不再加载 addons 文件夹。",
+        "fix": "打开 Deadlock Mod Manager 并点击“启动模组版游戏”，它每次都会自动重新写入搜索路径。如果你是手动安装的，请按安装指南中的步骤，将那两行内容重新加回 gameinfo.gi。"
       },
       "crash": {
-        "title": "",
-        "cause": "",
-        "fix": ""
+        "title": "启动时闪退崩溃，或 HUD 显示异常",
+        "cause": "界面与 HUD 模组替换了 Valve 刚刚改动过的界面文件，旧版文件与新版游戏不兼容。",
+        "fix": "先禁用 HUD 和体验优化类模组后再启动游戏，在“模组库”中检查更新，待对应模组更新后再重新启用。"
       },
       "partial": {
-        "title": "",
-        "cause": "",
-        "fix": ""
+        "title": "部分模组生效，另一些无效",
+        "cause": "两个同时启用的模组修改了相同的文件，其中只有一个能够加载生效。",
+        "fix": "在“模组库”中打开“冲突”视图，选择你希望优先保留的模组并调整加载顺序。"
       },
       "stuck": {
-        "title": "",
-        "cause": "",
-        "fix": ""
+        "title": "模组一直卡在下载或安装中",
+        "cause": "下载过程意外中断，或目标文件正被运行中的游戏占用。",
+        "fix": "先关闭 Deadlock，点击卡住模组旁的垃圾桶图标将其移除后重新安装。如果依然卡住，请在“设置”中使用“清除所有模组”，再通过“分析本地附加文件”将硬盘上已有的文件重新添回模组库。"
       },
       "accessDenied": {
-        "title": "",
-        "cause": "",
-        "fix": ""
+        "title": "Windows 上出现“拒绝访问”（Access is denied，os error 5）",
+        "cause": "gameinfo.gi 或 addons 文件夹被设为了只读状态。",
+        "fix": "右键点击该文件或文件夹，打开“属性”并取消勾选“只读”。如果某个旧模组当初是以管理员权限安装的，请以管理员身份运行一次模组管理器来将其移除。"
       },
       "steamLaunch": {
-        "title": "",
-        "cause": "",
-        "fix": ""
+        "title": "直接从 Steam 启动游戏时模组不见了",
+        "cause": "应用的自动重置选项会在你退出游戏时移除模组路径，从而保证从 Steam 启动时为纯净版。",
+        "fix": "这是预期行为。想要启用模组，请通过 Deadlock Mod Manager 启动游戏；也可以在“设置”中关闭该选项。"
       }
     }
   },
   "errors": {
-    "title": "",
-    "intro": ""
+    "title": "遇到了特定的错误提示？",
+    "intro": "以下每种错误都有专属的分步修复方案。"
   },
   "stillStuck": {
-    "title": "",
-    "body": ""
+    "title": "问题仍未解决？",
+    "body": "<docs>故障排查文档</docs>详细介绍了 Linux、Flatpak 和 Steam Deck 的相关问题。你也可以前往 <discord>Discord</discord> 提问，社区成员通常第一时间就能掌握最新补丁影响了哪些模组。"
   }
 }

@@ -1,80 +1,80 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "下载失败",
+    "title": "Deadlock Mod Manager 下载失败或速度慢？解决方法",
+    "description": "在 Deadlock Mod Manager 中遇到模组卡在“下载失败”或下载缓慢？运行内置网络连接诊断，等待 GameBanana 速率限制解除，并排查杀毒软件、VPN 与 DNS 问题。"
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "errorSource": ""
+    "eyebrow": "错误修复",
+    "title": "模组下载失败或下载缓慢",
+    "intro": "Deadlock Mod Manager 会直接从 GameBanana 下载模组。当下载失败时，原因通常是 GameBanana 服务器异常、你的网络出现问题，或电脑上的某些程序拦截了文件。应用可以帮你判断具体属于哪一种情况。",
+    "errorSource": "Deadlock Mod Manager（模组卡片或“下载”页面）"
   },
   "errorText": {
-    "message": "",
+    "message": "下载失败 / Failed to download",
     "messages": {
-      "rateLimit": "",
-      "unavailable": "",
-      "refused": "",
-      "network": "",
-      "writeFailed": ""
+      "rateLimit": "GameBanana rate limit reached / Too many requests (HTTP 429)（请求过于频繁）",
+      "unavailable": "GameBanana is unavailable / Server error (HTTP 5xx)（GameBanana 服务不可用）",
+      "refused": "GameBanana refused automatic requests / Access denied (HTTP 403)（请求被拒绝）",
+      "network": "Network error / can't be resolved（网络错误 / 无法解析域名）",
+      "writeFailed": "Download failed: … (os error 5) / File write failed（文件写入失败）"
     }
   },
   "diagnose": {
-    "title": "",
-    "intro": "",
+    "title": "先运行内置网络诊断",
+    "intro": "打开“设置”并点击“诊断网络连接”。它会依次检测你的互联网连接、DNS、我们的 API 以及 GameBanana，每项未通过的检测都会附带“如何解决”提示。",
     "results": {
-      "gameBananaFails": "",
-      "everythingFails": "",
-      "everythingPasses": ""
+      "gameBananaFails": "<strong>仅 GameBanana 失败，其余全部通过：</strong>问题出在 GameBanana 服务器端，或你与服务器之间的网络链路。请稍后再试，或关闭 VPN。",
+      "everythingFails": "<strong>全部失败：</strong>你的网络连接、防火墙或 DNS 正在拦截应用。请在防火墙和杀毒软件中放行 Deadlock Mod Manager。",
+      "everythingPasses": "<strong>全部通过但仍无法下载：</strong>文件无法保存到本地。请检查磁盘剩余空间，并对照下方的错误信息排查。"
     }
   },
   "messages": {
-    "title": "",
-    "os5Link": "",
+    "title": "常见错误信息与解决方法",
+    "os5Link": "修复 os error 5",
     "items": {
       "rateLimit": {
-        "fix": ""
+        "fix": "请等待提示中显示的重试时间结束后再试。建议每次只下载几个模组，避免一次性将几十个模组加入队列。"
       },
       "unavailable": {
-        "fix": ""
+        "fix": "GameBanana 当前处于宕机或高负载状态，这在 Deadlock 刚发布更新后尤为常见。请稍后重试，你无需在本地进行任何修改。"
       },
       "refused": {
-        "fix": ""
+        "fix": "GameBanana 的防护机制拦截了你的连接。请关闭所有 VPN 或代理后重试。如果问题依旧，请在浏览器中打开该模组的 GameBanana 页面，确认是否能够正常加载。"
       },
       "network": {
-        "fix": ""
+        "fix": "你的网络连接或 DNS 出现异常。请运行“诊断网络连接”，然后尝试将 DNS 切换为 1.1.1.1 或 8.8.8.8，并执行 ipconfig /flushdns 刷新 DNS 缓存。"
       },
       "writeFailed": {
-        "fix": ""
+        "fix": "文件已下载，但无法写入磁盘。通常是杀毒软件或文件夹权限阻止了应用操作。"
       }
     }
   },
   "stuck": {
-    "title": "",
+    "title": "下载卡住或速度极慢？",
     "steps": {
-      "readd": "",
-      "vpn": "",
-      "patchRush": "",
-      "status": ""
+      "readd": "取消下载，点击该模组的垃圾桶图标将其移除，然后重新添加。",
+      "vpn": "下载期间请关闭 VPN、代理以及各类“下载加速”工具。",
+      "patchRush": "Deadlock 刚更新后往往是 GameBanana 访问高峰期，请避开高峰时段再试。",
+      "status": "查看<status>我们的服务状态页面</status>。如果所有服务均正常但下载依然失败，请将“诊断网络连接”的结果分享到 <discord>Discord</discord>——点击“复制结果”按钮即可将其复制到剪贴板。"
     }
   },
   "faqs": {
     "why": {
-      "question": "",
-      "answer": ""
+      "question": "为什么 Deadlock Mod Manager 会提示“下载失败”？",
+      "answer": "模组直接从 GameBanana 下载。当 GameBanana 宕机或对你限流，杀毒软件、防火墙或 VPN 拦截连接，或文件无法写入磁盘时，下载就会失败。"
     },
     "slow": {
-      "question": "",
-      "answer": ""
+      "question": "为什么模组下载速度这么慢？",
+      "answer": "下载速度取决于 GameBanana 的文件服务器以及你到服务器之间的网络路由。体积较大的模组以及 Deadlock 更新后的高峰时段速度会更慢。关闭 VPN 或代理通常有助于提速；应用本身不会限制下载速度。"
     },
     "rateLimit": {
-      "question": "",
-      "answer": ""
+      "question": "“GameBanana rate limit reached”是什么意思？",
+      "answer": "这表示你在短时间内发送了过多请求，通常是一次性下载过多模组导致的。请等待提示中显示的秒数结束后再重试。"
     },
     "down": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock Mod Manager 的服务器宕机了吗？",
+      "answer": "请访问状态页面 deadlockmods.app/status 查看服务状态。如果我们的服务运行正常，请在应用“设置”中使用“诊断网络连接”，排查究竟是 GameBanana 还是你的网络出了问题。"
     }
   }
 }

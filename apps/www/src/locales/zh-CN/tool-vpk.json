@@ -1,72 +1,72 @@
 {
   "meta": {
-    "title": "",
-    "description": ""
+    "title": "Deadlock VPK 分析器：查询 VPK 文件所属模组",
+    "description": "上传 Deadlock 的 .vpk 文件，VPK 分析器会将其与已知的 GameBanana 模组进行比对，帮你查明来源不明的 pak 文件属于哪个模组。"
   },
   "page": {
-    "title": "",
-    "description": ""
+    "title": "VPK 分析器",
+    "description": "上传 VPK 文件以分析其所属模组"
   },
   "toasts": {
-    "matched": "",
-    "noMatch": "",
-    "failed": "",
-    "unknownError": "",
-    "onlyVpk": "",
-    "ignored": ""
+    "matched": "{{file}}：已匹配到 GameBanana 作品 {{slug}}",
+    "noMatch": "{{file}}：未找到匹配的模组",
+    "failed": "{{file}}：分析失败 - {{error}}",
+    "unknownError": "未知错误",
+    "onlyVpk": "请仅上传 .vpk 文件",
+    "ignored": "已忽略 {{ignored}} 个非 VPK 文件"
   },
-  "unknownSize": "",
+  "unknownSize": "未知大小",
   "upload": {
-    "title": "",
-    "description": "",
-    "analyzing": "",
-    "processing": "",
-    "preparing": "",
-    "progress": "",
-    "dropActive": "",
-    "drop": "",
-    "browse": ""
+    "title": "上传 VPK 文件",
+    "description": "将多个 .vpk 文件拖放到此处，或点击选择文件",
+    "analyzing": "正在分析 VPK 文件…",
+    "processing": "正在处理第 {{current}} / {{total}} 个文件",
+    "preparing": "正在准备分析…",
+    "progress": "已完成 {{percent}}%",
+    "dropActive": "松开以放置文件",
+    "drop": "将 VPK 文件拖放到此处",
+    "browse": "或点击浏览文件（支持多选）"
   },
   "results": {
-    "title": "",
-    "completed": "",
+    "title": "分析结果",
+    "completed": "已完成 {{completed}} / {{total}}",
     "status": {
-      "pending": "",
-      "analyzing": "",
-      "completed": "",
-      "error": ""
+      "pending": "等待中",
+      "analyzing": "正在分析…",
+      "completed": "已完成",
+      "error": "错误"
     },
-    "failed": ""
+    "failed": "分析失败：{{error}}"
   },
   "info": {
-    "title": "",
-    "version": "",
-    "fileCount": "",
-    "fileSize": "",
-    "hasMultiparts": "",
-    "hasInlineData": "",
-    "yes": "",
-    "no": "",
-    "unknown": ""
+    "title": "VPK 信息",
+    "version": "版本：",
+    "fileCount": "文件数量：",
+    "fileSize": "文件大小：",
+    "hasMultiparts": "包含分卷：",
+    "hasInlineData": "包含内联数据：",
+    "yes": "是",
+    "no": "否",
+    "unknown": "未知"
   },
   "match": {
-    "title": "",
-    "heading": "",
-    "file": "",
-    "certainty": "",
-    "view": ""
+    "title": "匹配的模组",
+    "heading": "GameBanana {{type}} {{id}}",
+    "file": "文件 {{id}}",
+    "certainty": "{{certainty}}% 匹配度（{{type}}）",
+    "view": "在 GameBanana 上查看"
   },
   "noMatch": {
-    "title": "",
-    "description": "",
+    "title": "未找到匹配项",
+    "description": "此 VPK 文件与我们数据库中的所有模组均不匹配，原因可能是：",
     "reasons": {
-      "custom": "",
-      "modified": "",
-      "new": ""
+      "custom": "未发布在 GameBanana 上的自定义模组",
+      "modified": "现有模组的修改版本",
+      "new": "尚未被索引的新模组"
     }
   },
   "contents": {
-    "title": "",
-    "more": ""
+    "title": "文件内容",
+    "more": "…以及另外 {{more}} 个文件"
   }
 }

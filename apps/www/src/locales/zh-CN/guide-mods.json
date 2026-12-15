@@ -1,90 +1,90 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "Deadlock 模组",
+    "title": "Deadlock 模组：下载并安装 GameBanana 模组 | Deadlock Mod Manager",
+    "description": "浏览 GameBanana 上的 Deadlock 模组，从英雄皮肤到 HUD 与体验优化模组应有尽有，使用免费的 Deadlock Mod Manager 一键安装。"
   },
   "faqs": {
     "where": {
-      "question": "",
-      "answer": ""
+      "question": "在哪里可以下载 Deadlock 模组？",
+      "answer": "几乎所有 Deadlock 模组都托管在 GameBanana 上。Deadlock Mod Manager 支持在应用内直接浏览 GameBanana 目录，无需打开网页或手动折腾压缩包，即可搜索、预览并安装模组。"
     },
     "manual": {
-      "question": "",
-      "answer": ""
+      "question": "我需要手动安装 Deadlock 模组吗？",
+      "answer": "不需要。应用会自动为你下载模组、解压文件、将 .vpk 文件复制到游戏的 addons 文件夹，并配置好 gameinfo.gi。如果你更习惯手动安装也完全可以，我们的安装指南对两种方式都有详细介绍。"
     },
     "free": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock 模组免费吗？",
+      "answer": "免费。GameBanana 上的模组均由社区创作者免费制作与分享，Deadlock Mod Manager 本身也完全免费且开源。"
     },
     "visibility": {
-      "question": "",
-      "answer": ""
+      "question": "其他玩家能看到我的模组吗？",
+      "answer": "不能。皮肤、HUD 改动和音效均仅在客户端生效，其他玩家看到的仍是游戏默认画面。"
     },
     "updates": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock 更新后模组还能用吗？",
+      "answer": "大多数可以正常使用。Valve 的更新偶尔会导致 HUD 和界面类模组失效，需要等待作者更新适配。你可以在“模组库”中检查模组更新，或在修复发布前先以纯净版启动游戏。"
     }
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": ""
+    "eyebrow": "Deadlock 模组",
+    "title": "浏览并安装 Deadlock 模组",
+    "intro": "Deadlock Mod Manager 为你直连 GameBanana 的 Deadlock 模组目录：皮肤、HUD 与体验优化模组、音效等应有尽有。挑选心仪模组并点击下载，应用会自动将它安装到位。"
   },
   "popular": {
-    "title": "",
-    "intro": "",
-    "snapshot": ""
+    "title": "当前热门 Deadlock 模组",
+    "intro": "“模组商店”中下载量最高的模组。点击即可前往对应的 GameBanana 页面，所有模组均支持在应用内直接安装。",
+    "snapshot": "数据快照采集自 2026 年 10 月，下载量来自 GameBanana。"
   },
   "categories": {
-    "title": "",
+    "title": "支持安装的模组类型",
     "items": {
       "skins": {
-        "title": "",
-        "body": ""
+        "title": "英雄皮肤",
+        "body": "涵盖每位英雄的模型重制与换色皮肤，按英雄清晰归类，一键即可切换当前穿戴的皮肤。"
       },
       "hud": {
-        "title": "",
-        "body": ""
+        "title": "HUD 与体验优化",
+        "body": "更简洁的顶部信息栏、常显物品图标以及如 QOL Lock 之类的各类界面微调。"
       },
       "sounds": {
-        "title": "",
-        "body": ""
+        "title": "音效",
+        "body": "技能音效、播报员语音与背景音乐替换，可与皮肤分开单独开关。"
       },
       "wip": {
-        "title": "",
-        "body": ""
+        "title": "制作中作品",
+        "body": "模组作者发布的早期抢先版本，单独归类存放，不会意外混入常规列表。"
       }
     }
   },
   "steps": {
-    "title": "",
+    "title": "只需四步，把 GameBanana 模组带进游戏",
     "items": {
       "install": {
-        "title": "",
-        "body": ""
+        "title": "安装应用",
+        "body": "下载适用于 Windows 或 Linux 的 Deadlock Mod Manager，应用会自动定位你的 Deadlock 安装目录。"
       },
       "find": {
-        "title": "",
-        "body": ""
+        "title": "查找模组",
+        "body": "在“模组商店”中搜索，按英雄或分类筛选，并可按下载量、评分或最近更新时间排序。"
       },
       "download": {
-        "title": "",
-        "body": ""
+        "title": "下载安装",
+        "body": "如果模组包含多个变体，选择你想要的版本即可，应用会自动为你解压并安装。"
       },
       "launch": {
-        "title": "",
-        "body": ""
+        "title": "启动模组版游戏",
+        "body": "点击“启动模组版游戏”。想玩纯净版游戏？选择“启动纯净版游戏”即可，不会卸载任何模组。"
       }
     },
     "figure": {
-      "alt": "",
-      "caption": ""
+      "alt": "Deadlock Mod Manager 的“模组商店”界面，展示带有英雄与分类筛选器的 GameBanana 模组列表",
+      "caption": "模组商店：集成筛选功能的 GameBanana Deadlock 模组目录。"
     }
   },
   "gamebanana": {
-    "title": "",
-    "manual": "",
-    "app": ""
+    "title": "畅玩 GameBanana Deadlock 模组，告别繁琐操作",
+    "manual": "<link>GameBanana</link> 是 Deadlock 模组社区发布作品的核心平台，也是 Deadlock Mod Manager 的合作伙伴。如果直接从网站手动安装，你需要下载压缩包、找出正确的 <code>.vpk</code> 文件、手动重命名以避免与其他模组冲突，还要亲自编辑 <code>gameinfo.gi</code>。",
+    "app": "这些繁琐步骤全部交由应用自动完成，而且在安装之后还会继续为你护航：当两个模组修改了相同文件时自动提醒、检查模组更新、用独立的配置文件管理不同模组组合，并在更新前自动备份模组，方便你随时回滚。"
   }
 }

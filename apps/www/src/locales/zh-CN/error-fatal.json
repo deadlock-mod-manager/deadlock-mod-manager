@@ -1,100 +1,100 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "启动 Deadlock 时出现 Fatal Error",
+    "title": "Deadlock“Fatal Error: Unable to Load Layout File”错误修复（模组相关）",
+    "description": "修复由模组引起的 Deadlock Fatal Error 崩溃问题：无法加载布局文件（unable to load layout file）、找不到子元素（IdolCashInMeter）、读取 16 字节失败（failed to read 16 bytes）、无法加载 gameinfo.gi 以及 KV3 解析错误。"
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "errorSource": ""
+    "eyebrow": "错误修复",
+    "title": "带模组启动 Deadlock 时出现“Fatal Error”",
+    "intro": "如果在启动 Deadlock 时立刻弹出 Fatal Error 对话框，几乎可以确定是某个模组与当前游戏版本不兼容——常见于游戏更新后的 HUD 模组。具体报错内容会告诉你属于哪类问题。",
+    "errorSource": "Deadlock（启动游戏时）"
   },
   "errorText": {
-    "message": "",
+    "message": "Fatal Error: Unable to load layout file",
     "errors": {
-      "layoutFile": "",
-      "findChild": "",
-      "read16Bytes": "",
-      "gameinfo": "",
-      "kv3": ""
+      "layoutFile": "Fatal Error: Unable to load layout file 'panorama/layout/…'",
+      "findChild": "Fatal Error: Unable to find child 'IdolCashInMeter'",
+      "read16Bytes": "Fatal Error: Failed to read 16 bytes",
+      "gameinfo": "Fatal Error: Application unable to load gameinfo.gi",
+      "kv3": "Error parsing KV3 data"
     }
   },
   "fix": {
-    "title": "",
+    "title": "四步快速修复",
     "steps": {
       "confirm": {
-        "title": "",
-        "body": ""
+        "title": "确认问题是否由模组引起",
+        "body": "在 Deadlock Mod Manager 中点击“启动纯净版游戏”。如果游戏能够正常启动，说明你的 Deadlock 客户端本身没有问题，崩溃是由某个模组引起的。"
       },
       "update": {
-        "title": "",
-        "body": ""
+        "title": "更新你的模组",
+        "body": "前往“模组库”检查更新。模组作者通常会在游戏补丁发布后的几天内修复 HUD 模组。"
       },
       "disableHud": {
-        "title": "",
-        "body": ""
+        "title": "禁用 HUD 和界面模组",
+        "body": "绝大多数布局文件错误和找不到子元素（find-child）错误都是由这类模组引起的。先将其关闭，再点击“启动模组版游戏”。"
       },
       "narrowDown": {
-        "title": "",
-        "body": ""
+        "title": "排查其余模组",
+        "body": "如果依然崩溃，请先禁用剩余模组中的一半再启动游戏。不断对引发崩溃的那一组采用二分法排查，直到定位出罪魁祸首。"
       }
     }
   },
   "errors": {
-    "title": "",
-    "intro": "",
-    "whyLabel": "",
-    "fixLabel": "",
-    "kvParserLink": "",
+    "title": "按错误信息逐项排查",
+    "intro": "对照错误弹窗中的提示文本进行匹配。",
+    "whyLabel": "原因：",
+    "fixLabel": "解决方法：",
+    "kvParserLink": "打开 KeyValues 解析器",
     "items": {
       "layoutFile": {
-        "cause": "",
-        "fix": ""
+        "cause": "过时的 HUD 或界面模组替换了游戏补丁已修改的界面文件。",
+        "fix": "先禁用 HUD 和界面模组再启动游戏，待作者发布更新后再重新启用。"
       },
       "findChild": {
-        "cause": "",
-        "fix": ""
+        "cause": "某个 HUD 模组引用了已被游戏补丁重命名或移除的界面元素。KothCashInMeter 及类似名称的报错均属同一原因。",
+        "fix": "先禁用 HUD 模组，等待作者发布修复更新。"
       },
       "read16Bytes": {
-        "cause": "",
-        "fix": ""
+        "cause": "文件损坏或未下载完整，通常是某个 .vpk 文件。",
+        "fix": "移除并重新安装最近添加的模组。如果在不加载模组的情况下仍然崩溃，请在 Steam 中验证游戏文件的完整性。"
       },
       "gameinfo": {
-        "cause": "",
-        "fix": ""
+        "cause": "gameinfo.gi 缺失，或被编辑为无效状态。",
+        "fix": "在 Steam 中验证游戏文件的完整性，然后点击“启动模组版游戏”，让应用重新写入模组路径。"
       },
       "kv3": {
-        "cause": "",
-        "fix": ""
+        "cause": "某个模组内的配置文件，或是手动编辑过的 gameinfo.gi 存在语法错误。",
+        "fix": "禁用最近添加的模组。如果你手动编辑过 gameinfo.gi，请将其内容粘贴到 KeyValues 解析器中，定位出错的代码行。"
       }
     }
   },
   "withoutMods": {
-    "title": "",
-    "verify": "",
-    "notWorking": ""
+    "title": "不加载任何模组也会崩溃？",
+    "verify": "如果点击“启动纯净版游戏”同样崩溃，说明问题出在游戏文件本身而非模组。请在 Steam 中右键点击 Deadlock，打开<strong>属性 > 已安装文件</strong>，然后选择<strong>验证游戏文件的完整性</strong>。你的模组会保留在本地，下次启动模组版游戏时应用会自动重新应用它们。",
+    "notWorking": "如果模组失效但游戏并未崩溃，请参阅<guide>更新后 Deadlock 模组失效的修复方法</guide>。你也可以前往 <discord>Discord</discord> 询问最新补丁导致了哪些模组失效。"
   },
   "faqs": {
     "layoutFile": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock 出现“Fatal Error: Unable to load layout file”是什么原因？",
+      "answer": "这是由过时的 HUD 或界面模组引起的。这类模组会替换 Panorama 布局文件，当 Deadlock 补丁调整界面后，旧文件便不再兼容。请先禁用 HUD 和界面模组再启动游戏，待模组更新后再重新启用。"
     },
     "findChild": {
-      "question": "",
-      "answer": ""
+      "question": "如何修复“Unable to find child IdolCashInMeter”错误？",
+      "answer": "处理方式相同。这说明某个 HUD 模组仍在引用 Valve 已重命名或移除的界面元素（例如 IdolCashInMeter 或 KothCashInMeter）。请先禁用 HUD 模组，等待作者发布更新。"
     },
     "read16Bytes": {
-      "question": "",
-      "answer": ""
+      "question": "“Fatal Error: Failed to read 16 bytes”是什么意思？",
+      "answer": "这表示游戏在读取文件时遇到了损坏或不完整的文件，最常见的是未下载完整的 .vpk 文件。请移除并重新安装最近添加的模组；如果禁用模组后依然报错，请在 Steam 中验证 Deadlock 游戏文件的完整性。"
     },
     "gameinfo": {
-      "question": "",
-      "answer": ""
+      "question": "如何修复“Application unable to load gameinfo.gi”错误？",
+      "answer": "这是因为 gameinfo.gi 缺失，或被改成了无效状态。请在 Steam 中验证游戏文件的完整性以还原该文件，然后在 Deadlock Mod Manager 中点击“启动模组版游戏”，即可正确重新写入模组路径。"
     },
     "findMod": {
-      "question": "",
-      "answer": ""
+      "question": "如何找出是哪个模组导致 Deadlock 崩溃？",
+      "answer": "先点击“启动纯净版游戏”，确认游戏本身可以正常启动。随后禁用一半模组并启动模组版游戏，持续对导致崩溃的那一组进行二分排查，直到最终锁定唯一的故障模组。"
     }
   }
 }

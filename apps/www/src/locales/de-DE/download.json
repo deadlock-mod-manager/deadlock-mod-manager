@@ -70,7 +70,7 @@
     "detected": "Erkanntes System",
     "noBuilds": "Keine {{platform}}-Builds für diese Version.",
     "experimental": "",
-    "experimentalDescription": "Enthält die Chromium-Engine (CEF) statt der System-Webview. Größer und weniger getestet; probier sie nur, wenn der Standard-Build Darstellungsprobleme hat."
+    "experimentalDescription": ""
   },
   "installer": {
     "recommended": "Empfohlen",
@@ -93,7 +93,8 @@
       },
       "portable": {
         "label": "",
-        "description": ""
+        "description": "",
+        "extract": ""
       },
       "dmg": {
         "label": "Disk-Image",

@@ -93,7 +93,8 @@
       },
       "portable": {
         "label": "",
-        "description": ""
+        "description": "",
+        "extract": ""
       },
       "dmg": {
         "label": "",
