@@ -5,7 +5,7 @@ mod types;
 
 pub use batch::{BatchDetectionItem, BatchDetectionResult, detect_heroes_batch};
 pub use cache::VpkEntryCache;
-pub use mapping::{canonical_sound_codename, sound_codename_for_hero};
+pub use mapping::{HERO_PATH_PREFIXES, canonical_sound_codename, sound_codename_for_hero};
 pub use types::HeroDetectionResult;
 
 /// The hero an internal name (a model folder or UI scene name) belongs to, by
@@ -14,7 +14,7 @@ pub fn hero_key(internal_name: &str) -> Option<&'static str> {
     lookup_hero(internal_name).map(|hero| hero.enum_key)
 }
 
-use mapping::{HERO_PATH_PREFIXES, enum_key_for_display, lookup_hero, lookup_sound_hero};
+use mapping::{enum_key_for_display, lookup_hero, lookup_sound_hero};
 use std::collections::HashMap;
 use std::path::Path;
 use vpk_parser::VpkEntry;
