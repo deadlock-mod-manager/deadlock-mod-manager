@@ -1538,7 +1538,6 @@ export const scenarioSpec = (id: ScenarioId) =>
 // WDIO's per-test timeout cannot be extended from inside a Mocha spec.
 export const scenarioTimeoutMs = (id: ScenarioId) => {
   if (id === "monkey") return monkeyTimeoutMs(monkeyStepCount());
-  // Large local imports move a gigabyte.
   return scenarios[id].family === "local-large" ? 300_000 : 90_000;
 };
 export const selectScenarios = (

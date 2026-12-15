@@ -4,9 +4,8 @@ This directory is the maintained source for verifying user-facing behavior of th
 
 ## Baseline preconditions
 
-- The user has started `pnpm desktop:dev` (and `pnpm api:dev` when `.env` points at `localhost:9000`).
-- `node .agents/skills/verify-desktop/scripts/doctor.mjs` exits 0.
-- Playwright is attached to the dev app and onboarding is finished, so the sidebar is visible.
+- Follow the [connection steps](../SKILL.md#connect) to attach Playwright to the user's dev app.
+- Onboarding is finished and the sidebar is visible.
 - The instance holds the user's real data. Record each value before you change it, so Cleanup can put it back.
 
 ## Driving conventions

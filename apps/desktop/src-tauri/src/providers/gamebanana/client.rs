@@ -195,8 +195,7 @@ impl GameBananaClient {
     {
       Some(value) => value,
       None => {
-        // GameBanana can cache an empty response or cut off a mod's long text.
-        // Request the same records with short descriptions and file metadata.
+        // Omitting long descriptions bypasses GameBanana's cached partial response.
         let fields = BULK_FIELDS
           .iter()
           .copied()

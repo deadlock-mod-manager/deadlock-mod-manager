@@ -1,4 +1,3 @@
-// Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[tauri_runtime_cef::cef_entry_point]
@@ -8,8 +7,6 @@ fn main() {
     std::process::exit(exit_code);
   }
 
-  // Plugin backends run in this same executable in worker mode, before any
-  // app or webview initialisation.
   #[cfg(feature = "plugins")]
   if std::env::args_os().nth(1).as_deref() == Some(dmm_plugin_runtime::WORKER_ARG.as_ref()) {
     std::process::exit(dmm_plugin_runtime::run_worker());

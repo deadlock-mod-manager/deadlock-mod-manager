@@ -2,8 +2,7 @@ pub type AppRuntime = tauri_runtime_cef::CefRuntime;
 
 pub type AppHandle = tauri::AppHandle<AppRuntime>;
 
-/// Chromium can wait for KWallet or a desktop portal before loading the app.
-/// Mapping an empty main window then can hide the prompt behind it.
+/// An empty CEF window can hide the KWallet or portal prompt blocking startup.
 #[cfg(target_os = "linux")]
 pub fn defer_main_window(
   builder: tauri::Builder<AppRuntime>,
@@ -54,19 +53,14 @@ pub fn defer_main_window(
   )
 }
 
-/// Chromium can't create its sandbox inside Flatpak's, and the runtime only
-/// detects that case for AppImages. It also ignores Chromium switches passed on
-/// the real command line, so `--no-sandbox` has to be set here. On Linux this
-/// also clears a profile lock that would stop CEF from starting.
 pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
   use tauri_runtime_cef::SandboxPolicy;
+  // Chromium cannot create a nested sandbox inside Flatpak.
   let sandbox = if crate::flatpak::running_in_flatpak() {
     SandboxPolicy::Disabled
   } else {
     SandboxPolicy::Auto
   };
-  // Browser suggestions, translation and autofill have no role in the app.
-  // Leave Chromium's security services and component updates enabled.
   let runtime = tauri_runtime_cef::Cef::default()
     .sandbox(sandbox)
     .disable_features([
@@ -125,8 +119,7 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
       ])
       .disable_features(["NetworkTimeServiceQuerying"]);
   }
-  // The runtime's own default, set explicitly so the lock check below uses
-  // the same profile.
+  // The lock check must use the same profile as CEF.
   let Some(profile) = dirs::cache_dir().map(|cache| cache.join(identifier).join("cef")) else {
     return runtime;
   };

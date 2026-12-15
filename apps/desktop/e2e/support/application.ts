@@ -27,7 +27,7 @@ export type ApplicationStatus = {
   caseId: string;
   applicationIdentity: string;
   runtime: string;
-  roots: { world: string };
+  roots: { world: string; steam: string };
 };
 
 export const startApplication = () =>

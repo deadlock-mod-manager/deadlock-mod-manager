@@ -253,7 +253,6 @@ impl GameBananaTransport {
         self.config.max_response_bytes,
       )?;
 
-      // GameBanana sometimes sends HTTP 200 with an empty body or a partial JSON document.
       if status.is_success() && !matches!(mode, ResponseMode::Batch) && body.trim_ascii().is_empty()
       {
         if attempt == self.config.max_retries {
