@@ -218,6 +218,23 @@ jobs:
           nix eval .#nightly.meta.description --json
           nix eval .#nightly.version --json || echo "Version info not available"
 
+  # Flake users pin the cachix branch to get a main commit whose nightly is already in the cache.
+  # Skipped when the build used the hash PR branch; the run for the merged hash PR advances it.
+  advance-cachix-branch:
+    name: Advance Cachix Branch
+    runs-on: ubuntu-latest
+    needs: [update-hashes, build-nightly]
+    if: github.ref == 'refs/heads/main' && needs.update-hashes.outputs.hashes_updated != 'true'
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      # Without --force, GitHub only accepts a fast-forward, so the branch never moves backwards.
+      - name: Fast-forward cachix branch
+        run: git push origin HEAD:refs/heads/cachix
+
   build-dev-shell:
     name: Test Development Shell
     runs-on: ubuntu-latest

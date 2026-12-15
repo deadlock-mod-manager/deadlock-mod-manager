@@ -678,9 +678,9 @@
     "sqooky-default": {
       "repo": "Sqooky/OptimizationLock",
       "path": "Sqooky's .gi/gameinfo.gi",
-      "commit": "3829767a256503c70fdf41994157fa328d31fd8f",
-      "date": "2026-12-12",
-      "sha256": "f72f0085acee1238ef93e9a99e7dff743cbdf0a7f5500f793aa10b86d31cbdd3"
+      "commit": "235825230e0d1a2402fc4ce26ca2de7af5a38c0e",
+      "date": "2026-12-14",
+      "sha256": "bf784fa056475fe4e12b2a8460f9cefc8bc48ae0033f21a570ab998de49c186b"
     },
     "sqooky-eskay": {
       "repo": "Sqooky/OptimizationLock",
@@ -793,7 +793,7 @@
       "md5": "5f5e8209ac0cbc3199f2a573cd1a959f",
       "name": "configuration optimization from dyson",
       "author": "dyson behind",
-      "downloads": 179196,
+      "downloads": 197313,
       "updatedAt": "2026-10-16"
     },
     "650519": {
