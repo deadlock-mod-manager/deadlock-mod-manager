@@ -1,73 +1,73 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "Deadlock 皮肤",
+    "title": "Deadlock 皮肤：自定义英雄皮肤模组 | Deadlock Mod Manager",
+    "description": "使用免费开源的 Deadlock Mod Manager，安装来自 GameBanana 的 Deadlock 自定义英雄皮肤，支持 3D 预览，随时一键切回默认外观。"
   },
   "faqs": {
     "howToGet": {
-      "question": "",
-      "answer": ""
+      "question": "如何在 Deadlock 中获取皮肤？",
+      "answer": "Deadlock 目前还没有官方皮肤商店，因此皮肤都来自 GameBanana 上的模组社区。安装 Deadlock Mod Manager，在“模组商店”中按“皮肤”分类和你玩的英雄进行筛选并下载，接着在“英雄皮肤”页面中选择穿戴即可。"
     },
     "visibility": {
-      "question": "",
-      "answer": ""
+      "question": "其他玩家能看到我的 Deadlock 皮肤吗？",
+      "answer": "不能。皮肤仅在客户端生效：你看到的是新模型，而其他玩家看到的仍是默认外观。"
     },
     "free": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock 皮肤免费吗？",
+      "answer": "免费。GameBanana 上的社区皮肤完全免费，Deadlock Mod Manager 同样免费。"
     },
     "revert": {
-      "question": "",
-      "answer": ""
+      "question": "如何恢复英雄的默认皮肤？",
+      "answer": "打开“英雄皮肤”，选中对应英雄并切换为默认外观即可。已下载的皮肤仍会保留，方便你之后随时换回来。"
     },
     "multiple": {
-      "question": "",
-      "answer": ""
+      "question": "能给同一个英雄同时用多款皮肤吗？",
+      "answer": "每位英雄同一时间只能启用一款皮肤，如果两款皮肤发生冲突，应用会自动提醒。你也可以为同一位英雄选定多款皮肤，并在每次启动游戏时随机穿戴其中一款。"
     },
     "official": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock 以后会推出官方皮肤吗？",
+      "answer": "Valve 尚未推出官方饰品与皮肤。即使未来上线，你依然可以通过本应用继续使用社区皮肤。"
     }
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": ""
+    "eyebrow": "Deadlock 皮肤",
+    "title": "为每位 Deadlock 英雄换上自定义皮肤",
+    "intro": "由社区创作的模型重制、换色与全面翻新皮肤。Deadlock Mod Manager 按英雄为你归类整理，支持 3D 实时预览，一键即可换装。"
   },
   "popular": {
-    "title": "",
-    "intro": "",
-    "snapshot": ""
+    "title": "热门英雄皮肤",
+    "intro": "精选自“模组商店”的社区皮肤。点击卡片可在 GameBanana 查看详情，并可在应用内直接安装。",
+    "snapshot": "数据快照采集自 2026 年 10 月，下载量来自 GameBanana。"
   },
   "steps": {
-    "title": "",
+    "title": "如何安装 Deadlock 皮肤",
     "items": {
       "install": {
-        "title": "",
-        "body": ""
+        "title": "获取 Deadlock Mod Manager",
+        "body": "在 Windows 或 Linux 上完成安装，应用会自动检测你的游戏目录。"
       },
       "filter": {
-        "title": "",
-        "body": ""
+        "title": "按英雄筛选",
+        "body": "在“模组商店”中，勾选“皮肤”分类和你常玩的英雄。"
       },
       "download": {
-        "title": "",
-        "body": ""
+        "title": "下载皮肤",
+        "body": "如果该皮肤提供多种款式，挑选你喜欢的变体即可。"
       },
       "activate": {
-        "title": "",
-        "body": ""
+        "title": "在“英雄皮肤”中启用",
+        "body": "为该英雄选择要穿戴的皮肤，在 3D 预览中确认效果，然后点击“启动模组版游戏”。"
       }
     }
   },
   "foundry": {
-    "title": "",
-    "intro": "",
-    "exports": "",
+    "title": "亲手制作专属皮肤",
+    "intro": "<strong>模组工坊</strong>可直接载入游戏本体或你已拥有皮肤的英雄模型。你可以自由涂装、替换音效、进行 3D 预览，并导出可直接安装的模组。",
+    "exports": "导出的作品可以保存为本地文件、作为新模组添加到你的模组库，或直接替换作为底稿的原皮肤（原文件会自动备份保留）。<link>阅读模组工坊指南</link>。",
     "figure": {
-      "alt": "",
-      "caption": ""
+      "alt": "Deadlock Mod Manager 中的“模组工坊”皮肤编辑器，展示了英雄模型及涂装与音效工具",
+      "caption": "模组工坊：编辑英雄皮肤并直接导出为模组。"
     }
   }
 }

@@ -1,70 +1,70 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "拒绝访问（os error 5）",
+    "title": "Deadlock Mod Manager“拒绝访问（os error 5）”修复方法",
+    "description": "当 Windows 阻止修改 gameinfo.gi 或 addons 文件夹时，Deadlock Mod Manager 会显示“拒绝访问（os error 5）”。通过取消只读属性、在受控文件夹访问权限中放行应用以及移除以管理员权限安装的模组即可解决。"
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "errorSource": ""
+    "eyebrow": "错误修复",
+    "title": "拒绝访问（os error 5）",
+    "intro": "Windows 阻止了 Deadlock Mod Manager 修改 Deadlock 文件夹中的文件。原因几乎总是文件被设为只读、系统安全功能保护了该文件夹，或某个模组此前是以管理员权限安装的。",
+    "errorSource": "Windows 版 Deadlock Mod Manager"
   },
   "errorText": {
-    "message": ""
+    "message": "拒绝访问。 (os error 5) / Access is denied. (os error 5)"
   },
   "fix": {
-    "title": "",
-    "intro": "",
+    "title": "修复步骤",
+    "intro": "请按顺序逐一排查。大多数人在完成前两步后问题即可解决。",
     "steps": {
       "closeAndUpdate": {
-        "title": "",
-        "body": ""
+        "title": "关闭 Deadlock 并更新应用",
+        "body": "彻底退出游戏，并确保 Deadlock Mod Manager 已更新至最新版本。在进行其他修改前，先重试刚才失败的操作。"
       },
       "readOnly": {
-        "title": "",
-        "body": ""
+        "title": "取消“只读”属性",
+        "body": "右键点击 <code>game\\citadel\\gameinfo.gi</code>，打开“属性”并取消勾选<strong>只读</strong>。对 <code>addons</code> 文件夹执行相同操作，并将更改应用到所有子文件夹。也可以在终端中运行：<code>attrib -r \"…\\Deadlock\\game\\citadel\\*\" /s /d</code>"
       },
       "controlledFolderAccess": {
-        "title": "",
-        "body": ""
+        "title": "在受控文件夹访问权限中放行应用",
+        "body": "前往“Windows 安全中心 > 病毒和威胁防护 > 勒索软件防护”。如果已开启“受控文件夹访问权限”，请在“允许应用通过受控文件夹访问权限”中添加 Deadlock Mod Manager，或将你的 Steam 库从“受保护的文件夹”中移除。其他杀毒软件也有类似的排除项列表。"
       },
       "adminMods": {
-        "title": "",
-        "body": ""
+        "title": "移除以管理员身份安装的模组",
+        "body": "普通权限程序无法修改由高权限（管理员）程序创建的文件。请以管理员身份运行一次 Deadlock Mod Manager，移除或重新安装受影响的模组，然后关闭应用并恢复以普通身份启动。"
       },
       "protectedLocation": {
-        "title": "",
-        "body": ""
+        "title": "检查文件夹是否位于受保护目录",
+        "body": "将 Steam 库放在 Program Files 目录之外可避免大多数权限问题。如果你将 Deadlock 移动到了设有自定义权限的磁盘，请在文件夹属性的“安全”选项卡中为当前 Windows 用户授予“完全控制”权限。"
       },
       "verifyFiles": {
-        "title": "",
-        "body": ""
+        "title": "最后手段：验证游戏文件",
+        "body": "在 Steam 中右键点击 Deadlock，依次进入“属性 > 已安装文件 > 验证游戏文件的完整性”。此操作会还原 gameinfo.gi；下次启动模组版游戏时，应用会自动重新应用你的模组。"
       }
     }
   },
   "why": {
-    "title": "",
-    "cause": "",
-    "otherErrors": "",
-    "stillStuck": ""
+    "title": "发生原因",
+    "cause": "在启用、禁用或调整模组顺序时，Deadlock Mod Manager 需要重命名 addons 文件夹中的 <code>.vpk</code> 文件，并编辑 <code>gameinfo.gi</code> 以告知游戏加载这些文件。当文件带有只读属性、文件夹受到“受控文件夹访问权限”等安全功能保护，或文件归属于管理员账户而应用当前未以管理员身份运行时，Windows 就会返回错误 5（os error 5）。",
+    "otherErrors": "如果报错提示文件<em>正在使用中</em>，则属于另一类问题，请参阅<order>保存模组顺序失败</order>。如果启动游戏时出现错误 740，请参阅 <os740>os error 740</os740>。",
+    "stillStuck": "仍未解决？你可以查看更详细的<docs>权限故障排查文档</docs>，或附上应用日志前往 <discord>Discord</discord> 寻求帮助。"
   },
   "faqs": {
     "meaning": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock Mod Manager 中的 os error 5 是什么意思？",
+      "answer": "它对应 Windows 错误码 ERROR_ACCESS_DENIED（拒绝访问），表示 Windows 拒绝了应用对 Deadlock 文件夹中某个文件（通常是 gameinfo.gi 或 addons 文件夹里的 .vpk 文件）的写入、重命名或删除操作。"
     },
     "runAsAdmin": {
-      "question": "",
-      "answer": ""
+      "question": "我应该一直以管理员身份运行 Deadlock Mod Manager 吗？",
+      "answer": "不建议。只需以管理员身份运行一次，用于清理此前以管理员权限创建的文件，随后恢复正常启动即可。如果一直以管理员身份运行，此后安装的每个新模组文件都会归管理员所有，下次普通启动时错误又会卷土重来。"
     },
     "gameClosed": {
-      "question": "",
-      "answer": ""
+      "question": "为什么 Deadlock 已经关闭了还是会报 os error 5？",
+      "answer": "这是因为游戏以外的因素拦截了文件访问，例如只读属性、Windows 安全中心的“受控文件夹访问权限”、其他杀毒软件，或是先前以管理员权限安装模组时遗留的文件。"
     },
     "linux": {
-      "question": "",
-      "answer": ""
+      "question": "Linux 上会出现 os error 5 吗？",
+      "answer": "Linux 上对应的错误是 Permission denied (os error 13)。请确保当前用户拥有 Deadlock 文件夹的所有权；如果使用 Flatpak 版，请按照故障排查文档中的说明授予应用访问 Steam 库的权限。"
     }
   }
 }

@@ -141,7 +141,7 @@
       },
       "tech": {
         "title": "Teknik altyapı",
-        "body": "Deadlock Mod Manager, Tauri ile geliştirilmiştir ve sisteminizin web görünümünü kullanır. Grimoire ise Chromium’u içinde barındıran bir Electron uygulamasıdır."
+        "body": ""
       }
     },
     "sources": "Ekim 2026 itibarıyla her projenin README dosyasına, belgelerine ve sürümlerine dayanmaktadır. Güncelliğini yitirmiş bir bilgi mi gördünüz? <link>Bize bildirin</link>."

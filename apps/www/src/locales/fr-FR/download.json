@@ -70,7 +70,7 @@
     "detected": "Système détecté",
     "noBuilds": "Aucune version {{platform}} pour cette release.",
     "experimental": "",
-    "experimentalDescription": "Embarquent le moteur Chromium (CEF) au lieu de la webview du système. Plus lourdes et moins testées : ne les essayez que si la version standard a des problèmes d'affichage."
+    "experimentalDescription": ""
   },
   "installer": {
     "recommended": "Recommandé",
@@ -93,7 +93,8 @@
       },
       "portable": {
         "label": "",
-        "description": ""
+        "description": "",
+        "extract": ""
       },
       "dmg": {
         "label": "Image disque",

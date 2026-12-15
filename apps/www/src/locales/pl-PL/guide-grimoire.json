@@ -141,7 +141,7 @@
       },
       "tech": {
         "title": "Pod maską",
-        "body": "Deadlock Mod Manager jest zbudowany na Tauri i korzysta z systemowego webview. Grimoire to aplikacja Electron z własnym, wbudowanym Chromium."
+        "body": ""
       }
     },
     "sources": "Na podstawie README, dokumentacji i wydań obu projektów z października 2026. Widzisz coś nieaktualnego? <link>Daj nam znać</link>."
