@@ -24,7 +24,7 @@ permissions:
 jobs:
   build-macos:
     environment: ${{ inputs.release_tag == 'nightly' && 'Nightly' || 'Release' }}
-    runs-on: macos-latest
+    runs-on: depot-macos-26
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
