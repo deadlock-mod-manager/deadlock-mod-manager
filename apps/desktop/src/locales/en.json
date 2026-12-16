@@ -4578,7 +4578,11 @@
   },
   "squads": {
     "page": {
-      "title": "Squads"
+      "title": "Squads",
+      "wip": {
+        "title": "Squads is still a work in progress",
+        "body": "Expect bugs and unfinished parts. If something breaks, tell us on Discord."
+      }
     },
     "header": {
       "shareSkinsDescription": "Your active skins are sent to the sync server so your squads can see and use them. Turn this off to stop sharing in every squad.",

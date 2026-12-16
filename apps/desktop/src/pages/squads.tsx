@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
+import { WarningIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router";
 import { JoinLinkDialog } from "@/components/squads/join-link-dialog";
@@ -37,20 +39,31 @@ const Squads = () => {
         "h-full w-full overflow-y-auto pb-8 pl-4",
         showIntro ? "pr-0 [scrollbar-gutter:stable]" : "pr-2",
       )}>
-      {showIntro ? (
-        <>
-          <h1 className='sr-only'>{t("squads.page.title")}</h1>
-          <div className='pt-7'>
-            <SquadsIntro
-              savedAddressInvalid={serverOrigin !== null && !serverChosen}
-            />
+      <div className='flex flex-col gap-7 pt-7'>
+        {showIntro && <h1 className='sr-only'>{t("squads.page.title")}</h1>}
+        <Alert className='items-start' role='status' variant='warning'>
+          <WarningIcon
+            aria-hidden
+            className='mt-0.5 size-4 shrink-0'
+            weight='bold'
+          />
+          <AlertDescription className='min-w-0 flex-1'>
+            <p className='font-medium text-foreground'>
+              {t("squads.page.wip.title")}
+            </p>
+            <p className='mt-0.5'>{t("squads.page.wip.body")}</p>
+          </AlertDescription>
+        </Alert>
+        {showIntro ? (
+          <SquadsIntro
+            savedAddressInvalid={serverOrigin !== null && !serverChosen}
+          />
+        ) : (
+          <div className='flex flex-col gap-4'>
+            <SquadsServer key={serverOrigin} serverOrigin={serverOrigin} />
           </div>
-        </>
-      ) : (
-        <div className='flex flex-col gap-4 pt-7'>
-          <SquadsServer key={serverOrigin} serverOrigin={serverOrigin} />
-        </div>
-      )}
+        )}
+      </div>
       <JoinLinkDialog />
     </div>
   );
