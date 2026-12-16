@@ -95,7 +95,7 @@ fn finishing_a_fix_without_an_intervening_mount_adds_the_repair_path() {
 fn finishing_a_fix_keeps_a_layered_mount() {
   let (temp, mut manager, refresh) = pending_fix();
   manager
-    .apply_layered_gameinfo(Some("server".into()), Some("second".into()))
+    .apply_layered_gameinfo("server".into(), Some("second".into()))
     .unwrap();
   let gameinfo = temp.path().join("game/citadel/gameinfo.gi");
   let mounted = fs::read(&gameinfo).unwrap();

@@ -179,7 +179,7 @@ pub async fn apply_server_gameinfo(
   validate_addons_subfolder(&server_folder)?;
 
   let mut mod_manager = MANAGER.lock().unwrap();
-  mod_manager.apply_layered_gameinfo(Some(server_folder), also_include_profile)?;
+  mod_manager.apply_layered_gameinfo(server_folder, also_include_profile)?;
 
   Ok(())
 }

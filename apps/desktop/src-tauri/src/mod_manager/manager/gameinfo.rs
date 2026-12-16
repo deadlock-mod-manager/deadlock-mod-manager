@@ -97,10 +97,11 @@ impl ModManager {
   }
 
   /// Write layered gameinfo.gi search paths: the server folder's shards first
-  /// (higher precedence), then the active profile's shards.
+  /// (higher precedence), then the active profile's shards, plus the Deadworks
+  /// mounts when its content is on disk.
   pub fn apply_layered_gameinfo(
     &mut self,
-    server_folder: Option<String>,
+    server_folder: String,
     profile_folder: Option<String>,
   ) -> Result<(), Error> {
     let game_path = self
@@ -109,13 +110,12 @@ impl ModManager {
       .ok_or(Error::GamePathNotSet)?
       .clone();
 
-    let mut paths = Vec::new();
-    if let Some(server) = server_folder {
-      paths.extend(self.profile_gameinfo_paths(Some(server))?);
-    }
+    let mut paths = self.profile_gameinfo_paths(Some(server_folder))?;
     paths.extend(self.profile_gameinfo_paths(profile_folder)?);
 
-    self.config_manager.update_mod_paths(&game_path, &paths)
+    self
+      .config_manager
+      .update_server_mod_paths(&game_path, &paths)
   }
 }
 
