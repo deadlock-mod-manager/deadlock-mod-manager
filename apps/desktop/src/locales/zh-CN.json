@@ -4578,7 +4578,11 @@
   },
   "squads": {
     "page": {
-      "title": "小队"
+      "title": "小队",
+      "wip": {
+        "title": "",
+        "body": ""
+      }
     },
     "header": {
       "shareSkinsDescription": "你已启用的皮肤将发送至同步服务器，以便小队成员查看和使用。关闭此项即可停止向所有小队共享。",
