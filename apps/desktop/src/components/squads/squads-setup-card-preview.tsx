@@ -40,7 +40,7 @@ export const SquadsSetupCardPreview = ({
   const HintIcon = sharing ? UsersThreeIcon : LockSimpleIcon;
 
   return (
-    <aside className='flex w-[300px] shrink-0 flex-col gap-3 self-start rounded-[14px] border border-white/[0.08] bg-background-dark p-[17px]'>
+    <aside className='flex min-w-0 flex-col gap-3 rounded-[14px] border border-white/[0.08] bg-background-dark p-[17px]'>
       <p className='font-bold text-[11px] text-muted-foreground leading-[13px] tracking-[1px]'>
         {t("squads.onboarding.setup.preview.label")}
       </p>

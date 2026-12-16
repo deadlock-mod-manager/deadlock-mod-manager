@@ -90,6 +90,7 @@ export const SquadList = ({ host, connection }: SquadListProps) => {
         />
       )}
       {dmm ? (
+        !settingUp &&
         friendsSquad && <DmmFriendsView friendsSquad={friendsSquad} />
       ) : (
         <OwnServerSquadsView

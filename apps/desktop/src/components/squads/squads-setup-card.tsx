@@ -78,10 +78,10 @@ export const SquadsSetupCard = ({ squads, onDone }: SquadsSetupCardProps) => {
   };
 
   return (
-    <div className='flex items-start gap-6'>
+    <div className='grid max-w-[820px] items-start gap-6 xl:max-w-none xl:grid-cols-[minmax(0,820px)_300px]'>
       <section
         aria-labelledby='squads-setup-card-title'
-        className='flex min-w-0 max-w-[820px] flex-1 flex-col rounded-[14px] border border-primary/20 bg-foreground/[0.03] px-[27px] py-[23px]'>
+        className='flex min-w-0 flex-col rounded-[14px] border border-primary/20 bg-foreground/[0.03] px-[27px] py-[23px]'>
         <h2
           className='pb-1.5 font-bold text-[18px] leading-[22px]'
           id='squads-setup-card-title'>
