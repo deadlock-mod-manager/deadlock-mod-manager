@@ -18,6 +18,7 @@ export const SourceDirectoryEntrySchema = z.object({
   lastCatalogChangeAt: z.string().nullable(),
   addCount: z.number().int().nonnegative(),
   reviewState: z.enum(["unreviewed", "approved"]),
+  verified: z.boolean().default(false),
 });
 
 export const SourceDirectoryListResponseSchema = z.object({

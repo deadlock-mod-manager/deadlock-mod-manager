@@ -44,7 +44,7 @@ export const SourceDirectoryCard = ({
           </Button>
         )
       }
-      badge={entry.reviewState === "approved" && <VerifiedBadge />}
+      badge={entry.verified && <VerifiedBadge />}
       entry={entry}
       label={t("sourceDirectory.openSource", { name: entry.name })}
       to={`/sources/${encodeURIComponent(entry.id)}`}

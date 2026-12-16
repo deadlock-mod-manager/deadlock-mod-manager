@@ -71,6 +71,10 @@ function gameBananaUrl({
   return `https://gamebanana.com/${section}/${encodeURIComponent(submissionId)}`;
 }
 
+function formatVerified(entry: SourceDirectoryEntry): string {
+  return entry.verifiedBy ? `Yes, by <@${entry.verifiedBy}>` : "No";
+}
+
 function formatState(entry: SourceDirectoryEntry): string {
   return entry.hiddenReason
     ? `${entry.state} (${entry.hiddenReason})`
@@ -111,6 +115,7 @@ export function buildSourceEmbed(
         : { name: "Mods", value: String(entry.modCount), inline: true },
       { name: "State", value: formatState(entry), inline: true },
       { name: "Review", value: entry.reviewState, inline: true },
+      { name: "Verified", value: formatVerified(entry), inline: true },
       { name: "Submitted via", value: entry.submittedVia, inline: true },
     )
     .setFooter({
@@ -194,6 +199,7 @@ export function buildDecidedEmbed(
   const currentValues = new Map([
     ["State", formatState(entry)],
     ["Review", entry.reviewState],
+    ["Verified", formatVerified(entry)],
   ]);
   const fields = original.fields.map(({ name, value, inline }) => ({
     name,

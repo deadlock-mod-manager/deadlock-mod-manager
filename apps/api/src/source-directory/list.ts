@@ -3,7 +3,7 @@ import type { SourceDirectoryEntryDto } from "@deadlock-mods/shared";
 
 type ListedEntry = Pick<
   ListedSourceDirectoryEntry,
-  keyof SourceDirectoryEntryDto | "kind"
+  Exclude<keyof SourceDirectoryEntryDto, "verified"> | "kind" | "verifiedAt"
 >;
 
 export const publicDirectory = (listed: ListedEntry[]) => {
@@ -13,6 +13,7 @@ export const publicDirectory = (listed: ListedEntry[]) => {
     if (!entry.sourceId || !entry.name) continue;
     if (entry.kind === "builder" && entry.reviewState !== "approved") continue;
     const target = entry.kind === "builder" ? builders : entries;
+    const verified = entry.verifiedAt !== null;
     target.push({
       id: entry.id,
       descriptorUrl: entry.descriptorUrl,
@@ -27,7 +28,9 @@ export const publicDirectory = (listed: ListedEntry[]) => {
       previewImageUrls: entry.previewImageUrls,
       lastCatalogChangeAt: entry.lastCatalogChangeAt?.toISOString() ?? null,
       addCount: entry.addCount,
-      reviewState: entry.reviewState,
+      // Desktop releases before `verified` existed show the badge for approved entries
+      reviewState: verified ? "approved" : "unreviewed",
+      verified,
     });
   }
   return { entries, builders };

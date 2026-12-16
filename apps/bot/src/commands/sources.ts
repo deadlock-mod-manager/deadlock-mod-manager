@@ -1,7 +1,12 @@
 import { parsePublicHttpsUrl } from "@deadlock-mods/common/public-network";
 import { db, SourceDirectoryRepository } from "@deadlock-mods/database";
 import { Command } from "@sapphire/framework";
-import { escapeMarkdown, GuildMember, MessageFlags } from "discord.js";
+import {
+  escapeMarkdown,
+  GuildMember,
+  MessageFlags,
+  type SlashCommandStringOption,
+} from "discord.js";
 import { logger as mainLogger } from "../lib/logger";
 import {
   getRequiredRolesDisplay,
@@ -40,6 +45,13 @@ const unblockedEntriesMessage = ({
   }
   return parts.join(" ");
 };
+
+const entryOption = (option: SlashCommandStringOption) =>
+  option
+    .setName("entry")
+    .setDescription("Descriptor URL or directory entry ID")
+    .setMaxLength(2048)
+    .setRequired(true);
 
 export class SourcesCommand extends Command {
   constructor(context: Command.LoaderContext, options: Command.Options) {
@@ -84,13 +96,19 @@ export class SourcesCommand extends Command {
           subcommand
             .setName("info")
             .setDescription("Show a directory entry")
-            .addStringOption((option) =>
-              option
-                .setName("entry")
-                .setDescription("Descriptor URL or directory entry ID")
-                .setMaxLength(2048)
-                .setRequired(true),
-            ),
+            .addStringOption(entryOption),
+        )
+        .addSubcommand((subcommand) =>
+          subcommand
+            .setName("verify")
+            .setDescription("Show the Verified badge on a source in the app")
+            .addStringOption(entryOption),
+        )
+        .addSubcommand((subcommand) =>
+          subcommand
+            .setName("unverify")
+            .setDescription("Remove the Verified badge from a source")
+            .addStringOption(entryOption),
         ),
     );
   }
@@ -121,6 +139,9 @@ export class SourcesCommand extends Command {
     try {
       if (subcommand === "submit") return await this.submit(interaction);
       if (subcommand === "unblock") return await this.unblock(interaction);
+      if (subcommand === "verify" || subcommand === "unverify") {
+        return await this.setVerified(interaction, subcommand === "verify");
+      }
       return await this.info(interaction);
     } catch (error) {
       logger
@@ -206,6 +227,39 @@ export class SourcesCommand extends Command {
       content: block
         ? `Blocked${block.reason ? `: ${escapeMarkdown(block.reason)}` : ""}`
         : undefined,
+      embeds: [buildSourceEmbed(entry)],
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  private async setVerified(
+    interaction: Command.ChatInputCommandInteraction,
+    verified: boolean,
+  ) {
+    const input = interaction.options.getString("entry", true).trim();
+    const found = await this.findEntry(input);
+    const entry =
+      found &&
+      (await repository.setVerified(
+        found.id,
+        verified ? interaction.user.id : null,
+      ));
+    if (!entry) {
+      return interaction.editReply(
+        "No directory entry matches that input, or it was removed.",
+      );
+    }
+    logger
+      .withMetadata({
+        userId: interaction.user.id,
+        entryId: entry.id,
+        verified,
+      })
+      .info("Source directory verification changed");
+    return interaction.editReply({
+      content: verified
+        ? "Verified. The app shows the Verified badge on this source."
+        : "Unverified. The app no longer shows the Verified badge on this source.",
       embeds: [buildSourceEmbed(entry)],
       allowedMentions: { parse: [] },
     });

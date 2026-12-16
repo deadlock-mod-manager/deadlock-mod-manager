@@ -81,7 +81,7 @@ export const BuilderCard = (props: BuilderCardProps) => {
               <span className='truncate' title={host}>
                 {host}
               </span>
-              {entry && <VerifiedBadge />}
+              {entry?.verified && <VerifiedBadge />}
             </div>
           </div>
           {entry && (

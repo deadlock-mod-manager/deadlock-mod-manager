@@ -68,7 +68,7 @@ export const SourcePageHeader = ({
         <div className='min-w-0 flex-1 space-y-2'>
           <div className='flex flex-wrap items-center gap-3'>
             <h1 className='font-bold text-2xl'>{entry.name}</h1>
-            {entry.reviewState === "approved" && <VerifiedBadge />}
+            {entry.verified && <VerifiedBadge />}
           </div>
           <button
             className='flex items-center gap-1.5 text-muted-foreground text-sm hover:text-foreground'

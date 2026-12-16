@@ -662,6 +662,24 @@ export class SourceDirectoryRepository {
   }
 
   /** Returns null when the entry does not exist or was already removed. */
+  async setVerified(
+    entryId: string,
+    verifiedBy: string | null,
+  ): Promise<SourceDirectoryEntry | null> {
+    const [updated] = await this.db
+      .update(sourceDirectoryEntries)
+      .set({ verifiedBy, verifiedAt: verifiedBy ? new Date() : null })
+      .where(
+        and(
+          eq(sourceDirectoryEntries.id, entryId),
+          ne(sourceDirectoryEntries.state, "removed"),
+        ),
+      )
+      .returning();
+    return updated ?? null;
+  }
+
+  /** Returns null when the entry does not exist or was already removed. */
   async hide(entryId: string): Promise<SourceDirectoryEntry | null> {
     const [updated] = await this.db
       .update(sourceDirectoryEntries)

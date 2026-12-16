@@ -86,6 +86,8 @@ export const sourceDirectoryEntries = pgTable(
     reviewState: text("review_state", { enum: sourceDirectoryReviewStates })
       .notNull()
       .default("unreviewed"),
+    verifiedAt: timestamp("verified_at"),
+    verifiedBy: text("verified_by"),
     hiddenReason: text("hidden_reason", { enum: sourceDirectoryHiddenReasons }),
     removalReason: text("removal_reason"),
     submittedVia: text("submitted_via", {
