@@ -4578,7 +4578,11 @@
   },
   "squads": {
     "page": {
-      "title": ""
+      "title": "",
+      "wip": {
+        "title": "",
+        "body": ""
+      }
     },
     "header": {
       "shareSkinsDescription": "",
