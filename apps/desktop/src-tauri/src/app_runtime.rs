@@ -1,4 +1,6 @@
 #[cfg(target_os = "linux")]
+pub(crate) mod keyboard_focus;
+#[cfg(target_os = "linux")]
 mod nix_store;
 
 pub type AppRuntime = tauri_runtime_cef::CefRuntime;

@@ -97,6 +97,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   #[cfg(target_os = "linux")]
   {
     builder = app_runtime::defer_main_window(builder, &mut context);
+    builder = builder.plugin(app_runtime::keyboard_focus::plugin());
   }
 
   let log_file_target = runtime_environment::current()
