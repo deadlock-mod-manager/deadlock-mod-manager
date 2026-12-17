@@ -1,6 +1,7 @@
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import logger from "@/lib/logger";
 
 /** Signed random jitter in [-0.5, 0.5). */
 const jitter = (): number => Math.random() - 0.5;
@@ -236,7 +237,15 @@ const AssemblingCanvas = ({
     camera.position.set(0, 0.08, distance);
     camera.lookAt(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (error) {
+      // Chromium refuses WebGL on GPUs and drivers it blocklists; the
+      // animation is decoration, so it is left out.
+      logger.withError(error).warn("[Foundry] WebGL is unavailable");
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
