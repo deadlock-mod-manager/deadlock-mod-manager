@@ -2843,6 +2843,7 @@
       "decoding": "Doku çözümleniyor…",
       "decodeFailed": "Bu doku çözümlenemedi.",
       "modelDecodeFailed": "Bu model çözümlenemedi.",
+      "webglUnavailable": "",
       "selectCard": "Önizlemek için bir kart seçin",
       "soundsPlaceholder": "İncelemek ve değiştirmek için bir ses seçin",
       "alt": "Görünüm önizlemesi",

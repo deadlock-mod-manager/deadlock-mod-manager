@@ -2843,6 +2843,7 @@
       "decoding": "",
       "decodeFailed": "",
       "modelDecodeFailed": "",
+      "webglUnavailable": "",
       "selectCard": "",
       "soundsPlaceholder": "",
       "alt": "",

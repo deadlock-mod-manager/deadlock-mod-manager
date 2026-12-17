@@ -2843,6 +2843,7 @@
       "decoding": "正在解码纹理…",
       "decodeFailed": "无法解码此纹理。",
       "modelDecodeFailed": "无法解码此模型。",
+      "webglUnavailable": "",
       "selectCard": "选择一张卡面以预览",
       "soundsPlaceholder": "选择一个音效以查看并替换",
       "alt": "皮肤预览",
