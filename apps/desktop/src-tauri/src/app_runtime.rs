@@ -1,3 +1,6 @@
+#[cfg(target_os = "linux")]
+mod nix_store;
+
 pub type AppRuntime = tauri_runtime_cef::CefRuntime;
 
 pub type AppHandle = tauri::AppHandle<AppRuntime>;
@@ -72,6 +75,17 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
       "TranslateRankerQuery",
       "TranslateRankerEnforcement",
     ]);
+  #[cfg(target_os = "linux")]
+  let runtime = if nix_store::sandbox_unavailable() {
+    // The log plugin isn't up before the runtime starts.
+    eprintln!(
+      "[CEF] Running without the Chromium sandbox: this Nix build has no setuid chrome-sandbox \
+       helper and this system blocks unprivileged user namespaces"
+    );
+    runtime.sandbox(SandboxPolicy::Disabled)
+  } else {
+    runtime
+  };
   // Isolated CI containers may lack both user namespaces and a setuid helper.
   #[cfg(all(target_os = "linux", feature = "e2e-harness", debug_assertions))]
   let runtime = if crate::runtime_environment::current().e2e().is_some()

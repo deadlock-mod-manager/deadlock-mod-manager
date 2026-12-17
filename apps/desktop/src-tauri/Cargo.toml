@@ -16,7 +16,7 @@ crate-type = ["rlib"]
 
 [features]
 default = ["match-sync", "plugins"]
-e2e-harness = ["dep:libc"]
+e2e-harness = []
 # Recovers match salts through the user's Steam account (opt-in at runtime).
 match-sync = ["dep:deadlock-match-sync"]
 plugins = ["dep:dmm-plugin-runtime"]
@@ -124,9 +124,9 @@ tauri = { version = "3.0.0-alpha.7", default-features = false, features = [
   "tray-icon",
 ] }
 
-# Lets E2E crash checkpoints skip normal process shutdown.
+# Probes the Chromium sandbox on Linux and lets E2E crash checkpoints skip normal shutdown.
 [target.'cfg(unix)'.dependencies]
-libc = { version = "0.2", optional = true }
+libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 junction = "1"
