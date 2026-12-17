@@ -236,7 +236,11 @@ jobs:
     name: Linux scenarios (${{ matrix.distro }}, ${{ matrix.suite }}${{ matrix.seed && format(' seed {0}', matrix.seed) || '' }})
     needs: linux-build
     runs-on: ubuntu-latest
-    container: ${{ matrix.image }}
+    # The harness waits for the app's process group to disappear. Without an
+    # init to reap them, CEF helpers orphaned by the kill stay as zombies.
+    container:
+      image: ${{ matrix.image }}
+      options: --init
     timeout-minutes: 25
     env:
       # Arch can ship a system libvips that makes sharp compile from source.
