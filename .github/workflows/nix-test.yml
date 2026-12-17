@@ -228,12 +228,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-
-      # Without --force, GitHub only accepts a fast-forward, so the branch never moves backwards.
+      # With force=false, GitHub only accepts a fast-forward, so the branch never moves backwards.
       - name: Fast-forward cachix branch
-        run: git push origin HEAD:refs/heads/cachix
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/cachix" -f sha="$GITHUB_SHA" -F force=false
 
   build-dev-shell:
     name: Test Development Shell
