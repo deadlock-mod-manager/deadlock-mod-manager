@@ -4,6 +4,7 @@ import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { step } from "../support/evidence";
 import { observeUntil } from "../support/observations";
+import { openMenu } from "../support/ui";
 import {
   choosePreset,
   confirmAlert,
@@ -12,7 +13,6 @@ import {
   expectActiveTab,
   expectWidgetSources,
   describeWidgets,
-  openMenu,
   typeOver,
   openStats,
   openWidgetEditor,

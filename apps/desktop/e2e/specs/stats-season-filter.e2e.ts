@@ -39,9 +39,13 @@ describe("stats season and date range", () => {
       async () => {
         await $(RANGE).click();
         await $(SEASON).click();
-        const options = await $$('[role="option"]').map((option) =>
-          option.getText(),
-        );
+        // Options read as empty while the list is still fading in.
+        const options = await browser.waitUntil(async () => {
+          const texts = await $$('[role="option"]').map((option) =>
+            option.getText(),
+          );
+          return texts.length > 0 && texts.every(Boolean) && texts;
+        });
         expect(options).toHaveLength(2);
         expect(options[0]).toMatch(/^Beta Season 2[\s\S]*present$/);
         expect(options[1]).toMatch(/^Beta Season 1/);

@@ -89,6 +89,7 @@ describe("updates beside a broken inactive profile", () => {
       await check.click();
       await $("button=2 updates available").click();
       const dialog = await $('[role="dialog"]');
+      await dialog.waitForDisplayed();
       await dialog.$("button=Update All").click();
       await expect(dialog).not.toBeDisplayed({ wait: 30_000 });
       await expect(
