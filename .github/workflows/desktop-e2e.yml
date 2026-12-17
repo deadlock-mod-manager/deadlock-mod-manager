@@ -307,13 +307,13 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils \
             libgtk-4-1 libnss3 libasound2t64 libgbm1 libcups2t64 libxkbcommon-x11-0 librsvg2-2 \
             libatk1.0-0t64 libatk-bridge2.0-0t64 libxcomposite1 \
-            libgles2 libgl1-mesa-dri xvfb xauth xdotool dbus fonts-dejavu-core
+            libgles2 libgl1-mesa-dri xvfb xauth xdotool x11-utils dbus fonts-dejavu-core
       - name: Install Arch packages
         if: matrix.distro == 'arch'
         run: |
           pacman -Syu --noconfirm --needed curl git unzip xz \
             gtk4 nss alsa-lib libcups libxkbcommon-x11 librsvg \
-            mesa xorg-server-xvfb xorg-xauth xdotool dbus ttf-dejavu
+            mesa xorg-server-xvfb xorg-xauth xdotool xorg-xwininfo dbus ttf-dejavu
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-desktop-e2e
         with:

@@ -63,7 +63,15 @@ export const linuxNativeInput = async (
     ];
   };
   await xdotool("windowfocus", "--sync", window.id);
-  if ((await xdotool("getwindowfocus")) !== window.id)
+  // The app hands X11 focus on to the CEF browser window inside its own.
+  const focus = Number(await xdotool("getwindowfocus", "-f"));
+  const descendants = (
+    await execute("xwininfo", ["-tree", "-id", window.id], { timeout: 5000 })
+  ).stdout;
+  if (
+    focus !== Number(window.id) &&
+    !descendants.includes(`0x${focus.toString(16)} `)
+  )
     throw new Error("Owned E2E window must have focus");
   if (request.Action === "pointer-up") {
     await xdotool("mouseup", "1");
