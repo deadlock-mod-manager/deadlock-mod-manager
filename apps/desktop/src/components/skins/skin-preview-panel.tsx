@@ -104,14 +104,24 @@ interface PreviewSurfaceProps {
   hero: string | null;
   preview: ReturnType<typeof useSkinModelPreview>;
   label: string;
+  /** Only the turning model; loading and failure draw nothing, the caller shows its own. */
+  stage?: boolean;
+  onReadyChange?: (ready: boolean) => void;
 }
 
 export const PreviewSurface = ({
   hero,
   preview,
   label,
+  stage,
+  onReadyChange,
 }: PreviewSurfaceProps) => {
   const { t } = useTranslation();
+  if (
+    stage &&
+    (preview.isPending || preview.isError || preview.data?.kind !== "model")
+  )
+    return null;
 
   // The empty stage stands in for the model so the panel never sits empty.
   if (preview.isPending) {
@@ -177,6 +187,8 @@ export const PreviewSurface = ({
       }
       comparisonRevision={preview.data.revision}
       comparisonAvailable={!!preview.data.stockFilePath}
+      stage={stage}
+      onReadyChange={onReadyChange}
     />
   );
 };

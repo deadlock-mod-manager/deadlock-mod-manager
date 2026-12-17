@@ -1,0 +1,1120 @@
+/* The Ritual: story pages. Each reveal waits var(--d) and runs once per page. */
+/* Negative insets keep descenders and overhanging glyphs, which the final inset would otherwise clip. */
+@keyframes ritual-wipe {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+}
+
+@keyframes ritual-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ritual-draw {
+  from {
+    transform: scaleX(var(--from, 0));
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ritual-drift {
+  from {
+    transform: scale(1.14) translate3d(2%, 1%, 0);
+  }
+  to {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ritual-soul {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sway, 0px), -420px, 0) scale(1);
+  }
+}
+
+@keyframes ritual-ignite {
+  from {
+    opacity: 0.25;
+    transform: rotate(45deg) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(45deg) scale(1);
+  }
+}
+
+.ritual-wipe {
+  animation: ritual-wipe 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+.ritual-rise {
+  animation: ritual-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+}
+
+.ritual-draw {
+  transform-origin: left;
+  animation: ritual-draw 1100ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+.ritual-drift {
+  animation: ritual-drift 9s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.ritual-soul {
+  animation: ritual-soul var(--life, 6s) linear var(--d, 0ms) infinite;
+}
+
+.ritual-ignite {
+  animation: ritual-ignite 500ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms)
+    both;
+}
+
+@keyframes ritual-converge {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--from-x), var(--from-y), 0) scale(1.2);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.3);
+  }
+}
+
+@keyframes ritual-smoke {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4%, 3%, 0) scale(1.1);
+  }
+  30% {
+    opacity: var(--o, 0.7);
+  }
+  100% {
+    opacity: var(--o, 0.7);
+    transform: translate3d(4%, -3%, 0) scale(1);
+  }
+}
+
+@keyframes ritual-flash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ritual-orb {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+.ritual-converge {
+  animation: ritual-converge 1300ms cubic-bezier(0.55, 0, 0.45, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-smoke {
+  animation: ritual-smoke 7s cubic-bezier(0.25, 1, 0.5, 1) var(--d, 0ms) both;
+}
+
+.ritual-flash {
+  animation: ritual-flash 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ritual-orb {
+  offset-rotate: 0deg;
+  animation: ritual-orb var(--flight, 900ms) cubic-bezier(0.4, 0, 0.6, 1)
+    var(--d, 0ms) both;
+}
+
+@keyframes ritual-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ritual-arm {
+  from {
+    transform: rotate(-28deg);
+  }
+  60% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes ritual-groove {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes ritual-mark {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+@keyframes ritual-ping {
+  from {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.2);
+  }
+}
+
+/* Transform only: an opacity animation would flatten the 3D marks standing on the map. */
+@keyframes ritual-tilt {
+  from {
+    transform: rotateX(0deg) rotateZ(0deg) scale(0.82);
+  }
+}
+
+@keyframes ritual-beam {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.ritual-beam {
+  animation: ritual-beam 600ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+/* Hidden until thrown (forwards fill): thrown out fast, then gravity pulls them back down past where they peaked. */
+@keyframes ritual-burst {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(calc(var(--to-x) * 0.75), calc(var(--to-y) - 40px))
+      scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--to-x), calc(var(--to-y) + 30px)) scale(0.3);
+  }
+}
+
+@keyframes ritual-await {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateX(-50%) scale(0.9);
+  }
+  50% {
+    opacity: 0.8;
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+
+.ritual-burst {
+  animation: ritual-burst 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms)
+    forwards;
+}
+
+.ritual-await {
+  animation: ritual-await 1600ms ease-in-out infinite;
+}
+
+@keyframes ritual-flip {
+  from {
+    transform: rotateY(-360deg) scale(0.6);
+  }
+}
+
+@keyframes ritual-sheen {
+  from {
+    transform: translateX(-120%) rotate(20deg);
+  }
+  to {
+    transform: translateX(220%) rotate(20deg);
+  }
+}
+
+.ritual-flip {
+  animation: ritual-flip 1500ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+.ritual-sheen {
+  animation: ritual-sheen 1400ms cubic-bezier(0.4, 0, 0.2, 1) var(--d, 0ms) both;
+}
+
+/* The hero's landing, all timed from the impact (T, 370ms after the model is ready):
+   the ground shadow grows for 120ms, the drop takes 250ms and overshoots,
+   the hero holds 70ms on the hit, then settles in 160ms. */
+@keyframes ritual-land {
+  from {
+    opacity: 0;
+    transform: translateY(-55%) scale(1.08);
+    filter: brightness(2.5) blur(6px);
+  }
+  20% {
+    opacity: 1;
+  }
+  52% {
+    transform: translateY(2.5%) scale(1.03, 0.95);
+    filter: brightness(1.6) blur(0);
+  }
+  67% {
+    transform: translateY(2.5%) scale(1.03, 0.95);
+    filter: brightness(1.3);
+  }
+}
+
+@keyframes ritual-anticipate {
+  from {
+    opacity: 0.2;
+    transform: translateX(-50%) scale(0.4);
+  }
+  to {
+    opacity: 0.9;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+@keyframes ritual-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  12% {
+    transform: translate(-6px, 4px);
+  }
+  25% {
+    transform: translate(5px, -3px);
+  }
+  37% {
+    transform: translate(-4px, 2px);
+  }
+  50% {
+    transform: translate(3px, -2px);
+  }
+  62% {
+    transform: translate(-2px, 1px);
+  }
+  75% {
+    transform: translate(1px, -1px);
+  }
+}
+
+@keyframes ritual-shock {
+  from {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+@keyframes ritual-hit {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.ritual-spin {
+  animation: ritual-spin 1.8s linear infinite;
+}
+
+.ritual-arm {
+  animation: ritual-arm 1100ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+}
+
+.ritual-groove {
+  animation: ritual-groove 700ms cubic-bezier(0.25, 1, 0.5, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-mark {
+  animation: ritual-mark 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+}
+
+/* Hidden until it fires (forwards fill), so rings never sit visible before their beat. */
+.ritual-ping {
+  opacity: 0;
+  animation: ritual-ping 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms)
+    forwards;
+}
+
+.ritual-tilt {
+  animation: ritual-tilt 2400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ritual-land {
+  animation: ritual-land 480ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
+}
+
+.ritual-anticipate {
+  animation: ritual-anticipate 120ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.ritual-shake {
+  animation: ritual-shake 280ms linear var(--d, 0ms) both;
+}
+
+.ritual-shock {
+  animation: ritual-shock 400ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    forwards;
+}
+
+.ritual-hit {
+  animation: ritual-hit 120ms linear var(--d, 0ms) forwards;
+}
+
+/* The Ritual's choreography kit. One easing family; roles decide the travel:
+   the lead moves furthest, support less, decoration only fades. */
+@keyframes ritual-lead {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(6px);
+  }
+}
+
+@keyframes ritual-support {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes ritual-deco {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ritual-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.18);
+    filter: blur(8px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes ritual-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+.ritual-lead {
+  animation: ritual-lead 700ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ritual-support {
+  animation: ritual-support 500ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-deco {
+  animation: ritual-deco 400ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ritual-slam {
+  animation: ritual-slam 560ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ritual-pop {
+  animation: ritual-pop 380ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+/* The end ticket slides up and settles at a slight tilt, like one laid on a table. */
+@keyframes ritual-ticket {
+  from {
+    opacity: 0;
+    transform: translateY(60px) rotate(-5deg) scale(0.94);
+    filter: blur(6px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.ritual-ticket {
+  transform: rotate(-1.2deg);
+  animation: ritual-ticket 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes ritual-heroes-rise {
+  from {
+    opacity: 0.5;
+    transform: scaleY(0);
+  }
+}
+
+.ritual-heroes-pillar {
+  transform-origin: bottom;
+  animation: ritual-heroes-rise var(--rise, 700ms)
+    cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+@keyframes ritual-heroes-flare {
+  from {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scaleX(1.5);
+  }
+}
+
+.ritual-heroes-flare {
+  opacity: 0;
+  animation: ritual-heroes-flare 600ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) forwards;
+}
+
+/* Intro seal: a stroke inked along its length (pathLength=1, dasharray 1). Base is the finished stroke. */
+.ritual-intro-ink {
+  animation: ritual-groove var(--ink, 600ms) cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+/* Summoning cold open: the pen walks the sigil at constant speed, so each vertex lights at an exact fraction of the trace. */
+.ritual-summon-trace {
+  animation: ritual-groove var(--ink, 1400ms) linear var(--d, 0ms) both;
+}
+
+@keyframes ritual-summon-nib {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  4%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+.ritual-summon-nib {
+  offset-rotate: 0deg;
+  opacity: 0;
+  animation: ritual-summon-nib var(--ink, 1400ms) linear var(--d, 0ms) both;
+}
+
+/* Base is the open eye; until its delay it holds as a gold slit. */
+@keyframes ritual-summon-open {
+  from {
+    transform: scaleY(0.04);
+  }
+}
+
+.ritual-summon-open {
+  animation: ritual-summon-open 520ms cubic-bezier(0.16, 1, 0.3, 1)
+    var(--d, 0ms) both;
+}
+
+@keyframes ritual-summon-kindle {
+  from {
+    opacity: 0;
+    letter-spacing: 0.3em;
+    filter: blur(10px);
+    color: oklch(0.97 0.05 90);
+    text-shadow: 0 0 28px oklch(0.85 0.15 80);
+  }
+  45% {
+    opacity: 1;
+    filter: blur(0);
+    color: oklch(0.97 0.05 90);
+    text-shadow: 0 0 22px oklch(0.85 0.15 80);
+  }
+}
+
+.ritual-summon-kindle {
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 18px oklch(0.8 0.12 80 / 0.35);
+  animation: ritual-summon-kindle 1100ms cubic-bezier(0.16, 1, 0.3, 1)
+    var(--d, 0ms) both;
+}
+
+/* Infinite, so story-film's entrance timer skips it (non-finite endTime). */
+.ritual-summon-orbit {
+  transform-origin: 200px 200px;
+  animation: ritual-spin 120s linear infinite;
+}
+/* Look: each frame's curtain halves open outward; the base transform (Tailwind -translate-x-full / translate-x-full) is the open, finished state. */
+@keyframes ritual-look-curtain {
+  from {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ritual-look-unveil {
+  from {
+    transform: scale(1.08);
+  }
+}
+
+.ritual-look-curtain {
+  animation: ritual-look-curtain 800ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+.ritual-look-unveil {
+  animation: ritual-look-unveil 900ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ritual-look-curtain,
+  .ritual-look-unveil {
+    animation: none;
+  }
+}
+/* Streak and rank: a lane segment drawn over its own duration, a soul flare when a shrine or badge lands, and the old badge stepping back. */
+@keyframes ritual-streak-flare {
+  from {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes ritual-rank-recede {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(1);
+  }
+  30%,
+  65% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0.45;
+    transform: translateY(0) scale(0.88);
+  }
+}
+
+.ritual-streak-lane {
+  transform-origin: left;
+  animation: ritual-draw var(--dur, 500ms) cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+/* Hidden until it fires (forwards fill), so stills never show it. */
+.ritual-streak-flare {
+  opacity: 0;
+  animation: ritual-streak-flare 700ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) forwards;
+}
+
+/* The base is the receded state, so exports and reduced motion show it as it ends. */
+.ritual-rank-recede {
+  opacity: 0.45;
+  transform: scale(0.88);
+  animation: ritual-rank-recede 1150ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+.ritual-static .ritual-streak-flare {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ritual-streak-lane,
+  .ritual-rank-recede {
+    animation: none;
+  }
+  .ritual-streak-flare {
+    display: none;
+  }
+}
+/* Week: a window lighting up, flickering past full before settling on its own brightness (the base opacity). */
+@keyframes ritual-week-light {
+  from {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* Week: the flare ringing out of the busiest window when it lights. */
+@keyframes ritual-week-flare {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* Day: the ink ring spreading out where the date was stamped. */
+@keyframes ritual-day-ink {
+  from {
+    opacity: 0.85;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* Day: one chalk stroke drawn from its start. --sx/--sy pick the axis (uprights grow down, the slash grows across). */
+@keyframes ritual-day-chalk {
+  from {
+    opacity: 0;
+    transform: scale(var(--sx, 1), var(--sy, 0));
+  }
+}
+
+.ritual-week-light {
+  animation: ritual-week-light 560ms cubic-bezier(0.22, 1, 0.36, 1)
+    var(--d, 0ms) both;
+}
+
+.ritual-week-flare {
+  animation: ritual-week-flare 700ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) forwards;
+}
+
+.ritual-day-ink {
+  animation: ritual-day-ink 600ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    forwards;
+}
+
+.ritual-day-chalk {
+  animation: ritual-day-chalk 200ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    both;
+}
+
+/* Exported pages are pictures of the finished page. */
+.ritual-static *,
+.ritual-static *::before {
+  animation: none !important;
+}
+
+.ritual-static .ritual-soul,
+.ritual-static .ritual-converge,
+.ritual-static .ritual-orb,
+.ritual-static .ritual-flash,
+.ritual-static .ritual-ping,
+.ritual-static .ritual-heroes-flare,
+.ritual-static .ritual-streak-flare,
+.ritual-static .ritual-week-flare,
+.ritual-static .ritual-day-ink,
+.ritual-static .ritual-burst,
+.ritual-static .ritual-shock,
+.ritual-static .ritual-hit,
+.ritual-static .ritual-sheen,
+.ritual-static .ritual-await,
+.ritual-static .ritual-summon-nib,
+.ritual-static .ritual-smoke {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ritual-wipe,
+  .ritual-draw,
+  .ritual-drift,
+  .ritual-ignite,
+  .ritual-heroes-pillar,
+  .ritual-heroes-flare,
+  .ritual-intro-ink,
+  .ritual-look-curtain,
+  .ritual-look-unveil,
+  .ritual-streak-lane,
+  .ritual-rank-recede,
+  .ritual-week-light,
+  .ritual-day-chalk,
+  .ritual-spin,
+  .ritual-ticket,
+  .ritual-slam,
+  .ritual-pop,
+  .ritual-flip,
+  .ritual-beam,
+  .ritual-arm,
+  .ritual-groove,
+  .ritual-mark,
+  .ritual-tilt,
+  .ritual-land,
+  .ritual-anticipate,
+  .ritual-summon-trace,
+  .ritual-summon-open,
+  .ritual-summon-kindle,
+  .ritual-summon-orbit,
+  .ritual-shake {
+    animation: none;
+  }
+  .ritual-rise,
+  .ritual-lead,
+  .ritual-support,
+  .ritual-deco {
+    animation: ritual-deco 200ms linear both;
+  }
+  .ritual-soul,
+  .ritual-converge,
+  .ritual-orb,
+  .ritual-ping,
+  .ritual-burst,
+  .ritual-shock,
+  .ritual-hit,
+  .ritual-await,
+  .ritual-sheen,
+  .ritual-summon-nib,
+  .ritual-flash {
+    display: none;
+  }
+  .ritual-smoke {
+    animation: none;
+  }
+}
+
+/* The Ritual's page turns, in the app; the film paints the same turns in lib/ritual/page-turn.ts. */
+.ritual-turn-diamond {
+  animation: ritual-turn-diamond 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.ritual-turn-diamond-rim {
+  animation: ritual-turn-diamond-rim 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+/* On the rim's parent: a filter on the clipped rim itself would be clipped away. */
+.ritual-turn-glow {
+  filter: drop-shadow(0 0 8px oklch(0.82 0.11 82 / 0.8));
+}
+.ritual-turn-circle {
+  animation: ritual-turn-circle 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.ritual-turn-circle-rim {
+  animation: ritual-turn-circle-rim 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+@keyframes ritual-turn-diamond {
+  from {
+    clip-path: polygon(
+      var(--ox) var(--oy),
+      var(--ox) var(--oy),
+      var(--ox) var(--oy),
+      var(--ox) var(--oy)
+    );
+  }
+  to {
+    clip-path: polygon(
+      calc(var(--ox) - 1600px) var(--oy),
+      var(--ox) calc(var(--oy) - 1600px),
+      calc(var(--ox) + 1600px) var(--oy),
+      var(--ox) calc(var(--oy) + 1600px)
+    );
+  }
+}
+
+@keyframes ritual-turn-diamond-rim {
+  from {
+    clip-path: polygon(
+      calc(var(--ox) - 7px) var(--oy),
+      var(--ox) calc(var(--oy) - 7px),
+      calc(var(--ox) + 7px) var(--oy),
+      var(--ox) calc(var(--oy) + 7px)
+    );
+  }
+  to {
+    clip-path: polygon(
+      calc(var(--ox) - 1607px) var(--oy),
+      var(--ox) calc(var(--oy) - 1607px),
+      calc(var(--ox) + 1607px) var(--oy),
+      var(--ox) calc(var(--oy) + 1607px)
+    );
+  }
+}
+
+@keyframes ritual-turn-circle {
+  from {
+    clip-path: circle(0 at var(--ox) var(--oy));
+  }
+  to {
+    clip-path: circle(1200px at var(--ox) var(--oy));
+  }
+}
+
+@keyframes ritual-turn-circle-rim {
+  from {
+    clip-path: circle(6px at var(--ox) var(--oy));
+  }
+  to {
+    clip-path: circle(1206px at var(--ox) var(--oy));
+  }
+}
+
+/* The page left behind sinks under the next page's ground. */
+.ritual-turn-sink {
+  animation: ritual-turn-sink 500ms ease-out both;
+}
+.ritual-turn-sink::before,
+.ritual-turn-sink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.ritual-turn-sink::before {
+  background: oklch(0.1 0.01 60);
+  animation: ritual-turn-shade 500ms ease-out both;
+}
+.ritual-turn-sink::after {
+  background: var(--wash);
+  animation: ritual-turn-wash 320ms ease-out both;
+}
+
+@keyframes ritual-turn-sink {
+  to {
+    scale: 0.97;
+  }
+}
+
+@keyframes ritual-turn-shade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@keyframes ritual-turn-wash {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+/* Wine velvet in deep folds, a gold fringe on the edge that meets the other curtain. */
+.ritual-turn-curtain {
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(100% - 4px),
+      oklch(0.82 0.11 82) calc(100% - 4px)
+    ),
+    linear-gradient(
+      180deg,
+      oklch(0.1 0.03 20 / 0.6),
+      transparent 30%,
+      transparent 70%,
+      oklch(0.1 0.03 20 / 0.45)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      oklch(0.2 0.08 20) 0,
+      oklch(0.33 0.11 22) 34px,
+      oklch(0.2 0.08 20) 68px
+    );
+  animation: ritual-turn-curtain 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+/* The individual `scale` mirrors the right curtain without fighting its animated transform. */
+.ritual-turn-curtain-right {
+  scale: -1 1;
+}
+
+@keyframes ritual-turn-curtain {
+  0%,
+  100% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0);
+  }
+}
+
+/* The next page waits behind the closed curtains. */
+.ritual-turn-reveal {
+  animation: ritual-turn-reveal 625ms step-end both;
+}
+
+@keyframes ritual-turn-reveal {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The page left behind lifts off its top edge like a calendar leaf. */
+.ritual-turn-leaf {
+  transform-origin: top;
+  backface-visibility: hidden;
+  animation: ritual-turn-leaf 625ms cubic-bezier(0.55, 0, 0.9, 0.4) both;
+}
+.ritual-turn-leaf::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: oklch(0.1 0.01 60);
+  animation: ritual-turn-shade 625ms ease-in both;
+}
+
+@keyframes ritual-turn-leaf {
+  from {
+    transform: perspective(1400px) rotateX(0);
+  }
+  to {
+    transform: perspective(1400px) rotateX(-100deg);
+  }
+}
+
+/* The sidebar entry: tinted gold, its border breathing, a sheen passing over it and its sparkle twinkling. Faster until the page is first opened. */
+.ritual-spotlight {
+  position: relative;
+  color: hsl(var(--primary));
+  background: linear-gradient(
+    90deg,
+    hsl(var(--primary) / 0.16),
+    hsl(var(--primary) / 0.03) 85%
+  );
+  animation: ritual-breathe 3.2s ease-in-out infinite;
+}
+.ritual-spotlight:hover,
+.ritual-spotlight[data-active="true"] {
+  color: hsl(var(--primary));
+  background: linear-gradient(
+    90deg,
+    hsl(var(--primary) / 0.24),
+    hsl(var(--primary) / 0.06) 85%
+  );
+}
+.ritual-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    hsl(var(--primary) / 0.35) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: ritual-spotlight-sheen 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.ritual-spotlight[data-new]::after {
+  animation-duration: 3.2s;
+}
+.ritual-spotlight > svg {
+  animation: ritual-twinkle 2.8s ease-in-out infinite;
+}
+@keyframes ritual-breathe {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.18);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px hsl(var(--primary) / 0.45),
+      0 0 12px -2px hsl(var(--primary) / 0.35);
+  }
+}
+@keyframes ritual-spotlight-sheen {
+  0%,
+  60% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes ritual-twinkle {
+  0%,
+  70%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    filter: none;
+  }
+  80% {
+    transform: scale(1.25) rotate(18deg);
+    filter: drop-shadow(0 0 4px hsl(var(--primary) / 0.9));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ritual-spotlight,
+  .ritual-spotlight > svg {
+    animation: none;
+  }
+  .ritual-spotlight::after {
+    display: none;
+  }
+}
