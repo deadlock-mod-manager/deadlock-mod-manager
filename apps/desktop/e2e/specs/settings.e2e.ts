@@ -6,7 +6,7 @@ import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { observeUntil } from "../support/observations";
-import { reveal } from "../support/ui";
+import { openMenu, reveal } from "../support/ui";
 import {
   openSettings,
   setSwitch,
@@ -95,10 +95,7 @@ describe("settings persistence", () => {
         );
         const theme = await $('button[aria-label="Theme"]');
         await reveal(theme);
-        await theme.click();
-        await expect($('[role="menu"]')).toBeFocused();
-        await browser.keys("ArrowDown");
-        await expect(theme).toHaveAttribute("aria-expanded", "true");
+        await openMenu(theme);
         await $('//*[@role="menuitem" and normalize-space()="Light"]').click();
       }
       for (const control of [

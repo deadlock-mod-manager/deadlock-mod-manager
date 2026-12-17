@@ -93,12 +93,7 @@ export const waitForClickable = (selector: string) =>
 export const openOrdering = () =>
   step("open mod ordering", async () => {
     await expect($('[role="dialog"]')).not.toBeDisplayed();
-    const trigger = await $('button[aria-label="More actions"]');
-    await trigger.waitForClickable();
-    await trigger.click();
-    await expect($('[role="menu"]')).toBeFocused();
-    await browser.keys("ArrowDown");
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await openMenu($('button[aria-label="More actions"]'));
     await $(
       '//*[@role="menuitem" and normalize-space()="Change Mods Order"]',
     ).click();

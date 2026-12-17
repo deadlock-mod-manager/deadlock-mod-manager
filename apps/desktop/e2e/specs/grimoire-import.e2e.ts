@@ -22,7 +22,7 @@ import {
   readInterchangeState,
 } from "../support/interchange-oracle";
 import { observeUntil } from "../support/observations";
-import { navigate } from "../support/ui";
+import { navigate, openMenu } from "../support/ui";
 import { assertOwnedWorld } from "../support/world";
 
 const checkpointSchema = z.object({ processId: z.number() });
@@ -37,12 +37,7 @@ const waitForStep = async (stepName: string, timeout = 60_000) => {
 };
 
 const openGrimoireImport = async () => {
-  const menu = await $('[data-testid="interchange-import-menu"]');
-  await menu.waitForClickable();
-  await menu.click();
-  await expect($('[role="menu"]')).toBeFocused();
-  await browser.keys("ArrowDown");
-  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await openMenu($('[data-testid="interchange-import-menu"]'));
   const item = await $('[data-testid="interchange-source-grimoire"]');
   await item.waitForDisplayed();
   await item.click();
