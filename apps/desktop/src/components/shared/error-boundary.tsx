@@ -25,6 +25,7 @@ import {
 } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 import { NetworkDiagnosticsButton } from "@/components/shared/network-diagnostics-dialog";
+import logger from "@/lib/logger";
 
 const STATUS_PAGE_URL = "https://status.deadlockmods.app";
 
@@ -128,7 +129,15 @@ const ErrorBoundary = ({ children }: { children: React.ReactNode }) => {
   const { reset } = useQueryErrorResetBoundary();
 
   return (
-    <ReactErrorBoundary onReset={reset} FallbackComponent={FallbackComponent}>
+    <ReactErrorBoundary
+      onError={(error, info) =>
+        logger
+          .withError(error)
+          .withMetadata({ componentStack: info.componentStack })
+          .error("A page failed to render")
+      }
+      onReset={reset}
+      FallbackComponent={FallbackComponent}>
       {children}
     </ReactErrorBoundary>
   );
