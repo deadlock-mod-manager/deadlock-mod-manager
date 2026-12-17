@@ -117,6 +117,44 @@ jobs:
         with:
           name: desktop-e2e-binaries
           path: apps/desktop
+      # The runner desktop is 1024x768, which clamps the app's window below the
+      # size scenarios set. Linux scenarios use a 1920x1080 Xvfb screen.
+      - name: Enlarge the runner desktop
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @'
+          using System.Runtime.InteropServices;
+          public static class Display {
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+              public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+              public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels;
+              public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+              public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+            }
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+            public static extern bool EnumDisplaySettings(string device, int mode, ref DEVMODE devMode);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+            public static extern int ChangeDisplaySettings(ref DEVMODE devMode, int flags);
+            public static string Resize(int width, int height) {
+              var mode = new DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)) };
+              EnumDisplaySettings(null, -1, ref mode);
+              mode.dmPelsWidth = width;
+              mode.dmPelsHeight = height;
+              mode.dmFields = 0x80000 | 0x100000;
+              var result = ChangeDisplaySettings(ref mode, 0);
+              EnumDisplaySettings(null, -1, ref mode);
+              return result + " " + mode.dmPelsWidth + "x" + mode.dmPelsHeight;
+            }
+          }
+          '@
+          $result = [Display]::Resize(1920, 1080)
+          Write-Output "ChangeDisplaySettings: $result"
+          if ($result -ne "0 1920x1080") { exit 1 }
       - name: Check runner prerequisites
         run: pnpm --filter @deadlock-mods/desktop e2e:doctor -- --case local-mod-lifecycle
       - name: Run serial scenarios on the disposable runner desktop
@@ -257,12 +295,14 @@ jobs:
           - { distro: arch, suite: fixed-status }
           - { distro: arch, suite: squads }
     steps:
+      # libcef.so links ATK and Xcomposite, which GTK 4 doesn't pull in.
       - name: Install Debian packages
         if: matrix.distro == 'debian'
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils \
             libgtk-4-1 libnss3 libasound2t64 libgbm1 libcups2t64 libxkbcommon-x11-0 librsvg2-2 \
+            libatk1.0-0t64 libatk-bridge2.0-0t64 libxcomposite1 \
             libgles2 libgl1-mesa-dri xvfb xauth xdotool dbus fonts-dejavu-core
       - name: Install Arch packages
         if: matrix.distro == 'arch'
