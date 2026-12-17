@@ -7,8 +7,6 @@ import {
 import { ScanSearch } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useAddonAnalysis } from "@/hooks/use-addon-analysis";
-import { AnalysisProgressToast } from "./analysis-progress-toast";
-import { AnalysisResultsDialog } from "./analysis-results-dialog";
 
 interface AnalyzeAddonsButtonProps {
   className?: string;
@@ -19,6 +17,7 @@ interface AnalyzeAddonsButtonProps {
   showTooltip?: boolean;
 }
 
+/** My Mods renders the analysis progress toast and results dialog. */
 export const AnalyzeAddonsButton = ({
   className,
   label,
@@ -28,17 +27,7 @@ export const AnalyzeAddonsButton = ({
   showTooltip = true,
 }: AnalyzeAddonsButtonProps) => {
   const { t } = useTranslation();
-  const {
-    progress,
-    showProgressToast,
-    analysisResult,
-    analysisTarget,
-    dialogOpen,
-    setDialogOpen,
-    isPending,
-    startAnalysis,
-    dismissProgressToast,
-  } = useAddonAnalysis();
+  const { isPending, startAnalysis } = useAddonAnalysis();
 
   const button = (
     <Button
@@ -56,33 +45,13 @@ export const AnalyzeAddonsButton = ({
     </Button>
   );
 
+  if (!showTooltip) return button;
   return (
-    <>
-      {showTooltip ? (
-        <Tooltip>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
-          <TooltipContent>
-            <p>{t("addons.analyzeLocalTooltip")}</p>
-          </TooltipContent>
-        </Tooltip>
-      ) : (
-        button
-      )}
-
-      {progress && (
-        <AnalysisProgressToast
-          progress={progress}
-          isVisible={showProgressToast}
-          onDismiss={dismissProgressToast}
-        />
-      )}
-
-      <AnalysisResultsDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        result={analysisResult}
-        fileContext={analysisTarget}
-      />
-    </>
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent>
+        <p>{t("addons.analyzeLocalTooltip")}</p>
+      </TooltipContent>
+    </Tooltip>
   );
 };
