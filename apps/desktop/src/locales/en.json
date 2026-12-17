@@ -2843,6 +2843,7 @@
       "decoding": "Decoding texture…",
       "decodeFailed": "Couldn't decode this texture.",
       "modelDecodeFailed": "Couldn't decode this model.",
+      "webglUnavailable": "3D previews need graphics acceleration, which isn't available on this system.",
       "selectCard": "Select a card to preview it",
       "soundsPlaceholder": "Select a sound to inspect and replace it",
       "alt": "Skin preview",
