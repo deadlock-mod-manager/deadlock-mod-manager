@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { $, browser } from "@wdio/globals";
+import { $ } from "@wdio/globals";
 import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
@@ -15,7 +15,7 @@ import { readLibraryGroups } from "../support/library-groups-oracle";
 import { ALPHA } from "../support/profile-fixtures";
 import { CATALOG_MOD_ID, catalogVpk } from "../support/gamebanana-fixtures";
 import { observeUntil } from "../support/observations";
-import { navigate } from "../support/ui";
+import { navigate, openMenu } from "../support/ui";
 
 const ALIAS = "local-unidentified";
 
@@ -29,8 +29,7 @@ describe("grouped addon identification", () => {
       await selectMods([ALIAS]);
       await moveSelected("Detected cosmetics");
       await $('button[aria-label="Done selecting"]').click();
-      await $('button[aria-label="More actions"]').click();
-      await browser.keys("ArrowDown");
+      await openMenu($('button[aria-label="More actions"]'));
       await $('[role="menuitem"]=Analyze Local Addons').click();
       await observeUntil(
         "placeholder replaced with catalog identity",

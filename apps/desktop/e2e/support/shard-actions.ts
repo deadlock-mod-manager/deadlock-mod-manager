@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { $, $$, browser, expect } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
 import { step } from "./evidence";
 import { observeUntil } from "./observations";
 import { readShardStore } from "./shard-oracle";
@@ -127,8 +127,15 @@ export const deleteMod = (world: string, modId: string) =>
 export const expectOrderingDialog = (order: readonly string[]) =>
   step("list the load order", async () => {
     await openOrdering();
-    const names = await $$('[data-testid="ordered-mod-name"]').map((name) =>
-      name.getText(),
+    // One script, since a WebDriver call per row floods ChromeDriver with
+    // connections on Windows.
+    const names = await browser.execute(() =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[data-testid="ordered-mod-name"]',
+        ),
+        (name) => name.innerText,
+      ),
     );
     assert.deepEqual(names, order);
     await browser.keys("Escape");

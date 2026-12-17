@@ -13,6 +13,7 @@ import { step } from "../support/evidence";
 import { observeUntil, readPersistedDocument } from "../support/observations";
 import {
   navigate,
+  openMenu,
   waitForDisplayed,
   waitForOverlaysClosed,
 } from "../support/ui";
@@ -63,8 +64,7 @@ const startAnalysis = async () => {
   if (await $("button=Analyze").isExisting()) {
     await $("button=Analyze").click();
   } else {
-    await $('button[aria-label="More actions"]').click();
-    await browser.keys("ArrowDown");
+    await openMenu($('button[aria-label="More actions"]'));
     await $('[role="menuitem"]=Analyze Local Addons').click();
   }
 };

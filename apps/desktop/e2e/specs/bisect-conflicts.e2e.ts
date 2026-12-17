@@ -7,7 +7,7 @@ import {
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { $, browser, expect } from "@wdio/globals";
+import { $, expect } from "@wdio/globals";
 import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
@@ -21,7 +21,7 @@ import {
   observeUntil,
   readPersistedDocument,
 } from "../support/observations";
-import { navigate } from "../support/ui";
+import { navigate, openMenu } from "../support/ui";
 import { assertOwnedWorld, collectFileInventory } from "../support/world";
 
 const stateSchema = z.object({
@@ -89,8 +89,7 @@ const verify = async (world: string, restored: boolean) => {
   }
 };
 const start = async (world: string, first: boolean) => {
-  await $('button[aria-label="More actions"]').click();
-  await browser.keys("ArrowDown");
+  await openMenu($('button[aria-label="More actions"]'));
   await $(
     '//*[@role="menuitem" and normalize-space()="Find a broken mod"]',
   ).click();

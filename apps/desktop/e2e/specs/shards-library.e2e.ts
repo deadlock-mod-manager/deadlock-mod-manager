@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { $, $$, browser, expect } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
 import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
@@ -150,8 +150,10 @@ describe("addon shards in the library", () => {
         await navigate("my-mods");
         await alertTitle().waitForDisplayed();
         await $("button=Review files").click();
-        const listed = await $$("li span.font-mono").map((item) =>
-          item.getAttribute("title"),
+        const listed = await browser.execute(() =>
+          Array.from(document.querySelectorAll("li span.font-mono"), (item) =>
+            item.getAttribute("title"),
+          ),
         );
         assert.deepEqual(listed, ["addons2/pak09_dir.vpk"]);
       });
