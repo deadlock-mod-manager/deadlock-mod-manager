@@ -73,6 +73,8 @@ export type FixtureServer = {
 };
 
 // Ends early when the client closes the connection.
+const SPELLCHECK_DICTIONARY_HOST = "redirector.gvt1.com:443";
+
 const delay = (response: ServerResponse, ms: number): Promise<void> =>
   new Promise<void>((resolve) => {
     const done = () => {
@@ -397,7 +399,10 @@ export const startFixtureServer = async (
       bodyBytes: 0,
     };
     journal.push(record);
-    unmatched.push(record);
+    // Linux Chromium fetches a spell-check dictionary as the app's profile
+    // starts, before the runtime can turn spell checking off for it.
+    if (record.headers.host !== SPELLCHECK_DICTIONARY_HOST)
+      unmatched.push(record);
     socket.end(
       "HTTP/1.1 502 E2E fixture proxy blocked external transport\r\n\r\n",
     );

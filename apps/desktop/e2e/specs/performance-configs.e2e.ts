@@ -46,8 +46,9 @@ describe("performance configs and gameinfo.gi", () => {
         await $("button*=Import config").click();
         const text = await $('textarea[aria-label="Config text"]');
         await text.waitForDisplayed();
+        // Typing a tab would move focus out of the text box.
         await text.setValue(
-          `ConVars\n{\n\t${CONFIG_CONVAR} "${PASTED_VALUE}"\n}\n`,
+          `ConVars\n{\n  ${CONFIG_CONVAR} "${PASTED_VALUE}"\n}\n`,
         );
         await $("button=Review").click();
         const name = await $("#perf-import-name");

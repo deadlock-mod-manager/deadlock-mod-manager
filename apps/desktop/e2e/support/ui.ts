@@ -48,6 +48,13 @@ export const reveal = async (
     timeoutMsg: "Target did not become visible in the viewport",
   });
 };
+/**
+ * Sonner pauses toasts while the pointer rests on them, and the pointer stays
+ * where the last click left it. Move it away so toasts expire as they would
+ * once a user's mouse moves on.
+ */
+export const movePointerAway = () =>
+  browser.action("pointer").move({ x: 0, y: 0, origin: "viewport" }).perform();
 // A closing Radix dialog or menu keeps body pointer-events disabled until its
 // exit animation ends, so a trigger clicked meanwhile never opens.
 export const waitForOverlaysClosed = () =>

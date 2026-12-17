@@ -17,7 +17,12 @@ import { VANILLA_GAMEINFO } from "../support/gameinfo-recovery-fixtures";
 import { observeUntil } from "../support/observations";
 import { ALPHA, BETA, profilePayload } from "../support/profile-fixtures";
 import { openSettings, setSwitch } from "../support/settings-actions";
-import { activateProfile, navigate, reveal } from "../support/ui";
+import {
+  activateProfile,
+  movePointerAway,
+  navigate,
+  reveal,
+} from "../support/ui";
 import { assertOwnedWorld, collectFileInventory } from "../support/world";
 
 const cleanupSearchPaths = async () => {
@@ -46,6 +51,7 @@ const cleanupSearchPaths = async () => {
 };
 
 const expectRejectedLaunch = async (message: string) => {
+  await movePointerAway();
   await browser.waitUntil(
     async () =>
       (await $$('[data-sonner-toast][data-type="error"]').length) === 0,

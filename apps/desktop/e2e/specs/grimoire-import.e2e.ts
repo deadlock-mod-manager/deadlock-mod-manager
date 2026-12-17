@@ -36,12 +36,11 @@ const waitForStep = async (stepName: string, timeout = 60_000) => {
   );
 };
 
-/** Radix menus open on keyboard input under the embedded driver. */
 const openGrimoireImport = async () => {
   const menu = await $('[data-testid="interchange-import-menu"]');
   await menu.waitForClickable();
   await menu.click();
-  await expect(menu).toBeFocused();
+  await expect($('[role="menu"]')).toBeFocused();
   await browser.keys("ArrowDown");
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   const item = await $('[data-testid="interchange-source-grimoire"]');

@@ -17,6 +17,8 @@ import {
 import { reveal, waitForOverlaysClosed } from "../support/ui";
 
 const panel = () => $('[role="dialog"]');
+// Group headings are uppercased.
+const HEADING = { containing: true, ignoreCase: true };
 /** The text of the friends group whose heading starts with `label`, once it shows. */
 const group = async (label: string): Promise<string> => {
   let found = "";
@@ -26,7 +28,7 @@ const group = async (label: string): Promise<string> => {
         'section[aria-labelledby^="friends-group-"]',
       )) {
         const text = await section.getText();
-        if (text.startsWith(label)) {
+        if (text.toLowerCase().startsWith(label.toLowerCase())) {
           found = text;
           return true;
         }
@@ -69,12 +71,10 @@ describe("the friends panel", () => {
     });
 
     await step("accept the incoming request", async () => {
-      await expect(panel()).toHaveText(expect.stringContaining("Requests (1)"));
+      await expect(panel()).toHaveText("Requests (1)", HEADING);
       await $(`button[aria-label="Accept ${REQUESTER.name}"]`).click();
       expect(await group("Online (1)")).toContain(REQUESTER.name);
-      await expect(panel()).not.toHaveText(
-        expect.stringContaining("Requests (1)"),
-      );
+      await expect(panel()).not.toHaveText("Requests (1)", HEADING);
     });
 
     await step("send a request by SteamID64", async () => {
@@ -86,7 +86,7 @@ describe("the friends panel", () => {
       await expect(panel()).toHaveText(
         expect.stringContaining("Request sent."),
       );
-      await expect(panel()).toHaveText(expect.stringContaining("Sent (1)"));
+      await expect(panel()).toHaveText("Sent (1)", HEADING);
       await expect(panel()).toHaveText(expect.stringContaining(INVITED.name));
       const [sent] = requestsTo(
         await fixtureRequests(world),

@@ -66,7 +66,9 @@ describe("stats season and date range", () => {
     await step("a start date replaces the season", async () => {
       await setDate('[data-testid="stats-since"]', "2026-10-26");
       await expect($(RANGE)).toHaveText(expect.stringContaining("Since"));
-      await expect($(SEASON)).toHaveText("Choose a season");
+      await expect($(SEASON)).toHaveText("Choose a season", {
+        ignoreCase: true,
+      });
       await expectRecord("3W 2L");
     });
 

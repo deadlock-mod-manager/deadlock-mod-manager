@@ -43,7 +43,11 @@ export const selectSetting = (selector: string, option: string) =>
     );
     await item.waitForDisplayed();
     await item.click();
-    await expect($(selector)).toHaveText(expect.stringContaining(option));
+    // Select triggers capitalize every word of the chosen label.
+    await expect($(selector)).toHaveText(option, {
+      containing: true,
+      ignoreCase: true,
+    });
   });
 
 export const moveSlider = async (selector: string, steps: number) => {

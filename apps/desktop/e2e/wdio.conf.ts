@@ -1,11 +1,13 @@
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
+import { Key } from "webdriverio";
 import {
   parseScenarioId,
   scenarioSpec,
   scenarioTimeoutMs,
 } from "./support/scenarios";
 import { captureEvidence } from "./support/evidence";
+import { movePointerAway } from "./support/ui";
 
 const requiredEnvironment = (name: string): string => {
   const value = process.env[name];
@@ -44,6 +46,51 @@ export const config: WebdriverIO.Config = {
   mochaOpts: {
     ui: "bdd",
     timeout: scenarioTimeoutMs(caseId),
+  },
+  before: () => {
+    // WebdriverIO retries an intercepted click after scrolling the window, but
+    // the app scrolls inner containers, so a sticky toolbar can still cover the
+    // target. A toast covering it goes away on its own, as it would for a user.
+    browser.overwriteCommand(
+      "click",
+      async function (this: WebdriverIO.Element, click, options) {
+        try {
+          return await click(options);
+        } catch (error) {
+          if (
+            !(error instanceof Error) ||
+            !error.message.includes("element click intercepted")
+          )
+            throw error;
+          await browser.execute(
+            (element: HTMLElement) =>
+              element.scrollIntoView({ block: "center", inline: "center" }),
+            this,
+          );
+          await movePointerAway();
+          await this.waitForClickable();
+          return click(options);
+        }
+      },
+      true,
+    );
+    // Element Clear changes the value without an input event, so React keeps
+    // the old one.
+    browser.overwriteCommand(
+      "clearValue",
+      async function (this: WebdriverIO.Element) {
+        await browser.execute((element: HTMLElement) => {
+          element.focus();
+          if (
+            element instanceof HTMLInputElement ||
+            element instanceof HTMLTextAreaElement
+          )
+            element.select();
+        }, this);
+        await this.addValue(Key.Backspace);
+      },
+      true,
+    );
   },
   afterTest: async (test, _context, result): Promise<void> => {
     if (!result.passed) {
