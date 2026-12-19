@@ -15,7 +15,7 @@ pub struct IngestStatus {
 
 #[tauri::command]
 pub async fn trigger_cache_scan() -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   log::info!("Triggering cache scan");
@@ -32,7 +32,7 @@ pub async fn trigger_cache_scan() -> Result<(), Error> {
 
 #[tauri::command]
 pub async fn start_cache_watcher() -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   log::info!("Starting cache watcher");
@@ -121,7 +121,7 @@ pub async fn get_ingest_status() -> Result<IngestStatus, Error> {
 
 #[tauri::command]
 pub async fn initialize_ingest_tool() -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   log::info!("Initializing ingest tool on startup");

@@ -10,6 +10,8 @@
     "dev": "turbo run dev --concurrency=20",
     "desktop:dev": "pnpm --filter desktop dev",
     "desktop:dev:cdp": "pnpm --filter desktop dev:cdp",
+    "desktop:dev:pair": "pnpm --filter desktop dev:pair",
+    "desktop:dev:peer": "pnpm --filter desktop dev:peer",
     "desktop:dev:light": "pnpm --filter desktop dev:light",
     "desktop:build": "pnpm --filter desktop tauri build",
     "desktop:build:dev": "pnpm --filter desktop build:dev",

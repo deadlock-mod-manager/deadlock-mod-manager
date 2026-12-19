@@ -424,11 +424,40 @@ The desktop app uses Tauri v3 alpha and the [Chromium Embedded Framework (CEF)](
 | ----------------------------- | -------------------------------------------------------- |
 | `pnpm desktop:dev`            | Start the app with CEF                                   |
 | `pnpm desktop:dev:cdp`        | Start CEF with local remote debugging for Playwright MCP |
+| `pnpm desktop:dev:pair`       | Start two instances side by side to test Squads          |
 | `pnpm --filter desktop build` | Build and bundle the app with Chromium                   |
 
 For Playwright MCP, use the CDP endpoint `http://127.0.0.1:9223` while `pnpm desktop:dev:cdp` is running. Local clients can control the app through that port. Close the app when you're done. Normal development and release builds leave remote debugging off.
 
 Run `cargo check --locked` and `cargo test --locked` from `apps/desktop` to use the desktop Cargo configuration.
+
+### Running two instances
+
+To test Squads between two accounts on one Windows machine, run `pnpm desktop:dev:pair`. It starts instance A with `desktop:dev:cdp`. Once A is up, it launches instance B, the dev peer, from a copy of the same debug build. If A is already running, `pnpm desktop:dev:peer` launches only B.
+
+B uses A's Vite server, so frontend changes reach both windows. After a Rust change, wait for A to rebuild, then close B and run `pnpm desktop:dev:peer` again.
+
+B gets its own:
+
+- App identifier, `dev.stormix.deadlock-mod-manager.dev-peer-b`. It gives B its own CEF profile, state file, app data and logs in the folders of that name under `%APPDATA%` and `%LOCALAPPDATA%`. Delete both folders to reset B.
+- Game folder, `fake-deadlock` in B's `%LOCALAPPDATA%` folder. It starts with A's original `gameinfo.gi` and an empty `addons` folder, so B never writes to the real Deadlock install. B's crosshair and video settings go to `steam-userdata` inside it instead of your Steam account.
+- CDP endpoint, `http://127.0.0.1:9224`.
+
+B leaves the single-instance lock, `deadlock-mod-manager://` links, Discord presence, match sync, Steam cache ingestion and the server picker to A. Links you open always reach A. B still treats a running Deadlock as its own game, so launch and stop the game from A only.
+
+For a third instance, run `pnpm --filter desktop dev:peer --name c --cdp-port 9225`. If A has no game path set yet, add `--game <Deadlock folder>`.
+
+#### Signing in to instance B
+
+Squads only works for accounts with a linked Steam account, so B needs a second account with a different Steam account linked. B can sign in to the DMM Squads server only: a self-hosted sync server finishes sign-in through a link that reaches A.
+
+1. In your browser, sign out of Steam or sign in with the second Steam account. B always shows the login page, but Steam would approve your main Steam account without asking.
+2. Click **Sign In** in B and choose Steam.
+3. The browser hands the result to A, which shows "Failed to complete login". Ignore it, copy the code from the browser page and paste it into **Enter Code Manually** in B.
+
+If A has a sign-in it never finished, restart A before step 2. Otherwise A tries the code itself and can use it up.
+
+The browser stays signed in as B afterwards, and A's sign-in skips the login page. Before signing A in again, clear the browser's cookies for the auth server.
 
 ### Verifying a CEF build
 

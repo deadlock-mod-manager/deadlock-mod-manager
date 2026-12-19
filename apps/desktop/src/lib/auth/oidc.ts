@@ -8,7 +8,10 @@ import {
 } from "@deadlock-mods/shared/auth";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AUTH_URL } from "../config";
-import { runtimeServiceOrigin } from "../runtime-bootstrap";
+import {
+  getRuntimeBootstrap,
+  runtimeServiceOrigin,
+} from "../runtime-bootstrap";
 import { HttpError } from "../http-error";
 import { fetchService } from "../service-health";
 
@@ -36,6 +39,11 @@ export async function initiateOIDCLogin(): Promise<void> {
     code_challenge: codeChallenge,
     code_challenge_method: "S256",
   });
+  // The browser still holds the first instance's session, which would sign a
+  // dev peer in to that same account without showing the login page.
+  if ((await getRuntimeBootstrap()).mode === "devPeer") {
+    params.set("prompt", "login");
+  }
 
   const authUrl = `${authOrigin()}/api/auth/oauth2/authorize?${params}`;
   await openUrl(authUrl);

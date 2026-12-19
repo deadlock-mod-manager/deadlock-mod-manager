@@ -76,6 +76,11 @@ pub async fn find_game_path() -> Result<String, Error> {
     mod_manager.set_steam_path(configuration.roots.steam.clone())?;
     return Ok(game_path.to_string_lossy().into_owned());
   }
+  if let Some(game_path) = crate::runtime_environment::dev_peer_game_path() {
+    mod_manager.find_steam()?;
+    let game_path = mod_manager.set_game_path(game_path)?;
+    return Ok(game_path.to_string_lossy().into_owned());
+  }
   match (mod_manager.find_steam(), mod_manager.find_game()) {
     (Ok(_), Ok(game_path)) => {
       log::info!("Found game at: {game_path:?}");
@@ -98,6 +103,8 @@ pub async fn set_game_path(path: String) -> Result<String, Error> {
   let mut mod_manager = MANAGER.lock().unwrap();
   let path_buf = PathBuf::from(&path);
   crate::runtime_environment::ensure_e2e_managed_path(&path_buf)
+    .map_err(Error::UnauthorizedPath)?;
+  crate::runtime_environment::ensure_dev_peer_game_path(&path_buf)
     .map_err(Error::UnauthorizedPath)?;
   let game_path = mod_manager.set_game_path(path_buf)?;
   log::info!("Game path manually set to: {game_path:?}");

@@ -36,11 +36,7 @@ pub struct BuildFeatures {
 pub fn get_runtime_bootstrap() -> RuntimeBootstrap {
   let environment = crate::runtime_environment::current();
   RuntimeBootstrap {
-    mode: if environment.e2e().is_some() {
-      "e2e"
-    } else {
-      "production"
-    },
+    mode: environment.mode(),
     state_store_path: crate::runtime_environment::state_store_path()
       .to_string_lossy()
       .into_owned(),

@@ -360,6 +360,15 @@ impl SteamManager {
 
   /// `userdata/<account>/1422450` for the account signed in to Steam.
   pub fn active_userdata_path(&self) -> Option<PathBuf> {
+    // A dev peer shares the Steam account with the first instance, so its
+    // crosshair and video edits go to a folder of its own.
+    if let Some(game) = crate::runtime_environment::dev_peer_game_path() {
+      return Some(
+        game
+          .join("steam-userdata")
+          .join(DEADLOCK_APP_ID.to_string()),
+      );
+    }
     let steam = self.get_steam_path()?;
     let account = crate::steam_user::list_accounts_in(&steam)
       .into_iter()

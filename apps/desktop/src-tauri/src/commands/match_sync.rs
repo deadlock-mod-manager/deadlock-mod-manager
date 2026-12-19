@@ -5,7 +5,7 @@ use crate::match_sync::{self, LocalMatch, MatchSyncStatusDto};
 
 #[tauri::command]
 pub async fn get_match_sync_status(app_handle: AppHandle) -> Result<MatchSyncStatusDto, Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(MatchSyncStatusDto {
       enabled: false,
       consent_accepted: false,
@@ -25,7 +25,7 @@ pub async fn get_local_match_history(
   app_handle: AppHandle,
   account_id: u32,
 ) -> Result<Vec<LocalMatch>, Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(Vec::new());
   }
   Ok(match_sync::recent_local_matches(&app_handle, account_id).await)
@@ -33,7 +33,7 @@ pub async fn get_local_match_history(
 
 #[tauri::command]
 pub async fn set_match_sync_consent(app_handle: AppHandle, accepted: bool) -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   match_sync::set_consent(&app_handle, accepted)?;
@@ -43,7 +43,7 @@ pub async fn set_match_sync_consent(app_handle: AppHandle, accepted: bool) -> Re
 
 #[tauri::command]
 pub async fn set_match_sync_enabled(app_handle: AppHandle, enabled: bool) -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   match_sync::set_enabled(&app_handle, enabled)?;
@@ -59,7 +59,7 @@ pub async fn set_match_sync_account_excluded(
   account_id: u32,
   excluded: bool,
 ) -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   match_sync::settings::set_account_excluded(&app_handle, account_id, excluded)?;
@@ -76,7 +76,7 @@ pub async fn debug_reset_match_sync_config(app_handle: AppHandle) -> Result<(), 
 
 #[tauri::command]
 pub async fn start_full_match_sync(app_handle: AppHandle) -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   match_sync::spawn_full_sync(app_handle)?;
@@ -85,7 +85,7 @@ pub async fn start_full_match_sync(app_handle: AppHandle) -> Result<(), Error> {
 
 #[tauri::command]
 pub async fn cancel_full_match_sync() -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   match_sync::cancel_full_sync();
@@ -96,7 +96,7 @@ pub async fn cancel_full_match_sync() -> Result<(), Error> {
 // game-exit watcher iff the user previously opted in. A no-op otherwise.
 #[tauri::command]
 pub async fn resume_match_sync_monitoring(app_handle: AppHandle) -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   // Cleanup of persisted state for accounts removed from Steam entirely.

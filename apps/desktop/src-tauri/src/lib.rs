@@ -84,7 +84,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
 
   #[cfg(desktop)]
   {
-    if runtime_environment::current().e2e().is_none() {
+    if runtime_environment::owns_host_integrations() {
       builder = builder.plugin(tauri_plugin_single_instance::init(
         deep_link::on_second_instance,
       ));
@@ -205,7 +205,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       if let Some(mods_store) = mod_manager::mods_store::custom_dir(app.handle()) {
         mod_manager::mods_store::allow_frontend_access(app.handle(), &mods_store);
       }
-      if runtime_environment::current().e2e().is_none() {
+      if runtime_environment::owns_host_integrations() {
         deep_link::setup(app)?;
       }
 

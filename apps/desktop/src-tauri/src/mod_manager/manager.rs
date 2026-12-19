@@ -70,9 +70,16 @@ impl ModManager {
       localization_overlay_plan_cache: Mutex::new(None),
     };
 
-    // Harness worlds are configured explicitly during Tauri setup. Never scan
-    // the host for Steam or Deadlock when an isolated runtime is active.
-    if !crate::runtime_environment::is_e2e_active()
+    // E2E worlds are configured explicitly during Tauri setup, so they never
+    // scan the host. A dev peer finds Steam but keeps its own game folder.
+    if let Some(game_path) = crate::runtime_environment::dev_peer_game_path() {
+      if let Err(e) = manager.find_steam() {
+        log::warn!("Failed to find Steam during initialization: {e:?}");
+      }
+      if let Err(e) = manager.set_game_path(game_path) {
+        log::warn!("Failed to use the dev peer game folder: {e:?}");
+      }
+    } else if !crate::runtime_environment::is_e2e_active()
       && let Err(e) = manager.find_game()
     {
       log::warn!("Failed to find game path during initialization: {e:?}");

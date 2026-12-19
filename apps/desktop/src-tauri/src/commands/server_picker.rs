@@ -19,10 +19,10 @@ impl From<PickerError> for Error {
 }
 
 async fn picker(app: &AppHandle) -> Result<&'static ServerPicker, Error> {
-  // An isolated E2E world must never inspect or change the host firewall.
-  if crate::runtime_environment::is_e2e_active() {
+  // Isolated runs must never inspect or change the host firewall.
+  if !crate::runtime_environment::owns_host_integrations() {
     return Err(Error::InvalidInput(
-      "Server picker is unavailable in isolated E2E runs".into(),
+      "Server picker is unavailable in isolated runs".into(),
     ));
   }
   PICKER

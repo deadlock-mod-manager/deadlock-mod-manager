@@ -301,7 +301,7 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
 }
 
 pub(crate) fn ensure_watcher(app_handle: &AppHandle) -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     PRESENCE_DESIRED.store(false, Ordering::Relaxed);
     MONITORING_DESIRED.store(false, Ordering::Relaxed);
     stop_current(Some(app_handle));
