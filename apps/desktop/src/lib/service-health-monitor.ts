@@ -104,16 +104,15 @@ export const createServiceHealthMonitor = ({
       { cancelRefetch: false },
     );
 
+  // Each caller asks again after waiting on the window, because another
+  // trigger's check may have run and finished during that wait.
   const recheck = async (
     service: MonitoredService,
     minimumGap: number,
   ): Promise<void> => {
-    if (
-      !isIdle(service) ||
-      sinceLastCheck(service) < minimumGap ||
-      !(await isWindowVisible())
-    )
-      return;
+    const mayCheck = () =>
+      isIdle(service) && sinceLastCheck(service) >= minimumGap;
+    if (!mayCheck() || !(await isWindowVisible()) || !mayCheck()) return;
     await check(service);
   };
 
@@ -130,9 +129,8 @@ export const createServiceHealthMonitor = ({
   };
 
   const checkDueServices = async (): Promise<void> => {
-    const due = MONITORED_SERVICES.filter(isDue);
-    if (due.length === 0 || !(await isWindowVisible())) return;
-    await Promise.all(due.map(check));
+    if (!MONITORED_SERVICES.some(isDue) || !(await isWindowVisible())) return;
+    await Promise.all(MONITORED_SERVICES.filter(isDue).map(check));
   };
 
   return {
