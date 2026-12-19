@@ -18,6 +18,10 @@ export const HEALTH_VERIFY_INTERVAL = 60 * 60 * 1000;
 export const HEALTH_UNHEALTHY_INTERVAL = 5 * 60 * 1000;
 export const HEALTH_MIN_CHECK_GAP = 60 * 1000;
 export const HEALTH_DUE_POLL_INTERVAL = 60 * 1000;
+// A cached health response can read online while auth is down, so a failed
+// session lookup retries on its own instead of waiting for auth to go offline
+// and come back.
+export const REFETCH_INTERVAL_SESSION_RETRY = 5 * 60 * 1000;
 export const REFETCH_INTERVAL_MOD_UPDATES = 5 * 60 * 1000;
 export const REFETCH_INTERVAL_CATALOG_SYNC = 30 * 60 * 1000;
 export const REFETCH_JITTER_CATALOG_SYNC = 5 * 60 * 1000;

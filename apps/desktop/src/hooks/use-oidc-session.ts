@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/token";
 import { AUTH_URL } from "@/lib/config";
 import { HttpError } from "@/lib/http-error";
+import { REFETCH_INTERVAL_SESSION_RETRY } from "@/lib/query-constants";
 import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
 import { fetchService } from "@/lib/service-health";
 
@@ -89,6 +90,8 @@ export function useOIDCSession(): UseOIDCSessionResult {
     staleTime: 5 * 60 * 1000,
     retry: false,
     refetchOnReconnect: false,
+    refetchInterval: (query) =>
+      query.state.status === "error" ? REFETCH_INTERVAL_SESSION_RETRY : false,
   });
 
   const signOut = useCallback(async () => {
