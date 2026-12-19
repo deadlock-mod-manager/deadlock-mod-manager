@@ -2,6 +2,8 @@ import type { Options } from "@sentry/core";
 
 export const sentryOptions = {
   tracesSampleRate: 0.01,
+  // Streamed spans skip beforeSendTransaction and ignoreTransactions below.
+  traceLifecycle: "static",
   // Sentry Local returns 204 but skips Bun envelopes without a content type.
   transportOptions: {
     headers: { "Content-Type": "application/x-sentry-envelope" },
