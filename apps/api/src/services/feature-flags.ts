@@ -227,7 +227,10 @@ export class FeatureFlagsServiceSingleton {
    * @param userId - The id of the user
    * @param featureFlagId - The id of the feature flag
    */
-  deleteUserOverride(userId: string, featureFlagId: string) {
+  deleteUserOverride(
+    userId: string,
+    featureFlagId: string,
+  ): ResultAsync<void, Error> {
     return ResultAsync.fromPromise(
       this.featureFlagService.deleteUserOverride(userId, featureFlagId),
       (error) => error as Error,
@@ -236,7 +239,7 @@ export class FeatureFlagsServiceSingleton {
         if (result.isErr()) {
           return err(result.error);
         }
-        return ok(result.value);
+        return ok(undefined);
       })
       .mapErr((error) => {
         logger.withError(error).warn("Failed to delete user override");
