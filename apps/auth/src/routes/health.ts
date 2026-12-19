@@ -12,16 +12,17 @@ export const createHealthRouter = ({
 }) => {
   const router = new Hono();
 
-  router.get("/health", (c) =>
-    c.json(
+  router.get("/health", (c) => {
+    c.header("Cache-Control", "public, max-age=0, s-maxage=15");
+    return c.json(
       {
         status: "ok",
         db: { alive: true }, // For backward compatibility
         ...build,
       },
       200,
-    ),
-  );
+    );
+  });
 
   router.get("/health/ready", async (c) => {
     const result = await check();

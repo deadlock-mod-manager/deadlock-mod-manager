@@ -16,6 +16,7 @@
     "src/routers/www/desktop-version.test.ts",
     "src/services/squads/friends-squad.test.ts",
     "src/services/github-releases.test.ts",
+    "src/services/health.test.ts",
     "src/source-directory/listing-rules.test.ts",
     "src/source-directory/outcome.test.ts",
     "src/source-directory/validation.test.ts"
