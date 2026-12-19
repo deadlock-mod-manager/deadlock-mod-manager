@@ -15,9 +15,9 @@ import type { z } from "zod";
 import { SERVER_URL } from "@/lib/config";
 import { ensureValidToken, hasTokens } from "@/lib/auth/token";
 import { initiateOIDCLogin } from "@/lib/auth/oidc";
-import { fetch } from "@/lib/fetch";
 import { createLogger } from "@/lib/logger";
 import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
+import { fetchService } from "@/lib/service-health";
 import type { SquadsBackend, SyncMethod } from "./squads-backend";
 import type { JsonValue, SyncLoginStatus } from "./sync-schemas";
 
@@ -49,7 +49,7 @@ export const dmmRequest = async <T>(
   if (!token) throw new UnauthorizedError("Not signed in to DMM");
   let response: Response;
   try {
-    response = await fetch(`${dmmSquadsOrigin()}/api${path}`, {
+    response = await fetchService("api", `${dmmSquadsOrigin()}/api${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,

@@ -14,16 +14,21 @@ export function StatusIndicator({
   label,
   className,
   to,
+  onTooltipOpen,
 }: {
   icon: PhosphorIcon;
   tooltip: ReactNode;
   label?: string;
   className?: string;
   to?: string;
+  onTooltipOpen?: () => void;
 }) {
   const icon = <Icon className={cn("h-3.5 w-3.5", className)} />;
   return (
-    <Tooltip>
+    <Tooltip
+      onOpenChange={(open) => {
+        if (open) onTooltipOpen?.();
+      }}>
       <TooltipTrigger asChild>
         {to ? (
           <Link

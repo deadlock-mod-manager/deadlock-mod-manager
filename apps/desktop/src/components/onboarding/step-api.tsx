@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { NetworkDiagnosticsButton } from "@/components/shared/network-diagnostics-dialog";
 import { getApiHealth } from "@/lib/api-client";
 import logger from "@/lib/logger";
+import { API_HEALTH_QUERY_KEY } from "@/lib/query-constants";
 
 type ApiStepProps = {
   onComplete: () => void;
@@ -25,7 +26,7 @@ export const OnboardingStepApi = ({ onComplete, onError }: ApiStepProps) => {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["api-health"],
+    queryKey: API_HEALTH_QUERY_KEY,
     queryFn: getApiHealth,
     retry: 3,
     refetchOnWindowFocus: false,

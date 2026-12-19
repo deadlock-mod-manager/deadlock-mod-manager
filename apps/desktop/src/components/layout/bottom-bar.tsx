@@ -17,7 +17,9 @@ import { useApiStatus } from "@/hooks/use-api-status";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useFilesystemStatus } from "@/hooks/use-filesystem-status";
+import { useServiceHealthMonitor } from "@/hooks/use-service-health-monitor";
 import { downloadManager } from "@/lib/download/manager";
+import { refreshServiceHealth } from "@/lib/service-health";
 import { usePersistedStore } from "@/lib/store";
 import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
 import { ModStatus } from "@/types/mods";
@@ -99,6 +101,7 @@ export const BottomBar = () => {
   const { status: apiStatus } = useApiStatus();
   const { status: authStatus } = useAuthStatus();
   const { status: fsStatus } = useFilesystemStatus();
+  useServiceHealthMonitor();
 
   const downloadingCount = usePersistedStore(
     (state) =>
@@ -137,12 +140,14 @@ export const BottomBar = () => {
             className={apiCfg.className}
             icon={apiCfg.icon}
             label={t(apiCfg.key)}
+            onTooltipOpen={() => refreshServiceHealth("api")}
             tooltip={t(apiCfg.key)}
           />
           <StatusIndicator
             className={authCfg.className}
             icon={LockSimpleIcon}
             label={t(authCfg.key)}
+            onTooltipOpen={() => refreshServiceHealth("auth")}
             tooltip={t(authCfg.key)}
           />
           {gamePath && (

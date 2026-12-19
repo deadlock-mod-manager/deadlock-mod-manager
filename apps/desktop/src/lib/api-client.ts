@@ -24,10 +24,10 @@ import {
   SourceDirectoryReportResponseSchema,
 } from "@deadlock-mods/shared";
 import { ensureValidToken } from "./auth/token";
-import { fetch } from "./fetch";
 import { HttpError } from "./http-error";
 import logger from "./logger";
 import { runtimeServiceOrigin } from "./runtime-bootstrap";
+import { fetchService } from "./service-health";
 import {
   getNativeSourceMod,
   getNativeSourceRecord,
@@ -39,6 +39,7 @@ import type { NativeSourceProvenance } from "@/types/generated/NativeSourceProve
 import type { LicenseDto } from "@/types/generated/LicenseDto";
 import type { WithholdNoticeDto } from "@/types/generated/WithholdNoticeDto";
 import type { ModUpdateCandidate } from "@/types/mods";
+import type { ApiHealthData } from "@/types/service-health";
 import {
   checkDirectGameBananaUpdates,
   getGameBananaCatalogDownloads,
@@ -70,7 +71,8 @@ const apiRequest = async <T>(
 
   let response: Response;
   try {
-    response = await fetch(
+    response = await fetchService(
+      "api",
       `${runtimeServiceOrigin("dmmApi", BASE_URL)}${endpoint}`,
       {
         method: method ?? (body ? "POST" : "GET"),
@@ -303,13 +305,7 @@ export const getFeatureFlags = async () => {
 };
 
 export const getApiHealth = async () => {
-  return await apiRequest<{
-    status: string;
-    db: { alive: boolean };
-    redis: { alive: boolean; configured: boolean };
-    version: string;
-    spec: string;
-  }>("/");
+  return await apiRequest<ApiHealthData>("/");
 };
 
 export const getServerFacets = async (): Promise<ServerBrowserFacetsResponse> =>

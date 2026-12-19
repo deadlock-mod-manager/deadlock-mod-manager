@@ -1,6 +1,5 @@
 import type { OIDCSession, OIDCUser } from "@deadlock-mods/shared/auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetch } from "@/lib/fetch";
 import { useCallback, useEffect, useState } from "react";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import {
@@ -12,6 +11,7 @@ import {
 import { AUTH_URL } from "@/lib/config";
 import { HttpError } from "@/lib/http-error";
 import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
+import { fetchService } from "@/lib/service-health";
 
 export type { OIDCSession, OIDCUser };
 
@@ -57,7 +57,8 @@ export function useOIDCSession(): UseOIDCSessionResult {
 
       let response: Response;
       try {
-        response = await fetch(
+        response = await fetchService(
+          "auth",
           `${runtimeServiceOrigin("auth", AUTH_URL)}/api/auth/oauth2/userinfo`,
           {
             headers: {
