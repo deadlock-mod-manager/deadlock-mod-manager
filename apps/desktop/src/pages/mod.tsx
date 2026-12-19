@@ -331,6 +331,30 @@ const Mod = () => {
     );
   }
 
+  const donationLinks = mod.metadata?.donationLinks ?? [];
+  const showSupportAuthor = donationLinks.length > 0;
+  const originalPostLink = mod.remoteUrl && (
+    <Button
+      className='shrink-0 px-0'
+      onClick={async () => {
+        try {
+          await openUrl(mod.remoteUrl);
+        } catch (_error) {
+          toast.error(t("notifications.failedToOpenForumPost"));
+        }
+      }}
+      variant='link'>
+      {isNativeMod
+        ? t("modSources.viewOriginalPost", {
+            name:
+              nativeContext.data?.source.descriptor.name ??
+              localMod?.source?.sourceName ??
+              new URL(mod.remoteUrl).hostname,
+          })
+        : t("modDetail.viewOriginalPost")}
+    </Button>
+  );
+
   return (
     <ErrorBoundary>
       <div
@@ -432,40 +456,20 @@ const Mod = () => {
               collection={collection}
               totalDownloads={modOptions.downloads.length}
             />
-            {mod.metadata?.donationLinks &&
-              mod.metadata.donationLinks.length > 0 && (
-                <SupportAuthor
-                  donationLinks={mod.metadata.donationLinks}
-                  isInstalled={isInstalled}
-                />
-              )}
+            {showSupportAuthor && (
+              <SupportAuthor
+                donationLinks={donationLinks}
+                isInstalled={isInstalled}
+                leading={withheld ? undefined : originalPostLink}
+              />
+            )}
             {withheld ? (
               <WithheldNotice notice={withheld} remoteUrl={mod.remoteUrl} />
             ) : (
               <div>
                 {mod.isObsolete && <ObsoleteNotice note={obsolescenceNotice} />}
-                <CardFooter className='z-20 flex items-center justify-between gap-2 border-t border-border/40 bg-card px-6 py-3'>
-                  {mod.remoteUrl && (
-                    <Button
-                      className='px-0'
-                      onClick={async () => {
-                        try {
-                          await openUrl(mod.remoteUrl);
-                        } catch (_error) {
-                          toast.error(t("notifications.failedToOpenForumPost"));
-                        }
-                      }}
-                      variant='link'>
-                      {isNativeMod
-                        ? t("modSources.viewOriginalPost", {
-                            name:
-                              nativeContext.data?.source.descriptor.name ??
-                              localMod?.source?.sourceName ??
-                              new URL(mod.remoteUrl).hostname,
-                          })
-                        : t("modDetail.viewOriginalPost")}
-                    </Button>
-                  )}
+                <CardFooter className='z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border/40 bg-card px-6 py-3'>
+                  {!showSupportAuthor && originalPostLink}
                   <div className='flex flex-wrap items-center gap-2'>
                     {modOptions.showButton && (
                       <Button
