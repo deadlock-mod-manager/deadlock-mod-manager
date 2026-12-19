@@ -5,6 +5,7 @@ import { useAuthStatus } from "@/hooks/use-auth-status";
 import {
   clearTokens,
   ensureValidToken,
+  hasTokens,
   loadStoredTokens,
   onTokenChange,
 } from "@/lib/auth/token";
@@ -53,6 +54,11 @@ export function useOIDCSession(): UseOIDCSessionResult {
       const token = await ensureValidToken();
 
       if (!token) {
+        // A refresh that failed without being rejected keeps the stored
+        // tokens, and has to count as a failed lookup to be retried.
+        if (hasTokens()) {
+          throw new HttpError("auth", 0, "/api/auth/oauth2/token");
+        }
         return null;
       }
 
