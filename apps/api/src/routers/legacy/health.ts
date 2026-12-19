@@ -23,7 +23,9 @@ healthRouter.get("/health/ready", async (c: Context) => {
 
 healthRouter.get("/", async (c: Context) => {
   const service = HealthService.getInstance();
-  const result = await service.check();
+  const result = await service.cachedCheck();
+  const sharedMaxAge = result.status === "ok" ? 15 : 5;
+  c.header("Cache-Control", `public, max-age=0, s-maxage=${sharedMaxAge}`);
   return c.json(result, 200);
 });
 
