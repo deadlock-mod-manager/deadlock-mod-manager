@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5
+FROM oven/bun:1.5.0
 
 WORKDIR /usr/src/app
 
