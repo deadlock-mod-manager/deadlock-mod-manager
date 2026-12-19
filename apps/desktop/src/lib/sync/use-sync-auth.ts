@@ -4,8 +4,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { REFETCH_INTERVAL_SQUADS } from "@/lib/query-constants";
 import { squadsBackend as backend } from "./squads-backends";
-import { syncLoginStatusKey } from "./sync-client";
+import { syncLoginStatusKey, syncServerInfoKey } from "./sync-client";
 
 export {
   type SyncLoginResult,
@@ -25,8 +26,9 @@ export const useSyncLoginStatus = (
 
 export const useSyncServerInfo = (serverOrigin: string) =>
   useQuery({
-    queryKey: ["sync", "server-info", serverOrigin],
+    queryKey: syncServerInfoKey(serverOrigin),
     queryFn: () => backend.info(serverOrigin),
+    refetchInterval: REFETCH_INTERVAL_SQUADS,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   });

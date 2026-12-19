@@ -3,7 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useLiveTeammates } from "./use-live-teammates";
 import logger from "@/lib/logger";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
+import {
+  REFETCH_INTERVAL_GAME_RUNNING,
+  STALE_TIME_POLL,
+} from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { getGameActivity, isGameRunning } from "@/lib/tauri-commands";
@@ -54,19 +57,22 @@ export const usePublishGameStatus = () => {
   const gamePath = usePersistedStore((state) => state.gamePath);
   const syncServerUrl = usePersistedStore(activeSyncServerUrl);
   const showWhenInGame = usePersistedStore((state) => state.showWhenInGame);
+  const publishing = syncServerUrl !== null && showWhenInGame;
+  // The app is usually minimized while the user plays.
   const { data: gameRunning = false } = useQuery({
     queryKey: ["is-game-running"],
     queryFn: isGameRunning,
     staleTime: STALE_TIME_POLL,
+    refetchInterval: publishing ? REFETCH_INTERVAL_GAME_RUNNING : false,
+    refetchIntervalInBackground: true,
     enabled: !!gamePath,
   });
   const { data: snapshot } = useQuery({
     queryKey: ["game-activity"],
     queryFn: getGameActivity,
     refetchInterval: STALE_TIME_POLL,
-    // The app is usually minimized while the user plays.
     refetchIntervalInBackground: true,
-    enabled: gameRunning && showWhenInGame && syncServerUrl !== null,
+    enabled: gameRunning && publishing,
   });
   const phase = snapshot?.phase ?? "unknown";
   const heroKey = snapshot?.heroKey ?? null;

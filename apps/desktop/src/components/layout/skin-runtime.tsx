@@ -20,13 +20,8 @@ import { isGameRunning } from "@/lib/tauri-commands";
 const POLL_INTERVAL_MS = 60_000;
 const CHANGE_DEBOUNCE_MS = 2000;
 
-const RECEPTION_INPUTS = [
-  "localMods",
-  "profiles",
-  "activeProfileId",
-  "friendSkinRecords",
-  "syncServerUrl",
-  "experimentalFeatures",
+/** Only the user changes these; no cycle writes them. */
+const RECEPTION_SETTINGS = [
   "memberReception",
   "receptionDefault",
   "askOnlySquads",
@@ -34,12 +29,22 @@ const RECEPTION_INPUTS = [
   "nsfwSettings",
   "allowNsfwFromSquads",
   "downloadInBackground",
+  "squadsNativeCards",
+  "keepOwnSkinHeroes",
   "hotSwapEnabled",
   "hotSwapMatchmakingGuard",
   "squadsIconHud",
-  "squadsNativeCards",
+] as const satisfies readonly (keyof State)[];
+
+const RECEPTION_INPUTS = [
+  "localMods",
+  "profiles",
+  "activeProfileId",
+  "friendSkinRecords",
+  "syncServerUrl",
+  "experimentalFeatures",
   "ownSkinPicks",
-  "keepOwnSkinHeroes",
+  ...RECEPTION_SETTINGS,
 ] as const satisfies readonly (keyof State)[];
 
 export const SkinRuntime = () => {
@@ -80,6 +85,8 @@ export const SkinRuntime = () => {
       POLL_INTERVAL_MS,
     );
     const unsubscribeStore = usePersistedStore.subscribe((state, previous) => {
+      const changed = (keys: readonly (keyof State)[]) =>
+        keys.some((key) => state[key] !== previous[key]);
       const profileChanged = state.activeProfileId !== previous.activeProfileId;
       if (profileChanged) clearChosenTrees();
       if (
@@ -93,17 +100,9 @@ export const SkinRuntime = () => {
         void requestReception("change");
         return;
       }
-      // A cycle's own swaps would otherwise schedule the next cycle. No cycle
-      // writes the hero cards option, so its toggle still queues the next one.
-      if (
-        isReceptionRunning() &&
-        state.squadsNativeCards === previous.squadsNativeCards
-      ) {
-        return;
-      }
-      if (RECEPTION_INPUTS.some((key) => state[key] !== previous[key])) {
-        receiveSoon();
-      }
+      // A cycle's own swaps would otherwise schedule the next cycle.
+      if (isReceptionRunning() && !changed(RECEPTION_SETTINGS)) return;
+      if (changed(RECEPTION_INPUTS)) receiveSoon();
     });
 
     return () => {

@@ -49,6 +49,37 @@ export type ReceptionSettings = Pick<
   "memberReception" | "receptionDefault" | "askOnlySquads" | "onlyWhenOnline"
 >;
 
+const memberFacts = (member: Squad["members"][number], now: number) => {
+  const phase = member.activity?.phase;
+  return {
+    published: member.sharesSkins ? member.loadout : null,
+    presence: memberPresence(member.lastSeenAt, now),
+    priorities: memberPriorities(member),
+    playingWithMe: member.playingWithMe,
+    inMatchOrQueue: phase === "match" || phase === "queue",
+  };
+};
+
+/** Changes whenever reception would read two squads responses differently; a last-seen heartbeat alone does not change it. */
+export const receptionSignature = (
+  squads: readonly Squad[],
+  now: number,
+): string =>
+  squads
+    .flatMap((squad) =>
+      squad.members.map((member) => {
+        const { published, ...facts } = memberFacts(member, now);
+        return JSON.stringify([
+          squad.id,
+          member.steamId,
+          published?.revision ?? null,
+          facts,
+        ]);
+      }),
+    )
+    .sort()
+    .join();
+
 type SeenMember = Omit<SquadMemberState, "online"> & {
   joinedAt: number;
   presence: Presence;
@@ -92,36 +123,28 @@ export const squadMembers = (
     for (const member of squad.members) {
       if (member.steamId === selfSteamId) continue;
       const mode = selectMemberReception(settings, squad.id, member.steamId);
-      const published = member.sharesSkins ? member.loadout : null;
       const joinedAt = joinTime(member.joinedAt);
-      const presence = memberPresence(member.lastSeenAt, now);
-      const priorities = memberPriorities(member);
-      const phase = member.activity?.phase;
-      const inMatchOrQueue = phase === "match" || phase === "queue";
+      const facts = memberFacts(member, now);
       const known = seen.get(member.steamId);
       if (!known) {
         seen.set(member.steamId, {
           memberId: member.steamId,
           mode,
-          published,
           joinedAt,
-          presence,
-          priorities,
-          playingWithMe: member.playingWithMe,
-          inMatchOrQueue,
+          ...facts,
         });
         continue;
       }
       if (STRICTNESS[mode] < STRICTNESS[known.mode]) known.mode = mode;
-      if (PRESENCE_RANK[presence] > PRESENCE_RANK[known.presence]) {
-        known.presence = presence;
+      if (PRESENCE_RANK[facts.presence] > PRESENCE_RANK[known.presence]) {
+        known.presence = facts.presence;
       }
-      if (member.playingWithMe !== undefined) {
-        known.playingWithMe = known.playingWithMe || member.playingWithMe;
+      if (facts.playingWithMe !== undefined) {
+        known.playingWithMe = known.playingWithMe || facts.playingWithMe;
       }
-      known.inMatchOrQueue ||= inMatchOrQueue;
-      known.published ??= published;
-      known.priorities ??= priorities;
+      known.inMatchOrQueue ||= facts.inMatchOrQueue;
+      known.published ??= facts.published;
+      known.priorities ??= facts.priorities;
       known.joinedAt = Math.min(known.joinedAt, joinedAt);
     }
   }

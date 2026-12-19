@@ -3,15 +3,13 @@ import {
   UnauthorizedError,
 } from "@deadlock-mods/common/client-errors";
 import { UsersThreeIcon, WarningIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { StatusIndicator } from "@/components/layout/bottom-bar/status-indicator";
 import { activityLabel } from "@/lib/squads/activity-label";
 import { memberLabel } from "@/lib/squads/member-label";
 import { useSquadActivity } from "@/lib/squads/squad-activity";
 import { squadStatusView } from "@/lib/squads/squad-status";
-import { listSquads } from "@/lib/squads/squads-api";
-import { SQUADS_POLL_INTERVAL_MS, squadsKey } from "@/lib/squads/use-squads";
+import { useSquads } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { useSyncLoginStatus } from "@/lib/sync/use-sync-auth";
 import { cn } from "@/lib/utils";
@@ -27,13 +25,8 @@ const TONE_CLASS = {
 export function SquadStatusIndicator({ serverUrl }: { serverUrl: string }) {
   const { t } = useTranslation();
   const login = useSyncLoginStatus(serverUrl);
-  const squads = useQuery({
-    queryKey: squadsKey(serverUrl),
-    queryFn: () => listSquads(serverUrl),
+  const squads = useSquads(serverUrl, {
     enabled: login.data?.signedIn === true,
-    refetchInterval: SQUADS_POLL_INTERVAL_MS,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
   });
   const syncing = useSquadActivity((state) => state.syncing);
   const lastEvent = useSquadActivity((state) => state.events[0] ?? null);

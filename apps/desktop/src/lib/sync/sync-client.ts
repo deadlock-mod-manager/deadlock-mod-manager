@@ -22,6 +22,12 @@ export const syncLoginStatusKey = (serverOrigin: string) => [
   serverOrigin,
 ];
 
+export const syncServerInfoKey = (serverOrigin: string) => [
+  "sync",
+  "server-info",
+  serverOrigin,
+];
+
 const invokeParsed = async <T>(
   schema: z.ZodType<T>,
   command: string,

@@ -7,7 +7,7 @@ import {
   type SuggestTarget,
   suggestTargets,
 } from "./suggest-targets";
-import { SQUADS_POLL_INTERVAL_MS, squadsQuery } from "./use-squads";
+import { squadsQuery } from "./use-squads";
 
 type SuggestContext = {
   serverOrigin: string;
@@ -27,7 +27,6 @@ export const useSuggestTargets = (
   const squads = useQuery({
     ...squadsQuery(serverOrigin ?? ""),
     enabled: serverOrigin !== null && signedIn,
-    staleTime: SQUADS_POLL_INTERVAL_MS,
   });
   const targets = suggestTargets({ signedIn, squads: squads.data, mod });
   return serverOrigin && targets ? { serverOrigin, targets } : null;

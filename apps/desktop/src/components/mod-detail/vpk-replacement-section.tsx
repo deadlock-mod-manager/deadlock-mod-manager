@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { getErrorMessage } from "@/lib/errors";
 import { invokeGuarded } from "@/lib/game-guard";
 import { validBuild } from "@/lib/modding";
+import { REFETCH_INTERVAL_GAME_RUNNING } from "@/lib/query-constants";
 import { useSkinBench } from "@/lib/squads/skin-bench";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
@@ -41,7 +42,7 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
   const { data: running } = useQuery({
     queryKey: ["is-game-running"],
     queryFn: isGameRunning,
-    refetchInterval: 5000,
+    refetchInterval: REFETCH_INTERVAL_GAME_RUNNING,
   });
   const installed = mod.installedVpks ?? [];
   const eligible =

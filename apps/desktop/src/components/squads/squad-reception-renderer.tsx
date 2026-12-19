@@ -10,9 +10,9 @@ import {
   activeSyncServerUrl,
   nextMatchFriendSkinsOn,
 } from "@/lib/squads/active-sync-server";
-import { watchFriendLoadouts } from "@/lib/squads/friend-loadouts";
 import { setModPageOpener } from "@/lib/squads/file-choice-store";
 import { setProposalToastRenderer } from "@/lib/squads/proposals";
+import { receptionSignature } from "@/lib/squads/reception-input";
 import { requestReception, resetSkinSession } from "@/lib/squads/reception";
 import {
   holdSquadDownloads,
@@ -68,8 +68,8 @@ export const SquadReceptionRenderer = () => {
         void resetSkinSession();
       }
     });
-    // Any squads poll can bring a friend's new loadout, the bottom bar's included.
-    const seeLoadouts = watchFriendLoadouts(receiveSoon);
+    // Any squads poll can bring a friend's new loadout or presence, the bottom bar's included.
+    let seen: string | null = null;
     const unsubscribeSquads = queryClient.getQueryCache().subscribe((event) => {
       const origin = activeSyncServerUrl(usePersistedStore.getState());
       if (
@@ -81,7 +81,10 @@ export const SquadReceptionRenderer = () => {
         return;
       }
       const squads = queryClient.getQueryData<Squad[]>(squadsKey(origin));
-      if (squads) seeLoadouts(squads);
+      if (!squads) return;
+      const signature = receptionSignature(squads, Date.now());
+      if (seen !== null && signature !== seen) receiveSoon();
+      seen = signature;
     });
 
     return () => {

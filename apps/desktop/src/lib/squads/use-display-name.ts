@@ -1,10 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useSteamAccounts } from "@/hooks/use-steam-accounts";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { defaultDisplayName } from "./display-name";
-import { sendDisplayName } from "./use-squads";
+import { sendDisplayName, squadsKey } from "./use-squads";
 
 const logger = createLogger("squads");
 
@@ -19,6 +19,7 @@ export const useInitialDisplayName = (
   const sent = usePersistedStore((state) => state.syncDisplayName);
   const accounts = useSteamAccounts();
   const attempted = useRef(false);
+  const queryClient = useQueryClient();
   const { mutate } = useMutation({
     mutationFn: (displayName: string) =>
       sendDisplayName(serverOrigin, displayName),
@@ -26,6 +27,8 @@ export const useInitialDisplayName = (
     onError: (error) => {
       logger.withError(error).warn("Could not send the squad display name");
     },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: squadsKey(serverOrigin) }),
   });
 
   useEffect(() => {

@@ -70,7 +70,6 @@ mock.module("@/lib/sync/use-sync-auth", () => ({
   }),
 }));
 mock.module("./use-squads", () => ({
-  SQUADS_POLL_INTERVAL_MS: 60_000,
   squadsQuery: (origin: string) => ({
     queryKey: ["squads", origin],
     queryFn: async () => {

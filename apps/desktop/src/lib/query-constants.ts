@@ -22,6 +22,9 @@ export const HEALTH_DUE_POLL_INTERVAL = 60 * 1000;
 // session lookup retries on its own instead of waiting for auth to go offline
 // and come back.
 export const REFETCH_INTERVAL_SESSION_RETRY = 5 * 60 * 1000;
+// Squads servers can be self-hosted, so their polls stay this slow.
+export const REFETCH_INTERVAL_SQUADS = 30 * 1000;
+export const REFETCH_INTERVAL_GAME_RUNNING = 5 * 1000;
 export const REFETCH_INTERVAL_MOD_UPDATES = 5 * 60 * 1000;
 export const REFETCH_INTERVAL_CATALOG_SYNC = 30 * 60 * 1000;
 export const REFETCH_JITTER_CATALOG_SYNC = 5 * 60 * 1000;

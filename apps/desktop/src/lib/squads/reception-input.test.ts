@@ -22,6 +22,7 @@ import {
   outdatedRecords,
   type ReceptionSettings,
   receiverVerdicts,
+  receptionSignature,
   squadMembers,
   staleDismissals,
 } from "./reception-input";
@@ -333,6 +334,39 @@ describe("squadMembers", () => {
     ).map((member) => member.priorities);
 
     expect(priorities).toEqual([{ Haze: "top" }, undefined, undefined]);
+  });
+});
+
+describe("receptionSignature", () => {
+  it("ignores a friend's last-seen heartbeat but not their coming online", () => {
+    const signature = (lastSeenAt: string) =>
+      receptionSignature(
+        [
+          squad("one", [
+            squadMember(ALICE, "2026-10-01T00:00:00.000Z", { lastSeenAt }),
+          ]),
+        ],
+        NOW,
+      );
+    const offline = signature(minutesAgo(10));
+
+    expect(signature(minutesAgo(9))).toBe(offline);
+    expect(signature(minutesAgo(1))).not.toBe(offline);
+  });
+
+  it("changes when a friend republishes, stops sharing or leaves", () => {
+    const signature = (members: SquadMember[]) =>
+      receptionSignature([squad("one", members)], NOW);
+    const alice = squadMember(ALICE, "2026-10-01T00:00:00.000Z");
+    const bob = squadMember(BOB, "2026-10-02T00:00:00.000Z");
+    const before = signature([alice, bob]);
+    const republished = squadMember(ALICE, "2026-10-01T00:00:00.000Z", {
+      loadout: { ...loadout("Haze", `${ALICE}-skin`), revision: 4 },
+    });
+
+    expect(signature([republished, bob])).not.toBe(before);
+    expect(signature([{ ...alice, sharesSkins: false }, bob])).not.toBe(before);
+    expect(signature([bob])).not.toBe(before);
   });
 });
 

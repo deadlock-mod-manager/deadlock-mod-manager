@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { hasTokens, onTokenChange } from "@/lib/auth/token";
 import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
+import { REFETCH_INTERVAL_SQUADS } from "@/lib/query-constants";
 import { dmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { syncLoginStatusKey } from "@/lib/sync/sync-client";
 import {
@@ -22,7 +23,6 @@ import { usePersistedStore } from "@/lib/store";
 
 const logger = createLogger("friends");
 
-const FRIENDS_POLL_INTERVAL_MS = 30_000;
 const friendsKey = ["dmm", "friends"];
 const friendRequestsKey = ["dmm", "friend-requests"];
 
@@ -31,7 +31,7 @@ export const useFriends = () =>
   useQuery({
     queryKey: friendsKey,
     queryFn: listFriends,
-    refetchInterval: FRIENDS_POLL_INTERVAL_MS,
+    refetchInterval: REFETCH_INTERVAL_SQUADS,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   });
@@ -41,7 +41,7 @@ export const useFriendRequests = (enabled: boolean) =>
     queryKey: friendRequestsKey,
     queryFn: listFriendRequests,
     enabled,
-    refetchInterval: FRIENDS_POLL_INTERVAL_MS,
+    refetchInterval: REFETCH_INTERVAL_SQUADS,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   });

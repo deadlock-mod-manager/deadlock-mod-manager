@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePendingJoin } from "@/lib/squads/pending-join";
 import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
+import { useRecheckSyncServer } from "@/lib/squads/use-squads";
 import { syncServerStatus } from "@/lib/sync/server-status";
 import { useSyncLogin, useSyncServerInfo } from "@/lib/sync/use-sync-auth";
 import { SyncConnectCard } from "./sync-connect-card";
@@ -16,6 +17,7 @@ export const SyncConnect = ({ serverOrigin }: { serverOrigin: string }) => {
   const changeServer = useChangeSyncServer();
   const failure = useSignInFailure(serverOrigin);
   const info = useSyncServerInfo(serverOrigin);
+  const retry = useRecheckSyncServer(serverOrigin);
   const server = syncServerStatus(info);
   const serverReady = server === "connected";
   const host = new URL(serverOrigin).host;
@@ -41,11 +43,11 @@ export const SyncConnect = ({ serverOrigin }: { serverOrigin: string }) => {
       return (
         <SyncServerDown
           changingServer={changeServer.isPending}
-          checking={info.isFetching}
+          checking={retry.isPending}
           host={host}
           incompatible={server === "incompatibleProtocol"}
           onChangeServer={leaveServer}
-          onRetry={() => void info.refetch()}
+          onRetry={() => retry.mutate()}
         />
       );
     }

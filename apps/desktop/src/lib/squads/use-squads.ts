@@ -9,8 +9,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import i18n from "@/lib/i18n";
+import { REFETCH_INTERVAL_SQUADS } from "@/lib/query-constants";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
+import { syncServerInfoKey } from "@/lib/sync/sync-client";
 import { useSyncLogout } from "@/lib/sync/use-sync-auth";
 import { resetSkinSession } from "./reception";
 import { activeSyncServerUrl } from "./active-sync-server";
@@ -39,8 +41,6 @@ import {
 
 const logger = createLogger("squads");
 
-export const SQUADS_POLL_INTERVAL_MS = 30_000;
-
 export const squadsKey = (serverOrigin: string): QueryKey => [
   "sync",
   "squads",
@@ -51,20 +51,34 @@ export const squadsQuery = (serverOrigin: string) =>
   queryOptions({
     queryKey: squadsKey(serverOrigin),
     queryFn: () => listSquads(serverOrigin),
+    staleTime: REFETCH_INTERVAL_SQUADS,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   });
 
-/** Polls while the component using it is mounted, so it stops when the Squads page closes; `poll: false` only reads and refreshes the cache. */
 export const useSquads = (
   serverOrigin: string,
-  { enabled = true, poll = true }: { enabled?: boolean; poll?: boolean } = {},
+  { enabled = true }: { enabled?: boolean } = {},
 ) =>
   useQuery({
     ...squadsQuery(serverOrigin),
     enabled,
-    refetchInterval: poll ? SQUADS_POLL_INTERVAL_MS : false,
+    refetchInterval: REFETCH_INTERVAL_SQUADS,
   });
+
+/** Pending only for a check the user asked for; `isFetching` would also flicker on every poll. */
+export const useRecheckSyncServer = (serverOrigin: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      Promise.all([
+        queryClient.refetchQueries({
+          queryKey: syncServerInfoKey(serverOrigin),
+        }),
+        queryClient.invalidateQueries({ queryKey: squadsKey(serverOrigin) }),
+      ]),
+  });
+};
 
 const useSquadMutation = <TVariables, TData>(
   serverOrigin: string,
@@ -159,7 +173,7 @@ export const useIncomingInvitations = (serverOrigin: string) =>
   useQuery({
     queryKey: incomingInvitationsKey(serverOrigin),
     queryFn: () => listIncomingInvitations(serverOrigin),
-    refetchInterval: SQUADS_POLL_INTERVAL_MS,
+    refetchInterval: REFETCH_INTERVAL_SQUADS,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   });

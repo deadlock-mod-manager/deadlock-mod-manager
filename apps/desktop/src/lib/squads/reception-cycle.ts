@@ -22,6 +22,7 @@ import {
 import i18n from "@/lib/i18n";
 import { launchHoldsReception, useLaunchProgress } from "@/lib/launch-progress";
 import { createLogger } from "@/lib/logger";
+import { REFETCH_INTERVAL_SQUADS } from "@/lib/query-constants";
 import { dependentsOf } from "@/lib/mods/silent-file-tree";
 import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { type State, usePersistedStore } from "@/lib/store";
@@ -113,7 +114,7 @@ import type {
 import { useSquadActivity } from "./squad-activity";
 import { mayStartSquadDownload, unusedSquadDownloads } from "./squad-downloads";
 import { cleanUpSquadsHud } from "./squads-hud-library";
-import { squadsQuery, SQUADS_POLL_INTERVAL_MS } from "./use-squads";
+import { squadsQuery } from "./use-squads";
 import { within } from "./within";
 
 const logger = createLogger("squad-reception");
@@ -146,16 +147,13 @@ const fetchSquads = async (
 ): Promise<SignedInSquads | null> => {
   const status = await queryClient.fetchQuery({
     ...syncLoginStatusQuery(origin),
-    staleTime: SQUADS_POLL_INTERVAL_MS,
+    staleTime: REFETCH_INTERVAL_SQUADS,
     meta: { skipGlobalErrorHandler: true },
   });
   if (signal.aborted || !status.signedIn || status.steamId === null)
     return null;
   try {
-    const squads = await queryClient.fetchQuery({
-      ...squadsQuery(origin),
-      staleTime: SQUADS_POLL_INTERVAL_MS,
-    });
+    const squads = await queryClient.fetchQuery(squadsQuery(origin));
     return { steamId: status.steamId, squads };
   } catch (error) {
     if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {

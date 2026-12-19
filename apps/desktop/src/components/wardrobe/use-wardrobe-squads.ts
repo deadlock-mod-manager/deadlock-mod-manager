@@ -11,10 +11,7 @@ export const useWardrobeSquads = () => {
     origin && login.isSuccess && login.data.signedIn
       ? login.data.steamId
       : null;
-  const squads = useSquads(origin, {
-    enabled: selfSteamId !== null,
-    poll: false,
-  });
+  const squads = useSquads(origin, { enabled: selfSteamId !== null });
   return selfSteamId && squads.isSuccess
     ? { squads: squads.data, selfSteamId }
     : null;
