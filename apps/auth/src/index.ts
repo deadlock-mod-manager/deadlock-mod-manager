@@ -71,6 +71,9 @@ app.get("/metrics", printMetrics);
 app.on(["POST", "GET"], "/api/auth/**", (c) => handleAuthRequest(c.req.raw));
 
 app.get("/login", async (c, next) => {
+  const prompt = c.req.query("prompt")?.split(" ") ?? [];
+  if (prompt.includes("login")) return next();
+
   const returnTo = c.req.query("returnTo") || "/";
   const baseURL = env.BETTER_AUTH_URL || `http://localhost:${env.PORT}`;
 

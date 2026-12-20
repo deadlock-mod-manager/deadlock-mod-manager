@@ -10,11 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ErrorRouteImport } from './routes/error'
+import { Route as LinkIndexRouteImport } from './routes/link/index'
+import { Route as LinkDoneRouteImport } from './routes/link/done'
 import { Route as AuthDesktopCallbackRouteImport } from './routes/auth/desktop-callback'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ErrorRoute = ErrorRouteImport.update({
+  id: '/error',
+  path: '/error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkIndexRoute = LinkIndexRouteImport.update({
+  id: '/link/',
+  path: '/link/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkDoneRoute = LinkDoneRouteImport.update({
+  id: '/link/done',
+  path: '/link/done',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthDesktopCallbackRoute = AuthDesktopCallbackRouteImport.update({
@@ -24,29 +42,48 @@ const AuthDesktopCallbackRoute = AuthDesktopCallbackRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/error': typeof ErrorRoute
   '/login': typeof LoginRoute
   '/auth/desktop-callback': typeof AuthDesktopCallbackRoute
+  '/link/done': typeof LinkDoneRoute
+  '/link/': typeof LinkIndexRoute
 }
 export interface FileRoutesByTo {
+  '/error': typeof ErrorRoute
   '/login': typeof LoginRoute
   '/auth/desktop-callback': typeof AuthDesktopCallbackRoute
+  '/link/done': typeof LinkDoneRoute
+  '/link': typeof LinkIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/error': typeof ErrorRoute
   '/login': typeof LoginRoute
   '/auth/desktop-callback': typeof AuthDesktopCallbackRoute
+  '/link/done': typeof LinkDoneRoute
+  '/link/': typeof LinkIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/login' | '/auth/desktop-callback'
+  fullPaths:
+    '/error' | '/login' | '/auth/desktop-callback' | '/link/done' | '/link/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/auth/desktop-callback'
-  id: '__root__' | '/login' | '/auth/desktop-callback'
+  to: '/error' | '/login' | '/auth/desktop-callback' | '/link/done' | '/link'
+  id:
+    | '__root__'
+    | '/error'
+    | '/login'
+    | '/auth/desktop-callback'
+    | '/link/done'
+    | '/link/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  ErrorRoute: typeof ErrorRoute
   LoginRoute: typeof LoginRoute
   AuthDesktopCallbackRoute: typeof AuthDesktopCallbackRoute
+  LinkDoneRoute: typeof LinkDoneRoute
+  LinkIndexRoute: typeof LinkIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -56,6 +93,27 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/error': {
+      id: '/error'
+      path: '/error'
+      fullPath: '/error'
+      preLoaderRoute: typeof ErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/link/': {
+      id: '/link/'
+      path: '/link'
+      fullPath: '/link/'
+      preLoaderRoute: typeof LinkIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/link/done': {
+      id: '/link/done'
+      path: '/link/done'
+      fullPath: '/link/done'
+      preLoaderRoute: typeof LinkDoneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/desktop-callback': {
@@ -69,8 +127,11 @@ declare module '@tanstack/react-router' {
 }
 
 const rootRouteChildren: RootRouteChildren = {
+  ErrorRoute: ErrorRoute,
   LoginRoute: LoginRoute,
   AuthDesktopCallbackRoute: AuthDesktopCallbackRoute,
+  LinkDoneRoute: LinkDoneRoute,
+  LinkIndexRoute: LinkIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

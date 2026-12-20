@@ -1,8 +1,11 @@
 import { Card, CardContent } from "@deadlock-mods/ui/components/card";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { z } from "zod";
 import { AuthLayout } from "../components/auth-layout";
 import { LoginPageContent } from "../components/login-page-content";
+import { DESKTOP_CLIENT_ID } from "@deadlock-mods/shared/auth";
+import { markAppFlow } from "../lib/app-flow";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -32,6 +35,10 @@ function LoginPage() {
     response_type,
     scope,
   } = search;
+
+  useEffect(() => {
+    if (client_id === DESKTOP_CLIENT_ID) markAppFlow();
+  }, [client_id]);
 
   const baseURL = typeof window !== "undefined" ? window.location.origin : "";
 
