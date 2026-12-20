@@ -31,6 +31,7 @@ const state = {
   setDownloadInBackground: write("downloadInBackground"),
   hotSwapEnabled: false,
   localMods: [],
+  markFeatureUsed: noop,
   setHotSwapEnabled: write("hotSwapEnabled"),
   dismissedFriendSkins: {},
   keepOwnSkinHeroes: [],
