@@ -1,6 +1,5 @@
 import { LibrarySelectionBar } from "@/components/my-mods/library-selection-bar";
 import { ModGroupTools } from "@/components/my-mods/mod-group-tools";
-import { NukeReinstallDialog } from "@/components/my-mods/nuke-reinstall-dialog";
 import { groupLibraryMods } from "@/lib/mods/library-groups";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
 import { randomizedGroupModIds } from "@/lib/mods/group-randomizer";
@@ -145,7 +144,7 @@ type LibraryTab = ModFilter | typeof CONFLICTS_TAB;
 
 const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 
-const MyMods = () => {
+const MyMods = ({ onOpenReinstall }: { onOpenReinstall: () => void }) => {
   const { t } = useTranslation();
   const LibraryBanner = useThemeOverride("libraryBanner");
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
@@ -255,7 +254,6 @@ const MyMods = () => {
   const [showModOrdering, setShowModOrdering] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-  const [showNukeDialog, setShowNukeDialog] = useState(false);
   const markFeatureUsed = usePersistedStore((state) => state.markFeatureUsed);
   const hasGamePath = usePersistedStore((state) => state.gamePath.length > 0);
   const countFeatureHintEvent = usePersistedStore(
@@ -777,7 +775,7 @@ const MyMods = () => {
               </DropdownMenuItem>
               <DropdownMenuItem
                 className='text-destructive focus:text-destructive'
-                onClick={() => setShowNukeDialog(true)}
+                onClick={onOpenReinstall}
                 disabled={mods.length === 0}>
                 <Radioactive className='h-4 w-4' />
                 {t("nuke.action")}
@@ -1099,10 +1097,6 @@ const MyMods = () => {
           <ExportDialog
             open={showExportDialog}
             onOpenChange={setShowExportDialog}
-          />
-          <NukeReinstallDialog
-            open={showNukeDialog}
-            onOpenChange={setShowNukeDialog}
           />
           {analysisProgress && (
             <AnalysisProgressToast

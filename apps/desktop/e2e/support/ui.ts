@@ -4,6 +4,21 @@ import { $, browser, expect } from "@wdio/globals";
 import type { ChainablePromiseElement } from "webdriverio";
 import { step } from "./evidence";
 
+// ChromeDriver attaches after CEF starts, without its window automation extension.
+export const resizeWindow = async (width: number) => {
+  await browser.execute(
+    (targetWidth: number) =>
+      window["__TAURI_INTERNALS__"].invoke("plugin:window|set_size", {
+        label: "main",
+        value: { Logical: { width: targetWidth, height: 800 } },
+      }),
+    width,
+  );
+  await browser.waitUntil(
+    async () => (await browser.execute(() => window.innerWidth)) === width,
+  );
+};
+
 export const captureView = async (world: string, name: string) => {
   await browser.waitUntil(() =>
     browser.execute(() =>

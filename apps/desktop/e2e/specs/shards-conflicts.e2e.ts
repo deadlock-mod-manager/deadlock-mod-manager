@@ -14,7 +14,7 @@ import {
   searchPathsFor,
   type ShardExpectation,
 } from "../support/shard-oracle";
-import { navigate } from "../support/ui";
+import { navigate, resizeWindow } from "../support/ui";
 
 const INITIAL: ShardExpectation = {
   loadOrder: CONFLICT_MODS,
@@ -43,6 +43,29 @@ const readGroups = () =>
   }));
 
 const libraryCard = (id: string) => $(`[data-library-mod="${id}"]`);
+
+const checkGridFocus = async () => {
+  await resizeWindow(1600);
+  const first = libraryCard(CONFLICT_MODS[0]);
+  const fourth = libraryCard(CONFLICT_MODS[3]);
+  await fourth.waitForDisplayed();
+  await browser.waitUntil(
+    async () =>
+      (await fourth.getLocation("y")) === (await first.getLocation("y")),
+  );
+  const checkbox = await fourth.$('[role="checkbox"]');
+  await browser.execute((node: HTMLElement) => node.focus(), checkbox);
+  await expect(checkbox).toBeFocused();
+  await resizeWindow(1024);
+  await browser.waitUntil(
+    async () =>
+      (await fourth.getLocation("y")) > (await first.getLocation("y")),
+  );
+  const moved = await fourth.$('[role="checkbox"]');
+  await expect(moved).toBeFocused();
+  assert.equal(moved.elementId, checkbox.elementId);
+  await browser.execute((node: HTMLElement) => node.blur(), moved);
+};
 
 const checkConflictBadges = async () => {
   await libraryCard(SHARD_ONE_WINNER)
@@ -112,6 +135,7 @@ describe("conflicts across addon shards", () => {
 
     if (process.env.DMM_E2E_PHASE === "cross-shard") {
       await assertShardLayout(world, "initial", INITIAL);
+      await step("keep focus when a card moves to another row", checkGridFocus);
       await step(
         "scroll the library and check every conflict badge",
         checkConflictBadges,

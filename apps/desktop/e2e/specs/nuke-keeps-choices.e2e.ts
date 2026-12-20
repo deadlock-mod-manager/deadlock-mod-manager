@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { $, browser } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { step } from "../support/evidence";
@@ -17,13 +17,48 @@ import {
   CHOICES,
   REINSTALLED_MOD,
 } from "../support/reinstall-choices-fixtures";
-import { navigate, reveal, waitForOverlaysClosed } from "../support/ui";
+import {
+  activateProfile,
+  navigate,
+  openMenu,
+  reveal,
+  waitForOverlaysClosed,
+} from "../support/ui";
+
+const reviewPlan = async () => {
+  await openMenu($('button[aria-label="More actions"]'));
+  await $(
+    '//*[@role="menuitem" and normalize-space()="Nuke & Reinstall"]',
+  ).click();
+  const dialog = await $('[role="dialog"]');
+  await dialog.waitForDisplayed();
+  await dialog.$("button=Continue").click();
+  await expect(dialog.$("button=Nuke it")).toBeDisplayed();
+  return dialog;
+};
 
 describe("Nuke & Reinstall keeps the player's choices", () => {
   it("keeps the original-files choice and the load-order position", async () => {
     const runtime = await startApplication();
     const world = runtime.roots.world;
+    await navigate("mods");
     await navigate("my-mods");
+
+    await step(
+      "discard a pending confirmation after switching profiles in the Store",
+      async () => {
+        await reviewPlan();
+        await browser.back();
+        await expect($("h1=Mods Store")).toBeDisplayed();
+        await expect($("button=Nuke it")).not.toBeDisplayed();
+        await activateProfile("Default Profile");
+        await navigate("my-mods");
+        await expect($("h1=Mods Library")).toBeDisplayed();
+        await expect($("button=Nuke it")).not.toBeDisplayed();
+        await activateProfile(CHOICES.name);
+        await expect($("button=Nuke it")).not.toBeDisplayed();
+      },
+    );
 
     await step("fix the mod, then choose its original files", async () => {
       await waitForStatus(CHOICES.folder, REINSTALLED_MOD, "fixable");
@@ -44,16 +79,7 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
 
     const summary = await step("Nuke & Reinstall", async () => {
       await navigate("my-mods");
-      const menu = await $('button[aria-label="More actions"]');
-      await menu.waitForClickable();
-      await menu.click();
-      await browser.keys("ArrowDown");
-      await $(
-        '//*[@role="menuitem" and normalize-space()="Nuke & Reinstall"]',
-      ).click();
-      const dialog = await $('[role="dialog"]');
-      await dialog.waitForDisplayed();
-      await dialog.$("button=Continue").click();
+      const dialog = await reviewPlan();
       await dialog.$("button=Nuke it").click();
       const restored = await dialog.$("p*=mods restored");
       await restored.waitForDisplayed({ timeout: 30_000 });

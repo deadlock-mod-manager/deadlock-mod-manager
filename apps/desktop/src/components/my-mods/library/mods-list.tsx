@@ -66,10 +66,11 @@ export const ModsList = ({
         <VirtualGrid
           scrollRef={scrollRef}
           items={members}
+          getItemKey={(mod) => mod.remoteId}
           placeholderClassName={
             viewMode === ViewMode.GRID
-              ? "h-[var(--row-height,20rem)]"
-              : "h-[var(--row-height,4.125rem)]"
+              ? "h-[var(--cell-height,20rem)]"
+              : "h-[var(--cell-height,4.125rem)]"
           }
           className={
             viewMode === ViewMode.GRID
@@ -82,11 +83,9 @@ export const ModsList = ({
             return (
               <DraggableLibraryMod
                 id={mod.remoteId}
-                disabled={!draggable || selection.busy}
-                key={mod.remoteId}>
+                disabled={!draggable || selection.busy}>
                 <div
                   inert={selection.busy}
-                  key={mod.remoteId}
                   onClickCapture={
                     selection.active
                       ? undefined

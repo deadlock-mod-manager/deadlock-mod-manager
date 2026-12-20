@@ -219,7 +219,7 @@ export const NukeReinstallDialog = ({
     <>
       <Dialog
         onOpenChange={(next) => (next ? onOpenChange(true) : closeDialog())}
-        open={open}>
+        open={open || state.isRunning}>
         <DialogContent className='sm:max-w-lg'>
           <DialogHeader className='flex-row items-start gap-3 space-y-0 text-left'>
             <div className='flex size-10 shrink-0 items-center justify-center rounded-md border border-destructive/30 bg-destructive/10'>

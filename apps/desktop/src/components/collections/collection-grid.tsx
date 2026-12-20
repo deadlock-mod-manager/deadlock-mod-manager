@@ -59,11 +59,10 @@ const CollectionSection = ({
     <VirtualGrid
       className={GRID_CLASS}
       items={collections}
+      getItemKey={(collection) => collection.id}
       scrollRef={scrollRef}
-      placeholderClassName='aspect-[3/4]'
-      renderItem={(collection) => (
-        <CollectionCard collection={collection} key={collection.id} />
-      )}
+      placeholderClassName='aspect-[3/4] w-full'
+      renderItem={(collection) => <CollectionCard collection={collection} />}
     />
   </section>
 );

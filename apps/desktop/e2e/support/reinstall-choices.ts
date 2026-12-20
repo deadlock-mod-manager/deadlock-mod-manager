@@ -111,7 +111,7 @@ export const settle = async (world: string, expected: Observation) => {
 
 export const openModPage = async () => {
   await navigate("mods");
-  await $(`[title="${REINSTALLED_MOD}"]`).click();
+  await $(`[aria-busy="false"] [title="${REINSTALLED_MOD}"]`).click();
 };
 
 export const alertStatus = async () => {
