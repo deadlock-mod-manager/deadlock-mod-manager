@@ -1167,13 +1167,11 @@
     "searchPlaceholder": "",
     "default": "",
     "defaultDescription": "",
-    "variantsWithCount_one": "",
-    "variantsWithCount_other": "",
+    "wearSkin": "",
     "skinCount_one": "",
     "skinCount_other": "",
-    "modCount_one": "",
-    "modCount_other": "",
     "noModsGroup": "",
+    "noHeroMatch": "",
     "conflictCount_one": "",
     "conflictCount_other": "",
     "conflictTitle_one": "",
@@ -1181,27 +1179,15 @@
     "conflictHint": "",
     "restartHint": "",
     "swapFailed": "",
-    "variants": "",
     "browseSkins": "",
     "browseSkinsFor": "",
-    "wearing": "",
     "noSkinsYet": "",
-    "soundsOn_one": "",
-    "soundsOn_other": "",
-    "extrasOn_one": "",
-    "extrasOn_other": "",
     "skinsSection": "",
     "skinsHint": "",
     "skinsHintMultiple": "",
     "equipped": "",
-    "emptyTitle": "",
-    "emptyHint": "",
-    "assignDownloaded": "",
     "notListed": "",
     "notListedLink": "",
-    "popularTitle": "",
-    "popularHint": "",
-    "seeAll": "",
     "playSound": "",
     "pauseSound": "",
     "noSoundPreview": "",
@@ -1217,7 +1203,12 @@
       "failedHint": "",
       "retry": "",
       "on": "",
-      "off": ""
+      "off": "",
+      "hide": ""
+    },
+    "settings": {
+      "open": "",
+      "title": ""
     },
     "modActions": "",
     "removeFromHero": "",
@@ -1241,11 +1232,14 @@
       "inactiveSummary": "",
       "activeSummary_one": "",
       "activeSummary_other": "",
-      "managePools": "",
-      "selectAllHeroes": "",
-      "includeDefaultAll": "",
-      "excludeDefaultAll": "",
+      "bulkTitle": "",
+      "bulkDescription": "",
+      "addAllSkins": "",
+      "addDefaultSkins": "",
       "clearAll": "",
+      "clearPoolsTitle": "",
+      "clearPoolsDescription": "",
+      "clearPoolsAction": "",
       "heroActive_one": "",
       "heroActive_other": "",
       "randomize": "",
@@ -1619,6 +1613,7 @@
     "unranked": "",
     "unknownPlayer": "",
     "signedIn": "",
+    "steamAccounts": "",
     "settings": {
       "matchSync": ""
     },
@@ -4779,6 +4774,18 @@
       "currentTier": "",
       "hotSwapConfirmTitle": "",
       "hotSwapConfirmDescription": "",
+      "hotSwapConfirmSteps": {
+        "pick": "",
+        "load": "",
+        "keep": ""
+      },
+      "hotSwapEnabledToast": "",
+      "hotSwapEnabledToastBody": "",
+      "hotSwapConfirmRisks": {
+        "penalty": "",
+        "tested": "",
+        "outdated": ""
+      },
       "hotSwapConfirmAction": "",
       "iconHud": {
         "name": "",
@@ -4818,7 +4825,9 @@
       "host": "",
       "connectDescription": "",
       "friendsCount_one": "",
-      "friendsCount_other": ""
+      "friendsCount_other": "",
+      "friendsWithoutSteam_one": "",
+      "friendsWithoutSteam_other": ""
     },
     "onboarding": {
       "intro": {
@@ -5078,7 +5087,6 @@
       },
       "hotSwap": {
         "title": "",
-        "pill": "",
         "descriptionOff": "",
         "descriptionOn": "",
         "sharedTiming": "",
@@ -5476,6 +5484,11 @@
     "liveHint": "",
     "restartSubtitle": "",
     "settings": "",
+    "switch": {
+      "title": "",
+      "off": "",
+      "on": ""
+    },
     "windowsOnly": "",
     "picked": "",
     "now": "",
@@ -5557,6 +5570,7 @@
     }
   },
   "settings": {
+    "subtitle": "",
     "searchPlaceholder": "",
     "searchNoResults": "",
     "language": "ภาษา",
@@ -7198,7 +7212,8 @@
     "signingIn": "กำลังลงชื่อเข้าใช้...",
     "pleaseEnterCode": "โปรดป้อนรหัส",
     "pasteCodePlaceholder": "วางรหัสของคุณที่นี่...",
-    "authorizationCodeLabel": "รหัสการอนุญาต"
+    "authorizationCodeLabel": "รหัสการอนุญาต",
+    "signOut": ""
   },
   "table": {
     "name": "ชื่อ",
@@ -10400,15 +10415,21 @@
   },
   "friends": {
     "open": "",
+    "refresh": "",
+    "openWaiting_one": "",
+    "openWaiting_other": "",
     "title": "",
     "signedInAs": "",
     "loading": "",
     "loadFailed": "",
-    "steamRequired": "",
+    "steamOptional": "",
+    "linkSteam": "",
     "emptyTitle": "",
     "emptyBody": "",
     "playingWithYou": "",
+    "noSteam": "",
     "remove": "",
+    "removed": "",
     "status": {
       "online": "",
       "offline": "",
@@ -10422,14 +10443,27 @@
     "add": {
       "label": "",
       "placeholder": "",
-      "submit": "",
       "invalid": "",
       "vanitySignIn": "",
       "lookupFailed": "",
       "self": "",
       "sent": "",
       "accepted": "",
-      "alreadyFriends": ""
+      "alreadyFriends": "",
+      "unknownVanity": "",
+      "limitReached": "",
+      "accountRequired": "",
+      "send": "",
+      "steamUser": "",
+      "steamProfile": "",
+      "discordId": "",
+      "discordUsername": "",
+      "isFriend": "",
+      "searching": "",
+      "noResults": "",
+      "searchFailed": "",
+      "searchRateLimited": "",
+      "usernameHint": ""
     },
     "requests": {
       "incoming": "",
@@ -10437,7 +10471,10 @@
       "accept": "",
       "decline": "",
       "withdraw": "",
-      "loadFailed": ""
+      "loadFailed": "",
+      "arrived": "",
+      "arrivedMany": "",
+      "view": ""
     },
     "myHeroes": {
       "title": "",
@@ -10445,7 +10482,8 @@
       "mains_other": "",
       "noMains": "",
       "notSharing": "",
-      "editMains": ""
+      "editMains": "",
+      "noSteam": ""
     },
     "squads": {
       "experimentalOff": "",
@@ -10454,18 +10492,60 @@
       "use": "",
       "howItWorks": "",
       "open": "",
-      "switchTitle": ""
+      "switchTitle": "",
+      "switchDescription": "",
+      "switchAction": ""
+    },
+    "accounts": {
+      "title": "",
+      "linked": "",
+      "link": "",
+      "linkProvider": "",
+      "loadFailed": ""
+    },
+    "howToAdd": {
+      "title": "",
+      "steam": "",
+      "discord": "",
+      "copy": "",
+      "copyFailed": "",
+      "none": ""
+    },
+    "search": {
+      "toggle": "",
+      "description": ""
     },
     "errors": {
       "unauthorized": "",
       "forbidden": "",
       "notFound": "",
-      "unavailable": ""
+      "unavailable": "",
+      "steamNotLinked": "",
+      "limitReached": "",
+      "accountRequired": "",
+      "self": "",
+      "rateLimited": ""
     },
     "removeConfirm": {
       "title": "",
       "description": "",
       "action": ""
     }
+  },
+  "accountLink": {
+    "waiting": "",
+    "openFailed": "",
+    "linked": "",
+    "alreadyLinked": "",
+    "cancelled": "",
+    "expired": "",
+    "failed": "",
+    "failedDiscord": "",
+    "conflict": {
+      "title": "",
+      "description": "",
+      "switch": ""
+    },
+    "switchFailed": ""
   }
 }

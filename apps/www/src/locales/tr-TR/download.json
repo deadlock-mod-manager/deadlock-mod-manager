@@ -58,7 +58,7 @@
       "requirements": "Windows 10 veya 11, 64 bit"
     },
     "macos": {
-      "requirements": "",
+      "requirements": "Apple Silicon, macOS 13 ve sonrası",
       "setupNote": ""
     },
     "linux": {
