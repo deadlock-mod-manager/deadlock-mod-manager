@@ -2,6 +2,7 @@
 //! the refresh-token JWT (AES on Linux/macOS, DPAPI on Windows).
 //! The token is a live account credential: in-memory only, never logged/persisted/sent.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
@@ -92,6 +93,7 @@ pub fn recover_all(
   let now = now_secs();
 
   let mut contexts = Vec::new();
+  let mut skipped = BTreeMap::new();
   for (steam_id64, account_name) in accounts {
     match recover_session(&vdf, steam_id64, &account_name, now) {
       Ok(refresh_token) => contexts.push(AuthContext {
@@ -99,8 +101,21 @@ pub fn recover_all(
         steam_id64,
         refresh_token,
       }),
-      Err(e) => log::warn!("skipping account {account_name}: {e}"),
+      Err(e) => *skipped.entry(e.to_string()).or_insert(0) += 1,
     }
+  }
+
+  if !skipped.is_empty() {
+    let level = if contexts.is_empty() {
+      log::Level::Info
+    } else {
+      log::Level::Debug
+    };
+    log::log!(
+      level,
+      "match-sync: Steam session recovery available={} skipped_by_reason={skipped:?}",
+      contexts.len()
+    );
   }
 
   if contexts.is_empty() {

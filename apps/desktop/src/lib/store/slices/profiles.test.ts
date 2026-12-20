@@ -502,6 +502,8 @@ describe("profile snapshot reconciliation", () => {
     };
     await store.getState().restoreModsFromManifest();
     expect(store.getState().localMods[0].metadataPending).toBe(true);
+    await store.getState().restoreModsFromManifest();
+    expect(profileTestLogger.warn).toHaveBeenCalledTimes(1);
     profileTestBackend.readLocalMetadata = async () => ({
       name: "My local skin",
       author: "Local author",

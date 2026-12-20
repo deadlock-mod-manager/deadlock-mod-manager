@@ -82,11 +82,14 @@ impl DiscordPresenceState {
 
             match result {
                 Ok(_) => {
+                    log::debug!("Discord presence updated attempts={}", attempts + 1);
                     return Ok(());
                 }
                 Err(error) => {
                     attempts += 1;
-                    log::warn!("Attempt {attempts} failed to set Discord presence: {error}");
+                    if attempts == options.set_attempts {
+                        log::warn!("Discord activity failed attempts={attempts} error={error}");
+                    }
 
                     if is_closed_pipe_error(&error) {
                         self.drop_connection()?;
@@ -94,7 +97,7 @@ impl DiscordPresenceState {
                             .ensure_connection(application_id, options.connect_attempts)
                             .await
                         {
-                            log::warn!("Discord reconnection attempt failed: {connect_error}");
+                            log::debug!("Discord reconnection failed error={connect_error}");
                         }
                     }
 
@@ -167,11 +170,16 @@ impl DiscordPresenceState {
                         CONNECTION_STABILIZATION_DELAY_MS,
                     ))
                     .await;
+                    log::info!("Discord IPC connected attempts={}", connect_attempts + 1);
                     return Ok(());
                 }
                 Err(error) => {
                     connect_attempts += 1;
-                    log::warn!("Discord connection attempt {connect_attempts} failed: {error}");
+                    if connect_attempts == max_attempts {
+                        log::warn!(
+                            "Discord IPC connection failed attempts={connect_attempts} error={error}"
+                        );
+                    }
 
                     if connect_attempts < max_attempts {
                         tokio::time::sleep(tokio::time::Duration::from_millis(RECONNECT_DELAY_MS))
@@ -208,20 +216,13 @@ impl DiscordPresenceState {
 }
 
 fn connect_discord(application_id: &str) -> Result<DiscordIpcClient, String> {
-    log::info!("Creating Discord client with application ID: {application_id}");
+    let mut client = DiscordIpcClient::new(application_id)
+        .map_err(|e| format!("Failed to create Discord client: {e}"))?;
 
-    let mut client = DiscordIpcClient::new(application_id).map_err(|e| {
-        log::error!("Failed to create Discord client: {e}");
-        format!("Failed to create Discord client: {e}")
-    })?;
+    client
+        .connect()
+        .map_err(|e| format!("Failed to connect to Discord: {e}. Make sure Discord is running."))?;
 
-    log::info!("Attempting to connect to Discord IPC...");
-    client.connect().map_err(|e| {
-        log::error!("Failed to connect to Discord: {e}");
-        format!("Failed to connect to Discord: {e}. Make sure Discord is running.")
-    })?;
-
-    log::info!("Successfully connected to Discord RPC");
     Ok(client)
 }
 
@@ -229,8 +230,6 @@ fn set_presence(
     client: &mut DiscordIpcClient,
     activity_data: DiscordActivity,
 ) -> Result<(), String> {
-    log::info!("Setting Discord presence with data: {activity_data:?}");
-
     let mut activity_builder = activity::Activity::new();
 
     if let Some(ref details) = activity_data.details {
@@ -289,13 +288,9 @@ fn set_presence(
         activity_builder = activity_builder.party(activity::Party::new().size(party_size));
     }
 
-    client.set_activity(activity_builder).map_err(|e| {
-        log::error!("Failed to set Discord activity: {e}");
-        format!("Failed to set Discord activity: {e}")
-    })?;
-
-    log::info!("Successfully set Discord presence");
-    Ok(())
+    client
+        .set_activity(activity_builder)
+        .map_err(|e| format!("Failed to set Discord activity: {e}"))
 }
 
 fn clear_presence(client: &mut DiscordIpcClient) -> Result<(), String> {
@@ -303,7 +298,7 @@ fn clear_presence(client: &mut DiscordIpcClient) -> Result<(), String> {
         .clear_activity()
         .map_err(|e| format!("Failed to clear Discord activity: {e}"))?;
 
-    log::info!("Successfully cleared Discord presence");
+    log::debug!("Discord presence cleared");
     Ok(())
 }
 
@@ -312,7 +307,7 @@ fn disconnect_discord(client: &mut DiscordIpcClient) -> Result<(), String> {
         .close()
         .map_err(|e| format!("Failed to disconnect from Discord: {e}"))?;
 
-    log::info!("Successfully disconnected from Discord");
+    log::debug!("Discord IPC disconnected");
     Ok(())
 }
 

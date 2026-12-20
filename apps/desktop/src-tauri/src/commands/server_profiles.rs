@@ -198,8 +198,6 @@ pub async fn restore_active_profile_gameinfo(profile_folder: Option<String>) -> 
 pub async fn cleanup_stale_server_gameinfo(
   active_profile_folder: Option<String>,
 ) -> Result<bool, Error> {
-  log::info!("Checking for stale server gameinfo (active profile: {active_profile_folder:?})");
-
   let mut mod_manager = MANAGER.lock().unwrap();
   let game_path = mod_manager
     .get_steam_manager()

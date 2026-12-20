@@ -132,8 +132,6 @@ class DownloadManager {
   private onConfigFoundHandler?: (event: ConfigFoundEvent) => void;
 
   async init() {
-    logger.info("Download manager initializing");
-
     const unlistenStarted = await listen<DownloadStartedEvent>(
       "download-started",
       (event) => {
@@ -145,7 +143,10 @@ class DownloadManager {
         );
         if (mod) {
           logger
-            .withMetadata({ mod: event.payload.modId })
+            .withMetadata({
+              modId: event.payload.modId,
+              attemptId: event.payload.attemptId,
+            })
             .info("Download started");
           usePersistedStore.getState().patchModProgress(event.payload.modId, {
             percentage: 0,
@@ -187,7 +188,7 @@ class DownloadManager {
       (event) => {
         const { modId, attemptId, path } = event.payload;
         if (this.downloads.getAttempt(modId, attemptId)) {
-          logger.withMetadata({ mod: modId, path }).info("Download complete");
+          logger.withMetadata({ modId, attemptId }).info("Download complete");
           this.downloads.complete(modId, attemptId, path);
         }
       },
@@ -200,7 +201,7 @@ class DownloadManager {
           event.payload;
         if (this.downloads.getAttempt(modId, attemptId)) {
           logger
-            .withMetadata({ mod: modId, reason })
+            .withMetadata({ modId, attemptId, reason, retryAfterSecs })
             .withError(new Error(error))
             .error("Download error");
           if (reason) {
@@ -348,8 +349,6 @@ class DownloadManager {
     );
 
     await this.reconcileStaleDownloads();
-
-    logger.info("Download manager initialized");
   }
 
   private async reconcileStaleDownloads() {
@@ -491,10 +490,11 @@ class DownloadManager {
 
     logger
       .withMetadata({
-        mod: mod.remoteId,
+        modId: mod.remoteId,
+        attemptId,
         files: mod.downloads.length,
       })
-      .info("Queueing download for mod");
+      .debug("Queueing download for mod");
 
     // Downloads run one at a time, so a retry can wait behind another one with
     // its last attempt's progress and slow clock still set. The clock restarts

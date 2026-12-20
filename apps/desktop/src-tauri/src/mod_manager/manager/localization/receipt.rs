@@ -79,18 +79,15 @@ impl OverlayReceipt {
     Ok(self.key == *key && self.overlay_hash == digest(&key.output_path)?)
   }
 
-  pub(super) fn log_status(&self, action: &str) {
+  pub(super) fn log_reused(&self) {
     log::info!(
-      "Compatibility overlay {action}: revision={} enabled_mods={:?} selected_mods={:?} overlay_hash={:?} asset_repairs={} data_repairs={} asset_warnings={} data_warnings={} receipt={}",
-      self.revision,
-      self.key.mods.iter().map(|(id, _)| id).collect::<Vec<_>>(),
-      self.key.compatibility_mod_ids,
-      self.overlay_hash,
-      self.repairs.len(),
-      self.data_repairs.len(),
-      self.warnings.len(),
-      self.data_warnings.len(),
-      path(&self.key.output_path).display()
+      revision = self.revision,
+      has_overlay = self.overlay_hash.is_some(),
+      asset_repairs = self.repairs.len(),
+      data_repairs = self.data_repairs.len(),
+      asset_warnings = self.warnings.len(),
+      data_warnings = self.data_warnings.len();
+      "Reused mod repair package"
     );
   }
 }
@@ -107,8 +104,17 @@ pub(super) fn write(
     error => error,
   })?;
   log::info!(
-    "Wrote repair package in {} ms",
-    started.elapsed().as_millis()
+    revision = REPAIR_REVISION,
+    has_overlay = result.has_overlay,
+    packed_files = result.packed_files,
+    tokens = result.applied_tokens,
+    compiled_rows = result.applied_compiled_rows,
+    asset_repairs = plan.analysis.asset_repairs.len(),
+    data_repairs = result.data_repairs.len(),
+    asset_warnings = plan.analysis.asset_warnings.len(),
+    data_warnings = result.data_warnings.len(),
+    duration_ms = started.elapsed().as_millis();
+    "Saved mod repair package"
   );
   Ok(result)
 }
@@ -156,7 +162,6 @@ fn write_inner(
   staged_receipt
     .persist(path(&receipt.key.output_path))
     .map_err(|error| Error::Io(error.error))?;
-  receipt.log_status("saved");
   Ok(result)
 }
 
