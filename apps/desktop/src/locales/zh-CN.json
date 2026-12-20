@@ -1167,13 +1167,11 @@
     "searchPlaceholder": "搜索英雄…",
     "default": "默认",
     "defaultDescription": "原始外观，无皮肤模组",
-    "variantsWithCount_one": "变体 · {{count}} 个启用",
-    "variantsWithCount_other": "变体 · {{count}} 个启用",
+    "wearSkin": "",
     "skinCount_one": "{{count}} 个皮肤",
     "skinCount_other": "{{count}} 个皮肤",
-    "modCount_one": "{{count}} 个模组",
-    "modCount_other": "{{count}} 个模组",
     "noModsGroup": "暂无模组",
+    "noHeroMatch": "",
     "conflictCount_one": "同时启用了 {{count}} 个皮肤",
     "conflictCount_other": "同时启用了 {{count}} 个皮肤",
     "conflictTitle_one": "{{hero}} 同时启用了 {{count}} 个皮肤",
@@ -1181,27 +1179,15 @@
     "conflictHint": "游戏内只会显示其中一个皮肤。点击你想保留的皮肤。",
     "restartHint": "Deadlock 正在运行。重启游戏后新皮肤才会生效。",
     "swapFailed": "更换皮肤失败",
-    "variants": "变体",
     "browseSkins": "浏览皮肤",
     "browseSkinsFor": "浏览 {{hero}} 的皮肤",
-    "wearing": "正在穿戴",
     "noSkinsYet": "暂无皮肤",
-    "soundsOn_one": "已启用 {{active}}/{{count}} 个英雄音效",
-    "soundsOn_other": "已启用 {{active}}/{{count}} 个英雄音效",
-    "extrasOn_one": "已启用 {{active}}/{{count}} 个其他模组",
-    "extrasOn_other": "已启用 {{active}}/{{count}} 个其他模组",
     "skinsSection": "皮肤",
     "skinsHint": "点击皮肤即可穿戴，每次只能显示一个皮肤。",
     "skinsHintMultiple": "点击皮肤即可开启或关闭，可同时启用多个。",
     "equipped": "已穿戴",
-    "emptyTitle": "没有 {{hero}} 的皮肤",
-    "emptyHint": "从模组商店下载皮肤后，它会显示在这里并可直接穿戴。在此之前，{{hero}} 将保持原始外观。",
-    "assignDownloaded": "指定已下载的模组",
     "notListed": "已下载的皮肤没有出现在列表中？",
     "notListedLink": "将其指定给 {{hero}}",
-    "popularTitle": "{{hero}} 热门皮肤",
-    "popularHint": "模组商店中下载量最高的 {{hero}} 皮肤",
-    "seeAll": "查看全部",
     "playSound": "播放预览",
     "pauseSound": "暂停预览",
     "noSoundPreview": "暂无音频预览",
@@ -1217,7 +1203,12 @@
       "failedHint": "并非所有皮肤都能解码，异常或损坏的模型可能加载失败，但该皮肤仍可正常安装并在游戏内使用。",
       "retry": "请重试",
       "on": "显示所选皮肤",
-      "off": "已关闭，不加载模型"
+      "off": "已关闭，不加载模型",
+      "hide": ""
+    },
+    "settings": {
+      "open": "",
+      "title": ""
     },
     "modActions": "模组操作",
     "removeFromHero": "从 {{hero}} 移除",
@@ -1241,11 +1232,14 @@
       "inactiveSummary": "已关闭，皮肤将保持你的当前设置",
       "activeSummary_one": "{{count}} 位英雄每次启动都会随机获得皮肤",
       "activeSummary_other": "{{count}} 位英雄每次启动都会随机获得皮肤",
-      "managePools": "管理所有英雄的随机池",
-      "selectAllHeroes": "选中所有英雄的全部皮肤",
-      "includeDefaultAll": "为所有英雄纳入默认皮肤",
-      "excludeDefaultAll": "为所有英雄排除默认皮肤",
-      "clearAll": "清空整个选择",
+      "bulkTitle": "",
+      "bulkDescription": "",
+      "addAllSkins": "",
+      "addDefaultSkins": "",
+      "clearAll": "",
+      "clearPoolsTitle": "",
+      "clearPoolsDescription": "",
+      "clearPoolsAction": "",
       "heroActive_one": "每次启动从 {{count}} 个中随机",
       "heroActive_other": "每次启动从 {{count}} 个中随机",
       "randomize": "随机选择",
@@ -1254,7 +1248,7 @@
       "poolCount": "{{count}}/{{total}}",
       "poolHint": "每次启动 Deadlock 时，你的英雄都会从此随机池中随机穿戴一款皮肤。",
       "poolNeedsMore": "请至少选择 2 款皮肤以随机切换 {{hero}} 的外观。",
-      "poolOff": "请在顶部开启“皮肤随机器”以使用此随机池。",
+      "poolOff": "",
       "selectAll": "全选",
       "clear": "清空",
       "done": "完成",
@@ -1618,7 +1612,8 @@
     "abandoned": "已放弃",
     "unranked": "无段位",
     "unknownPlayer": "未知玩家",
-    "signedIn": "已登录",
+    "signedIn": "",
+    "steamAccounts": "",
     "settings": {
       "matchSync": "比赛数据共享"
     },
@@ -1925,7 +1920,7 @@
       },
       "toolbar": {
         "title": "正在编辑统计面板",
-        "hint": "拖动小组件手柄可移动位置，拖动右下角可调整大小，点击标签页旁的铅笔图标可重命名、移动或删除当前标签页。",
+        "hint": "",
         "reset": "恢复默认",
         "cancel": "取消",
         "save": "保存"
@@ -4777,8 +4772,20 @@
         "top": "{{hero}}，最高优先"
       },
       "currentTier": "（当前）",
-      "hotSwapConfirmTitle": "开启实验性选项？",
-      "hotSwapConfirmDescription": "应用会将皮肤添加到游戏地图的临时副本中。该功能目前仅在私人比赛中经过测试。Valve 可以远程校验游戏文件，因此你的账户可能面临处罚风险。如果在应用关闭期间 Deadlock 进行了更新，这些副本可能会过期，直到你重新打开应用。应用会在游戏关闭后、启动游戏前以及你关闭此选项时自动删除这些副本。",
+      "hotSwapConfirmTitle": "",
+      "hotSwapConfirmDescription": "",
+      "hotSwapConfirmSteps": {
+        "pick": "",
+        "load": "",
+        "keep": ""
+      },
+      "hotSwapEnabledToast": "",
+      "hotSwapEnabledToastBody": "",
+      "hotSwapConfirmRisks": {
+        "penalty": "",
+        "tested": "",
+        "outdated": ""
+      },
       "hotSwapConfirmAction": "开启",
       "iconHud": {
         "name": "英雄皮肤头像",
@@ -4816,9 +4823,11 @@
     },
     "dmm": {
       "host": "Deadlock Mod Manager",
-      "connectDescription": "使用 Steam 登录 Deadlock Mod Manager，即可添加好友并与他们共享皮肤。",
+      "connectDescription": "",
       "friendsCount_one": "{{count}} 位好友",
-      "friendsCount_other": "{{count}} 位好友"
+      "friendsCount_other": "{{count}} 位好友",
+      "friendsWithoutSteam_one": "",
+      "friendsWithoutSteam_other": ""
     },
     "onboarding": {
       "intro": {
@@ -5078,22 +5087,21 @@
       },
       "hotSwap": {
         "title": "在比赛间隙切换皮肤",
-        "pill": "实验性",
         "descriptionOff": "在“英雄皮肤”页面即可为下一场比赛选择皮肤，无需重启 Deadlock。开启前请阅读实验性功能警告。",
-        "descriptionOn": "皮肤更改将从你的下一场比赛开始生效，并在关闭游戏后保持装备状态。关闭此选项将放弃待生效的选择。",
+        "descriptionOn": "",
         "sharedTiming": "你在“英雄皮肤”中的设置将决定你所选的皮肤以及从好友接收的皮肤何时生效。",
         "guard": {
           "title": "匹配期间暂停切换（推荐）",
-          "description": "从开始排队或在队伍中点击“就绪”起，直至你返回大本营期间暂停切换；控制台日志不可用时也会暂停。你仍可在自己发起的自定义比赛中切换皮肤。"
+          "description": ""
         },
         "nativeCards": {
           "title": "更新“选择英雄”与加载界面图像（可能导致崩溃）",
-          "description": "皮肤更改也会显示在“选择英雄”和加载界面中。这些图像在大多数比赛中都会变动，每次变动都可能导致 Deadlock 崩溃。即使关闭此选项，该风险也会持续到你重启游戏为止。"
+          "description": ""
         },
         "iconHud": {
           "title": "更新游戏内头像",
-          "description": "切换皮肤时同步更新顶部栏和击杀播报中的头像。应用会在你下次启动模组版时，基于游戏当前 HUD 生成“英雄皮肤头像”模组。禁用或删除该模组将会关闭此选项。",
-          "ranked": "即使暂停了皮肤切换，“英雄皮肤头像”仍会保持启用状态。游玩天梯前请关闭此选项并重启 Deadlock。"
+          "description": "",
+          "ranked": ""
         },
         "status": {
           "gameClosed": "将在启动游戏后开始生效。",
@@ -5277,9 +5285,9 @@
       },
       "dmm": {
         "noSteam": {
-          "title": "使用 Steam 登录以启用“小队”",
-          "body": "系统会先退出你当前的 DMM 账户，再使用 Steam 登录。你此电脑上的模组与配置文件均会保留。",
-          "action": "改用 Steam 登录",
+          "title": "",
+          "body": "",
+          "action": "",
           "notNow": "暂不"
         }
       },
@@ -5317,7 +5325,7 @@
       "loading": "正在加载你的小队",
       "empty": {
         "title": "你的小队目前只有你一人",
-        "body": "通过 Steam 个人资料添加好友。对方接受后，就会和他们的皮肤一起显示在这里。",
+        "body": "",
         "addFriends": "添加好友"
       },
       "memberEmpty": {
@@ -5441,7 +5449,7 @@
         },
         "risk": {
           "title": "在比赛间隙切换皮肤为实验性功能",
-          "description": "Valve 可能会检测游戏文件，因此你的账户存在受到处罚的风险。该切换功能目前仅在私人比赛中测试过。默认情况下，在匹配期间以及由队伍中其他成员创建的自定义游戏中会自动暂停切换。",
+          "description": "",
           "notNow": "暂不",
           "turnOn": "仍要开启"
         }
@@ -5476,6 +5484,11 @@
     "liveHint": "每位英雄可选用一款皮肤。关闭游戏后仍会保留已选皮肤。",
     "restartSubtitle": "更改将在重启 Deadlock 后生效。",
     "settings": "下一场比赛设置",
+    "switch": {
+      "title": "",
+      "off": "",
+      "on": ""
+    },
     "windowsOnly": "仅 Windows 支持在比赛间隙切换皮肤。",
     "picked": "待切换的皮肤",
     "now": "当前",
@@ -5557,6 +5570,7 @@
     }
   },
   "settings": {
+    "subtitle": "",
     "searchPlaceholder": "搜索设置",
     "searchNoResults": "没有匹配的设置",
     "language": "语言",
@@ -7198,7 +7212,8 @@
     "signingIn": "登录中…",
     "pleaseEnterCode": "请输入代码",
     "pasteCodePlaceholder": "在此粘贴你的代码…",
-    "authorizationCodeLabel": "授权码"
+    "authorizationCodeLabel": "授权码",
+    "signOut": ""
   },
   "table": {
     "name": "名称",
@@ -10148,7 +10163,7 @@
     },
     "wardrobe": {
       "title": "无需重启 Deadlock 即可切换皮肤",
-      "body": "开启此实验性选项，即可直接在此为下一场比赛挑选皮肤。即使关闭了“小队”功能也能正常使用。"
+      "body": ""
     },
     "skinRandomizer": {
       "title": "随机切换你的皮肤",
@@ -10400,15 +10415,21 @@
   },
   "friends": {
     "open": "好友",
+    "refresh": "",
+    "openWaiting_one": "",
+    "openWaiting_other": "",
     "title": "好友",
     "signedInAs": "已登录为 {{name}}",
     "loading": "正在加载好友…",
     "loadFailed": "无法加载好友列表，请稍后重试。",
-    "steamRequired": "添加好友需要通过 Steam 账号，但你的 Steam 账号尚未关联。请退出登录，然后使用 Steam 重新登录。",
+    "steamOptional": "",
+    "linkSteam": "",
     "emptyTitle": "暂无好友",
-    "emptyBody": "向好友获取其 Steam 个人资料链接或 SteamID64，并粘贴到上方输入框。对方接受后，你们就能在“小队”中共享皮肤。",
+    "emptyBody": "",
     "playingWithYou": "正在与你同玩",
+    "noSteam": "",
     "remove": "移除 {{name}}",
+    "removed": "",
     "status": {
       "online": "在线",
       "offline": "离线",
@@ -10421,15 +10442,28 @@
     },
     "add": {
       "label": "添加好友",
-      "placeholder": "Steam 个人资料链接或 SteamID64",
-      "submit": "发送好友请求",
-      "invalid": "请粘贴 Steam 个人资料链接（包括自定义链接，如 steamcommunity.com/id/…）或 17 位 SteamID64。",
+      "placeholder": "",
+      "invalid": "",
       "vanitySignIn": "登录以使用自定义个人资料链接",
       "lookupFailed": "无法查询该 Steam 个人资料，请稍后再试。",
-      "self": "这是你自己的 Steam 账号。",
-      "sent": "请求已发送。如果对方也在使用 Deadlock Mod Manager，可在其好友面板中接受。",
+      "self": "",
+      "sent": "",
       "accepted": "对方之前已向你发送过请求，你们现在已是好友。",
-      "alreadyFriends": "你们已经是好友了。"
+      "alreadyFriends": "你们已经是好友了。",
+      "unknownVanity": "",
+      "limitReached": "",
+      "accountRequired": "",
+      "send": "",
+      "steamUser": "",
+      "steamProfile": "",
+      "discordId": "",
+      "discordUsername": "",
+      "isFriend": "",
+      "searching": "",
+      "noResults": "",
+      "searchFailed": "",
+      "searchRateLimited": "",
+      "usernameHint": ""
     },
     "requests": {
       "incoming": "收到的请求（{{count}}）",
@@ -10437,7 +10471,10 @@
       "accept": "接受 {{name}}",
       "decline": "拒绝 {{name}}",
       "withdraw": "撤回发给 {{name}} 的请求",
-      "loadFailed": "无法加载好友请求，请稍后重试。"
+      "loadFailed": "无法加载好友请求，请稍后重试。",
+      "arrived": "",
+      "arrivedMany": "",
+      "view": ""
     },
     "myHeroes": {
       "title": "你的英雄与皮肤",
@@ -10445,7 +10482,8 @@
       "mains_other": "好友将获取你 {{count}} 位常用英雄的皮肤。",
       "noMains": "选择你的常用英雄，让好友仅获取你常玩英雄的皮肤。",
       "notSharing": "你已在“小队”页面关闭皮肤共享。",
-      "editMains": "常用英雄"
+      "editMains": "常用英雄",
+      "noSteam": ""
     },
     "squads": {
       "experimentalOff": "请在“设置 → 实验性”中开启“小队”，这样好友的皮肤才会显示在你的游戏中。",
@@ -10454,18 +10492,60 @@
       "use": "在“小队”中使用我的 DMM 账号",
       "howItWorks": "你们一起游玩过之后，好友的皮肤将从下一场比赛开始生效。请在“统计 → 实时”中启用实时记分板桥接。",
       "open": "打开小队",
-      "switchTitle": "改用你的 DMM 账号而非自建服务器？"
+      "switchTitle": "",
+      "switchDescription": "",
+      "switchAction": ""
+    },
+    "accounts": {
+      "title": "",
+      "linked": "",
+      "link": "",
+      "linkProvider": "",
+      "loadFailed": ""
+    },
+    "howToAdd": {
+      "title": "",
+      "steam": "",
+      "discord": "",
+      "copy": "",
+      "copyFailed": "",
+      "none": ""
+    },
+    "search": {
+      "toggle": "",
+      "description": ""
     },
     "errors": {
       "unauthorized": "请重新登录 Deadlock Mod Manager。",
-      "forbidden": "无法执行此操作：可能已达到好友上限，或尚未关联你的 Steam 账号。",
+      "forbidden": "",
       "notFound": "该好友请求或好友已不存在。",
-      "unavailable": "无法连接到 Deadlock Mod Manager，请稍后重试。"
+      "unavailable": "无法连接到 Deadlock Mod Manager，请稍后重试。",
+      "steamNotLinked": "",
+      "limitReached": "",
+      "accountRequired": "",
+      "self": "",
+      "rateLimited": ""
     },
     "removeConfirm": {
       "title": "要移除 {{name}} 吗？",
       "description": "你们将不再看到彼此的皮肤与状态。如需重新成为好友，需由其中一方重新发送请求。",
       "action": "移除好友"
     }
+  },
+  "accountLink": {
+    "waiting": "",
+    "openFailed": "",
+    "linked": "",
+    "alreadyLinked": "",
+    "cancelled": "",
+    "expired": "",
+    "failed": "",
+    "failedDiscord": "",
+    "conflict": {
+      "title": "",
+      "description": "",
+      "switch": ""
+    },
+    "switchFailed": ""
   }
 }
