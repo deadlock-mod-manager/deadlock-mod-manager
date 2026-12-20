@@ -2,6 +2,7 @@ import type { SapphireClient } from "@sapphire/framework";
 import { featureFlagDefinitions } from "@/config/feature-flags";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { DiscordProfileSyncProcessor } from "@/processors/discord-profile-sync.processor";
 import { DocumentationSyncProcessor } from "@/processors/documentation-sync.processor";
 import { ForumCleanupProcessor } from "@/processors/forum-cleanup.processor";
 import { NightlyTestersSyncProcessor } from "@/processors/nightly-testers-sync.processor";
@@ -74,6 +75,14 @@ export class BotStartupService {
       name: SourceDirectoryAnnouncementsProcessor.name,
       pattern: SourceDirectoryAnnouncementsProcessor.cronPattern,
       processor: SourceDirectoryAnnouncementsProcessor.instance,
+    });
+
+    logger.info("Defining Discord profile sync cron job");
+    await cronService.defineJob({
+      name: DiscordProfileSyncProcessor.name,
+      pattern: DiscordProfileSyncProcessor.cronPattern,
+      processor: DiscordProfileSyncProcessor.instance,
+      jobOptions: { attempts: 1 },
     });
 
     if (!env.AI_SUPPORT_ENABLED) {
