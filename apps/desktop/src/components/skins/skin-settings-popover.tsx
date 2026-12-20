@@ -4,9 +4,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@deadlock-mods/ui/components/popover";
-import { Shuffle } from "@deadlock-mods/ui/icons";
-import { SlidersHorizontalIcon, SwapIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { ArrowLeftRight, Settings, Shuffle } from "@deadlock-mods/ui/icons";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { ModelPreviewToggle } from "@/components/settings/model-preview-toggle";
@@ -37,6 +36,7 @@ export const SkinSettingsPopover = ({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [focusSwap, setFocusSwap] = useState(false);
+  const activeStatusId = useId();
   const randomizerOn = usePersistedStore(
     (state) => showRandomizer && state.skinRandomizerEnabled,
   );
@@ -59,19 +59,20 @@ export const SkinSettingsPopover = ({
           }}
           open={open}>
           <PopoverTrigger asChild>
-            <Button className='gap-2 aria-expanded:bg-accent' variant='outline'>
-              <SlidersHorizontalIcon
-                aria-hidden
-                className='size-4 text-muted-foreground'
-              />
-              {t("skins.settings.title")}
+            <Button
+              aria-describedby={
+                randomizerOn || swapsOn ? activeStatusId : undefined
+              }
+              aria-label={t("skins.settings.title")}
+              className='gap-2 px-3 aria-expanded:border-foreground/25 aria-expanded:bg-accent'
+              variant='outline'>
+              <Settings aria-hidden className='size-4 text-muted-foreground' />
+              {t("skins.settings.open")}
               {(randomizerOn || swapsOn) && (
-                <span className='flex items-center gap-1 text-primary'>
-                  {randomizerOn && <Shuffle aria-hidden className='size-3.5' />}
-                  {swapsOn && (
-                    <SwapIcon aria-hidden className='size-3.5' weight='bold' />
-                  )}
-                  <span className='sr-only'>
+                <span className='ml-0.5 flex h-4 items-center gap-2 border-foreground/20 border-l pl-2.5 text-primary/85 [&_svg]:size-3.5'>
+                  {randomizerOn && <Shuffle aria-hidden />}
+                  {swapsOn && <ArrowLeftRight aria-hidden />}
+                  <span className='sr-only' id={activeStatusId}>
                     {[
                       randomizerOn && t("skins.randomizer.title"),
                       swapsOn && t("wardrobe.switch.title"),
@@ -86,7 +87,7 @@ export const SkinSettingsPopover = ({
           <PopoverContent
             align='end'
             aria-label={t("skins.settings.title")}
-            className='flex max-h-[var(--radix-popover-content-available-height)] w-[360px] max-w-[calc(100vw-2rem)] flex-col divide-y overflow-y-auto rounded-xl p-0 shadow-lg'
+            className='flex max-h-[var(--radix-popover-content-available-height)] w-[368px] max-w-[calc(100vw-2rem)] flex-col divide-y overflow-y-auto rounded-xl px-4 py-0 shadow-xl'
             collisionPadding={16}
             onOpenAutoFocus={(event) => {
               const target =
@@ -97,7 +98,7 @@ export const SkinSettingsPopover = ({
             }}
             sideOffset={8}>
             {showRandomizer && (
-              <section className='flex flex-col gap-3 p-4'>
+              <section className='py-4'>
                 <RandomizerSettings
                   groups={groups}
                   randomizedHeroes={randomizedHeroes}
@@ -105,11 +106,11 @@ export const SkinSettingsPopover = ({
               </section>
             )}
             {swapsSupported && (
-              <section className='flex flex-col gap-3 p-4'>
+              <section className='py-4'>
                 <NextMatchSettings compact />
               </section>
             )}
-            <section className='flex flex-col gap-3 p-4'>
+            <section className='py-4'>
               <ModelPreviewToggle compact />
             </section>
           </PopoverContent>

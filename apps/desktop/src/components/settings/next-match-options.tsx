@@ -54,7 +54,12 @@ export const NextMatchOptions = ({
         status={status}
       />
       {enabled && (
-        <div className='flex flex-col gap-4 border-l-2 pl-4'>
+        <div
+          className={
+            compact
+              ? "flex flex-col gap-3 border-primary/20 border-l pl-3"
+              : "flex flex-col gap-4 border-l-2 pl-4"
+          }>
           <SettingToggleRow
             checked={guard}
             compact={compact}

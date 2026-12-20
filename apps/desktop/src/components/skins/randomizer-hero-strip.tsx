@@ -9,22 +9,19 @@ export const RandomizerHeroStrip = ({ heroes }: { heroes: string[] }) => {
   const rest = heroes.length - shown.length;
 
   return (
-    <ul aria-hidden className='flex items-center -space-x-1.5'>
+    <ul aria-hidden className='flex flex-wrap items-center gap-1'>
       {shown.map((hero, index) => (
         <li
           className='randomizer-deal'
           key={hero}
           style={{ animationDelay: `${index * STAGGER_MS}ms` }}
           title={hero}>
-          <HeroIcon
-            className='size-8 rounded-lg ring-2 ring-background'
-            hero={hero}
-          />
+          <HeroIcon className='size-7 rounded-md bg-muted/60' hero={hero} />
         </li>
       ))}
       {rest > 0 && (
         <li
-          className='randomizer-deal flex size-8 items-center justify-center rounded-lg bg-muted font-medium text-muted-foreground text-xs tabular-nums ring-2 ring-background'
+          className='randomizer-deal flex h-7 min-w-7 items-center justify-center rounded-md px-1 bg-muted font-medium text-muted-foreground text-xs tabular-nums'
           style={{ animationDelay: `${shown.length * STAGGER_MS}ms` }}>
           +{rest}
         </li>

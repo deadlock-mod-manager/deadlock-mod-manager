@@ -110,7 +110,7 @@ export const SettingToggleRow = ({
 
   if (compact) {
     return (
-      <div className='space-y-1.5'>
+      <div className='space-y-1'>
         <div className='flex items-center justify-between gap-3'>
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <Label className='font-semibold text-sm' htmlFor={id}>
@@ -121,7 +121,9 @@ export const SettingToggleRow = ({
           {control}
         </div>
         {description && (
-          <p className='text-muted-foreground text-sm' id={descriptionId}>
+          <p
+            className='text-[13px] leading-5 text-muted-foreground'
+            id={descriptionId}>
             {description}
           </p>
         )}

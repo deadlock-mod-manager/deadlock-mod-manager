@@ -1,5 +1,7 @@
+import { Button } from "@deadlock-mods/ui/components/button";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
+import { useConfirm } from "@/components/providers/alert-dialog";
 import { RandomizerHeroStrip } from "@/components/skins/randomizer-hero-strip";
 import type { HeroModGroup } from "@/lib/mods/hero-mods";
 import { canRandomizeMod } from "@/lib/mods/skin-randomizer";
@@ -17,6 +19,10 @@ export const RandomizerSettings = ({
   randomizedHeroes,
 }: RandomizerSettingsProps) => {
   const { t } = useTranslation();
+  const confirm = useConfirm();
+  const clearSelection = usePersistedStore(
+    (state) => state.clearRandomizerSelection,
+  );
   const enabled = usePersistedStore((state) => state.skinRandomizerEnabled);
   const setEnabled = usePersistedStore(
     (state) => state.setSkinRandomizerEnabled,
@@ -39,6 +45,8 @@ export const RandomizerSettings = ({
   const shuffleableSkins = [...groups.values()].flatMap((group) =>
     group.skins.filter(canRandomizeMod).map((skin) => skin.remoteId),
   );
+  const hasPicks =
+    Object.keys(poolSkins).length > 0 || Object.keys(defaultHeroes).length > 0;
 
   return (
     <div className='flex flex-col gap-3'>
@@ -68,30 +76,51 @@ export const RandomizerSettings = ({
         title={t("skins.randomizer.title")}
       />
       {enabled && heroesWithSkins.length > 0 && (
-        <div className='flex flex-col gap-4 border-l-2 pl-4'>
-          <SettingToggleRow
-            checked={
-              shuffleableSkins.length > 0 &&
-              shuffleableSkins.every((id) => poolSkins[id])
-            }
-            compact
-            description={t("skins.randomizer.shuffleAllDescription")}
-            id='skin-randomizer-all-skins'
-            onCheckedChange={(checked) =>
-              setRandomizerSkins(shuffleableSkins, checked)
-            }
-            title={t("skins.randomizer.selectAllHeroes")}
-          />
-          <SettingToggleRow
-            checked={heroesWithSkins.every((hero) => defaultHeroes[hero])}
-            compact
-            description={t("skins.randomizer.includeDefaultDescription")}
-            id='skin-randomizer-defaults'
-            onCheckedChange={(checked) =>
-              setRandomizerDefaultHeroes(heroesWithSkins, checked)
-            }
-            title={t("skins.randomizer.includeDefault")}
-          />
+        <div className='flex flex-col gap-2 border-primary/20 border-l pl-3'>
+          <div className='space-y-1'>
+            <p className='font-semibold text-sm'>
+              {t("skins.randomizer.bulkTitle")}
+            </p>
+            <p className='text-[13px] leading-5 text-muted-foreground'>
+              {t("skins.randomizer.bulkDescription")}
+            </p>
+          </div>
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              disabled={shuffleableSkins.every((id) => poolSkins[id])}
+              id='skin-randomizer-add-skins'
+              onClick={() => setRandomizerSkins(shuffleableSkins, true)}
+              size='sm'
+              variant='outline'>
+              {t("skins.randomizer.addAllSkins")}
+            </Button>
+            <Button
+              disabled={heroesWithSkins.every((hero) => defaultHeroes[hero])}
+              id='skin-randomizer-add-defaults'
+              onClick={() => setRandomizerDefaultHeroes(heroesWithSkins, true)}
+              size='sm'
+              variant='outline'>
+              {t("skins.randomizer.addDefaultSkins")}
+            </Button>
+            <Button
+              className='text-destructive hover:text-destructive'
+              disabled={!hasPicks}
+              id='skin-randomizer-clear'
+              onClick={async () => {
+                const confirmed = await confirm({
+                  title: t("skins.randomizer.clearPoolsTitle"),
+                  body: t("skins.randomizer.clearPoolsDescription"),
+                  tone: "destructive",
+                  actionButton: t("skins.randomizer.clearPoolsAction"),
+                  cancelButton: t("common.cancel"),
+                });
+                if (confirmed) clearSelection();
+              }}
+              size='sm'
+              variant='ghost'>
+              {t("skins.randomizer.clearAll")}
+            </Button>
+          </div>
         </div>
       )}
     </div>

@@ -19,18 +19,20 @@ import {
 
 const CONFLICT = "skins on at once";
 const swapSwitch = "#toggle-squads-hot-swap";
-const settingsButton = '//button[contains(normalize-space(), "Skin settings")]';
-const allSkins = "#skin-randomizer-all-skins";
-const defaultSkins = "#skin-randomizer-defaults";
+const settingsButton =
+  '//button[@aria-haspopup="dialog" and contains(normalize-space(), "Settings")]';
+const addAllSkins = "#skin-randomizer-add-skins";
+const addDefaultSkins = "#skin-randomizer-add-defaults";
+const clearAllPicks = "#skin-randomizer-clear";
 
 const heroRow = (hero: string) =>
   $(`//button[.//span[normalize-space()="${hero}"]]`);
 
 const openSkinSettings = async () => {
   await $(settingsButton).click();
-  await expect($('[role="dialog"]')).toHaveText(
-    expect.stringContaining("Skin settings"),
-  );
+  await expect(
+    $('[role="dialog"][aria-label="Skin settings"]'),
+  ).toBeDisplayed();
 };
 
 const expectSubtitle = (hero: string, subtitle: string) =>
@@ -73,12 +75,12 @@ const readStatuses = async (world: string) =>
 
 const verifyRandomizerSettings = (world: string) =>
   step(
-    "shuffle-all and default skins fill and clear every hero's picks independently",
+    "bulk actions add to every hero's picks and only a confirmed clear empties them",
     async () => {
       await openSkinSettings();
       const randomizer = await $("#skin-randomizer");
       await expect(randomizer).toHaveAttribute("aria-checked", "false");
-      await expect($(allSkins)).not.toExist();
+      await expect($(addAllSkins)).not.toExist();
       await randomizer.click();
       const { hazeOne, hazeTwo } = heroSkinMods;
       const readPools = async () => {
@@ -88,7 +90,7 @@ const verifyRandomizerSettings = (world: string) =>
           defaults: state.randomizerDefaultHeroes,
         };
       };
-      await $(allSkins).click();
+      await $(addAllSkins).click();
       const { skins } = await observeUntil(
         "Every shuffleable skin joined its hero's picks",
         readPools,
@@ -100,7 +102,8 @@ const verifyRandomizerSettings = (world: string) =>
             })
             .safeParse(saved.skins).success,
       );
-      await $(defaultSkins).click();
+      await expect($(addAllSkins)).toBeDisabled();
+      await $(addDefaultSkins).click();
       await observeUntil(
         "Default skins joined without dropping any skin",
         readPools,
@@ -110,9 +113,19 @@ const verifyRandomizerSettings = (world: string) =>
             defaults: { Haze: true, "Grey Talon": true },
           }),
       );
-      await expect($(allSkins)).toHaveAttribute("aria-checked", "true");
-      await $(defaultSkins).click();
-      await $(allSkins).click();
+      await $(clearAllPicks).click();
+      const confirmation = await $('[role="alertdialog"]');
+      await expect(confirmation).toBeDisplayed();
+      await confirmation.$('//button[normalize-space()="Cancel"]').click();
+      await expect(confirmation).not.toBeDisplayed();
+      await expect(await readPools()).toEqual({
+        skins,
+        defaults: { Haze: true, "Grey Talon": true },
+      });
+      await $(clearAllPicks).click();
+      await $('[role="alertdialog"]')
+        .$('//button[normalize-space()="Clear pools"]')
+        .click();
       await observeUntil("Every pick was cleared", readPools, (saved) =>
         isDeepStrictEqual(saved, { skins: {}, defaults: {} }),
       );
@@ -203,7 +216,7 @@ describe("hero skin active state", () => {
         "the hint points at skin settings without opting in",
         async () => {
           await expect(
-            $("[data-feature-hint]").$("button*=Skin settings"),
+            $("[data-feature-hint]").$("button*=Settings"),
           ).toExist();
           await expect($('[role="dialog"]')).toHaveText(
             expect.stringContaining("Squads off"),
