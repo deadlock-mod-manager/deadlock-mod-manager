@@ -17,6 +17,7 @@ import { LaunchOverlay } from "./components/layout/launch-overlay";
 import { NightlyAdvisoryDialog } from "./components/layout/nightly-advisory-dialog";
 import { Titlebar } from "./components/layout/titlebar";
 import { WhatsNewDialog } from "./components/layout/whats-new-dialog";
+import { WindowResizeHandles } from "./components/layout/window-controls/window-resize-handles";
 import { GlobalAudioPlayer } from "./components/global-audio-player";
 import { ScrollBackButtonProvider } from "./contexts/scroll-back-button-context";
 import { useExternalPluginNotifications } from "./hooks/use-external-plugins";
@@ -72,6 +73,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         <WhatsNewDialog onClose={markVersionAsSeen} />
       </Dialog>
       <NightlyAdvisoryDialog />
+      <WindowResizeHandles />
     </>
   );
 };
