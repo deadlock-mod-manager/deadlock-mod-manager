@@ -1,6 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { WarningCircleIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import { EXPERIMENTAL_FEATURES } from "@/lib/constants";
@@ -26,12 +27,9 @@ const blockedReason = (
   return features[optional] ? null : "feature";
 };
 
-export const FeatureFlagsSettings = ({
-  onOpenFeatures,
-}: {
-  onOpenFeatures: () => void;
-}) => {
+export const FeatureFlagsSettings = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const experimentalFeatures = usePersistedStore(
     (state) => state.experimentalFeatures,
   );
@@ -62,7 +60,7 @@ export const FeatureFlagsSettings = ({
   });
 
   return (
-    <div className='space-y-4'>
+    <div className='divide-y divide-border overflow-hidden rounded-lg border border-border bg-card'>
       {EXPERIMENTAL_FEATURES.filter(
         (feature) => feature !== "plugins" || isPluginsBuilt(),
       ).map((feature) => {
@@ -73,9 +71,7 @@ export const FeatureFlagsSettings = ({
           minimalMode,
         );
         return (
-          <div
-            className='rounded-lg border border-border bg-card p-4'
-            key={feature}>
+          <div className='px-4 py-3.5' key={feature}>
             <SettingToggleRow
               checked={experimentalFeatures[feature]}
               disabled={updateFeature.isPending}
@@ -92,7 +88,11 @@ export const FeatureFlagsSettings = ({
                     {t(`featureFlags.blockedBy.${blockedBy}`)}
                     <Button
                       className='h-auto p-0 text-xs'
-                      onClick={onOpenFeatures}
+                      onClick={() =>
+                        navigate("/settings", {
+                          state: { activeTab: "features" },
+                        })
+                      }
                       size='sm'
                       variant='link'>
                       {t("featureFlags.openFeatures")}

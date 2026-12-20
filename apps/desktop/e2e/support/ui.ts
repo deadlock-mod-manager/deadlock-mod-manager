@@ -25,6 +25,7 @@ export const navigate = (
     | "my-mods"
     | "downloads"
     | "settings"
+    | "experimental"
     | "skins"
     | "stats"
     | "performance",

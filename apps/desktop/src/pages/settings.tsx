@@ -23,7 +23,6 @@ import {
   Archive,
   FileCog,
   Blocks,
-  FlagIcon,
   FolderOpen,
   GamepadIcon,
   Globe,
@@ -54,7 +53,6 @@ import AddSettingDialog from "@/components/settings/add-setting";
 import { AddonsBackupManagement } from "@/components/settings/addons-backup-management";
 import { AutoUpdateToggle } from "@/components/settings/auto-update-toggle";
 import { AutoexecSettings } from "@/components/settings/autoexec-settings";
-import { FeatureFlagsSettings } from "@/components/settings/feature-flags-settings";
 import { FeaturesSettings } from "@/components/settings/features-settings";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
@@ -591,11 +589,6 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   value='logging'
                 />
                 <SettingsNavItem
-                  icon={FlagIcon}
-                  label={t("settings.experimental")}
-                  value='experimental'
-                />
-                <SettingsNavItem
                   icon={Share2Icon}
                   label={t("matchSync.title")}
                   value='match-data'
@@ -1019,17 +1012,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
               description={t("optionalFeatures.description")}
               title={t("optionalFeatures.title")}>
               <FeaturesSettings
-                onOpenExperimental={() => setActiveTab("experimental")}
-              />
-            </Section>
-          </TabsContent>
-
-          <TabsContent className='mt-0 space-y-4' value='experimental'>
-            <Section
-              description={t("featureFlags.description")}
-              title={t("featureFlags.title")}>
-              <FeatureFlagsSettings
-                onOpenFeatures={() => setActiveTab("features")}
+                onOpenExperimental={() => navigate("/experimental")}
               />
             </Section>
           </TabsContent>

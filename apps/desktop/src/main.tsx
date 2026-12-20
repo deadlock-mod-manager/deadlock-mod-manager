@@ -14,6 +14,7 @@ import Collection from "./pages/collection";
 import Crosshairs from "./pages/crosshairs";
 import Dashboard from "./pages/dashboard";
 import Debug from "./pages/debug";
+import Experimental from "./pages/experimental";
 import { DebugViewer } from "./pages/debug-viewer";
 import Contributors from "./pages/contributors";
 import Downloads from "./pages/downloads";
@@ -189,10 +190,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 element={<CustomSettings value='autoexec' />}
                 path='/settings/autoexec'
               />
-              <Route
-                element={<CustomSettings value='experimental' />}
-                path='/settings/experimental'
-              />
+              <Route element={<Experimental />} path='/experimental' />
             </Route>
           </Routes>
         </BrowserRouter>

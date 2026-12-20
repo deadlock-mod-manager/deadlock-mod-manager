@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
-import { openSettings, setSwitch } from "../support/settings-actions";
-import { reveal } from "../support/ui";
+import { setSwitch } from "../support/settings-actions";
+import { navigate, reveal } from "../support/ui";
 
 const shell = 'iframe[title="E2E Probe"]';
 
 describe("External plugin on CEF", () => {
   it("relays worker calls only for the current sandboxed view", async () => {
     const application = await startApplication();
-    await openSettings("experimental");
+    await navigate("experimental");
     await expect($("#experimental-plugins")).toHaveAttribute(
       "aria-checked",
       "false",

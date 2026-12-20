@@ -29,6 +29,7 @@ type SettingsTab = keyof typeof SETTINGS_TAB_LABEL_KEYS;
 /** Former settings tabs that now have their own page; their results open it. */
 const SETTINGS_TAB_ROUTES = new Map<SettingsTab, string>([
   ["plugin", "/plugins/manage"],
+  ["experimental", "/experimental"],
 ]);
 
 type SearchableText = {

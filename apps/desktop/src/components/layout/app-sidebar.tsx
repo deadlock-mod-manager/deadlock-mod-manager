@@ -279,6 +279,14 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       icon: GearIcon,
       group: "app",
     },
+    {
+      id: "experimental",
+      title: () => <span>{t("settings.experimental")}</span>,
+      tooltipLabel: t("settings.experimental"),
+      url: "/experimental",
+      icon: FlagIcon,
+      group: "app",
+    },
     ...(import.meta.env.DEV
       ? [
           {
@@ -297,14 +305,6 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("help.documentation"),
       external: "https://docs.deadlockmods.app/",
       icon: QuestionIcon,
-      group: "app",
-    },
-    {
-      id: "experimental",
-      title: () => <span>{t("settings.experimental")}</span>,
-      tooltipLabel: t("settings.experimental"),
-      url: "/settings/experimental",
-      icon: FlagIcon,
       group: "app",
     },
   ];
