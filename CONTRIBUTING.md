@@ -54,6 +54,10 @@ See [Development with Nix](#development-with-nix) section below for setup instru
 
 The desktop app uses Tauri v3 alpha and [CEF](https://v3.tauri.app/develop/cef/). `pnpm desktop:dev` and `pnpm --filter desktop build` use the workspace Tauri CLI and the root `Cargo.lock`. The first build downloads Chromium. Run direct Cargo commands such as `cargo check --locked` and `cargo test --locked` from `apps/desktop`.
 
+`pnpm desktop:dev` opens the Chrome DevTools Protocol (CDP) on `127.0.0.1:9223`. Local processes can control the app and access your real mod library without authentication. Use `pnpm --filter desktop dev` to run without CDP.
+
+To inspect React renders, set `DMM_REACT_SCAN=1` in the root `.env.local` before starting the dev app. Leave it unset when measuring performance because React Scan adds overhead.
+
 On Windows, install the Visual Studio C++ Build Tools and Windows SDK. On macOS, install Xcode. Both platforms also need CMake and Ninja.
 
 #### Linux System Dependencies

@@ -1,4 +1,6 @@
 import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
+import type { RefObject } from "react";
+import { VirtualGrid } from "@/components/shared/virtual-grid";
 import type { ModGroupActions } from "@/components/my-mods/mod-group-enablement";
 import { LibraryModGroups } from "@/components/my-mods/library-mod-groups";
 import { DraggableLibraryMod } from "@/components/my-mods/draggable-library-mod";
@@ -18,6 +20,7 @@ export const ModsList = ({
   revealMatches,
   showEmptyGroups,
   viewMode,
+  scrollRef,
   conflictStatusByMod,
   onShowConflicts,
   healthById,
@@ -41,6 +44,7 @@ export const ModsList = ({
   revealMatches: boolean;
   showEmptyGroups: boolean;
   viewMode: ViewMode;
+  scrollRef?: RefObject<HTMLDivElement | null>;
   conflictStatusByMod: ReadonlyMap<string, ModConflictStatus>;
   onShowConflicts: () => void;
   /** Points the right-click hint at the first card. */
@@ -59,13 +63,21 @@ export const ModsList = ({
       selectedIds={selection.ids}
       actions={groupActions}
       renderMods={(members, draggable) => (
-        <div
+        <VirtualGrid
+          scrollRef={scrollRef}
+          items={members}
+          placeholderClassName={
+            viewMode === ViewMode.GRID
+              ? "h-[var(--row-height,20rem)]"
+              : "h-[var(--row-height,4.125rem)]"
+          }
           className={
             viewMode === ViewMode.GRID
               ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3"
-              : "flex flex-col gap-2"
-          }>
-          {members.map((mod, index) => {
+              : "grid grid-cols-1 gap-2"
+          }
+          key={viewMode}
+          renderItem={(mod, index) => {
             const selected = selection.ids.has(mod.remoteId);
             return (
               <DraggableLibraryMod
@@ -156,8 +168,8 @@ export const ModsList = ({
                 </div>
               </DraggableLibraryMod>
             );
-          })}
-        </div>
+          }}
+        />
       )}
     />
   );

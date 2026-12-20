@@ -35,6 +35,7 @@ import HeroFilter from "./hero-filter";
 import { SortSelect } from "./sort-select";
 
 type SearchBarProps = {
+  searchId: string;
   trailingActions?: ReactNode;
   className?: string;
   inputGroupClassName?: string;
@@ -85,6 +86,7 @@ const getHeroDisplayName = (hero: string) =>
   hero === "None" ? "General/Other" : hero;
 
 const SearchBar = ({
+  searchId,
   trailingActions,
   className,
   inputGroupClassName,
@@ -211,7 +213,7 @@ const SearchBar = ({
           )}>
           <SearchInput
             className={cn("w-full", searchInputClassName)}
-            id='search'
+            id={searchId}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("mods.searchPlaceholder")}
             value={query}

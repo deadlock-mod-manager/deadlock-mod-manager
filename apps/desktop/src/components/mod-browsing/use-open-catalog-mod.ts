@@ -1,6 +1,6 @@
 import type { ModDto } from "@deadlock-mods/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import { analytics } from "@/lib/analytics";
 import { modContentType, type ModEntryPoint } from "@/lib/analytics/schema";
 import type { CatalogNavigationProps } from "@/lib/mods/mod-detail-navigation";
@@ -22,7 +22,7 @@ const catalogEntryPoint = (
 
 export const useOpenCatalogMod = (props: CatalogNavigationProps) => {
   const { collection = "mods", author, curatedCollection } = props;
-  const navigate = useNavigate();
+  const { navigate } = useApp();
   const queryClient = useQueryClient();
   const searching = usePersistedStore(
     (state) => !!selectStoreFilters(state, collection === "maps").searchQuery,

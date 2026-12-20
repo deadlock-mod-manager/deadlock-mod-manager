@@ -1,5 +1,14 @@
+import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { invoke } from "@tauri-apps/api/core";
-import { createContext, useContext, useEffect, useMemo } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { type NavigateOptions, useNavigate } from "react-router";
 import logger from "@/lib/logger";
 import { notifyRemovedMods } from "@/lib/mods/missing-vpks";
 import { usePersistedStore } from "@/lib/store";
@@ -9,10 +18,12 @@ type AppProviderProps = {
 };
 
 type AppProviderState = {
-  _placeholder?: unknown; // Just a placeholder
+  navigate: (path: `/${string}`, options?: NavigateOptions) => void;
 };
 
-const AppProviderContext = createContext<AppProviderState>({});
+const AppProviderContext = createContext<AppProviderState | undefined>(
+  undefined,
+);
 
 export const AppProvider = ({ children, ...props }: AppProviderProps) => {
   const clearLastJoin = usePersistedStore((s) => s.clearLastJoin);
@@ -112,7 +123,18 @@ export const AppProvider = ({ children, ...props }: AppProviderProps) => {
       });
   }, []);
 
-  const contextValue = useMemo<AppProviderState>(() => ({}), []);
+  // Cards need to navigate on click without subscribing to each route change.
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  useLayoutEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
+  const contextValue = useMemo<AppProviderState>(
+    () => ({
+      navigate: (path, options) => navigateRef.current(path, options),
+    }),
+    [],
+  );
 
   return (
     <AppProviderContext.Provider {...props} value={contextValue}>
@@ -124,7 +146,7 @@ export const AppProvider = ({ children, ...props }: AppProviderProps) => {
 export const useApp = () => {
   const context = useContext(AppProviderContext);
   if (context === undefined) {
-    throw new Error("useApp must be used within a AppProvider");
+    throw new RuntimeError("useApp must be used within an AppProvider");
   }
   return context;
 };

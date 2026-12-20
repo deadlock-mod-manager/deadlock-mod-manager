@@ -55,8 +55,9 @@ import { Radioactive } from "@phosphor-icons/react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
 import { platform } from "@tauri-apps/plugin-os";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { shallow } from "zustand/shallow";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { useThemeOverride } from "@/components/providers/theme-overrides";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
@@ -127,6 +128,7 @@ import { ModsList } from "@/components/my-mods/library/mods-list";
 import PageHeading from "@/components/shared/page-heading";
 
 const PAGE_SIZE = 20;
+const LIBRARY_SEARCH_KEYS = ["name", "description", "author"];
 
 const CONFLICTS_TAB = "conflicts";
 
@@ -157,14 +159,17 @@ const MyMods = () => {
     profileId: string;
     ids: Set<string>;
   } | null>(null);
-  useEffect(() => setSelection(null), [activeProfileId]);
+  const selectionAnchor = useRef<string | null>(null);
+  useEffect(() => {
+    setSelection(null);
+    selectionAnchor.current = null;
+  }, [activeProfileId]);
   const selecting = selection?.profileId === activeProfileId;
   const selectedIds = new Set(
     mods
       .filter((mod) => selecting && selection.ids.has(mod.remoteId))
       .map((mod) => mod.remoteId),
   );
-  const selectionAnchor = useRef<string | null>(null);
   const getOrderedMods = usePersistedStore((state) => state.getOrderedMods);
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
   const modsStorePaginationEnabled = usePersistedStore(
@@ -263,7 +268,6 @@ const MyMods = () => {
     setShowModOrdering(true);
     markFeatureUsed("load-order");
   };
-  const [page, setPage] = useState(0);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedHeroes, setSelectedHeroes] = useState<string[]>([]);
   const [audioQuickFilter, setAudioQuickFilter] =
@@ -296,7 +300,7 @@ const MyMods = () => {
 
   const { results, query, setQuery } = useSearch({
     data: mods,
-    keys: ["name", "description", "author"],
+    keys: LIBRARY_SEARCH_KEYS,
     queryState: {
       query: librarySearchQuery,
       setQuery: setLibrarySearchQuery,
@@ -392,6 +396,30 @@ const MyMods = () => {
     ? Math.ceil(displayMods.length / PAGE_SIZE)
     : 1;
 
+  const pageFilters = {
+    activeProfileId,
+    activeTab,
+    filterMode,
+    sortType,
+    audioQuickFilter,
+    effectiveMapQuickFilter,
+    hideNSFW,
+    hideOutdated,
+    nsfwOnly,
+    query,
+    selectedCategories,
+    selectedHeroes,
+    totalPages,
+  };
+  const [pagination, setPagination] = useState({
+    page: 0,
+    filters: pageFilters,
+  });
+  const { page } = pagination;
+  if (page > 0 && !shallow(pagination.filters, pageFilters)) {
+    setPagination({ page: 0, filters: pageFilters });
+  }
+
   const groupedDisplayMods = useMemo(() => {
     if (modGroups.length === 0) return displayMods;
     const { sections, ungrouped } = groupLibraryMods(displayMods, modGroups);
@@ -443,26 +471,8 @@ const MyMods = () => {
     [activeProfileId],
   );
 
-  // Reset to first page whenever the filtered set changes, and clamp if totalPages shrinks
-  useEffect(() => {
-    setPage(0);
-  }, [
-    activeTab,
-    filterMode,
-    sortType,
-    audioQuickFilter,
-    effectiveMapQuickFilter,
-    hideNSFW,
-    hideOutdated,
-    nsfwOnly,
-    query,
-    selectedCategories,
-    selectedHeroes,
-    totalPages,
-  ]);
-
   const handlePageChange = (newPage: number) => {
-    setPage(newPage);
+    setPagination({ page: newPage, filters: pageFilters });
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -847,6 +857,7 @@ const MyMods = () => {
                   className='sticky top-0 z-30 -my-3 flex w-full flex-col gap-3 border-b border-transparent px-px py-3 transition-colors duration-200 data-[stuck]:border-border/60 data-[stuck]:bg-background'>
                   <div className='min-w-0 overflow-visible [&_input]:border-border/70 [&_input]:bg-background/70 [&_input]:shadow-sm [&_input]:placeholder:text-muted-foreground/90 [&_input]:hover:border-border [&_input]:focus-visible:bg-background'>
                     <SearchBar
+                      searchId='search'
                       className='w-full'
                       filterMode={filterMode}
                       audioQuickFilter={audioQuickFilter}
@@ -969,6 +980,9 @@ const MyMods = () => {
                 {displayMods.length > 0 && (
                   <TabsContent className='mt-0' value={ModFilter.All}>
                     <ModsList
+                      scrollRef={
+                        paginationEnabled ? undefined : scrollContainerRef
+                      }
                       onSelectMod={toggleSelection}
                       selection={modsListSelection}
                       groupActions={{
@@ -994,6 +1008,9 @@ const MyMods = () => {
                 {displayMods.length > 0 && (
                   <TabsContent className='mt-0' value={ModFilter.Enabled}>
                     <ModsList
+                      scrollRef={
+                        paginationEnabled ? undefined : scrollContainerRef
+                      }
                       onSelectMod={toggleSelection}
                       selection={modsListSelection}
                       groupActions={{
@@ -1019,6 +1036,9 @@ const MyMods = () => {
                 {displayMods.length > 0 && (
                   <TabsContent className='mt-0' value={ModFilter.Disabled}>
                     <ModsList
+                      scrollRef={
+                        paginationEnabled ? undefined : scrollContainerRef
+                      }
                       onSelectMod={toggleSelection}
                       selection={modsListSelection}
                       groupActions={{
@@ -1149,4 +1169,4 @@ const MyMods = () => {
   );
 };
 
-export default MyMods;
+export default memo(MyMods);

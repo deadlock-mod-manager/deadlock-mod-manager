@@ -18,8 +18,8 @@ Preconditions:
 
 - Doctor passes, including the `api` check (the catalog needs the API or GameBanana).
 
-- **Open the catalog.** Click `a[href="/mods"]`. Wait for the search input `#search` (placeholder `Search mods or authors`).
-- **Search.** Use `browser_type` into `#search` a term that matches a known mod (for example a hero name). Wait for the result grid to change, then screenshot.
+- **Open the catalog.** Click `a[href="/mods"]`. Wait for the search input `#catalog-search` (placeholder `Search mods or authors`).
+- **Search.** Use `browser_type` to enter a known mod or hero name in `#catalog-search`. Wait for the result grid to change, then screenshot.
 - **Open a result.** Cards are not links. Click one by its title: use `browser_click` with the title ref from `browser_snapshot`. The URL moves to `/mods/<id>`; confirm with `browser_evaluate` `() => location.pathname`, and the page `h1` shows the title.
 - **Files tab.** Click `[role="tab"][id$="-trigger-files"]` (accessible name `Files <count>`). Its `aria-selected` becomes `true`. `browser_snapshot` within `[role="tabpanel"]` lists each archive with its size and MD5.
 - **Proof.** Screenshot of the filtered grid, screenshot and snapshot of the detail page, and the pathname.

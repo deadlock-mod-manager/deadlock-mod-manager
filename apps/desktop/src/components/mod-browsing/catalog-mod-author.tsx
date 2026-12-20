@@ -1,6 +1,6 @@
 import type { ModDto } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import type { ModsCollection } from "@/lib/mods/mod-detail-navigation";
 
 type CatalogModAuthorProps = {
@@ -15,7 +15,7 @@ export const CatalogModAuthor = ({
   linked,
 }: CatalogModAuthorProps) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const { navigate } = useApp();
   const authorId = mod.modAuthorId;
 
   if (!linked || authorId === null) {

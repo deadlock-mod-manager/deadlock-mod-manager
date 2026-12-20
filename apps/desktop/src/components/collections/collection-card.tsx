@@ -1,14 +1,14 @@
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import type { CatalogCollectionDto } from "@/types/generated/CatalogCollectionDto";
 import { CollectionCover } from "./collection-cover";
 
 export const CollectionCard = memo(
   ({ collection }: { collection: CatalogCollectionDto }) => {
     const { t } = useTranslation();
-    const navigate = useNavigate();
+    const { navigate } = useApp();
 
     return (
       <button

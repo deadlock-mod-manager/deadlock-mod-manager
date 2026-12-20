@@ -13,7 +13,6 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "dev": "pnpm tauri dev --config src-tauri/tauri.dev.conf.json",
-    "dev:cdp": "cross-env DMM_DEV_CDP_PORT=9223 pnpm dev",
     "dev:peer": "bun scripts/dev-peer.ts",
     "dev:pair": "bun scripts/dev-peer.ts --pair",
     "dev:light": "pnpm tauri dev --config src-tauri/tauri.dev.conf.json -- --no-default-features",

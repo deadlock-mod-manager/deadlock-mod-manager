@@ -1,14 +1,17 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import Unfonts from 'unplugin-fonts/vite';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const host = process.env.TAURI_DEV_HOST;
+const envDir = path.resolve(__dirname, '../..');
 
 // React Scan must load before React, so inject it ahead of main.tsx in dev only.
 const reactScan = (): Plugin => ({
   name: 'react-scan',
-  apply: 'serve',
+  apply: (_, { command, mode }) =>
+    command === 'serve' &&
+    loadEnv(mode, envDir, 'DMM_REACT_SCAN').DMM_REACT_SCAN === '1',
   transformIndexHtml: () => [
     {
       tag: 'script',
@@ -20,7 +23,7 @@ const reactScan = (): Plugin => ({
 
 // https://vitejs.dev/config/
 export default defineConfig(async () => ({
-  envDir: path.resolve(__dirname, '../..'),
+  envDir,
   plugins: [
     reactScan(),
     react(),
@@ -53,7 +56,7 @@ export default defineConfig(async () => ({
   build: {
     rollupOptions: {
       output: {
-        manualChunks(id) {
+        manualChunks(id: string) {
           const normalizedId = id.replaceAll(path.sep, '/');
           if (normalizedId.includes('/node_modules/three/')) {
             return 'vendor-three';

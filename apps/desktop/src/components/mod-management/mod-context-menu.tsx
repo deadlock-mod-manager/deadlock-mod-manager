@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import { moddingUrl } from "@/lib/modding";
 import { HammerIcon } from "@phosphor-icons/react";
 import {
@@ -63,7 +63,7 @@ export const ModContextMenu = ({
   children,
 }: ModContextMenuProps) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const { navigate } = useApp();
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
   const markFeatureUsed = usePersistedStore((state) => state.markFeatureUsed);
   const profileId = usePersistedStore((state) => state.activeProfileId);
