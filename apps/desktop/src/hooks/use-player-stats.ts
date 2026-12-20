@@ -467,15 +467,15 @@ export const useMatchDetails = (
   };
 };
 
-/** Personas and avatars for everyone in one match: a single batched request. */
-export const useMatchProfiles = (matchId: number, accountIds: number[]) => {
+/** Personas and avatars for a set of accounts: a single batched request. */
+export const useSteamProfiles = (accountIds: number[]) => {
   const ids = useMemo(
     () => [...accountIds].sort((a, b) => a - b),
     [accountIds],
   );
   const query = useStatsQuery(
     {
-      key: `${PLAYER_CACHE_PREFIX}match-profiles:${matchId}`,
+      key: `${PLAYER_CACHE_PREFIX}steam-profiles:${ids.join(",")}`,
       ttl: STATS_TTL.steamProfiles,
       enabled: ids.length > 0,
     },

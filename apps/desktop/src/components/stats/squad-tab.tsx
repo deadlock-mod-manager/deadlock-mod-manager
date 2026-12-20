@@ -2,7 +2,7 @@ import { Card } from "@deadlock-mods/ui/components/card";
 import { Handshake, Swords } from "@deadlock-mods/ui/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PlayerAvatar } from "@/components/stats/account-switcher";
+import { PlayerAvatar } from "@/components/stats/account-menu";
 import { ChartCard } from "@/components/stats/chart-card";
 import { LOSS_COLOR, tint, WIN_COLOR } from "@/components/stats/chart-fx";
 import { PlayerDialog } from "@/components/stats/player-dialog";

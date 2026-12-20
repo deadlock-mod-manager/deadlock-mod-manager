@@ -1277,7 +1277,6 @@
       "allTime": "All time",
       "about": "About stats filters",
       "reset": "Reset",
-      "hint": "These filters apply to standard ranked and unranked matches in History, hero stats, item stats and global comparisons. If you select only an end date, item stats and global comparisons use the preceding 30 days. Squad and some charts use separate filters.",
       "squad": "Squad uses its own available match history. Match mode and date filters do not apply here."
     },
     "tabs": {
@@ -1613,7 +1612,8 @@
     "abandoned": "Abandoned",
     "unranked": "Unranked",
     "unknownPlayer": "Unknown player",
-    "signedIn": "signed in",
+    "signedIn": "Signed in",
+    "steamAccounts": "Steam accounts on this PC",
     "settings": {
       "matchSync": "Match sharing"
     },
@@ -1920,7 +1920,7 @@
       },
       "toolbar": {
         "title": "Editing the dashboard",
-        "hint": "Drag widgets by their handle, resize them from the bottom-right corner, and use the pencil next to the tabs to rename, move or delete the active one.",
+        "hint": "Drag widgets to rearrange them and pull a corner to resize.",
         "reset": "Reset to default",
         "cancel": "Cancel",
         "save": "Save"

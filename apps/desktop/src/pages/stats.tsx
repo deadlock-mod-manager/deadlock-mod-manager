@@ -18,11 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import PageTitle from "@/components/shared/page-title";
-import {
-  AccountSwitcher,
-  accountDisplayName,
-  PlayerAvatar,
-} from "@/components/stats/account-switcher";
+import { AccountMenu } from "@/components/stats/account-menu";
 import { AccountPrompt } from "@/components/stats/account-prompt";
 import { DashboardDataProvider } from "@/components/stats/dashboard/dashboard-context";
 import { DashboardGrid } from "@/components/stats/dashboard/dashboard-grid";
@@ -38,9 +34,10 @@ import {
   widgetNeedsAccount,
   widgetNeedsHistory,
 } from "@/components/stats/dashboard/widget-requirements";
+import { MatchSyncToggle } from "@/components/stats/match-sync-toggle";
 import { StatsFilters } from "@/components/stats/stats-filters";
+import { StatsFreshness } from "@/components/stats/stats-freshness";
 import { StatsHints } from "@/components/stats/stats-hints";
-import { StatsStatus } from "@/components/stats/stats-status";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
 import {
   useHeroCatalog,
@@ -50,6 +47,7 @@ import {
   useStatsRefresh,
 } from "@/hooks/use-player-stats";
 import { useSelectedSteamAccount } from "@/hooks/use-steam-accounts";
+import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import { DEFAULT_TAB_IDS } from "@/lib/stats/dashboard/layout";
 import {
   ALL_TIME_RANGE,
@@ -148,12 +146,12 @@ const Stats = () => {
       hintId='stats-customize'
       onShowMe={startEditing}>
       <Button
-        className='h-9 shrink-0 gap-2 rounded-lg font-semibold'
+        className='h-9 shrink-0 gap-2 rounded-lg font-semibold text-muted-foreground hover:text-foreground'
         data-testid='stats-customize'
         onClick={startEditing}
         size='sm'
         title={t("stats.dashboard.customizeHint")}
-        variant='outline'>
+        variant='ghost'>
         <Pencil className='h-3.5 w-3.5 text-muted-foreground' />
         {t("stats.dashboard.customize")}
       </Button>
@@ -235,81 +233,53 @@ const Stats = () => {
     }
   };
 
-  const displayName = accountDisplayName(stats.profile, account);
-  // The profile panel carries its own switcher, but only while the grid is on
-  // screen; an empty or error state in its place would leave no way to switch.
-  const showsProfile =
-    bodyState === "grid" &&
-    activeTab.widgets.some(
-      (widget) =>
-        widget.source.kind === "panel" && widget.source.panel === "profile",
-    );
-
   return (
     <DashboardDataProvider
       value={{
         accountId,
         isAccountPending: accountsPending,
         account,
-        accounts,
-        onSelectAccount: setAccountId,
         scope,
         stats,
         heroesById,
         rankAssets: rankAssets.data?.data ?? [],
       }}>
       <div className='flex h-full min-h-0 w-full flex-col'>
-        {/* Status (freshness, attribution, match sharing) takes the title row's
-            empty right side, so the row below only has to fit account and tabs. */}
-        <div className='flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 pr-2'>
-          <PageTitle subtitle={t("stats.subtitle")} title={t("stats.title")} />
-          <StatsStatus
-            freshness={
-              hasAccount
-                ? {
-                    fetchedAt: stats.fetchedAt,
-                    isStale: stats.isStale,
-                    isRefreshing,
-                    canRefresh,
-                    onRefresh: refresh,
-                  }
-                : undefined
-            }
-          />
+        <div className='flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4'>
+          <div className='flex flex-wrap items-end gap-x-3 gap-y-1'>
+            <PageTitle
+              subtitle={t("stats.subtitle")}
+              title={t("stats.title")}
+            />
+            {hasAccount && (
+              <StatsFreshness
+                canRefresh={canRefresh}
+                fetchedAt={stats.fetchedAt}
+                isRefreshing={isRefreshing}
+                isStale={stats.isStale}
+                onRefresh={refresh}
+              />
+            )}
+          </div>
+          <div className='flex items-center gap-4'>
+            {hasAccount && (
+              <AccountMenu
+                accounts={accounts}
+                account={account}
+                onSelectAccount={setAccountId}
+                profile={stats.profile}
+              />
+            )}
+            {isMatchSyncBuilt() && <MatchSyncToggle />}
+          </div>
         </div>
 
-        {/* Tabs and filters share one pinned row. The account lives in the
-            Overview's profile panel; tabs without one get a compact chip so
-            switching accounts is always one click away. */}
-        <div className='flex shrink-0 flex-col gap-3 px-4 pr-2 pt-4 pb-4'>
-          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-3'>
+        <div className='flex shrink-0 flex-col gap-3 px-4 pt-5 pb-4'>
+          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-border/60 border-b xl:flex-nowrap'>
             {tabBar}
             {!editing && TabToolbar && <TabToolbar />}
             {!editing && !TabToolbar && (
-              <div className='flex flex-wrap items-center gap-2'>
-                {/* Tabs with the profile panel keep the chip's space, so
-                    switching tabs never moves the filters. */}
-                {hasAccount && (
-                  <div
-                    aria-hidden={showsProfile || undefined}
-                    className={cn(
-                      "flex h-9 min-w-0 items-center gap-2 rounded-lg border border-border/60 pr-1 pl-1.5",
-                      showsProfile && "invisible",
-                    )}>
-                    <PlayerAvatar
-                      className='h-6 w-6'
-                      name={displayName}
-                      profile={stats.profile}
-                    />
-                    <span className='max-w-40 truncate font-medium text-sm'>
-                      {displayName || t("stats.unknownPlayer")}
-                    </span>
-                    <AccountSwitcher
-                      accounts={accounts}
-                      onSelectAccount={setAccountId}
-                    />
-                  </div>
-                )}
+              <div className='flex shrink-0 flex-wrap items-center gap-2 pb-1.5 xl:pb-0'>
                 <StatsFilters
                   mode={mode}
                   onModeChange={setMode}

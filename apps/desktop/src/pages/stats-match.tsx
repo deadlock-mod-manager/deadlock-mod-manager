@@ -34,7 +34,7 @@ import {
   useHeroBaseline,
   useHeroCatalog,
   useMatchDetails,
-  useMatchProfiles,
+  useSteamProfiles,
   usePlayerHistory,
   usePlayerStats,
   useRankAssets,
@@ -232,7 +232,7 @@ const StatsMatch = () => {
     () => (details.match?.players ?? []).map((player) => player.account_id),
     [details.match],
   );
-  const profiles = useMatchProfiles(matchId, playerIds);
+  const profiles = useSteamProfiles(playerIds);
 
   const { previousId, nextId } = useMemo(() => {
     // `matches` is already limited to normal games, so Street Brawl is skipped.

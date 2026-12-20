@@ -16,8 +16,6 @@ export interface DashboardData {
   /** The saved accounts are still loading, so no account is selected yet. */
   isAccountPending: boolean;
   account: SteamAccount | null;
-  accounts: SteamAccount[];
-  onSelectAccount: (accountId: number) => void;
   scope: StatsScope;
   stats: ReturnType<typeof usePlayerStats>;
   heroesById: Map<number, DeadlockHero>;
