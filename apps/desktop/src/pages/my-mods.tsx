@@ -699,7 +699,10 @@ const MyMods = ({ onOpenReinstall }: { onOpenReinstall: () => void }) => {
                 </HintAnchor>
               </HintAnchor>
             </HintAnchor>
-            <DropdownMenuContent align='end'>
+            {/* Hiding the Library mid-exit suspends Radix's animation listener. */}
+            <DropdownMenuContent
+              align='end'
+              className='data-[state=closed]:hidden'>
               <DropdownMenuLabel>
                 {t("myMods.menuSections.library")}
               </DropdownMenuLabel>

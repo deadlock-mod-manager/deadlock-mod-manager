@@ -56,6 +56,7 @@ import {
   reenabledFixRoutes,
 } from "./compatibility-fix-reenabled-fixtures";
 import {
+  nukeChoicesRoutes,
   prepareReinstallChoicesWorld,
   reinstallChoicesRoutes,
 } from "./reinstall-choices-fixtures";
@@ -1122,7 +1123,7 @@ export const scenarios = {
     family: "compatibility",
     spec: "nuke-keeps-choices",
     phases: ["nuke"],
-    routes: reinstallChoicesRoutes,
+    routes: nukeChoicesRoutes,
     prepare: async (world) => prepareReinstallChoicesWorld(world),
   },
   "nuke-purge-failure": {

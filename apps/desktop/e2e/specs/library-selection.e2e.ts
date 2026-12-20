@@ -192,6 +192,7 @@ describe("selected library actions", () => {
       await expect($("h1=Mods Store")).toBeDisplayed();
       await expect($(`[data-library-mod="${second}"]`)).toExist();
       await activateProfile(BETA.name);
+      await expect($(`[data-library-mod="${second}"]`)).not.toExist();
       await navigate("my-mods");
       await expect($(`[data-library-mod="${BETA_MODS[0]}"]`)).toBeDisplayed();
       await expect($(`[data-library-mod="${second}"]`)).not.toExist();

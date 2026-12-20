@@ -166,17 +166,41 @@ const json = <T>(url: string, value: T): FixtureRoute => ({
   body: JSON.stringify(value),
 });
 
-const routes = (origin: string, body: Buffer): FixtureRoute[] => {
-  const files = [
+const downloadFile = (origin: string, id: number, body: Buffer) => ({
+  _idRow: id,
+  _sFile: FILE_NAME,
+  _nFilesize: body.length,
+  _sDownloadUrl: `${origin}/dl/${id}`,
+  _tsDateAdded: DATE,
+  _sMd5Checksum: createHash("md5").update(body).digest("hex"),
+});
+
+export const nukeChoicesRoutes = async () => {
+  const original = await reinstallChoicesRoutes();
+  const replacementId = 910003;
+  const replacement = await createArchive({
+    "blue.vpk": REINSTALLED_PAYLOAD,
+    "red.vpk": profilePayload("red"),
+  });
+  return (origin: string): FixtureRoute[] => [
     {
-      _idRow: FILE_ID,
-      _sFile: FILE_NAME,
-      _nFilesize: body.length,
-      _sDownloadUrl: `${origin}/dl/${FILE_ID}`,
-      _tsDateAdded: DATE,
-      _sMd5Checksum: createHash("md5").update(body).digest("hex"),
+      ...json(`/apiv11/Mod/${REINSTALLED_MOD}/DownloadPage`, {
+        _aFiles: [downloadFile(origin, replacementId, replacement)],
+      }),
+      after: { method: "GET", path: `/dl/${FILE_ID}` },
     },
+    {
+      method: "GET",
+      path: `/dl/${replacementId}`,
+      status: 200,
+      body: replacement,
+    },
+    ...original(origin),
   ];
+};
+
+const routes = (origin: string, body: Buffer): FixtureRoute[] => {
+  const files = [downloadFile(origin, FILE_ID, body)];
   const profile = {
     _idRow: Number(REINSTALLED_MOD),
     _sModelName: "Mod",

@@ -45,6 +45,22 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
     await navigate("my-mods");
 
     await step(
+      "require a fresh review after a Store visit on the same profile",
+      async () => {
+        await reviewPlan();
+        await browser.back();
+        await expect($("h1=Mods Store")).toBeDisplayed();
+        await waitForOverlaysClosed();
+        await navigate("my-mods");
+        const dialog = $('[role="dialog"]');
+        await expect(dialog.$("button=Continue")).toBeDisplayed();
+        await expect(dialog.$("button=Nuke it")).not.toExist();
+        await dialog.$("button=Cancel").click();
+        await waitForOverlaysClosed();
+      },
+    );
+
+    await step(
       "discard a pending confirmation after switching profiles in the Store",
       async () => {
         await reviewPlan();
@@ -101,6 +117,27 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
     assert.equal(summary, "1 of 1 mods restored.");
     assert.deepEqual(afterNuke, ORIGINAL_FILES);
     assert.equal(alert, "originalFiles");
+
+    await step(
+      "cancel a replacement archive's file choice after Back",
+      async () => {
+        await navigate("mods");
+        await navigate("my-mods");
+        const dialog = await reviewPlan();
+        await dialog.$("button=Nuke it").click();
+        const chooseFiles = dialog.$("button=Choose files");
+        await chooseFiles.waitForClickable({ timeout: 30_000 });
+        await chooseFiles.click();
+        await expect(dialog.$("button=Close")).toBeDisabled();
+        await browser.back();
+        await expect($("h1=Mods Store")).toBeDisplayed();
+        const selector = $('[role="dialog"]:has([data-install-file])');
+        await expect(selector.$("button=Install Selected")).toBeDisplayed();
+        await selector.$("button=Cancel").click();
+        await waitForOverlaysClosed();
+        await reinstalled(world, false);
+      },
+    );
 
     await closeApplication(world, runtime.processId);
   });

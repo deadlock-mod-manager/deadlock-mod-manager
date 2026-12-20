@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "@deadlock-mods/ui/icons";
 import { Radioactive, WarningCircle } from "@phosphor-icons/react";
+import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DownloadHealthNotice } from "@/components/downloads/download-health-notice";
@@ -31,7 +32,7 @@ import { isLocalMod } from "@/lib/mods/installed-helpers";
 import { getQueuedDownloads } from "@/lib/mods/mod-variants";
 import { usePersistedStore } from "@/lib/store";
 import { cn, formatSize, formatSpeed } from "@/lib/utils";
-import { ModStatus } from "@/types/mods";
+import { type LocalMod, ModStatus } from "@/types/mods";
 
 const OUTCOME_ICON = {
   pending: { icon: CircleDashed, className: "text-muted-foreground/50" },
@@ -158,10 +159,21 @@ export const NukeReinstallDialog = ({
     (mod) => mod.status === ModStatus.Installing,
   );
 
+  const manualInstall = useMutation({
+    mutationKey: ["library-bulk", "reinstall-files"],
+    networkMode: "always",
+    mutationFn: (mod: LocalMod) =>
+      performInstall(mod, { entryPoint: "reinstall" }),
+  });
+  const choosingFiles = manualInstall.isPending || currentMod !== null;
+  const busy = state.isRunning || choosingFiles;
+
+  if (!open && confirming) setConfirming(false);
+
   const chooseFiles = (remoteId: string) => {
     const mod = localMods.find((m) => m.remoteId === remoteId);
     if (mod) {
-      void performInstall(mod, { entryPoint: "reinstall" });
+      manualInstall.mutate(mod);
     }
   };
 
@@ -202,7 +214,7 @@ export const NukeReinstallDialog = ({
     state.phase === "done" || state.phase === "failed" || backupFailed;
 
   const closeDialog = () => {
-    if (state.isRunning) {
+    if (busy) {
       return;
     }
     onOpenChange(false);
@@ -219,7 +231,7 @@ export const NukeReinstallDialog = ({
     <>
       <Dialog
         onOpenChange={(next) => (next ? onOpenChange(true) : closeDialog())}
-        open={open || state.isRunning}>
+        open={open || busy}>
         <DialogContent className='sm:max-w-lg'>
           <DialogHeader className='flex-row items-start gap-3 space-y-0 text-left'>
             <div className='flex size-10 shrink-0 items-center justify-center rounded-md border border-destructive/30 bg-destructive/10'>
@@ -307,9 +319,7 @@ export const NukeReinstallDialog = ({
                   <div className='divide-y divide-border/50'>
                     {state.mods.map((entry) => (
                       <ModRow
-                        canChooseFiles={
-                          !state.isRunning && !installing && !showFileSelector
-                        }
+                        canChooseFiles={!busy && !installing}
                         entry={entry}
                         key={entry.remoteId}
                         onChooseFiles={chooseFiles}
@@ -396,12 +406,14 @@ export const NukeReinstallDialog = ({
               </Button>
             )}
             {isFinished && summary.failed > 0 && (
-              <Button onClick={retryFailed} variant='outline'>
+              <Button disabled={busy} onClick={retryFailed} variant='outline'>
                 {t("nuke.retryFailed", { count: summary.failed })}
               </Button>
             )}
             {isFinished && (
-              <Button onClick={closeDialog}>{t("common.close")}</Button>
+              <Button disabled={busy} onClick={closeDialog}>
+                {t("common.close")}
+              </Button>
             )}
           </DialogFooter>
         </DialogContent>
