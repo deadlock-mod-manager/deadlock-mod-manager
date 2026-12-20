@@ -1,7 +1,7 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { SERVER_URL } from "@/lib/config";
-import type { AppRouterClient } from "../../../api/src/routers/index";
+import type { AppRouterClient } from "@deadlock-mods/api/routers";
 
 /**
  * Server-side ORPC client for use in loaders and server functions.

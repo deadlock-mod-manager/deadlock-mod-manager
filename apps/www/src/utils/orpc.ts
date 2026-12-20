@@ -2,7 +2,7 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { SERVER_URL } from "@/lib/config";
-import type { AppRouterClient } from "../../../api/src/routers/index";
+import type { AppRouterClient } from "@deadlock-mods/api/routers";
 
 export const link = new RPCLink({
   url: `${SERVER_URL}/rpc`,

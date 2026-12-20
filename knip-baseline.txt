@@ -195,7 +195,6 @@
 ["files","apps/www/src/utils/orpc.server.ts",[["","apps/www/src/utils/orpc.server.ts"]]]
 ["files","packages/logging/src/constants.ts",[["","packages/logging/src/constants.ts"]]]
 ["types","apps/api/src/lib/env.ts",[["","Environment"]]]
-["types","apps/api/src/routers/index.ts",[["","AppRouter"]]]
 ["types","apps/api/src/services/legacy-client-compat.ts",[["","LegacyVpkMod"]]]
 ["types","apps/api/src/services/mod-cache/service.ts",[["","ModCacheInvalidationScope"]]]
 ["types","apps/api/src/services/mod-cache/service.ts",[["","ModSyncCacheInvalidationOptions"]]]
