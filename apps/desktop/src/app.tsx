@@ -61,6 +61,7 @@ import { usePerfBackgroundSync } from "@/hooks/performance/use-perf-background-s
 import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
 import { useSkinRuntimes } from "@/lib/squads/use-skin-runtimes";
 import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
+import { useAccountLinkListener } from "@/lib/auth/account-link-listener";
 
 interface PendingFontInstall {
   modId: string;
@@ -85,6 +86,7 @@ const DeepLinkListener = () => {
 const App = ({ runtime, storage }: AppProps) => {
   const integrations = runtime.integrations;
   useLanguageListener();
+  useAccountLinkListener();
   useCrosshairConfigReconciliation();
   useGameinfoAutoReset();
   useMissingVpkDetection();

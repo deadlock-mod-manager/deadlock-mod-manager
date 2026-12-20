@@ -160,6 +160,8 @@ export const squadInviteSchema = z.object({
  */
 export const squadMemberSchema = z.object({
   steamId: steamId64Schema,
+  /** The member's DMM user; set by the DMM backend only. */
+  userId: z.string().min(1).max(64).optional(),
   sharesSkins: z.boolean(),
   joinedAt: z.string(),
   loadout: ownLoadoutSchema.nullable(),
@@ -247,6 +249,8 @@ export const squadSchema = z.object({
   members: z.array(squadMemberSchema),
   picks: z.array(squadPickSchema).optional(),
   invitations: z.array(friendInvitationSchema).optional(),
+  /** Set by the DMM backend only: friends left out of the squad because they have not linked Steam. */
+  friendsWithoutSteam: z.number().int().nonnegative().optional(),
 });
 
 export const squadsResponseSchema = z.array(squadSchema);

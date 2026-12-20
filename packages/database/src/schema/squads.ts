@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -69,23 +70,33 @@ export type StoredLoadout = {
 export type StoredActivity = { phase: string; heroKey?: string | null };
 
 /** What a user shares with friends over the DMM backend: profile, loadout and presence. */
-export const squadProfiles = pgTable("squad_profile", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  displayName: text("display_name"),
-  mains: jsonb("mains").$type<string[]>(),
-  mainPriorities: jsonb("main_priorities").$type<Record<string, string>>(),
-  sharesSkins: boolean("shares_skins").notNull().default(true),
-  discoverable: boolean("discoverable").notNull().default(false),
-  loadout: jsonb("loadout").$type<StoredLoadout>(),
-  loadoutRevision: integer("loadout_revision").notNull().default(0),
-  loadoutUpdatedAt: timestamp("loadout_updated_at"),
-  lastSeenAt: timestamp("last_seen_at"),
-  inGameAt: timestamp("in_game_at"),
-  activity: jsonb("activity").$type<StoredActivity>(),
-  coPlayers: jsonb("co_players").$type<string[]>(),
-  coPlayersAt: timestamp("co_players_at"),
-});
+export const squadProfiles = pgTable(
+  "squad_profile",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    displayName: text("display_name"),
+    mains: jsonb("mains").$type<string[]>(),
+    mainPriorities: jsonb("main_priorities").$type<Record<string, string>>(),
+    sharesSkins: boolean("shares_skins").notNull().default(true),
+    discoverable: boolean("discoverable").notNull().default(false),
+    /** Opt-in to friend search by `display_name`, separate from `discoverable`. */
+    searchable: boolean("searchable").notNull().default(false),
+    loadout: jsonb("loadout").$type<StoredLoadout>(),
+    loadoutRevision: integer("loadout_revision").notNull().default(0),
+    loadoutUpdatedAt: timestamp("loadout_updated_at"),
+    lastSeenAt: timestamp("last_seen_at"),
+    inGameAt: timestamp("in_game_at"),
+    activity: jsonb("activity").$type<StoredActivity>(),
+    coPlayers: jsonb("co_players").$type<string[]>(),
+    coPlayersAt: timestamp("co_players_at"),
+  },
+  (table) => [
+    index("idx_squad_profile_searchable_name")
+      .on(sql`lower(${table.displayName}) text_pattern_ops`)
+      .where(sql`${table.searchable}`),
+  ],
+);
 
 export type SquadProfileRow = typeof squadProfiles.$inferSelect;

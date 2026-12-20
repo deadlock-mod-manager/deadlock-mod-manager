@@ -49,38 +49,41 @@ const loadoutRateLimit = createUserRateLimitMiddleware({
  * through the same `SYNC_ROUTES`. Squad management, invites and picks are not offered.
  */
 export const squadsSyncRouter = {
-  getSquadsSyncProfile: squadProcedure
+  getSquadsSyncProfile: protectedProcedure
     .route({ method: "GET", path: route(SYNC_ROUTES.me) })
     .output(ownProfileSchema)
-    .handler(async ({ context: { squadCaller } }) => {
-      const profile = await squads.findProfile(squadCaller.userId);
+    .handler(async ({ context }) => {
+      const profile = await squads.findProfile(context.session.user.id);
       return { discoverable: profile?.discoverable ?? false };
     }),
 
-  updateSquadsSyncProfile: squadProcedure
+  updateSquadsSyncProfile: protectedProcedure
     .use(profileRateLimit)
     .route({ method: "PUT", path: route(SYNC_ROUTES.me) })
     .input(updateProfileInputSchema)
     .output(noContentResponseSchema)
-    .handler(async ({ input, context: { squadCaller } }) => {
-      await squads.updateProfile(squadCaller.userId, input);
+    .handler(async ({ input, context }) => {
+      await squads.updateProfile(context.session.user.id, input);
       return null;
     }),
 
-  updateSquadsSyncStatus: squadProcedure
+  /** Anyone signed in reports presence; teammates are Steam IDs, so they count only from a caller with Steam. */
+  updateSquadsSyncStatus: protectedProcedure
     .use(statusRateLimit)
     .route({ method: "PUT", path: route(SYNC_ROUTES.myStatus) })
     .input(updateStatusInputSchema)
     .output(noContentResponseSchema)
-    .handler(async ({ input, context: { squadCaller } }) => {
+    .handler(async ({ input, context }) => {
+      const userId = context.session.user.id;
       const now = new Date();
+      const coPlayers = input.inGame ? (input.coPlayers ?? null) : null;
       await squads.setStatus(
-        squadCaller.userId,
+        userId,
         {
           inGameAt: input.inGame ? now : null,
           activity: input.inGame ? (input.activity ?? null) : null,
-          coPlayers: input.inGame ? (input.coPlayers ?? null) : null,
-          coPlayersAt: input.inGame && input.coPlayers ? now : null,
+          coPlayers,
+          coPlayersAt: coPlayers ? now : null,
         },
         now,
       );

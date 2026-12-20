@@ -1,3 +1,4 @@
+import { accountsRouter } from "./accounts";
 import { announcementsRouter } from "./announcements";
 import { authRouter } from "./auth";
 import { crosshairsRouter } from "./crosshairs";
@@ -21,6 +22,7 @@ import { steamProfilesRouter } from "./steam-profiles";
 import { vpkRouter } from "./vpk";
 
 export const v2Router = {
+  ...accountsRouter,
   ...announcementsRouter,
   ...authRouter,
   ...crosshairsRouter,

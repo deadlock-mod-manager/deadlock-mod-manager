@@ -1,4 +1,4 @@
-import type { FriendRequest } from "@deadlock-mods/shared";
+import type { FriendRequestV3 } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Check, X } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
@@ -12,7 +12,7 @@ export const FriendRequestRow = ({
   request,
   incoming,
 }: {
-  request: FriendRequest;
+  request: FriendRequestV3;
   incoming: boolean;
 }) => {
   const { t } = useTranslation();
@@ -31,21 +31,23 @@ export const FriendRequestRow = ({
       {incoming && (
         <Button
           aria-label={t("friends.requests.accept", { name: request.name })}
+          className='text-muted-foreground hover:text-foreground'
           disabled={busy}
           onClick={() => accept.mutate(request.id)}
           size='icon'
           title={t("friends.requests.accept", { name: request.name })}
-          variant='ghost'>
+          variant='transparent'>
           <Check className='size-4' />
         </Button>
       )}
       <Button
         aria-label={removeLabel}
+        className='text-muted-foreground hover:text-foreground'
         disabled={busy}
         onClick={() => remove.mutate(request.id)}
         size='icon'
         title={removeLabel}
-        variant='ghost'>
+        variant='transparent'>
         <X className='size-4' />
       </Button>
     </li>

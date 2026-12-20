@@ -1,5 +1,6 @@
 import { ProviderError } from "@deadlock-mods/common";
 import {
+  isSteamAvatarUrl,
   type SteamPersona,
   steamId64Schema,
   steamPersonaSchema,
@@ -55,12 +56,6 @@ const callSteamUserApi = async <T>(
     throw new ProviderError(`Steam ${method} answered an unexpected shape`);
   }
   return parsed.data;
-};
-
-const isSteamAvatarUrl = (value: string): boolean => {
-  if (!URL.canParse(value)) return false;
-  const { protocol, hostname } = new URL(value);
-  return protocol === "https:" && hostname.endsWith(".steamstatic.com");
 };
 
 /** The SteamID64 behind a `steamcommunity.com/id/<vanity>` link, or null when no profile uses that name. */

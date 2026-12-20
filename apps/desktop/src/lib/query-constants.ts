@@ -24,6 +24,12 @@ export const HEALTH_DUE_POLL_INTERVAL = 60 * 1000;
 export const REFETCH_INTERVAL_SESSION_RETRY = 5 * 60 * 1000;
 // Squads servers can be self-hosted, so their polls stay this slow.
 export const REFETCH_INTERVAL_SQUADS = 30 * 1000;
+// The friends panel is open briefly and only talks to the DMM API.
+export const REFETCH_INTERVAL_FRIENDS_PANEL = 10 * 1000;
+// Every signed-in client checks for incoming friend requests, also while the
+// friends panel is closed, so regaining focus rechecks at most once a minute.
+export const REFETCH_INTERVAL_FRIEND_REQUESTS = 5 * 60 * 1000;
+export const STALE_TIME_FRIEND_REQUESTS = 60 * 1000;
 export const REFETCH_INTERVAL_GAME_RUNNING = 5 * 1000;
 export const REFETCH_INTERVAL_MOD_UPDATES = 5 * 60 * 1000;
 export const REFETCH_INTERVAL_CATALOG_SYNC = 30 * 60 * 1000;

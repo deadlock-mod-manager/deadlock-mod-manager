@@ -1,8 +1,21 @@
 import { RuntimeError } from "@deadlock-mods/common";
-import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  like,
+  lt,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "../client";
 import { account, user } from "../schema/auth";
+import { providerProfiles } from "../schema/provider-profiles";
 import {
   type SquadProfileRow,
   type StoredLoadout,
@@ -11,12 +24,20 @@ import {
   squadProfiles,
 } from "../schema/squads";
 
+// Nothing caps how many people can ask one user.
+const MAX_LISTED_INCOMING_REQUESTS = 100;
 const STEAM_PROVIDER = "steam";
+const DISCORD_PROVIDER = "discord";
 const steamAccount = alias(account, "steam_account");
+const steamJoin = and(
+  eq(steamAccount.userId, user.id),
+  eq(steamAccount.providerId, STEAM_PROVIDER),
+);
 
+/** `steamId` is null until the user links a Steam account. */
 export type SquadPerson = {
   userId: string;
-  steamId: string;
+  steamId: string | null;
   name: string;
   image: string | null;
 };
@@ -26,9 +47,25 @@ export type SquadFriendRow = SquadPerson & {
   profile: SquadProfileRow | null;
 };
 
+/** `name` is the account name, `displayName` the name chosen in Squads. */
 export type SquadRequestRow = SquadPerson & {
   id: string;
   createdAt: Date;
+  displayName: string | null;
+};
+
+export type FriendTarget = { userId: string };
+
+export type NameSearchRow = {
+  userId: string;
+  name: string;
+  displayName: string | null;
+  image: string | null;
+};
+
+export type DiscordIdentity = {
+  discordId: string;
+  username: string | null;
 };
 
 /** `targetFull` must look like `sent` to the caller, so it does not reveal the target has an account. */
@@ -42,7 +79,12 @@ export type SendFriendRequestResult =
 type ProfileFields = Partial<
   Pick<
     SquadProfileRow,
-    "displayName" | "mains" | "mainPriorities" | "sharesSkins" | "discoverable"
+    | "displayName"
+    | "mains"
+    | "mainPriorities"
+    | "sharesSkins"
+    | "discoverable"
+    | "searchable"
   >
 >;
 
@@ -68,6 +110,8 @@ const lockPair = async (
     .orderBy(user.id)
     .for("update");
 };
+
+const escapeLike = (text: string): string => text.replace(/[\\%_]/g, "\\$&");
 
 const friendCounts = async (
   tx: Transaction,
@@ -114,20 +158,132 @@ export class SquadRepository {
     return row?.steamId ?? null;
   }
 
-  async findBySteamId(steamId: string): Promise<SquadPerson | null> {
+  async findBySteamId(steamId: string): Promise<FriendTarget | null> {
+    return await this.findByAccount(STEAM_PROVIDER, steamId);
+  }
+
+  async findByDiscordId(discordId: string): Promise<FriendTarget | null> {
+    return await this.findByAccount(DISCORD_PROVIDER, discordId);
+  }
+
+  private async findByAccount(
+    providerId: string,
+    accountId: string,
+  ): Promise<FriendTarget | null> {
     const [row] = await this.db
-      .select({
-        userId: user.id,
-        steamId: account.accountId,
-        name: user.name,
-        image: user.image,
-      })
+      .select({ userId: account.userId })
       .from(account)
-      .innerJoin(user, eq(user.id, account.userId))
       .where(
         and(
-          eq(account.providerId, STEAM_PROVIDER),
-          eq(account.accountId, steamId),
+          eq(account.providerId, providerId),
+          eq(account.accountId, accountId),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  async findByDiscordUsername(username: string): Promise<FriendTarget | null> {
+    const [row] = await this.db
+      .select({ userId: account.userId })
+      .from(providerProfiles)
+      .innerJoin(
+        account,
+        and(
+          eq(account.providerId, providerProfiles.providerId),
+          eq(account.accountId, providerProfiles.accountId),
+        ),
+      )
+      .where(
+        and(
+          eq(providerProfiles.providerId, DISCORD_PROVIDER),
+          eq(providerProfiles.username, username),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** A user id addresses only someone who turned on name search. */
+  async findSearchableUser(userId: string): Promise<FriendTarget | null> {
+    const [row] = await this.db
+      .select({ userId: squadProfiles.userId })
+      .from(squadProfiles)
+      .where(
+        and(
+          eq(squadProfiles.userId, userId),
+          eq(squadProfiles.searchable, true),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  async hasAccountOf(
+    userId: string,
+    providerIds: readonly string[],
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: account.id })
+      .from(account)
+      .where(
+        and(
+          eq(account.userId, userId),
+          inArray(account.providerId, [...providerIds]),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /** Opted-in users other than `userId` whose chosen name starts with `prefix`, ignoring case. */
+  async searchByName(
+    userId: string,
+    prefix: string,
+    limit: number,
+  ): Promise<NameSearchRow[]> {
+    return await this.db
+      .select({
+        userId: user.id,
+        name: user.name,
+        displayName: squadProfiles.displayName,
+        image: user.image,
+      })
+      .from(squadProfiles)
+      .innerJoin(user, eq(user.id, squadProfiles.userId))
+      .where(
+        and(
+          eq(squadProfiles.searchable, true),
+          like(
+            sql`lower(${squadProfiles.displayName})`,
+            `${escapeLike(prefix.toLowerCase())}%`,
+          ),
+          ne(squadProfiles.userId, userId),
+        ),
+      )
+      .orderBy(asc(squadProfiles.displayName))
+      .limit(limit);
+  }
+
+  /** The Discord account friends can add the user by, with its username once the bot has synced it. */
+  async findDiscordIdentity(userId: string): Promise<DiscordIdentity | null> {
+    const [row] = await this.db
+      .select({
+        discordId: account.accountId,
+        username: providerProfiles.username,
+      })
+      .from(account)
+      .leftJoin(
+        providerProfiles,
+        and(
+          eq(providerProfiles.providerId, account.providerId),
+          eq(providerProfiles.accountId, account.accountId),
+        ),
+      )
+      .where(
+        and(
+          eq(account.userId, userId),
+          eq(account.providerId, DISCORD_PROVIDER),
         ),
       )
       .limit(1);
@@ -155,13 +311,7 @@ export class SquadRepository {
       })
       .from(squadFriendships)
       .innerJoin(user, eq(user.id, squadFriendships.friendUserId))
-      .innerJoin(
-        steamAccount,
-        and(
-          eq(steamAccount.userId, user.id),
-          eq(steamAccount.providerId, STEAM_PROVIDER),
-        ),
-      )
+      .leftJoin(steamAccount, steamJoin)
       .leftJoin(squadProfiles, eq(squadProfiles.userId, user.id))
       .where(eq(squadFriendships.userId, userId))
       .orderBy(squadFriendships.createdAt);
@@ -176,25 +326,25 @@ export class SquadRepository {
       userId: user.id,
       steamId: steamAccount.accountId,
       name: user.name,
+      displayName: squadProfiles.displayName,
       image: user.image,
     };
-    const steamJoin = and(
-      eq(steamAccount.userId, user.id),
-      eq(steamAccount.providerId, STEAM_PROVIDER),
-    );
     const [incoming, outgoing] = await Promise.all([
       this.db
         .select(columns)
         .from(squadFriendRequests)
         .innerJoin(user, eq(user.id, squadFriendRequests.fromUserId))
-        .innerJoin(steamAccount, steamJoin)
+        .leftJoin(steamAccount, steamJoin)
+        .leftJoin(squadProfiles, eq(squadProfiles.userId, user.id))
         .where(eq(squadFriendRequests.toUserId, userId))
-        .orderBy(squadFriendRequests.createdAt),
+        .orderBy(desc(squadFriendRequests.createdAt))
+        .limit(MAX_LISTED_INCOMING_REQUESTS),
       this.db
         .select(columns)
         .from(squadFriendRequests)
         .innerJoin(user, eq(user.id, squadFriendRequests.toUserId))
-        .innerJoin(steamAccount, steamJoin)
+        .leftJoin(steamAccount, steamJoin)
+        .leftJoin(squadProfiles, eq(squadProfiles.userId, user.id))
         .where(eq(squadFriendRequests.fromUserId, userId))
         .orderBy(squadFriendRequests.createdAt),
     ]);

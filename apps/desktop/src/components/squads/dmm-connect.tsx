@@ -1,11 +1,10 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { LinkBreakIcon, SignInIcon } from "@phosphor-icons/react";
+import { LinkBreakIcon, LinkIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { AccountLinkAction } from "@/components/friends/account-link-action";
 import AuthModal from "@/components/user/auth-modal";
 import { useAuth } from "@/hooks/use-auth";
-import { dmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
-import { useSyncLogin } from "@/lib/sync/use-sync-auth";
 import { SquadsCard } from "./squads-card";
 import { squadButtonVariants } from "./squad-button-variants";
 
@@ -13,8 +12,7 @@ import { squadButtonVariants } from "./squad-button-variants";
 export const DmmConnect = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { isAuthenticated, logout } = useAuth();
-  const login = useSyncLogin();
+  const { isAuthenticated } = useAuth();
 
   if (!isAuthenticated) {
     return (
@@ -45,18 +43,16 @@ export const DmmConnect = () => {
         </div>
       </div>
       <div className='flex flex-wrap items-center gap-2'>
-        <Button
+        <AccountLinkAction
           className={squadButtonVariants({
             size: "prompt",
             variant: "primary",
           })}
-          disabled={login.isPending}
-          icon={<SignInIcon />}
-          onClick={() =>
-            void logout().then(() => login.mutate(dmmSquadsOrigin()))
-          }>
-          {t("squads.states.dmm.noSteam.action")}
-        </Button>
+          icon={<LinkIcon />}
+          label={t("squads.states.dmm.noSteam.action")}
+          provider='steam'
+          variant='default'
+        />
         <Button
           className={squadButtonVariants({
             size: "prompt",

@@ -1,11 +1,11 @@
-import type { FriendRequestsResponse } from "@deadlock-mods/shared";
+import type { FriendRequestsV3Response } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
 import { FriendRequestRow } from "./friend-request-row";
 
 export const FriendRequests = ({
   requests,
 }: {
-  requests: FriendRequestsResponse;
+  requests: FriendRequestsV3Response;
 }) => {
   const { t } = useTranslation();
   const lists = [

@@ -6,6 +6,7 @@ import type {
 import {
   DMM_FRIENDS_SQUAD_ID,
   type Friend,
+  type FriendV3,
   type GameActivity,
   gameActivitySchema,
   loadoutSchema,
@@ -74,18 +75,33 @@ const reportsTeammate = (
   isFresh(profile?.coPlayersAt ?? null, CO_PLAYERS_TTL_MS, now) &&
   (profile?.coPlayers ?? []).includes(steamId);
 
-/** Both sides must report the other as a teammate, so no one can claim to play with someone alone. */
+type Presence = {
+  steamId: string | null;
+  profile: SquadProfileRow | null;
+};
+
+/**
+ * Both sides must report the other as a teammate, so no one can claim to play with someone alone.
+ * Teammates are reported by Steam ID, so someone without Steam never plays with anyone.
+ */
 export const arePlayingTogether = (
-  caller: { steamId: string; profile: SquadProfileRow | null },
-  friend: { steamId: string; profile: SquadProfileRow | null },
+  caller: Presence,
+  friend: Presence,
   now: Date,
 ): boolean =>
+  caller.steamId !== null &&
+  friend.steamId !== null &&
   reportsTeammate(caller.profile, friend.steamId, now) &&
   reportsTeammate(friend.profile, caller.steamId, now);
 
-type Person = Pick<SquadPerson, "steamId" | "name"> & {
+export const hasSteam = <T extends { steamId: string | null }>(
+  person: T,
+): person is T & { steamId: string } => person.steamId !== null;
+
+type Person = Pick<SquadPerson, "userId" | "steamId" | "name"> & {
   profile: SquadProfileRow | null;
 };
+type SteamPerson = Person & { steamId: string };
 
 const presenceOf = (profile: SquadProfileRow | null, now: Date) => {
   const inGame = isFresh(profile?.inGameAt ?? null, IN_GAME_TTL_MS, now);
@@ -104,15 +120,16 @@ const projectFriend = ({ steamId, name, profile }: Person, now: Date) => ({
 });
 
 const toMember = (
-  source: Person & { joinedAt: Date },
+  source: SteamPerson & { joinedAt: Date },
   now: Date,
 ): SquadMember => {
-  const { profile, joinedAt } = source;
-  const { steamId, name, inGame, activity } = projectFriend(source, now);
+  const { userId, steamId, profile, joinedAt } = source;
+  const { name, inGame, activity } = projectFriend(source, now);
   const sharesSkins = profile?.sharesSkins ?? true;
   const mains = parseMains(profile);
   return {
     steamId,
+    userId,
     sharesSkins,
     joinedAt: joinedAt.toISOString(),
     loadout: sharesSkins ? toOwnLoadout(profile) : null,
@@ -126,36 +143,55 @@ const toMember = (
 };
 
 /**
- * The one squad the DMM backend lists: the caller first, then their accepted friends.
- * It never expires and has no picks or invitations, which the DMM backend does not offer.
+ * The one squad the DMM backend lists: the caller first, then their accepted friends with Steam,
+ * since Squads identify members by Steam ID. It never expires and has no picks or invitations,
+ * which the DMM backend does not offer.
  */
 export const toFriendsSquad = (
-  caller: Person,
+  caller: SteamPerson,
   friends: readonly SquadFriendRow[],
   now: Date,
-): Squad => ({
-  id: DMM_FRIENDS_SQUAD_ID,
-  name: "Friends",
-  ownerSteamId: caller.steamId,
-  expiresAt: null,
-  createdAt: now.toISOString(),
-  members: [
-    toMember({ ...caller, joinedAt: now }, now),
-    ...friends.map((friend) => ({
-      ...toMember({ ...friend, joinedAt: friend.since }, now),
-      playingWithMe: arePlayingTogether(caller, friend, now),
-    })),
-  ],
-  picks: [],
-});
+): Squad => {
+  const members = friends.filter(hasSteam);
+  return {
+    id: DMM_FRIENDS_SQUAD_ID,
+    name: "Friends",
+    ownerSteamId: caller.steamId,
+    expiresAt: null,
+    createdAt: now.toISOString(),
+    members: [
+      toMember({ ...caller, joinedAt: now }, now),
+      ...members.map((friend) => ({
+        ...toMember({ ...friend, joinedAt: friend.since }, now),
+        playingWithMe: arePlayingTogether(caller, friend, now),
+      })),
+    ],
+    picks: [],
+    friendsWithoutSteam: friends.length - members.length,
+  };
+};
 
-export const toFriend = (
-  caller: { steamId: string; profile: SquadProfileRow | null },
-  friend: SquadFriendRow,
-  now: Date,
-): Friend => ({
+const friendFields = (caller: Presence, friend: SquadFriendRow, now: Date) => ({
   ...projectFriend(friend, now),
   avatarUrl: friend.image,
   playingWithMe: arePlayingTogether(caller, friend, now),
   since: friend.since.toISOString(),
+});
+
+export const toFriend = (
+  caller: Presence & { steamId: string },
+  friend: SquadFriendRow & { steamId: string },
+  now: Date,
+): Friend => ({
+  ...friendFields(caller, friend, now),
+  steamId: friend.steamId,
+});
+
+export const toFriendV3 = (
+  caller: Presence,
+  friend: SquadFriendRow,
+  now: Date,
+): FriendV3 => ({
+  ...friendFields(caller, friend, now),
+  userId: friend.userId,
 });

@@ -19,14 +19,16 @@ export const MemberRowList = ({ squad }: MemberRowListProps) => {
   const unfriend = useRemoveFriend();
   const friends = squad.members.filter((member) => member.steamId !== steamId);
 
-  const removalOf = (member: SquadMember): MemberRemoval => {
+  const removalOf = (member: SquadMember): MemberRemoval | undefined => {
+    const { userId } = member;
+    if (userId === undefined) return undefined;
     const name = memberLabel(member);
     return {
       label: t("friends.remove", { name }),
       title: t("friends.removeConfirm.title", { name }),
       description: t("friends.removeConfirm.description"),
       action: t("friends.removeConfirm.action"),
-      onConfirm: () => unfriend.mutate(member.steamId),
+      onConfirm: () => unfriend.mutate({ userId, name }),
     };
   };
 

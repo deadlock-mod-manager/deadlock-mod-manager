@@ -17,45 +17,54 @@ type Json = z.infer<ReturnType<typeof z.json>>;
 
 const DMM_FRIENDS_SQUAD_ID = "dmm-friends";
 const SQUADS_PLAYER = {
+  userId: "e2e-squads-user",
   steamId: "76561190000000001",
   name: "E2E Player",
 };
 
-type FriendFixture = {
-  steamId: string;
-  name: string;
+type Person = { userId: string; steamId: string; name: string };
+type FriendFixture = Person & {
   /** The friend's skin, a catalog mod named after its hero. */
   mod: { id: string; name: string; hero: string };
 };
 /** Plays on the user's team, so their skin goes on. */
 export const TEAMMATE: FriendFixture = {
+  userId: "e2e-teammate",
   steamId: "76561190000000002",
   name: "E2E Teammate",
   mod: { id: "930001", name: "E2E Haze Skin", hero: "Haze" },
 };
 /** In a match too, but not with the user, so their skin stays off. */
 export const OPPONENT: FriendFixture = {
+  userId: "e2e-opponent",
   steamId: "76561190000000003",
   name: "E2E Elsewhere",
   mod: { id: "930002", name: "E2E Infernus Skin", hero: "Infernus" },
 };
-export const OFFLINE_FRIEND = {
+export const OFFLINE_FRIEND: Person = {
+  userId: "e2e-offline",
   steamId: "76561190000000004",
   name: "E2E Offline",
 };
 export const REQUESTER = {
   id: "friend_request_01jzz0e2e0000000000000000",
+  userId: "e2e-requester",
   steamId: "76561190000000005",
   name: "E2E Requester",
 };
-export const INVITED = { steamId: "76561190000000006", name: "E2E Invited" };
+export const INVITED: Person = {
+  userId: "e2e-invited",
+  steamId: "76561190000000006",
+  name: "E2E Invited",
+};
 
 export const FRIENDS_API = {
-  me: "/api/v2/friends/me",
-  friends: "/api/v2/friends",
-  requests: "/api/v2/friends/requests",
-  accept: `/api/v2/friends/requests/${REQUESTER.id}/accept`,
-  removeOpponent: `/api/v2/friends/${OPPONENT.steamId}`,
+  me: "/api/v3/friends/me",
+  friends: "/api/v3/friends",
+  requests: "/api/v3/friends/requests",
+  accept: `/api/v3/friends/requests/${REQUESTER.id}/accept`,
+  removeOpponent: `/api/v3/friends/${OPPONENT.userId}`,
+  invitedPersona: `/api/v2/steam/personas/${INVITED.steamId}`,
 };
 const SYNC = "/api/v2/squads-sync/v1";
 export const SQUADS_SYNC_ROUTES = {
@@ -101,9 +110,10 @@ const indexPage = <T extends Json>(records: T[]) => ({
 });
 
 const friend = (
-  person: { steamId: string; name: string },
+  person: Person,
   presence: { online: boolean; inGame: boolean; playingWithMe: boolean },
 ) => ({
+  userId: person.userId,
   steamId: person.steamId,
   name: person.name,
   avatarUrl: null,
@@ -127,23 +137,34 @@ const ACCEPTED = friend(REQUESTER, {
   playingWithMe: false,
 });
 
+const friends = (list: ReturnType<typeof friend>[]) => ({ friends: list });
+
 /** The friends panel's view of the DMM API, which moves on as the user answers. */
 const friendRoutes = (): FixtureRoute[] => {
-  const friends = (list: ReturnType<typeof friend>[]) => ({
-    steamId: SQUADS_PLAYER.steamId,
-    friends: list,
-  });
   const removed = { method: "DELETE", path: FRIENDS_API.removeOpponent };
   const accepted = { method: "POST", path: FRIENDS_API.accept };
   const sent = { method: "POST", path: FRIENDS_API.requests };
   return [
-    json("GET", FRIENDS_API.me, { steamId: SQUADS_PLAYER.steamId }),
+    json("GET", FRIENDS_API.me, {
+      userId: SQUADS_PLAYER.userId,
+      steamId: SQUADS_PLAYER.steamId,
+      discordId: null,
+      discordUsername: null,
+      searchable: false,
+      displayName: null,
+    }),
+    json("GET", FRIENDS_API.invitedPersona, null),
+    json("GET", "/api/v2/account/links", {
+      userId: SQUADS_PLAYER.userId,
+      links: [{ provider: "steam", accountId: SQUADS_PLAYER.steamId }],
+    }),
+    json("GET", `/api/v2/steam/personas/${SQUADS_PLAYER.steamId}`, null),
     // The server answers with the first route that matches.
     json(
       "GET",
       FRIENDS_API.friends,
       friends(
-        [...FRIENDS, ACCEPTED].filter((f) => f.steamId !== OPPONENT.steamId),
+        [...FRIENDS, ACCEPTED].filter((f) => f.userId !== OPPONENT.userId),
       ),
       { after: removed },
     ),
@@ -159,7 +180,7 @@ const friendRoutes = (): FixtureRoute[] => {
         outgoing: [
           {
             id: "friend_request_01jzz0e2e0000000000000001",
-            steamId: INVITED.steamId,
+            userId: INVITED.userId,
             name: INVITED.name,
             avatarUrl: null,
             createdAt: SINCE,
@@ -178,7 +199,7 @@ const friendRoutes = (): FixtureRoute[] => {
       incoming: [
         {
           id: REQUESTER.id,
-          steamId: REQUESTER.steamId,
+          userId: REQUESTER.userId,
           name: REQUESTER.name,
           avatarUrl: null,
           createdAt: SINCE,
@@ -203,6 +224,7 @@ const member = (
   now: string,
 ) => ({
   steamId: person.steamId,
+  userId: person.userId,
   sharesSkins: true,
   joinedAt: SINCE,
   loadout: {
@@ -376,7 +398,7 @@ const catalogRoutes = async () => {
 /** What the app asks for any signed-in user. */
 const signedInRoutes = (): FixtureRoute[] => [
   json("GET", "/api/auth/oauth2/userinfo", {
-    sub: "e2e-squads-user",
+    sub: SQUADS_PLAYER.userId,
     name: SQUADS_PLAYER.name,
   }),
   json("GET", "/api/v2/profile-backups", []),

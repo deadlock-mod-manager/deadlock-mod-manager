@@ -519,6 +519,20 @@
       "when": 1797381647943,
       "tag": "0073_source_directory_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797699395179,
+      "tag": "0074_friends_provider_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797787862495,
+      "tag": "0075_provider_profile_account_fk",
+      "breakpoints": true
     }
   ]
 }

@@ -1,16 +1,16 @@
-import type { Friend } from "@deadlock-mods/shared";
+import type { FriendV3 } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
 import { FriendRow } from "./friend-row";
 import { FriendsEmpty } from "./friends-empty";
 
 type FriendGroup = "inGame" | "online" | "offline";
 
-const groupOf = (friend: Friend): FriendGroup =>
+const groupOf = (friend: FriendV3): FriendGroup =>
   friend.inGame ? "inGame" : friend.online ? "online" : "offline";
 
 const GROUPS: readonly FriendGroup[] = ["inGame", "online", "offline"];
 
-export const FriendList = ({ friends }: { friends: readonly Friend[] }) => {
+export const FriendList = ({ friends }: { friends: readonly FriendV3[] }) => {
   const { t } = useTranslation();
 
   if (friends.length === 0) return <FriendsEmpty />;
@@ -29,7 +29,7 @@ export const FriendList = ({ friends }: { friends: readonly Friend[] }) => {
             </h3>
             <ul className='divide-y'>
               {members.map((friend) => (
-                <FriendRow friend={friend} key={friend.steamId} />
+                <FriendRow friend={friend} key={friend.userId} />
               ))}
             </ul>
           </section>

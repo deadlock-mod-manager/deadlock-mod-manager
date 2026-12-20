@@ -13,6 +13,7 @@ export * from "./mod-licenses";
 export * from "./mods";
 export * from "./policy-rules";
 export * from "./profiles";
+export * from "./provider-profiles";
 export * from "./profile-backups";
 export * from "./quick-answers";
 export * from "./relations";

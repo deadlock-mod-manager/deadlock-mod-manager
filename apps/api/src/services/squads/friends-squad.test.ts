@@ -15,6 +15,7 @@ const profile = (fields: Partial<SquadProfileRow>): SquadProfileRow => ({
   mainPriorities: null,
   sharesSkins: true,
   discoverable: false,
+  searchable: false,
   loadout: null,
   loadoutRevision: 0,
   loadoutUpdatedAt: null,
@@ -84,17 +85,26 @@ describe("toFriendsSquad", () => {
       ...fields,
     }),
   });
-  const caller = { steamId: ME, name: "Me", profile: teammates(FRIEND) };
+  const caller = {
+    userId: "me",
+    steamId: ME,
+    name: "Me",
+    profile: teammates(FRIEND),
+  };
 
-  it("lists the caller first and marks a friend who plays with them", () => {
+  it("lists the caller first, marks a friend who plays with them and counts friends without Steam", () => {
     const squad = toFriendsSquad(
       caller,
-      [friend({ coPlayers: [ME], coPlayersAt: minutesAgo(1) })],
+      [
+        friend({ coPlayers: [ME], coPlayersAt: minutesAgo(1) }),
+        { ...friend({}), userId: "no-steam", steamId: null },
+      ],
       NOW,
     );
     expect(squad.members.map((member) => member.steamId)).toEqual([ME, FRIEND]);
     expect(squad.members[1]?.playingWithMe).toBe(true);
     expect(squad.members[1]?.loadout?.revision).toBe(2);
+    expect(squad.friendsWithoutSteam).toBe(1);
   });
 
   it("hides the loadout of a friend who stopped sharing skins", () => {

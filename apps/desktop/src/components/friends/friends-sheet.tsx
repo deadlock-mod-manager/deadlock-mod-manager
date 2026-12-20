@@ -1,5 +1,4 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
 import {
   Sheet,
   SheetContent,
@@ -13,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import { SteamFriendAvatar } from "@/components/squads/steam-friend-avatar";
 import { FriendsPanel } from "./friends-panel";
+import { LinkedAccounts } from "./linked-accounts";
 
 type FriendsSheetProps = {
   open: boolean;
@@ -60,11 +60,10 @@ export const FriendsSheet = ({
             </SheetDescription>
           </div>
         </SheetHeader>
-        <ScrollArea className='min-h-0 flex-1'>
-          <div className='px-5 py-5'>
-            <FriendsPanel onNavigate={() => onOpenChange(false)} />
-          </div>
-        </ScrollArea>
+        <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5 [&>*]:shrink-0'>
+          <FriendsPanel onNavigate={() => onOpenChange(false)} />
+          <LinkedAccounts userName={userName} />
+        </div>
         <div className='border-t px-3 py-2.5'>
           <Button
             className='text-muted-foreground hover:text-foreground'
@@ -72,7 +71,7 @@ export const FriendsSheet = ({
             onClick={onSignOut}
             size='sm'
             variant='ghost'>
-            {t("auth.signOut", "Sign out")}
+            {t("auth.signOut")}
           </Button>
         </div>
       </SheetContent>

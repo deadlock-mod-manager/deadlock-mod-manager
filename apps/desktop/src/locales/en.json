@@ -4823,9 +4823,11 @@
     },
     "dmm": {
       "host": "Deadlock Mod Manager",
-      "connectDescription": "Sign in to Deadlock Mod Manager with Steam to add friends and share skins with them.",
+      "connectDescription": "Sign in to Deadlock Mod Manager to add friends and share skins with them.",
       "friendsCount_one": "{{count}} friend",
-      "friendsCount_other": "{{count}} friends"
+      "friendsCount_other": "{{count}} friends",
+      "friendsWithoutSteam_one": "{{count}} friend needs to link Steam to join Squads",
+      "friendsWithoutSteam_other": "{{count}} friends need to link Steam to join Squads"
     },
     "onboarding": {
       "intro": {
@@ -5283,9 +5285,9 @@
       },
       "dmm": {
         "noSteam": {
-          "title": "Sign in with Steam to use Squads",
-          "body": "You'll be signed out of your DMM account first, then sign in with Steam. Your mods and profiles stay on this PC.",
-          "action": "Sign in with Steam instead",
+          "title": "Link Steam to use Squads",
+          "body": "Squads use Steam to share skins and see who you play with. Link your Steam account to your Deadlock Mod Manager account.",
+          "action": "Link Steam",
           "notNow": "Not now"
         }
       },
@@ -5323,7 +5325,7 @@
       "loading": "Loading your squad",
       "empty": {
         "title": "Your squad is just you for now",
-        "body": "Add friends by their Steam profile. Once they accept, they show up here with their skins.",
+        "body": "Add friends who have linked Steam. Once they accept, they show up here with their skins.",
         "addFriends": "Add friends"
       },
       "memberEmpty": {
@@ -7210,7 +7212,8 @@
     "signingIn": "Signing in...",
     "pleaseEnterCode": "Please enter a code",
     "pasteCodePlaceholder": "Paste your code here...",
-    "authorizationCodeLabel": "Authorization Code"
+    "authorizationCodeLabel": "Authorization Code",
+    "signOut": "Sign out"
   },
   "table": {
     "name": "Name",
@@ -10412,15 +10415,21 @@
   },
   "friends": {
     "open": "Friends",
+    "refresh": "Refresh friends",
+    "openWaiting_one": "Friends: {{count}} request waiting",
+    "openWaiting_other": "Friends: {{count}} requests waiting",
     "title": "Friends",
     "signedInAs": "Signed in as {{name}}",
     "loading": "Loading friends…",
     "loadFailed": "Your friends could not be loaded. Try again later.",
-    "steamRequired": "Friends are added by Steam account, and yours is not linked. Sign out, then sign in again with Steam.",
+    "steamOptional": "Friends work without Steam. Link Steam to see when you're in a match together and to use Squads.",
+    "linkSteam": "Link Steam",
     "emptyTitle": "No friends yet",
-    "emptyBody": "Ask a friend for their Steam profile link or SteamID64 and paste it above. Once they accept, you can share skins in Squads.",
+    "emptyBody": "Add a friend by name, Steam link, Discord username or ID. Once they accept, you can see when they're online.",
     "playingWithYou": "Playing with you",
+    "noSteam": "{{status}}, hasn't linked Steam",
     "remove": "Remove {{name}}",
+    "removed": "Removed {{name}} from your friends.",
     "status": {
       "online": "Online",
       "offline": "Offline",
@@ -10433,15 +10442,28 @@
     },
     "add": {
       "label": "Add a friend",
-      "placeholder": "Steam profile link or SteamID64",
-      "submit": "Send friend request",
-      "invalid": "Paste a Steam profile link, including custom names like steamcommunity.com/id/…, or a 17-digit SteamID64.",
+      "placeholder": "Name, Steam link, @Discord username, or ID",
+      "invalid": "Type a name of at least {{minLength}} characters, or paste a Steam profile link, Steam ID or Discord ID. Start a Discord username with @.",
       "vanitySignIn": "Sign in to use custom profile links",
       "lookupFailed": "Could not look up that Steam profile. Try again in a moment.",
-      "self": "That is your own Steam account.",
-      "sent": "Request sent. If they use Deadlock Mod Manager, they can accept it from their friends panel.",
+      "self": "That is your own account.",
+      "sent": "If they use Deadlock Mod Manager, they'll see your request.",
       "accepted": "They had already asked you, so you are friends now.",
-      "alreadyFriends": "You are already friends."
+      "alreadyFriends": "You are already friends.",
+      "unknownVanity": "No Steam profile uses that custom name.",
+      "limitReached": "You have reached the limit of {{friends}} friends and {{requests}} open requests.",
+      "accountRequired": "Link Steam or Discord to your account to send friend requests.",
+      "send": "Send request",
+      "steamUser": "Steam user",
+      "steamProfile": "Steam profile",
+      "discordId": "Discord user {{id}}",
+      "discordUsername": "Discord user @{{username}}",
+      "isFriend": "Friends",
+      "searching": "Searching…",
+      "noResults": "No one found by that name.",
+      "searchFailed": "Search is unavailable right now. Try again later.",
+      "searchRateLimited": "Too many searches. Wait a few minutes, then try again.",
+      "usernameHint": "Looking for a Discord username? Start with @"
     },
     "requests": {
       "incoming": "Requests ({{count}})",
@@ -10449,7 +10471,10 @@
       "accept": "Accept {{name}}",
       "decline": "Decline {{name}}",
       "withdraw": "Withdraw the request to {{name}}",
-      "loadFailed": "Your friend requests could not be loaded. Try again later."
+      "loadFailed": "Your friend requests could not be loaded. Try again later.",
+      "arrived": "{{name}} sent you a friend request.",
+      "arrivedMany": "{{count}} new friend requests",
+      "view": "View"
     },
     "myHeroes": {
       "title": "Your heroes and skins",
@@ -10457,7 +10482,8 @@
       "mains_other": "Friends get your skins for your {{count}} main heroes.",
       "noMains": "Pick your main heroes so friends only get the skins for heroes you play.",
       "notSharing": "Sharing your skins is off on the Squads page.",
-      "editMains": "Main heroes"
+      "editMains": "Main heroes",
+      "noSteam": "Link Steam to share your skins with friends."
     },
     "squads": {
       "experimentalOff": "Turn on Squads under Settings → Experimental so your friends' skins show in your game.",
@@ -10470,16 +10496,56 @@
       "switchDescription": "You leave {{host}}: your shared skins and in-game status are removed from it, and your sharing and receiving settings reset.",
       "switchAction": "Switch to DMM account"
     },
+    "accounts": {
+      "title": "Your accounts",
+      "linked": "Linked",
+      "link": "Link",
+      "linkProvider": "Link {{provider}}",
+      "loadFailed": "Your linked accounts could not be loaded. Try again later."
+    },
+    "howToAdd": {
+      "title": "How friends can add you",
+      "steam": "Steam profile link",
+      "discord": "Discord",
+      "copy": "Copy {{label}}",
+      "copyFailed": "Could not copy. Try again.",
+      "none": "Link Steam or Discord so friends can add you."
+    },
+    "search": {
+      "toggle": "Let people find me by name",
+      "description": "People can find you by your display name, {{name}}."
+    },
     "errors": {
       "unauthorized": "Sign in to Deadlock Mod Manager again.",
-      "forbidden": "That is not possible: the friend limit may be reached, or your Steam account is not linked.",
+      "forbidden": "That is not possible right now.",
       "notFound": "That request or friend no longer exists.",
-      "unavailable": "Deadlock Mod Manager could not be reached. Try again later."
+      "unavailable": "Deadlock Mod Manager could not be reached. Try again later.",
+      "steamNotLinked": "Link Steam to use Squads with your friends.",
+      "limitReached": "You have reached the friend limit.",
+      "accountRequired": "Link Steam or Discord to your account to add friends.",
+      "self": "That is your own account.",
+      "rateLimited": "Too many tries. Wait a few minutes, then try again."
     },
     "removeConfirm": {
       "title": "Remove {{name}}?",
       "description": "You stop seeing each other's skins and status. To be friends again, one of you sends a new request.",
       "action": "Remove friend"
     }
+  },
+  "accountLink": {
+    "waiting": "Waiting for your browser…",
+    "openFailed": "Could not open your browser. Try again.",
+    "linked": "{{provider}} is now linked to your account.",
+    "alreadyLinked": "{{provider}} is already linked to your account.",
+    "cancelled": "Linking {{provider}} was cancelled.",
+    "expired": "Linking {{provider}} took too long. Try again.",
+    "failed": "Could not link {{provider}}. Try again.",
+    "failedDiscord": "Could not link Discord. Check that your Discord email is verified, then try again.",
+    "conflict": {
+      "title": "That {{provider}} account belongs to another Deadlock Mod Manager account",
+      "description": "You probably signed in with it before. Switch to that account, or ask on our Discord to merge the two.",
+      "switch": "Switch to that account"
+    },
+    "switchFailed": "Could not switch accounts. Try signing in again."
   }
 }

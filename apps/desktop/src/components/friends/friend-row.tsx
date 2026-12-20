@@ -1,4 +1,4 @@
-import type { Friend } from "@deadlock-mods/shared";
+import type { FriendV3 } from "@deadlock-mods/shared";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { UserMinus } from "@deadlock-mods/ui/icons";
@@ -23,7 +23,7 @@ const STATUS = {
   Record<MemberStatus, { label: string; dot: string }>
 >;
 
-export const FriendRow = ({ friend }: { friend: Friend }) => {
+export const FriendRow = ({ friend }: { friend: FriendV3 }) => {
   const { t } = useTranslation();
   const remove = useRemoveFriend();
   const [confirming, setConfirming] = useState(false);
@@ -61,24 +61,28 @@ export const FriendRow = ({ friend }: { friend: Friend }) => {
         {friend.inGame ? (
           <MemberActivity activity={friend.activity} />
         ) : (
-          <p className='text-muted-foreground text-xs'>{t(statusLabel)}</p>
+          <p className='truncate text-muted-foreground text-xs'>
+            {friend.steamId === null
+              ? t("friends.noSteam", { status: t(statusLabel) })
+              : t(statusLabel)}
+          </p>
         )}
       </div>
       <Button
         aria-label={removeLabel}
-        className='opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+        className='text-muted-foreground opacity-0 hover:text-foreground group-focus-within:opacity-100 group-hover:opacity-100'
         disabled={remove.isPending}
         onClick={() => setConfirming(true)}
         size='icon'
         title={removeLabel}
-        variant='ghost'>
+        variant='transparent'>
         <UserMinus className='size-4' />
       </Button>
       <SquadConfirmDialog
         actionLabel={t("friends.removeConfirm.action")}
         description={t("friends.removeConfirm.description")}
         icon={<UserMinusIcon />}
-        onConfirm={() => remove.mutate(friend.steamId)}
+        onConfirm={() => remove.mutate(friend)}
         onOpenChange={setConfirming}
         open={confirming}
         title={t("friends.removeConfirm.title", { name: friend.name })}

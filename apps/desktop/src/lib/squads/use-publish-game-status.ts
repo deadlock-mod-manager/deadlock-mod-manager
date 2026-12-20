@@ -1,14 +1,18 @@
 import type { GameActivity } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { useLiveTeammates } from "./use-live-teammates";
+import { hasTokens, onTokenChange } from "@/lib/auth/token";
 import logger from "@/lib/logger";
 import {
   REFETCH_INTERVAL_GAME_RUNNING,
   STALE_TIME_POLL,
 } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
-import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
+import {
+  dmmSquadsOrigin,
+  isDmmSquadsOrigin,
+} from "@/lib/sync/dmm-squads-backend";
 import { getGameActivity, isGameRunning } from "@/lib/tauri-commands";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { updateGameStatus } from "./squads-api";
@@ -48,6 +52,10 @@ const sendGameStatus = async (
   }
 };
 
+/** The DMM API takes presence from any signed-in user and ignores teammates from one without Steam. */
+const canSendGameStatus = async (origin: string): Promise<boolean> =>
+  (isDmmSquadsOrigin(origin) && hasTokens()) || isSignedIn(origin);
+
 export const clearRemoteGameStatus = async (origin: string): Promise<void> => {
   await sendGameStatus(origin, false, null);
 };
@@ -56,8 +64,11 @@ export const clearRemoteGameStatus = async (origin: string): Promise<void> => {
 export const usePublishGameStatus = () => {
   const gamePath = usePersistedStore((state) => state.gamePath);
   const syncServerUrl = usePersistedStore(activeSyncServerUrl);
+  const dmmSignedIn = useSyncExternalStore(onTokenChange, hasTokens);
+  const statusOrigin =
+    syncServerUrl ?? (dmmSignedIn ? dmmSquadsOrigin() : null);
   const showWhenInGame = usePersistedStore((state) => state.showWhenInGame);
-  const publishing = syncServerUrl !== null && showWhenInGame;
+  const publishing = statusOrigin !== null && showWhenInGame;
   // The app is usually minimized while the user plays.
   const { data: gameRunning = false } = useQuery({
     queryKey: ["is-game-running"],
@@ -78,21 +89,21 @@ export const usePublishGameStatus = () => {
   const heroKey = snapshot?.heroKey ?? null;
   // Only the DMM backend matches friends by teammates.
   const coPlayers = useLiveTeammates(
-    gameRunning && showWhenInGame && isDmmSquadsOrigin(syncServerUrl),
+    gameRunning && showWhenInGame && isDmmSquadsOrigin(statusOrigin),
   );
   const lastSent = useRef<SentGameStatus | null>(null);
 
   useServerSync(() => {
-    if (syncServerUrl === null && lastSent.current === null) return null;
+    if (statusOrigin === null && lastSent.current === null) return null;
     const activity = knownActivity({ phase, heroKey });
     return {
       debounceMs: GAME_STATUS_DEBOUNCE_MS,
       failure: "Publishing the game status failed",
       sync: async () => {
         const signedIn =
-          syncServerUrl !== null && (await isSignedIn(syncServerUrl));
+          statusOrigin !== null && (await canSendGameStatus(statusOrigin));
         const plan = shouldSendGameStatus({
-          syncServerUrl,
+          syncServerUrl: statusOrigin,
           showWhenInGame,
           signedIn,
           gameRunning,
@@ -102,7 +113,7 @@ export const usePublishGameStatus = () => {
           now: Date.now(),
         });
         if (plan.clear !== null) {
-          if (await isSignedIn(plan.clear)) {
+          if (await canSendGameStatus(plan.clear)) {
             await sendGameStatus(plan.clear, false, null);
           }
           lastSent.current = null;
@@ -125,5 +136,5 @@ export const usePublishGameStatus = () => {
         return () => clearInterval(heartbeat);
       },
     };
-  }, [syncServerUrl, showWhenInGame, gameRunning, phase, heroKey, coPlayers]);
+  }, [statusOrigin, showWhenInGame, gameRunning, phase, heroKey, coPlayers]);
 };

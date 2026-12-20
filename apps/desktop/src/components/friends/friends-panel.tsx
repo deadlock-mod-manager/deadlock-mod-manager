@@ -1,41 +1,52 @@
 import { Separator } from "@deadlock-mods/ui/components/separator";
 import { useTranslation } from "react-i18next";
-import { useFriendRequests, useFriends } from "@/lib/squads/use-friends";
+import {
+  useFriendRequests,
+  useFriends,
+  useFriendsMe,
+} from "@/lib/squads/use-friends";
+import { AccountLinkAction } from "./account-link-action";
 import { AddFriendForm } from "./add-friend-form";
 import { FriendList } from "./friend-list";
 import { FriendRequests } from "./friend-requests";
 import { FriendsSquadsStatus } from "./friends-squads-status";
+import { HowFriendsAddYou } from "./how-friends-add-you";
 import { MyHeroesSection } from "./my-heroes-section";
+import { StatusCallout } from "./status-callout";
 
 export const FriendsPanel = ({ onNavigate }: { onNavigate: () => void }) => {
   const { t } = useTranslation();
+  const me = useFriendsMe();
   const friends = useFriends();
-  const steamId = friends.data?.steamId ?? null;
-  const requests = useFriendRequests(steamId !== null);
+  const requests = useFriendRequests();
 
-  if (friends.isPending) {
+  if (me.isPending || friends.isPending) {
     return (
       <p className='text-muted-foreground text-sm'>{t("friends.loading")}</p>
     );
   }
-  if (friends.isError) {
+  if (me.isError || friends.isError) {
     return (
       <p className='text-destructive text-sm' role='alert'>
         {t("friends.loadFailed")}
       </p>
     );
   }
-  if (steamId === null) {
-    return (
-      <p className='text-muted-foreground text-sm'>
-        {t("friends.steamRequired")}
-      </p>
-    );
-  }
+  const { steamId } = me.data;
 
   return (
     <div className='flex flex-col gap-5'>
-      <AddFriendForm ownSteamId={steamId} />
+      {steamId === null && (
+        <StatusCallout>
+          <p>{t("friends.steamOptional")}</p>
+          <AccountLinkAction
+            label={t("friends.linkSteam")}
+            provider='steam'
+            variant='default'
+          />
+        </StatusCallout>
+      )}
+      <AddFriendForm me={me.data} />
       {requests.isError ? (
         <p className='text-destructive text-sm' role='alert'>
           {t("friends.requests.loadFailed")}
@@ -44,9 +55,10 @@ export const FriendsPanel = ({ onNavigate }: { onNavigate: () => void }) => {
         requests.data && <FriendRequests requests={requests.data} />
       )}
       <FriendList friends={friends.data.friends} />
+      <HowFriendsAddYou me={me.data} />
       <Separator />
       <MyHeroesSection steamId={steamId} />
-      <FriendsSquadsStatus onNavigate={onNavigate} />
+      {steamId !== null && <FriendsSquadsStatus onNavigate={onNavigate} />}
     </div>
   );
 };

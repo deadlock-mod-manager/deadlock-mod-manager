@@ -1,17 +1,11 @@
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@deadlock-mods/ui/components/avatar";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { FriendsButton } from "@/components/friends/friends-button";
 import { FriendsSheet } from "@/components/friends/friends-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import AuthModal from "./auth-modal";
 
 export default function UserMenu() {
-  const { t } = useTranslation();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const [friendsOpen, setFriendsOpen] = useState(false);
 
@@ -35,20 +29,12 @@ export default function UserMenu() {
 
   return (
     <>
-      <button
-        aria-label={t("friends.open")}
-        className='cursor-pointer rounded-full ring-offset-background transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+      <FriendsButton
+        initials={initials}
+        name={user.name || user.email || "User"}
         onClick={() => setFriendsOpen(true)}
-        title={t("friends.open")}
-        type='button'>
-        <Avatar className='size-8'>
-          <AvatarImage
-            src={user.picture || undefined}
-            alt={user.name || user.email || "User"}
-          />
-          <AvatarFallback className='text-xs'>{initials}</AvatarFallback>
-        </Avatar>
-      </button>
+        picture={user.picture}
+      />
       <FriendsSheet
         onOpenChange={setFriendsOpen}
         onSignOut={() => {

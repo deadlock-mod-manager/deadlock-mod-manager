@@ -20,9 +20,11 @@ pub const EVENT_FORGE_LAUNCH: &str = "forge-launch-requested";
 pub const EVENT_REMOTE_INSTALL_PAIR: &str = "remote-install-pair-requested";
 pub const EVENT_SOURCE_INSTALL_REQUESTED: &str = "source-install-requested";
 pub const EVENT_NATIVE_SOURCE_LINK: &str = "native-source-link-requested";
+pub const EVENT_ACCOUNT_LINK_RESULT: &str = "account-link-result";
 
 pub const PATH_OIDC_CALLBACK: &str = "//auth/callback";
 pub const PATH_LEGACY_AUTH_CALLBACK: &str = "//auth-callback";
+pub const PATH_ACCOUNT_LINKED: &str = "//auth/linked";
 
 /// GameBanana's Pair button sends `registerKey,{memberID},{secretKey}`.
 pub const REMOTE_INSTALL_PAIR_PREFIX: &str = "registerKey,";
@@ -40,6 +42,12 @@ pub fn parse_query_params(query: &str) -> HashMap<String, String> {
       Some((key, value))
     })
     .collect()
+}
+
+/// The query of an `auth/linked` deep link, empty when it has none.
+pub fn account_linked_query(data_part: &str) -> Option<&str> {
+  let (path, query) = data_part.split_once('?').unwrap_or((data_part, ""));
+  (path.trim_end_matches('/') == PATH_ACCOUNT_LINKED).then_some(query)
 }
 
 pub fn strip_scheme(url: &str) -> Option<&str> {
@@ -185,6 +193,19 @@ pub fn handle_deep_link_url(
       return Ok(());
     }
   };
+
+  if let Some(query) = account_linked_query(data_part) {
+    let params = parse_query_params(query);
+    emit_to_main_window(
+      app_handle,
+      EVENT_ACCOUNT_LINK_RESULT,
+      serde_json::json!({
+        "provider": params.get("provider"),
+        "result": params.get("result"),
+      }),
+    )?;
+    return Ok(());
+  }
 
   if data_part.starts_with(PATH_OIDC_CALLBACK) {
     if let Some(query_start) = data_part.find('?') {
@@ -393,8 +414,8 @@ pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Err
 #[cfg(test)]
 mod tests {
   use super::{
-    hold_startup_mod_link, parse_query_params, parse_remote_install_pair, strip_scheme,
-    take_startup_mod_link, validate_mod_deep_link,
+    account_linked_query, hold_startup_mod_link, parse_query_params, parse_remote_install_pair,
+    strip_scheme, take_startup_mod_link, validate_mod_deep_link,
   };
   use crate::sync::links::join_query;
 
@@ -421,6 +442,19 @@ mod tests {
     assert_eq!(params["server"], "https://sync.example.com");
     assert_eq!(params["code"], "Ab3_dE-fGh1jKl2mNo3p");
     assert!(validate_mod_deep_link(stripped).is_none());
+  }
+
+  #[test]
+  fn routes_the_account_linked_link_the_done_page_opens() {
+    let stripped =
+      strip_scheme("deadlock-mod-manager://auth/linked?provider=discord&result=conflict")
+        .expect("scheme should be recognised");
+    let params = parse_query_params(account_linked_query(stripped).expect("linked path"));
+    assert_eq!(params["provider"], "discord");
+    assert_eq!(params["result"], "conflict");
+    assert_eq!(account_linked_query("//auth/linked"), Some(""));
+    assert!(account_linked_query("//auth/callback?code=x").is_none());
+    assert!(account_linked_query("//auth/linkedx?provider=steam").is_none());
   }
 
   #[test]

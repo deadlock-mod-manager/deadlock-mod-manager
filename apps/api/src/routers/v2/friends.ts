@@ -17,7 +17,7 @@ import {
   createUserRateLimitMiddleware,
   protectedProcedure,
 } from "../../lib/orpc";
-import { toFriend } from "../../services/squads/friends-squad";
+import { hasSteam, toFriend } from "../../services/squads/friends-squad";
 import { squads } from "../../services/squads/repository";
 import { loadFriendsView } from "../../services/squads/squad-caller";
 import { squadProcedure } from "../../services/squads/squad-procedure";
@@ -45,9 +45,9 @@ export const friendsRouter = {
       const { profile, friends, now } = await loadFriendsView(squads, userId);
       return {
         steamId,
-        friends: friends.map((friend) =>
-          toFriend({ steamId, profile }, friend, now),
-        ),
+        friends: friends
+          .filter(hasSteam)
+          .map((friend) => toFriend({ steamId, profile }, friend, now)),
       };
     }),
 
@@ -59,8 +59,8 @@ export const friendsRouter = {
         context.session.user.id,
       );
       return {
-        incoming: incoming.map(toRequest),
-        outgoing: outgoing.map(toRequest),
+        incoming: incoming.filter(hasSteam).map(toRequest),
+        outgoing: outgoing.filter(hasSteam).map(toRequest),
       };
     }),
 

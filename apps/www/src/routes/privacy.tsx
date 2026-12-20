@@ -296,6 +296,39 @@ function PrivacyComponent() {
                   </a>{" "}
                   in our documentation.
                 </p>
+
+                <h3 className='text-xl font-semibold mt-6 mb-4'>Friends</h3>
+                <p className='text-muted-foreground leading-relaxed mb-4'>
+                  Your friends in the desktop app see the name you show to
+                  friends, your avatar, whether you are online or in game, what
+                  you are doing in the game, such as the hero you are playing,
+                  and your Steam ID if you linked Steam.
+                </p>
+                <ul className='space-y-2 text-muted-foreground ml-6'>
+                  <li className='list-disc'>
+                    <strong className='text-foreground'>
+                      Discord username:
+                    </strong>{" "}
+                    So friends can add you by your Discord username, we store
+                    the username, display name and avatar of the Discord account
+                    you linked
+                  </li>
+                  <li className='list-disc'>
+                    <strong className='text-foreground'>Name search:</strong>{" "}
+                    Only people who turn on "Let people find me by name" appear
+                    when someone searches by name. Results show their name and
+                    avatar, never their Steam or Discord IDs. An avatar that
+                    would reveal a Discord ID is left out
+                  </li>
+                  <li className='list-disc'>
+                    <strong className='text-foreground'>
+                      Adding by Steam or Discord:
+                    </strong>{" "}
+                    When you add someone by Steam profile, Discord ID or Discord
+                    username, the app answers the same way whether or not they
+                    use Deadlock Mod Manager
+                  </li>
+                </ul>
               </section>
 
               <section className='scroll-mt-8'>
