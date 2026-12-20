@@ -134,20 +134,6 @@
     }
   }
 
-  .skins-portrait {
-    display: none;
-  }
-
-  @container hero-banner (width >= 380px) {
-    .skins-portrait {
-      display: flex;
-    }
-
-    .skins-hero-info {
-      margin-right: min(32%, 216px);
-    }
-  }
-
   .gamebanana-description .GreenColor {
     @apply text-green-700 dark:text-green-400;
   }

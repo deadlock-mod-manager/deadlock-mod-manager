@@ -26,7 +26,7 @@ export const HeroSoundsSection = ({
   onDelete,
 }: HeroSoundsSectionProps) => (
   <section className='flex flex-col gap-3'>
-    <HeroSectionHeader count={mods.length} hint={hint} title={title} />
+    <HeroSectionHeader hint={hint} title={title} />
     <div className='overflow-hidden rounded-lg border bg-card'>
       {mods.map((mod) => (
         <HeroSoundRow

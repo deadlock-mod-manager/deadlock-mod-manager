@@ -1,5 +1,5 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { Shuffle } from "@deadlock-mods/ui/icons";
+import { PackagePlus, Plus, Shuffle } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { DefaultSkinCard } from "@/components/skins/default-skin-card";
@@ -32,6 +32,8 @@ interface HeroSkinsSectionProps {
   onWear: (mod: LocalMod | null) => void;
   onRemove: (mod: LocalMod) => void;
   onDelete: (mod: LocalMod) => void;
+  onBrowseSkins: () => void;
+  onAssignMod: () => void;
 }
 
 export const HeroSkinsSection = ({
@@ -47,6 +49,8 @@ export const HeroSkinsSection = ({
   onWear,
   onRemove,
   onDelete,
+  onBrowseSkins,
+  onAssignMod,
 }: HeroSkinsSectionProps) => {
   const { t } = useTranslation();
   const randomizerEnabled = usePersistedStore(
@@ -70,25 +74,24 @@ export const HeroSkinsSection = ({
   const { skins, activeSkins } = group;
   const defaultInPool = randomizerDefaultHeroes[hero] === true;
   const mode = poolMode ? "pool" : "wear";
+  const showRandomizedHint = randomized && !(picker && !picker.concealRoll);
 
   const startPicking = () => {
     onPoolModeChange(true);
     markFeatureUsed("skin-randomizer");
   };
 
-  // The banner already says the hero is randomized, so the header only offers
-  // the way into the pool.
-  const headerAction = (
+  const randomizeAction = (
     <HintAnchor
       eligible={!randomizerEnabled && skins.length >= RANDOMIZER_MIN_POOL}
       hintId='skin-randomizer'
       side='left'>
       <Button
-        className='h-7 shrink-0 px-2.5'
+        className='h-7 px-2.5 text-muted-foreground'
         icon={<Shuffle />}
         onClick={startPicking}
         size='sm'
-        variant='outline'>
+        variant='ghost'>
         {t(
           randomized
             ? "skins.randomizer.editPool"
@@ -113,14 +116,38 @@ export const HeroSkinsSection = ({
         />
       ) : (
         <HeroSectionHeader
-          action={showRandomizer ? headerAction : undefined}
-          count={skins.length}
+          action={
+            <div className='flex flex-wrap items-center gap-1'>
+              <Button
+                className='h-7 px-2.5 text-muted-foreground'
+                disabled={disabled}
+                icon={<Plus />}
+                onClick={onBrowseSkins}
+                size='sm'
+                variant='ghost'>
+                {t("skins.browseSkins")}
+              </Button>
+              <Button
+                className='h-7 px-2.5 text-muted-foreground'
+                disabled={disabled}
+                icon={<PackagePlus />}
+                onClick={onAssignMod}
+                size='sm'
+                variant='ghost'>
+                {t("skins.assignMod")}
+              </Button>
+              {showRandomizer && randomizeAction}
+            </div>
+          }
           hint={t(
-            picker
-              ? "wardrobe.liveHint"
-              : multipleSkinsEnabled
-                ? "skins.skinsHintMultiple"
-                : "skins.skinsHint",
+            showRandomizedHint
+              ? "skins.randomizer.heroActive"
+              : picker
+                ? "wardrobe.liveHint"
+                : multipleSkinsEnabled
+                  ? "skins.skinsHintMultiple"
+                  : "skins.skinsHint",
+            { count: poolSize },
           )}
           title={t("skins.skinsSection")}
         />

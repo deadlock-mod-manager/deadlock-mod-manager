@@ -1,7 +1,7 @@
 import type { SkinPicker } from "@/components/wardrobe/use-skin-picker";
+import { SkinPickSummary } from "@/components/wardrobe/skin-pick-summary";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { HeroBanner } from "@/components/skins/hero-banner";
 import { HeroSkinsEmpty } from "@/components/skins/hero-skins-empty";
 import { HeroSkinsSection } from "@/components/skins/hero-skins-section";
 import { HeroSoundsSection } from "@/components/skins/hero-sounds-section";
@@ -70,16 +70,12 @@ export const HeroModGrid = ({
   );
 
   return (
-    <div className='skins-collection flex min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border bg-background/90 pb-4 *:shrink-0 [&>:not(:first-child)]:mx-4'>
-      <HeroBanner
-        picker={picker}
-        disabled={disabled}
-        group={group}
-        hero={hero}
-        onAssignMod={onAssignMod}
-        onBrowseSkins={onBrowseSkins}
-        randomizedPoolSize={randomized ? pool.length : null}
-      />
+    <div className='skins-collection flex min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border bg-background/90 p-4 *:shrink-0'>
+      {picker && !picker.concealRoll && (
+        <div className='rounded-lg border bg-card px-3 py-2'>
+          <SkinPickSummary inline picker={picker} />
+        </div>
+      )}
       {conflicted && !picker && (
         <SkinConflictNotice count={activeSkins.length} hero={hero} />
       )}
@@ -90,6 +86,8 @@ export const HeroModGrid = ({
           disabled={disabled}
           group={group}
           hero={hero}
+          onAssignMod={onAssignMod}
+          onBrowseSkins={onBrowseSkins}
           onDelete={onDelete}
           onPoolModeChange={setPoolMode}
           onRemove={onRemove}
@@ -104,7 +102,6 @@ export const HeroModGrid = ({
           hero={hero}
           onAssignMod={onAssignMod}
           onBrowseSkins={onBrowseSkins}
-          onWearDefault={() => onSelect(null, "skin")}
         />
       )}
       {sounds.length > 0 && (
