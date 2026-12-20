@@ -49,8 +49,7 @@ export const createRequestLogger = (
 
     const active = Sentry.getActiveSpan();
     const requestSpan = active && Sentry.getRootSpan(active);
-    const initialName =
-      requestSpan && Sentry.spanToJSON(requestSpan).description;
+    const initialName = requestSpan && Sentry.spanToJSON(requestSpan).name;
 
     await options.wideEventContext.run(wide, async () => {
       try {
@@ -66,7 +65,7 @@ export const createRequestLogger = (
         // Preserve the oRPC procedure name when Hono only sees a wildcard.
         if (
           requestSpan &&
-          Sentry.spanToJSON(requestSpan).description === initialName
+          Sentry.spanToJSON(requestSpan).name === initialName
         ) {
           Sentry.updateSpanName(requestSpan, `${c.req.method} ${routePath(c)}`);
         }
