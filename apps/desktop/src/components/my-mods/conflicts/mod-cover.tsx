@@ -31,6 +31,7 @@ export const ModCover = ({
             shouldBlur && "blur-[3px]",
           )}
           decoding='async'
+          loading='lazy'
           src={cover}
         />
       ) : (
