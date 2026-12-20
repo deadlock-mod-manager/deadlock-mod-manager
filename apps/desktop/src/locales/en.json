@@ -10466,7 +10466,9 @@
       "use": "Use my DMM account for Squads",
       "howItWorks": "After you play together, your friend's skins can appear starting with your next match. Enable the Live Scoreboard Bridge in Stats → Live.",
       "open": "Open Squads",
-      "switchTitle": "Use your DMM account instead of your own server?"
+      "switchTitle": "Switch Squads to your DMM account?",
+      "switchDescription": "You leave {{host}}: your shared skins and in-game status are removed from it, and your sharing and receiving settings reset.",
+      "switchAction": "Switch to DMM account"
     },
     "errors": {
       "unauthorized": "Sign in to Deadlock Mod Manager again.",

@@ -1,5 +1,6 @@
-export const SERVER_URL =
-  import.meta.env.VITE_API_URL ?? "https://api.deadlockmods.app";
+export const PRODUCTION_SERVER_URL = "https://api.deadlockmods.app";
+
+export const SERVER_URL = import.meta.env.VITE_API_URL ?? PRODUCTION_SERVER_URL;
 
 export const WEB_URL =
   import.meta.env.VITE_WEB_URL ?? "https://deadlockmods.app";

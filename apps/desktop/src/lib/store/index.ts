@@ -9,6 +9,10 @@ import { buildPersistMerge } from "./merge";
 import { LATEST_VERSION, safeMigrate } from "./migrate";
 import { builderGrantsSchema } from "@/lib/builder-sites";
 import {
+  loadedSyncServerUrl,
+  savedSyncServerUrl,
+} from "@/lib/sync/dmm-squads-backend";
+import {
   type BisectState,
   bisectDeepMergeKeys,
   createBisectSlice,
@@ -186,6 +190,7 @@ const createPersistedStore = (storage: StateStorage) => {
         merge: (persisted, current) => {
           const state = persistMerge(persisted, current);
           state.builderGrants = builderGrantsSchema.parse(state.builderGrants);
+          state.syncServerUrl = loadedSyncServerUrl(state.syncServerUrl);
           const repaired = repairMissingActiveProfile(state);
           // Zustand saves migrations after merge, before hasHydrated() is true.
           merged = true;
@@ -220,7 +225,10 @@ const createPersistedStore = (storage: StateStorage) => {
             heroDetection: _heroDetection,
             ...rest
           } = state;
-          return rest;
+          return {
+            ...rest,
+            syncServerUrl: savedSyncServerUrl(rest.syncServerUrl),
+          };
         },
       },
     ),

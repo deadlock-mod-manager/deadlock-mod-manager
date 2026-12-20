@@ -12,7 +12,7 @@ import {
   SYNC_PROTOCOL_VERSION,
 } from "@deadlock-mods/shared";
 import type { z } from "zod";
-import { SERVER_URL } from "@/lib/config";
+import { PRODUCTION_SERVER_URL, SERVER_URL } from "@/lib/config";
 import { ensureValidToken, hasTokens } from "@/lib/auth/token";
 import { initiateOIDCLogin } from "@/lib/auth/oidc";
 import { createLogger } from "@/lib/logger";
@@ -29,6 +29,14 @@ export const dmmSquadsOrigin = (): string =>
 
 export const isDmmSquadsOrigin = (origin: string | null): boolean =>
   origin === dmmSquadsOrigin();
+
+// Dev builds share the production state file, so the file always names DMM by its
+// production origin and memory uses the DMM API this build talks to.
+export const loadedSyncServerUrl = (saved: string | null): string | null =>
+  saved === PRODUCTION_SERVER_URL ? dmmSquadsOrigin() : saved;
+
+export const savedSyncServerUrl = (url: string | null): string | null =>
+  isDmmSquadsOrigin(url) ? PRODUCTION_SERVER_URL : url;
 
 const statusError = (status: number, path: string) => {
   const message = `DMM API answered HTTP ${status} for ${path}`;

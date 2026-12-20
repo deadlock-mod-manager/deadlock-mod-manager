@@ -14,6 +14,7 @@ import {
   dmmSquadsOrigin,
   isDmmSquadsOrigin,
 } from "@/lib/sync/dmm-squads-backend";
+import { syncServerHost } from "@/lib/sync/server-url";
 
 /** Whether friends' skins reach the game, and the step that is missing if not. */
 export const FriendsSquadsStatus = ({
@@ -55,15 +56,19 @@ export const FriendsSquadsStatus = ({
           size='sm'>
           {t("friends.squads.use")}
         </Button>
-        <SquadConfirmDialog
-          actionLabel={t("friends.squads.use")}
-          description={t("squads.advanced.changeServerDescription")}
-          icon={<ArrowsLeftRightIcon />}
-          onConfirm={switchToDmm}
-          onOpenChange={setConfirming}
-          open={confirming}
-          title={t("friends.squads.switchTitle")}
-        />
+        {serverOrigin !== null && (
+          <SquadConfirmDialog
+            actionLabel={t("friends.squads.switchAction")}
+            description={t("friends.squads.switchDescription", {
+              host: syncServerHost(serverOrigin) ?? serverOrigin,
+            })}
+            icon={<ArrowsLeftRightIcon />}
+            onConfirm={switchToDmm}
+            onOpenChange={setConfirming}
+            open={confirming}
+            title={t("friends.squads.switchTitle")}
+          />
+        )}
       </StatusCallout>
     );
   }
