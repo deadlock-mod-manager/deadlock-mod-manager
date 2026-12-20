@@ -10,6 +10,7 @@ import {
 interface VirtualGridProps<T> {
   items: readonly T[];
   getItemKey: (item: T) => string;
+  keepMounted?: (item: T) => boolean;
   className: string;
   scrollRef?: RefObject<HTMLElement | null>;
   placeholderClassName: string;
@@ -19,6 +20,7 @@ interface VirtualGridProps<T> {
 export const VirtualGrid = <T,>({
   items,
   getItemKey,
+  keepMounted,
   className,
   scrollRef,
   placeholderClassName,
@@ -71,7 +73,7 @@ export const VirtualGrid = <T,>({
             key={key}
             onFocusCapture={() => setFocused(key)}
             onBlurCapture={() => setFocused(null)}>
-            {visible.has(key) || focused === key ? (
+            {visible.has(key) || focused === key || keepMounted?.(item) ? (
               renderItem(item, index)
             ) : (
               <div className={placeholderClassName} />

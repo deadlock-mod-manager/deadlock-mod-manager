@@ -18,7 +18,7 @@ import {
 } from "@deadlock-mods/ui/icons";
 import { Radioactive, WarningCircle } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DownloadHealthNotice } from "@/components/downloads/download-health-notice";
 import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog";
@@ -212,6 +212,13 @@ export const NukeReinstallDialog = ({
   const backupFailed = state.phase === "backupFailed";
   const isFinished =
     state.phase === "done" || state.phase === "failed" || backupFailed;
+
+  useEffect(() => {
+    if (!open && isFinished && !busy) {
+      reset();
+      onOpenChange(false);
+    }
+  }, [open, isFinished, busy, reset, onOpenChange]);
 
   const closeDialog = () => {
     if (busy) {

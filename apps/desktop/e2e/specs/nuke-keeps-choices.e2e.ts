@@ -7,6 +7,11 @@ import { closeApplication } from "../support/application-exit";
 import { step } from "../support/evidence";
 import { fixAllInDialog, waitForStatus } from "../support/fixed-status";
 import {
+  holdNextIpcReply,
+  ipcReplyHeld,
+  releaseHeldIpcReply,
+} from "../support/ipc-hold";
+import {
   alertStatus,
   openModPage,
   ORIGINAL_FILES,
@@ -15,6 +20,7 @@ import {
 } from "../support/reinstall-choices";
 import {
   CHOICES,
+  NUKE_LOAD_ORDER,
   REINSTALLED_MOD,
 } from "../support/reinstall-choices-fixtures";
 import {
@@ -24,6 +30,9 @@ import {
   reveal,
   waitForOverlaysClosed,
 } from "../support/ui";
+
+const expected = { ...ORIGINAL_FILES, loadOrder: NUKE_LOAD_ORDER };
+const fileSelector = () => $('[role="dialog"]:has([data-install-file])');
 
 const reviewPlan = async () => {
   await openMenu($('button[aria-label="More actions"]'));
@@ -91,7 +100,7 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
       await original.click();
       await waitForStatus(CHOICES.folder, REINSTALLED_MOD, "originalFiles");
     });
-    const before = await settle(world, ORIGINAL_FILES);
+    const before = await settle(world, expected);
 
     const summary = await step("Nuke & Reinstall", async () => {
       await navigate("my-mods");
@@ -105,7 +114,7 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
       await reinstalled(world);
       return text;
     });
-    const afterNuke = await settle(world, ORIGINAL_FILES);
+    const afterNuke = await settle(world, expected);
     const alert = await alertStatus();
 
     await writeFile(
@@ -113,9 +122,9 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
       JSON.stringify({ before, summary, afterNuke, alert }, null, 2),
     );
 
-    assert.deepEqual(before, ORIGINAL_FILES);
+    assert.deepEqual(before, expected);
     assert.equal(summary, "1 of 1 mods restored.");
-    assert.deepEqual(afterNuke, ORIGINAL_FILES);
+    assert.deepEqual(afterNuke, expected);
     assert.equal(alert, "originalFiles");
 
     await step(
@@ -131,11 +140,47 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
         await expect(dialog.$("button=Close")).toBeDisabled();
         await browser.back();
         await expect($("h1=Mods Store")).toBeDisplayed();
-        const selector = $('[role="dialog"]:has([data-install-file])');
-        await expect(selector.$("button=Install Selected")).toBeDisplayed();
-        await selector.$("button=Cancel").click();
+        await expect(
+          fileSelector().$("button=Install Selected"),
+        ).toBeDisplayed();
+        await fileSelector().$("button=Cancel").click();
         await waitForOverlaysClosed();
         await reinstalled(world, false);
+        await navigate("my-mods");
+        await expect($("h1=Mods Library")).toBeDisplayed();
+        await expect($('[role="dialog"]')).not.toExist();
+      },
+    );
+
+    await step(
+      "keep a pending file choice when the card scrolls away",
+      async () => {
+        const card = `[data-library-mod="${REINSTALLED_MOD}"]`;
+        const neighbor = `[data-library-mod="${NUKE_LOAD_ORDER[1]}"]`;
+        const toggle = `${card} [role="switch"]`;
+        await reveal($(`[data-grid-key="${REINSTALLED_MOD}"]`));
+        await $(toggle).waitForClickable();
+        await expect($(neighbor)).toExist();
+        await holdNextIpcReply("get_profile_vpk_snapshot", CHOICES.folder);
+        try {
+          await $(toggle).click();
+          await browser.waitUntil(ipcReplyHeld);
+          await browser.execute(() => {
+            if (document.activeElement instanceof HTMLElement)
+              document.activeElement.blur();
+          });
+          await reveal($(`[data-grid-key="${NUKE_LOAD_ORDER.at(-1)}"]`));
+          await expect($(neighbor)).not.toExist();
+          await expect($(card)).toExist();
+        } finally {
+          await releaseHeldIpcReply();
+        }
+        await fileSelector().waitForDisplayed();
+        await fileSelector().$("button=Cancel").click();
+        await waitForOverlaysClosed();
+        await reinstalled(world, false);
+        await reveal($(`[data-grid-key="${REINSTALLED_MOD}"]`));
+        await expect($(toggle)).toHaveAttribute("aria-checked", "false");
       },
     );
 

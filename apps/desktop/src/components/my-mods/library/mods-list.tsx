@@ -9,7 +9,7 @@ import { usePersistedStore } from "@/lib/store";
 import type { ModConflictStatus } from "@/lib/mods/conflicts";
 import { cn } from "@/lib/utils";
 import type { ModHealth } from "@/types/generated/ModHealth";
-import { type LocalMod } from "@/types/mods";
+import { type LocalMod, ModStatus } from "@/types/mods";
 import { ViewMode } from "@/lib/store/slices/ui";
 import { GridModCard } from "@/components/my-mods/library/grid-mod-card";
 import { ListModCard } from "@/components/my-mods/library/list-mod-card";
@@ -67,6 +67,7 @@ export const ModsList = ({
           scrollRef={scrollRef}
           items={members}
           getItemKey={(mod) => mod.remoteId}
+          keepMounted={(mod) => mod.status === ModStatus.Installing}
           placeholderClassName={
             viewMode === ViewMode.GRID
               ? "h-[var(--cell-height,20rem)]"

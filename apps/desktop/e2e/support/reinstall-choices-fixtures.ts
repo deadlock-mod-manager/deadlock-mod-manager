@@ -10,11 +10,12 @@ import {
   CATALOG_MOD_ID,
 } from "./gamebanana-fixtures";
 import { prepareInstalledProfiles, profilePayload } from "./profile-fixtures";
+import { LIBRARY_MODS } from "./shard-fixtures";
 import { buildSyntheticVpk, localizationText } from "./vpk";
 import type { CreatedWorld } from "./world";
 
-// A fixable GameBanana mod first in a three-mod load order, so Reinstall has
-// a fix choice and a place to keep. The other two are local imports, which
+// A fixable GameBanana mod first in the load order, so Reinstall has
+// a fix choice and a place to keep. The others are local imports, which
 // Reinstall, Nuke & Reinstall and the update check leave alone.
 
 export const CHOICES = {
@@ -29,6 +30,7 @@ export const LOAD_ORDER = [
   "local-00000000-0000-4000-8000-000000000002",
   "local-00000000-0000-4000-8000-000000000003",
 ];
+export const NUKE_LOAD_ORDER = [REINSTALLED_MOD, ...LIBRARY_MODS.slice(0, 24)];
 
 const TEXT_FILE = "resource/localization/e2e_choices/e2e_choices_english.txt";
 const VPK_NAME = "choices.vpk";
@@ -51,6 +53,8 @@ export const prepareReinstallChoicesWorld = async (
   world: CreatedWorld,
 ): Promise<void> => {
   const { roots } = world.configuration;
+  const nuke =
+    world.configuration.caseId === "compatibility-nuke-keeps-choices";
   const citadel = path.join(roots.game, "game", "citadel");
   await writeFile(
     path.join(citadel, "steam.inf"),
@@ -67,7 +71,7 @@ export const prepareReinstallChoicesWorld = async (
     [
       {
         profile: CHOICES,
-        modIds: LOAD_ORDER,
+        modIds: nuke ? NUKE_LOAD_ORDER : LOAD_ORDER,
         payload: (modId) =>
           modId === REINSTALLED_MOD
             ? REINSTALLED_PAYLOAD
@@ -132,6 +136,12 @@ export const prepareReinstallChoicesWorld = async (
         };
   const state = {
     ...persisted.state,
+    ...(nuke && {
+      settings: {
+        ...z.record(z.string(), z.json()).parse(persisted.state.settings ?? {}),
+        "mods-store-pagination": { enabled: false },
+      },
+    }),
     localMods: persisted.state.localMods.map(catalog),
     profiles: Object.fromEntries(
       Object.entries(persisted.state.profiles).map(([id, profile]) => [
