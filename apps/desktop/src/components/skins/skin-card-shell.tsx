@@ -1,4 +1,11 @@
-import { Card } from "@deadlock-mods/ui/components/card";
+import {
+  Card,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@deadlock-mods/ui/components/card";
+import { Switch } from "@deadlock-mods/ui/components/switch";
 import { Check, Lock, Shuffle } from "@deadlock-mods/ui/icons";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,19 +32,23 @@ export interface SkinCardLook {
 }
 
 interface SkinCardShellProps extends SkinCardState, SkinCardLook {
+  title: string;
+  description: ReactNode;
   onWear: () => void;
+  /** Without it the switch only mirrors the card's own wear state, so it is hidden from assistive tech. */
+  onTakeOff?: () => void;
   /** Required in pool mode; a card that only wears can leave it out. */
   onTogglePool?: () => void;
-  /** The image area. Badges and hover actions sit on top of it. */
+  /** The image area. Badges sit on top of it. */
   media: ReactNode;
-  hoverActions?: ReactNode;
-  children: ReactNode;
+  /** Controls at the start of the footer, opposite the switch. */
+  actions?: ReactNode;
 }
 
 /**
- * The frame both skin cards share. A click wears the skin, or in pool mode
- * ticks it in or out of the shuffle pool, so the card is a button or a
- * checkbox depending on the mode.
+ * The frame both skin cards share, laid out like a library mod card. A click
+ * wears the skin, or in pool mode ticks it in or out of the shuffle pool, so
+ * the card is a button or a checkbox depending on the mode.
  */
 export const SkinCardShell = ({
   mode,
@@ -45,15 +56,18 @@ export const SkinCardShell = ({
   inPool,
   canPool,
   disabled,
+  title,
+  description,
   onWear,
+  onTakeOff,
   onTogglePool,
   media,
-  hoverActions,
-  children,
+  actions,
   badge,
 }: SkinCardShellProps) => {
   const { t } = useTranslation();
   const pooling = mode === "pool";
+  const wearOnly = !onTakeOff;
   const inert = pooling ? !canPool : disabled;
   const leftOut = pooling && !inPool;
 
@@ -74,12 +88,10 @@ export const SkinCardShell = ({
       aria-disabled={inert}
       aria-pressed={pooling ? undefined : isEquipped}
       className={cn(
-        "group/skin relative cursor-pointer overflow-hidden shadow-none transition-[border-color,box-shadow,background-color] ease-dmm-smooth",
+        "flex h-full cursor-pointer flex-col transition-[border-color,background-color] ease-dmm-smooth",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         !pooling && "hover:border-primary/50",
-        !pooling &&
-          isEquipped &&
-          "border-primary shadow-[0_10px_30px_-14px_hsl(var(--primary)/0.45)] ring-1 ring-primary hover:border-primary",
+        !pooling && isEquipped && "border-primary hover:border-primary",
         pooling &&
           inPool &&
           "border-secondary-foreground/60 bg-secondary-foreground/[0.07]",
@@ -101,10 +113,10 @@ export const SkinCardShell = ({
       }}
       role={pooling ? "checkbox" : "button"}
       tabIndex={inert ? -1 : 0}>
-      <div className='relative aspect-video max-h-44 min-h-[104px] w-full overflow-hidden bg-muted'>
+      <div className='relative overflow-hidden rounded-t-xl'>
         <div
           className={cn(
-            "h-full w-full transition-[filter] ease-dmm-smooth",
+            "aspect-[7/6] max-h-48 w-full bg-muted transition-[filter] ease-dmm-smooth",
             leftOut && "brightness-50 grayscale-[0.7]",
           )}>
           {media}
@@ -126,12 +138,16 @@ export const SkinCardShell = ({
         ) : badge !== undefined ? (
           badge
         ) : (
-          isEquipped && (
-            <span className='absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md bg-primary px-2 font-semibold text-[11px] text-primary-foreground'>
-              <Check className='h-3 w-3' strokeWidth={3} />
-              {t("skins.equipped")}
-            </span>
-          )
+          <span
+            className={cn(
+              "absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md bg-primary px-2 font-semibold text-[11px] text-primary-foreground transition-[translate,opacity,visibility] motion-reduce:translate-y-0",
+              isEquipped
+                ? "duration-300 ease-dmm-smooth"
+                : "invisible -translate-y-8 opacity-0 duration-150 ease-in",
+            )}>
+            <Check className='h-3 w-3' strokeWidth={3} />
+            {t("skins.equipped")}
+          </span>
         )}
         {!pooling && inPool && (
           <span
@@ -142,17 +158,31 @@ export const SkinCardShell = ({
             <Shuffle className='h-3 w-3' />
           </span>
         )}
-        <div className='absolute top-2 right-2 z-10 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/skin:opacity-100 group-focus-within/skin:opacity-100 has-[[data-state=open]]:opacity-100'>
-          {hoverActions}
-        </div>
       </div>
-      <div
+      <CardHeader
         className={cn(
-          "flex min-h-[54px] items-center gap-2 py-2 pr-2 pl-3 transition-opacity",
+          "space-y-1 px-3 py-3 pb-0 transition-opacity",
           leftOut && "opacity-60",
         )}>
-        {children}
-      </div>
+        <CardTitle className='line-clamp-2 leading-tight' title={title}>
+          {title}
+        </CardTitle>
+        <CardDescription className='min-w-0'>{description}</CardDescription>
+      </CardHeader>
+      <CardFooter className='mt-auto min-h-[3.75rem] justify-between gap-3 px-3 py-3 pt-2'>
+        <div className='flex min-w-0 items-center gap-1'>{actions}</div>
+        {!pooling && (
+          <Switch
+            aria-hidden={wearOnly || undefined}
+            aria-label={t("skins.wearSkin", { name: title })}
+            checked={isEquipped}
+            disabled={disabled || (isEquipped && wearOnly)}
+            tabIndex={wearOnly ? -1 : undefined}
+            onCheckedChange={() => (isEquipped ? onTakeOff?.() : onWear())}
+            onClick={(e) => e.stopPropagation()}
+          />
+        )}
+      </CardFooter>
     </Card>
   );
 };

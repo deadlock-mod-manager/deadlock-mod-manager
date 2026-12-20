@@ -1172,6 +1172,7 @@
     "searchPlaceholder": "Search heroes...",
     "default": "Default",
     "defaultDescription": "Original look, no skin mod",
+    "wearSkin": "Wear {{name}}",
     "variantsWithCount_one": "Variants ({{count}} active)",
     "variantsWithCount_other": "Variants ({{count}} active)",
     "skinCount_one": "{{count}} skin",

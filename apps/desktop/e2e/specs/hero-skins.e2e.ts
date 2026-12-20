@@ -166,7 +166,9 @@ const verifyLiveGrid = async (world: string) => {
   } finally {
     await stopFakeGame(game);
   }
-  await $("span=Equipped").waitForDisplayed({ timeout: 15_000 });
+  await card(hazeOne.name)
+    .$("span=Equipped")
+    .waitForDisplayed({ timeout: 15_000 });
   await expectOnlyActive(hazeOne.name);
 };
 

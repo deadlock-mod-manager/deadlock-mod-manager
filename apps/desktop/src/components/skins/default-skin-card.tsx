@@ -17,17 +17,20 @@ export const DefaultSkinCard = ({ hero, ...state }: DefaultSkinCardProps) => {
   const { t } = useTranslation();
   const art = useHeroArt(hero);
   const portrait = heroCardImage(hero) ?? art.portrait;
-  const backdrop = art.backdrop;
+  const { backdrop, wordmark } = art;
 
   return (
     <SkinCardShell
       {...state}
+      description={
+        <div className='truncate'>{t("skins.defaultDescription")}</div>
+      }
       media={
-        <div className='relative h-full w-full bg-card'>
+        <div className='relative h-full w-full overflow-hidden bg-card'>
           {backdrop && (
             <img
               alt=''
-              className='absolute inset-0 h-full w-full object-cover object-[85%_30%] opacity-50'
+              className='absolute inset-0 h-full w-full -scale-x-100 object-cover object-[100%_30%]'
               decoding='async'
               loading='lazy'
               src={backdrop}
@@ -36,7 +39,7 @@ export const DefaultSkinCard = ({ hero, ...state }: DefaultSkinCardProps) => {
           {portrait ? (
             <img
               alt=''
-              className='relative mx-auto h-full w-auto pt-1'
+              className='absolute right-[-4%] bottom-0 h-[125%] w-auto max-w-none [mask-image:linear-gradient(to_left,black_78%,transparent)]'
               decoding='async'
               loading='lazy'
               src={portrait}
@@ -46,14 +49,21 @@ export const DefaultSkinCard = ({ hero, ...state }: DefaultSkinCardProps) => {
               {t("skins.default")}
             </div>
           )}
+          {wordmark && (
+            <>
+              <div className='absolute inset-0 bg-gradient-to-tr from-black/60 via-transparent to-transparent' />
+              <img
+                alt=''
+                className='absolute bottom-3 left-3 h-[34%] w-2/5 object-contain object-left-bottom'
+                decoding='async'
+                loading='lazy'
+                src={wordmark}
+              />
+            </>
+          )}
         </div>
-      }>
-      <div className='min-w-0 flex-1'>
-        <div className='truncate font-medium text-sm'>{t("skins.default")}</div>
-        <div className='truncate text-muted-foreground text-xs'>
-          {t("skins.defaultDescription")}
-        </div>
-      </div>
-    </SkinCardShell>
+      }
+      title={t("skins.default")}
+    />
   );
 };

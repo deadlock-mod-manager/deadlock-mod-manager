@@ -68,7 +68,6 @@ export const HeroSoundRow = ({
         hero={hero}
         onDelete={onDelete}
         onRemove={onRemove}
-        variant='ghost'
       />
     </div>
   );

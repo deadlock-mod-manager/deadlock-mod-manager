@@ -137,12 +137,11 @@ const SkinAvailability = ({
   return (
     <>
       <div
-        className={cn(
-          "text-xs",
+        className={
           availability === "unavailable"
             ? "text-amber-600 dark:text-amber-400"
-            : "truncate text-muted-foreground",
-        )}>
+            : "truncate"
+        }>
         {unavailable?.reason === "chooseVersion"
           ? t("wardrobe.unavailable.chooseVersion", {
               count: unavailable.tree.files.length,

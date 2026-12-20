@@ -190,6 +190,7 @@ export const HeroSkinsSection = ({
                 mode={mode}
                 onDelete={() => onDelete(mod)}
                 onRemove={() => onRemove(mod)}
+                onTakeOff={() => onWear(multipleSkinsEnabled ? mod : null)}
                 onTogglePool={() => setRandomizerSkins([mod.remoteId], !inPool)}
                 onWear={() => onWear(mod)}
               />
