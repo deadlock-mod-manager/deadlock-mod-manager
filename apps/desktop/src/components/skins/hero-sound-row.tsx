@@ -1,8 +1,10 @@
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import { useTranslation } from "react-i18next";
+import { ModOptionsButton } from "@/components/mod-management/mod-options-button";
+import { LazyModOptionsDialog } from "@/components/my-mods/library/lazy-mod-options-dialog";
 import { HeroModActionsMenu } from "@/components/skins/hero-mod-actions-menu";
-import { SkinVariantControls } from "@/components/skins/skin-variant-controls";
 import { SoundPreviewButton } from "@/components/skins/sound-preview-button";
+import { useModOptions } from "@/hooks/use-mod-options";
 import { getModCategoryLabelKey } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { LocalMod } from "@/types/mods";
@@ -31,6 +33,7 @@ export const HeroSoundRow = ({
   onDelete,
 }: HeroSoundRowProps) => {
   const { t } = useTranslation();
+  const modOptions = useModOptions(mod);
   const categoryKey = getModCategoryLabelKey(mod.category);
   // The category is what tells a killsound apart from a voice pack, which the
   // name and author often do not.
@@ -56,7 +59,13 @@ export const HeroSoundRow = ({
       <span className='shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 text-muted-foreground text-xs'>
         {categoryLabel}
       </span>
-      <SkinVariantControls mod={mod} />
+      {modOptions.showButton && (
+        <ModOptionsButton
+          activeCount={modOptions.activeVariantCount}
+          className='shrink-0'
+          onOpen={modOptions.open}
+        />
+      )}
       <Switch
         aria-label={t("skins.toggleMod", { mod: mod.name })}
         checked={isActive}
@@ -69,6 +78,7 @@ export const HeroSoundRow = ({
         onDelete={onDelete}
         onRemove={onRemove}
       />
+      <LazyModOptionsDialog modName={mod.name} modOptions={modOptions} />
     </div>
   );
 };
