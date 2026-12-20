@@ -96,16 +96,11 @@ pub fn build_default_http_client() -> Result<reqwest::Client, Error> {
 pub async fn set_proxy_config(config: Option<ProxyConfig>) -> Result<(), Error> {
   if let Some(ref c) = config {
     log::info!(
-      "Updating proxy configuration: enabled={}, protocol={:?}, host={}, port={}, auth_enabled={}, no_proxy={}",
-      c.enabled,
-      c.protocol,
-      c.host,
-      c.port,
-      c.auth_enabled,
-      c.no_proxy
+      enabled = c.enabled, protocol = c.protocol.scheme(), auth_enabled = c.auth_enabled;
+      "Updating proxy configuration"
     );
   } else {
-    log::info!("Clearing proxy configuration");
+    log::debug!("Clearing proxy configuration");
   }
   let mut proxy = PROXY_CONFIG
     .lock()
@@ -124,9 +119,6 @@ pub async fn get_proxy_config() -> Result<Option<ProxyConfig>, Error> {
 
 #[tauri::command]
 pub async fn test_proxy_connection(config: ProxyConfig) -> Result<String, Error> {
-  let proxy_url = get_proxy_url(&config);
-  log::info!("Testing proxy connection to {proxy_url}");
-
   let mut builder = reqwest::Client::builder()
     .connect_timeout(std::time::Duration::from_secs(10))
     .timeout(std::time::Duration::from_secs(15));

@@ -419,9 +419,7 @@ pub async fn start_game_presence_watcher(
     *slot = Some(config);
   }
   PRESENCE_DESIRED.store(true, Ordering::Relaxed);
-  ensure_watcher(&app_handle)?;
-  log::info!("Game presence watcher requested");
-  Ok(())
+  ensure_watcher(&app_handle)
 }
 
 #[tauri::command]
@@ -432,7 +430,6 @@ pub async fn stop_game_presence_watcher(app_handle: AppHandle) -> Result<(), Err
   if let Err(e) = ensure_watcher(&app_handle) {
     log::warn!("[GamePresence] Failed to restart in detect-only mode: {e}");
   }
-  log::info!("Game presence watcher stop requested");
   Ok(())
 }
 

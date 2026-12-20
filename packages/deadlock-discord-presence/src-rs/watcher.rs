@@ -121,16 +121,12 @@ impl GamePresenceWatcher {
         let mut last_presence_update = std::time::Instant::now();
         let mut sys = sysinfo::System::new();
 
-        log::info!(
-            "[GamePresence] Watcher started, monitoring: {:?}",
-            self.console_log_path
-        );
+        log::debug!("Watcher started discord_enabled={}", self.presence_enabled);
 
         while self.running.load(Ordering::Relaxed) {
             let game_running = is_game_running(&mut sys, &self.console_log_path);
 
             if game_running && !game_was_running {
-                log::info!("[GamePresence] Deadlock detected");
                 game_was_running = true;
                 state.session_start_time = Some(now_epoch());
                 state.enter_main_menu();
@@ -143,6 +139,10 @@ impl GamePresenceWatcher {
                     &mut last_offset,
                 );
                 last_offset = file_size(&self.console_log_path);
+                log::info!(
+                    "Deadlock detected discord_enabled={} console_log_bytes={last_offset}",
+                    self.presence_enabled
+                );
                 self.observe_state(&state, &mut initial_observation);
 
                 if self.presence_enabled {
@@ -159,7 +159,7 @@ impl GamePresenceWatcher {
                 }
             } else if !game_running {
                 if game_was_running {
-                    log::info!("[GamePresence] Deadlock closed");
+                    log::info!("Deadlock closed");
                     game_was_running = false;
                     // The game can log a match's end and exit within one poll. A log that
                     // shrank was rewritten, so its lines aren't the tail of this session.
@@ -246,7 +246,7 @@ impl GamePresenceWatcher {
         {
             log::debug!("[GamePresence] Discord disconnect skipped: {error}");
         }
-        log::info!("[GamePresence] Watcher stopped");
+        log::debug!("Watcher stopped discord_enabled={}", self.presence_enabled);
     }
 
     fn emit_phase(&self, phase: PresencePhase) {
@@ -290,7 +290,10 @@ async fn update_presence(
         .await;
 
     if let Err(error) = result {
-        log::warn!("[GamePresence] Failed to set activity: {error}");
+        log::warn!(
+            "Discord presence update failed phase={:?} error={error}",
+            state.phase
+        );
         emit_phase(status_callback, PresencePhase::Error);
         if let Err(disconnect_error) = discord_presence.disconnect().await {
             log::debug!("[GamePresence] Discord disconnect skipped: {disconnect_error}");
@@ -417,10 +420,7 @@ fn resync(
         // Matches that ended before the watcher caught up are not reported.
         parser.take_ended_match();
         *last_offset = file_len;
-        log::info!(
-            "[GamePresence] Resynced tail ({} lines)",
-            content.lines().count()
-        );
+        log::debug!("Resynced console log bytes={bytes_to_read} offset={read_start}");
         Ok(())
     })();
 

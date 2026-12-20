@@ -20,14 +20,17 @@ const BLUE: &str = "\x1b[34m";
 const MAGENTA: &str = "\x1b[35m";
 const CYAN: &str = "\x1b[36m";
 
-/// Matches tauri-plugin-log's default layout so the log files stay unchanged.
+// fern's finish() rebuilds the record without its key-values. Leave the
+// original record intact until the stdout and file formatters run.
+pub fn passthrough(_: FormatCallback, _: &Arguments, _: &Record) {}
+
 pub fn plain(out: FormatCallback, message: &Arguments, record: &Record) {
+  let (source, _) = source(record);
   out.finish(format_args!(
-    "{}[{}][{}] {}",
-    chrono::Utc::now().format("[%Y-%m-%d][%H:%M:%S]"),
-    record.target(),
+    "{}[{source}][{}] {message}{}",
+    chrono::Utc::now().format("[%Y-%m-%d][%H:%M:%S%.3f]"),
     record.level(),
-    message
+    fields(record),
   ));
 }
 
@@ -44,14 +47,11 @@ pub fn pretty(out: FormatCallback, message: &Arguments, record: &Record) {
     Level::Trace => (MAGENTA, DIM),
   };
 
-  let mut fields = FieldWriter::default();
-  let _ = record.key_values().visit(&mut fields);
-
   out.finish(format_args!(
-    "{DIM}{time}{RESET} {BOLD}{level_color}{level:<5}{RESET} {source_color}{ellipsis}{source:<source_width$}{RESET} {message_color}{message}{RESET}{fields}",
+    "{DIM}{time}{RESET} {BOLD}{level_color}{level:<5}{RESET} {source_color}{ellipsis}{source:<source_width$}{RESET} {message_color}{message}{RESET}{DIM}{fields}{RESET}",
     time = chrono::Local::now().format("%H:%M:%S%.3f"),
     level = record.level(),
-    fields = fields.0,
+    fields = fields(record),
   ));
 }
 
@@ -84,14 +84,60 @@ fn truncate_start(value: &str, width: usize) -> (&'static str, &str) {
   }
 }
 
-#[derive(Default)]
-struct FieldWriter(String);
+fn fields(record: &Record) -> String {
+  let mut writer = FieldWriter {
+    web: record.target().starts_with(WEBVIEW_TARGET),
+    output: String::new(),
+  };
+  if writer.web || record.target() == "desktop_lib" || record.target().starts_with(CRATE_PREFIX) {
+    let _ = record.key_values().visit(&mut writer);
+  }
+  writer.output
+}
+
+struct FieldWriter {
+  web: bool,
+  output: String,
+}
 
 impl<'kvs> VisitSource<'kvs> for FieldWriter {
   fn visit_pair(&mut self, key: Key<'kvs>, value: Value<'kvs>) -> Result<(), log::kv::Error> {
-    if key.as_str() != MODULE_KEY {
-      let _ = write!(self.0, " {DIM}{key}={value}{RESET}");
+    if !self.web || !matches!(key.as_str(), MODULE_KEY | "error") {
+      let _ = write!(self.output, " {key}={value}");
     }
     Ok(())
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use tauri_plugin_log::fern;
+
+  #[test]
+  fn file_log_retains_context_without_repeating_the_error_or_transport_location() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let (_, logger) = fern::Dispatch::new()
+      .format(passthrough)
+      .chain(fern::Dispatch::new().format(plain).chain(sender))
+      .into_log();
+    logger.log(
+      &Record::builder()
+        .target("webview::BlankTransport.shipToLogger@localhost/logger.ts")
+        .level(Level::Error)
+        .args(format_args!("Download failed: timed out"))
+        .key_values(&[
+          ("module", "downloads"),
+          ("modId", "123"),
+          ("error", "timed out"),
+        ])
+        .build(),
+    );
+    let line = receiver.try_recv().unwrap();
+    assert!(line.contains("[web:downloads]"));
+    assert!(line.contains("modId=123"));
+    assert_eq!(line.matches("timed out").count(), 1);
+    assert!(!line.contains("BlankTransport"));
+    assert!(!line.contains('\x1b'));
   }
 }

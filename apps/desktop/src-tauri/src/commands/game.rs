@@ -107,7 +107,6 @@ pub async fn set_game_path(path: String) -> Result<String, Error> {
   crate::runtime_environment::ensure_dev_peer_game_path(&path_buf)
     .map_err(Error::UnauthorizedPath)?;
   let game_path = mod_manager.set_game_path(path_buf)?;
-  log::info!("Game path manually set to: {game_path:?}");
   crate::squads::overlay::sweep_leftovers_once();
   Ok(game_path.to_string_lossy().to_string())
 }
@@ -134,7 +133,6 @@ pub async fn set_steam_path(path: String) -> Result<String, Error> {
   crate::runtime_environment::ensure_e2e_managed_path(&path_buf)
     .map_err(Error::UnauthorizedPath)?;
   let steam_path = mod_manager.set_steam_path(path_buf)?;
-  log::info!("Steam path manually set to: {steam_path:?}");
   Ok(steam_path.to_string_lossy().to_string())
 }
 

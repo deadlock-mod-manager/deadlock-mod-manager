@@ -231,19 +231,10 @@ impl FileTreeAnalyzer {
     extracted_path: &Path,
     archive_name: &str,
   ) -> Result<ModFileTree, Error> {
-    log::info!(
-      "Getting file tree from extracted path: {extracted_path:?} (archive: {archive_name})"
-    );
-
     // Find all VPK files recursively
     let vpk_files = self
       .filesystem
       .find_files_recursive(extracted_path, "vpk")?;
-
-    log::info!(
-      "Found {} VPK files in extracted archive: {archive_name:?}",
-      vpk_files.len()
-    );
 
     let mut all_files = Vec::new();
 
@@ -271,18 +262,12 @@ impl FileTreeAnalyzer {
     }
 
     let tree = ModFileTree::from_extracted(all_files);
-    log::info!(
-      "File tree analysis complete: {} files, has_multiple: {}",
-      tree.total_files,
-      tree.has_multiple_files
-    );
+    log::debug!(files = tree.total_files; "Scanned extracted archive {archive_name}");
     Ok(tree)
   }
 
   /// Gets the simple file structure from archive(s) in a directory
   pub fn get_mod_file_tree(&self, mod_path: &PathBuf) -> Result<ModFileTree, Error> {
-    log::info!("Getting file tree for mod path: {mod_path:?}");
-
     let mut all_files = Vec::new();
 
     // Process all archives found in the mod directory
@@ -310,7 +295,7 @@ impl FileTreeAnalyzer {
       // Path order within an archive is the mod's load order.
       vpk_files.sort();
 
-      log::info!(
+      log::debug!(
         "Found {} VPK files in archive: {archive_name:?}",
         vpk_files.len()
       );
@@ -334,18 +319,14 @@ impl FileTreeAnalyzer {
     }
 
     let tree = ModFileTree::from_extracted(all_files);
-    log::info!(
-      "File tree analysis complete: {} files, has_multiple: {}",
-      tree.total_files,
-      tree.has_multiple_files
-    );
+    log::debug!(files = tree.total_files; "Scanned mod archives at {mod_path:?}");
     Ok(tree)
   }
 
   /// The archive's VPKs, relative to its root, as an extraction lays them out.
   fn extract_vpk_files(&self, archive_path: &Path) -> Result<Vec<(PathBuf, u64)>, Error> {
     let temp_dir = tempfile::tempdir()?;
-    log::info!("Extracting archive for analysis: {archive_path:?}");
+    log::debug!("Extracting archive for analysis: {archive_path:?}");
 
     self
       .archive_extractor

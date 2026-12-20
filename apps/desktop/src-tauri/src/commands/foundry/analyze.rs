@@ -223,7 +223,7 @@ fn finalize(manifest: &mut FoundryManifest) {
   manifest.sound_groups = group_sounds(hero.as_deref(), &manifest.sounds);
   manifest.primary_model_path = primary_model_path(hero.as_deref(), &manifest.models);
 
-  log::info!(
+  log::debug!(
     "[Foundry] Analyzed {} entries (hero={:?}, skin={}): {} models, {} materials, {} textures, {} cards, {} sounds in {} groups, body={:?}",
     manifest.entry_count,
     manifest.hero_display,
@@ -244,7 +244,7 @@ fn finalize(manifest: &mut FoundryManifest) {
 pub(crate) fn analyze_vpk_path(path: &Path) -> Result<FoundryManifest, Error> {
   let staged = stage_source_vpk(path)?;
   let file_path = staged.to_string_lossy().to_string();
-  log::info!(
+  log::debug!(
     "[Foundry] Analyzing VPK: {} (staged from {})",
     file_path,
     path.display(),

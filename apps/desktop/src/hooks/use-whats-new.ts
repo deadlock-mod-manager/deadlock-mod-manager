@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import useAbout from "@/hooks/use-about";
-import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { getReleaseVersion } from "@/lib/whats-new-versions";
 
@@ -23,7 +22,6 @@ export const useWhatsNew = () => {
 
   useEffect(() => {
     if (!data?.version) {
-      logger.warn("No version data found");
       return;
     }
 

@@ -206,15 +206,7 @@ pub async fn get_mod_file_tree(mod_path: String) -> Result<ModFileTree, Error> {
     return Err(Error::ModFileNotFound);
   }
 
-  let file_tree = mod_manager.get_mod_file_tree(&path)?;
-
-  log::info!(
-    "Got file tree for mod: {} files, has_multiple: {}",
-    file_tree.total_files,
-    file_tree.has_multiple_files
-  );
-
-  Ok(file_tree)
+  mod_manager.get_mod_file_tree(&path)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

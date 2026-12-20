@@ -394,7 +394,9 @@ impl SteamManager {
       ));
     }
 
-    log::info!("Manually set game path to: {path:?}");
+    if self.game_path.as_ref() != Some(&path) {
+      log::info!("Game path set to: {path:?}");
+    }
     self.game_path = Some(path);
     Ok(())
   }

@@ -1703,7 +1703,7 @@ fn compile_source(
       "matched {mod_id}:{source_vpk}:{file_path} to v{} ({}/{} rows changed)",
       baseline.build_version, baseline.changed_rows, baseline.comparable_rows
     );
-    log::info!(
+    log::debug!(
       "Matched {mod_id}:{source_vpk}:{file_path} to historical build v{} ({} comparable rows, {} changed)",
       baseline.build_version,
       baseline.comparable_rows,
@@ -1973,7 +1973,7 @@ fn compile_source(
     }
   }
   if migrated_enums > 0 {
-    log::info!(
+    log::debug!(
       "Migrated {migrated_enums} known enum names to current game data for {mod_id}:{source_vpk}:{file_path}"
     );
   }
