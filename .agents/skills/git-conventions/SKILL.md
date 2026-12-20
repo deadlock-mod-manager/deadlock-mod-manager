@@ -42,6 +42,7 @@ The scope should be the name of the package or area affected. For this monorepo:
 **Apps:**
 
 - `api` - Backend API service
+- `auth` - Authentication service
 - `bot` - Discord bot
 - `desktop` - Desktop application
 - `lockdex` - Lockdex service
