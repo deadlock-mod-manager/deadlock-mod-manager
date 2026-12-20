@@ -13,7 +13,7 @@ import { SkinPreviewPanel } from "@/components/skins/skin-preview-panel";
 import type { SkinPreviewStatus } from "@/components/skins/skin-preview-status";
 import { SkinPreviewSwitch } from "@/components/skins/skin-preview-switch";
 import { SkinRandomizerSwitch } from "@/components/skins/skin-randomizer-switch";
-import { NextMatchSettingsButton } from "@/components/skins/next-match-settings-button";
+import { NextMatchSwitch } from "@/components/skins/next-match-switch";
 import { useSkinPicker } from "@/components/wardrobe/use-skin-picker";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
@@ -303,15 +303,7 @@ const Skins = () => {
   return (
     <div className='flex h-full w-full flex-col overflow-hidden px-4 pb-4 [container:skins/inline-size]'>
       <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4'>
-        <PageTitle
-          action={
-            <NextMatchSettingsButton
-              hasSkins={selectedGroup.skins.length > 0}
-            />
-          }
-          className='pt-0'
-          title={t("skins.title")}
-        />
+        <PageTitle className='pt-0' title={t("skins.title")} />
         <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
           <SkinPreviewSwitch />
           {showRandomizer && (
@@ -320,6 +312,7 @@ const Skins = () => {
               randomizedHeroCount={randomizedHeroes.size}
             />
           )}
+          <NextMatchSwitch hasSkins={selectedGroup.skins.length > 0} />
         </div>
         {subtitle && (
           <p className='basis-full text-muted-foreground text-sm' role='status'>

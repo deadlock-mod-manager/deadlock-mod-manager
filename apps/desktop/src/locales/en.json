@@ -4772,8 +4772,20 @@
         "top": "{{hero}}, top priority"
       },
       "currentTier": "(current)",
-      "hotSwapConfirmTitle": "Turn on an experimental option?",
-      "hotSwapConfirmDescription": "The app adds skins to temporary copies of game maps. This has only been tested in private matches. Valve can check game files remotely, so your account could be penalized. If Deadlock updates while the app is closed, these copies can be out of date until you reopen the app. The app removes them when the game closes, before launch and when you turn this off.",
+      "hotSwapConfirmTitle": "Change skins between matches?",
+      "hotSwapConfirmDescription": "The app adds skins to temporary copies of game maps and removes them when the game closes, before launch and when you turn this off.",
+      "hotSwapConfirmSteps": {
+        "pick": "Pick a skin",
+        "load": "Your next match loads it",
+        "keep": "It stays after you close the game"
+      },
+      "hotSwapEnabledToast": "Skins now change between matches",
+      "hotSwapEnabledToastBody": "Pick a skin on Hero Skins and it shows up in your next match.",
+      "hotSwapConfirmRisks": {
+        "penalty": "Modified map files may not be safe in matchmaking. Use at your own risk.",
+        "tested": "This has only been tested in private matches.",
+        "outdated": "If Deadlock updates while the app is closed, the copies can be out of date until you reopen the app."
+      },
       "hotSwapConfirmAction": "Turn on",
       "iconHud": {
         "name": "Hero Skin Portraits",
@@ -5073,22 +5085,21 @@
       },
       "hotSwap": {
         "title": "Change skins between matches",
-        "pill": "Experimental",
         "descriptionOff": "Pick a skin on the Hero Skins page for your next match without restarting Deadlock. Read the experimental warning before turning this on.",
-        "descriptionOn": "Skin changes apply from your next match and stay equipped after you close the game. Turning this off discards pending picks.",
+        "descriptionOn": "Picks apply from your next match and stay after you close the game. Turning this off discards pending picks.",
         "sharedTiming": "Hero Skins settings control when your picks and the skins you accept from friends take effect.",
         "guard": {
           "title": "Pause while matchmaking (recommended)",
-          "description": "Pause from queueing, or from clicking Ready in a party, until you return to the hideout, and while the console log is unavailable. You can still swap in custom games you start."
+          "description": "Holds changes from queue or party Ready until you're back in the hideout. Custom games you start still swap."
         },
         "nativeCards": {
           "title": "Update Select Hero and loading screen art (can crash)",
-          "description": "Skin changes also show on Select Hero and the loading screen. This art changes at most matches, and each change can crash Deadlock. The risk lasts until you restart the game, even after you turn this off."
+          "description": "The risk lasts until you restart Deadlock, even after you turn this off."
         },
         "iconHud": {
           "title": "Update in-game portraits",
-          "description": "Update the top bar and kill feed when skins change. The app builds Hero Skin Portraits from the game's current HUD at your next modded launch. Disabling or deleting the mod turns this off.",
-          "ranked": "Hero Skin Portraits stays active even when skin changes are paused. Turn it off and restart Deadlock before playing ranked."
+          "description": "Top bar and kill feed portraits follow your skins from your next modded launch.",
+          "ranked": "Portraits stay on while changes are paused. Turn them off and restart Deadlock before ranked."
         },
         "status": {
           "gameClosed": "Starts working when you launch the game.",
@@ -5436,7 +5447,7 @@
         },
         "risk": {
           "title": "Changing skins between matches is experimental",
-          "description": "Valve can check game files, so your account could be penalized. Swaps have only been tested in private matches. By default they pause during matchmaking and custom games someone else in your party starts.",
+          "description": "Modified map files may not be safe in matchmaking. Swaps have only been tested in private matches. By default they pause during matchmaking and custom games someone else in your party starts.",
           "notNow": "Not now",
           "turnOn": "Turn on anyway"
         }
@@ -5471,6 +5482,11 @@
     "liveHint": "Pick one skin per hero. It stays equipped after you close the game.",
     "restartSubtitle": "Changes take effect when you restart Deadlock.",
     "settings": "Next-match settings",
+    "switch": {
+      "title": "Swap between matches",
+      "off": "Change skins without restarting Deadlock.",
+      "on": "Skin changes apply from your next match."
+    },
     "windowsOnly": "Changing skins between matches is available on Windows only.",
     "picked": "Pending skin change",
     "now": "Now",

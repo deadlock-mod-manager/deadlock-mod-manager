@@ -1,3 +1,4 @@
+import { Button } from "@deadlock-mods/ui/components/button";
 import { Label } from "@deadlock-mods/ui/components/label";
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import {
@@ -5,7 +6,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
-import type { ReactNode } from "react";
+import { ChevronDown } from "@deadlock-mods/ui/icons";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 interface HeaderToggleProps {
@@ -16,6 +18,8 @@ interface HeaderToggleProps {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   count?: number;
+  badge?: ReactNode;
+  disabled?: boolean;
   /** Extra controls after the switch, such as a menu. */
   children?: ReactNode;
 }
@@ -28,6 +32,8 @@ export const HeaderToggle = ({
   checked,
   onCheckedChange,
   count,
+  badge,
+  disabled,
   children,
 }: HeaderToggleProps) => (
   <div className='flex items-center gap-1'>
@@ -45,10 +51,12 @@ export const HeaderToggle = ({
             {count !== undefined && (
               <span className='text-primary tabular-nums'>({count})</span>
             )}
+            {badge}
           </Label>
           <Switch
             aria-description={description}
             checked={checked}
+            disabled={disabled}
             id={id}
             onCheckedChange={onCheckedChange}
           />
@@ -58,4 +66,29 @@ export const HeaderToggle = ({
     </Tooltip>
     {children}
   </div>
+);
+
+type MenuTrigger = ComponentType<{ asChild: true; children: ReactElement }>;
+
+export const HeaderToggleMenuTrigger = ({
+  label,
+  trigger: Trigger,
+}: {
+  label: string;
+  trigger: MenuTrigger;
+}) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Trigger asChild>
+        <Button
+          aria-label={label}
+          className='size-8 text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground aria-expanded:[&_svg]:rotate-180'
+          size='icon'
+          variant='ghost'>
+          <ChevronDown aria-hidden />
+        </Button>
+      </Trigger>
+    </TooltipTrigger>
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>
 );

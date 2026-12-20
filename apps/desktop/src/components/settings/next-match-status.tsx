@@ -93,6 +93,9 @@ const PAUSED_LINE = {
   },
 } satisfies Record<MatchmakingPause, StatusLine>;
 
+export const hasStatusWhileOff = (status: HotSwapStatus | null) =>
+  status?.kind === "failed" || status?.kind === "removing";
+
 const statusLine = (
   enabled: boolean,
   gameRunning: boolean,

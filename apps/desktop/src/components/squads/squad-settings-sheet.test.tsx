@@ -81,6 +81,12 @@ mock.module("./squad-confirm-dialog", () => ({
 mock.module("./squad-exceptions-dialog", () => ({
   SquadExceptionsDialog: () => null,
 }));
+mock.module("@/components/wardrobe/next-match-confirmation", () => ({
+  NextMatchConfirmation: () => null,
+}));
+mock.module("@deadlock-mods/ui/components/badge", () => ({
+  Badge: () => <span />,
+}));
 
 type ControlProps = { id?: string; children?: ReactNode };
 const passThrough = ({ children }: ControlProps) => <>{children}</>;

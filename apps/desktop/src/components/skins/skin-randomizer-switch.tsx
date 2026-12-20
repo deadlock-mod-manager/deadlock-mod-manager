@@ -1,4 +1,3 @@
-import { Button } from "@deadlock-mods/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -6,14 +5,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@deadlock-mods/ui/components/dropdown-menu";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@deadlock-mods/ui/components/tooltip";
-import { ChevronDown, Shuffle } from "@deadlock-mods/ui/icons";
+import { Shuffle } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
-import { HeaderToggle } from "@/components/skins/header-toggle";
+import {
+  HeaderToggle,
+  HeaderToggleMenuTrigger,
+} from "@/components/skins/header-toggle";
 import type { HeroModGroup } from "@/lib/mods/hero-mods";
 import { bulkSelectableSkins } from "@/lib/mods/skin-randomizer";
 import { usePersistedStore } from "@/lib/store";
@@ -75,20 +72,10 @@ export const SkinRandomizerSwitch = ({
       onCheckedChange={setEnabled}
       title={t("skins.randomizer.title")}>
       <DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label={t("skins.randomizer.managePools")}
-                className='size-8 text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground aria-expanded:[&_svg]:rotate-180'
-                size='icon'
-                variant='ghost'>
-                <ChevronDown aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>{t("skins.randomizer.managePools")}</TooltipContent>
-        </Tooltip>
+        <HeaderToggleMenuTrigger
+          label={t("skins.randomizer.managePools")}
+          trigger={DropdownMenuTrigger}
+        />
         <DropdownMenuContent align='end'>
           <DropdownMenuItem
             onSelect={() =>

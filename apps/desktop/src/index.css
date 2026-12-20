@@ -973,6 +973,45 @@
   }
 }
 
+/* Next-match confirmation: a pick travels to the next match */
+@keyframes next-match-track {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes next-match-stop {
+  from {
+    background-color: hsl(var(--border));
+    transform: scale(0.6);
+  }
+}
+
+.next-match-track {
+  transform-origin: left;
+  animation: next-match-track 900ms cubic-bezier(0.33, 1, 0.68, 1) 150ms both;
+}
+
+/* Each stop lights as the track's ease-out reaches it. */
+.next-match-stop {
+  animation: next-match-stop 320ms var(--ease-dmm-smooth) 150ms both;
+}
+
+li:nth-child(2) > .next-match-stop {
+  animation-delay: 340ms;
+}
+
+li:nth-child(3) > .next-match-stop {
+  animation-delay: 950ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-match-track,
+  .next-match-stop {
+    animation: none;
+  }
+}
+
 /* Set by AppBackground when the background image covers the sidebar too. */
 .app-background-sidebar [data-sidebar="sidebar"] {
   background-color: transparent;

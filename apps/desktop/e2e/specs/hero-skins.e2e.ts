@@ -17,6 +17,7 @@ import {
 } from "../support/ui";
 
 const CONFLICT = "skins on at once";
+const swapSwitch = "#toggle-squads-hot-swap";
 const settingsGear = 'button[aria-label="Next-match settings"]';
 const poolMenu = 'button[aria-label="Manage shuffle pools for all heroes"]';
 
@@ -180,12 +181,9 @@ describe("hero skin active state", () => {
     // Choosing a hero can dismiss the session's only hint.
     if (process.platform === "win32") {
       await step(
-        "the hint opens next-match settings in place without opting in",
+        "the hint points at the swap switch without opting in",
         async () => {
-          await expect($("button[data-feature-hint]")).toHaveAttribute(
-            "aria-label",
-            "Next-match settings",
-          );
+          await expect($(`[data-feature-hint] ${swapSwitch}`)).toExist();
           await expect($('[role="dialog"]')).toHaveText(
             expect.stringContaining("Squads off"),
           );
@@ -193,15 +191,9 @@ describe("hero skin active state", () => {
           await captureView(world, "hero-skins-hint.png");
           const url = await browser.getUrl();
           await $("button=Show me").click();
-          await expect($(settingsGear)).toHaveAttribute(
-            "aria-expanded",
-            "true",
-          );
+          await expect($(swapSwitch)).toBeFocused();
           await expect(browser).toHaveUrl(url);
-          await expect($("#toggle-squads-hot-swap")).toHaveAttribute(
-            "aria-checked",
-            "false",
-          );
+          await expect($(swapSwitch)).toHaveAttribute("aria-checked", "false");
           await observeUntil(
             "The hint is marked used and next-match changes are still off",
             () => readSettings(world),
@@ -238,7 +230,7 @@ describe("hero skin active state", () => {
     await verifyRandomizerMenu(world);
 
     if (process.platform !== "win32") {
-      await expect($(settingsGear)).not.toExist();
+      await expect($(swapSwitch)).not.toExist();
       await captureView(world, "hero-skins.png");
       await openHero(voice.hero);
       await closeApplication(world, runtime.processId);
@@ -248,15 +240,12 @@ describe("hero skin active state", () => {
     await step(
       "local swaps require confirmation and leave sharing off",
       async () => {
-        await $(settingsGear).click();
-        await expect(browser).toHaveUrl(
-          expect.stringContaining("/skins?hero=Haze"),
-        );
-        const toggle = await $("#toggle-squads-hot-swap");
+        await expect($(settingsGear)).not.toExist();
+        const toggle = await $(swapSwitch);
         await expect(toggle).toHaveAttribute("aria-checked", "false");
         await toggle.click();
         const warning = $(
-          '//div[@role="dialog" and .//button[normalize-space()="Turn on"]]',
+          '//div[@role="alertdialog" and .//button[normalize-space()="Turn on"]]',
         );
         await expect(warning).toHaveText(
           expect.stringContaining("private matches"),
@@ -269,6 +258,10 @@ describe("hero skin active state", () => {
         await $("button=Turn on").click();
         await expect(warning).not.toExist();
         await expect(toggle).toHaveAttribute("aria-checked", "true");
+        await expect(browser).toHaveUrl(
+          expect.stringContaining("/skins?hero=Haze"),
+        );
+        await $(settingsGear).click();
         const pause = await $("#toggle-squads-hot-swap-matchmaking-guard");
         await expect(pause).toHaveAttribute("aria-checked", "true");
         await expect($("#toggle-squads-icon-hud")).toHaveAttribute(
@@ -335,11 +328,11 @@ describe("hero skin active state", () => {
     await step(
       "the gear opens in place even for a hero with only voice mods",
       async () => {
+        await expect($(swapSwitch)).toHaveAttribute("aria-checked", "true");
         await $(settingsGear).click();
-        await expect($("#toggle-squads-hot-swap")).toHaveAttribute(
-          "aria-checked",
-          "true",
-        );
+        await expect(
+          $("#toggle-squads-hot-swap-matchmaking-guard"),
+        ).toBeDisplayed();
         await browser.keys("Escape");
         await waitForOverlaysClosed();
         await expect($(settingsGear)).toBeFocused();

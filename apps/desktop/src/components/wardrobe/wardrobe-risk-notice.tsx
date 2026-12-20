@@ -1,5 +1,5 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { LightningIcon, WarningIcon } from "@phosphor-icons/react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { squadButtonVariants } from "@/components/squads/squad-button-variants";
@@ -39,7 +39,6 @@ export const WardrobeRiskNotice = () => {
         </Button>
         <Button
           className={squadButtonVariants({ size: "offer", variant: "outline" })}
-          icon={<LightningIcon />}
           onClick={() => setConfirming(true)}
           variant='outline'>
           {t("squads.heroes.wardrobe.risk.turnOn")}
