@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -68,6 +69,9 @@ export const account = pgTable(
       table.providerId,
       table.accountId,
     ),
+    uniqueIndex("idx_account_one_steam_discord_per_user")
+      .on(table.userId, table.providerId)
+      .where(sql`${table.providerId} in ('steam', 'discord')`),
   ],
 );
 
