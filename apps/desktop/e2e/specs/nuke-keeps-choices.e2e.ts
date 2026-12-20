@@ -128,7 +128,7 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
     assert.equal(alert, "originalFiles");
 
     await step(
-      "cancel a replacement archive's file choice after Back",
+      "keep the reinstall dialog open through Escape and Back while preparing file choices",
       async () => {
         await navigate("mods");
         await navigate("my-mods");
@@ -136,13 +136,24 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
         await dialog.$("button=Nuke it").click();
         const chooseFiles = dialog.$("button=Choose files");
         await chooseFiles.waitForClickable({ timeout: 30_000 });
-        await chooseFiles.click();
-        await expect(dialog.$("button=Close")).toBeDisabled();
-        await browser.back();
-        await expect($("h1=Mods Store")).toBeDisplayed();
+        await holdNextIpcReply("get_profile_vpk_snapshot", CHOICES.folder);
+        try {
+          await chooseFiles.click();
+          await browser.waitUntil(ipcReplyHeld);
+          await expect(fileSelector()).not.toExist();
+          await expect(dialog.$("button=Close")).toBeDisabled();
+          await browser.keys("Escape");
+          await expect(dialog).toHaveAttribute("data-state", "open");
+          await browser.back();
+          await expect($("h1=Mods Store")).toBeDisplayed();
+          await expect(dialog).toHaveAttribute("data-state", "open");
+        } finally {
+          await releaseHeldIpcReply();
+        }
         await expect(
           fileSelector().$("button=Install Selected"),
         ).toBeDisplayed();
+        await expect(dialog.$("button=Close")).toBeDisabled();
         await fileSelector().$("button=Cancel").click();
         await waitForOverlaysClosed();
         await reinstalled(world, false);
