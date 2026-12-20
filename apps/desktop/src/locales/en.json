@@ -1208,7 +1208,11 @@
       "failedHint": "Not every skin can be decoded. An unusual or broken model may fail to load. The skin still installs and works in-game.",
       "retry": "Try again",
       "on": "Shows the selected skin",
-      "off": "Off, no model loads"
+      "off": "Off, no model loads",
+      "hide": "Hide 3D preview"
+    },
+    "settings": {
+      "title": "Skin settings"
     },
     "modActions": "Mod actions",
     "removeFromHero": "Remove from {{hero}}",
@@ -1232,11 +1236,10 @@
       "inactiveSummary": "Off, skins stay as you set them",
       "activeSummary_one": "{{count}} hero gets a random skin on every launch",
       "activeSummary_other": "{{count}} heroes get a random skin on every launch",
-      "managePools": "Manage shuffle pools for all heroes",
-      "selectAllHeroes": "Select all skins on every hero",
-      "includeDefaultAll": "Include the default skin for every hero",
-      "excludeDefaultAll": "Exclude the default skin for every hero",
-      "clearAll": "Clear the whole selection",
+      "selectAllHeroes": "Shuffle all my skins",
+      "shuffleAllDescription": "Every skin that can shuffle joins its hero's picks.",
+      "includeDefault": "Include default skins",
+      "includeDefaultDescription": "Heroes can also roll their original look.",
       "heroActive_one": "Random pick from {{count}} on every launch",
       "heroActive_other": "Random pick from {{count}} on every launch",
       "randomize": "Randomize",
@@ -1245,7 +1248,7 @@
       "poolCount": "{{count}} of {{total}}",
       "poolHint": "Each time you launch Deadlock, your hero wears a random skin from this pool.",
       "poolNeedsMore": "Pick at least 2 to shuffle {{hero}}.",
-      "poolOff": "Turn on the skin randomizer at the top to use this pool.",
+      "poolOff": "Turn on the skin randomizer in Skin settings to use this pool.",
       "selectAll": "Select all",
       "clear": "Clear",
       "done": "Done",
@@ -10160,7 +10163,7 @@
     },
     "wardrobe": {
       "title": "Swap skins without restarting Deadlock",
-      "body": "Turn on this experimental option to pick a skin right here for your next match. It works even with Squads off."
+      "body": "Turn it on in Skin settings to pick a skin right here for your next match. It works even with Squads off."
     },
     "skinRandomizer": {
       "title": "Mix up your skins",

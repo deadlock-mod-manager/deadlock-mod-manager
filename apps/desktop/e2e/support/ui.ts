@@ -155,6 +155,8 @@ export const openModTab = (value: string, name: string) =>
   });
 // The mod page keeps active files under its Files tab.
 export const openFilesTab = () => openModTab("files", "Files");
+export const selectedHero = (hero: string) =>
+  $(`//button[@aria-current="true" and .//span[normalize-space()="${hero}"]]`);
 export const installedFiles = () => $('[data-testid="installed-files"]');
 export const activeFiles = () => $('[data-testid="active-vpks"]');
 

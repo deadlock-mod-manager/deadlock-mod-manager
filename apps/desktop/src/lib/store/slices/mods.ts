@@ -182,7 +182,6 @@ export type ModsState = {
   setSkinRandomizerEnabled: (enabled: boolean) => void;
   setRandomizerSkins: (remoteIds: string[], included: boolean) => void;
   setRandomizerDefaultHeroes: (heroes: string[], included: boolean) => void;
-  clearRandomizerSelection: () => void;
   completeIdentityMigrations: () => void;
 };
 
@@ -1052,9 +1051,6 @@ export const createModsSlice: StateCreator<
         included,
       ),
     })),
-
-  clearRandomizerSelection: () =>
-    set({ randomizerSkins: {}, randomizerDefaultHeroes: {} }),
 });
 
 const toggleRecordKeys = (

@@ -104,24 +104,3 @@ export function pickRandomOutcome<T extends { remoteId: string }>(
   );
   return candidates[index] ?? null;
 }
-
-/**
- * The skins "select everything" should tick: every randomizable skin of every
- * hero that ends up with something to choose between. A hero with one skin only
- * qualifies once its default look is in the pool as well.
- */
-export function bulkSelectableSkins<
-  T extends RandomizableMod & { remoteId: string },
->(
-  groups: ReadonlyMap<string, HeroModGroup<T>>,
-  defaultHeroes: SkinRandomizerSelection["defaultHeroes"],
-): string[] {
-  const ids: string[] = [];
-  for (const [hero, group] of groups) {
-    const skins = group.skins.filter(canRandomizeMod);
-    if (skins.length + (defaultHeroes[hero] ? 1 : 0) >= RANDOMIZER_MIN_POOL) {
-      ids.push(...skins.map((skin) => skin.remoteId));
-    }
-  }
-  return ids;
-}

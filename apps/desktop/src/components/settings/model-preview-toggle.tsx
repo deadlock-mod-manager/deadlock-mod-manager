@@ -3,7 +3,11 @@ import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 
 /** The Hero Skins panel's 3D preview. The Mod Foundry always shows its model. */
-export const ModelPreviewToggle = () => {
+export const ModelPreviewToggle = ({
+  compact = false,
+}: {
+  compact?: boolean;
+}) => {
   const { t } = useTranslation();
   const enabled = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const setEnabled = usePersistedStore(
@@ -13,10 +17,15 @@ export const ModelPreviewToggle = () => {
   return (
     <SettingToggleRow
       checked={enabled}
-      description={t("settings.modelPreviewDescription")}
+      compact={compact}
+      description={
+        compact
+          ? t(enabled ? "skins.preview.on" : "skins.preview.off")
+          : t("settings.modelPreviewDescription")
+      }
       id='toggle-setting-model-preview'
       onCheckedChange={setEnabled}
-      title={t("settings.modelPreview")}
+      title={t(compact ? "skins.preview.title" : "settings.modelPreview")}
     />
   );
 };

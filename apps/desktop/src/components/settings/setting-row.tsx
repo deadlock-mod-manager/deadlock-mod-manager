@@ -112,9 +112,12 @@ export const SettingToggleRow = ({
     return (
       <div className='space-y-1.5'>
         <div className='flex items-center justify-between gap-3'>
-          <Label className='font-semibold text-sm' htmlFor={id}>
-            {title}
-          </Label>
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
+            <Label className='font-semibold text-sm' htmlFor={id}>
+              {title}
+            </Label>
+            {badge}
+          </div>
           {control}
         </div>
         {description && (

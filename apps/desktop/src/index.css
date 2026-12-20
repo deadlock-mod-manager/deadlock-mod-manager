@@ -2270,3 +2270,20 @@ li:nth-child(3) > .next-match-stop {
     }
   }
 }
+
+@keyframes randomizer-deal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) rotate(-6deg) scale(0.9);
+  }
+}
+
+.randomizer-deal {
+  animation: randomizer-deal 380ms var(--ease-dmm-smooth) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .randomizer-deal {
+    animation: none;
+  }
+}

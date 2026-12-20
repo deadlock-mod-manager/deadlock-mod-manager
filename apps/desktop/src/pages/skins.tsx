@@ -11,9 +11,7 @@ import type { HeroListEntry } from "@/components/skins/types";
 import { HeroModGrid } from "@/components/skins/hero-mod-grid";
 import { SkinPreviewPanel } from "@/components/skins/skin-preview-panel";
 import type { SkinPreviewStatus } from "@/components/skins/skin-preview-status";
-import { SkinPreviewSwitch } from "@/components/skins/skin-preview-switch";
-import { SkinRandomizerSwitch } from "@/components/skins/skin-randomizer-switch";
-import { NextMatchSwitch } from "@/components/skins/next-match-switch";
+import { SkinSettingsPopover } from "@/components/skins/skin-settings-popover";
 import { useSkinPicker } from "@/components/wardrobe/use-skin-picker";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
@@ -85,6 +83,7 @@ const Skins = () => {
   const gameRunning = useGameRunning();
   const swapsEnabled = usePersistedStore(nextMatchSkinsOn);
   const [assigning, setAssigning] = useState(false);
+
   // The skin the 3D panel shows, per hero, so coming back to a hero returns to
   // what was on screen. A null entry is a deliberate pick of the default skin.
   const [previewedByHero, setPreviewedByHero] = useState<
@@ -119,6 +118,10 @@ const Skins = () => {
         .map(([hero]) => hero),
     );
   }, [groups, randomizerSkins, randomizerDefaultHeroes]);
+  const randomizedHeroList = useMemo(
+    () => [...randomizedHeroes].sort(),
+    [randomizedHeroes],
+  );
 
   const entries = useMemo<HeroListEntry[]>(() => {
     const knownHeroes: ReadonlySet<string> = new Set(
@@ -305,16 +308,12 @@ const Skins = () => {
     <div className='flex h-full w-full flex-col overflow-hidden px-4 pb-4 [container:skins/inline-size]'>
       <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4'>
         <PageTitle className='pt-0' title={t("skins.title")} />
-        <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
-          <SkinPreviewSwitch />
-          {showRandomizer && (
-            <SkinRandomizerSwitch
-              groups={groups}
-              randomizedHeroCount={randomizedHeroes.size}
-            />
-          )}
-          <NextMatchSwitch hasSkins={selectedGroup.skins.length > 0} />
-        </div>
+        <SkinSettingsPopover
+          groups={groups}
+          heroHasSkins={selectedGroup.skins.length > 0}
+          randomizedHeroes={randomizedHeroList}
+          showRandomizer={showRandomizer}
+        />
         {subtitle && (
           <p className='basis-full text-muted-foreground text-sm' role='status'>
             {subtitle}

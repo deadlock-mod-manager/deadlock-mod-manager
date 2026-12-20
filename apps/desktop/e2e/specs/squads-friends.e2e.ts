@@ -14,7 +14,7 @@ import {
   REQUESTER,
   TEAMMATE,
 } from "../support/squads-fixtures";
-import { reveal, waitForOverlaysClosed } from "../support/ui";
+import { reveal, selectedHero, waitForOverlaysClosed } from "../support/ui";
 
 const panel = () => $('[role="dialog"]');
 // Group headings are uppercased.
@@ -153,7 +153,7 @@ describe("the friends panel", () => {
         ).toBeDisplayed();
         await $("button=Manage all skins").click();
         await waitForOverlaysClosed();
-        await expect($("h2=Mo & Krill")).toBeDisplayed();
+        await expect(selectedHero("Mo & Krill")).toBeDisplayed();
       },
     );
 

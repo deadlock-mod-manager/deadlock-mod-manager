@@ -10,7 +10,7 @@ import { NextMatchStatus } from "./next-match-status";
 import { SettingToggleRow } from "./setting-row";
 
 /** Hero Skin Portraits stays loaded until Deadlock restarts, even with swaps off. */
-export const useRankedHudWarning = () => {
+const useRankedHudWarning = () => {
   const enabled = usePersistedStore(nextMatchSkinsOn);
   const iconHud = usePersistedStore((state) => state.squadsIconHud);
   const gameRunning = useGameRunning();
@@ -54,12 +54,7 @@ export const NextMatchOptions = ({
         status={status}
       />
       {enabled && (
-        <div
-          className={
-            compact
-              ? "flex flex-col gap-4 pt-1"
-              : "flex flex-col gap-4 border-l-2 pl-4"
-          }>
+        <div className='flex flex-col gap-4 border-l-2 pl-4'>
           <SettingToggleRow
             checked={guard}
             compact={compact}
