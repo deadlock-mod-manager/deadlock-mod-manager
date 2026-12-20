@@ -10,7 +10,6 @@ import {
   registerProcessHandlers,
 } from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
-import { serveStatic } from "hono/bun";
 import { cors } from "hono/cors";
 import { etag } from "hono/etag";
 import { requestId } from "hono/request-id";
@@ -18,6 +17,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { trimTrailingSlash } from "hono/trailing-slash";
 import { auth } from "./lib/auth";
 import { handleAuthRequest } from "./lib/auth/token-handler";
+import { createClientRouter } from "./lib/client-router";
 import container from "./lib/container";
 import { env } from "./lib/env";
 import { logger, loggerContext, wideEventContext } from "./lib/logger";
@@ -92,8 +92,7 @@ app.get("/login", async (c, next) => {
   return next();
 });
 
-app.use("/assets/*", serveStatic({ root: "./dist/client/" }));
-app.get("*", serveStatic({ path: "./dist/client/index.html" }));
+app.route("/", createClientRouter("./dist/client"));
 
 const main = async () => {
   registerProcessHandlers(logger);
