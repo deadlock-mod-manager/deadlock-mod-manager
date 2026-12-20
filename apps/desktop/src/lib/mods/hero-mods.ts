@@ -137,7 +137,6 @@ export function groupModsByHero<T extends HeroSelectableMod>(
 
 export type HeroAssignCandidate<T> = {
   mod: T;
-  kind: HeroModKind;
   /** The hero it resolves to today, or null when nothing recognised one. */
   currentHero: string | null;
   /** It was taken off a list rather than never recognised. */
@@ -161,8 +160,7 @@ export function heroAssignCandidates<T extends HeroSelectableMod>(
   const candidates: HeroAssignCandidate<T>[] = [];
 
   for (const mod of mods) {
-    const kind = kindOf(mod);
-    if (!kind || !SELECTABLE_STATUSES.has(mod.status)) {
+    if (!kindOf(mod) || !SELECTABLE_STATUSES.has(mod.status)) {
       continue;
     }
 
@@ -172,7 +170,7 @@ export function heroAssignCandidates<T extends HeroSelectableMod>(
       continue;
     }
 
-    candidates.push({ mod, kind, currentHero, hidden: isHidden });
+    candidates.push({ mod, currentHero, hidden: isHidden });
   }
 
   return candidates.sort(

@@ -172,9 +172,7 @@ describe("heroAssignCandidates", () => {
 
   it("offers extras regardless of the grouping setting", () => {
     const sound = makeMod({ category: ModCategory.WEAPON_SOUNDS });
-    const candidates = heroAssignCandidates([sound], "Haze", new Set());
-    expect(candidates).toHaveLength(1);
-    expect(candidates[0]?.kind).toBe("extra");
+    expect(heroAssignCandidates([sound], "Haze", new Set())).toHaveLength(1);
   });
 
   it("skips categories that never belong to a hero", () => {
