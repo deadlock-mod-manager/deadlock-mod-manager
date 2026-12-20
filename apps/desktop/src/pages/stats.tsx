@@ -332,7 +332,6 @@ const Stats = () => {
           )}
           {dashboard.recovered && !editing && (
             <Alert variant='warning'>
-              <TriangleAlert className='h-4 w-4' />
               <AlertDescription>
                 {t("stats.dashboard.recovered")}
               </AlertDescription>
@@ -340,7 +339,6 @@ const Stats = () => {
           )}
           {hasAccount && stats.isStale && (
             <Alert variant='warning'>
-              <TriangleAlert className='h-4 w-4' />
               <AlertDescription>{t("stats.staleWarning")}</AlertDescription>
             </Alert>
           )}

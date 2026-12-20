@@ -114,14 +114,9 @@ export const CrashCheckDialog = ({
         {report.crashSuspect && (
           <Alert
             aria-labelledby='crash-suspect-heading'
-            className='items-start gap-3'
+            icon={<WarningCircleIcon weight='fill' />}
             role='region'
             variant='warning'>
-            <WarningCircleIcon
-              aria-hidden='true'
-              className='mt-0.5 size-5 shrink-0'
-              weight='duotone'
-            />
             <div className='min-w-0 space-y-2'>
               <div className='space-y-1'>
                 <h3 className='font-medium text-xs' id='crash-suspect-heading'>

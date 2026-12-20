@@ -26,8 +26,7 @@ const ICON_TONES = {
   fixed: "text-muted-foreground",
   partlyFixed: "text-muted-foreground",
   originalFiles: "text-muted-foreground",
-  needsUpdate: "text-amber-300",
-} satisfies Record<ModHealthBadgeKind, string>;
+} satisfies Record<Exclude<ModHealthBadgeKind, "needsUpdate">, string>;
 
 const SymptomGroup = ({
   symptoms,
@@ -43,7 +42,7 @@ const SymptomGroup = ({
           symptom={symptom}
           className={
             needsUpdate
-              ? "border-amber-400/25 text-amber-200/80"
+              ? "border-amber-600/30 text-amber-800 dark:border-amber-400/25 dark:text-amber-200/80"
               : "text-muted-foreground"
           }
         />
@@ -73,8 +72,9 @@ export const ModHealthAlert = ({
   const action = healthAction(kind);
   const Icon = BADGE_ICONS[kind];
 
-  const listed = kind === "needsUpdate" ? health.symptoms : health.fixSymptoms;
-  const remaining = kind === "needsUpdate" ? [] : health.remainingSymptoms;
+  const needsUpdate = kind === "needsUpdate";
+  const listed = needsUpdate ? health.symptoms : health.fixSymptoms;
+  const remaining = needsUpdate ? [] : health.remainingSymptoms;
   // The title names the listed parts, unless they need their own label.
   const labelled = kind === "originalFiles" || remaining.length > 0;
   const fixLabel =
@@ -84,17 +84,23 @@ export const ModHealthAlert = ({
 
   return (
     <Alert
-      className={cn("items-start gap-3", className)}
-      variant={kind === "needsUpdate" ? "warning" : "default"}
+      className={cn(!needsUpdate && "items-start gap-3", className)}
+      icon={
+        needsUpdate ? (
+          <Icon />
+        ) : (
+          <div
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/60 ring-1 ring-border/80",
+              ICON_TONES[kind],
+            )}>
+            <Icon aria-hidden className='size-4' />
+          </div>
+        )
+      }
+      variant={needsUpdate ? "warning" : "default"}
       data-testid='mod-health-alert'
       data-status={kind}>
-      <div
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/60 ring-1 ring-border/80",
-          ICON_TONES[kind],
-        )}>
-        <Icon aria-hidden className='size-4' />
-      </div>
       <AlertDescription className='flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:justify-between sm:gap-6'>
         <div className='flex min-w-0 flex-col gap-2'>
           <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5'>
@@ -102,10 +108,7 @@ export const ModHealthAlert = ({
               {t(`modHealth.badge.${kind}`)}
             </p>
             {!labelled && listed.length > 0 ? (
-              <SymptomGroup
-                symptoms={listed}
-                needsUpdate={kind === "needsUpdate"}
-              />
+              <SymptomGroup symptoms={listed} needsUpdate={needsUpdate} />
             ) : null}
           </div>
           {labelled ? (
@@ -130,7 +133,11 @@ export const ModHealthAlert = ({
               ) : null}
             </dl>
           ) : null}
-          <p className='text-pretty text-muted-foreground text-xs leading-5'>
+          <p
+            className={cn(
+              "text-pretty text-xs leading-5",
+              !needsUpdate && "text-muted-foreground",
+            )}>
             {t(`modHealth.alert.description.${kind}`)}
             {fixAppliesWhenEnabled(kind, mod.status === ModStatus.Installed)
               ? ` ${t("modHealth.appliesWhenEnabled")}`

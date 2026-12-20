@@ -1,3 +1,4 @@
+import { AlertAction } from "@deadlock-mods/ui/components/alert";
 import {
   ArrowClockwiseIcon,
   CloudSlashIcon,
@@ -17,6 +18,7 @@ import { useSquadsSession } from "./squads-session-context";
 
 type SquadListErrorProps = {
   kind: SquadErrorKind;
+  isRefetching: boolean;
   onRetry: () => void;
   /** When the squads still shown were last loaded; the error then reads as out of date, not empty. */
   cachedAt?: number;
@@ -24,6 +26,7 @@ type SquadListErrorProps = {
 
 export const SquadListError = ({
   kind,
+  isRefetching,
   onRetry,
   cachedAt,
 }: SquadListErrorProps) => {
@@ -32,25 +35,17 @@ export const SquadListError = ({
   const login = useSyncLogin();
   const server = isDmmSquadsOrigin(serverOrigin) ? "builtIn" : "own";
   const host = new URL(serverOrigin).host;
-  const retry = (
-    <SquadsStateButton
-      icon={<ArrowClockwiseIcon />}
-      onClick={onRetry}
-      variant='outline'>
-      {t("squads.states.list.tryAgain")}
-    </SquadsStateButton>
-  );
 
   if (kind === "unauthorized") {
     return (
       <SquadsBanner
         action={
-          <SquadsStateButton
-            disabled={login.isPending}
-            icon={<SignInIcon />}
+          <AlertAction
+            icon={SignInIcon}
+            isLoading={login.isPending}
             onClick={() => login.mutate(serverOrigin)}>
             {t("squads.states.list.sessionEnded.signIn")}
-          </SquadsStateButton>
+          </AlertAction>
         }
         body={t(`squads.states.list.sessionEnded.${server}`, { host })}
         icon={<KeyIcon />}
@@ -68,7 +63,14 @@ export const SquadListError = ({
   if (kind === "unavailable" && cachedAt !== undefined) {
     return (
       <SquadsBanner
-        action={retry}
+        action={
+          <AlertAction
+            icon={ArrowClockwiseIcon}
+            isLoading={isRefetching}
+            onClick={onRetry}>
+            {t("squads.states.list.tryAgain")}
+          </AlertAction>
+        }
         body={t("squads.states.list.stale.body", {
           time: new Date(cachedAt).toLocaleTimeString(i18n.language, {
             timeStyle: "short",
@@ -96,7 +98,12 @@ export const SquadListError = ({
       <p className='w-full max-w-[300px] text-muted-foreground text-xs leading-[1.45]'>
         {t(`${copy}.${server}`, { host })}
       </p>
-      {retry}
+      <SquadsStateButton
+        icon={<ArrowClockwiseIcon />}
+        onClick={onRetry}
+        variant='outline'>
+        {t("squads.states.list.tryAgain")}
+      </SquadsStateButton>
     </SquadsCard>
   );
 };

@@ -11,7 +11,7 @@ import { usePersistedStore } from "@/lib/store";
 import type { DesiredOverlay } from "@/types/generated/DesiredOverlay";
 import type { PerfStatus } from "@/types/generated/PerfStatus";
 import { isTauriError } from "@/types/tauri";
-import { Button } from "@deadlock-mods/ui/components/button";
+import { AlertAction } from "@deadlock-mods/ui/components/alert";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -73,14 +73,12 @@ export const SyncNotice = ({
   if (status.inSync && handEdited.length === 0) return null;
 
   const reapplyButton = (
-    <Button
-      icon={<ArrowsClockwiseIcon aria-hidden />}
+    <AlertAction
+      icon={ArrowsClockwiseIcon}
       isLoading={reapplyMutation.isPending}
-      onClick={() => reapplyMutation.mutate()}
-      size='sm'
-      variant='outline'>
+      onClick={() => reapplyMutation.mutate()}>
       {t("performance.activeStatus.reapply")}
-    </Button>
+    </AlertAction>
   );
 
   if (handEdited.length > 0) {

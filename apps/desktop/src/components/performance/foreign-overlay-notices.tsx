@@ -3,8 +3,9 @@ import { applySourceFor } from "@/lib/performance/config-list";
 import { usePersistedStore } from "@/lib/store";
 import type { DesiredOverlay } from "@/types/generated/DesiredOverlay";
 import type { ForeignOverlay } from "@/types/generated/ForeignOverlay";
-import { Button } from "@deadlock-mods/ui/components/button";
+import { AlertAction } from "@deadlock-mods/ui/components/alert";
 import { toast } from "@deadlock-mods/ui/components/sonner";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { Notice } from "./notice";
 
@@ -43,13 +44,12 @@ export const ForeignOverlayNotices = ({
   return foreign.map((overlay) => (
     <Notice
       action={
-        <Button
+        <AlertAction
+          icon={ArrowsLeftRightIcon}
           isLoading={applyMutation.isPending}
-          onClick={replace}
-          size='sm'
-          variant='outline'>
+          onClick={replace}>
           {t("performance.activeStatus.replaceForeign")}
-        </Button>
+        </AlertAction>
       }
       key={`${overlay.tool}-${overlay.label ?? ""}`}>
       {overlay.label

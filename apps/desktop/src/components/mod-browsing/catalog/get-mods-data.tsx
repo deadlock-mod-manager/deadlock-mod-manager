@@ -8,7 +8,7 @@ import {
 } from "@deadlock-mods/ui/components/empty";
 import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { MagnifyingGlass, Warning } from "@phosphor-icons/react";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 import {
   useIsMutating,
   useQuery,
@@ -630,7 +630,6 @@ export const GetModsData = ({
       />
       {catalogPage.stale ? (
         <Alert variant='warning'>
-          <Warning className='h-4 w-4' />
           <AlertDescription>
             {catalogPage.total === 0
               ? t("mods.catalogSyncing")

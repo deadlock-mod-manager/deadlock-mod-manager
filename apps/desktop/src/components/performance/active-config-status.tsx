@@ -1,8 +1,9 @@
 import { usePerfConfigList } from "@/hooks/performance/use-perf-config-list";
 import { getErrorMessage } from "@/lib/errors";
 import { tierForScore } from "@/lib/performance/scale";
-import { Button } from "@deadlock-mods/ui/components/button";
+import { AlertAction } from "@deadlock-mods/ui/components/alert";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { ActiveStrip } from "./active-strip";
 import { EmptyStrip } from "./empty-strip";
@@ -27,13 +28,12 @@ export const ActiveConfigStatus = () => {
     return (
       <Notice
         action={
-          <Button
+          <AlertAction
+            icon={ArrowClockwiseIcon}
             isLoading={statusQuery.isRefetching}
-            onClick={() => statusQuery.refetch()}
-            size='sm'
-            variant='outline'>
+            onClick={() => statusQuery.refetch()}>
             {t("performance.configs.retry")}
-          </Button>
+          </AlertAction>
         }>
         {t("performance.activeStatus.error", {
           message: getErrorMessage(statusQuery.error),

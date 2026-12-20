@@ -1,6 +1,5 @@
 import type { ServerBrowserEntry } from "@deadlock-mods/shared";
 import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
-import { WarningIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import HostServerCta from "@/components/server-browser/host-server-cta";
@@ -41,6 +40,11 @@ const Servers = () => {
     registrySnapshotAgeMs,
   } = useServerBrowserData(filters);
 
+  const snapshotMinutes =
+    registrySnapshotAgeMs === null
+      ? null
+      : Math.max(1, Math.round(registrySnapshotAgeMs / 60000));
+
   const selectedServer: ServerBrowserEntry | null = useMemo(() => {
     if (!selectedId) return null;
     return servers.find((s) => s.id === selectedId) ?? null;
@@ -78,16 +82,13 @@ const Servers = () => {
       />
 
       {registryDegraded && (
-        <Alert>
-          <WarningIcon className='size-4' />
+        <Alert variant='warning'>
           <AlertDescription>
-            {registrySnapshotAgeMs === null
+            {snapshotMinutes === null
               ? t("servers.empty.registryDegraded")
               : t("servers.empty.registryStale", {
-                  minutes: Math.max(
-                    1,
-                    Math.round(registrySnapshotAgeMs / 60000),
-                  ),
+                  count: snapshotMinutes,
+                  minutes: snapshotMinutes,
                 })}
           </AlertDescription>
         </Alert>

@@ -1,5 +1,8 @@
-import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
-import { WarningIcon } from "@phosphor-icons/react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@deadlock-mods/ui/components/alert";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router";
 import { JoinLinkDialog } from "@/components/squads/join-link-dialog";
@@ -41,18 +44,9 @@ const Squads = () => {
       )}>
       <div className='flex flex-col gap-7 pt-7'>
         {showIntro && <h1 className='sr-only'>{t("squads.page.title")}</h1>}
-        <Alert className='items-start' role='status' variant='warning'>
-          <WarningIcon
-            aria-hidden
-            className='mt-0.5 size-4 shrink-0'
-            weight='bold'
-          />
-          <AlertDescription className='min-w-0 flex-1'>
-            <p className='font-medium text-foreground'>
-              {t("squads.page.wip.title")}
-            </p>
-            <p className='mt-0.5'>{t("squads.page.wip.body")}</p>
-          </AlertDescription>
+        <Alert role='status' variant='warning'>
+          <AlertTitle>{t("squads.page.wip.title")}</AlertTitle>
+          <AlertDescription>{t("squads.page.wip.body")}</AlertDescription>
         </Alert>
         {showIntro ? (
           <SquadsIntro

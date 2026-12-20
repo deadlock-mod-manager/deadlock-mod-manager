@@ -1,6 +1,14 @@
-import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
-import { Button } from "@deadlock-mods/ui/components/button";
-import { CloudSlashIcon, HourglassMediumIcon } from "@phosphor-icons/react";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@deadlock-mods/ui/components/alert";
+import {
+  CloudSlashIcon,
+  HardDrivesIcon,
+  HourglassMediumIcon,
+} from "@phosphor-icons/react";
 import { type MouseEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -108,22 +116,20 @@ export const DownloadHealthNotice = ({
   };
 
   return (
-    <Alert className='mt-3 items-start' role='status' variant='warning'>
-      <Icon aria-hidden className='mt-0.5 size-4 shrink-0' weight='bold' />
-      <AlertDescription className='min-w-0 flex-1'>
-        <p className='font-medium text-foreground'>{notice.title}</p>
-        <p className='mt-0.5'>{notice.body}</p>
-        {notice.suggestFileServer && (
-          <Button
-            className='mt-1 h-auto p-0'
-            onClick={openFileServers}
-            size='sm'
-            type='button'
-            variant='link'>
+    <Alert
+      action={
+        notice.suggestFileServer && (
+          <AlertAction icon={HardDrivesIcon} onClick={openFileServers}>
             {t("downloads.health.switchFileServer")}
-          </Button>
-        )}
-      </AlertDescription>
+          </AlertAction>
+        )
+      }
+      className='mt-3'
+      icon={<Icon weight='bold' />}
+      role='status'
+      variant='warning'>
+      <AlertTitle>{notice.title}</AlertTitle>
+      <AlertDescription>{notice.body}</AlertDescription>
     </Alert>
   );
 };

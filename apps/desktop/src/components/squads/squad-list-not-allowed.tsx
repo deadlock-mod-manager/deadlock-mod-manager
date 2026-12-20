@@ -1,3 +1,4 @@
+import { AlertAction } from "@deadlock-mods/ui/components/alert";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ArrowsLeftRightIcon,
@@ -13,7 +14,6 @@ import logger from "@/lib/logger";
 import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
 import { SquadConfirmDialog } from "./squad-confirm-dialog";
 import { SquadsBanner } from "./squads-banner";
-import { SquadsStateButton } from "./squads-state-button";
 import { useSquadsSession } from "./squads-session-context";
 
 /** Offers to copy the Steam ID, since the server does not accept the account. */
@@ -34,20 +34,20 @@ export const SquadListNotAllowed = ({ body }: { body: string }) => {
   return (
     <>
       <SquadsBanner
-        actions={
+        action={
           <>
-            <SquadsStateButton
-              disabled={changeServer.isPending}
-              onClick={() => setConfirmOpen(true)}
-              variant='outline'>
+            <AlertAction
+              icon={ArrowsLeftRightIcon}
+              isLoading={changeServer.isPending}
+              onClick={() => setConfirmOpen(true)}>
               {t("squads.states.list.notAllowed.changeServer")}
-            </SquadsStateButton>
-            <SquadsStateButton
-              icon={<CopyIcon />}
-              onClick={() => copy.mutate(steamId)}
-              variant='outline'>
+            </AlertAction>
+            <AlertAction
+              icon={CopyIcon}
+              isLoading={copy.isPending}
+              onClick={() => copy.mutate(steamId)}>
               {t("squads.states.list.notAllowed.copySteamId")}
-            </SquadsStateButton>
+            </AlertAction>
           </>
         }
         body={body}

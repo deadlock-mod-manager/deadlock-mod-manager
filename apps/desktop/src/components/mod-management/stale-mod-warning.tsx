@@ -33,7 +33,6 @@ export const StaleModWarning = ({
   if (variant === "alert") {
     return (
       <Alert className={className} variant='warning'>
-        <AlertTriangle className='h-4 w-4' />
         <AlertDescription>{warningText}</AlertDescription>
       </Alert>
     );

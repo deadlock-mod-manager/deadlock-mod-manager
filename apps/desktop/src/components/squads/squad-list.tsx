@@ -85,6 +85,7 @@ export const SquadList = ({ host, connection }: SquadListProps) => {
       {squads.isError && (
         <SquadListError
           cachedAt={squads.data ? squads.dataUpdatedAt : undefined}
+          isRefetching={squads.isRefetching}
           kind={classifySquadError(squads.error)}
           onRetry={() => void squads.refetch()}
         />

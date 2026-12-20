@@ -1,5 +1,6 @@
 import { useRemovePerfConfig } from "@/hooks/performance/use-perf-mutations";
-import { Button } from "@deadlock-mods/ui/components/button";
+import { AlertAction } from "@deadlock-mods/ui/components/alert";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { Notice } from "./notice";
 
@@ -10,13 +11,12 @@ export const OrphanedOverlayNotice = ({ name }: { name: string }) => {
   return (
     <Notice
       action={
-        <Button
+        <AlertAction
+          icon={TrashIcon}
           isLoading={removeMutation.isPending}
-          onClick={() => removeMutation.mutate({ entryPoint: "page" })}
-          size='sm'
-          variant='outline'>
+          onClick={() => removeMutation.mutate({ entryPoint: "page" })}>
           {t("performance.activeStatus.removeOrphaned")}
-        </Button>
+        </AlertAction>
       }>
       {t("performance.activeStatus.orphaned", { name })}
     </Notice>
