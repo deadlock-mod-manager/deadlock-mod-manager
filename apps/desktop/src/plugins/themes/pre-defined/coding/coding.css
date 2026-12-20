@@ -16,6 +16,7 @@
   --accent: 222 16% 16%;
   --accent-foreground: var(--coding-highlight, 158 64% 62%);
   --destructive: 0 72% 58%;
+  --destructive-text: 0 72% 68%;
   --destructive-foreground: 0 0% 100%;
   --border: 222 14% 18%;
   --input: 222 14% 22%;

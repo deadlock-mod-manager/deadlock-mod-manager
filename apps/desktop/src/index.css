@@ -369,6 +369,7 @@
     --accent: 0 0% 14.9%;
     --accent-foreground: 38 65% 97%;
     --destructive: 0 62.8% 30.6%;
+    --destructive-text: 0 80% 68%;
     --destructive-foreground: 38 65% 97%;
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
@@ -409,6 +410,7 @@
     --accent: 0 0% 96.1%;
     --accent-foreground: 15 10% 16%;
     --destructive: 0 84.2% 60.2%;
+    --destructive-text: 0 72% 45%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
@@ -446,6 +448,7 @@
     --accent: 0 0% 14.9%;
     --accent-foreground: 38 65% 97%;
     --destructive: 0 62.8% 30.6%;
+    --destructive-text: 0 80% 68%;
     --destructive-foreground: 38 65% 97%;
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;

@@ -14,6 +14,12 @@ export default {
         sans: ['Geist Variable', 'sans-serif'],
         mono: ['Geist Mono Variable', 'monospace'],
       },
+      textColor: {
+        destructive: {
+          DEFAULT: 'hsl(var(--destructive-text))',
+          foreground: 'hsl(var(--destructive-foreground))',
+        },
+      },
       colors: {
         background: {
           DEFAULT: 'hsl(var(--background))',
