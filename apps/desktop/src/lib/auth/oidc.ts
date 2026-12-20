@@ -6,11 +6,11 @@ import {
   parseOIDCState,
   type TokenResponse,
 } from "@deadlock-mods/shared/auth";
-import { fetch } from "../fetch";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AUTH_URL } from "../config";
 import { runtimeServiceOrigin } from "../runtime-bootstrap";
 import { HttpError } from "../http-error";
+import { fetchService } from "../service-health";
 
 const CLIENT_ID = "deadlockmods-desktop";
 const authOrigin = (): string => runtimeServiceOrigin("auth", AUTH_URL);
@@ -59,7 +59,7 @@ export async function exchangeCodeForTokens(
     code_verifier: codeVerifier,
   }).toString();
 
-  const response = await fetch(tokenUrl, {
+  const response = await fetchService("auth", tokenUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -90,17 +90,21 @@ export class TokenRefreshError extends HttpError {
 export async function refreshTokens(
   refreshToken: string,
 ): Promise<TokenResponse> {
-  const response = await fetch(`${authOrigin()}/api/auth/oauth2/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
+  const response = await fetchService(
+    "auth",
+    `${authOrigin()}/api/auth/oauth2/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: CLIENT_ID,
+      }).toString(),
     },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      client_id: CLIENT_ID,
-    }).toString(),
-  });
+  );
 
   if (!response.ok) {
     throw new TokenRefreshError(response.status);

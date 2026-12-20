@@ -1,17 +1,19 @@
 import type { OIDCSession, OIDCUser } from "@deadlock-mods/shared/auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetch } from "@/lib/fetch";
 import { useCallback, useEffect, useState } from "react";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import {
   clearTokens,
   ensureValidToken,
+  hasTokens,
   loadStoredTokens,
   onTokenChange,
 } from "@/lib/auth/token";
 import { AUTH_URL } from "@/lib/config";
 import { HttpError } from "@/lib/http-error";
+import { REFETCH_INTERVAL_SESSION_RETRY } from "@/lib/query-constants";
 import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
+import { fetchService } from "@/lib/service-health";
 
 export type { OIDCSession, OIDCUser };
 
@@ -52,12 +54,18 @@ export function useOIDCSession(): UseOIDCSessionResult {
       const token = await ensureValidToken();
 
       if (!token) {
+        // A refresh that failed without being rejected keeps the stored
+        // tokens, and has to count as a failed lookup to be retried.
+        if (hasTokens()) {
+          throw new HttpError("auth", 0, "/api/auth/oauth2/token");
+        }
         return null;
       }
 
       let response: Response;
       try {
-        response = await fetch(
+        response = await fetchService(
+          "auth",
           `${runtimeServiceOrigin("auth", AUTH_URL)}/api/auth/oauth2/userinfo`,
           {
             headers: {
@@ -88,6 +96,8 @@ export function useOIDCSession(): UseOIDCSessionResult {
     staleTime: 5 * 60 * 1000,
     retry: false,
     refetchOnReconnect: false,
+    refetchInterval: (query) =>
+      query.state.status === "error" ? REFETCH_INTERVAL_SESSION_RETRY : false,
   });
 
   const signOut = useCallback(async () => {

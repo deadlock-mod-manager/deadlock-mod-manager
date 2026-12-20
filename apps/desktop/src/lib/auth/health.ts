@@ -2,10 +2,7 @@ import { fetch } from "../fetch";
 import { AUTH_URL } from "@/lib/config";
 import { HttpError } from "@/lib/http-error";
 import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
-
-export interface AuthHealthData {
-  status: string;
-}
+import type { AuthHealthData } from "@/types/service-health";
 
 export async function getAuthHealth(): Promise<AuthHealthData> {
   const response = await fetch(
