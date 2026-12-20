@@ -7,7 +7,7 @@ import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog"
 import PageTitle from "@/components/shared/page-title";
 import { AssignModDialog } from "@/components/skins/assign-mod-dialog";
 import { HeroList } from "@/components/skins/hero-list";
-import type { HeroListEntry } from "@/components/skins/hero-list-row";
+import type { HeroListEntry } from "@/components/skins/types";
 import { HeroModGrid } from "@/components/skins/hero-mod-grid";
 import { SkinPreviewPanel } from "@/components/skins/skin-preview-panel";
 import type { SkinPreviewStatus } from "@/components/skins/skin-preview-status";
@@ -294,6 +294,7 @@ const Skins = () => {
         };
       })
     : entries;
+  const selectedEntry = rows.find((entry) => entry.hero === effectiveHero);
   const subtitle = picker?.pause
     ? t(`squads.settings.hotSwap.status.${picker.pause}`)
     : gameRunning
@@ -327,11 +328,11 @@ const Skins = () => {
           selectedHero={effectiveHero}
         />
         <div className='skins-detail flex min-h-0 min-w-0 gap-3'>
-          {effectiveHero && (
+          {effectiveHero && selectedEntry && (
             <HeroModGrid
               disabled={busyHero !== null || !!picker?.busy}
+              entry={selectedEntry}
               group={selectedGroup}
-              hero={effectiveHero}
               key={effectiveHero}
               picker={picker}
               showRandomizer={showRandomizer}

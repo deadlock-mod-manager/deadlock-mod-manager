@@ -88,8 +88,12 @@
   }
 
   .skins-roster {
-    width: clamp(204px, 20cqw, 264px);
+    width: 228px;
     flex-direction: column;
+  }
+
+  .skins-roster-rows {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .skins-preview {
@@ -108,6 +112,7 @@
     .skins-roster-rows {
       flex: 1 1 auto;
       height: 100px;
+      grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
     }
   }
 

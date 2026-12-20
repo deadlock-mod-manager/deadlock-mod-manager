@@ -2,7 +2,9 @@ import type { SkinPicker } from "@/components/wardrobe/use-skin-picker";
 import { SkinPickSummary } from "@/components/wardrobe/skin-pick-summary";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { HeroDetailHeader } from "@/components/skins/hero-detail-header";
 import { HeroSkinsEmpty } from "@/components/skins/hero-skins-empty";
+import type { HeroListEntry } from "@/components/skins/types";
 import { HeroSkinsSection } from "@/components/skins/hero-skins-section";
 import { HeroSoundsSection } from "@/components/skins/hero-sounds-section";
 import { SkinConflictNotice } from "@/components/skins/skin-conflict-notice";
@@ -12,7 +14,7 @@ import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 
 interface HeroModGridProps {
-  hero: string;
+  entry: HeroListEntry;
   picker: SkinPicker | null;
   showRandomizer: boolean;
   group: HeroModGroup<LocalMod>;
@@ -29,7 +31,7 @@ interface HeroModGridProps {
  * a shuffle pool ends when the user moves on to another hero.
  */
 export const HeroModGrid = ({
-  hero,
+  entry,
   picker,
   showRandomizer,
   group,
@@ -41,6 +43,7 @@ export const HeroModGrid = ({
   onDelete,
 }: HeroModGridProps) => {
   const { t } = useTranslation();
+  const { hero } = entry;
   const [poolMode, setPoolMode] = useState(false);
   const randomizerEnabled = usePersistedStore(
     (state) => state.skinRandomizerEnabled,
@@ -71,6 +74,7 @@ export const HeroModGrid = ({
 
   return (
     <div className='skins-collection flex min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border bg-background/90 p-4 *:shrink-0'>
+      <HeroDetailHeader entry={entry} />
       {picker && !picker.concealRoll && (
         <div className='rounded-lg border bg-card px-3 py-2'>
           <SkinPickSummary inline picker={picker} />

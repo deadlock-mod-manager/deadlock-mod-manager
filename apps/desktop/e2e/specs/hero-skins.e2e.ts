@@ -22,15 +22,14 @@ const settingsGear = 'button[aria-label="Next-match settings"]';
 const poolMenu = 'button[aria-label="Manage shuffle pools for all heroes"]';
 
 const heroRow = (hero: string) =>
-  $(`//button[.//div[normalize-space()="${hero}"]]`);
+  $(`//button[.//span[normalize-space()="${hero}"]]`);
 
 const expectSubtitle = (hero: string, subtitle: string) =>
   step(`${hero} reads ${subtitle}`, async () => {
-    const row = await heroRow(hero);
-    await reveal(row);
-    await expect(row).toHaveText(expect.stringContaining(subtitle));
+    const header = await $(`//header[.//h2[normalize-space()="${hero}"]]`);
+    await expect(header).toHaveText(expect.stringContaining(subtitle));
     if (subtitle !== CONFLICT)
-      await expect(row).not.toHaveText(expect.stringContaining(CONFLICT));
+      await expect(header).not.toHaveText(expect.stringContaining(CONFLICT));
   });
 
 const openHero = (hero: string) =>
@@ -210,13 +209,13 @@ describe("hero skin active state", () => {
     }
 
     // One skin installed from two archives is still one skin (#686).
-    await expectSubtitle("Grey Talon", talon.name);
     await openHero("Grey Talon");
+    await expectSubtitle("Grey Talon", talon.name);
     await expectOnlyActive(talon.name);
 
     // Two separate skins on one hero is the conflict the warning is for.
-    await expectSubtitle("Haze", CONFLICT);
     await openHero("Haze");
+    await expectSubtitle("Haze", CONFLICT);
     await (await card(hazeOne.name)).click();
     await observeUntil(
       "Picking one Haze skin switched the other off",
