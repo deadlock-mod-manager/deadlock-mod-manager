@@ -1,24 +1,29 @@
 import {
   CODE_VERIFIER_STORAGE_KEY,
+  DESKTOP_CLIENT_ID,
   generateCodeChallenge,
   generateCodeVerifier,
   type OIDCState,
   parseOIDCState,
   type TokenResponse,
 } from "@deadlock-mods/shared/auth";
-import { fetch } from "../fetch";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AUTH_URL } from "../config";
-import { runtimeServiceOrigin } from "../runtime-bootstrap";
+import {
+  getRuntimeBootstrap,
+  runtimeServiceOrigin,
+} from "../runtime-bootstrap";
 import { HttpError } from "../http-error";
+import { fetchService } from "../service-health";
 
-const CLIENT_ID = "deadlockmods-desktop";
-const authOrigin = (): string => runtimeServiceOrigin("auth", AUTH_URL);
+export const authOrigin = (): string => runtimeServiceOrigin("auth", AUTH_URL);
 const redirectUri = (): string => `${authOrigin()}/auth/desktop-callback`;
 
 export { parseOIDCState, type OIDCState, type TokenResponse };
 
-export async function initiateOIDCLogin(): Promise<void> {
+export async function initiateOIDCLogin(
+  options: { prompt?: "login" } = {},
+): Promise<void> {
   const codeVerifier = generateCodeVerifier();
   const codeChallenge = await generateCodeChallenge(codeVerifier);
 
@@ -28,7 +33,7 @@ export async function initiateOIDCLogin(): Promise<void> {
   const encodedState = btoa(JSON.stringify(state));
 
   const params = new URLSearchParams({
-    client_id: CLIENT_ID,
+    client_id: DESKTOP_CLIENT_ID,
     redirect_uri: redirectUri(),
     response_type: "code",
     scope: "openid profile email offline_access",
@@ -36,6 +41,14 @@ export async function initiateOIDCLogin(): Promise<void> {
     code_challenge: codeChallenge,
     code_challenge_method: "S256",
   });
+  if (options.prompt) {
+    params.set("prompt", options.prompt);
+  }
+  // The browser still holds the first instance's session, which would sign a
+  // dev peer in to that same account without showing the login page.
+  if ((await getRuntimeBootstrap()).mode === "devPeer") {
+    params.set("prompt", "login");
+  }
 
   const authUrl = `${authOrigin()}/api/auth/oauth2/authorize?${params}`;
   await openUrl(authUrl);
@@ -55,11 +68,11 @@ export async function exchangeCodeForTokens(
     grant_type: "authorization_code",
     code,
     redirect_uri: redirectUri(),
-    client_id: CLIENT_ID,
+    client_id: DESKTOP_CLIENT_ID,
     code_verifier: codeVerifier,
   }).toString();
 
-  const response = await fetch(tokenUrl, {
+  const response = await fetchService("auth", tokenUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -90,17 +103,21 @@ export class TokenRefreshError extends HttpError {
 export async function refreshTokens(
   refreshToken: string,
 ): Promise<TokenResponse> {
-  const response = await fetch(`${authOrigin()}/api/auth/oauth2/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
+  const response = await fetchService(
+    "auth",
+    `${authOrigin()}/api/auth/oauth2/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: DESKTOP_CLIENT_ID,
+      }).toString(),
     },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      client_id: CLIENT_ID,
-    }).toString(),
-  });
+  );
 
   if (!response.ok) {
     throw new TokenRefreshError(response.status);

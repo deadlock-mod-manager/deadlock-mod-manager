@@ -206,15 +206,7 @@ pub async fn get_mod_file_tree(mod_path: String) -> Result<ModFileTree, Error> {
     return Err(Error::ModFileNotFound);
   }
 
-  let file_tree = mod_manager.get_mod_file_tree(&path)?;
-
-  log::info!(
-    "Got file tree for mod: {} files, has_multiple: {}",
-    file_tree.total_files,
-    file_tree.has_multiple_files
-  );
-
-  Ok(file_tree)
+  mod_manager.get_mod_file_tree(&path)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1287,7 +1279,7 @@ pub async fn switch_mod_download_variant(
         .map(|_| path)
     }) {
       let staged_path = staging_dir.path().join(original);
-      filesystem.copy_file(src, &staged_path)?;
+      std::fs::copy(src, &staged_path)?;
       staged_pairs.push((original.clone(), staged_path));
     }
   }

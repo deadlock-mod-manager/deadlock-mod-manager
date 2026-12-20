@@ -31,7 +31,7 @@ export const GlobalFileDrop = () => {
     const handleDragEnter = (event: DragEvent) => {
       if (!hasFiles(event)) return;
       depth += 1;
-      setDragging(true);
+      setDragging(!event.defaultPrevented);
     };
     const handleDragLeave = (event: DragEvent) => {
       if (!hasFiles(event)) return;
@@ -40,7 +40,7 @@ export const GlobalFileDrop = () => {
     };
     const handleDragOver = (event: DragEvent) => {
       if (!hasFiles(event)) return;
-      // A drop zone on the page (VPK replacement) handles its own drops.
+      // A drop zone on the page handles its own drops.
       setDragging(!event.defaultPrevented);
       if (event.defaultPrevented) return;
       event.preventDefault();

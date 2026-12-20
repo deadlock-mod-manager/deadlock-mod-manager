@@ -57,6 +57,10 @@
     "windows": {
       "requirements": ""
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "",
       "runtimeNote": "",
@@ -89,7 +93,8 @@
       },
       "portable": {
         "label": "",
-        "description": ""
+        "description": "",
+        "extract": ""
       },
       "dmg": {
         "label": "",

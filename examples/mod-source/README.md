@@ -88,8 +88,7 @@ review.
   installation. Omit a hash only when you cannot publish one; omission gives no
   publisher-digest verification.
 - Native sources currently support `.vpk`, `.zip`, `.rar`, and `.7z`, with
-  lowercase extensions and the existing Rust installation rules. `.dmodpkg`
-  source artifacts are rejected until the package-specific choice flow is wired.
+  lowercase extensions and the existing Rust installation rules.
   Sources cannot provide installation scripts or arbitrary destination paths.
 - Optional description (plain text, or Markdown with
   `descriptionFormat: "markdown"`), author, hero/content-type, tags, images,
@@ -161,7 +160,7 @@ python examples/mod-source/build-fixtures.py
 ```sh
 node --test examples/mod-source/check.test.mjs
 cd apps/desktop
-cargo test --lib --no-default-features --features tauri-wry providers::native_sources::integration_fixture_tests
+cargo test --lib --no-default-features providers::native_sources::integration_fixture_tests
 ```
 
 The Rust fixtures serve these same documents over an isolated loopback HTTP

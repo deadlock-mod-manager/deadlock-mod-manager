@@ -1,16 +1,19 @@
-name: "Update latest.json"
-description: "Merge Windows NSIS signatures into latest.json. Requires an existing release asset (from the Linux tauri-action upload, or from the Windows-only nightly step in nightly.yml)."
+name: "Publish desktop updater feeds"
+description: "Build both desktop updater feeds from the same signed release assets."
 
 inputs:
   release-id:
     description: "GitHub release ID"
     required: true
-  signed-artifact-path:
-    description: "Path to the directory containing signed Windows artifacts (.exe and .exe.sig)"
-    required: true
   version:
-    description: "Version string for the release URL (e.g., 'v1.0.0' or 'nightly-1.0.0-20240101-abc1234')"
+    description: "Release tag for download URLs (e.g., 'v1.0.0' or 'nightly')"
     required: true
+  app-version:
+    description: "Semver version for the updater JSON (e.g., '1.0.0' or '0.19.0-nightly.20260525.abc1234')"
+    required: true
+  builds-linux:
+    description: "Whether Linux was selected for the release"
+    default: "true"
   github-token:
     description: "GitHub token for API access"
     required: true
@@ -18,137 +21,87 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Update latest.json with new Windows NSIS signature
-      uses: actions/github-script@v7
+    - name: Publish both updater feeds
+      uses: actions/github-script@v9
       env:
         RELEASE_ID: ${{ inputs.release-id }}
         VERSION: ${{ inputs.version }}
-        ARTIFACT_PATH: ${{ inputs.signed-artifact-path }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
+        APP_VERSION: ${{ inputs.app-version }}
+        BUILDS_LINUX: ${{ inputs.builds-linux }}
       with:
+        github-token: ${{ inputs.github-token }}
         script: |
-          const fs = require('fs');
-          const path = require('path');
-
-          function toGitHubAssetName(name) {
-            return name
-              .trim()
-              .replace(/[^a-zA-Z0-9_-]/g, '.')
-              .replace(/\.+/g, '.');
-          }
-
           const releaseId = parseInt(process.env.RELEASE_ID);
-          const version = process.env.VERSION;
-          const artifactPath = process.env.ARTIFACT_PATH;
+          const releaseTag = process.env.VERSION;
+          const appVersion = process.env.APP_VERSION;
+          if (!['nightly', `v${appVersion}`].includes(releaseTag)) {
+            throw new Error(`Invalid updater download tag: ${releaseTag}`);
+          }
+          const baseDownloadUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/releases/download/${releaseTag}`;
 
-          // Get the release and find the existing latest.json
           const { data: release } = await github.rest.repos.getRelease({
             owner: context.repo.owner,
             repo: context.repo.repo,
             release_id: releaseId
           });
 
-          const latestJsonAsset = release.assets.find(a => a.name === 'latest.json');
-          if (!latestJsonAsset) {
-            throw new Error('latest.json not found in release assets. Linux build may not have completed.');
-          }
+          const assets = release.assets;
+          console.log(`Release has ${assets.length} assets`);
 
-          // Download the existing latest.json
-          const response = await github.rest.repos.getReleaseAsset({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            asset_id: latestJsonAsset.id,
-            headers: {
-              Accept: 'application/octet-stream'
+          async function signedInstaller(suffix) {
+            const installers = assets.filter(asset => asset.name.endsWith(suffix));
+            if (installers.length !== 1) {
+              throw new Error(`Expected one ${suffix} installer, found ${installers.length}`);
             }
-          });
+            const installer = installers[0];
+            const sig = assets.find(asset => asset.name === `${installer.name}.sig`);
+            if (!sig) throw new Error(`Missing updater signature for ${installer.name}`);
 
-          const latestJson = JSON.parse(Buffer.from(response.data).toString('utf8'));
-          console.log('Downloaded existing latest.json');
-          console.log('Existing platforms:', Object.keys(latestJson.platforms));
-
-          // Read the new Windows NSIS signature and find the exe file
-          const files = fs.readdirSync(artifactPath);
-          const installers = files.filter(f => f.endsWith('-setup.exe') && !f.endsWith('-cef-setup.exe'));
-          if (installers.length !== 1) {
-            throw new Error(`Expected one NSIS installer in signed artifacts, found ${installers.length}`);
-          }
-          const exeFile = installers[0];
-          const sigFile = `${exeFile}.sig`;
-          if (!files.includes(sigFile)) {
-            throw new Error(`Missing updater signature for ${exeFile}`);
+            const response = await github.rest.repos.getReleaseAsset({
+              ...context.repo,
+              asset_id: sig.id,
+              headers: { Accept: 'application/octet-stream' }
+            });
+            const signature = Buffer.from(response.data).toString('utf8').trim();
+            if (!signature) throw new Error(`Empty updater signature for ${installer.name}`);
+            return { signature, url: `${baseDownloadUrl}/${encodeURIComponent(installer.name)}` };
           }
 
-          const newSignature = fs.readFileSync(path.join(artifactPath, sigFile), 'utf8').trim();
-          console.log(`Read new signature from ${sigFile}`);
-
-          const baseDownloadUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/releases/download/${version}`;
-          const githubAssetName = toGitHubAssetName(exeFile);
-          const exeUrl = `${baseDownloadUrl}/${githubAssetName}`;
-
-          latestJson.platforms['windows-x86_64'] = {
-            signature: newSignature,
-            url: exeUrl
+          const windows = await signedInstaller('-setup.exe');
+          const platforms = {
+            'windows-x86_64': windows,
+            'windows-x86_64-nsis': windows
           };
-          console.log('Updated windows-x86_64 entry');
-
-          latestJson.platforms['windows-x86_64-nsis'] = {
-            signature: newSignature,
-            url: exeUrl
-          };
-          console.log('Updated windows-x86_64-nsis entry');
-
-          const flatpakAsset = release.assets.find(a => a.name === 'deadlock-mod-manager.flatpak');
-          if (flatpakAsset) {
-            latestJson.platforms['linux-x86_64-flatpak'] = {
-              signature: '',
-              url: `${baseDownloadUrl}/deadlock-mod-manager.flatpak`
-            };
-            console.log('Added linux-x86_64-flatpak entry');
-          } else {
-            console.log('No Flatpak asset found, skipping linux-x86_64-flatpak entry');
+          if (process.env.BUILDS_LINUX !== 'false') {
+            const linux = await signedInstaller('.deb');
+            const rpm = await signedInstaller('.rpm');
+            const flatpak = assets.find(asset => asset.name === 'deadlock-mod-manager.flatpak');
+            if (!flatpak) throw new Error('Missing Flatpak');
+            platforms['linux-x86_64'] = linux;
+            platforms['linux-x86_64-deb'] = linux;
+            platforms['linux-x86_64-rpm'] = rpm;
+            platforms['linux-x86_64-flatpak'] = { signature: '', url: `${baseDownloadUrl}/${flatpak.name}` };
           }
 
-          // Draft releases can use asset API URLs, whose last segment is an ID.
-          for (const [platform, entry] of Object.entries(latestJson.platforms)) {
-            const filename = decodeURIComponent(entry.url.split('/').pop());
-            const asset = release.assets.find(a =>
-              a.url === entry.url || a.name === filename || String(a.id) === filename
-            );
-            if (!asset) {
-              throw new Error(`Cannot resolve ${platform} URL to a release asset: ${entry.url}`);
+          // Previously installed CEF builds still request latest-cef.json.
+          const data = Buffer.from(JSON.stringify({
+            version: appVersion,
+            notes: release.body || '',
+            pub_date: new Date().toISOString(),
+            platforms
+          }, null, 2));
+          for (const name of ['latest.json', 'latest-cef.json']) {
+            const existing = assets.find(asset => asset.name === name);
+            if (existing) {
+              await github.rest.repos.deleteReleaseAsset({
+                ...context.repo,
+                asset_id: existing.id
+              });
             }
-            const correctedUrl = `${baseDownloadUrl}/${encodeURIComponent(asset.name)}`;
-            if (entry.url !== correctedUrl) {
-              console.log(`Rewrote ${platform} URL: ${entry.url} -> ${correctedUrl}`);
-              entry.url = correctedUrl;
-            }
+            await github.rest.repos.uploadReleaseAsset({
+              ...context.repo,
+              release_id: releaseId,
+              name,
+              data
+            });
           }
-
-          console.log('Final platforms:', Object.keys(latestJson.platforms));
-
-          // Sanity check: no URL should contain draft-release or latest-redirect paths
-          for (const [platform, entry] of Object.entries(latestJson.platforms)) {
-            if (entry.url.includes('/releases/latest/download/') || entry.url.includes('/releases/download/untagged-')) {
-              throw new Error(`Platform ${platform} has a bad URL that will 404: ${entry.url}`);
-            }
-          }
-
-          // Delete existing latest.json and upload new one
-          await github.rest.repos.deleteReleaseAsset({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            asset_id: latestJsonAsset.id
-          });
-          console.log('Deleted existing latest.json');
-
-          const newContent = JSON.stringify(latestJson, null, 2);
-          await github.rest.repos.uploadReleaseAsset({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            release_id: releaseId,
-            name: 'latest.json',
-            data: Buffer.from(newContent)
-          });
-
-          console.log('Successfully uploaded updated latest.json');

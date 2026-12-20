@@ -38,7 +38,6 @@ export const useAutoUpdate = (integrationEnabled = true) => {
         }
 
         if (import.meta.env.DEV) {
-          logger.info("Skipping auto-update on launch in dev mode");
           return;
         }
 

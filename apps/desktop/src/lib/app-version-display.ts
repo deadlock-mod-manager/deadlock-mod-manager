@@ -1,3 +1,4 @@
+import { parse } from "date-fns";
 import { WEB_URL } from "./config";
 import { GITHUB_REPO } from "./constants";
 
@@ -5,6 +6,11 @@ const NIGHTLY_VERSION = /^(\d+\.\d+\.\d+)-nightly\.(\d{8})\.([0-9a-f]+)$/i;
 
 export const isNightlyBuildVersion = (version: string): boolean =>
   NIGHTLY_VERSION.test(version);
+
+export const getNightlyBuildDate = (version: string): Date | undefined => {
+  const stamp = version.match(NIGHTLY_VERSION)?.[2];
+  return stamp ? parse(stamp, "yyyyMMdd", new Date()) : undefined;
+};
 
 export const getDisplaySemver = (version: string): string => {
   const match = version.match(NIGHTLY_VERSION);

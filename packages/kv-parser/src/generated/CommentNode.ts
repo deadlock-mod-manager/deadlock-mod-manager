@@ -6,11 +6,4 @@ import type { Position } from "./Position";
 /**
  * Comment node
  */
-export type CommentNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  value: string;
-  style: CommentStyle;
-};
+export type CommentNode = { type: NodeType, start: Position, end: Position, raw: string, value: string, style: CommentStyle, };

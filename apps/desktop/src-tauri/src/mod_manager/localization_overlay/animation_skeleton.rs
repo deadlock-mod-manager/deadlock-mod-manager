@@ -55,7 +55,7 @@ pub(super) fn prepare(
       if repaired == sources[0].bytes {
         continue;
       }
-      log::info!("Refreshed compatible animation layout for {path}");
+      log::debug!("Refreshed compatible animation layout for {path}");
       for source in sources {
         repairs.push(AssetRepair {
           mod_id: source.mod_id.clone(),

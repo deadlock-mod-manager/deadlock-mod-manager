@@ -54,6 +54,26 @@ const useGlobalAudioStore = create<GlobalAudioState & GlobalAudioActions>(
 
 export { useGlobalAudioStore };
 
+export const formatAudioTime = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60)
+    .toString()
+    .padStart(2, "0")}`;
+
+/** State of the global player while it holds `audioUrl`, else idle and zeros. */
+export const useGlobalAudioProgress = (audioUrl: string) => {
+  const isPlaying = useGlobalAudioStore(
+    (s) => s.isPlaying && s.currentUrl === audioUrl,
+  );
+  const duration = useGlobalAudioStore((s) =>
+    s.currentUrl === audioUrl ? s.duration : 0,
+  );
+  const currentTime = useGlobalAudioStore((s) =>
+    s.currentUrl === audioUrl ? s.currentTime : 0,
+  );
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  return { isPlaying, currentTime, duration, progress };
+};
+
 let playbackRequestId = 0;
 
 /**

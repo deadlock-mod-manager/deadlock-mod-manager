@@ -2,7 +2,7 @@ import { RuntimeError } from "@deadlock-mods/common";
 import { db, OAuthTokenRepository } from "@deadlock-mods/database";
 import { BaseProcessor, type CronJobData } from "@deadlock-mods/queue";
 import { CronPatterns, toStandardCronPattern } from "@deadlock-mods/queue/cron";
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/bun";
 import { MonitorSlug, SERVER_TIMEZONE } from "@/lib/constants";
 import {
   createWideEvent,

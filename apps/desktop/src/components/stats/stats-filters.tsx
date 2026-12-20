@@ -203,9 +203,6 @@ export const StatsFilters = ({
               {t("stats.scope.allTime")}
             </Button>
           )}
-          <p className='border-border/60 border-t pt-3 text-muted-foreground text-xs leading-relaxed'>
-            {t("stats.scope.hint")}
-          </p>
         </PopoverContent>
       </Popover>
       {(mode !== "all" || !isAllTime) && (

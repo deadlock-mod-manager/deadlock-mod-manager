@@ -15,7 +15,10 @@ export const envSchema = z.object({
     ),
   POD_NAME: z.string().optional(),
   BOT_TOKEN: z.string(),
-  BOT_ENABLED: z.coerce.boolean().default(false),
+  BOT_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((val) => val === "true"),
   AI_SUPPORT_ENABLED: aiSupportEnabledSchema,
   FORUM_CHANNEL_ID: z.string().default("1412799289301925908"),
   SUPPORT_CHANNEL_ID: z.string().default("1431734280463188100"),
@@ -23,6 +26,9 @@ export const envSchema = z.object({
   SUGGESTIONS_CHANNEL_ID: z.string().default("1414240008394772624"),
   NIGHTLY_TESTERS_CHANNEL_ID: z.string().default("1495462339175252220"),
   NIGHTLY_TESTER_ROLE_ID: z.string().default("1495494477555433692"),
+  SOURCE_DIRECTORY_MODERATION_CHANNEL_ID: z
+    .string()
+    .default("1491133658269221145"),
   DMM_GUILD_ID: z.string().default("1322369530386710568"),
   API_URL: z.string().url().default("https://api.deadlockmods.app"),
   REPORT_MODERATOR_ROLES: z
@@ -89,9 +95,6 @@ export const envSchema = z.object({
     .default("1322369692962390119")
     .transform((val) => val.split(",").map((id) => id.trim())),
   OPENAI_API_KEY: z.string(),
-  LANGFUSE_SECRET_KEY: z.string(),
-  LANGFUSE_PUBLIC_KEY: z.string(),
-  LANGFUSE_BASE_URL: z.string().url().default("https://cloud.langfuse.com"),
   DEBUG: z
     .string()
     .default("false")

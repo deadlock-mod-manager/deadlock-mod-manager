@@ -18,6 +18,7 @@ import {
 } from "./download-fixtures";
 import {
   prepareLibraryGroupsWorld,
+  prepareOverflowGroupsWorld,
   preparePaginatedGroupsWorld,
   prepareGroupedIdentificationWorld,
 } from "./library-groups-fixtures";
@@ -105,6 +106,7 @@ import {
   unknownFileRoutes,
 } from "./non-loaded-file-fixtures";
 import { createArchive } from "./archive-fixtures";
+import { prepareExternalPluginWorld } from "./external-plugin-fixtures";
 import { randomBytes } from "node:crypto";
 import { contentRoutes, prepareContentWorld } from "./content-fixtures";
 import { preparePresenceCache } from "./settings-fixtures";
@@ -156,6 +158,7 @@ import {
   renamedPacksRoutes,
 } from "./renamed-packs-fixtures";
 import { monkeyRoutes, prepareMonkeyWorld } from "./monkey-fixtures";
+import { monkeyStepCount, monkeyTimeoutMs } from "./monkey-plan";
 import {
   appUpdateRoutes,
   prepareAppUpdateWorld,
@@ -174,6 +177,12 @@ import {
   prepareNetworkDiagnosticsWorld,
 } from "./network-diagnostics-fixtures";
 import { preparePerformanceWorld } from "./performance-fixtures";
+import {
+  prepareSquadsFriendsWorld,
+  prepareSquadsReceptionWorld,
+  squadsFriendsRoutes,
+  squadsReceptionRoutes,
+} from "./squads-fixtures";
 
 import {
   reliabilityRoutes,
@@ -462,6 +471,14 @@ const stats: Definition = {
   prepare: prepareStatsDashboardWorld,
   verifyNetwork: assertStatsDashboardNetwork,
 };
+const squads: Definition = {
+  ...defaults,
+  family: "squads",
+  spec: "squads-friends",
+  phases: ["friends"],
+  routes: squadsFriendsRoutes,
+  prepare: prepareSquadsFriendsWorld,
+};
 const performance: Definition = {
   ...defaults,
   family: "performance",
@@ -508,6 +525,26 @@ const networkDiagnostics: Definition = {
   phases: ["autotuning"],
   routes: networkDiagnosticsRoutes,
   prepare: prepareNetworkDiagnosticsWorld,
+};
+const apiStatusDegraded: Definition = {
+  ...defaults,
+  family: "diagnostics",
+  spec: "api-status",
+  phases: ["degraded"],
+  routes: async () => () => [
+    {
+      method: "GET",
+      path: "/",
+      status: 200,
+      body: JSON.stringify({
+        status: "degraded",
+        db: { alive: true },
+        redis: { alive: false, configured: true },
+        version: "e2e",
+        spec: "e2e",
+      }),
+    },
+  ],
 };
 const modUpdates: Definition = {
   ...defaults,
@@ -569,6 +606,12 @@ export const scenarios = {
     ...libraryGroups,
     spec: "library-groups-toggle",
     phases: ["toggle", "restart-toggle"],
+  },
+  "library-groups-menu-overflow": {
+    ...libraryGroups,
+    spec: "library-groups-menu-overflow",
+    phases: ["overflow"],
+    prepare: prepareOverflowGroupsWorld,
   },
   monkey: {
     ...defaults,
@@ -856,6 +899,11 @@ export const scenarios = {
     phases: ["configure", "restart-keybinds"],
   },
   "about-smoke": smoke,
+  "external-plugin": {
+    ...smoke,
+    spec: "external-plugin",
+    prepare: prepareExternalPluginWorld,
+  },
   "app-update-download": {
     ...defaults,
     family: "updater",
@@ -1352,6 +1400,7 @@ export const scenarios = {
   "gamebanana-archived-files": modUpdates,
   "gamebanana-update-choice": modUpdates,
   "gamebanana-renamed-single-file": modUpdates,
+  "gamebanana-versioned-with-extras": modUpdates,
   "gamebanana-renamed-packs": {
     ...catalog,
     spec: "gamebanana-renamed-packs",
@@ -1430,6 +1479,14 @@ export const scenarios = {
     prepare: prepareStatsItemsErrorWorld,
     verifyNetwork: assertStatsItemsErrorNetwork,
   },
+  "squads-friends": squads,
+  "squads-reception": {
+    ...squads,
+    spec: "squads-reception",
+    phases: ["reception"],
+    routes: squadsReceptionRoutes,
+    prepare: prepareSquadsReceptionWorld,
+  },
   "perf-video-apply-restore": performance,
   "perf-video-changed-in-game": performance,
   "perf-video-adopt": performance,
@@ -1438,6 +1495,7 @@ export const scenarios = {
   "perf-gameinfo-launch": { ...performance, spec: "performance-configs" },
   "perf-editor-undo": { ...performance, spec: "performance-configs" },
   "perf-import-paste": { ...performance, spec: "performance-configs" },
+  "api-status-degraded": apiStatusDegraded,
   "network-diagnostics": networkDiagnostics,
   "network-diagnostics-internet-down": {
     ...networkDiagnostics,
@@ -1476,6 +1534,12 @@ export const parseScenarioId = (value = "about-smoke"): ScenarioId => {
 export const scenarioPhases = (id: ScenarioId) => scenarios[id].phases;
 export const scenarioSpec = (id: ScenarioId) =>
   `./specs/${scenarios[id].spec}.e2e.ts`;
+
+// WDIO's per-test timeout cannot be extended from inside a Mocha spec.
+export const scenarioTimeoutMs = (id: ScenarioId) => {
+  if (id === "monkey") return monkeyTimeoutMs(monkeyStepCount());
+  return scenarios[id].family === "local-large" ? 300_000 : 90_000;
+};
 export const selectScenarios = (
   suite: string,
   platform: NodeJS.Platform = process.platform,

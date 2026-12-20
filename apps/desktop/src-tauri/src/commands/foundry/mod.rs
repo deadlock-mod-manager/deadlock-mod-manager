@@ -25,7 +25,7 @@ mod cloth;
 mod commands;
 mod effect_catalog;
 mod export;
-mod game;
+pub(crate) mod game;
 mod hero;
 mod model_assets;
 mod paint;

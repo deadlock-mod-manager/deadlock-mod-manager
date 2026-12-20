@@ -1,5 +1,16 @@
 # @deadlock-mods/feature-flags
 
+## 0.2.15
+
+### Patch Changes
+
+- Updated dependencies [eac0355]
+- Updated dependencies [da57863]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/database@2.7.0
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/logging@0.2.1
+
 ## 0.2.14
 
 ### Patch Changes

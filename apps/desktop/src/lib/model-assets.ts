@@ -5,6 +5,8 @@ import logger from "./logger";
 
 const references = new Map<string, number>();
 const queryAssets = new WeakMap<QueryCache, Map<string, FoundryModel>>();
+const pendingReleases = new Set<Promise<void>>();
+const pendingDecodes = new Set<Promise<FoundryModel>>();
 
 /** Owns one artifact lease. Abort also discards an artifact returned by a stale decode. */
 export async function decodeFoundryModel(
@@ -21,6 +23,7 @@ export async function decodeFoundryModel(
     entryPath,
     workspaceRoot,
   });
+  track(pendingDecodes, pending);
   const cancel = () => {
     void invoke("foundry_cancel_model_decode", { requestId }).catch((error) => {
       logger.withError(error).warn("[Foundry] Could not cancel model decode");
@@ -59,13 +62,32 @@ export function releaseFoundryModel(model: FoundryModel): void {
     return;
   }
   references.delete(model.assetId);
-  void invoke("foundry_release_model", { assetId: model.assetId }).catch(
-    (error) => {
-      logger
-        .withError(error)
-        .warn("[Foundry] Could not release model artifact");
-    },
+  track(
+    pendingReleases,
+    invoke<void>("foundry_release_model", { assetId: model.assetId }).catch(
+      (error) => {
+        logger
+          .withError(error)
+          .warn("[Foundry] Could not release model artifact");
+      },
+    ),
   );
+}
+
+function track<T>(pending: Set<Promise<T>>, request: Promise<T>): void {
+  pending.add(request);
+  const forget = () => pending.delete(request);
+  void request.then(forget, forget);
+}
+
+/**
+ * Waits for in-flight decodes, cancelled ones included, then for the backend
+ * releases issued so far. A cancelled decode still finishes in the backend and
+ * only then releases its artifact, so the decodes settle first.
+ */
+export async function flushFoundryModels(): Promise<void> {
+  await Promise.allSettled(pendingDecodes);
+  await Promise.allSettled(pendingReleases);
 }
 
 export function modelAssetUrl(model: FoundryModel): string {

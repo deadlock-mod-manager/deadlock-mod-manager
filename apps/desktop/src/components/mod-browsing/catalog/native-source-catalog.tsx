@@ -14,7 +14,7 @@ import {
   NATIVE_SOURCES_QUERY_KEY,
   nativeListingMatchesContentType,
   nativeListingVisible,
-  queryNativeSource,
+  nativeSourceCatalogQuery,
   refreshNativeSource,
   toNativeModDto,
   useNativeSources,
@@ -46,13 +46,7 @@ export const NativeSourceCatalog = ({
   const debouncedSearch = useDebouncedValue(search, 250);
   const isStatsEnabled = useFeatureEnabled("stats");
   const listings = useQuery({
-    queryKey: [
-      ...NATIVE_SOURCES_QUERY_KEY,
-      "catalog",
-      sourceKey,
-      debouncedSearch,
-    ],
-    queryFn: () => queryNativeSource(sourceKey, debouncedSearch),
+    ...nativeSourceCatalogQuery(sourceKey, debouncedSearch),
     enabled: !!source?.enabled,
   });
   const refresh = useMutation({

@@ -13,6 +13,7 @@ import { getOsType, isMacOS } from "@/lib/utils";
 interface TauriAppWindowContextType {
   appWindow: Window | null;
   isWindowMaximized: boolean;
+  isWindowFullscreen: boolean;
   minimizeWindow: () => Promise<void>;
   maximizeWindow: () => Promise<void>;
   fullscreenWindow: () => Promise<void>;
@@ -22,6 +23,7 @@ interface TauriAppWindowContextType {
 const TauriAppWindowContext = createContext<TauriAppWindowContextType>({
   appWindow: null,
   isWindowMaximized: false,
+  isWindowFullscreen: false,
   minimizeWindow: () => Promise.resolve(),
   maximizeWindow: () => Promise.resolve(),
   fullscreenWindow: () => Promise.resolve(),
@@ -37,6 +39,7 @@ export const TauriAppWindowProvider: React.FC<TauriAppWindowProviderProps> = ({
 }) => {
   const [appWindow, setAppWindow] = useState<Window | null>(null);
   const [isWindowMaximized, setIsWindowMaximized] = useState(false);
+  const [isWindowFullscreen, setIsWindowFullscreen] = useState(false);
 
   useEffect(() => {
     if (globalThis.window !== undefined) {
@@ -44,10 +47,14 @@ export const TauriAppWindowProvider: React.FC<TauriAppWindowProviderProps> = ({
     }
   }, []);
 
-  const updateIsWindowMaximized = useCallback(async () => {
+  const updateWindowState = useCallback(async () => {
     if (appWindow) {
-      const _isWindowMaximized = await appWindow.isMaximized();
-      setIsWindowMaximized(_isWindowMaximized);
+      const [maximized, fullscreen] = await Promise.all([
+        appWindow.isMaximized(),
+        appWindow.isFullscreen(),
+      ]);
+      setIsWindowMaximized(maximized);
+      setIsWindowFullscreen(fullscreen);
     }
   }, [appWindow]);
 
@@ -58,12 +65,12 @@ export const TauriAppWindowProvider: React.FC<TauriAppWindowProviderProps> = ({
     getOsType().then((osname) => {
       if (cancelled || isMacOS(osname)) return;
 
-      updateIsWindowMaximized();
+      updateWindowState();
 
       if (appWindow) {
         appWindow
           .onResized(() => {
-            updateIsWindowMaximized();
+            updateWindowState();
           })
           .then((unlistenFn) => {
             if (cancelled) {
@@ -79,7 +86,7 @@ export const TauriAppWindowProvider: React.FC<TauriAppWindowProviderProps> = ({
       cancelled = true;
       unlisten?.();
     };
-  }, [appWindow, updateIsWindowMaximized]);
+  }, [appWindow, updateWindowState]);
 
   const minimizeWindow = useCallback(async () => {
     if (appWindow) {
@@ -114,6 +121,7 @@ export const TauriAppWindowProvider: React.FC<TauriAppWindowProviderProps> = ({
     () => ({
       appWindow,
       isWindowMaximized,
+      isWindowFullscreen,
       minimizeWindow,
       maximizeWindow,
       fullscreenWindow,
@@ -122,6 +130,7 @@ export const TauriAppWindowProvider: React.FC<TauriAppWindowProviderProps> = ({
     [
       appWindow,
       isWindowMaximized,
+      isWindowFullscreen,
       minimizeWindow,
       maximizeWindow,
       fullscreenWindow,

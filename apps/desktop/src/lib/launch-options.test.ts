@@ -5,6 +5,8 @@ import { type LocalMod, ModStatus } from "@/types/mods";
 import type { LocalSetting } from "@/types/settings";
 
 let serverSettings: Promise<{ id: string }[]>;
+let platform = "windows";
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => platform }));
 
 mock.module("@/lib/client", () => ({
   queryClient: { fetchQuery: () => serverSettings },
@@ -72,8 +74,10 @@ const launchOption = (id: string, key: string): LocalSetting => ({
 
 describe("getAdditionalArgs", () => {
   beforeEach(() => {
+    platform = "windows";
     usePersistedStore.setState({
       gamePresenceEnabled: false,
+      hotSwapEnabled: false,
       autoCondebugEnabled:
         usePersistedStore.getInitialState().autoCondebugEnabled,
       localMods: [],
@@ -112,6 +116,48 @@ describe("getAdditionalArgs", () => {
     });
 
     expect(await getAdditionalArgs()).toBe("-condebug");
+  });
+
+  it("ignores a saved Windows preference on unsupported platforms", async () => {
+    platform = "linux";
+    serverSettings = Promise.resolve([]);
+    usePersistedStore.setState({
+      settings: {},
+      hotSwapEnabled: true,
+      hotSwapMatchmakingGuard: true,
+    });
+    expect(await getAdditionalArgs()).toBe("");
+  });
+
+  it("writes the console log while next-match skins pause for matchmaking", async () => {
+    serverSettings = Promise.resolve([]);
+    usePersistedStore.setState({
+      settings: {},
+      hotSwapEnabled: true,
+      hotSwapMatchmakingGuard: true,
+      experimentalFeatures: {
+        ...usePersistedStore.getState().experimentalFeatures,
+        squads: true,
+      },
+    });
+    expect(await getAdditionalArgs()).toBe("-condebug");
+
+    usePersistedStore.setState({
+      experimentalFeatures: {
+        ...usePersistedStore.getState().experimentalFeatures,
+        squads: false,
+      },
+    });
+    expect(await getAdditionalArgs()).toBe("-condebug");
+
+    usePersistedStore.setState({ autoCondebugEnabled: false });
+    expect(await getAdditionalArgs()).toBe("");
+
+    usePersistedStore.setState({
+      autoCondebugEnabled: true,
+      hotSwapMatchmakingGuard: false,
+    });
+    expect(await getAdditionalArgs()).toBe("");
   });
 
   it("leaves logging disabled when game presence is off", async () => {

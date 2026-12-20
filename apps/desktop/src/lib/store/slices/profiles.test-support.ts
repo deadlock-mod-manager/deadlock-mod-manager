@@ -13,10 +13,14 @@ export const profileTestLogger = {
     return this;
   },
   info() {},
+  debug() {},
   warn: mock(() => {}),
   error: mock(() => {}),
 };
-mock.module("@/lib/logger", () => ({ default: profileTestLogger }));
+mock.module("@/lib/logger", () => ({
+  createLogger: () => profileTestLogger,
+  default: profileTestLogger,
+}));
 
 export const modFor = (remoteId: string): LocalMod => ({
   id: remoteId,

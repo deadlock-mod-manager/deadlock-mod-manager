@@ -17,6 +17,8 @@ use crate::providers::gamebanana::catalog::{
 };
 use crate::providers::gamebanana::{ApiResponse, UpdateSnapshot, normalize_profile};
 use activity::{CatalogChangelogDto, CatalogCommentsDto};
+use regex::Regex;
+use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::State;
 use tokio_util::sync::CancellationToken;
@@ -347,18 +349,16 @@ fn detect_update(snapshot: &UpdateSnapshot, installed: &InstalledSubmissionDto) 
   changed_at.max(replacement_added_at(snapshot, installed, &selected))
 }
 
-/// Archived files drop out of the snapshot and GameBanana doesn't link a file
-/// to its newer version, so a missing selected file only counts as replaced
-/// when a newer upload clearly takes its place. A single-file mod whose only
-/// file was swapped counts whatever the new name, since authors often version
-/// it (`mod_6860.zip` to `mod_6861.zip`). Matches `selectUpdateDownloads`.
+/// GameBanana doesn't link a removed file to its replacement. A versioned
+/// name can flag an update, but only the player picks among renamed variants.
 fn replacement_added_at(
   snapshot: &UpdateSnapshot,
   installed: &InstalledSubmissionDto,
   selected: &[u64],
 ) -> Option<i64> {
   let newer = snapshot.files.iter().filter(|file| {
-    !selected.contains(&file.id)
+    !file.is_archived
+      && !selected.contains(&file.id)
       && file
         .date_added
         .is_some_and(|added| added > installed.installed_at)
@@ -372,10 +372,32 @@ fn replacement_added_at(
     .filter(|name| !snapshot.files.iter().any(|file| &file.name == *name))
     .map(|name| upload_base_name(name))
     .collect::<Vec<_>>();
+  let versioned = missing
+    .iter()
+    .filter_map(|name| versioned_archive(name))
+    .collect::<Vec<_>>();
   newer
-    .filter(|file| missing.contains(&upload_base_name(&file.name)))
+    .filter(|file| {
+      let name = upload_base_name(&file.name);
+      missing.contains(&name)
+        || versioned_archive(&name).is_some_and(|key| versioned.contains(&key))
+    })
     .filter_map(|file| file.date_added)
     .max()
+}
+
+// Authors append a version and sometimes a date (qollock_405_16october).
+// Keep trailing slot numbers with the extension so hud_v1_1 and hud_v2_2 stay distinct.
+fn versioned_archive(name: &str) -> Option<(&str, &str)> {
+  static VERSIONED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+      r"^(.+?)[_-](?:v[0-9]+|[0-9]{3,}|[0-9]+\.[0-9]+)(?:\.[0-9]+)*",
+      r"(?:[_-][0-9]{1,2}[a-z]+)?((?:[_-][0-9]+)*\.[^.]+)$",
+    ))
+    .expect("valid versioned archive pattern")
+  });
+  let (_, [base, suffix]) = VERSIONED.captures(name)?.extract();
+  Some((base, suffix))
 }
 
 // GameBanana tells uploads that share a file name apart with a random `_xxxxx`
@@ -775,6 +797,40 @@ mod tests {
     .unwrap()
   }
 
+  fn license_for(license: &str, checklist: serde_json::Value) -> types::LicenseDto {
+    let value = serde_json::json!({
+      "_idRow": 1,
+      "_sName": "World mod",
+      "_sProfileUrl": "https://gamebanana.com/mods/1",
+      "_aCategory": { "_idRow": 44458, "_sName": "Walker" },
+      "_sLicense": license,
+      "_aLicenseChecklist": checklist,
+    });
+    let profile: crate::providers::gamebanana::Profile = serde_json::from_value(value).unwrap();
+    let normalized = normalize_profile(&profile, SubmissionType::Mod).unwrap();
+    CatalogModDto::from_profile(&profile, normalized)
+      .license
+      .unwrap()
+  }
+
+  #[test]
+  fn only_gamebanana_standard_text_hides_license_terms() {
+    let standard = license_for(
+      r#"<a rel="license" href="http://creativecommons.org/licenses/by-nc-nd/4.0/"><img alt="Creative Commons License" style="border-width:0" src="https://i.creativecommons.org/l/by-nc-nd/4.0/88x31.png" /></a><br />This work is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-nc-nd/4.0/">Creative Commons Attribution-NonCommercial-NoDerivs 4.0 Unported License</a>."#,
+      serde_json::json!({ "yes": ["Download and install this Mod"], "only_if_same": ["Modify this Mod and distribute the modified Mod on GameBanana"] }),
+    );
+    assert!(standard.is_standard);
+    assert_eq!(standard.terms, None);
+    assert_eq!(standard.allowed, ["Download and install this Mod"]);
+    assert_eq!(standard.same_license_only.len(), 1);
+
+    let restricted = r#"You may not edit my model unless you've contacted me. <a href="http://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>"#;
+    let custom = license_for(restricted, serde_json::json!([]));
+    assert!(!custom.is_standard);
+    assert_eq!(custom.terms.as_deref(), Some(restricted));
+    assert!(custom.allowed.is_empty());
+  }
+
   #[tokio::test]
   async fn cached_details_retain_profile_videos_and_clear_removed_videos() {
     let directory = tempfile::tempdir().unwrap();
@@ -1051,6 +1107,27 @@ mod tests {
   fn archived_selected_file_without_replacement_does_not_flag() {
     let snapshot = snapshot(300, vec![file(2, 100), file(3, 300)]);
     assert_eq!(detect_update(&snapshot, &installed(200, &["1"])), None);
+  }
+
+  #[test]
+  fn versioned_replacement_ignores_other_variants_and_archived_uploads() {
+    let mut installed = installed(200, &["1"]);
+    installed.selected_file_names = vec!["hud_blue_v1_1.zip".into()];
+    let mut archived = renamed(file(2, 300), "hud_blue_v2_1.zip");
+    archived.is_archived = true;
+    let mut snapshot = snapshot(
+      400,
+      vec![
+        archived,
+        renamed(file(3, 400), "hud_red_v2_1.zip"),
+        renamed(file(4, 400), "hud_blue_v2_2.zip"),
+      ],
+    );
+    assert_eq!(detect_update(&snapshot, &installed), None);
+    snapshot
+      .files
+      .push(renamed(file(5, 350), "hud_blue_v3.1_1.zip"));
+    assert_eq!(detect_update(&snapshot, &installed), Some(350));
   }
 
   #[test]

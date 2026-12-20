@@ -179,7 +179,7 @@ pub async fn apply_server_gameinfo(
   validate_addons_subfolder(&server_folder)?;
 
   let mut mod_manager = MANAGER.lock().unwrap();
-  mod_manager.apply_layered_gameinfo(Some(server_folder), also_include_profile)?;
+  mod_manager.apply_layered_gameinfo(server_folder, also_include_profile)?;
 
   Ok(())
 }
@@ -198,8 +198,6 @@ pub async fn restore_active_profile_gameinfo(profile_folder: Option<String>) -> 
 pub async fn cleanup_stale_server_gameinfo(
   active_profile_folder: Option<String>,
 ) -> Result<bool, Error> {
-  log::info!("Checking for stale server gameinfo (active profile: {active_profile_folder:?})");
-
   let mut mod_manager = MANAGER.lock().unwrap();
   let game_path = mod_manager
     .get_steam_manager()

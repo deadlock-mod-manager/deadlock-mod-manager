@@ -35,7 +35,7 @@ const PerformancePage = () => {
   if (tab === "editor" && !editorOpened) setEditorOpened(true);
 
   return (
-    <div className='w-full overflow-y-auto px-5 pb-6'>
+    <div className='w-full overflow-y-auto px-4 pb-6'>
       <PerformanceHeader />
       <ActiveConfigStatus />
       <CatalogBehindNotice />

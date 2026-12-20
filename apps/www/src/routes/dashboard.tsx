@@ -15,7 +15,7 @@ export const Route = createFileRoute("/dashboard")({
       throw redirect({
         to: "/login",
         search: {
-          redirect: location.href,
+          returnTo: location.href,
         },
       });
     }

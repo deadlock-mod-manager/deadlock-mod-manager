@@ -146,14 +146,11 @@ const extractPathsFromStringPayloads = (
   return Array.from(extractedPaths);
 };
 
-/**
- * Turns a drop's DataTransfer into a staged mod source and reports it, or
- * reports why it could not. Shared by the Add Mods drop zone and the
- * window-wide drop target.
- */
+// Live tests need the original file. A staged copy cannot receive rebuilds.
 export const useDroppedSource = (
   onFilesDetected: (source: DetectedSource) => void,
   onError: (message: string) => void,
+  mode: "stage" | "original" = "stage",
 ) => {
   const { t } = useTranslation();
   const { setProcessing } = useProgress();
@@ -164,7 +161,10 @@ export const useDroppedSource = (
     async (source: DetectedSource): Promise<DetectedSource> => {
       // One drop gives either path-backed files or read ones, never a mix.
       const files = sourceFiles(source);
-      if (files.every((file) => getSourceFilePath(file))) {
+      if (
+        mode === "original" ||
+        files.every((file) => getSourceFilePath(file))
+      ) {
         return source;
       }
 
@@ -185,7 +185,7 @@ export const useDroppedSource = (
         setProcessing(false);
       }
     },
-    [setProcessing, t],
+    [mode, setProcessing, t],
   );
 
   const handleDataTransfer = useCallback(
@@ -273,12 +273,14 @@ export const useDroppedSource = (
 export const useFileDrop = (
   onFilesDetected: (source: DetectedSource) => void,
   onError: (message: string) => void,
+  mode: "stage" | "original" = "stage",
 ) => {
   const [isDragging, setIsDragging] = useState(false);
   const { t } = useTranslation();
   const { handleDataTransfer, stageSource } = useDroppedSource(
     onFilesDetected,
     onError,
+    mode,
   );
 
   const preventDefaults = useCallback((event: Event) => {
@@ -286,6 +288,7 @@ export const useFileDrop = (
   }, []);
 
   useEffect(() => {
+    if (mode === "original") return;
     window.addEventListener("dragenter", preventDefaults, { passive: false });
     window.addEventListener("dragover", preventDefaults, { passive: false });
     window.addEventListener("drop", preventDefaults, { passive: false });
@@ -295,7 +298,7 @@ export const useFileDrop = (
       window.removeEventListener("dragover", preventDefaults);
       window.removeEventListener("drop", preventDefaults);
     };
-  }, [preventDefaults]);
+  }, [mode, preventDefaults]);
 
   const handleDragEnter = useCallback((event: React.DragEvent) => {
     event.preventDefault();
@@ -303,14 +306,16 @@ export const useFileDrop = (
   }, []);
 
   const handleDragLeave = useCallback((event: React.DragEvent) => {
-    if (event.currentTarget === event.target) {
-      setIsDragging(false);
-    }
+    if (
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    )
+      return;
+    setIsDragging(false);
   }, []);
 
   const handleDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();
-    event.stopPropagation();
     if (event.dataTransfer) {
       event.dataTransfer.dropEffect = "copy";
     }
@@ -319,7 +324,6 @@ export const useFileDrop = (
   const handleDrop = useCallback(
     async (event: React.DragEvent) => {
       event.preventDefault();
-      event.stopPropagation();
       setIsDragging(false);
       await handleDataTransfer(event.dataTransfer);
     },

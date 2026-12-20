@@ -36,6 +36,8 @@ type QueueModDownloadOptions = {
   profileFolder: string | null;
   analyticsEntryPoint?: ModEntryPoint;
   analyticsOperationKind?: "download" | "retry";
+  /** Marks the mod as a squad download nobody accepted yet. */
+  forSquad?: boolean;
   onComplete?: () => void;
   onError?: (error: Error) => void;
 };
@@ -55,6 +57,7 @@ export const queueModDownload = (
     onError,
     analyticsEntryPoint,
     analyticsOperationKind,
+    forSquad,
   }: QueueModDownloadOptions,
 ) => {
   const { addLocalMod, setModStatus, setModProgress, setDetectedHero } =
@@ -73,6 +76,7 @@ export const queueModDownload = (
     downloads: allFiles,
     selectedDownloads: selectedFiles,
     source,
+    ...(forSquad && { downloadedForSquad: true }),
   });
 
   // Archives install in the mod's download order, which sets the default

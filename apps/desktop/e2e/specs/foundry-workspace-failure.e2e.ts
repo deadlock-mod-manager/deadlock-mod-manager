@@ -36,6 +36,7 @@ describe("Foundry workspace preparation failure", () => {
     await step(
       "open the skin with a file blocking its workspace directory",
       async () => {
+        await $('a[href="/modding"]').click();
         await $('a[href="/foundry"]').click();
         await $('button[role="tab"]*=Installed skins').click();
         await $(`//button[.//*[@title="${FOUNDRY_MOD_NAME}"]]`).click();
@@ -87,15 +88,23 @@ describe("Foundry workspace preparation failure", () => {
         await $("button=Paint Body").click();
         const root = await foundryWorkspaceRoot(world);
         await observeUntil(
-          "Painting is journaled",
+          "Paint is recorded in both journals",
           () => readFoundryJournals(root),
-          (journals) => journals.edits.includes(FOUNDRY_TEXTURE),
+          (journals) =>
+            journals.edits.includes(FOUNDRY_TEXTURE) &&
+            journals.paint.some((entry) => entry.entryPath === FOUNDRY_TEXTURE),
         );
         await $('button[role="tab"]*=Assets').click();
         await $(`button[title="${FOUNDRY_TEXTURE}"]`).click();
         await expect($("button*=Drop a PNG, JPG or WebP")).toBeEnabled();
         await expect(revert()).toBeEnabled();
         await revert().click();
+        // The button is disabled while the revert runs; the toast marks its end.
+        await expect(
+          $(
+            '//*[@data-sonner-toast and @data-type="success" and contains(., "Reverted")]',
+          ),
+        ).toBeDisplayed();
         await expect(revert()).toBeDisabled();
       },
     );

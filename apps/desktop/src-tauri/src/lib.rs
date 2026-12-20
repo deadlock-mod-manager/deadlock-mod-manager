@@ -8,6 +8,7 @@
 mod addons_watcher;
 pub mod app_runtime;
 mod app_updates;
+mod builder_sites;
 pub mod cli;
 mod commands;
 mod deep_link;
@@ -35,15 +36,18 @@ mod match_sync;
 #[path = "match_sync/disabled.rs"]
 mod match_sync;
 mod mod_manager;
+mod panorama;
 pub mod providers;
 #[doc(hidden)]
 pub use mod_manager::vdata_history::encode_history_index;
 pub mod proxy;
 mod reports;
 pub mod runtime_environment;
+mod squads;
 mod staged_files;
 mod state_file;
 mod steam_user;
+mod sync;
 #[cfg_attr(target_os = "linux", path = "tray_linux.rs")]
 mod tray;
 mod updater_channel;
@@ -54,8 +58,9 @@ use tauri::Manager;
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_plugin_store::StoreExt;
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+// main.rs builds the context: generate_context!() embeds the checkout path, and
+// keeping it out of this library lets a compiler cache share it across git worktrees.
+pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   runtime_environment::initialize().expect("failed to initialize runtime environment");
   runtime_environment::configure_process();
 
@@ -77,33 +82,23 @@ pub fn run() {
   let mut builder =
     tauri::Builder::<app_runtime::AppRuntime>::new().plugin(tauri_plugin_dialog::init());
 
-  #[cfg(feature = "cef")]
-  {
-    builder = builder.runtime(app_runtime::cef_runtime());
-  }
-
-  #[cfg(all(debug_assertions, desktop, feature = "tauri-wry"))]
-  {
-    if runtime_environment::current().e2e().is_none() {
-      builder = builder.plugin(
-        tauri_plugin_mcp_bridge::Builder::new()
-          .bind_address("127.0.0.1")
-          .build(),
-      );
-    }
-  }
-
   #[cfg(desktop)]
   {
-    if runtime_environment::current().e2e().is_none() {
+    if runtime_environment::owns_host_integrations() {
       builder = builder.plugin(tauri_plugin_single_instance::init(
         deep_link::on_second_instance,
       ));
     }
   }
-  let mut context: tauri::Context<app_runtime::AppRuntime> = tauri::generate_context!();
   runtime_environment::apply_to_context(&mut context);
   updater_channel::apply_to_context(&mut context);
+
+  builder = builder.runtime(app_runtime::cef_runtime(&context.config().identifier));
+  #[cfg(target_os = "linux")]
+  {
+    builder = app_runtime::defer_main_window(builder, &mut context);
+    builder = builder.plugin(app_runtime::keyboard_focus::plugin());
+  }
 
   let log_file_target = runtime_environment::current()
     .e2e()
@@ -121,6 +116,11 @@ pub fn run() {
     logs::format::plain
   };
 
+  let app_log_level = match std::env::var("DMM_LOG_LEVEL").as_deref() {
+    Ok("debug") => log::LevelFilter::Debug,
+    _ => log::LevelFilter::Info,
+  };
+
   builder = builder
     .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_http::init())
@@ -133,7 +133,7 @@ pub fn run() {
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(
       tauri_plugin_log::Builder::new()
-        .clear_format()
+        .format(logs::format::passthrough)
         .clear_targets()
         .targets([
           Target::new(TargetKind::Stdout).format(stdout_format),
@@ -141,23 +141,17 @@ pub fn run() {
         ])
         .max_file_size(1_000_000)
         .level(log::LevelFilter::Info)
+        .level_for("desktop_lib", app_log_level)
+        .level_for("deadlock_discord_presence", app_log_level)
+        .level_for("deadlock_match_sync", app_log_level)
+        .level_for(tauri_plugin_log::WEBVIEW_TARGET, app_log_level)
+        .level_for("steam_vent", log::LevelFilter::Warn)
         .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepAll)
         .filter(|metadata| metadata.target() != "tracing")
         .build(),
     );
 
-  #[cfg(feature = "e2e-harness")]
-  {
-    // tauri-plugin-wdio installs a fallback logger during setup. Register it
-    // after the application logger so the plugin observes the existing logger
-    // instead of preventing tauri-plugin-log from initializing.
-    builder = builder.plugin(tauri_plugin_wdio::init());
-    if std::env::var("WDIO_EMBEDDED_SERVER").as_deref() == Ok("true") {
-      builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    }
-  }
-
-  #[cfg(all(feature = "plugins", not(feature = "cef")))]
+  #[cfg(feature = "plugins")]
   {
     builder = external_plugins::frames::register(builder);
   }
@@ -165,13 +159,14 @@ pub fn run() {
   builder
     .manage(game_presence::DiscordState::new())
     .manage(commands::remote_install::PendingPairing::default())
+    .manage(sync::login::PendingSyncLogins::default())
     .on_window_event(tray::handle_window_event)
     .setup(|app| {
       #[cfg(feature = "e2e-harness")]
       {
-        let capability = tauri::ipc::CapabilityBuilder::new("e2e-wdio")
+        let capability = tauri::ipc::CapabilityBuilder::new("e2e")
           .window("main")
-          .permission("wdio:default")
+          .permission("core:window:allow-set-size")
           .permission_scoped(
             "fs:scope",
             {
@@ -198,13 +193,13 @@ pub fn run() {
               .collect(),
             Vec::<serde_json::Value>::new(),
           );
-        let capability = if std::env::var("WDIO_EMBEDDED_SERVER").as_deref() == Ok("true") {
-          capability.permission("wdio-webdriver:default")
-        } else {
-          capability
-        };
         app.add_capability(capability)?;
       }
+
+      if let Err(error) = squads::overlay::init(app.handle()) {
+        log::warn!("Squads overlays cannot be removed this run: {error}");
+      }
+      squads::guard::spawn();
 
       let model_assets = commands::foundry::ModelAssets::open()?;
       app
@@ -220,7 +215,7 @@ pub fn run() {
       if let Some(mods_store) = mod_manager::mods_store::custom_dir(app.handle()) {
         mod_manager::mods_store::allow_frontend_access(app.handle(), &mods_store);
       }
-      if runtime_environment::current().e2e().is_none() {
+      if runtime_environment::owns_host_integrations() {
         deep_link::setup(app)?;
       }
 
@@ -261,7 +256,6 @@ pub fn run() {
           dmm_plugin_runtime::WorkerLauncher::current_exe(plugins_root)?,
           std::sync::Arc::new(external_plugins::profiles::DesktopAdapter::default()),
         )?);
-        #[cfg(not(feature = "cef"))]
         {
           use tauri::Emitter;
           let handle = app.handle().clone();
@@ -293,19 +287,21 @@ pub fn run() {
               );
             }
           }));
-          #[cfg(windows)]
-          {
-            plugin_host.start_scheduler();
-            if let Some(window) = app.get_webview_window("main") {
-              external_plugins::frames::guard_navigation(&window);
-            }
-          }
         }
+        plugin_host.start_scheduler();
         external_plugins::events::init(&plugin_host, app.handle().clone());
         app.manage(plugin_host);
       }
 
-      log::info!("[App] Setup completed, starting application...");
+      log::info!(
+        version:% = app.package_info().version,
+        os = std::env::consts::OS,
+        arch = std::env::consts::ARCH,
+        debug_build = cfg!(debug_assertions),
+        match_sync = cfg!(feature = "match-sync"),
+        plugins = cfg!(feature = "plugins");
+        "Desktop setup complete"
+      );
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
@@ -341,6 +337,7 @@ pub fn run() {
       commands::game::get_installed_build_id,
       commands::gamebanana_catalog::synchronize_gamebanana_catalog,
       commands::native_sources::preview_native_source,
+      commands::native_sources::browse_native_source,
       commands::native_sources::add_native_source,
       commands::native_sources::list_native_sources,
       commands::native_sources::set_native_source_enabled,
@@ -424,6 +421,7 @@ pub fn run() {
       commands::game_session::session_record_client_fingerprint,
       commands::game_session::session_set_enabled,
       commands::deep_link::parse_deep_link,
+      commands::deep_link::take_startup_deep_link,
       commands::deep_link::get_deep_link_debug_info,
       commands::remote_install::get_remote_install_status,
       commands::remote_install::get_gamebanana_member,
@@ -448,7 +446,6 @@ pub fn run() {
       commands::app::get_machine_uid,
       flatpak::is_flatpak,
       flatpak::update_flatpak,
-      commands::app::is_linux_gpu_optimization_active,
       commands::archive::extract_archive,
       commands::folders::remove_mod_folder,
       commands::vpk::parse_vpk_file,
@@ -458,6 +455,14 @@ pub fn run() {
       hero_detector::clear_vpk_entry_cache,
       commands::vpk::check_addons_exist,
       commands::vpk::analyze_local_addons,
+      commands::squads_overlay::apply_squads_overlay,
+      commands::squads_overlay::remove_squads_overlays,
+      commands::squads_overlay::get_squads_overlay_status,
+      commands::squads_overlay::get_squads_swappable_skins,
+      commands::squads_overlay::get_squads_launch_only,
+      commands::skin_bench::start_skin_bench,
+      commands::skin_bench::stop_skin_bench,
+      commands::skin_bench::get_skin_bench,
       commands::foundry::foundry_analyze_vpk,
       commands::foundry::foundry_analyze_default_hero,
       commands::foundry::foundry_resolve_mod_vpk,
@@ -500,6 +505,12 @@ pub fn run() {
       commands::auth::store_auth_token,
       commands::auth::get_auth_token,
       commands::auth::clear_auth_token,
+      commands::sync::sync_login_start,
+      commands::sync::sync_login_status,
+      commands::sync::sync_logout,
+      commands::sync::sync_request,
+      commands::sync::sync_server_info,
+      commands::sync::sync_take_pending_join,
       commands::backups::create_addons_backup,
       commands::backups::estimate_update_backup_size,
       commands::backups::list_addons_backups,
@@ -531,8 +542,13 @@ pub fn run() {
       commands::ingest::stop_cache_watcher,
       commands::ingest::get_ingest_status,
       commands::ingest::initialize_ingest_tool,
-      commands::forge::start_forge_bridge,
-      commands::forge::stop_forge_bridge,
+      builder_sites::list_builder_sites,
+      builder_sites::preview_builder_site,
+      builder_sites::builder_image,
+      builder_sites::add_builder_site,
+      forge_bridge::remove_builder_site,
+      builder_sites::take_builder_launches,
+      commands::forge::configure_forge_bridge,
       commands::forge::finish_forge_install,
       commands::staged_files::place_staged_file,
       commands::source_install::take_pending_source_installs,
@@ -540,6 +556,7 @@ pub fn run() {
       commands::source_install::download_source_install,
       commands::source_install::finish_source_install,
       game_presence::get_game_presence_status,
+      game_presence::get_game_activity,
       game_presence::get_game_presence_heroes,
       game_presence::start_game_presence_watcher,
       game_presence::stop_game_presence_watcher,
@@ -560,10 +577,14 @@ pub fn run() {
       #[cfg(feature = "match-sync")]
       commands::match_sync::resume_match_sync_monitoring,
       commands::steam_user::get_steam_accounts,
+      commands::steam_user::get_steam_friends,
       commands::live_match::get_live_match,
+      commands::squads_overlay::set_matchmaking_guard,
       commands::live_match::build_live_bridge,
       commands::live_match::live_bridge_status,
       commands::live_match::update_live_bridge,
+      commands::squads_hud::write_squads_hud,
+      commands::squads_hud::check_squads_hud,
       commands::profiles::create_profile_folder,
       commands::profiles::delete_profile_folder,
       commands::profiles::switch_profile,
@@ -666,6 +687,11 @@ pub fn run() {
       #[cfg(feature = "e2e-harness")]
       commands::e2e::e2e_status
     ])
-    .run(context)
-    .expect("error while running tauri application");
+    .build(context)
+    .expect("error while building tauri application")
+    .run(|_, event| {
+      if let tauri::RunEvent::Exit = event {
+        squads::overlay::remove_on_exit();
+      }
+    });
 }

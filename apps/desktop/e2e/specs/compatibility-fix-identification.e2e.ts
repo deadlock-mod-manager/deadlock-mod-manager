@@ -18,7 +18,7 @@ import {
 } from "../support/gamebanana-fixtures";
 import { observeUntil } from "../support/observations";
 import { searchLibrary } from "../support/shard-actions";
-import { navigate, waitForOverlaysClosed } from "../support/ui";
+import { navigate, openMenu, waitForOverlaysClosed } from "../support/ui";
 import { assertOwnedWorld } from "../support/world";
 
 const manifestSchema = z.object({
@@ -166,8 +166,7 @@ describe("compatibility fix identification", () => {
     const identified = await step("Analyze identifies the mod", async () => {
       await navigate("my-mods");
       await searchLibrary("");
-      await $('button[aria-label="More actions"]').click();
-      await browser.keys("ArrowDown");
+      await openMenu($('button[aria-label="More actions"]'));
       await $('[role="menuitem"]=Analyze Local Addons').click();
       const manifest = await observeUntil(
         "placeholder replaced with its catalog identity",

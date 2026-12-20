@@ -1,5 +1,17 @@
 # @deadlock-mods/kv-parser
 
+## 0.5.0
+
+### Minor Changes
+
+- 9a3eb6f: Add lossless localization parsing and editing for UTF-8 and UTF-16 text
+
+### Patch Changes
+
+- 5b879c9: Preserve unknown escapes and allow configurable inclusive token length limits
+- Updated dependencies [eac0355]
+  - @deadlock-mods/common@1.4.0
+
 ## 0.4.0
 
 ### Minor Changes

@@ -7,7 +7,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@deadlock-mods/ui/components/empty";
-import { ArrowClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@deadlock-mods/ui/components/tooltip";
+import {
+  ArrowClockwiseIcon,
+  EyeSlashIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatedModelPreview } from "@/components/foundry/animated-model-preview";
@@ -20,6 +29,7 @@ import {
 import { useSkinModelPreview } from "@/hooks/use-skin-model-preview";
 import { getErrorMessage } from "@/lib/errors";
 import { previewFailureLabel } from "@/lib/preview-failures";
+import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 
 interface SkinPreviewPanelProps {
@@ -38,7 +48,7 @@ interface SkinPreviewPanelProps {
  *
  * This is a look, not an editor — nothing here writes to the skin. The page
  * only mounts the panel while the Foundry's preview setting is on (the 3D
- * preview switch in the page header), because it is the same decode-and-render
+ * preview switch in skin settings), because it is the same decode-and-render
  * on the same GPU, and it fails in the same ways.
  */
 export const SkinPreviewPanel = ({
@@ -52,23 +62,40 @@ export const SkinPreviewPanel = ({
   const preview = useSkinModelPreview(hero, mod);
   const label = mod?.name ?? t("skins.preview.defaultLabel", { hero });
   const title = mod?.name ?? t("skins.default");
+  const setPreviewEnabled = usePersistedStore(
+    (state) => state.setFoundry3dPreviewEnabled,
+  );
 
   return (
-    // The panel scales with the window rather than holding one fixed width, so
-    // it keeps its share of the page from a small window up to a maximised one.
-    <aside className='flex w-[clamp(320px,28vw,640px)] shrink-0 flex-col overflow-hidden rounded-xl border bg-card'>
-      <div className='flex flex-col gap-1.5 border-b py-3 pr-2 pl-4'>
-        <span className='font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.08em]'>
-          {t("skins.preview.title")}
-        </span>
-        <h3 className='truncate pr-2 font-semibold text-sm' title={title}>
+    <aside
+      aria-label={t("skins.preview.title")}
+      className='skins-preview flex shrink-0 flex-col overflow-hidden rounded-xl border bg-card'>
+      <div className='flex min-h-[54px] flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b px-3.5 py-2.5'>
+        <h3
+          className='min-w-0 flex-1 basis-36 truncate font-semibold text-sm'
+          title={title}>
           {title}
         </h3>
-        <SkinPreviewStatusRow
-          onWear={onWear}
-          status={status}
-          wearDisabled={wearDisabled}
-        />
+        <div className='flex items-center gap-1.5'>
+          <SkinPreviewStatusRow
+            onWear={onWear}
+            status={status}
+            wearDisabled={wearDisabled}
+          />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label={t("skins.preview.hide")}
+                className='size-7 text-muted-foreground hover:text-foreground'
+                onClick={() => setPreviewEnabled(false)}
+                size='icon'
+                variant='ghost'>
+                <EyeSlashIcon aria-hidden className='size-4' />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("skins.preview.hide")}</TooltipContent>
+          </Tooltip>
+        </div>
       </div>
 
       <div className='relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-gradient-to-b from-muted/40 to-background'>

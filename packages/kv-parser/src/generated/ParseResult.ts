@@ -5,7 +5,4 @@ import type { KeyValuesValue } from "./KeyValuesValue";
 /**
  * Parse result containing both data and AST
  */
-export type ParseResult = {
-  data: { [key in string]?: KeyValuesValue };
-  ast: DocumentNode;
-};
+export type ParseResult = { data: { [key in string]?: KeyValuesValue }, ast: DocumentNode, };

@@ -9,6 +9,8 @@ pub struct NativeSourceDescriptor {
   pub protocol_version: String,
   pub source_id: String,
   pub name: String,
+  /// Short plain text shown in the source directory and on the source page.
+  pub description: Option<String>,
   pub game_id: String,
   pub icon_url: Option<String>,
   pub homepage_url: Option<String>,
@@ -77,6 +79,34 @@ pub struct NativeSourceSummary {
   pub last_sync: Option<String>,
   pub last_error: Option<String>,
   pub listing_count: usize,
+}
+
+/// A source's catalog fetched for a look before enrollment. Nothing in it is
+/// stored, so it carries listing summaries only and nothing installable.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeSourceBrowse {
+  pub source_id: String,
+  pub name: String,
+  pub description: Option<String>,
+  pub accepted_origin: String,
+  pub download_origins: Vec<String>,
+  pub listings: Vec<NativeSourceBrowseListing>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeSourceBrowseListing {
+  pub id: String,
+  pub title: String,
+  /// A verified raster data URL, like enrolled listing images.
+  pub image: Option<String>,
+  pub hero: Option<String>,
+  pub content_type: Option<String>,
+  pub updated_at: Option<String>,
+  pub is_nsfw: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

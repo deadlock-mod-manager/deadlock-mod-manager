@@ -16,11 +16,13 @@ import { useThemeOverride } from "@/components/providers/theme-overrides";
 import useAbout from "@/hooks/use-about";
 import { useActiveTheme } from "@/hooks/use-active-theme";
 import { useContributors } from "@/hooks/use-contributors";
+import { useRecommendedStableVersion } from "@/hooks/use-nightly-advisory";
 import {
   getDisplaySemver,
   isNightlyBuildVersion,
 } from "@/lib/app-version-display";
 import { CORE_TEAM, githubAvatarUrl } from "@/lib/contributors";
+import { useNightlyAdvisoryDialog } from "@/lib/nightly-advisory";
 import { getPluginAssetUrl } from "@/lib/plugins";
 import { cn } from "@/lib/utils";
 import Logo from "./logo";
@@ -66,6 +68,8 @@ export const BrandingHeader = ({
   const brandName = useThemeOverride("brandName");
   const navigate = useNavigate();
   const { data: contributors } = useContributors();
+  const recommendedStableVersion = useRecommendedStableVersion();
+  const showNightlyAdvisory = useNightlyAdvisoryDialog((state) => state.show);
   const coreNames = new Intl.ListFormat(i18n.language, {
     type: "conjunction",
   }).format(
@@ -129,11 +133,27 @@ export const BrandingHeader = ({
                     <span className='text-muted-foreground text-xs leading-none tabular-nums'>
                       v{getDisplaySemver(version)}
                     </span>
-                    <Badge
-                      className='h-4 px-1.5 py-0 font-medium text-[10px]'
-                      variant='outline'>
-                      {t("branding.nightlyBuild")}
-                    </Badge>
+                    {recommendedStableVersion ? (
+                      <button
+                        aria-label={t("nightlyAdvisory.badgeLabel")}
+                        className='cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500'
+                        onClick={() =>
+                          showNightlyAdvisory(recommendedStableVersion)
+                        }
+                        type='button'>
+                        <Badge
+                          className='h-4 border-amber-500/50 bg-amber-500/10 px-1.5 py-0 font-medium text-[10px] text-amber-500 hover:bg-amber-500/20'
+                          variant='outline'>
+                          {t("nightlyAdvisory.badge")}
+                        </Badge>
+                      </button>
+                    ) : (
+                      <Badge
+                        className='h-4 px-1.5 py-0 font-medium text-[10px]'
+                        variant='outline'>
+                        {t("branding.nightlyBuild")}
+                      </Badge>
+                    )}
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>

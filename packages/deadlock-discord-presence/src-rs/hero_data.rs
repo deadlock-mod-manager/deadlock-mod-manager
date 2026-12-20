@@ -186,7 +186,7 @@ impl HeroDataStore {
                     for (key, info) in &cached {
                         self.data.insert(key.clone(), info.clone());
                     }
-                    log::info!("Loaded hero data from cache ({} heroes).", self.data.len());
+                    log::debug!("Loaded cached hero data heroes={}", cached.len());
                     true
                 }
                 _ => false,
@@ -196,13 +196,14 @@ impl HeroDataStore {
     }
 
     async fn fetch_from_api(&mut self) {
-        let client = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build();
-        let Ok(client) = client else {
-            log::warn!("Failed to create HTTP client for hero data");
-            return;
+        let client = match reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build() {
+            Ok(client) => client,
+            Err(error) => {
+                log::warn!("Using fallback hero data after HTTP client setup failed error={error}");
+                return;
+            }
         };
 
-        log::info!("Fetching hero data from API...");
         let response = match client.get(API_URL).send().await {
             Ok(resp) => resp,
             Err(e) => {
@@ -211,10 +212,13 @@ impl HeroDataStore {
             }
         };
 
+        let status = response.status().as_u16();
         let heroes: Vec<serde_json::Value> = match response.json().await {
             Ok(h) => h,
             Err(e) => {
-                log::warn!("Failed to parse hero API response: {e}");
+                log::warn!(
+                    "Using fallback hero data after invalid API response status={status} error={e}"
+                );
                 return;
             }
         };
@@ -259,13 +263,19 @@ impl HeroDataStore {
         }
 
         if !parsed.is_empty() {
-            log::info!("Loaded {} heroes from API.", parsed.len());
+            log::info!(
+                "Refreshed hero data heroes={} status={status}",
+                parsed.len()
+            );
             for (key, info) in &parsed {
                 self.data.insert(key.clone(), info.clone());
             }
             self.save_cache(&parsed);
         } else {
-            log::warn!("API returned empty hero list, using fallback.");
+            log::warn!(
+                "Using fallback hero data because the API returned no usable heroes status={status} entries={}",
+                heroes.len()
+            );
         }
     }
 

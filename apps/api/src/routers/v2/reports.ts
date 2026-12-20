@@ -132,7 +132,7 @@ export const reportsRouter = {
         }
 
         wide?.set("outcomeReason", "create_failed");
-        wide?.emit("error", error);
+        wide?.fail(error);
 
         return {
           id: "",

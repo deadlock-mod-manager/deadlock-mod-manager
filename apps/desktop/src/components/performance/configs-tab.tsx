@@ -1,5 +1,6 @@
 import {
   Alert,
+  AlertAction,
   AlertDescription,
   AlertTitle,
 } from "@deadlock-mods/ui/components/alert";
@@ -14,9 +15,9 @@ import {
 } from "@deadlock-mods/ui/components/empty";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
 import {
+  ArrowClockwiseIcon,
   DownloadSimpleIcon,
   GaugeIcon,
-  WarningIcon,
 } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -107,21 +108,20 @@ export const ConfigsTab = () => {
     <ScaleLinkProvider>
       <div className='flex flex-col gap-6'>
         {catalogQuery.isError && (
-          <Alert variant='warning'>
-            <WarningIcon className='size-4 shrink-0' />
-            <div className='flex-1'>
-              <AlertTitle>{t("performance.configs.catalogError")}</AlertTitle>
-              <AlertDescription>
-                {getErrorMessage(catalogQuery.error)}
-              </AlertDescription>
-            </div>
-            <Button
-              isLoading={catalogQuery.isRefetching}
-              onClick={() => catalogQuery.refetch()}
-              size='sm'
-              variant='outline'>
-              {t("performance.configs.retry")}
-            </Button>
+          <Alert
+            action={
+              <AlertAction
+                icon={ArrowClockwiseIcon}
+                isLoading={catalogQuery.isRefetching}
+                onClick={() => catalogQuery.refetch()}>
+                {t("performance.configs.retry")}
+              </AlertAction>
+            }
+            variant='warning'>
+            <AlertTitle>{t("performance.configs.catalogError")}</AlertTitle>
+            <AlertDescription>
+              {getErrorMessage(catalogQuery.error)}
+            </AlertDescription>
           </Alert>
         )}
 

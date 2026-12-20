@@ -7,9 +7,9 @@ import {
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
 import { Input } from "@deadlock-mods/ui/components/input";
-import { Music, Shirt } from "@deadlock-mods/ui/icons";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ModCover } from "@/components/my-mods/conflicts/mod-cover";
 import { getModCategoryDisplayName } from "@/lib/constants";
 import {
   type HeroAssignCandidate,
@@ -34,15 +34,14 @@ const CandidateRow = ({
   onAssign: (mod: LocalMod) => void;
 }) => {
   const { t } = useTranslation();
-  const { mod, kind, currentHero, hidden } = candidate;
-  const Icon = kind === "skin" ? Shirt : Music;
+  const { mod, currentHero, hidden } = candidate;
 
   return (
     <button
-      className='flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent'
+      className='flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
       onClick={() => onAssign(mod)}
       type='button'>
-      <Icon className='h-4 w-4 shrink-0 text-muted-foreground' />
+      <ModCover className='h-10 w-10 rounded-md' mod={mod} />
       <div className='min-w-0 flex-1'>
         <div className='truncate font-medium text-sm'>{mod.name}</div>
         <div className='truncate text-muted-foreground text-xs'>

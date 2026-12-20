@@ -21,14 +21,9 @@ export const GamePresenceRenderer = () => {
     let cancelled = false;
 
     const syncWatcher = async () => {
-      const stopWatcher = async (reason: string) => {
-        await invoke("stop_game_presence_watcher");
-        logger.info(reason);
-        watcherActiveRef.current = false;
-      };
-
       if (watcherActiveRef.current) {
-        await stopWatcher("Game presence watcher stopped");
+        await invoke("stop_game_presence_watcher");
+        watcherActiveRef.current = false;
       }
 
       if (!gamePresenceEnabled || cancelled) {
@@ -43,7 +38,6 @@ export const GamePresenceRenderer = () => {
 
       await invoke("start_game_presence_watcher", { presenceConfig });
       if (!cancelled) {
-        logger.info("Game presence watcher started");
         watcherActiveRef.current = true;
       }
     };

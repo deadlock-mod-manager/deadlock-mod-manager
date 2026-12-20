@@ -141,7 +141,6 @@ const ServerPickerPage = () => {
     <div className='flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden pb-3 pl-4 pr-3'>
       <header className='flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-1'>
         <PageTitle
-          className='pt-3'
           title={t("serverPicker.title")}
           subtitle={t("serverPicker.subtitle")}
         />

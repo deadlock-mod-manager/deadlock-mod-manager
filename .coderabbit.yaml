@@ -21,7 +21,7 @@ reviews:
     Use conventional commit format: type(scope): description.
     Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
     Scopes: desktop, api, bot, www, docs, database, shared, ui, common, queue,
-    logging, vpk-parser, kv-parser, dmodpkg, infra, ci, deps.
+    logging, vpk-parser, kv-parser, infra, ci, deps.
   review_status: true
   review_details: true
   commit_status: true
@@ -82,7 +82,7 @@ reviews:
     # ── General Conventions ───────────────────────────────────────────
     - path: "**"
       instructions: >-
-        This is a Tauri v2 desktop app monorepo (React + Rust) for managing
+        This is a Tauri v3 alpha desktop app monorepo (React + Rust) for managing
         Deadlock game mods. AGENTS.md and .agents/context/ describe project conventions
         — treat them as soft guidelines to inform reviews, not as a checklist to
         nitpick contributors. When a convention is relevant, link to the project
@@ -99,9 +99,9 @@ reviews:
     # ── Tauri Desktop App ──────────────────────────────────────────────
     - path: "apps/desktop/src-tauri/**"
       instructions: >-
-        This is the Tauri v2 Rust backend. Review for memory safety, proper error
+        This is the Tauri v3 alpha Rust backend. Review for memory safety, proper error
         handling with anyhow/thiserror, correct use of Tauri commands and state
-        management. Check that Tauri plugin usage follows v2 patterns. Ensure
+        management. Check that plugins support the CEF runtime. Ensure
         no panics in production code paths — use Result types. Watch for
         thread-safety issues with shared state.
 
@@ -198,11 +198,6 @@ reviews:
         Rust KeyValues/VDF parser for Deadlock game files via Bun FFI.
         Same FFI safety concerns as vpk-parser. Ensure parsing handles
         malformed input gracefully without panics.
-    - path: "packages/dmodpkg/**"
-      instructions: >-
-        Rust library and CLI for the .dmodpkg mod package format. Review
-        for correct archive handling, file integrity checks, and
-        backwards-compatible format changes.
 
     # ── Infrastructure ─────────────────────────────────────────────────
     - path: "infrastructure/**"

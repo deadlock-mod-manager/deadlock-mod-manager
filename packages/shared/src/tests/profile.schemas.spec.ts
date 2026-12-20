@@ -27,7 +27,7 @@ describe("profileSchema", () => {
       },
     });
 
-    expect(profile.version).toBe("2");
+    if (profile.version !== "2") throw new Error("Expected a v2 profile");
     expect(profile.payload.mods).toHaveLength(3);
     expect(profile.payload.loadOrder).toEqual(["mod-a", "mod-b", "mod-c"]);
   });

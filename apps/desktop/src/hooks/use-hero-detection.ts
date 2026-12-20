@@ -4,7 +4,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef } from "react";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { createLogger } from "@/lib/logger";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
+import {
+  REFETCH_INTERVAL_GAME_RUNNING,
+  STALE_TIME_POLL,
+} from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 
@@ -62,7 +65,7 @@ export const useHeroDetection = () => {
     queryKey: ["is-game-running"],
     queryFn: () => isGameRunning(),
     staleTime: STALE_TIME_POLL,
-    refetchInterval: 5000,
+    refetchInterval: REFETCH_INTERVAL_GAME_RUNNING,
     enabled: !!gamePath,
   });
 

@@ -1,64 +1,45 @@
 import {
   LoggerlessTransport,
-  type LoggerlessTransportConfig,
   type LogLayerTransportParams,
   LogLevel,
 } from "@loglayer/transport";
-import type {
-  NodeClient as SentryNodeClient,
-  SeverityLevel,
-} from "@sentry/node";
-import * as Sentry from "@sentry/node";
+import * as Sentry from "@sentry/core";
 import { omit } from "lodash";
-import { deserializeError } from "serialize-error";
+import { deserializeError, serializeError } from "serialize-error";
 
-export interface SentryTransportConfig extends LoggerlessTransportConfig {
-  sentryClient: SentryNodeClient;
-}
-
-export class SentryTransport extends LoggerlessTransport implements Disposable {
-  private readonly sentryClient: SentryNodeClient;
-  private isDisposed = false;
-
-  constructor(config: SentryTransportConfig) {
-    super(config);
-    this.sentryClient = config.sentryClient;
-  }
-
-  shipToLogger({ logLevel, messages, data, hasData }: LogLayerTransportParams) {
+export class SentryTransport extends LoggerlessTransport {
+  shipToLogger({
+    logLevel,
+    messages,
+    data,
+    hasData,
+    error,
+  }: LogLayerTransportParams) {
+    const metadata = hasData && data ? data : {};
     if (
-      this.isDisposed ||
-      ![LogLevel.fatal, LogLevel.error].includes(logLevel as LogLevel)
+      !error ||
+      metadata.skipSentry === true ||
+      (logLevel !== LogLevel.error && logLevel !== LogLevel.fatal)
     ) {
       return messages;
     }
-    Sentry.withScope((scope) => {
-      const metadata = hasData && data ? data : {};
-      const error =
-        "error" in metadata ? deserializeError(metadata.error) : undefined;
 
-      scope.setLevel(logLevel as SeverityLevel);
+    Sentry.withScope((scope) => {
+      scope.setLevel(logLevel);
       scope.setContext("metadata", omit(metadata, "error", "data"));
 
       if ("userId" in metadata) {
         scope.setUser({ id: metadata.userId });
       }
 
-      if (error && !("skipSentry" in metadata)) {
-        this.sentryClient.captureException(error, undefined, scope);
-      }
+      // The original Error lets Sentry skip one it has already captured.
+      Sentry.captureException(
+        error instanceof Error
+          ? error
+          : deserializeError(serializeError(error)),
+      );
     });
 
     return messages;
-  }
-
-  [Symbol.dispose](): void {
-    if (this.isDisposed) {
-      return;
-    }
-
-    // Clean up resources
-    this.sentryClient?.close();
-    this.isDisposed = true;
   }
 }

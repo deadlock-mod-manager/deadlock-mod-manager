@@ -57,16 +57,20 @@
     "windows": {
       "requirements": "Windows 10 ou 11, 64 bits"
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "64 bits, a maioria das distribuições",
-      "runtimeNote": "As compilações para Linux agora utilizam por padrão o Chromium integrado, que apresenta uma renderização mais confiável do que o 'webview' do sistema.",
-      "alternative": "Compilações de 'webview' do sistema",
-      "alternativeDescription": "Utiliza o componente de 'webview' WebKitGTK do sistema, em vez do Chromium que vem integrado. O download é menor, mas, em algumas configurações, o desempenho pode ser mais lento ou a tela pode ficar em branco. Ambos os pacotes Flatpak são instalados como o mesmo aplicativo, então ao instalar um, o outro é substituído."
+      "runtimeNote": "",
+      "alternative": "",
+      "alternativeDescription": ""
     },
     "detected": "Sistema detectado",
     "noBuilds": "Nenhuma versão para {{platform}} nesta release.",
-    "experimental": "Compilações experimentais do Chromium",
-    "experimentalDescription": "Inclui o motor Chromium (CEF) em vez do webview do sistema. Maiores e menos testadas; só use se a versão padrão tiver problemas de renderização."
+    "experimental": "",
+    "experimentalDescription": ""
   },
   "installer": {
     "recommended": "Recomendado",
@@ -89,7 +93,8 @@
       },
       "portable": {
         "label": "Portátil",
-        "description": "Executar diretamente sem instalar (.exe)"
+        "description": "Executar diretamente sem instalar (.exe)",
+        "extract": ""
       },
       "dmg": {
         "label": "Imagem de disco",

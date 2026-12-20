@@ -1,18 +1,10 @@
-import { version } from "@/version";
 import { env } from "./env";
-
-export const SENTRY_OPTIONS = {
-  dsn: env.SENTRY_DSN,
-  environment: env.NODE_ENV,
-  tracesSampleRate: 0.01,
-  release: `api@${version}`,
-  skipOpenTelemetrySetup: true, // Skip OpenTelemetry setup, we'll use our own.
-};
 
 export enum MonitorSlug {
   MODS_SYNCHRONIZATION = "mods-synchronization",
   RELAY_DISCOVERY = "relay-discovery",
   OAUTH_TOKEN_CLEANUP = "oauth-token-cleanup",
+  SOURCE_DIRECTORY_SCHEDULE = "source-directory-schedule",
 }
 
 /**
@@ -46,6 +38,12 @@ export const CACHE_TTL = {
   RELAYS_MANIFEST: 10 * 60 * 1000,
   /** Relay mesh health snapshot TTL (1 day) */
   RELAYS_HEALTH: 24 * 60 * 60 * 1000,
+  /** Source directory listing - 5 minutes */
+  SOURCE_DIRECTORY: 5 * 60 * 1000,
+  /** Steam custom profile name to SteamID64 - 1 hour */
+  STEAM_VANITY: 60 * 60 * 1000,
+  /** Steam persona name and avatar - 6 hours */
+  STEAM_PERSONA: 6 * 60 * 60 * 1000,
   /** Default cache TTL (1 hour) */
   DEFAULT: 60 * 60 * 1000,
 } as const;

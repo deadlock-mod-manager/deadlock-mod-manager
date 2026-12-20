@@ -29,7 +29,7 @@ const FoundryWorkspace = () => {
 };
 
 const Foundry = () => (
-  <div className='flex h-full w-full flex-col overflow-hidden px-7 pt-6 pb-4'>
+  <div className='flex h-full w-full flex-col overflow-hidden px-7 pb-4'>
     <FoundryWorkspace />
   </div>
 );

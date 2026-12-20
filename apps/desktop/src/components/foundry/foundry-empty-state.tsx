@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ArrowSquareOutIcon,
   FireIcon,
@@ -7,13 +6,10 @@ import {
 } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useTranslation } from "react-i18next";
-import { useConfirm } from "@/components/providers/alert-dialog";
+import { useBuilderPrompt, useBuilderSites } from "@/hooks/use-forge-bridge";
 import { COMMISSIONS_URL } from "@/lib/constants";
 import logger from "@/lib/logger";
-import { usePersistedStore } from "@/lib/store";
 import { FoundrySkinPicker } from "./foundry-skin-picker";
-
-const DEADLOCK_FORGE_URL = "https://deadlockforge.net/";
 
 const openExternal = (url: string, label: string) => {
   openUrl(url).catch((error) => {
@@ -62,57 +58,29 @@ const ExternalLink = ({
  */
 export const FoundryEmptyState = () => {
   const { t } = useTranslation();
-  const confirm = useConfirm();
-  const forgeInstallEnabled = usePersistedStore(
-    (state) => state.forgeInstallEnabled,
-  );
-  const setForgeInstallEnabled = usePersistedStore(
-    (state) => state.setForgeInstallEnabled,
-  );
-
-  // The 1-click handoff only works if the bridge is on, and the site gives no
-  // hint that it is off. Offer the switch here, then leave for the site either
-  // way.
-  const handleForgeClick = async () => {
-    if (!forgeInstallEnabled) {
-      const accepted = !!(await confirm({
-        title: t("forge.openTitle"),
-        body: t("forge.openBody"),
-        actionButton: t("forge.openAction"),
-        actionButtonVariant: "default",
-        cancelButton: t("forge.openCancel"),
-      }));
-      if (accepted) {
-        setForgeInstallEnabled(true);
-        toast.success(t("forge.openEnabled"));
-      }
-    }
-    openExternal(DEADLOCK_FORGE_URL, "Deadlock Forge");
-  };
+  const { data: builders } = useBuilderSites();
+  const forge = builders?.find((site) => site.id === "deadlockforge");
+  const prompt = useBuilderPrompt();
 
   return (
-    <div className='flex h-full w-full gap-7'>
-      <div className='flex min-w-0 flex-1 flex-col gap-4'>
-        <div className='shrink-0 space-y-1'>
-          <h1 className='font-semibold text-[22px]'>{t("foundry.title")}</h1>
-          <p className='text-[13px] text-muted-foreground'>
-            {t("foundry.picker.subtitle")}
-          </p>
-        </div>
-        <FoundrySkinPicker className='flex-1' />
-      </div>
-
-      <aside className='flex w-72 shrink-0 flex-col gap-3 pt-[62px]'>
-        <p className='font-semibold text-[10px] text-muted-foreground uppercase tracking-[0.08em]'>
+    <div className='flex h-full min-h-0 gap-7'>
+      <FoundrySkinPicker className='min-w-0 flex-1' />
+      <aside className='flex w-72 shrink-0 flex-col gap-3 overflow-y-auto'>
+        <h2 className='font-semibold text-sm'>
           {t("foundry.picker.moreWays")}
-        </p>
-        <ExternalLink
-          description={t("foundry.picker.forgeDescription")}
-          domain='deadlockforge.net'
-          icon={<FireIcon className='h-[17px] w-[17px]' weight='duotone' />}
-          onClick={handleForgeClick}
-          title={t("foundry.empty.forgeTitle")}
-        />
+        </h2>
+        {forge && (
+          <ExternalLink
+            description={t("foundry.picker.forgeDescription")}
+            domain={new URL(forge.homepage).host}
+            icon={<FireIcon className='h-[17px] w-[17px]' weight='duotone' />}
+            onClick={async () => {
+              await prompt(forge, true);
+              openExternal(forge.homepage, forge.name);
+            }}
+            title={t("foundry.empty.forgeTitle")}
+          />
+        )}
         <ExternalLink
           description={t("foundry.picker.commissionsDescription")}
           domain='commissions.deadlockmods.app'

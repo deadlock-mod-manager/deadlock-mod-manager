@@ -2,36 +2,43 @@
 //! manager's existing Steam detection rather than a Foundry-specific search.
 
 use std::path::{Path, PathBuf};
+use std::sync::MutexGuard;
 
 use crate::commands::state::MANAGER;
 use crate::errors::Error;
+use crate::mod_manager::ModManager;
 
 /// The base game's `pak01_dir.vpk`, or `None` when Deadlock isn't installed.
 /// Every default-hero and fallback asset lookup goes through this archive.
 pub(crate) fn base_game_vpk_path() -> Result<Option<PathBuf>, Error> {
-  game_pak("citadel")
+  Ok(base_game_vpk_in(&mut *lock_manager()?))
+}
+
+/// [`base_game_vpk_path`] for a caller that already holds the manager.
+pub(crate) fn base_game_vpk_in(manager: &mut ModManager) -> Option<PathBuf> {
+  game_pak(manager, "citadel")
 }
 
 /// The engine's own `core/pak01_dir.vpk`, which holds the generic particle
 /// materials (`materials/particle/...`) Deadlock's effects draw with.
 pub(crate) fn core_vpk_path() -> Result<Option<PathBuf>, Error> {
-  game_pak("core")
+  Ok(game_pak(&mut *lock_manager()?, "core"))
 }
 
-fn game_pak(content: &str) -> Result<Option<PathBuf>, Error> {
-  let mut manager = MANAGER
+fn lock_manager() -> Result<MutexGuard<'static, ModManager>, Error> {
+  MANAGER
     .lock()
-    .map_err(|e| Error::InvalidInput(format!("manager lock poisoned: {e}")))?;
+    .map_err(|e| Error::InvalidInput(format!("manager lock poisoned: {e}")))
+}
+
+fn game_pak(manager: &mut ModManager, content: &str) -> Option<PathBuf> {
   let game_path = manager
     .get_steam_manager()
     .get_game_path()
     .cloned()
-    .or_else(|| manager.find_game().ok());
-  let Some(game_path) = game_path else {
-    return Ok(None);
-  };
+    .or_else(|| manager.find_game().ok())?;
   let pak_path = game_path.join("game").join(content).join("pak01_dir.vpk");
-  Ok(pak_path.exists().then_some(pak_path))
+  pak_path.exists().then_some(pak_path)
 }
 
 /// `<app_local_data>/foundry`: the root every editable skin workspace lives

@@ -9,23 +9,66 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ![Hero Skins with an empty library and the default Abrams 3D preview](/assets/v2-hero-skins.webp)
 
-1. Download a hero skin from **Mods Store**.
-2. Open **Hero Skins** and find the hero using search.
-3. Select a downloaded skin, or choose **Default** for the vanilla appearance.
-4. If the skin has variants, select the ones you want active.
-5. Restart Deadlock if it is running to see the change.
+Choose your own skins in **Hero Skins** without signing in, enabling Squads or installing the Live bridge.
+
+1. Download a skin from **Mods Store**.
+2. Open **Hero Skins** from the sidebar or press **Ctrl+Shift+W** (**Cmd+Shift+W** on macOS).
+3. Find the hero and choose a skin or **Default** for the original look. If the skin has variants, select the ones you want.
+
+With Deadlock closed, your choice applies immediately to the active profile. While the game is running, changes appear after a restart. On Windows, enable [next-match skins](#next-match-skins) to switch from the same cards without restarting.
 
 Sounds and other mods appear separately from skins so you can toggle them independently. If a mod is missing or listed under the wrong hero, use **Assign Mod** or set its hero override in Mods Library. Choose **Remove from hero** to remove the hero assignment and keep the mod in your library. To remove the mod itself, delete it from the library.
 
-**Settings → Hero Skins** can group sounds and weapon skins by hero or allow several skins per hero. Use multiple skins only when they change complementary parts; two full skins can conflict.
+**Settings → Mods → Hero Skins** can group sounds and weapon skins by hero or allow several skins per hero. Use multiple skins only when they change complementary parts. Two full skins can conflict.
 
-The optional **3D preview** shows supported hero models. You can turn it off under **Settings → Application → Appearance**. A skin can work in-game even if its preview fails to decode.
+The optional **3D preview** shows supported hero models. Hide it with the eye button on the preview, or switch it in **Settings** at the top of **Hero Skins** or under **Settings → Application → Appearance**. A skin can work in-game even if its preview fails to decode.
+
+To get a random skin on every launch, open **Settings** at the top of **Hero Skins** and turn on **Skin randomizer**. Under **All heroes**, **Add all skins** puts every skin that can be shuffled in its hero's pool, and **Add default skins** lets heroes roll their original look too. Neither removes skins you picked yourself. **Clear all** empties every pool after you confirm. To choose the skins for one hero, use **Randomize** above its skins. You can do that while the randomizer is off.
+
+### Next-match skins
+
+<Callout type='warn' title='Experimental, Windows only'>
+  This feature writes temporary copies of game maps while Deadlock runs. It has
+  only been tested in private matches. Modified map files may not be safe in
+  matchmaking, so use it at your own risk.
+</Callout>
+
+1. Open **Settings** at the top of **Hero Skins** and turn on **Swap between matches**, or turn on **Change skins between matches** under **Settings → Mods → Hero Skins**. Confirm the warning.
+2. Use **Launch modded** in the manager. If Deadlock is already running with your profile loaded, keep playing.
+3. In **Hero Skins**, select one skin per hero or **Default**. Use **Choose version** if prompted.
+4. Check **Now** to see what you're wearing. **Next match** marks a pick that's ready. Choose **Undo** to cancel a pending pick for that hero.
+
+You can also change skins from **Stats → Live** or [your main heroes in Squads](/using-mod-manager/squads#main-heroes). A skin that's too large to swap waits until you close the game. Enable mods that change core game files in **Mods Library** with Deadlock closed.
+
+The manager adds the selected skins to copies of the starting map and the hideout map in your addons folder. It leaves the original maps alone and waits for Deadlock to release any file it has open. The hideout may update after your next match.
+
+**Pause while matchmaking** is on by default. It removes the temporary copies from the start of matchmaking, or a few seconds after you click **Ready** in a party, until you return to the hideout. Custom games you start yourself keep them. It also pauses while the manager can't read the console log. If the log is off, enable **Automatically add -condebug when needed** under **Settings → Launch Options**, or add `-condebug` in Steam, then restart Deadlock.
+
+When Deadlock closes, the manager removes the temporary copies and installs your picks in the active profile. Switching profiles or turning off **Change skins between matches** discards pending picks. If a file is still in use when the manager closes, reopen the manager after closing Deadlock so it can finish cleanup before your next launch.
+
+### Hero portraits
+
+With next-match skins enabled, turn on **Update in-game portraits** under **Settings → Mods → Hero Skins** before launching. This adds the **Hero Skin Portraits** mod so the top bar and kill feed follow your skin changes. The loading screen and hero selection art keep the look from launch.
+
+- Other HUD mods take priority. The manager tells you which mod overrides the portraits.
+- After a game update, the manager rebuilds the mod from the installed HUD at launch. If it can't read or patch the layout, it skips the portraits. Skin changes still work.
+- The manager removes the mod when the game closes or a launch is cancelled. If you quit the manager first, reopen it after closing Deadlock to remove the mod. Disabling or deleting the mod also turns off the setting.
+
+The matchmaking pause doesn't unload a HUD mod. Before ranked, turn off **Change skins between matches** and restart Deadlock to play without these changes.
+
+## Modding
+
+On Windows, open **Modding → Live test** and choose the hero skin VPK your tools rebuild. Testing uses [next-match skins](#next-match-skins). Read the warning before enabling it.
+
+Use **Launch modded**, select **Start live test**, then pick your hero in a custom match. Export your edits to the same VPK during the match. Wait for **Last updated** to change, then return to the hideout to see your edits. **Stop live test** stops watching the file.
+
+To permanently replace files, open **Modding → Swap a mod file**. Select a mod enabled in the active profile and choose one replacement VPK for each installed file. Close Deadlock, select **Review changes**, then check both lists before choosing **Replace files**.
 
 ## Mod Foundry
 
 ![Foundry editor with stock Abrams loaded, asset list, and Paint, Cards, and Sounds tabs](/assets/v2-foundry-editor.webp)
 
-Foundry edits hero skins and exports the result as a VPK. Enable **Mod Foundry** under **Settings → Experimental** if its navigation entry is hidden.
+Open **Modding → Mod Foundry** to edit hero skins and export a VPK. If the tab is hidden, enable **Mod Foundry** under **Settings → Experimental**.
 
 ![Foundry import dialog with Default, My Mods, and Local file tabs](/assets/v2-foundry-import.webp)
 
@@ -44,16 +87,23 @@ A default skin imported from the base game has no original mod to replace. Insta
 
 You can disable **Load the 3D preview** during import if a model is slow or fails to decode. Painting, cards, and sound editing remain available.
 
-## DeadlockForge installs
+## Browser builders
 
-[DeadlockForge](https://deadlockforge.net) is a separate community workshop. To send a mod from the website to the manager:
+Open **Mod Sources → Builders** to use [DeadlockForge](https://deadlockforge.net) or add a community builder. DeadlockForge comes with DMM and keeps your previous import setting.
 
-1. Keep Deadlock Mod Manager open.
-2. Use Settings search to find **1-click installs from DeadlockForge** and enable it.
-3. Use the website's install action and review the manager's confirmation.
-4. Accept the import, then enable the new mod in Mods Library when you are ready to use it.
+To add a site that moderators have approved, choose **Add builder** on its card. If the site isn't listed, choose **Add a builder by URL** and paste the link to its descriptor file. Leave **Suggest to the directory** unchecked if you only want to add it on this computer.
 
-Imported mods stay disabled until you enable them. The manager asks before installing each mod, and you can turn the integration off in Settings.
+Choose **Preview builder** and check the name, ID and website address. If they match the site you expect, choose **Add builder**.
+
+You can use **Open site** without giving the site permission to send files. To import a mod directly, keep DMM open while you use the site.
+
+1. Turn on **1-click imports** for the builder. Check the addresses in the prompt and allow only sites you trust.
+2. Click the install button on the website. If the site opens DMM to ask for permission, click install again after you grant it.
+3. Check the sender's address and the mod name before accepting. When you're ready to use the mod, enable it in **Mods Library**.
+
+To stop imports, turn off the builder in **Settings → Application** or **Mod Sources → Builders**. The trash button also removes the builder from your list. You'll keep your mods either way. If you add the site again, you'll need to turn imports back on.
+
+Use the flag on a directory card to report a listing. If you run a builder site, see [Integrate a browser builder](/developer-docs/browser-builders).
 
 ## Installs from other mod sites
 

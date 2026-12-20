@@ -1,7 +1,7 @@
 import type { Logger } from "@deadlock-mods/logging";
 import { Hono } from "hono";
 import type { HealthResponse } from "@/types/health";
-import { version } from "@/version";
+import { build } from "@/version";
 
 export const createHealthRouter = ({
   check,
@@ -12,16 +12,17 @@ export const createHealthRouter = ({
 }) => {
   const router = new Hono();
 
-  router.get("/health", (c) =>
-    c.json(
+  router.get("/health", (c) => {
+    c.header("Cache-Control", "public, max-age=0, s-maxage=15");
+    return c.json(
       {
         status: "ok",
         db: { alive: true }, // For backward compatibility
-        version,
+        ...build,
       },
       200,
-    ),
-  );
+    );
+  });
 
   router.get("/health/ready", async (c) => {
     const result = await check();

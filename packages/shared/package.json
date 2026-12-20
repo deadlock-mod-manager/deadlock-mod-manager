@@ -1,12 +1,14 @@
 {
   "name": "@deadlock-mods/shared",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "exports": {
     ".": "./src/index.ts",
     "./auth": "./src/auth/index.ts"
   },
   "scripts": {
-    "test": "vitest"
+    "test": "vitest",
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "zod": "catalog:"
@@ -14,6 +16,6 @@
   "devDependencies": {
     "@deadlock-mods/database": "workspace:*",
     "@deadlock-mods/typescript-config": "workspace:*",
-    "vitest": "^2.1.9"
+    "vitest": "^4.1.11"
   }
 }

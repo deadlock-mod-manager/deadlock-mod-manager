@@ -1,5 +1,6 @@
 ---
 "@deadlock-mods/desktop": patch
+"@deadlock-mods/deadlock-discord-presence": patch
 ---
 
-Fix overlapping skins when another player uses the same hero in a skin set
+Reduce repeated log messages and omit Steam login names from match sync logs

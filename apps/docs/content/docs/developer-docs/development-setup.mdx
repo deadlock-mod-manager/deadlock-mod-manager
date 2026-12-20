@@ -34,16 +34,16 @@ fnm install 26.13.1
 fnm use 26.13.1
 ```
 
-#### pnpm (12.9.0)
+#### pnpm (12.26.0)
 
 Install the pnpm version pinned in `package.json`.
 
 ```bash
-npm install -g pnpm@12.9.0
+npm install -g pnpm@12.26.0
 pnpm --version
 ```
 
-#### Bun (>= 1.4.4)
+#### Bun (>= 1.5.0)
 
 Used for tests, repository scripts, and the API service:
 
@@ -58,7 +58,7 @@ powershell -c "irm bun.sh/install.ps1 | iex"
 bun --version
 ```
 
-#### Rust (Latest Stable)
+#### Rust (1.95 or later)
 
 Required for the Tauri desktop application:
 
@@ -93,17 +93,20 @@ docker compose --version
 
 - **Visual Studio Build Tools** or **Visual Studio Community** with C++ support
 - **Windows 10 SDK** (automatically installed with VS Build Tools)
+- **CMake** and **Ninja** for CEF
+
+#### macOS
+
+Install Xcode, CMake and Ninja for CEF builds.
 
 #### Linux
 
-Install system dependencies:
+CEF uses GTK4 and X11. Install XWayland if you run a Wayland session. File dialogs use a desktop portal such as `xdg-desktop-portal-gtk`.
 
 ```bash
 # Ubuntu/Debian
 sudo apt update
 sudo apt install -y \
-    libwebkit2gtk-4.1-dev \
-    libappindicator3-dev \
     librsvg2-dev \
     patchelf \
     build-essential \
@@ -111,33 +114,41 @@ sudo apt install -y \
     wget \
     file \
     libssl-dev \
-    libgtk-3-dev \
-    libayatana-appindicator3-dev
+    libgtk-4-dev \
+    libxkbcommon-x11-0 \
+    libnss3 \
+    libdbus-1-dev \
+    protobuf-compiler \
+    libprotobuf-dev \
+    xdg-desktop-portal-gtk
 
 # Arch Linux
 sudo pacman -S \
-    webkit2gtk-4.1 \
-    gtk3 \
+    gtk4 \
+    libxkbcommon-x11 \
+    nss \
+    protobuf \
+    xdg-desktop-portal-gtk \
     librsvg \
     base-devel \
     curl \
     wget \
     file \
-    openssl \
-    appmenu-gtk-module \
-    gtk3-print-backends \
-    libappindicator-gtk3
+    openssl
 
 # Fedora
 sudo dnf install -y \
-    webkit2gtk4.1-devel \
-    gtk3-devel \
+    gtk4-devel \
+    libxkbcommon-x11 \
+    nss \
+    dbus-devel \
+    protobuf-compiler \
+    xdg-desktop-portal-gtk \
     librsvg2-devel \
     openssl-devel \
     curl \
     wget \
-    file \
-    libappindicator-gtk3-devel
+    file
 ```
 
 ## Project Setup
@@ -269,7 +280,8 @@ pnpm build
 | Command                  | Description                                         |
 | ------------------------ | --------------------------------------------------- |
 | `pnpm dev`               | Run every workspace's dev task through Turborepo    |
-| `pnpm desktop:dev`       | Start desktop app development                       |
+| `pnpm desktop:dev`       | Start desktop development with CEF                  |
+| `pnpm desktop:dev:light` | Skip external plugins and match sync                |
 | `pnpm api:dev`           | Start API server development                        |
 | `pnpm www:dev`           | Start web app development                           |
 | `pnpm docs:dev`          | Start documentation development                     |
@@ -404,67 +416,62 @@ The project should work with any IDE that supports:
 - EditorConfig
 - oxlint and oxfmt
 
-## CEF (Chromium Embedded Framework) Development
+## Desktop runtime
 
-The desktop app supports an optional CEF runtime as an alternative to the system WebView (Wry). CEF builds use Tauri's `feat/cef` branch, pinned to the `tauri-cef-v3.0.0-alpha.27` tag.
+The desktop app uses Tauri v3 alpha and the [Chromium Embedded Framework (CEF)](https://v3.tauri.app/develop/cef/). The first build downloads Chromium and caches it for later builds. Use the workspace Tauri CLI and the root `Cargo.lock`.
 
-### CEF Setup
+| Command                       | Runtime and purpose                                      |
+| ----------------------------- | -------------------------------------------------------- |
+| `pnpm desktop:dev`            | Start the app with CEF                                   |
+| `pnpm desktop:dev:cdp`        | Start CEF with local remote debugging for Playwright MCP |
+| `pnpm desktop:dev:pair`       | Start two instances side by side to test Squads          |
+| `pnpm --filter desktop build` | Build and bundle the app with Chromium                   |
 
-Install the CEF-enabled Tauri CLI (one-time, replaces the standard `cargo-tauri`):
+For Playwright MCP, use the CDP endpoint `http://127.0.0.1:9223` while `pnpm desktop:dev:cdp` is running. Local clients can control the app through that port. Close the app when you're done. Normal development and release builds leave remote debugging off.
 
-```bash
-pnpm --filter desktop cef:setup
-```
+Run `cargo check --locked` and `cargo test --locked` from `apps/desktop` to use the desktop Cargo configuration.
 
-<Callout type='warn' title='CLI Override'>
-  This replaces your standard `cargo tauri` binary. Run `cargo install
-  tauri-cli` to restore the normal Tauri CLI when you're done with CEF work.
-</Callout>
+### Running two instances
 
-### CEF Commands
+To test Squads between two accounts on one Windows machine, run `pnpm desktop:dev:pair`. It starts instance A with `desktop:dev:cdp`. Once A is up, it launches instance B, the dev peer, from a copy of the same debug build. If A is already running, `pnpm desktop:dev:peer` launches only B.
 
-| Command                                     | Description                                        |
-| ------------------------------------------- | -------------------------------------------------- |
-| `pnpm --filter desktop cef:setup`           | Install the CEF-enabled Tauri CLI                  |
-| `pnpm --filter desktop cef:prepare`         | Prepare CEF manifests and select the vendored lock |
-| `pnpm --filter desktop cef:update-lockfile` | Refresh the vendored CEF dependency lock           |
-| `pnpm --filter desktop dev:cef`             | Run desktop in dev mode with CEF runtime           |
-| `pnpm --filter desktop build:cef`           | Compile with CEF (no bundle, fast iteration)       |
-| `pnpm --filter desktop build:cef:release`   | Full release build with CEF (all default bundles)  |
-| `pnpm --filter desktop build:cef:nsis`      | Build NSIS installer with CEF (matches nightly CI) |
-| `pnpm --filter desktop build:cef:deb`       | Build Linux .deb with CEF                          |
-| `pnpm --filter desktop cef:cleanup`         | Restore Wry manifests and the original Cargo.lock  |
+B uses A's Vite server, so frontend changes reach both windows. After a Rust change, wait for A to rebuild, then close B and run `pnpm desktop:dev:peer` again.
 
-### How It Works
+B gets its own:
 
-The `cef-patch.ts` script injects a `[patch.crates-io]` block into `Cargo.toml` pointing the core Tauri crates and the official plugins at the pinned `feat/cef` revisions. On that branch the runtime is a separate crate, so the script also adds an optional `tauri-runtime-cef` dependency and a `cef` feature that enables it. The `--features cef` flag must be passed both to the Tauri CLI (before `--`) for correct bundling, and to cargo (after `--`) for compilation.
+- App identifier, `dev.stormix.deadlock-mod-manager.dev-peer-b`. It gives B its own CEF profile, state file, app data and logs in the folders of that name under `%APPDATA%` and `%LOCALAPPDATA%`. Delete both folders to reset B.
+- Game folder, `fake-deadlock` in B's `%LOCALAPPDATA%` folder. It starts with A's original `gameinfo.gi` and an empty `addons` folder, so B never writes to the real Deadlock install. B's crosshair and video settings go to `steam-userdata` inside it instead of your Steam account.
+- CDP endpoint, `http://127.0.0.1:9224`.
 
-CEF dependencies are checked in separately at `apps/desktop/Cargo.cef.lock`. CEF commands back up the existing `Cargo.lock` under `target/cef-patch/` and copy the vendored CEF lock into place. Setup does not run `cargo update`. Cleanup restores the original lock, including uncommitted Wry changes, without using Git. Keep the backup directory until cleanup finishes.
+B leaves the single-instance lock, `deadlock-mod-manager://` links, Discord presence, match sync, Steam cache ingestion and the server picker to A. Links you open always reach A. B still treats a running Deadlock as its own game, so launch and stop the game from A only.
 
-After changing Rust dependencies or the CEF pins, run `pnpm --filter desktop cef:update-lockfile` and commit `Cargo.cef.lock` with the manifest changes. This command updates CEF dependencies explicitly, saves the resulting lock, and restores the Wry setup. CEF release CI validates the committed lock with `cargo metadata --locked` before applying nightly version changes, so dependency changes require a matching lockfile refresh. For upstream changes, bump `TAURI_CEF_TAG` and `PLUGINS_CEF_REV` in `cef-patch.ts` together with `TAURI_CEF_TAG` in `_build-cef.yml` before refreshing the lock.
+For a third instance, run `pnpm --filter desktop dev:peer --name c --cdp-port 9225`. If A has no game path set yet, add `--game <Deadlock folder>`.
 
-Downstream packagers can use `Cargo.cef.lock` as the input to Cargo dependency vendoring (for example, Nix's `cargoLock.lockFile`). Run `pnpm --filter desktop cef:prepare` to apply the CEF manifests and select that lock without installing the Tauri CLI or resolving dependencies. Then build with the CEF-enabled CLI and `--locked`, or invoke Cargo directly:
+#### Signing in to instance B
 
-```bash
-cd apps/desktop
-cargo build --locked --no-default-features --features cef,match-sync
-```
+Squads only works for accounts with a linked Steam account, so B needs a second account with a different Steam account linked. B can sign in to the DMM Squads server only: a self-hosted sync server finishes sign-in through a link that reaches A.
 
-Preparing manifests still requires Bun; dependency vendoring can read the committed lock before that step.
+1. In your browser, sign out of Steam or sign in with the second Steam account. B always shows the login page, but Steam would approve your main Steam account without asking.
+2. Click **Sign In** in B and choose Steam.
+3. The browser hands the result to A, which shows "Failed to complete login". Ignore it, copy the code from the browser page and paste it into **Enter Code Manually** in B.
 
-On first build, the CEF binary distribution (~300MB) is downloaded automatically to your local cache directory. Subsequent builds reuse the cached binaries.
+If A has a sign-in it never finished, restart A before step 2. Otherwise A tries the code itself and can use it up.
 
-### Verifying a CEF Build
+The browser stays signed in as B afterwards, and A's sign-in skips the login page. Before signing A in again, clear the browser's cookies for the auth server.
 
-A correctly bundled CEF NSIS installer will be significantly larger than a Wry build (~300MB vs ~21MB) because it includes `libcef.dll` and the full CEF redistribution. If the installer size is similar to the Wry build, CEF files were not bundled correctly.
+### Verifying a CEF build
 
-### Linux Runtime Dependencies
+On Windows, check that the installed executable has `libcef.dll`, the Chromium resources and the `locales` directory beside it. For portable builds, extract the entire ZIP into a new folder before running the executable.
 
-CEF Linux packages ship Chromium itself but link against system libraries that GTK does not pull in. `src-tauri/tauri.cef.conf.json` declares them for the `.deb` and `.rpm`; `cef-patch.ts` passes it to every CEF `tauri build`, so Wry packages are unaffected:
+### Linux runtime dependencies
+
+`src-tauri/tauri.conf.json` declares the Linux package dependencies. File dialogs need `xdg-desktop-portal` and a file chooser backend such as `xdg-desktop-portal-gtk`. Check the following libraries if the CEF build fails to start.
 
 | Library                                    | Debian/Ubuntu package                   | Fedora package     | Arch package       |
 | ------------------------------------------ | --------------------------------------- | ------------------ | ------------------ |
+| GTK4                                       | `libgtk-4-1`                            | `gtk4`             | `gtk4`             |
 | NSS (linked by `libcef.so`)                | `libnss3`, `libnspr4`                   | `nss`, `nspr`      | `nss`, `nspr`      |
+| CUPS                                       | `libcups2t64` (24.04+) / `libcups2`     | `cups-libs`        | `libcups`          |
 | GBM                                        | `libgbm1`                               | `mesa-libgbm`      | `mesa`             |
 | ALSA                                       | `libasound2t64` (24.04+) / `libasound2` | `alsa-lib`         | `alsa-lib`         |
 | xkbcommon X11 (loaded at runtime by winit) | `libxkbcommon-x11-0`                    | `libxkbcommon-x11` | `libxkbcommon-x11` |
@@ -473,7 +480,7 @@ CEF Linux packages ship Chromium itself but link against system libraries that G
 
 ### Flatpak Sandbox
 
-Chromium cannot create its own sandbox inside the Flatpak container, and `tauri-runtime-cef` only works around that for AppImages. It also ignores Chromium switches given on the real command line, so a `--no-sandbox` in the launcher has no effect. `app_runtime::cef_runtime` therefore sets `SandboxPolicy::Disabled` when running in Flatpak; without it the Flatpak aborts with `No usable sandbox!`.
+Chromium cannot create its own sandbox inside the Flatpak container. `app_runtime::cef_runtime` sets `SandboxPolicy::Disabled` inside Flatpak to avoid the startup error `No usable sandbox!`. Other builds use `SandboxPolicy::Auto`.
 
 ### Testing Linux CEF Builds in WSL
 
@@ -481,14 +488,12 @@ WSLg can run the Linux builds on Windows. WSL distros usually have no systemd us
 
 ```bash
 # .deb without installing it (no root needed)
-mkdir cef && cd cef
-dpkg-deb -x ../Deadlock.Mod.Manager_*-cef.deb root   # Arch: bsdtar -xf the .deb, then tar -xzf data.tar.gz
-cd "root/usr/share/Deadlock Mod Manager"
-dbus-run-session -- ./deadlock-mod-manager
+dpkg-deb -x ./Deadlock.Mod.Manager_*_amd64.deb root
+(cd "root/usr/share/Deadlock Mod Manager" && dbus-run-session -- ./deadlock-mod-manager)
 
 # Flatpak, installed per user
 flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak --user install -y deadlock-mod-manager-cef.flatpak
+flatpak --user install -y deadlock-mod-manager.flatpak
 XDG_RUNTIME_DIR=/run/user/$(id -u) dbus-run-session -- flatpak run --user dev.stormix.deadlock-mod-manager
 ```
 

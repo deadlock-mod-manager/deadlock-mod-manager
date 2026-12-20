@@ -65,9 +65,10 @@ fn list_zip(archive_path: &Path) -> Result<Vec<ListedEntry>, Error> {
   (0..archive.len())
     .map(|i| {
       let file = archive.by_index(i)?;
+      let name = file.name()?.into_owned();
       Ok(ListedEntry {
-        name: file.name().to_string(),
-        is_dir: is_zip_directory(file.name()),
+        is_dir: is_zip_directory(&name),
+        name,
         size: file.size(),
       })
     })

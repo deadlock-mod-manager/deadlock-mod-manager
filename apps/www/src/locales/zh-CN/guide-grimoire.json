@@ -1,149 +1,149 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "Deadlock Mod Manager 与 Grimoire 对比",
+    "title": "Deadlock Mod Manager 与 Grimoire 对比：该选哪款 Deadlock 模组管理器？",
+    "description": "自 V2 起，Deadlock Mod Manager 与 Grimoire 的核心功能已基本一致，怎么选主要看你更喜欢哪种界面。立即在线体验，约一分钟即可导入你的 Grimoire 现有设置。"
   },
   "faqs": {
     "better": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock Mod Manager 和 Grimoire 哪个更好？",
+      "answer": "自 Deadlock Mod Manager V2 发布以来，两款应用在核心功能上已基本一致：支持从 GameBanana 直接安装、冲突检测与加载顺序管理、修复因游戏更新失效的模组、可分享的配置文件、带 3D 预览的英雄皮肤、准星、autoexec 以及比赛统计。选择你用着更顺手的界面即可。你可以直接在本页的实时预览中体验 Deadlock Mod Manager。"
     },
     "same": {
-      "question": "",
-      "answer": ""
+      "question": "Grimoire 和 Deadlock Mod Manager 是同一款软件吗？",
+      "answer": "不是，它们是两个独立的开源项目，但渊源颇深。Deadlock Mod Manager 始于 2024 年 12 月，Grimoire 则在一年后启动。Grimoire 借鉴了 Deadlock Mod Manager 的不少设计思路，此后也有几位 Deadlock Mod Manager 的贡献者参与了 Grimoire 的开发。"
     },
     "switch": {
-      "question": "",
-      "answer": ""
+      "question": "我可以从 Grimoire 切换到 Deadlock Mod Manager 吗？",
+      "answer": "可以，大约只需一分钟。打开“模组库”，选择“从其他模组管理器导入”，然后选择 Grimoire。Deadlock Mod Manager 会自动找到你的 Grimoire 模组库，并将你的模组（含启用状态和加载顺序）、配置文件以及准星一并导入，且不会改动 Grimoire 中的任何内容。"
     },
     "goBack": {
-      "question": "",
-      "answer": ""
+      "question": "我可以换回 Grimoire，或者两款同时使用吗？",
+      "answer": "可以。两款应用读写同一种 mod-interchange 互通格式，因此你可以从 Deadlock Mod Manager 导出并导入到 Grimoire，也可以在决定前自由来回切换。"
     },
     "safe": {
-      "question": "",
-      "answer": ""
+      "question": "这两款模组管理器安全吗？",
+      "answer": "两款软件都是开源的，任何人都可以查阅源代码。Deadlock Mod Manager 的 Windows 安装程序已通过 SignPath 进行代码签名。据 Grimoire 的 README 说明，其 Windows 安装程序目前尚未进行代码签名，而是提供了 SHA256 校验和以供验证。"
     }
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": ""
+    "eyebrow": "对比",
+    "title": "Deadlock Mod Manager 与 Grimoire 对比",
+    "intro": "两款应用都相当出色，只需挑选那款每局开打前你更愿意打开的软件即可。你可以在本页抢先体验我们的界面，并能在约一分钟内将 Grimoire 的现有设置迁移过来。"
   },
   "shared": {
-    "title": "",
-    "intro": "",
+    "title": "逐项对比，功能（几乎）不相上下",
+    "intro": "两款应用都能满足绝大多数玩家的需求。作为开发者，我们自然偏心觉得自家产品细节更打磨、功能略多一些。如果你在寻找某项特定功能，它大概率就在下面这份清单里——而且两款应用都具备。",
     "features": {
-      "gamebanana": "",
-      "sounds": "",
-      "conflicts": "",
-      "repair": "",
-      "crashes": "",
-      "performance": "",
-      "foundry": "",
-      "profiles": "",
-      "import": "",
-      "skins": "",
-      "launch": "",
-      "crosshair": "",
-      "stats": "",
-      "platforms": "",
-      "openSource": ""
+      "gamebanana": "应用内直接浏览并安装 GameBanana 模组",
+      "sounds": "同时支持模组与音效管理",
+      "conflicts": "冲突检测与加载顺序管理",
+      "repair": "修复因游戏更新而失效的模组",
+      "crashes": "辅助排查导致游戏崩溃的模组",
+      "performance": "提升帧率的性能配置",
+      "foundry": "用于自制模组的“模组工坊”",
+      "profiles": "可分享的模组配置文件",
+      "import": "支持从另一款应用导入",
+      "skins": "带 3D 预览的英雄皮肤",
+      "launch": "自由选择模组版或纯净版启动",
+      "crosshair": "准星编辑器与 autoexec 管理",
+      "stats": "接入 deadlock-api 的比赛统计",
+      "platforms": "提供 Windows 与 Linux 版本",
+      "openSource": "免费且开源"
     }
   },
   "roots": {
-    "title": "",
-    "first": "",
-    "grimoire": "",
+    "title": "为什么两款软件如此相似",
+    "first": "Deadlock Mod Manager 问世在先。自 2024 年 12 月起，它将社区此前手动安装模组的经验整合成了一款软件：一键安装 GameBanana 模组、自动配置 <code>gameinfo.gi</code>，以及一键切换模组版或纯净版启动。在随后的一年里，它又陆续加入了 Linux 支持、音效模组、可分享的配置文件和主题等功能，并在社区的共同协助下不断打磨完善。",
+    "grimoire": "Grimoire 始于 2025 年 12 月，充分借鉴了 Deadlock Mod Manager 中行之有效的设计。我们把这看作一种认可，也主动伸出援手。Deadlock Mod Manager 的核心贡献者同样参与了 Grimoire 的开发，这也是在两款应用之间迁移如此顺畅的原因之一。",
     "stats": {
       "dmmStarted": {
-        "label": "",
-        "value": ""
+        "label": "Deadlock Mod Manager 启动时间",
+        "value": "2024 年 12 月"
       },
       "grimoireStarted": {
-        "label": "",
-        "value": ""
+        "label": "Grimoire 启动时间",
+        "value": "2025 年 12 月"
       },
       "contributors": {
-        "label": "",
-        "value": ""
+        "label": "曾为 Deadlock Mod Manager 做出贡献的开发者",
+        "value": "30+"
       },
       "shared": {
-        "label": "",
-        "value": ""
+        "label": "同时参与过 Grimoire 开发的 Deadlock Mod Manager 核心贡献者",
+        "value": "2"
       }
     }
   },
   "interface": {
-    "title": "",
-    "intro": "",
+    "title": "归根结底，就看界面喜好",
+    "intro": "两款应用都支持高度自定义，但侧重点各不相同。",
     "dmm": {
-      "title": "",
-      "body": ""
+      "title": "Deadlock Mod Manager：一键切换整套主题",
+      "body": "每款主题都是一套完整的视觉风格，不仅拥有专属配色，大多数还带有定制插画与侧边栏标志——从经典的默认金色到 Bloodmoon 的深红格调一应俱全。你可以一键切换主题，或通过“背景”插件设置自定义背景图。模组库采用紧凑列表布局，当你安装大量模组时浏览与管理起来更加高效。"
     },
-    "themeAlt": "",
+    "themeAlt": "应用了 {{name}} 主题的 Deadlock Mod Manager 界面",
     "grimoire": {
-      "title": "",
-      "body": "",
+      "title": "Grimoire：逐项微调单一界面",
+      "body": "采用大尺寸图片卡片的深色界面，支持按部件自由微调：",
       "options": {
-        "accents": "",
-        "oled": "",
-        "glow": "",
-        "art": ""
+        "accents": "内置八种强调色，也支持任意自定义颜色",
+        "oled": "OLED 纯黑模式",
+        "glow": "彩色背景光晕效果",
+        "art": "在启动按钮和当前标签页后方展示英雄立绘或自定义图片"
       },
-      "screenshots": ""
+      "screenshots": "查看 Grimoire 截图"
     }
   },
   "tryIt": {
-    "title": "",
-    "intro": "",
-    "mobileNote": ""
+    "title": "先体验，再下载",
+    "intro": "体验可交互的应用演示：模拟安装模组或启动游戏，或前往“设置 → 主题”挑选一款主题。",
+    "mobileNote": "在电脑上打开此页面，即可直接点击体验实时预览。"
   },
   "switch": {
-    "title": "",
-    "intro": "",
+    "title": "一键迁移你的 Grimoire 设置",
+    "intro": "Deadlock Mod Manager 可直接导入你的 Grimoire 模组库，无需重新安装模组，也不必重建配置文件。",
     "steps": {
       "install": {
-        "title": "",
-        "body": ""
+        "title": "安装 Deadlock Mod Manager",
+        "body": "前往<link>下载页面</link>获取安装包。保留 Grimoire 即可，其中的任何数据都不会被改动。"
       },
       "import": {
-        "title": "",
-        "body": ""
+        "title": "打开导入向导",
+        "body": "在“模组库”中选择“从其他模组管理器导入”。程序会自动检测 Grimoire，你也可以手动指定其数据文件夹。"
       },
       "pick": {
-        "title": "",
-        "body": ""
+        "title": "选择要迁移的内容",
+        "body": "模组会保留原有的启用状态和加载顺序；配置文件会转为包含相同模组的 DMM 配置文件；准星则会导入到你的准星历史记录中。"
       },
       "play": {
-        "title": "",
-        "body": ""
+        "title": "开始游戏",
+        "body": "未能自动匹配的模组会作为本地模组导入，你可以识别关联它们以接收后续更新，也可以保持原样。接着点击“启动模组版游戏”即可。"
       }
     },
     "lockIn": {
-      "title": "",
-      "format": "",
-      "reimport": "",
-      "tryBoth": ""
+      "title": "来去自由，绝不锁定",
+      "format": "Deadlock Mod Manager 与 Grimoire 均支持开放的 <strong>mod-interchange</strong> 互通格式。你可以将模组、配置文件和准星从其中一款应用导出，再导入到另一款中。",
+      "reimport": "导入后又在 Grimoire 里做了调整？重新执行一次导入即可：已有的模组会自动匹配并就地更新，不会产生重复项。",
+      "tryBoth": "两款都可以试试，留下你最顺手的那一款。"
     }
   },
   "smallPrint": {
-    "title": "",
+    "title": "细节对比",
     "items": {
       "installer": {
-        "title": "",
-        "body": ""
+        "title": "Windows 安装程序",
+        "body": "我们的安装程序已通过 SignPath 进行代码签名。据 Grimoire 的 README 说明，其安装程序尚未签名，因此在 Windows 上安装时会弹出“未知发布者”警告。"
       },
       "linux": {
-        "title": "",
-        "body": ""
+        "title": "Linux 软件包",
+        "body": "我们提供 apt 软件源、.deb、RPM、Flatpak、AUR、nixpkgs 以及 Gentoo 软件包。Grimoire 则提供 AppImage、.deb、apt 软件源、AUR 以及 Nix flake。"
       },
       "tech": {
-        "title": "",
+        "title": "底层技术栈",
         "body": ""
       }
     },
-    "sources": ""
+    "sources": "以上信息基于截至 2026 年 10 月双方项目的 README、官方文档及发布版本整理。发现信息有出入或已过时？<link>欢迎告诉我们</link>。"
   }
 }

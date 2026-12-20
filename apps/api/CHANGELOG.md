@@ -1,5 +1,53 @@
 # api
 
+## 3.10.1
+
+### Patch Changes
+
+- 0b1bee2: Finish requests in progress before the API and auth stop for a deploy
+- 980177c: Return HTTP 400 for uploads that aren't valid VPK files
+- Updated dependencies [bde85d3]
+- Updated dependencies [980177c]
+  - @deadlock-mods/distributed-lock@1.0.18
+  - @deadlock-mods/vpk-parser@1.1.2
+
+## 3.10.0
+
+### Minor Changes
+
+- ecd15cf: Add a browser builder by URL or pick one from the community directory
+- eac0355: Add a Mod Sources page to browse and preview community mod sources
+- 8b22951: Use Squads with your DMM account and Steam friends, no sync server needed
+- 8b22951: Add Squads friends and invites by Steam custom profile link, with Steam avatars
+
+### Patch Changes
+
+- 56938d2: Keep showing the last known desktop release when GitHub is unavailable
+- 6d3895d: Hide the desktop release number when GitHub is unreachable
+- 3ec2a41: Return direct GameBanana download links from the catalog API
+- 55d2924: Trace each request as one Sentry transaction and keep request secrets out of it
+- 199abf4: Fix wrong or missing map names on the Custom Maps tab
+- 56938d2: Identify service builds by Git revision in diagnostics and error reports
+- Updated dependencies [9a3eb6f]
+- Updated dependencies [f93c634]
+- Updated dependencies [eac0355]
+- Updated dependencies [5b879c9]
+- Updated dependencies [cb61c00]
+- Updated dependencies [da57863]
+- Updated dependencies [eac0355]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/kv-parser@0.5.0
+  - @deadlock-mods/instrumentation@0.1.17
+  - @deadlock-mods/database@2.7.0
+  - @deadlock-mods/shared@2.7.0
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/vpk-parser@1.1.1
+  - @deadlock-mods/logging@0.2.1
+  - @deadlock-mods/distributed-lock@1.0.17
+  - @deadlock-mods/feature-flags@0.2.15
+  - @deadlock-mods/queue@0.2.2
+  - @deadlock-mods/relay-client@0.2.2
+
 ## 3.9.0
 
 ### Minor Changes

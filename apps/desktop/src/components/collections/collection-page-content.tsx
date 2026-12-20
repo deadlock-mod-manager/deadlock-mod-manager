@@ -11,7 +11,6 @@ import { SearchInput } from "@deadlock-mods/ui/components/search-input";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import {
-  ArrowLeft,
   Check,
   Download,
   ExternalLink,
@@ -173,18 +172,7 @@ export const CollectionPageContent = ({ id }: { id: string }) => {
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col px-4'>
-      <div className='mb-4 flex items-center pt-2'>
-        <Button
-          className='flex items-center gap-1'
-          onClick={goBack}
-          size='sm'
-          variant='ghost'>
-          <ArrowLeft className='h-4 w-4' />
-          {t("collections.backToCollections")}
-        </Button>
-      </div>
-
-      <div className='min-h-0 flex-1 overflow-auto pb-24'>
+      <div className='min-h-0 flex-1 overflow-auto pt-4 pb-24'>
         <section className='relative mb-6 overflow-hidden rounded-lg border bg-card'>
           {backdropUrl && !(collection.isNsfw && collection.coverUrl) && (
             <img

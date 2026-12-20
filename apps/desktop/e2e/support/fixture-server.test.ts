@@ -285,6 +285,29 @@ describe("fixture network", () => {
     }
   });
 
+  it("answers a route only after the request it waits for", async () => {
+    const server = await startFixtureServer([
+      {
+        method: "GET",
+        path: "/list",
+        status: 200,
+        body: "after",
+        after: { method: "POST", path: "/change" },
+      },
+      { method: "GET", path: "/list", status: 200, body: "before" },
+      { method: "POST", path: "/change", status: 204, body: "" },
+    ]);
+    try {
+      const list = async () => (await fetch(`${server.origin}/list`)).text();
+      expect(await list()).toBe("before");
+      expect(await list()).toBe("before");
+      await fetch(`${server.origin}/change`, { method: "POST" });
+      expect(await list()).toBe("after");
+    } finally {
+      await server.close();
+    }
+  });
+
   it("blocks and records HTTP and HTTPS proxy attempts", async () => {
     const artifacts = await mkdtemp(path.join(os.tmpdir(), "dmm-proxy-test-"));
     const server = await startFixtureServer([

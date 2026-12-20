@@ -213,7 +213,7 @@ pub async fn artifact_download_client(artifact: &ResolvedNativeArtifact) -> Resu
     .map_err(|_| Error::Network("Could not initialize mod source transport".into()))
 }
 
-pub(super) async fn fetch_json<T: DeserializeOwned>(
+pub(crate) async fn fetch_json<T: DeserializeOwned>(
   url: &Url,
   allow_local_network: bool,
 ) -> Result<T, Error> {

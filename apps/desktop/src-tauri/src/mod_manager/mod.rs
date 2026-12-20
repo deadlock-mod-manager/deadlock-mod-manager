@@ -2,6 +2,7 @@ pub mod addon_analyzer;
 pub mod addons_backup_manager;
 pub mod archive_extractor;
 mod archive_listing;
+pub mod atomic_file;
 pub mod autoexec_manager;
 pub mod conflicts;
 pub mod console_log_watcher;
@@ -31,6 +32,8 @@ pub(crate) mod steam_uri_launcher;
 pub mod vdata_history;
 pub mod vpk_manager;
 pub mod vpk_manifest;
+#[cfg(any(target_os = "macos", test))]
+pub mod wine_bottle;
 
 pub use addon_analyzer::{AddonAnalyzer, AnalyzeAddonsResult};
 pub use addons_backup_manager::AddonsBackup;

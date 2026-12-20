@@ -10,7 +10,7 @@
     "./catalog.json": "./data/catalog.json"
   },
   "scripts": {
-    "check-types": "tsc --noEmit --skipLibCheck",
+    "check-types:src": "bun check --no-script",
     "test": "bun test",
     "generate": "bun scripts/generate.ts",
     "generate:check": "bun scripts/generate.ts --check"
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@deadlock-mods/typescript-config": "workspace:*",
-    "@types/bun": "^1.3.11",
+    "@types/bun": "^1.5.0",
     "@types/node": "^22.19.15",
     "typescript": "catalog:"
   }

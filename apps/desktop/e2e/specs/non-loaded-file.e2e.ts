@@ -20,7 +20,7 @@ import {
   handPlacedBytes,
 } from "../support/non-loaded-file-fixtures";
 import { observeUntil } from "../support/observations";
-import { navigate, waitForOverlaysClosed } from "../support/ui";
+import { navigate, openMenu, waitForOverlaysClosed } from "../support/ui";
 import { assertOwnedWorld } from "../support/world";
 
 const RESULTS =
@@ -69,8 +69,7 @@ const card = (fileName: string) =>
 const runAnalyze = async () => {
   await navigate("my-mods");
   await waitForOverlaysClosed();
-  await $('button[aria-label="More actions"]').click();
-  await browser.keys("ArrowDown");
+  await openMenu($('button[aria-label="More actions"]'));
   await $('[role="menuitem"]=Analyze Local Addons').click();
 };
 

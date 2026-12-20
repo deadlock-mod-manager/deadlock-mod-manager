@@ -8,6 +8,6 @@ export const cronService = new CronService(
   redis,
   logger,
   // One slot per defined job: the mod sync occupies its slot for over an hour
-  3,
+  4,
   { defaultJobOptions: queueConfigs.cron.defaultJobOptions },
 );

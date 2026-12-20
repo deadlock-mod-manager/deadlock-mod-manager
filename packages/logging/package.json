@@ -1,16 +1,21 @@
 {
   "name": "@deadlock-mods/logging",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "bun test",
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
+  },
   "dependencies": {
     "@loglayer/plugin-opentelemetry": "2.1.6",
     "@loglayer/transport": "^2.3.13",
     "@loglayer/transport-winston": "^2.1.16",
-    "@sentry/node": "catalog:",
+    "@sentry/core": "catalog:",
     "chalk": "^5.6.2",
     "hono": "^4.13.16",
     "lodash": "^4.18.1",
@@ -21,6 +26,7 @@
   },
   "devDependencies": {
     "@deadlock-mods/typescript-config": "workspace:*",
+    "@sentry/bun": "catalog:",
     "@types/lodash": "^4.17.24",
     "@types/logfmt": "^1.2.6"
   }

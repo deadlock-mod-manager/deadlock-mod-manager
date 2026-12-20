@@ -535,10 +535,6 @@ impl GameConfigManager {
 
   /// Modify the search paths in gameinfo.gi
   pub fn modify_search_paths(&mut self, gameinfo_path: &Path, vanilla: bool) -> Result<(), Error> {
-    let game_path = gameinfo_path
-      .ancestors()
-      .nth(3)
-      .ok_or_else(|| Error::GameConfigParse("gameinfo.gi has no game directory".into()))?;
     self.write_search_paths(
       gameinfo_path,
       if vanilla {
@@ -546,7 +542,7 @@ impl GameConfigManager {
       } else {
         MountMode::Enabled(&[])
       },
-      Self::uses_deadworks(game_path),
+      false,
     )
   }
 
@@ -711,10 +707,8 @@ impl GameConfigManager {
   }
 
   /// Deadworks content, or the bootstrap the Deadworks launcher installs, is on
-  /// disk, so the game needs the search paths from
+  /// disk, so a server join needs the search paths from
   /// <https://docs.deadworks.net/guides/content-discovery/>.
-  /// Steam file verification drops them too, so they are derived again on
-  /// every write rather than preserved.
   fn uses_deadworks(game_path: &Path) -> bool {
     let citadel = game_path.join("game").join("citadel");
     citadel.join("deadworks_addons").is_dir()
@@ -736,8 +730,28 @@ impl GameConfigManager {
   }
 
   /// Update gameinfo.gi with complete `citadel/addonsN[/...]` search paths.
-  /// The first path has the highest precedence.
+  /// The first path has the highest precedence. DMM adds no Deadworks mounts
+  /// here, so its UI bootstrap does not load outside Deadworks servers.
   pub fn update_mod_paths(&mut self, game_path: &Path, paths: &[String]) -> Result<(), Error> {
+    self.write_mod_paths(game_path, paths, false)
+  }
+
+  /// [`Self::update_mod_paths`] for a server join, which also mounts the
+  /// Deadworks content on disk.
+  pub fn update_server_mod_paths(
+    &mut self,
+    game_path: &Path,
+    paths: &[String],
+  ) -> Result<(), Error> {
+    self.write_mod_paths(game_path, paths, Self::uses_deadworks(game_path))
+  }
+
+  fn write_mod_paths(
+    &mut self,
+    game_path: &Path,
+    paths: &[String],
+    deadworks: bool,
+  ) -> Result<(), Error> {
     if paths.iter().any(|path| !shard::is_valid_search_path(path)) {
       return Err(Error::InvalidInput(
         "Invalid gameinfo.gi addon search path".into(),
@@ -749,7 +763,7 @@ impl GameConfigManager {
     self.write_search_paths(
       &game_path.join("game/citadel/gameinfo.gi"),
       MountMode::Enabled(paths),
-      Self::uses_deadworks(game_path),
+      deadworks,
     )?;
     self.game_setup = true;
     Ok(())

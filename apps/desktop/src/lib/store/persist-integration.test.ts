@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import * as tauriCore from "@tauri-apps/api/core";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
 import { SortType } from "@/lib/constants";
+import type { ProvenanceRecord } from "@/lib/squads/provenance";
 import type { ProxyConfig } from "./slices/network";
 import type {
   ModsFilters,
@@ -13,16 +14,19 @@ import type {
 
 const memory = new Map<string, string>();
 const noop = () => undefined;
+let writeGate: Promise<void> = Promise.resolve();
 
 mock.module("@tauri-apps/plugin-store", () => ({
   getStore: async () => ({
     get: async (k: string) => memory.get(k),
     set: async (k: string, v: string) => {
+      await writeGate;
       memory.set(k, v);
     },
     delete: async (k: string) => {
       memory.delete(k);
     },
+    save: async () => undefined,
   }),
 }));
 
@@ -118,11 +122,9 @@ const seededState = {
   },
   telemetrySettings: { analyticsEnabled: false, hasSeenTelemetryPrompt: false },
   perItemNSFWOverrides: {},
-  developerMode: false,
   ingestToolEnabled: true,
   autoUpdateEnabled: true,
   crosshairsEnabled: true,
-  linuxGpuOptimization: "auto",
   enabledPlugins: {},
   backupMode: "always" as const,
   maxBackupCount: 5,
@@ -189,13 +191,72 @@ const importStoreFreshly = async () => {
   // each call from the seeded backing store, so we don't need to re-evaluate.
   const storageModule = await import("./storage");
   storageModule["__resetForTests"]();
-  const storeModule = await import("./index");
-  return storeModule;
+  const { usePersistedStore, getPersistedStore } = await import("./index");
+  return { usePersistedStore, getPersistedStore, storageModule };
 };
 
 describe("persisted store integration with real production fixture", () => {
   beforeEach(() => {
     memory.clear();
+  });
+
+  it("keeps local Wardrobe opt-in and pending picks across restarts without Squads", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const store = getPersistedStore(storageModule.default);
+    await store.persist.rehydrate();
+    const state = store.getState();
+    expect(state.hotSwapEnabled).toBe(false);
+    expect(state.squadsIconHud).toBe(false);
+    expect(state.hotSwapMatchmakingGuard).toBe(true);
+
+    const pick = {
+      profileId: state.activeProfileId,
+      heroKey: "Haze",
+      remoteId: "1",
+    };
+    state.setHotSwapEnabled(true);
+    state.setSquadsIconHud(true);
+    state.setOwnSkinPick(pick);
+    await storageModule.flushPendingWrites();
+    const restored = getPersistedStore(storageModule.default);
+    await restored.persist.rehydrate();
+    expect(restored.getState()).toMatchObject({
+      experimentalFeatures: { squads: false },
+      hotSwapEnabled: true,
+      squadsIconHud: true,
+      ownSkinPicks: [pick],
+    });
+    restored.getState().setHotSwapEnabled(false);
+    await storageModule.flushPendingWrites();
+    await store.persist.rehydrate();
+    expect(store.getState().ownSkinPicks).toEqual([]);
+    expect(store.getState().squadsIconHud).toBe(true);
+  });
+
+  it("drops the old developer switch when restoring a saved library", async () => {
+    seedFromVersion(52, {
+      developerMode: true,
+      localMods: seededState.localMods,
+    });
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const state = usePersistedStore.getState();
+    expect(state).not.toHaveProperty("developerMode");
+    expect(state.localMods).toHaveLength(seededState.localMods.length);
+  });
+
+  it("discards malformed builder grants without resetting the rest of the library", async () => {
+    seedFromVersion(51, {
+      localMods: seededState.localMods,
+      builderGrants: [
+        { id: "deadlockforge", origins: "https://deadlockforge.net" },
+      ],
+    });
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const state = usePersistedStore.getState();
+    expect(state.builderGrants).toEqual([]);
+    expect(state.localMods).toHaveLength(seededState.localMods.length);
   });
 
   it("upgrades older profiles and persists groups through the production merge and storage pipeline", async () => {
@@ -225,6 +286,36 @@ describe("persisted store integration with real production fixture", () => {
       before.profiles[profileId].enabledMods,
     );
     expect(restored.proxyConfig).toEqual(before.proxyConfig);
+  });
+
+  it("has a squad skin record in the state file once flushPendingWrites says so", async () => {
+    seedFromVersion(15, seededState);
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const record: ProvenanceRecord = {
+      profileId: createProfileId("default"),
+      heroKey: "Haze",
+      memberId: "76561198000000001",
+      placedRemoteId: "100",
+      displacedRemoteIds: ["2"],
+      state: "pending",
+    };
+
+    const { flushPendingWrites } = await import("./storage");
+    const slowDisk = Promise.withResolvers<void>();
+    writeGate = slowDisk.promise;
+
+    usePersistedStore.getState().saveFriendSkinRecord(record);
+    let onDisk: string | undefined;
+    const confirmed = flushPendingWrites().then((saved) => {
+      onDisk = memory.get("local-config");
+      return saved;
+    });
+    slowDisk.resolve();
+    writeGate = Promise.resolve();
+
+    expect(await confirmed).toBe(true);
+    expect(onDisk).toContain(JSON.stringify(record));
   });
 
   it("defaults update badges on for existing users and persists their choice", async () => {
@@ -282,7 +373,7 @@ describe("persisted store integration with real production fixture", () => {
       addedFilter: { period: "any", from: "", to: "" },
     });
     expect(s.crosshairFilters).toEqual(seededState.crosshairFilters);
-    expect(s.linuxGpuOptimization).toBe("auto");
+    expect(s).not.toHaveProperty("linuxGpuOptimization");
     expect(s.backupMode).toBe(seededState.backupMode);
     expect(s.maxBackupCount).toBe(seededState.maxBackupCount);
     expect(s.gamePath).toBe(seededState.gamePath);
@@ -537,5 +628,87 @@ describe("NSFW choice reset", () => {
     expect(usePersistedStore.getState().nsfwSettings).toEqual(settings);
     await usePersistedStore.persist.rehydrate();
     expect(usePersistedStore.getState().perItemNSFWOverrides).toEqual({});
+  });
+});
+
+describe("store hydration and hot reload", () => {
+  beforeEach(() => {
+    seedFromVersion(15, seededState);
+  });
+
+  it("keeps the original bytes when saved state cannot be parsed", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const store = getPersistedStore(storageModule.default);
+    await store.persist.rehydrate();
+    memory.set("local-config", '{"state":');
+    await store.persist.rehydrate();
+    store.getState().setShowModUpdateBadges(false);
+    await storageModule.flushPendingWrites();
+    expect(memory.get("local-config")).toBe('{"state":');
+  });
+
+  it("does not save defaults after a second store fails to read", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const storage = storageModule.default;
+    await getPersistedStore(storage).persist.rehydrate();
+    const before = memory.get("local-config");
+    const next = getPersistedStore(storage);
+    const read = spyOn(memory, "get").mockImplementation(() => {
+      throw new Error("unavailable");
+    });
+    try {
+      await next.persist.rehydrate();
+    } finally {
+      read.mockRestore();
+    }
+    next.getState().setShowModUpdateBadges(false);
+    await storageModule.flushPendingWrites();
+    expect(memory.get("local-config")).toBe(before);
+  });
+
+  it("keeps hydrated mods and saves edits when only the store reloads", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const data = {};
+    const store = getPersistedStore(storageModule.default, data);
+    await store.persist.rehydrate();
+
+    const reloaded = getPersistedStore(storageModule.default, data);
+    expect(reloaded.getState().localMods).toHaveLength(
+      seededState.localMods.length,
+    );
+    reloaded.getState().setShowModUpdateBadges(false);
+    await storageModule.flushPendingWrites();
+    expect(memory.get("local-config")).toContain('"showModUpdateBadges":false');
+  });
+
+  it("reads and flushes through the new adapter when storage also reloads", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const data = {};
+    const previous = { ...storageModule.default, getItem: () => null };
+    await getPersistedStore(previous, data).persist.rehydrate();
+
+    const reloaded = getPersistedStore(storageModule.default, data);
+    await reloaded.persist.rehydrate();
+    expect(reloaded.getState().localMods).toHaveLength(
+      seededState.localMods.length,
+    );
+    expect(await storageModule.storageReady()).toEqual({ ok: true });
+    expect(await storageModule.flushPendingWrites()).toBe(true);
+  });
+
+  it("keeps the state file when a store instance that never hydrated changes", async () => {
+    const { usePersistedStore, getPersistedStore, storageModule } =
+      await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const { flushPendingWrites } = storageModule;
+    expect(await flushPendingWrites()).toBe(true);
+    const onDisk = memory.get("local-config");
+
+    const reloaded = getPersistedStore(storageModule.default);
+    reloaded.getState().setShowModUpdateBadges(false);
+    reloaded.persist.clearStorage();
+    await flushPendingWrites();
+
+    expect(memory.get("local-config")).toBe(onDisk);
   });
 });

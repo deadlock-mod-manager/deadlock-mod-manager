@@ -8,16 +8,17 @@ import {
 } from "@/lib/constants";
 
 const MIN_RECENT_BEFORE_FALLBACK = 4;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Matches the catalog's `trending` sort, so the candidates it fetches are the
+// ones ranked highest here.
+const AGE_OFFSET_DAYS = 2;
 
 export type TrendingByCategory = Record<string, ModDto[]>;
 
 /**
- * Groups mods into per-category "trending" lists. Trending = updated within
- * the last 30 days, sorted by lifetime download count. Falls back to all-time
- * top mods in the category if there aren't enough recent ones.
- *
- * NOTE: client-side heuristic. A backend `/trending` endpoint with real
- * time-windowed download counts would be more accurate.
+ * Groups mods into per-category "trending" lists: mods released within
+ * `TRENDING_WINDOW_DAYS`, ranked by downloads per day since release. Falls back
+ * to ranking every mod in the category the same way when too few are recent.
  */
 export const useTrendingByCategory = (
   mods: ModDto[] | undefined,
@@ -27,8 +28,8 @@ export const useTrendingByCategory = (
     if (!mods || mods.length === 0) return {};
 
     const limit = options?.limit ?? TRENDING_LIMIT;
-    const now = options?.now ?? new Date();
-    const cutoff = now.getTime() - TRENDING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+    const nowMs = (options?.now ?? new Date()).getTime();
+    const cutoff = nowMs - TRENDING_WINDOW_DAYS * DAY_MS;
     const predefined = new Set<string>(Object.values(ModCategory));
 
     const buckets: TrendingByCategory = {};
@@ -51,12 +52,21 @@ export const useTrendingByCategory = (
     }
 
     for (const [category, list] of grouped) {
-      const sorted = [...list].sort(
-        (a, b) => b.downloadCount - a.downloadCount,
-      );
-      const recent = sorted.filter(
-        (m) => new Date(m.remoteUpdatedAt).getTime() >= cutoff,
-      );
+      const ranked = list
+        .map((mod) => {
+          const addedMs = new Date(mod.remoteAddedAt).getTime();
+          const ageDays = Math.max(0, (nowMs - addedMs) / DAY_MS);
+          return {
+            mod,
+            addedMs,
+            score: mod.downloadCount / (ageDays + AGE_OFFSET_DAYS),
+          };
+        })
+        .sort((a, b) => b.score - a.score);
+      const sorted = ranked.map(({ mod }) => mod);
+      const recent = ranked
+        .filter(({ addedMs }) => addedMs >= cutoff)
+        .map(({ mod }) => mod);
       const picks =
         recent.length >= MIN_RECENT_BEFORE_FALLBACK ? recent : sorted;
       buckets[category] = picks.slice(0, limit);

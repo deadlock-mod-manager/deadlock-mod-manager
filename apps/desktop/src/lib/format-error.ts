@@ -65,6 +65,20 @@ export function formatUserError(error: unknown): FormattedError {
     };
   }
 
+  if (
+    isTauriError(error) &&
+    error.kind === "gameLocalizationInvalid" &&
+    error.path
+  ) {
+    return {
+      title: i18n.t("errors.gameLocalizationInvalid.title"),
+      description: i18n.t("errors.gameLocalizationInvalid.description", {
+        path: error.path,
+      }),
+      category: "game-config",
+    };
+  }
+
   if (isTauriError(error)) {
     return {
       title: i18n.t("errors.genericMessage"),

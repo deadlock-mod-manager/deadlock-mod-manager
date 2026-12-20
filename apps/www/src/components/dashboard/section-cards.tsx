@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@deadlock-mods/ui/components/card";
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { TrendingDown, TrendingUp } from "@deadlock-mods/ui/icons";
 
 type AnalyticsDataPoint = {
   date: string;

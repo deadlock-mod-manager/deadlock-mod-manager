@@ -7,8 +7,10 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "package.nix"
+      - "cef.nix"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "apps/desktop/**"
-      - "apps/dmodpkg/**"
       - "packages/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/nix-test.yml"
@@ -46,7 +48,7 @@ jobs:
             accept-flake-config = true
 
       - name: Use Cachix binary cache
-        uses: cachix/cachix-action@v17
+        uses: cachix/cachix-action@v18
         with:
           name: deadlock-mod-manager
           skipPush: true
@@ -88,7 +90,7 @@ jobs:
             accept-flake-config = true
 
       - name: Use Cachix binary cache
-        uses: cachix/cachix-action@v17
+        uses: cachix/cachix-action@v18
         with:
           name: deadlock-mod-manager
           skipPush: true
@@ -104,7 +106,7 @@ jobs:
 
           # nightly and default point at the same package.nix, so
           # only "default" needs to be run to refresh it.
-          ATTRS=(default vpk-parser kv-parser dmodpkg)
+          ATTRS=(default vpk-parser kv-parser)
 
           for attr in "${ATTRS[@]}"; do
             echo "::group::nix-update $attr"
@@ -128,16 +130,26 @@ jobs:
         with:
           branch: chore/nix-hashes
           title: "chore(nix): update dependency hashes"
-          paths: package.nix packages/*/package.nix apps/*/package.nix
+          paths: package.nix packages/*/package.nix
           body: Refreshes the Nix dependency hashes with `nix-update`.
           token: ${{ steps.bot-token.outputs.token }}
           auto-merge: true
 
   build-nightly:
-    name: Build Nightly Package
+    name: Build and launch nightly (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: depot-ubuntu-24.04-8
+            cores: 8
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            cores: 4
     env:
-      NIX_BUILD_CORES: "8"
-    runs-on: depot-ubuntu-24.04-8
+      NIX_BUILD_CORES: ${{ matrix.cores }}
+    runs-on: ${{ matrix.runner }}
     needs: update-hashes
     steps:
       # Not nothing-but-nix: it's GitHub-hosted-only and leaves / with 2GB, which ENOSPCs the runner.
@@ -166,24 +178,61 @@ jobs:
 
       # The only job that pushes, so the cache holds nightly builds rather than CI tooling.
       - name: Use Cachix binary cache
-        uses: cachix/cachix-action@v17
+        if: matrix.arch == 'x86_64'
+        uses: cachix/cachix-action@v18
         with:
           name: deadlock-mod-manager
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Build nightly package
         run: |
-          nix build .#nightly --print-build-logs
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          nix build .#nightly --cores "$NIX_BUILD_CORES" --print-build-logs
 
-      - name: Check binary
+      - name: Launch the packaged desktop
         run: |
-          nix run .#nightly -- --version || true
-          nix path-info .#nightly
+          sudo ln -sfn "$(nix build --inputs-from . nixpkgs#mesa --no-link --print-out-paths)" /run/opengl-driver
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dbus-x11 x11-utils xauth xvfb
+          export HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash -eu <<'SH'
+          ./result/bin/deadlock-mod-manager > "$HOME/app.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for _ in {1..60}; do
+            kill -0 "$pid" 2>/dev/null || break
+            if xwininfo -root -tree | grep -F 'Deadlock Mod Manager'; then
+              sleep 5
+              kill -0 "$pid" 2>/dev/null && exit 0
+              break
+            fi
+            sleep 1
+          done
+          cat "$HOME/app.log"
+          exit 1
+          SH
 
       - name: Show package info
         run: |
           nix eval .#nightly.meta.description --json
           nix eval .#nightly.version --json || echo "Version info not available"
+
+  # Flake users pin the cachix branch to get a main commit whose nightly is already in the cache.
+  # Skipped when the build used the hash PR branch; the run for the merged hash PR advances it.
+  advance-cachix-branch:
+    name: Advance Cachix Branch
+    runs-on: ubuntu-latest
+    needs: [update-hashes, build-nightly]
+    if: github.ref == 'refs/heads/main' && needs.update-hashes.outputs.hashes_updated != 'true'
+    permissions:
+      contents: write
+    steps:
+      # With force=false, GitHub only accepts a fast-forward, so the branch never moves backwards.
+      - name: Fast-forward cachix branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/cachix" -f sha="$GITHUB_SHA" -F force=false
 
   build-dev-shell:
     name: Test Development Shell
@@ -203,7 +252,7 @@ jobs:
             accept-flake-config = true
 
       - name: Use Cachix binary cache
-        uses: cachix/cachix-action@v17
+        uses: cachix/cachix-action@v18
         with:
           name: deadlock-mod-manager
           skipPush: true
@@ -225,6 +274,6 @@ jobs:
             bun --version
 
             echo 'Checking development tools...'
-            biome --version || echo 'biome not in PATH'
+            lefthook version
             turbo --version
           "

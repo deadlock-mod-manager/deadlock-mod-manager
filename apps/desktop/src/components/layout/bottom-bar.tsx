@@ -17,14 +17,18 @@ import { useApiStatus } from "@/hooks/use-api-status";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useFilesystemStatus } from "@/hooks/use-filesystem-status";
+import { useServiceHealthMonitor } from "@/hooks/use-service-health-monitor";
 import { downloadManager } from "@/lib/download/manager";
+import { refreshServiceHealth } from "@/lib/service-health";
 import { usePersistedStore } from "@/lib/store";
+import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
 import { ModStatus } from "@/types/mods";
 import { StatusIndicator } from "@/components/layout/bottom-bar/status-indicator";
 import { DiscordPresenceIndicator } from "@/components/layout/bottom-bar/discord-presence-indicator";
 import { HeroParserIndicator } from "@/components/layout/bottom-bar/hero-parser-indicator";
 import { CatalogSyncIndicator } from "@/components/layout/bottom-bar/catalog-sync-indicator";
 import { RemoteInstallIndicator } from "@/components/layout/bottom-bar/remote-install-indicator";
+import { SquadStatusIndicator } from "@/components/squads/squad-status-indicator";
 import { BottomBarVolume } from "@/components/layout/bottom-bar/bottom-bar-volume";
 
 const apiStatusConfig = {
@@ -86,6 +90,7 @@ const fsStatusConfig = {
 export const BottomBar = () => {
   const { t } = useTranslation();
   const gamePath = usePersistedStore((s) => s.gamePath);
+  const syncServerUrl = usePersistedStore(activeSyncServerUrl);
   const {
     updateAvailable,
     checkForUpdates,
@@ -96,6 +101,7 @@ export const BottomBar = () => {
   const { status: apiStatus } = useApiStatus();
   const { status: authStatus } = useAuthStatus();
   const { status: fsStatus } = useFilesystemStatus();
+  useServiceHealthMonitor();
 
   const downloadingCount = usePersistedStore(
     (state) =>
@@ -133,17 +139,22 @@ export const BottomBar = () => {
           <StatusIndicator
             className={apiCfg.className}
             icon={apiCfg.icon}
+            label={t(apiCfg.key)}
+            onTooltipOpen={() => refreshServiceHealth("api")}
             tooltip={t(apiCfg.key)}
           />
           <StatusIndicator
             className={authCfg.className}
             icon={LockSimpleIcon}
+            label={t(authCfg.key)}
+            onTooltipOpen={() => refreshServiceHealth("auth")}
             tooltip={t(authCfg.key)}
           />
           {gamePath && (
             <StatusIndicator
               className={fsCfg.className}
               icon={fsCfg.icon}
+              label={t(fsCfg.key)}
               tooltip={t(fsCfg.key)}
             />
           )}
@@ -151,6 +162,9 @@ export const BottomBar = () => {
           <CatalogSyncIndicator />
           <RemoteInstallIndicator />
           <DiscordPresenceIndicator />
+          {syncServerUrl !== null && (
+            <SquadStatusIndicator serverUrl={syncServerUrl} />
+          )}
         </div>
 
         {/* After the status icons, so they don't jump under the cursor when a

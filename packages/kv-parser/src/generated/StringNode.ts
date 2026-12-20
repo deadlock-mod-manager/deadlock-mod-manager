@@ -5,12 +5,4 @@ import type { Position } from "./Position";
 /**
  * String literal node
  */
-export type StringNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  value: string;
-  quoted: boolean;
-  quoteChar: string | null;
-};
+export type StringNode = { type: NodeType, start: Position, end: Position, raw: string, value: string, quoted: boolean, quoteChar: string | null, };

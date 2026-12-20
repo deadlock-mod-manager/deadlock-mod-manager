@@ -6,19 +6,12 @@ import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { ModCategory } from "@/lib/constants";
 import logger from "@/lib/logger";
+import { hasBuilderGrant } from "@/lib/builder-sites";
+import type { ForgeInstallRequest } from "@/types/generated/ForgeInstallRequest";
 import { usePersistedStore } from "@/lib/store";
 import { useModProcessor } from "./use-mod-processor";
 
 const FORGE_INSTALL_EVENT = "forge-install-requested";
-const FORGE_AUTHOR = "DeadlockForge";
-const FORGE_LINK = "https://deadlockforge.net";
-
-type ForgeInstallRequest = {
-  name: string;
-  path: string;
-  author: string | null;
-};
-
 const VPK_SUFFIX = /\.vpk$/i;
 
 // The site sends the built filename; the suffix suits the file, not the label.
@@ -42,13 +35,6 @@ export const useForgeInstall = () => {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const { processMod } = useModProcessor();
-  const forgeInstallEnabled = usePersistedStore(
-    (state) => state.forgeInstallEnabled,
-  );
-
-  // Registered once, so it must read current values rather than captured ones.
-  const enabledRef = useRef(forgeInstallEnabled);
-  enabledRef.current = forgeInstallEnabled;
   const processRef = useRef(processMod);
   processRef.current = processMod;
 
@@ -58,22 +44,19 @@ export const useForgeInstall = () => {
       async (event) => {
         const request = event.payload;
 
-        // The bridge only runs while the setting is on, but a request already
-        // in flight when it is switched off must not slip through.
-        if (!enabledRef.current) {
-          await finishInstall(request.path);
-          return;
-        }
-
+        const { site, origin } = request;
+        const allowed = () =>
+          hasBuilderGrant(usePersistedStore.getState().builderGrants, site);
         try {
+          if (!allowed()) return;
           const displayName = toDisplayName(
             request.name,
-            t("forge.fallbackName"),
+            t("builders.fallbackName", { site: site.name }),
           );
 
           const accepted = !!(await confirm({
-            title: t("forge.confirmTitle"),
-            body: t("forge.confirmBody", { name: displayName }),
+            title: t("builders.confirmTitle", { site: site.name }),
+            body: t("builders.confirmBody", { origin, name: displayName }),
             actionButton: t("forge.confirmAction"),
             cancelButton: t("forge.confirmCancel"),
           }));
@@ -85,12 +68,13 @@ export const useForgeInstall = () => {
             return;
           }
 
+          if (!allowed()) return;
           await processRef.current(
             {
               name: displayName,
-              author: request.author ?? FORGE_AUTHOR,
-              link: FORGE_LINK,
-              description: t("forge.modDescription"),
+              author: request.author ?? site.name,
+              link: site.homepage,
+              description: t("builders.modDescription", { site: site.name }),
             },
             ModCategory.OTHER_MISC,
             {
@@ -100,8 +84,8 @@ export const useForgeInstall = () => {
             },
           );
         } catch (error) {
-          logger.withError(error).error("Failed to install mod from forge");
-          toast.error(t("forge.installFailed"));
+          logger.withError(error).error("Failed to import builder mod");
+          toast.error(t("builders.installFailed", { site: site.name }));
         } finally {
           await finishInstall(request.path);
         }

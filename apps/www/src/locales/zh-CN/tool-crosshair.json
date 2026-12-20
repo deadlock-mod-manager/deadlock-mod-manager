@@ -1,42 +1,42 @@
 {
   "meta": {
-    "title": "",
-    "description": ""
+    "title": "Deadlock 准星生成器：设计与分享准星",
+    "description": "使用游戏内背景实时预览并设计自定义 Deadlock 准星，随后复制配置或分享链接。可调整间距、尺寸、准星线、中心点与轮廓。"
   },
   "page": {
-    "editingShared": "",
-    "title": "",
-    "description": ""
+    "editingShared": "你正在编辑一个分享的准星。任何修改都会创建一份新的配置。",
+    "title": "准星生成器",
+    "description": "创建并自定义你的 Deadlock 准星"
   },
   "preview": {
-    "title": "",
-    "none": "",
+    "title": "预览",
+    "none": "无",
     "backgrounds": {
-      "bg1": "",
-      "bg2": ""
+      "bg1": "背景 1",
+      "bg2": "背景 2"
     },
-    "hint": ""
+    "hint": "将鼠标移至预览区域上方，即可查看准星在游戏中的实际表现。"
   },
   "controls": {
-    "settings": "",
-    "gap": "",
-    "width": "",
-    "height": "",
-    "pipOpacity": "",
-    "dotOpacity": "",
-    "dotOutlineOpacity": "",
-    "color": "",
-    "colorHex": "",
-    "options": "",
-    "pipBorder": "",
-    "pipGapStatic": "",
-    "hero": "",
-    "defaultHero": ""
+    "settings": "准星设置",
+    "gap": "间距",
+    "width": "宽度",
+    "height": "高度",
+    "pipOpacity": "准星线不透明度",
+    "dotOpacity": "中心点不透明度",
+    "dotOutlineOpacity": "中心点轮廓不透明度",
+    "color": "颜色",
+    "colorHex": "颜色（十六进制）",
+    "options": "选项",
+    "pipBorder": "显示准星线边框",
+    "pipGapStatic": "固定准星线间距",
+    "hero": "英雄",
+    "defaultHero": "默认"
   },
   "export": {
-    "copy": "",
-    "copied": "",
-    "share": "",
-    "linkCopied": ""
+    "copy": "复制配置",
+    "copied": "已复制！",
+    "share": "分享链接",
+    "linkCopied": "链接已复制！"
   }
 }

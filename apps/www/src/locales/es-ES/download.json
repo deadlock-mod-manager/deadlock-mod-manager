@@ -57,6 +57,10 @@
     "windows": {
       "requirements": "Windows 10 u 11, 64 bits"
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "64 bits, la mayoría de las distribuciones",
       "runtimeNote": "",
@@ -66,7 +70,7 @@
     "detected": "Sistema detectado",
     "noBuilds": "No hay versiones para {{platform}} en esta versión.",
     "experimental": "",
-    "experimentalDescription": "Incluyen el motor Chromium (CEF) en lugar del webview del sistema. Son más pesadas y están menos probadas; pruébalas solo si la versión estándar tiene problemas de renderizado."
+    "experimentalDescription": ""
   },
   "installer": {
     "recommended": "Recomendado",
@@ -89,7 +93,8 @@
       },
       "portable": {
         "label": "",
-        "description": ""
+        "description": "",
+        "extract": ""
       },
       "dmg": {
         "label": "Imagen de disco",

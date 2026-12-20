@@ -4,11 +4,20 @@ import {
   deriveActiveArchiveNames,
   deriveActiveVariantCount,
   deriveReusableFilesForArchive,
+  disabledVpkSelection,
+  friendFileSelection,
   getQueuedDownloads,
   requiresFileSelection,
+  vpkPathInArchive,
   withUnlistedActiveArchives,
 } from "@/lib/mods/mod-variants";
-import type { LocalMod, ModDownloadItem, ModFile } from "@/types/mods";
+import type {
+  LocalMod,
+  ModDownloadItem,
+  ModFile,
+  ModFileTree,
+} from "@/types/mods";
+import type { ProfileVpkSnapshot, VpkManifestEntry } from "@/types/profiles";
 
 const file = (
   name: string,
@@ -39,14 +48,14 @@ const withTree = (files: ModFile[], rest: Partial<LocalMod> = {}): LocalMod =>
     ...rest,
   });
 
-describe("requiresFileSelection", () => {
-  const needsSelection = (files: ModFile[]) =>
-    requiresFileSelection({
-      files,
-      total_files: files.length,
-      has_multiple_files: files.length > 1,
-    });
+const needsSelection = (files: ModFile[]) =>
+  requiresFileSelection({
+    files,
+    total_files: files.length,
+    has_multiple_files: files.length > 1,
+  });
 
+describe("requiresFileSelection", () => {
   it("installs single-VPK downloads without another file choice", () => {
     expect(needsSelection([file("base.vpk", true, "base.zip")])).toBe(false);
     expect(
@@ -384,5 +393,192 @@ describe("deriveReusableFilesForArchive", () => {
     expect(
       reusable(upload("dl/1"), upload("dl/1"), [blue, red, legacy]),
     ).toEqual([]);
+  });
+});
+
+describe("vpkPathInArchive", () => {
+  it.each([
+    [
+      "an extracted archive, with Windows separators",
+      "skin.zip",
+      "Blue\\pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    [
+      "an archive listing",
+      "skin.zip",
+      "Blue/pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    [
+      "a prepared download, prefixed with its archive",
+      "skin.zip",
+      "skin.zip/Blue\\pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    [
+      "a carried selection",
+      "skin.zip",
+      "skin.zip/Blue/pak01_dir.vpk",
+      "Blue/pak01_dir.vpk",
+    ],
+    ["a loose VPK download", "pak01_dir.vpk", "pak01_dir.vpk", "pak01_dir.vpk"],
+    [
+      "a staged loose VPK",
+      "pak01_dir.vpk",
+      "pak01_dir.vpk/pak01_dir.vpk",
+      "pak01_dir.vpk",
+    ],
+    [
+      "a folder that only starts like its archive",
+      "skin.zip",
+      "skin.zipped/pak01_dir.vpk",
+      "skin.zipped/pak01_dir.vpk",
+    ],
+  ])("reads %s", (_form, archive, path, expected) => {
+    expect(vpkPathInArchive({ archive_name: archive, path })).toBe(expected);
+  });
+});
+
+const vpk = (archive: string, path: string): ModFile => ({
+  name: path,
+  path,
+  size: 1,
+  is_selected: true,
+  archive_name: archive,
+});
+
+const downloaded = (...files: ModFile[]): ModFileTree => ({
+  files,
+  total_files: files.length,
+  has_multiple_files: files.length > 1,
+});
+
+const picked = (tree: ModFileTree | null) =>
+  tree?.files.filter((f) => f.is_selected).map((f) => f.path) ?? null;
+
+describe("friendFileSelection", () => {
+  const variants = downloaded(
+    vpk("skin.zip", "skin.zip/Red\\pak01_dir.vpk"),
+    vpk("skin.zip", "skin.zip/Blue\\pak01_dir.vpk"),
+    vpk("extra.zip", "extra.zip/pak02_dir.vpk"),
+  );
+
+  it("ticks the friend's VPKs in the archives they name and the lone VPK of any other", () => {
+    expect(
+      picked(
+        friendFileSelection(variants, {
+          selectedVpks: [{ archive: "skin.zip", path: "blue/PAK01_DIR.vpk" }],
+        }),
+      ),
+    ).toEqual(["skin.zip/Blue\\pak01_dir.vpk", "extra.zip/pak02_dir.vpk"]);
+  });
+
+  it("guesses nothing when a pick between several VPKs is missing or matches none", () => {
+    expect(friendFileSelection(variants, {})).toBeNull();
+    expect(
+      friendFileSelection(variants, {
+        selectedVpks: [{ archive: "skin.zip", path: "Green/pak01_dir.vpk" }],
+      }),
+    ).toBeNull();
+    expect(
+      friendFileSelection(variants, {
+        selectedVpks: [{ archive: "extra.zip", path: "pak02_dir.vpk" }],
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps to the archives the friend selected when any of them is on disk", () => {
+    const library = downloaded(
+      vpk("a.zip", "a.zip/a.vpk"),
+      vpk("b.zip", "b.zip/b.vpk"),
+      vpk("extras.zip", "extras.zip/one.vpk"),
+      vpk("extras.zip", "extras.zip/two.vpk"),
+    );
+    expect(
+      picked(
+        friendFileSelection(library, {
+          selectedFiles: ["b.zip", "extras.zip"],
+          selectedVpks: [{ archive: "extras.zip", path: "two.vpk" }],
+        }),
+      ),
+    ).toEqual(["b.zip/b.vpk", "extras.zip/two.vpk"]);
+    expect(
+      picked(
+        friendFileSelection(downloaded(vpk("a.zip", "a.zip/a.vpk")), {
+          selectedFiles: ["renamed.zip"],
+        }),
+      ),
+    ).toEqual(["a.zip/a.vpk"]);
+    expect(
+      picked(
+        friendFileSelection(
+          downloaded(vpk("a.zip", "a.zip/a.vpk"), vpk("", "loose.vpk")),
+          { selectedFiles: ["a.zip"] },
+        ),
+      ),
+    ).toEqual(["a.zip/a.vpk", "loose.vpk"]);
+  });
+});
+
+// A downloaded mod whose archives were cleaned up keeps one of its three
+// variants as the one it last had on.
+const HAZE = ["battle", "noultmusic", "sad"].map(
+  (variant) => `731215_pak36-${variant}-52d51_dir.vpk`,
+);
+const entry = (
+  overrides: Partial<VpkManifestEntry> = {},
+): VpkManifestEntry => ({
+  enabled: false,
+  shard: 1,
+  currentVpks: [],
+  disabledVpks: ["731215_pak36-battle-52d51_dir.vpk"],
+  originalVpkNames: ["pak36-battle-52d51_dir.vpk"],
+  ...overrides,
+});
+const snapshot = (
+  modEntry: VpkManifestEntry | undefined,
+  filenames: readonly string[] = HAZE,
+): Pick<ProfileVpkSnapshot, "manifest" | "files"> => ({
+  manifest: {
+    version: 1,
+    mods: modEntry ? { "731215": modEntry } : {},
+  },
+  files: filenames.map((filename) => ({
+    shard: 1,
+    filename,
+    locator: filename,
+  })),
+});
+
+describe("disabledVpkSelection", () => {
+  it("selects only the VPKs the mod last had on, without their prefix", () => {
+    expect(disabledVpkSelection("731215", snapshot(entry()))).toEqual({
+      files: [
+        {
+          name: "pak36-battle-52d51_dir.vpk",
+          path: "pak36-battle-52d51_dir.vpk",
+          size: 0,
+          is_selected: true,
+          archive_name: "",
+        },
+      ],
+      total_files: 1,
+      has_multiple_files: false,
+    });
+  });
+
+  it("gives nothing for an enabled, unknown, or emptied entry, or a file gone from the profile", () => {
+    for (const unusable of [
+      snapshot(entry({ enabled: true })),
+      snapshot(undefined),
+      snapshot(entry({ disabledVpks: [] })),
+      snapshot(entry(), HAZE.slice(1)),
+      snapshot(entry({ disabledVpks: ["999_pak36-battle-52d51_dir.vpk"] }), [
+        "999_pak36-battle-52d51_dir.vpk",
+      ]),
+    ]) {
+      expect(disabledVpkSelection("731215", unusable)).toBeUndefined();
+    }
   });
 });

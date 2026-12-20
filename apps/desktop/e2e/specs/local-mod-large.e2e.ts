@@ -30,49 +30,35 @@ const flows = {
   },
 } satisfies Record<string, Flow>;
 
-// A drop carries either a renderer File, read here from app data, or only a
-// file:// path, as drops from some applications do (see dropFilePaths). The
-// File is assembled from 8 MiB Blobs because one 1 GiB IPC read takes the
-// webview down before the app sees the drop.
-const dropRendererFile = async (
-  fileName: string,
-  readFrom: string,
-): Promise<void> => {
-  await browser.execute(
-    async (selector: string, name: string, source: string) => {
-      const transfer = new DataTransfer();
-      const { invoke } = window.__TAURI_INTERNALS__;
-      const rid = await invoke<number>("plugin:fs|open", {
-        path: source,
-        options: { read: true },
-      });
-      const parts: Blob[] = [];
-      for (;;) {
-        // The last 8 bytes hold the big-endian count of bytes read.
-        const data = await invoke<ArrayBuffer>("plugin:fs|read", {
-          rid,
-          len: 8 * 1024 * 1024,
-        });
-        const read = Number(
-          new DataView(data).getBigUint64(data.byteLength - 8),
-        );
-        if (read === 0) break;
-        parts.push(new Blob([new Uint8Array(data, 0, read)]));
-      }
-      await invoke("plugin:resources|close", { rid });
-      transfer.items.add(new File(parts, name));
-      document.querySelector(selector)?.dispatchEvent(
-        new DragEvent("drop", {
-          bubbles: true,
-          cancelable: true,
-          dataTransfer: transfer,
-        }),
-      );
-    },
-    ADD_MODS_DROP_AREA,
-    fileName,
-    readFrom,
-  );
+// A drop carries either a renderer File or only a file:// path, as drops from
+// some applications do (see dropFilePaths). ChromeDriver fills a file input
+// with a disk-backed File, as a drag from another application gives. A 1 GiB
+// File built from Blobs in the renderer is paged to disk and sometimes can't
+// be read back.
+const dropRendererFile = async (source: string): Promise<void> => {
+  await browser.execute(() => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.id = "e2e-drop-source";
+    input.hidden = true;
+    document.body.append(input);
+  });
+  await $("#e2e-drop-source").addValue(source);
+  await browser.execute((selector: string) => {
+    const input = document.querySelector<HTMLInputElement>("#e2e-drop-source");
+    const file = input?.files?.[0];
+    if (!input || !file) throw new Error("The file input holds no file");
+    input.remove();
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    document.querySelector(selector)?.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: transfer,
+      }),
+    );
+  }, ADD_MODS_DROP_AREA);
 };
 
 const findFile = async (
@@ -127,7 +113,7 @@ describe("large local mod import", () => {
     } else if (flow.source === "drop-path") {
       await dropFilePaths([fixture]);
     } else {
-      await dropRendererFile(flow.fileName, fixture);
+      await dropRendererFile(fixture);
     }
 
     // A dropped File is staged to disk before the details step opens.

@@ -15,7 +15,6 @@ import {
   Plus,
   RotateCcw,
   Trash2,
-  TriangleAlert,
   X,
 } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
@@ -169,13 +168,6 @@ export const EditToolbar = ({
       </div>
       <p className='text-muted-foreground text-xs leading-relaxed'>
         {t("stats.dashboard.toolbar.hint")}
-      </p>
-      <p className='flex items-start gap-2 border-t border-primary/10 pt-2.5 text-muted-foreground text-xs leading-relaxed'>
-        <TriangleAlert
-          aria-hidden
-          className='mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500'
-        />
-        {t("stats.dashboard.apiWarning")}
       </p>
     </div>
   );

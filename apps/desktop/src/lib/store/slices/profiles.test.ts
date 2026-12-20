@@ -15,6 +15,10 @@ import {
   type ProfileVpkSnapshot,
 } from "@/types/profiles";
 import type { ProfilesState } from "./profiles";
+import {
+  createNextMatchSkinsSlice,
+  type NextMatchSkinsState,
+} from "./next-match-skins";
 
 // Bun evaluates static imports before module mocks; load the slice after its IPC/API mocks.
 const { createProfilesSlice } = await import("./profiles");
@@ -31,9 +35,12 @@ const profileFor = (id: string, mods: LocalMod[] = []): ModProfile => ({
   folderName: id === "default" ? null : id,
   mods,
 });
+type TestStore = ProfilesState &
+  NextMatchSkinsState & { localMods: LocalMod[] };
 const createTestStore = () =>
-  create<ProfilesState & { localMods: LocalMod[] }>()((set, get, api) => ({
+  create<TestStore>()((set, get, api) => ({
     ...createProfilesSlice(set, get, api),
+    ...createNextMatchSkinsSlice(set, get, api),
     localMods: [],
   }));
 const deferred = <T>() => {
@@ -112,6 +119,32 @@ describe("profiles deleted outside the app", () => {
     expect(state.activeProfileId).toBe(defaultProfileId);
     expect(state.localMods).toEqual([defaultMod]);
   });
+});
+
+it("keeps a pick through a failed switch and never reapplies it after leaving the profile", async () => {
+  const store = createTestStore();
+  const pick = { profileId: defaultProfileId, heroKey: "Haze", remoteId: "7" };
+  store.setState({
+    profiles: {
+      [defaultProfileId]: profileFor("default"),
+      [secondaryProfileId]: profileFor("secondary"),
+    },
+    syncProfileEnabledMods: async () => {},
+  });
+  const { setOwnSkinPick, switchToProfile } = store.getState();
+  setOwnSkinPick(pick);
+  profileTestBackend.switchProfile = async () => {
+    throw new Error("gameinfo.gi validation failed");
+  };
+  await switchToProfile(secondaryProfileId);
+  expect(store.getState().ownSkinPicks).toEqual([pick]);
+  profileTestBackend.switchProfile = async () => {};
+  await switchToProfile(secondaryProfileId);
+  expect(store.getState().ownSkinPicks).toEqual([]);
+  setOwnSkinPick(pick);
+  expect(store.getState().ownSkinPicks).toEqual([]);
+  await switchToProfile(defaultProfileId);
+  expect(store.getState().ownSkinPicks).toEqual([]);
 });
 
 const installedMod = (): LocalMod => ({
@@ -469,6 +502,8 @@ describe("profile snapshot reconciliation", () => {
     };
     await store.getState().restoreModsFromManifest();
     expect(store.getState().localMods[0].metadataPending).toBe(true);
+    await store.getState().restoreModsFromManifest();
+    expect(profileTestLogger.warn).toHaveBeenCalledTimes(1);
     profileTestBackend.readLocalMetadata = async () => ({
       name: "My local skin",
       author: "Local author",

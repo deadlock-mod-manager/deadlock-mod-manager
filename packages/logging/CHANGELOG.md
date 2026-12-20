@@ -1,5 +1,11 @@
 # @deadlock-mods/logging
 
+## 0.2.1
+
+### Patch Changes
+
+- 56938d2: Identify service builds by Git revision in diagnostics and error reports
+
 ## 0.2.0
 
 ### Minor Changes

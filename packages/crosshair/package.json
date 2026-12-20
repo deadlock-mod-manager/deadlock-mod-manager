@@ -1,6 +1,6 @@
 {
   "name": "@deadlock-mods/crosshair",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "private": true,
   "type": "module",
   "exports": {
@@ -15,7 +15,8 @@
   },
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit --skipLibCheck"
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/shared": "workspace:*",

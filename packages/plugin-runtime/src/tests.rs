@@ -511,6 +511,125 @@ fn snapshots_and_installs_through_hostcalls() {
 }
 
 #[test]
+fn uploads_stage_and_install_without_a_file_grant() {
+  let fixture = fixture();
+  fixture.install_with("0.1.0", json!([mods_install()]));
+  let generation = fixture.enable();
+  let bytes = vpk("built-by-the-plugin");
+  let (head, tail) = bytes.split_at(16);
+  let first = fixture.hostcall(
+    generation,
+    "mods.upload",
+    json!({ "data": files::encode_base64(head) }),
+  );
+  assert_eq!(first["value"]["size"], 16, "{first}");
+  let empty = fixture.hostcall(
+    generation,
+    "mods.upload",
+    json!({ "offset": 16, "data": "" }),
+  );
+  assert_eq!(empty["error"]["code"], "invalid_params", "{empty}");
+  let rest = fixture.hostcall(
+    generation,
+    "mods.upload",
+    json!({ "offset": 16, "data": files::encode_base64(tail) }),
+  );
+  assert_eq!(rest["value"]["size"], bytes.len(), "{rest}");
+
+  let staged = fixture.hostcall(generation, "mods.stage", Value::Null);
+  assert_eq!(staged["value"]["snapshot"]["resources"], 1, "{staged}");
+  let hash = staged["value"]["snapshot"]["hash"].clone();
+  let install = fixture.hostcall(generation, "mods.install", json!({ "hash": hash }));
+  assert_eq!(install["value"]["hash"], hash, "{install}");
+  let installed = fixture.hostcall(generation, "mods.installed", Value::Null);
+  assert_eq!(installed["value"]["hash"], hash);
+
+  let nothing = fixture.hostcall(generation, "mods.stage", Value::Null);
+  assert_eq!(nothing["error"]["code"], "invalid_snapshot", "{nothing}");
+  let upload = |offset: usize, bytes: &[u8]| {
+    fixture.hostcall(
+      fixture.generation(),
+      "mods.upload",
+      json!({ "offset": offset, "data": files::encode_base64(bytes) }),
+    )
+  };
+  upload(0, head);
+  let discarded = fixture.hostcall(generation, "mods.discard", Value::Null);
+  assert_eq!(discarded["value"], Value::Null, "{discarded}");
+  let gap = upload(16, tail);
+  assert_eq!(
+    gap["error"]["code"], "invalid_snapshot",
+    "discard drops the upload: {gap}"
+  );
+  upload(0, head);
+  fixture.host.set_enabled(ID, false).unwrap();
+  fixture.host.set_enabled(ID, true).unwrap();
+  let gap = upload(16, tail);
+  assert_eq!(
+    gap["error"]["code"], "invalid_snapshot",
+    "disabling drops the upload: {gap}"
+  );
+  let activity = fixture.host.activity(ID, 10).unwrap();
+  let kinds: Vec<_> = activity.iter().map(|entry| entry.kind).collect();
+  assert!(
+    kinds.contains(&ExternalPluginActivityKind::Staged)
+      && kinds.contains(&ExternalPluginActivityKind::Deployed),
+    "{kinds:?}"
+  );
+}
+
+#[test]
+fn game_files_are_read_within_the_granted_extensions() {
+  let fixture = fixture();
+  fixture.install_with(
+    "0.1.0",
+    json!([{ "id": "gameFiles", "extensions": ["vmdl_c"] }]),
+  );
+  fixture
+    .adapter
+    .add_game_file("models/heroes/shiv/shiv.vmdl_c", b"model bytes");
+  fixture
+    .adapter
+    .add_game_file("models/heroes/shiv/shiv.vnmskel_c", b"skeleton");
+  let generation = fixture.enable();
+
+  let listed = fixture.hostcall(
+    generation,
+    "gameFiles.list",
+    json!({ "path": "models/heroes/shiv" }),
+  );
+  assert_eq!(
+    listed["value"]["entries"],
+    json!([{ "name": "shiv.vmdl_c", "kind": "file" }]),
+    "{listed}"
+  );
+  let read = fixture.hostcall(
+    generation,
+    "gameFiles.read",
+    json!({ "path": "models/heroes/shiv/shiv.vmdl_c" }),
+  );
+  assert_eq!(read["value"]["size"], 11, "{read}");
+  assert_eq!(read["value"]["eof"], true);
+  let other = fixture.hostcall(
+    generation,
+    "gameFiles.read",
+    json!({ "path": "models/heroes/shiv/shiv.vnmskel_c" }),
+  );
+  assert_eq!(other["error"]["code"], "permission_denied", "{other}");
+  let files = fixture.hostcall(generation, "files.info", Value::Null);
+  assert_eq!(
+    files["error"]["code"], "permission_denied",
+    "game files do not grant a file on disk"
+  );
+  let activity = fixture.host.activity(ID, 10).unwrap();
+  assert_eq!(
+    activity[1].permission,
+    Some(ExternalPluginPermissionId::GameFiles),
+    "the refused extension is logged against gameFiles"
+  );
+}
+
+#[test]
 fn folder_grants_resolve_paths_and_refuse_escapes() {
   let fixture = fixture();
   fixture.install_with(
@@ -606,6 +725,14 @@ fn read_only_scopes_refuse_writes_and_installs() {
       method,
       json!({ "hash": "a".repeat(64), "key": "k" }),
     );
+    assert_eq!(refused["error"]["code"], "permission_denied", "{method}");
+  }
+  for (method, params) in [
+    ("mods.upload", json!({ "data": "eA==" })),
+    ("mods.stage", Value::Null),
+    ("mods.discard", Value::Null),
+  ] {
+    let refused = fixture.hostcall(generation, method, params);
     assert_eq!(refused["error"]["code"], "permission_denied", "{method}");
   }
   let all = fixture.hostcall(generation, "mods.list", Value::Null);
@@ -716,6 +843,23 @@ fn notifications_are_rate_limited_per_plugin() {
 
   // Another plugin has its own allowance.
   assert!(fixture.host.allow_notification("example.other"));
+}
+
+#[test]
+fn revoking_before_worker_registration_rejects_the_call_and_reaps_the_worker() {
+  let fixture = fixture();
+  fixture.install("0.1.0");
+  let generation = fixture.enable();
+  *fixture.host.supervisor.before_spawn.lock().unwrap() = Some(|host| {
+    host.revoke(ID).unwrap();
+  });
+  assert_eq!(
+    fixture.call(generation, "echo", Value::Null),
+    Err(SessionDenied::Stale)
+  );
+  assert!(!fixture.host.supervisor.is_running(ID));
+  let renewed = fixture.enable();
+  assert!(fixture.call(renewed, "echo", Value::Null).is_ok());
 }
 
 #[test]

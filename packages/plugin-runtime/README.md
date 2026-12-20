@@ -28,7 +28,7 @@ per-plugin enabled states. Calls and view assets remain denied until resumed.
 
 The application supplies a `HostAdapter` for profile validation and listing,
 profile mods, installed snapshot lookup, deployment and source retention, game
-detection and performing network requests. DMM's adapter lives in
+detection, reading the game's own archives and performing network requests. DMM's adapter lives in
 `apps/desktop/src-tauri/src/external_plugins/profiles.rs` (network transport in
 `network.rs`); tests supply a filesystem adapter. Game guards, profile
 manifests, the mod manager and the HTTP client stay in the desktop adapter.
@@ -94,7 +94,8 @@ sorted on parse, so a request is unchanged exactly when it is equal.
 | ID              | Scope                                                                                                                          | Hostcalls                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | `files`         | `kind`: `file` or `folder`; `extensions`: 0-10 names of 1-10 lowercase letters or digits, no dot, empty for any; `access`: `read` or `readWrite` | `files.info`, `files.list` (folders), `files.read`, `files.snapshot`, `files.snapshots`; `files.write` with `readWrite` |
-| `mods`          | `access`: non-empty, duplicate-free set of `read` and `install`; `profiles`: `picked` or `all`; `install` needs `picked`        | `mods.list` with `read`; `mods.install`, `mods.installed` with `install`           |
+| `gameFiles`     | `extensions`: 1-16 distinct names of 1-16 lowercase letters, digits or underscores, no dot, such as `vmdl_c`                    | `gameFiles.list`, `gameFiles.read`                                                 |
+| `mods`          | `access`: non-empty, duplicate-free set of `read` and `install`; `profiles`: `picked` or `all`; `install` needs `picked`        | `mods.list` with `read`; `mods.upload`, `mods.discard`, `mods.stage`, `mods.install`, `mods.installed` with `install` |
 | `network`       | `hosts`: 1-10 distinct lowercase DNS names with at least two labels; no scheme, port, wildcard, IP literal or `localhost`       | `http.fetch`                                                                       |
 | `game`          | none                                                                                                                           | `game.state`                                                                       |
 | `events`        | `types`: 1-64 distinct supported event names, without wildcards                                                                 | `events.snapshot`, `events.read`                                                   |
@@ -290,7 +291,7 @@ method, hash, size, resources, fileName, profileFolder, host, reason }`;
 
 | `kind`        | Recorded when                                                  | Fields                                                                     |
 | ------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `staged`      | `files.snapshot` staged a file the store did not hold          | `permission` `files`, `hash`, `size`, `resources` (VPKs), `fileName`       |
+| `staged`      | `files.snapshot` or `mods.stage` staged a file the store did not hold | `permission` `files` or `mods`, `hash`, `size`, `resources` (VPKs), `fileName` (snapshots) |
 | `deployed`    | `mods.install` succeeded                                       | `permission` `mods`, `hash`, `profileFolder`                               |
 | `wrote`       | `files.write` replaced a file                                  | `permission` `files`, `fileName`, `size`                                   |
 | `fetched`     | `http.fetch` got a response                                    | `permission` `network`, `host`                                             |
@@ -375,7 +376,12 @@ inside a granted folder; file grants take none.
 | `files.write`        | `files` with `readWrite`     | `{path?, data, encoding}`                                    | `{size}`                                                         |
 | `files.snapshot`     | `files`                      | `{path?, requireReadyMarker?}`                               | `{state, fileName, snapshot?, message?}`                         |
 | `files.snapshots`    | `files`                      | none                                                         | `{snapshots: Snapshot[]}`                                        |
+| `gameFiles.list`     | `gameFiles`                  | `{path?}`                                                    | `{entries: [{name, kind}], truncated}`                          |
+| `gameFiles.read`     | `gameFiles`                  | `{path, offset?, length?}`                                   | `{data, size, eof}`                                              |
 | `mods.list`          | `mods` with `read`           | none                                                         | `{profiles: [{folder, mods: [{id, name?, enabled, files}]}]}`    |
+| `mods.upload`        | `mods` with `install`        | `{offset?, data}`                                            | `{size}`                                                         |
+| `mods.discard`       | `mods` with `install`        | none                                                         | none                                                             |
+| `mods.stage`         | `mods` with `install`        | none                                                         | `{snapshot: Snapshot}`                                           |
 | `mods.install`       | `mods` with `install`        | `{hash}`                                                     | `{hash}`                                                         |
 | `mods.installed`     | `mods` with `install`        | none                                                         | `{hash}` (`null` when none)                                      |
 | `http.fetch`         | `network`                    | `{url, method, headers?, body?, bodyEncoding?}`              | `{status, headers, body, bodyEncoding}`                          |
@@ -400,6 +406,20 @@ inside a granted folder; file grants take none.
 - **Writes** take at most 4 MiB once decoded, need an existing parent folder
   and replace the file through a temporary file in the same folder and a
   rename.
+- **Game files.** `gameFiles` reads resources from the game's own archives
+  (the desktop adapter serves `game/citadel/pak01_dir.vpk` and the companion
+  archives in the same folder), never from mods
+  and never from disk paths. `path` is a `/`-separated resource path such as
+  `models/heroes/shiv/shiv.vmdl_c`, matched without case; traversal, empty
+  components, `\` and `:` are `invalid_params`. `gameFiles.list` returns the
+  folders and the resources with a granted extension directly inside `path`
+  (the root when absent), sorted by name and stopping at 1000 entries. It
+  returns every folder, including ones that hold no granted resource, so any
+  `gameFiles` grant reveals the archive's whole folder layout; game data is
+  public. `gameFiles.read` needs a granted extension (`permission_denied`
+  otherwise), returns at most 4 MiB from `offset`, base64-encoded, and `not_found`
+  for a path the game does not have. The host reads only the requested range.
+  The grant needs no picked resource.
 - **Snapshots.** `files.snapshot` states: `missing`, `changing` (size or mtime
   changed, or stable for less than 3 s), `waitingForMarker` (`<file>.ready`
   missing or older than the file), `invalid` (with `message`; the same file
@@ -411,6 +431,19 @@ inside a granted folder; file grants take none.
   the VPK resource count. Files are limited to 512 MiB; the host keeps at most
   12 snapshots and 3 GiB per plugin, evicting the oldest that is neither
   installed nor mid-install.
+- **Uploads.** A plugin that builds its own VPK stages it without a granted
+  file. `mods.upload` writes base64 `data`, 1 byte to 4 MiB once decoded, into
+  the plugin's single pending upload at `offset` (default 0) and returns the
+  upload's `size`. A write may overwrite earlier bytes, so a plugin can reserve
+  the header and directory tree, stream resource data after them, then write
+  the tree last; an `offset` past the current size fails with
+  `invalid_snapshot`. Uploads are limited to 512 MiB. `mods.discard` drops the
+  pending upload, and the host drops it when the plugin is disabled, updated,
+  suspended, or its access changes. `mods.stage` validates the upload like a
+  `.vpk` snapshot (header, tree and every resource CRC), hashes it and keeps it
+  under the same store and quota as `files.snapshot`. A staged or invalid
+  upload is consumed; after a quota or I/O failure it stays for another
+  `mods.stage`. A pending upload is not counted in the 3 GiB quota.
 - **Installs.** `mods.install` re-validates and re-hashes the staged VPK,
   applies the running-game guard, records a pending marker, then installs
   through `ModManager::update_mod_from_prepared` as local mod
@@ -470,45 +503,33 @@ worker code is ours, and Wasmtime's isolation is the boundary for guest code.
 
 ## Plugin views
 
-The app shows a plugin's interface inside its own window, on the `/ext/<id>`
-page, as `<iframe sandbox="allow-scripts">` loading
-`dmm-plugin://localhost/frame/<id>/` (`http://dmm-plugin.localhost/` on
-Windows). The empty path serves the manifest's `ui` entry page.
+On `/ext/<id>` the app embeds a trusted relay at
+`http://dmm-plugin.localhost/host/<token>/`. The relay embeds the plugin at
+`/frame/<token>/` in an iframe with `sandbox="allow-scripts"`. Only the relay
+keeps its origin. The plugin cannot read either parent document.
 
-- Without `allow-same-origin` the frame's origin is opaque. WebView2 still
-  injects `__TAURI_INTERNALS__` into it, but Tauri rejects its IPC requests
-  (`Origin: null`), and its `postMessage` IPC fallback never reaches the
-  backend. It cannot read the app document, navigate the app, or open popups.
-- Assets come only from that plugin's `ui` directory, for enabled plugins, with
-  `default-src 'none'; script-src <plugin origin>; connect-src 'none'` and the
-  rest of the policy in `frames.rs`, plus `nosniff` and `no-store`.
-  `frame-ancestors` admits only the app's own origins.
-- The frame element gets the same `color-scheme` the page sends the plugin, so
-  the app's backdrop shows through the frame.
-
-## Platform support
-
-- **Wry on Windows (WebView2)** is the only verified target. The isolation
-  above was checked in the running app with a probe page served like a plugin.
-- **Wry on Linux and macOS** fail closed for installation, activation and
-  frame calls until the same checks pass on WebKit. Revoke, remove and
-  disabling remain available, and no background ticks run.
-- **CEF builds** fail closed the same way, and the `dmm-plugin` protocol is not
-  registered.
+- The relay's `frame-src` policy confines guest navigations to the active
+  view. It accepts messages only from that opaque frame and the app window.
+  The app binds calls to the view token it opened.
+- The host validates the token and plugin generation on each request. The
+  empty asset path selects the manifest's `ui` entry. Assets come from its
+  directory with the policy in `frames.rs`, including `connect-src 'none'`.
+- Standard CEF builds include plugin support on Windows, Linux and macOS.
+  Users enable the experimental feature and review each plugin's permissions.
 
 ## Residual risks
 
 - Frame isolation rests on the browser's sandbox and Tauri's origin check, and
-  must be re-verified when Tauri, Wry or WebView2 change how they inject or
+  must be re-verified when Tauri or CEF change how they inject or
   route IPC.
 - A plugin frame shares the app's renderer process; a hung frame is not
   detected yet.
 - The worker runs native host code with the user's OS rights; a Wasmtime escape
   would have them too. No OS-level sandbox is applied.
-- File paths are checked component by component before each operation, not
-  opened through handles, so another process that swaps a folder for a
-  junction between the check and the open could redirect one operation. The
-  plugin itself cannot create links.
+- Writes and Unix reads open each subfolder relative to its parent handle.
+  Directory listings, metadata queries and Windows reads still use paths.
+  Another process could redirect one of these operations by swapping a
+  directory for a link after validation. Plugins cannot create links.
 - Plugin fetches ignore the app's proxy setting, so they fail on networks that
   only allow traffic through a proxy.
 - Permissions authorize real access: a plugin granted both `files` (or

@@ -2,18 +2,18 @@ import type { SapphireClient } from "@sapphire/framework";
 import { featureFlagDefinitions } from "@/config/feature-flags";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { DiscordProfileSyncProcessor } from "@/processors/discord-profile-sync.processor";
 import { DocumentationSyncProcessor } from "@/processors/documentation-sync.processor";
 import { ForumCleanupProcessor } from "@/processors/forum-cleanup.processor";
 import { NightlyTestersSyncProcessor } from "@/processors/nightly-testers-sync.processor";
+import { SourceDirectoryAnnouncementsProcessor } from "@/processors/source-directory-announcements.processor";
 import { cronService } from "@/services/cron";
 import { FeatureFlagsService } from "@/services/feature-flags";
 import { PatternSyncService } from "@/services/pattern-sync";
-import { PromptSyncService } from "@/services/prompt-sync";
 
 export class BotStartupService {
   async initialize(client: SapphireClient): Promise<void> {
     if (env.AI_SUPPORT_ENABLED) {
-      await this.syncPrompts();
       await this.bootstrapFeatureFlags();
       await this.initializePatternSync();
     } else {
@@ -21,11 +21,6 @@ export class BotStartupService {
     }
     await this.setupCronJobs();
     await this.loginToDiscord(client);
-  }
-
-  private async syncPrompts(): Promise<void> {
-    const promptSync = new PromptSyncService();
-    await promptSync.syncPrompts();
   }
 
   private async bootstrapFeatureFlags(): Promise<void> {
@@ -73,6 +68,21 @@ export class BotStartupService {
       name: ForumCleanupProcessor.name,
       pattern: ForumCleanupProcessor.cronPattern,
       processor: ForumCleanupProcessor.instance,
+    });
+
+    logger.info("Defining source directory announcements cron job");
+    await cronService.defineJob({
+      name: SourceDirectoryAnnouncementsProcessor.name,
+      pattern: SourceDirectoryAnnouncementsProcessor.cronPattern,
+      processor: SourceDirectoryAnnouncementsProcessor.instance,
+    });
+
+    logger.info("Defining Discord profile sync cron job");
+    await cronService.defineJob({
+      name: DiscordProfileSyncProcessor.name,
+      pattern: DiscordProfileSyncProcessor.cronPattern,
+      processor: DiscordProfileSyncProcessor.instance,
+      jobOptions: { attempts: 1 },
     });
 
     if (!env.AI_SUPPORT_ENABLED) {

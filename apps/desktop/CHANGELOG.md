@@ -4,6 +4,38 @@
 
 ### Minor Changes
 
+- 0c2c130: Test skin builds and update installed VPKs from the Modding page
+- f210c50: Warn nightly users about unstable builds and let them switch back to stable
+- c60a579: Add several VPKs as one custom mod whose parts you toggle in Manage files
+- ecd15cf: Add a browser builder by URL or pick one from the community directory
+- 8b22951: Show squad hero portraits in the top bar and kill feed with next-match skins
+- 8b22951: Share your skins, in-game status and main heroes with experimental Squads
+- 8b22951: Pick main heroes from a hero-select grid and preview their skins in 3D
+- e154eab: Make profiles, profile sharing and conflict detection permanent features
+- 8b22951: Add a Wardrobe to pick your own skin per hero, shown from your next match
+- 8b22951: Show a friend's skins only while you play in the same match with DMM Squads
+- e3f565d: Show sources you added by URL on the Mod Sources page
+- 39164a6: Add customizable keyboard shortcuts, with F11 to maximize or restore the window
+- eac0355: Add a Mod Sources page to browse and preview community mod sources
+- 8b22951: Use Squads with your DMM account and Steam friends, no sync server needed
+- be59da6: Swap skins between matches directly in Hero Skins, even with Squads off
+- e154eab: Add a Features tab to turn off extras, or all of them at once with Minimal DMM
+- 612e4f9: Keep Discord Game Presence on without adding -condebug to every launch
+- 8b22951: Show friends' new skins from your next match with experimental Squads, paused while matchmaking
+- ff333df: Add a builder directory and separate 1-click permissions for each site
+- 767d9c0: Add a list view to the Mods Store, with Sounds opening in list by default
+- d1ee704: Show each mod's GameBanana license in a new License tab on the mod page
+- 8b22951: Add experimental Squads sign-in to a self-hosted sync server
+- 8b22951: Create, join and manage experimental Squads, with invite links, invite codes and Steam friend invitations
+- 1fc9abd: Add macOS support on Apple Silicon through CrossOver, Highball or Whisky
+- 8b22951: Recommend mods to a squad with experimental Squad picks and see who uses each
+- e26a089: Add ranked season and end date filters to the Stats page
+- 8b22951: Download friends' skins ahead with experimental Squads and check the missing ones at launch
+- 8b22951: Add Squads friends and invites by Steam custom profile link, with Steam avatars
+- 8b22951: Browse the Wardrobe by hero portrait, preview skins in 3D and set hero tiers
+- c60a579: Add mods from a dialog that detects category, cover and map name from the files
+- ff6706a: Open the Wardrobe from Hero Skins, on the hero you are looking at
+- 8b22951: Wear your friends' skins with experimental Squads: asked first, put on automatically, or never, per friend, keeping your own skin on chosen heroes
 - 08ccbaacb: Disable a mod by unchecking all its variants or files in Manage files
 - 0bf068843: Add a way to turn off the map mod launch warning from the dialog or Settings
 - 5d38b7c: Show recent match counts in the server picker and add a Where I play preset
@@ -32,6 +64,69 @@
 
 ### Patch Changes
 
+- 09f5b3d: Show API issues instead of offline when only the API cache is down
+- 1f170cd: Clarify which skins Squads shares and which settings DMM restores
+- 4cf0bdf: Say what "Pause while matchmaking" removes, and in which matches
+- ad861f1: Swap a next-match pick's hero UI scenes and loose materials too, and list in the Wardrobe what the launch skin keeps until the game restarts
+- 4cf0bdf: Let party members change skins between matches until they click Ready
+- 0297a6a: Add an opt-in setting that shows your next-match skin on Select Hero and the loading screen
+- 01a2a00: Fix the Linux CEF build crashing at startup after a hostname change
+- d626712: Fix half-copied VPKs left in the game folder when a copy fails or is cut off
+- 896d275: Fix crosshair previews breaking for heroes without a custom gap
+- 76dcb76: Open next-match settings in Hero Skins and group randomizer actions
+- 55efc6b: Show an error when cancelling a launch fails and keep its progress visible
+- 55efc6b: Keep Foundry edits when reverting a file fails instead of reporting success
+- 62be0e5: Detect updates when mods like QoL Lock rename releases alongside optional files
+- b6fbfd6: Stop counting non-scored matches as losses in player stats
+- be59da6: Give hero portraits, skin names and the 3D preview more room in Hero Skins
+- 0e97cbb: Prevent default settings from overwriting saved profiles after a failed load
+- 8b22951: Show when a queued Wardrobe pick appears: hideout, game close or next match
+- 89f9400: Fix GameBanana issues page link after reporting a broken sound mod
+- 55efc6b: Show a retry when Foundry can't prepare a skin for editing
+- 2239594: Rank trending mods by recent downloads so the dashboard rails stop repeating
+- fc45a3c: Show the Plugins toggle in Optional Features on builds that support plugins
+- 55efc6b: Reject profile folders that point outside the game's addons folder
+- 49349df: Stop the Flatpak game check from starting a process for every host process
+- 55efc6b: Show an error with retry when item stats fail to load
+- 59c1b92: Apply your own Wardrobe picks while the game runs even when the Squads server can't be reached
+- d8c9ea3: Fix empty gameinfo status tooltips in languages other than English
+- 8b22951: Keep the game's own hero portraits unchanged while Squads shows next-match skins
+- 8b22951: Pause friends' skin downloads while the game runs and resume them when it closes
+- 768fbac: Wait for mod details before creating a profile from a share code
+- 55efc6b: Keep the cache watcher setting unchanged when the watcher fails to start or stop
+- 1a14ab5: Report each match to deadlock-api as soon as its lobby closes, with or without match sync
+- 71e73ad: Let plugins read Deadlock's own game files of the kinds you approve
+- 758a531: Show sidebar count badges in the Nightshift, Bloodmoon, and Tea themes
+- b1513fe: Skip unsafe mod file paths when building compatibility fixes
+- 8b22951: Fix friend skins not arriving on fresh installs and older mods sharing no file
+- b6fbfd6: Show abandoned matches and the teammates who left on match details
+- 495eeb9: Keep repairs from losing game text and leave unsupported text files unchanged
+- c002e3e: Stop freezes and runaway memory on Linux by dropping backdrop blur effects
+- 16478fd: Fix running out of memory when the skin randomizer runs at launch
+- 4968414: Fix the duplicate app choice when opening 1-click links on Linux packages
+- 4bbdea5: Keep Steam IDs out of the log when a Steam login entry is skipped
+- 5c10a0a: Fix profiles blocked by an interrupted first save
+- efb0076: Fix saved compatibility reviews staying approved after a mod archive changes
+- 6cd1d62: Stop a cancelled download from installing, and say when one can't be cancelled
+- b29a38c: Install a GameBanana file uploaded moments ago instead of failing with a checksum mismatch
+- 376fbac: Stop images and links from being dragged around the window like a web page
+- 1bfe22a: Keep Squads portraits in sync after compatible game HUD updates
+- 64e3583: Let plugins install mods they build themselves without a granted file
+- 89836a8: Detect remembered Steam accounts when local.vdf uses lowercase keys
+- edcca36: Fix map launches, server joins and crash relaunches overlapping another launch
+- 199abf4: Fix wrong or missing map names on the Custom Maps tab
+- e0ab205: Keep your selected profile when a mod fix finishes after switching profiles
+- 3ce370b: Install the mod from a 1-click link that starts the app
+- eac0355: Keep Mods Store tabs in place and show mod counts in the source picker
+- 55efc6b: Stop Nuke & Reinstall when removing mod files fails instead of continuing
+- 8fc5a9b: Stop the Default profile's mods loading under other profiles
+- 55efc6b: Stream missing variant downloads with size limits, checksums and fallbacks
+- 11d51f6: Speed up full compatibility rechecks by checking two mods at once
+- 55efc6b: Stop installing a mod when copying its selected files fails
+- 4c9916e: Hide labels of new sidebar items when the sidebar is collapsed
+- 3791efd: Keep tall dropdown menus inside the window and scrollable
+- 8e783fe: Preserve current camera attachments and custom offsets when repairing old pivots
+- 55efc6b: Show a retry when Foundry can't refresh painted textures in the preview
 - Remove the warning banner below the 3D model preview setting
 - 7a7b75ba6: Detect updates for single-file GameBanana mods whose file name changes
 - 3f429161f: Show a pointer cursor over menu items and sliders, and dim disabled sliders
@@ -116,13 +211,20 @@
 - 9a5de5f: Stop reinstalling a mod from re-enabling variants disabled in Manage files
 - 4b641d9: Refuse to edit malformed game config files instead of rewriting them
 - 42b7203: Show files already added from Analyze as in your library and stop duplicate adds
+- Updated dependencies [980177c]
+- Updated dependencies [896d275]
+- Updated dependencies [eac0355]
+- Updated dependencies [cb61c00]
+- Updated dependencies [eac0355]
 - Updated dependencies [e5d22b1]
 - Updated dependencies [0a05843]
 - Updated dependencies [072b9fe]
 - Updated dependencies [9fab2e1]
-  - @deadlock-mods/hero-parser@1.1.3
-  - @deadlock-mods/shared@2.6.0
-  - @deadlock-mods/crosshair@0.2.10
+  - @deadlock-mods/hero-parser@1.1.5
+  - @deadlock-mods/shared@2.7.0
+  - @deadlock-mods/crosshair@0.2.11
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/vpk-parser@1.1.2
 
 ## 2.3.0
 

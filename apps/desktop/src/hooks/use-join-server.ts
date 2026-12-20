@@ -13,10 +13,12 @@ import type { useServerStage } from "@/hooks/use-server-stage";
 import { getErrorMessage } from "@/lib/errors";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
+import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { getAdditionalArgs } from "@/lib/launch-options";
+import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 
 const GAME_EXIT_POLL_MS = 500;
 const GAME_EXIT_TIMEOUT_MS = 20_000;
@@ -55,6 +57,7 @@ export const useJoinServer = (
   const getActiveProfile = usePersistedStore((s) => s.getActiveProfile);
   const clearLastJoin = usePersistedStore((s) => s.clearLastJoin);
   const consoleLog = usePersistedStore((s) => s.gamePresenceEnabled);
+  const squadsLaunch = useSquadsLaunch();
 
   /** gameinfo.gi is only read at startup, so our changes need a restart. */
   const ensureGameClosed = async (): Promise<boolean> => {
@@ -144,6 +147,11 @@ export const useJoinServer = (
         });
       }
 
+      if (useLaunchProgress.getState().inFlight !== null) {
+        logger.info("Join ignored: another launch is in flight");
+        return { kind: "cancelled" };
+      }
+
       // Staging always rewrites gameinfo.gi. Without mods we only need a
       // restart if a previous join actually left something behind.
       let needsRestart = needsMods;
@@ -168,6 +176,12 @@ export const useJoinServer = (
           layered: keepActiveProfile,
           requirements,
         });
+      }
+      // This launch skips launch preparation, where the icon HUD is checked.
+      if (!gameRunning) {
+        await squadsLaunch.keepStaleHudOut(
+          getActiveProfile()?.folderName ?? null,
+        );
       }
 
       return await joinServer({

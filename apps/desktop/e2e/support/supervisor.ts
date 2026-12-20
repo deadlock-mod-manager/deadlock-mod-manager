@@ -1,14 +1,15 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, symlink, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { DriverProvider } from "./contracts";
+import { runCefPhase } from "./cef";
 import {
   scenarioPhases,
+  scenarioTimeoutMs,
   scenarios,
   verifyPhase,
   type ScenarioId,
 } from "./scenarios";
-import { monkeyStepCount, monkeyTimeoutMs } from "./monkey-plan";
-import { runProcess } from "./process-control";
+import { seedPendingLocalName } from "./local-mod-recovery-fixture";
 import { captureEvidence } from "./evidence";
 import { startFilesystemJournal } from "./filesystem-journal";
 import {
@@ -24,7 +25,6 @@ import {
 } from "./world";
 
 const desktopRoot = path.join(REPOSITORY_ROOT, "apps", "desktop");
-const WDIO_PROCESS_TIMEOUT_MS = 120_000;
 export const defaultBinaryPath = path.join(
   desktopRoot,
   "target",
@@ -35,7 +35,6 @@ export const defaultBinaryPath = path.join(
 );
 
 type RunOptions = {
-  provider: DriverProvider;
   runId: string;
   caseId: ScenarioId;
   attempt: number;
@@ -74,6 +73,12 @@ const describeError = (error: Error) =>
     : `${error.message}\n${error.stack ?? ""}`;
 
 const startupFixtureRoutes: readonly FixtureRoute[] = [
+  {
+    method: "POST",
+    path: "/chromium/components",
+    status: 204,
+    body: "",
+  },
   {
     method: "GET",
     path: "/",
@@ -180,23 +185,6 @@ const startupFixtureRoutes: readonly FixtureRoute[] = [
   },
 ];
 
-const spawnWdio = (environment: NodeJS.ProcessEnv, outputPath: string) =>
-  runProcess({
-    executable: process.execPath,
-    args: [
-      path.join(desktopRoot, "node_modules", "@wdio", "cli", "bin", "wdio.js"),
-      "run",
-      "e2e/wdio.conf.ts",
-    ],
-    cwd: desktopRoot,
-    environment,
-    outputPath,
-    timeoutMs:
-      environment.DMM_E2E_CASE_ID === "monkey"
-        ? monkeyTimeoutMs(monkeyStepCount(environment.DMM_E2E_STEPS)) + 30_000
-        : WDIO_PROCESS_TIMEOUT_MS,
-  });
-
 export const runE2eWorld = async (options: RunOptions): Promise<RunResult> => {
   if (scenarios[options.caseId].nativeInput && !options.allowNativeInput)
     throw new Error(
@@ -206,11 +194,21 @@ export const runE2eWorld = async (options: RunOptions): Promise<RunResult> => {
   let fixtureServer: Awaited<ReturnType<typeof startFixtureServer>> | undefined;
   let world: Awaited<ReturnType<typeof createWorld>> | undefined;
   let filesystemJournal: ReturnType<typeof startFilesystemJournal> | undefined;
+  let temporaryAlias: string | undefined;
   let resourcesClosed = false;
   const closeResources = async (): Promise<void> => {
     if (resourcesClosed) return;
     resourcesClosed = true;
     const results = await Promise.allSettled([
+      ...(temporaryAlias && world
+        ? [
+            unlink(temporaryAlias),
+            writeFile(
+              world.configPath,
+              JSON.stringify(world.configuration, null, 2),
+            ),
+          ]
+        : []),
       ...(filesystemJournal === undefined ? [] : [filesystemJournal.close()]),
       ...(fixtureServer === undefined
         ? []
@@ -243,6 +241,19 @@ export const runE2eWorld = async (options: RunOptions): Promise<RunResult> => {
     });
     const roots = world.configuration.roots;
     await definition.prepare(world, fixtureServer.origin);
+    if (process.platform === "linux") {
+      // Chromium binds SingletonSocket under TMPDIR. Linux limits its full path to 107 bytes.
+      const alias = `/tmp/dmm-e2e-${randomUUID()}`;
+      await symlink(roots.temporary, alias);
+      temporaryAlias = alias;
+      await writeFile(
+        world.configPath,
+        JSON.stringify({
+          ...world.configuration,
+          roots: { ...roots, temporary: alias },
+        }),
+      );
+    }
     const inventoryRoots = {
       game: roots.game,
       steam: roots.steam,
@@ -275,26 +286,40 @@ export const runE2eWorld = async (options: RunOptions): Promise<RunResult> => {
     const proxyBypass = "127.0.0.1,localhost";
     let wdioResult = { exitCode: 0, output: "" };
     for (const phase of scenarioPhases(options.caseId)) {
-      const phaseResult = await (options.runPhase ?? spawnWdio)(
-        {
-          ...process.env,
-          DMM_E2E_CONFIG: world.configPath,
-          DMM_E2E_BINARY: path.resolve(options.binaryPath ?? defaultBinaryPath),
-          DMM_E2E_PROVIDER: options.provider,
-          DMM_E2E_ARTIFACTS: world.artifactsDirectory,
-          DMM_E2E_RUN_ID: world.configuration.runId,
-          DMM_E2E_CASE_ID: world.configuration.caseId,
-          DMM_E2E_PHASE: phase,
-          DMM_E2E_INTENTIONAL_TIMEOUT: options.intentionalTimeout ? "1" : "0",
-          DMM_E2E_ALLOW_NATIVE_INPUT: options.allowNativeInput ? "1" : "0",
-          HTTP_PROXY: fixtureServer.origin,
-          HTTPS_PROXY: fixtureServer.origin,
-          ALL_PROXY: fixtureServer.origin,
-          NO_PROXY: proxyBypass,
-          no_proxy: proxyBypass,
-        },
-        path.join(world.artifactsDirectory, `wdio-${phase}.log`),
+      if (
+        options.caseId === "local-mod-name-recovery" &&
+        phase === "restart-delete"
+      )
+        await seedPendingLocalName(world.directory);
+      const environment = {
+        ...process.env,
+        DMM_E2E_CONFIG: world.configPath,
+        DMM_E2E_ARTIFACTS: world.artifactsDirectory,
+        DMM_E2E_RUN_ID: world.configuration.runId,
+        DMM_E2E_CASE_ID: world.configuration.caseId,
+        DMM_E2E_PHASE: phase,
+        DMM_E2E_INTENTIONAL_TIMEOUT: options.intentionalTimeout ? "1" : "0",
+        DMM_E2E_ALLOW_NATIVE_INPUT: options.allowNativeInput ? "1" : "0",
+        HTTP_PROXY: fixtureServer.origin,
+        HTTPS_PROXY: fixtureServer.origin,
+        ALL_PROXY: fixtureServer.origin,
+        NO_PROXY: proxyBypass,
+        no_proxy: proxyBypass,
+      };
+      const outputPath = path.join(
+        world.artifactsDirectory,
+        `wdio-${phase}.log`,
       );
+      const phaseResult = options.runPhase
+        ? await options.runPhase(environment, outputPath)
+        : await runCefPhase({
+            binaryPath: path.resolve(options.binaryPath ?? defaultBinaryPath),
+            cwd: desktopRoot,
+            environment,
+            outputPath,
+            timeoutMs: scenarioTimeoutMs(options.caseId) + 30_000,
+            exit: definition.exit(phase),
+          });
       if (phaseResult.exitCode === 0)
         await verifyPhase(options.caseId, world.directory, phase);
       wdioResult = {

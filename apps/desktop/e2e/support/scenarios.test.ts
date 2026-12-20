@@ -66,7 +66,9 @@ describe("scenario selection", () => {
     const gate = jobs["check-types"];
     expect(gate.name).toBe("Type Check");
     expect(gate.needs).toEqual(["static-checks", "desktop-critical"]);
-    expect(gate.if).toBe("always()");
+    expect(gate.if).toBe(
+      "always() && (github.event_name != 'push' || !cancelled())",
+    );
     expect(jobs["desktop-critical"].needs).toBe("static-checks");
     expect(jobs["desktop-critical"].if).toBe(
       "needs.static-checks.outputs.desktop == 'true'",
@@ -115,7 +117,7 @@ describe("scenario selection", () => {
 
   it("registers every case with explicit phases and capability requirements", () => {
     const ids = selectScenarios("all");
-    expect(ids).toHaveLength(windows ? 192 : 182);
+    expect(ids).toHaveLength(windows ? 198 : 188);
     expect(ids).toContain("downloads-segmented-range-error");
     // Some of these specs don't dispatch on their case ID, so a rename
     // wouldn't fail them.
@@ -139,7 +141,7 @@ describe("scenario selection", () => {
       "onboarding-telemetry-default",
       "onboarding-identified-addon",
     ]);
-    expect(selectScenarios("gamebanana")).toHaveLength(36);
+    expect(selectScenarios("gamebanana")).toHaveLength(37);
     expect(selectScenarios("gamebanana")).toContain(
       "gamebanana-switch-reinstall",
     );
@@ -165,6 +167,7 @@ describe("scenario selection", () => {
       "library-groups-removal",
       "library-groups-drag",
       "library-groups-toggle",
+      "library-groups-menu-overflow",
     ]);
     expect(scenarios["library-groups-drag"].nativeInput).toBe(true);
     expect(scenarios["library-groups-drag"].platforms).toContain("linux");
@@ -180,6 +183,7 @@ describe("scenario selection", () => {
       "perf-import-paste",
     ]);
     expect(selectScenarios("diagnostics")).toEqual([
+      "api-status-degraded",
       "network-diagnostics",
       "network-diagnostics-internet-down",
     ]);

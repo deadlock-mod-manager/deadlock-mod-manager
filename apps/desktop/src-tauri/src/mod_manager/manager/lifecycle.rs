@@ -906,7 +906,7 @@ impl ModManager {
       if let Err(error) = staging.track_created(&dest) {
         return Err(staging.rollback(error));
       }
-      if let Err(error) = std::fs::copy(source, &dest).map_err(Error::from) {
+      if let Err(error) = crate::mod_manager::atomic_file::copy(source, &dest) {
         return Err(staging.rollback(error));
       }
     }

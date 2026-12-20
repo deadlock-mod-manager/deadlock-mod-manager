@@ -65,7 +65,9 @@ const lib = dlopen(libPath, {
   },
 });
 
-function decodeNativeResult<T extends object>(result: Pointer | null): T {
+function decodeNativeResult<T extends object>(
+  result: Pointer | bigint | null,
+): T {
   const parsed: T & { error?: string } = JSON.parse(
     extractStringResult(result),
   );
@@ -96,7 +98,7 @@ export function parseKv(content: string, options?: ParseOptions): ParseResult {
 /**
  * Copies and frees a string allocated by the native KV library.
  */
-function extractStringResult(result: Pointer | null): string {
+function extractStringResult(result: Pointer | bigint | null): string {
   return takeNativeString(
     result,
     (pointer) => new CString(pointer).toString(),

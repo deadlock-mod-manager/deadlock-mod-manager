@@ -17,7 +17,12 @@ pub mod methods {
   pub const FILES_WRITE: &str = "files.write";
   pub const FILES_SNAPSHOT: &str = "files.snapshot";
   pub const FILES_SNAPSHOTS: &str = "files.snapshots";
+  pub const GAME_FILES_LIST: &str = "gameFiles.list";
+  pub const GAME_FILES_READ: &str = "gameFiles.read";
   pub const MODS_LIST: &str = "mods.list";
+  pub const MODS_UPLOAD: &str = "mods.upload";
+  pub const MODS_DISCARD: &str = "mods.discard";
+  pub const MODS_STAGE: &str = "mods.stage";
   pub const MODS_INSTALL: &str = "mods.install";
   pub const MODS_INSTALLED: &str = "mods.installed";
   pub const HTTP_FETCH: &str = "http.fetch";
@@ -86,6 +91,9 @@ pub enum Permission {
     #[serde(default)]
     extensions: Vec<String>,
     access: FileAccess,
+  },
+  GameFiles {
+    extensions: Vec<String>,
   },
   Mods {
     access: Vec<ModAccess>,
@@ -209,7 +217,8 @@ impl FileChunk {
 }
 
 /// A copy of a granted file that the host has checked for stability,
-/// validated (VPKs down to every resource CRC), hashed and staged.
+/// validated (VPKs down to every resource CRC), hashed and staged, or a VPK
+/// the plugin uploaded and staged with [`mods_stage`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -407,6 +416,62 @@ pub fn files_snapshots(host: &mut impl Host) -> Result<Vec<Snapshot>, PluginErro
   Ok(snapshots)
 }
 
+/// One entry of a folder in the game's own archives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameEntry {
+  pub name: String,
+  pub kind: FileKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameEntries {
+  #[serde(default)]
+  pub entries: Vec<GameEntry>,
+  /// More than 1000 entries matched.
+  #[serde(default)]
+  pub truncated: bool,
+}
+
+/// A piece of a game resource. `data` is base64.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameChunk {
+  pub data: String,
+  /// The whole resource's size.
+  pub size: u64,
+  pub eof: bool,
+}
+
+impl GameChunk {
+  pub fn bytes(&self) -> Result<Vec<u8>, PluginError> {
+    decode_base64(&self.data)
+  }
+}
+
+/// Folders and granted resources directly inside `path` of the game's own
+/// archives (`/`-separated, such as `models/heroes`), or at their root. Every
+/// folder is listed, including ones without a granted resource.
+pub fn game_files_list(
+  host: &mut impl Host,
+  path: Option<&str>,
+) -> Result<GameEntries, PluginError> {
+  request(host, methods::GAME_FILES_LIST, json!({ "path": path }))
+}
+
+/// Reads at most `length` bytes (default and maximum 4 MiB) of a game
+/// resource from `offset`. The resource's extension must be granted.
+pub fn game_files_read(
+  host: &mut impl Host,
+  path: &str,
+  offset: u64,
+  length: Option<u64>,
+) -> Result<GameChunk, PluginError> {
+  request(
+    host,
+    methods::GAME_FILES_READ,
+    json!({ "path": path, "offset": offset, "length": length }),
+  )
+}
+
 /// Mods of the picked profile, or of every profile with `profiles: "all"`.
 pub fn mods_list(host: &mut impl Host) -> Result<Vec<ProfileMods>, PluginError> {
   #[derive(Deserialize)]
@@ -416,6 +481,40 @@ pub fn mods_list(host: &mut impl Host) -> Result<Vec<ProfileMods>, PluginError> 
   }
   let Profiles { profiles } = request(host, methods::MODS_LIST, json!({}))?;
   Ok(profiles)
+}
+
+/// Writes at most 4 MiB into this plugin's pending upload at `offset` and
+/// returns the upload's size. A write may overwrite earlier bytes but may not
+/// start past the current size; call [`mods_discard`] to start over.
+pub fn mods_upload(host: &mut impl Host, offset: u64, bytes: &[u8]) -> Result<u64, PluginError> {
+  #[derive(Deserialize)]
+  struct Uploaded {
+    size: u64,
+  }
+  let Uploaded { size } = request(
+    host,
+    methods::MODS_UPLOAD,
+    json!({ "offset": offset, "data": encode_base64(bytes) }),
+  )?;
+  Ok(size)
+}
+
+/// Drops this plugin's pending upload, if any.
+pub fn mods_discard(host: &mut impl Host) -> Result<(), PluginError> {
+  host.call(methods::MODS_DISCARD, json!({}))?;
+  Ok(())
+}
+
+/// Validates the pending upload as a VPK and stages it for [`mods_install`].
+/// A staged or invalid upload is consumed; after a quota or I/O failure it
+/// stays for another call.
+pub fn mods_stage(host: &mut impl Host) -> Result<Snapshot, PluginError> {
+  #[derive(Deserialize)]
+  struct Staged {
+    snapshot: Snapshot,
+  }
+  let Staged { snapshot } = request(host, methods::MODS_STAGE, json!({}))?;
+  Ok(snapshot)
 }
 
 #[derive(Deserialize)]
@@ -526,6 +625,23 @@ mod tests {
       self.requests.push((method.to_owned(), params));
       Ok(self.replies.remove(0))
     }
+  }
+
+  #[test]
+  fn uploads_send_base64_chunks_and_decode_the_staged_snapshot() {
+    let mut host = Replies::new(vec![
+      json!({ "size": 3 }),
+      json!({ "snapshot": { "hash": "ab", "size": 3, "resources": 1, "stagedAt": "2026-10-30T00:00:00Z" } }),
+    ]);
+    assert_eq!(mods_upload(&mut host, 0, b"vpk").unwrap(), 3);
+    assert_eq!(mods_stage(&mut host).unwrap().hash, "ab");
+    assert_eq!(
+      host.requests[0],
+      (
+        "mods.upload".to_owned(),
+        json!({ "offset": 0, "data": "dnBr" })
+      )
+    );
   }
 
   #[test]

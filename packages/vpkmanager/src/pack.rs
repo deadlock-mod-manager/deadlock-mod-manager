@@ -122,7 +122,19 @@ fn split_entry_path(relative: &Path) -> Result<(String, String, String)> {
 
 fn build_tree(root: &Path, files: Vec<PathBuf>) -> Result<(Tree, Vec<u8>)> {
     let mut tree = Tree::new();
+    // Sized up front: doubling a map-sized buffer would hold two copies while it grows.
+    let mut total = 0u64;
+    for relative in &files {
+        total = total.saturating_add(fs::metadata(root.join(relative))?.len());
+    }
+    let capacity = u32::try_from(total)
+        .ok()
+        .and_then(|total| usize::try_from(total).ok())
+        .ok_or_else(|| VpkManagerError::Vpk("VPK data section is too large".to_string()))?;
+    // An error rather than an abort when memory is short: callers may run beside the game.
     let mut data = Vec::new();
+    data.try_reserve_exact(capacity)
+        .map_err(|_| VpkManagerError::Vpk(format!("not enough memory to pack {capacity} bytes")))?;
 
     for relative in files {
         let source_path = root.join(&relative);
@@ -219,10 +231,8 @@ pub fn pack_directory(source_dir: &Path, output_path: &Path) -> Result<usize> {
     let file_count = files.len();
     let (tree, data) = build_tree(source_dir, files)?;
     let directory_tree = build_directory_tree(tree);
-    let mut out = Vec::with_capacity(28 + directory_tree.len() + data.len());
-    write_header(&mut out, directory_tree.len(), data.len())?;
-    out.extend_from_slice(&directory_tree);
-    out.extend_from_slice(&data);
+    let mut header = Vec::with_capacity(28);
+    write_header(&mut header, directory_tree.len(), data.len())?;
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -232,8 +242,11 @@ pub fn pack_directory(source_dir: &Path, output_path: &Path) -> Result<usize> {
         fs::remove_file(&tmp_path)?;
     }
     {
+        // Written in parts: one copy of a map-sized data section is enough in memory.
         let mut file = fs::File::create(&tmp_path)?;
-        file.write_all(&out)?;
+        file.write_all(&header)?;
+        file.write_all(&directory_tree)?;
+        file.write_all(&data)?;
         file.sync_all()?;
     }
     if output_path.exists() {
@@ -242,4 +255,29 @@ pub fn pack_directory(source_dir: &Path, output_path: &Path) -> Result<usize> {
     fs::rename(tmp_path, output_path)?;
 
     Ok(file_count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packs_every_file_into_one_data_section_after_the_tree() {
+        let root = std::env::temp_dir().join(format!("vpkmanager-pack-{}", std::process::id()));
+        let source = root.join("source");
+        fs::create_dir_all(source.join("models")).unwrap();
+        fs::write(source.join("models/a.vmdl_c"), b"first").unwrap();
+        fs::write(source.join("b.txt"), b"second file").unwrap();
+        let output = root.join("out_dir.vpk");
+
+        assert_eq!(pack_directory(&source, &output).unwrap(), 2);
+
+        let packed = fs::read(&output).unwrap();
+        let tree_len = u32::from_le_bytes(packed[8..12].try_into().unwrap()) as usize;
+        let data = &packed[28 + tree_len..];
+        assert_eq!(data.len(), b"first".len() + b"second file".len());
+        assert!(data.windows(5).any(|w| w == b"first"));
+        assert!(data.windows(11).any(|w| w == b"second file"));
+        fs::remove_dir_all(&root).unwrap();
+    }
 }

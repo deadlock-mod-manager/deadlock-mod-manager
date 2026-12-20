@@ -8,13 +8,14 @@ import {
   TabsList,
   TabsTrigger,
 } from "@deadlock-mods/ui/components/tabs";
-import { ArrowLeft, Settings, Trash } from "@deadlock-mods/ui/icons";
+import { Settings, Trash } from "@deadlock-mods/ui/icons";
 import {
   ChatCircleIcon,
   ClockCounterClockwiseIcon,
   CubeIcon,
   FilesIcon,
   InfoIcon,
+  ScalesIcon,
   Warning,
 } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -39,10 +40,11 @@ import { ModModelPreview } from "@/components/mod-detail/mod-model-preview";
 import { ModGallery } from "@/components/mod-detail/mod-gallery";
 import { ModHero } from "@/components/mod-detail/mod-hero";
 import { ModInfo } from "@/components/mod-detail/mod-info";
+import { ModLicense } from "@/components/mod-detail/mod-license";
 import { ModVideos } from "@/components/mod-detail/mod-videos";
 import { MapHowToPlay } from "@/components/mod-detail/map-how-to-play";
 import { SupportAuthor } from "@/components/mod-detail/support-author";
-import { VpkReplacementSection } from "@/components/mod-detail/vpk-replacement-section";
+import { moddingUrl } from "@/lib/modding";
 import { ModPageSkeleton } from "@/components/mod-detail/mod-page-skeleton";
 import { ModOptionsDialog } from "@/components/mod-management/mod-options-dialog";
 import { ModHealthAlert } from "@/components/mod-health/mod-health-alert";
@@ -55,11 +57,13 @@ import { BatchUpdateDialog } from "@/components/my-mods/batch-update-dialog";
 import { UpdateButton } from "@/components/my-mods/update-button";
 import { BrokenModButton } from "@/components/reports/report-button";
 import ErrorBoundary from "@/components/shared/error-boundary";
+import { SuggestToSquadButton } from "@/components/squads/suggest-to-squad-button";
 import { useConfigListing } from "@/hooks/performance/use-config-listing";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useMod } from "@/hooks/use-mod";
 import { useLocalModThumbnail } from "@/hooks/use-local-mod-thumbnail";
 import { useModDetailNavigation } from "@/hooks/use-mod-detail-navigation";
+import { useToolbarBackButton } from "@/hooks/use-toolbar-back-button";
 import { useResolvedDependencies } from "@/hooks/use-mod-dependencies";
 import {
   useActiveProfileFolder,
@@ -69,7 +73,6 @@ import { useModOptions } from "@/hooks/use-mod-options";
 import { useModDownloads } from "@/hooks/use-mod-downloads";
 import { useReportCounts } from "@/hooks/use-report-counts";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
-import { useScrollBackButton } from "@/hooks/use-scroll-back-button";
 import useUninstall from "@/hooks/use-uninstall";
 import { getErrorMessage } from "@/lib/errors";
 import { isLocalMod } from "@/lib/mods/installed-helpers";
@@ -92,8 +95,6 @@ const Mod = () => {
   const { collection, backLabel, goBack, analyticsEntryPoint } =
     useModDetailNavigation();
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const backButtonRef = useRef<HTMLButtonElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [selectedTab, setSelectedTab] = useState({
     modId: "",
@@ -102,15 +103,7 @@ const Mod = () => {
 
   const { data: mod, error, isLoading } = useMod(params.id);
 
-  const isModPageReady = !isLoading && !!mod;
-
-  useScrollBackButton({
-    threshold: 100,
-    enabled: isModPageReady,
-    scrollContainerRef,
-    sentinelRef: backButtonRef,
-    onBackClick: goBack,
-  });
+  useToolbarBackButton(goBack, backLabel);
 
   const isGameBananaMod =
     !!params.id && parseSubmissionSlug(params.id)?.provider === "gamebanana";
@@ -142,7 +135,6 @@ const Mod = () => {
   // Retrying resets a failed query to pending, so keep the failure until it loads.
   const filesLoadFailed = !filesLoaded && filesErrorCount > 0;
 
-  const developerMode = usePersistedStore((state) => state.developerMode);
   const setModDownloads = usePersistedStore((state) => state.setModDownloads);
   const localMod = usePersistedStore((state) =>
     findLocalMod(state.localMods, mod?.remoteId),
@@ -195,6 +187,7 @@ const Mod = () => {
   const withheld = mod && "withheld" in mod ? mod.withheld : null;
   const obsolescenceNotice =
     mod && "obsolescenceNotice" in mod ? mod.obsolescenceNotice : null;
+  const license = mod && "license" in mod ? mod.license : null;
   const canPreviewModel =
     !mod?.isAudio && !mod?.isMap && !shouldBlur && !withheld;
   const activeTab =
@@ -215,8 +208,7 @@ const Mod = () => {
   const hasFilesTab =
     downloadableFileCount > 0 ||
     (!!mod?.downloadable && filesLoadFailed) ||
-    !!installedVpks?.length ||
-    (developerMode && !!localMod);
+    !!localMod;
 
   const modOptions = useModOptions(localMod ?? null);
 
@@ -271,19 +263,6 @@ const Mod = () => {
       <ErrorBoundary>
         <div className='w-full overflow-y-auto overflow-x-hidden px-4'>
           <div className='container mx-auto max-w-6xl space-y-6 py-6'>
-            <div className='mb-4 flex items-center justify-between'>
-              <Button
-                className='flex items-center gap-1'
-                onClick={goBack}
-                size='sm'
-                variant='ghost'>
-                <ArrowLeft className='h-4 w-4' />
-                <span className='max-w-96 truncate' title={backLabel}>
-                  {backLabel}
-                </span>
-              </Button>
-            </div>
-
             <Alert>
               <Warning className='h-6 w-6' />
               <AlertDescription className='flex flex-grow flex-row items-center justify-between gap-2'>
@@ -334,25 +313,34 @@ const Mod = () => {
     );
   }
 
+  const donationLinks = mod.metadata?.donationLinks ?? [];
+  const showSupportAuthor = donationLinks.length > 0;
+  const originalPostLink = mod.remoteUrl && (
+    <Button
+      className='shrink-0 px-0'
+      onClick={async () => {
+        try {
+          await openUrl(mod.remoteUrl);
+        } catch (_error) {
+          toast.error(t("notifications.failedToOpenForumPost"));
+        }
+      }}
+      variant='link'>
+      {isNativeMod
+        ? t("modSources.viewOriginalPost", {
+            name:
+              nativeContext.data?.source.descriptor.name ??
+              localMod?.source?.sourceName ??
+              new URL(mod.remoteUrl).hostname,
+          })
+        : t("modDetail.viewOriginalPost")}
+    </Button>
+  );
+
   return (
     <ErrorBoundary>
-      <div
-        ref={scrollContainerRef}
-        className='w-full overflow-y-auto overflow-x-hidden px-4 will-change-transform'>
+      <div className='w-full overflow-y-auto overflow-x-hidden px-4 will-change-transform'>
         <div className='container mx-auto max-w-6xl space-y-6 py-6'>
-          <div className='mb-4 flex items-center justify-between'>
-            <Button
-              ref={backButtonRef}
-              className='flex items-center gap-1'
-              onClick={goBack}
-              size='sm'
-              variant='ghost'>
-              <ArrowLeft className='h-4 w-4' />
-              <span className='max-w-96 truncate' title={backLabel}>
-                {backLabel}
-              </span>
-            </Button>
-          </div>
           {configListingKind && isGameBananaMod && (
             <div className='mb-4'>
               <ConfigListingNotice
@@ -435,41 +423,21 @@ const Mod = () => {
               collection={collection}
               totalDownloads={modOptions.downloads.length}
             />
-            {mod.metadata?.donationLinks &&
-              mod.metadata.donationLinks.length > 0 && (
-                <SupportAuthor
-                  donationLinks={mod.metadata.donationLinks}
-                  isInstalled={isInstalled}
-                />
-              )}
+            {showSupportAuthor && (
+              <SupportAuthor
+                donationLinks={donationLinks}
+                isInstalled={isInstalled}
+                leading={withheld ? undefined : originalPostLink}
+              />
+            )}
             {withheld ? (
               <WithheldNotice notice={withheld} remoteUrl={mod.remoteUrl} />
             ) : (
               <div>
                 {mod.isObsolete && <ObsoleteNotice note={obsolescenceNotice} />}
-                <CardFooter className='z-20 flex items-center justify-between gap-2 border-t border-border/40 bg-card px-6 py-3'>
-                  {mod.remoteUrl && (
-                    <Button
-                      className='px-0'
-                      onClick={async () => {
-                        try {
-                          await openUrl(mod.remoteUrl);
-                        } catch (_error) {
-                          toast.error(t("notifications.failedToOpenForumPost"));
-                        }
-                      }}
-                      variant='link'>
-                      {isNativeMod
-                        ? t("modSources.viewOriginalPost", {
-                            name:
-                              nativeContext.data?.source.descriptor.name ??
-                              localMod?.source?.sourceName ??
-                              new URL(mod.remoteUrl).hostname,
-                          })
-                        : t("modDetail.viewOriginalPost")}
-                    </Button>
-                  )}
-                  <div className='flex items-center gap-2'>
+                <CardFooter className='z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border/40 bg-card px-6 py-3'>
+                  {!showSupportAuthor && originalPostLink}
+                  <div className='flex flex-wrap items-center gap-2'>
                     {modOptions.showButton && (
                       <Button
                         icon={<Settings className='h-4 w-4' />}
@@ -483,6 +451,7 @@ const Mod = () => {
                       <ModCommissionButton authorId={mod.modAuthorId} />
                     )}
                     <FavoriteButton remoteId={mod.remoteId} variant='inline' />
+                    <SuggestToSquadButton mod={mod} />
                     {hasUpdate && nativeDownloadsAllowed && (
                       <UpdateButton
                         onClick={() => setUpdateDialogOpen(true)}
@@ -575,6 +544,12 @@ const Mod = () => {
                 <TabsTrigger className='gap-1.5' value='changelog'>
                   <ClockCounterClockwiseIcon className='size-4' />
                   {t("modDetail.tabs.changelog")}
+                </TabsTrigger>
+              )}
+              {license && (
+                <TabsTrigger className='gap-1.5' value='license'>
+                  <ScalesIcon className='size-4' />
+                  {t("modDetail.tabs.license")}
                 </TabsTrigger>
               )}
               {hasFilesTab && (
@@ -680,6 +655,12 @@ const Mod = () => {
               </TabsContent>
             )}
 
+            {license && (
+              <TabsContent className='mt-4' value='license'>
+                <ModLicense license={license} />
+              </TabsContent>
+            )}
+
             {hasFilesTab && (
               <TabsContent className='mt-4 space-y-4' value='files'>
                 <ModFiles
@@ -694,8 +675,12 @@ const Mod = () => {
                   <InstalledVpksSection vpks={installedVpks} />
                 )}
 
-                {developerMode && localMod && (
-                  <VpkReplacementSection mod={localMod} />
+                {localMod && (
+                  <Button
+                    variant='outline'
+                    onClick={() => navigate(moddingUrl(localMod))}>
+                    {t("modding.open")}
+                  </Button>
                 )}
               </TabsContent>
             )}

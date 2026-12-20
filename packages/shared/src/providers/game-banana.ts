@@ -138,6 +138,15 @@ export type GameBananaModFile = {
   _sAvastAvResult: string;
 };
 
+/** GameBanana sends `[]` instead of an object when an author fills nothing in. */
+export interface GameBananaLicenseChecklist {
+  yes?: string[];
+  ask?: string[];
+  /** Allowed when the result keeps the same license. */
+  only_if_same?: string[];
+  no?: string[];
+}
+
 export type GameBananaModProfile = BaseSubmission & {
   /** Each row is one requirement */
   _aRequirements?: string[][] | null;
@@ -192,11 +201,7 @@ export type GameBananaModProfile = BaseSubmission & {
   _nSubscriberCount: number;
   _aContributingStudios: unknown[];
   _sLicense: string;
-  _aLicenseChecklist: {
-    yes: string[];
-    ask: string[];
-    no: string[];
-  };
+  _aLicenseChecklist: GameBananaLicenseChecklist | [];
   _sDescription?: string; // CRITICAL: Description text for keyword detection
   _bGenerateTableOfContents: boolean;
   _sText: string; // CRITICAL: Main text content for keyword detection
@@ -320,11 +325,7 @@ export type GameBananaSoundProfile = BaseSubmission & {
   _nSubscriberCount: number;
   _aContributingStudios: unknown[];
   _sLicense: string;
-  _aLicenseChecklist: {
-    yes: string[];
-    ask: string[];
-    no: string[];
-  };
+  _aLicenseChecklist: GameBananaLicenseChecklist | [];
   _sDescription: string;
   _bGenerateTableOfContents: boolean;
   _sText: string;

@@ -45,12 +45,20 @@ const group = (...providers: string[]) =>
 const byProviders = (a: ShownGroup, b: ShownGroup) =>
   a.providers.localeCompare(b.providers);
 
+// One script reads every row, so a row React removes mid-read cannot fail the poll.
 const readGroups = async (): Promise<ShownGroup[]> =>
   (
-    await $$('[data-testid="conflict-group"]').map(async (row) => ({
-      providers: (await row.getAttribute("data-providers")) ?? "",
-      severity: (await row.getAttribute("data-severity")) ?? "",
-    }))
+    await browser.execute(() =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[data-testid="conflict-group"]',
+        ),
+        (row) => ({
+          providers: row.dataset.providers ?? "",
+          severity: row.dataset.severity ?? "",
+        }),
+      ),
+    )
   ).toSorted(byProviders);
 
 const expectGroups = (expected: ShownGroup[]) =>

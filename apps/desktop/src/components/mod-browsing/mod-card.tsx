@@ -1,14 +1,10 @@
-import { analytics } from "@/lib/analytics";
-import { modContentType, type ModEntryPoint } from "@/lib/analytics/schema";
 import type { ModDto } from "@deadlock-mods/shared";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Card, CardHeader, CardTitle } from "@deadlock-mods/ui/components/card";
 import { CalendarIcon, DownloadIcon, HeartIcon } from "@deadlock-mods/ui/icons";
-import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import AudioPlayerPreview from "@/components/mod-management/audio-player-preview";
 import { ModUpdateBadge } from "@/components/mod-management/mod-update-badges";
 import { ObsoleteModWarning } from "@/components/mod-management/obsolete-mod-warning";
@@ -19,15 +15,9 @@ import ModCardSkeleton from "@/components/skeletons/mod-card";
 import { useModHasUpdate } from "@/hooks/use-check-updates";
 import { useModDetailHoverPrefetch } from "@/hooks/use-mod-detail-hover-prefetch";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
-import type {
-  AuthorNavigationTarget,
-  CuratedCollectionNavigationTarget,
-  ModsCollection,
-} from "@/lib/mods/mod-detail-navigation";
-import { prefetchModDetail } from "@/lib/mods/mod-detail-prefetch";
 import { getModCoverImage } from "@/lib/mods/mod-images";
 import { usePersistedStore } from "@/lib/store";
-import { findLocalMod, selectStoreFilters } from "@/lib/store/selectors";
+import { findLocalMod } from "@/lib/store/selectors";
 import { cn, isModOutdated, isUpdatedRecently } from "@/lib/utils";
 import { ModStatus } from "@/types/mods";
 import FavoriteButton from "./favorite-button";
@@ -36,38 +26,19 @@ import { NSFWBlur } from "./nsfw-blur";
 import { isNativeSourceMod } from "@/lib/mod-sources";
 import type { NativeSourceProvenance } from "@/types/generated/NativeSourceProvenance";
 import { ModSourceIcon } from "@/components/shared/mod-source-icon";
+import type { CatalogNavigationProps } from "@/lib/mods/mod-detail-navigation";
+import { CatalogModAuthor } from "./catalog-mod-author";
+import { useOpenCatalogMod } from "./use-open-catalog-mod";
 
-interface ModCardProps {
+interface ModCardProps extends CatalogNavigationProps {
   mod?: ModDto & { source?: NativeSourceProvenance };
   readOnly?: boolean;
-  collection?: ModsCollection;
-  author?: AuthorNavigationTarget;
-  curatedCollection?: CuratedCollectionNavigationTarget;
   /** Built locally on first add; library actions use the standard mod control. */
   builtIn?: { onAdd: () => Promise<void>; onOpen: () => void };
 }
 
-const cardEntryPoint = (
-  { collection = "mods", author, curatedCollection }: ModCardProps,
-  searching: boolean,
-): ModEntryPoint => {
-  if (curatedCollection) return "collection";
-  if (author) return "author";
-  if (collection === "dashboard") return "featured";
-  if (collection === "library") return "library";
-  if (collection === "skins") return "skins";
-  return searching ? "search" : "catalog";
-};
-
 const ModCard = memo((props: ModCardProps) => {
-  const {
-    mod,
-    readOnly = false,
-    collection = "mods",
-    author,
-    curatedCollection,
-    builtIn,
-  } = props;
+  const { mod, readOnly = false, collection = "mods", author, builtIn } = props;
   const { t } = useTranslation();
   const localMod = usePersistedStore((state) =>
     findLocalMod(state.localMods, mod?.remoteId),
@@ -76,14 +47,10 @@ const ModCard = memo((props: ModCardProps) => {
   const showModUpdateBadges = usePersistedStore(
     (state) => state.showModUpdateBadges,
   );
-  const searching = usePersistedStore(
-    (state) => !!selectStoreFilters(state, collection === "maps").searchQuery,
-  );
   const CardWrapper = useThemeOverride("cardWrapper");
 
   const status = localMod?.status;
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const { entryPoint, openMod } = useOpenCatalogMod(props);
   const { shouldBlur, handleNSFWToggle, nsfwSettings } = useNSFWBlur(mod);
   const hoverPrefetch = useModDetailHoverPrefetch(
     readOnly || builtIn ? undefined : mod?.remoteId,
@@ -100,30 +67,8 @@ const ModCard = memo((props: ModCardProps) => {
   const isOutdated =
     !native && isModOutdated(mod) && configListingKind !== "confirmed";
 
-  const entryPoint = cardEntryPoint(props, searching);
-  const openModDetail = () => {
-    if (builtIn) {
-      builtIn.onOpen();
-      return;
-    }
-    analytics.track("catalog_item_opened", {
-      mod_id: mod.remoteId,
-      entry_point: entryPoint,
-      content_type: modContentType(mod),
-    });
-    void prefetchModDetail(queryClient, mod.remoteId);
-    navigate(`/mods/${mod.remoteId}`, {
-      state: {
-        collection,
-        author,
-        curatedCollection,
-        analyticsEntryPoint: entryPoint,
-      },
-    });
-  };
+  const openModDetail = () => (builtIn ? builtIn.onOpen() : openMod(mod));
 
-  const modAuthorId = mod.modAuthorId;
-  const showAuthorLink = !readOnly && modAuthorId !== null && !author;
   const coverImage = getModCoverImage(mod);
 
   const cardContent = (
@@ -208,29 +153,11 @@ const ModCard = memo((props: ModCardProps) => {
                 {mod.isMap && (
                   <Badge variant='secondary'>{t("mods.mapBadge")}</Badge>
                 )}
-                {showAuthorLink ? (
-                  <button
-                    aria-label={t("mods.showMoreByAuthor", {
-                      author: mod.author,
-                    })}
-                    className='overflow-clip text-ellipsis text-nowrap rounded-sm text-left text-muted-foreground text-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      navigate(`/authors/${modAuthorId}`, {
-                        state: { collection },
-                      });
-                    }}
-                    title={t("mods.showMoreByAuthor", { author: mod.author })}
-                    type='button'>
-                    {t("mods.by")} {mod.author}
-                  </button>
-                ) : (
-                  <span
-                    className='overflow-clip text-ellipsis text-nowrap text-muted-foreground text-sm'
-                    title={mod.author}>
-                    {t("mods.by")} {mod.author}
-                  </span>
-                )}
+                <CatalogModAuthor
+                  collection={collection}
+                  linked={!readOnly && !author}
+                  mod={mod}
+                />
                 <ModSourceIcon
                   source={mod.source ?? localMod?.source}
                   local={mod.remoteId.startsWith("local-")}

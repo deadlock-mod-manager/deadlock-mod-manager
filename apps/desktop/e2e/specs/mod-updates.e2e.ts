@@ -13,7 +13,8 @@ import {
 } from "../support/reliability-fixtures";
 import { navigate, waitForClickable } from "../support/ui";
 
-const { PRIMARY, RENAMED_FILE, readReliabilityState } = reliabilityFixture;
+const { PRIMARY, RENAMED_FILE, VERSIONED_FILE, readReliabilityState } =
+  reliabilityFixture;
 const toast = (text: string) =>
   $(`//*[@data-sonner-toast and contains(., "${text}")]`);
 const modCard = () => $(`[data-library-mod="${PRIMARY.id}"]`);
@@ -62,11 +63,15 @@ async function exerciseUpdateChoice(world: string) {
   await assertReliabilityDisk(world, { [PRIMARY.id]: "red" }, "chosen-update");
 }
 
-// The lone installed file is gone and the only upload has a different name.
-async function exerciseRenamedFile(world: string) {
+async function exerciseRenamedFile(world: string, choice?: string) {
   await checkUpdates(1);
   await $("button=1 update available").click();
-  const update = await $('[role="dialog"]').$("button*=Update");
+  const dialog = await $('[role="dialog"]');
+  const update = await dialog.$("button*=Update");
+  if (choice) {
+    await expect(update).toBeDisabled();
+    await dialog.$(`label[for="download-${choice}"]`).click();
+  }
   await expect(update).toBeEnabled({ wait: 30_000 });
   await update.click();
   await observeUntil(
@@ -74,7 +79,7 @@ async function exerciseRenamedFile(world: string) {
     () => readReliabilityState(world),
     (state) =>
       state.localMods.find((mod) => mod.remoteId === PRIMARY.id)
-        ?.selectedDownloads[0]?.name === RENAMED_FILE,
+        ?.selectedDownloads[0]?.name === (choice ?? RENAMED_FILE),
   );
 }
 
@@ -85,6 +90,7 @@ describe("mod-updates regressions", () => {
         "gamebanana-archived-files",
         "gamebanana-update-choice",
         "gamebanana-renamed-single-file",
+        "gamebanana-versioned-with-extras",
       ])
       .parse(process.env.DMM_E2E_CASE_ID);
     const phase = z
@@ -108,10 +114,17 @@ describe("mod-updates regressions", () => {
       await openPrimary();
       await expect($("button=Update Mod")).not.toBeDisplayed();
       await expect($("button=Force Update")).toBeExisting();
-    } else if (scenario === "gamebanana-renamed-single-file") {
+    } else if (
+      scenario === "gamebanana-renamed-single-file" ||
+      scenario === "gamebanana-versioned-with-extras"
+    ) {
+      const choice =
+        scenario === "gamebanana-versioned-with-extras"
+          ? VERSIONED_FILE
+          : undefined;
       if (phase === "exercise")
         await step("update to the renamed file", () =>
-          exerciseRenamedFile(world),
+          exerciseRenamedFile(world, choice),
         );
       else await checkUpdates(0);
     } else if (phase === "exercise") {
@@ -124,6 +137,7 @@ describe("mod-updates regressions", () => {
       "gamebanana-archived-files": "original",
       "gamebanana-update-choice": "red",
       "gamebanana-renamed-single-file": "renamed",
+      "gamebanana-versioned-with-extras": "renamed",
     };
     const expected = { [PRIMARY.id]: versions[scenario] };
     await assertReliabilityDisk(world, expected, `${phase}-reliability`);

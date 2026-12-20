@@ -42,7 +42,14 @@ export type StagedSource = { kind: "staged"; path: string; fileName: string };
 /** The live bridge HUD mod, built from the installed game by the backend. */
 type LiveBridgeSource = { kind: "liveBridge" };
 
-export type ModSource = DetectedSource | StagedSource | LiveBridgeSource;
+/** The Squads icon HUD, built from the installed game at launch. */
+type SquadsHudSource = { kind: "squadsHud" };
+
+export type ModSource =
+  | DetectedSource
+  | StagedSource
+  | LiveBridgeSource
+  | SquadsHudSource;
 
 /**
  * File utility functions
@@ -94,7 +101,7 @@ const WRITE_CHUNK_BYTES = 8 * 1024 * 1024;
 
 // Written in slices: a mod can be close to a gigabyte, and holding it whole in
 // the renderer, then sending it in one IPC body, can crash the webview.
-export const writeFileInChunks = async (
+const writeFileInChunks = async (
   absolutePath: string,
   file: Blob,
   onProgress?: (written: number, total: number) => void,

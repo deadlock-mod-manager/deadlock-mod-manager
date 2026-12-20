@@ -1,18 +1,17 @@
 import { betterFetch } from "@better-fetch/fetch";
+import { ACCOUNT_LINK_ERROR_CODES } from "@deadlock-mods/shared/auth";
 import type { BetterAuthPlugin, User } from "better-auth";
-import {
-  APIError,
-  createAuthEndpoint,
-  getSessionFromCtx,
-  sessionMiddleware,
-} from "better-auth/api";
+import { createAuthEndpoint, getSessionFromCtx } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
+import { generateState, parseState } from "better-auth/oauth2";
 import { z } from "zod";
 import { wildcardMatch } from "../utils";
 import {
   checkSteamAssertion,
   NonceStore,
+  STEAM_CALLBACK_PATH,
   signedQueryMatches,
+  steamOpenIdLoginURL,
 } from "./steam-openid";
 
 const STEAM_BASE_URL = "https://api.steampowered.com/";
@@ -64,11 +63,6 @@ export interface SteamAuthPluginOptions {
    * https://better-auth.com/docs/concepts/oauth#other-provider-configurations
    */
   disableImplicitSignUp?: boolean;
-  /**
-   * Whether to enable account linking.
-   * @default false
-   */
-  accountLinking?: boolean;
 }
 
 const seenNonces = new NonceStore();
@@ -148,87 +142,37 @@ export const steam = (config: SteamAuthPluginOptions) =>
           const frontendOrigin = new URL(
             ctx.request?.url || ctx.context.baseURL,
           ).origin;
-          const apiOrigin = new URL(ctx.context.baseURL).origin;
-          const callbackURL =
-            ctx.body.callbackURL || new URL("/", frontendOrigin).toString();
-          const email = ctx.body.email;
-          const errorCallbackURL = ctx.body.errorCallbackURL
-            ? new URL(ctx.body.errorCallbackURL, frontendOrigin).toString()
-            : undefined;
-          const requestSignUp = ctx.body.requestSignUp?.toString() || "false";
+          const absolute = (url: string | undefined) =>
+            url ? new URL(url, frontendOrigin).toString() : undefined;
 
-          const queryParams = new URLSearchParams({
-            callbackURL,
-            email,
-            ...(errorCallbackURL ? { errorCallbackURL } : {}),
-            ...(requestSignUp ? { requestSignUp } : {}),
-          });
-
-          const openidQueryParams = new URLSearchParams({
-            "openid.ns": "http://specs.openid.net/auth/2.0",
-            "openid.mode": "checkid_setup",
-            "openid.realm": apiOrigin,
-            "openid.identity":
-              "http://specs.openid.net/auth/2.0/identifier_select",
-            "openid.claimed_id":
-              "http://specs.openid.net/auth/2.0/identifier_select",
-            "openid.return_to": `${
-              ctx.context.baseURL
-            }/steam/callback?${queryParams.toString()}`,
-          });
-          const openidURL = new URL(
-            `/openid/login?${openidQueryParams.toString()}`,
-            `https://steamcommunity.com`,
+          const { state } = await generateState(
+            {
+              ...ctx,
+              body: {
+                callbackURL: absolute(ctx.body.callbackURL ?? "/"),
+                errorCallbackURL: absolute(ctx.body.errorCallbackURL),
+                newUserCallbackURL: absolute(ctx.body.newUserCallbackURL),
+                requestSignUp: ctx.body.requestSignUp,
+              },
+            },
+            { additionalData: { steamEmail: ctx.body.email } },
           );
 
           return ctx.json({
-            url: openidURL.toString(),
+            url: steamOpenIdLoginURL(ctx.context.baseURL, state),
             redirect: !ctx.body.disableRedirect,
           });
         },
       ),
 
       steamCallback: createAuthEndpoint(
-        "/steam/callback",
+        STEAM_CALLBACK_PATH,
         {
           method: "GET",
           query: z.object({
-            email: z
+            state: z
               .string()
-              .meta({ description: "The email to use for the user" })
-              .optional(),
-            errorCallbackURL: z
-              .string()
-              .meta({
-                description: "The URL to redirect to if an error occurs",
-              })
-              .optional(),
-            callbackURL: z
-              .string()
-              .meta({
-                description:
-                  "The URL to redirect to after the user is signed in",
-              })
-              .optional(),
-            newUserCallbackURL: z
-              .string()
-              .meta({
-                description: "The URL to redirect to if the user is new",
-              })
-              .optional(),
-            requestSignUp: z
-              .enum(["true", "false"])
-              .meta({
-                description:
-                  "Whether to sign up the user if disableImplicitSignUp is enabled",
-              })
-              .optional()
-              .default("false"),
-            linkAccount: z
-              .string()
-              .meta({
-                description: "Flag to indicate this is for account linking",
-              })
+              .meta({ description: "The state bound to this sign-in or link" })
               .optional(),
             "openid.ns": z
               .string()
@@ -299,98 +243,46 @@ export const steam = (config: SteamAuthPluginOptions) =>
           },
         },
         async (ctx) => {
-          const baseErrorURL =
-            ctx.context.options.onAPIError?.errorURL ||
+          const state = await parseState(ctx);
+          const defaultErrorURL =
+            ctx.context.options.onAPIError?.errorURL ??
             `${ctx.context.baseURL}/error`;
-          const baseOrigin = new URL(ctx.context.baseURL).origin;
+          const callbackURL = state.callbackURL;
+          const errorURL = state.errorURL ?? defaultErrorURL;
+          const newUserURL = state.newUserURL ?? callbackURL;
+          const steamEmail = z.string().safeParse(state.steamEmail).data;
 
-          if (!ctx?.request?.url) {
-            throw ctx.redirect(withError(baseErrorURL, "missing_request_url"));
+          if (!ctx.request) {
+            throw ctx.redirect(
+              withError(defaultErrorURL, "missing_request_url"),
+            );
           }
-
-          let {
-            email,
-            callbackURL = `${ctx.context.baseURL}/`,
-            errorCallbackURL = baseErrorURL,
-            newUserCallbackURL = callbackURL,
-            requestSignUp: requestSignUpString,
-            linkAccount,
-            ...params
-          } = ctx.query;
-
-          if (!callbackURL.startsWith("http")) {
-            callbackURL = new URL(callbackURL, ctx.context.baseURL).toString();
-          }
-          if (!errorCallbackURL.startsWith("http")) {
-            errorCallbackURL = new URL(
-              errorCallbackURL,
-              ctx.context.baseURL,
-            ).toString();
-          }
-          if (!newUserCallbackURL.startsWith("http")) {
-            newUserCallbackURL = new URL(
-              newUserCallbackURL,
-              ctx.context.baseURL,
-            ).toString();
-          }
-          const requestSignUp = requestSignUpString === "true";
-
-          const errorURL = errorCallbackURL || baseErrorURL;
 
           const trustedOrigins: string[] = (
             typeof ctx.context.options.trustedOrigins === "function"
               ? await ctx.context.options.trustedOrigins(ctx.request)
               : ctx.context.options.trustedOrigins || []
           ).filter((origin): origin is string => typeof origin === "string");
-
           const isMatch = wildcardMatch(trustedOrigins, { separator: "." });
-          const callbackOrigin = new URL(callbackURL).origin;
-
-          if (!isMatch(callbackOrigin)) {
-            ctx.context.logger.error(
-              "Steam callback URL not in trusted origins",
-              {
-                callbackURL,
-                callbackOrigin,
-                trustedOrigins,
-              },
-            );
-            throw ctx.redirect(withError(errorURL, "callback_url_not_trusted"));
+          const redirectTargets: [url: string, reason: string][] = [
+            [callbackURL, "callback_url_not_trusted"],
+            [newUserURL, "new_user_callback_url_not_trusted"],
+            [errorURL, "error_callback_url_not_trusted"],
+          ];
+          for (const [url, reason] of redirectTargets) {
+            if (!isMatch(new URL(url).origin)) {
+              ctx.context.logger.error(
+                "Steam callback URL not in trusted origins",
+                { url, reason, trustedOrigins },
+              );
+              throw ctx.redirect(withError(defaultErrorURL, reason));
+            }
           }
 
-          const newUserCallbackOrigin = new URL(newUserCallbackURL).origin;
-          if (!isMatch(newUserCallbackOrigin)) {
-            ctx.context.logger.error(
-              "Steam new user callback URL not in trusted origins",
-              {
-                newUserCallbackURL,
-                newUserCallbackOrigin,
-                trustedOrigins,
-              },
-            );
-            throw ctx.redirect(
-              withError(errorURL, "new_user_callback_url_not_trusted"),
-            );
-          }
-
-          const errorCallbackOrigin = new URL(errorCallbackURL).origin;
-          if (!isMatch(errorCallbackOrigin)) {
-            ctx.context.logger.error(
-              "Steam error callback URL not in trusted origins",
-              {
-                errorCallbackURL,
-                errorCallbackOrigin,
-                trustedOrigins,
-              },
-            );
-            throw ctx.redirect(
-              withError(errorURL, "error_callback_url_not_trusted"),
-            );
-          }
-
+          const { state: _state, ...params } = ctx.query;
           const assertion = checkSteamAssertion(
             params,
-            `${ctx.context.baseURL}/steam/callback`,
+            `${ctx.context.baseURL}${STEAM_CALLBACK_PATH}`,
             seenNonces,
           );
           if (!assertion.ok) {
@@ -415,7 +307,7 @@ export const steam = (config: SteamAuthPluginOptions) =>
 
           const verifyRes = await betterFetch<string>(
             `https://steamcommunity.com/openid/login?${new URLSearchParams(
-              params || {},
+              params,
             ).toString()}`,
             {
               method: "POST",
@@ -446,6 +338,65 @@ export const steam = (config: SteamAuthPluginOptions) =>
           seenNonces.record(assertion.nonce);
           const steamId = assertion.steamId;
 
+          if (state.link) {
+            const userId = state.link.userId;
+            const session = await getSessionFromCtx(ctx);
+            if (session?.user.id !== userId) {
+              throw ctx.redirect(
+                withError(errorURL, ACCOUNT_LINK_ERROR_CODES.sessionEnded),
+              );
+            }
+            const steamKey = { providerId: "steam", accountId: steamId };
+            const redirectForOwner = async () => {
+              const owner =
+                await ctx.context.internalAdapter.findAccountByKey(steamKey);
+              if (!owner) return undefined;
+              return owner.userId === userId
+                ? callbackURL
+                : withError(
+                    errorURL,
+                    ACCOUNT_LINK_ERROR_CODES.accountLinkedToOtherUser,
+                  );
+            };
+
+            const ownerRedirect = await redirectForOwner();
+            if (ownerRedirect) throw ctx.redirect(ownerRedirect);
+
+            const userAccounts =
+              await ctx.context.internalAdapter.findAccounts(userId);
+            if (userAccounts.some((linked) => linked.providerId === "steam")) {
+              throw ctx.redirect(
+                withError(
+                  errorURL,
+                  ACCOUNT_LINK_ERROR_CODES.providerAlreadyLinked,
+                ),
+              );
+            }
+
+            const created = await ctx.context.internalAdapter
+              .createAccount({ ...steamKey, userId })
+              .catch(async (error) => {
+                ctx.context.logger.error("Steam account link insert failed", {
+                  error,
+                  userId,
+                  steamId,
+                });
+                throw ctx.redirect(
+                  (await redirectForOwner()) ??
+                    withError(errorURL, "account_creation_failed"),
+                );
+              });
+            if (!created) {
+              throw ctx.redirect(
+                withError(
+                  errorURL,
+                  ACCOUNT_LINK_ERROR_CODES.providerAlreadyLinked,
+                ),
+              );
+            }
+            throw ctx.redirect(callbackURL);
+          }
+
           const profileRes = await betterFetch<{
             response: { players: SteamProfile[] };
           }>(
@@ -471,71 +422,14 @@ export const steam = (config: SteamAuthPluginOptions) =>
             throw ctx.redirect(withError(errorURL, "steam_profile_not_found"));
           }
 
-          // Handle account linking flow
-          if (linkAccount === "true") {
-            const session = await getSessionFromCtx(ctx);
-            if (!session) {
-              throw ctx.redirect(
-                withError(errorURL, "session_required_for_linking"),
-              );
-            }
-            const user = session.user;
-
-            // Check if account is already linked
-            const existingAccount =
-              await ctx.context.internalAdapter.findAccountByKey({
-                providerId: "steam",
-                accountId: steamId,
-              });
-            if (existingAccount) {
-              if (existingAccount.userId !== user.id) {
-                throw ctx.redirect(
-                  withError(
-                    errorURL,
-                    "account_already_linked_to_different_user",
-                  ),
-                );
-              }
-              // Account already linked to this user, redirect to success
-              throw ctx.redirect(callbackURL);
-            }
-
-            // Create the account link
-            const newAccount = await ctx.context.internalAdapter.createAccount({
-              userId: user.id,
-              providerId: "steam",
-              accountId: steamId,
-            });
-
-            if (!newAccount) {
-              throw ctx.redirect(
-                withError(errorURL, "account_creation_failed"),
-              );
-            }
-
-            // Update user info if configured
-            if (
-              ctx.context.options.account?.accountLinking
-                ?.updateUserInfoOnLink === true
-            ) {
-              await ctx.context.internalAdapter.updateUser(user.id, {
-                name: profile.personaname || user.name,
-                image: profile.avatarfull || user.image,
-              });
-            }
-
-            throw ctx.redirect(callbackURL || baseOrigin);
-          }
-
-          // Regular sign-in flow
-          if (!email) {
+          if (!steamEmail) {
             ctx.context.logger.error(
               `Email is required for sign in with steam`,
             );
             throw ctx.redirect(withError(errorURL, "email_required"));
           }
 
-          const isValidEmail = z.string().email().safeParse(email);
+          const isValidEmail = z.string().email().safeParse(steamEmail);
 
           // If no email, throw. We need this since Steam OAuth doesn't provide an email.
           if (!isValidEmail.success) {
@@ -556,20 +450,20 @@ export const steam = (config: SteamAuthPluginOptions) =>
           if (
             !account &&
             (typeof config.disableImplicitSignUp === "boolean"
-              ? config.disableImplicitSignUp && requestSignUp
+              ? config.disableImplicitSignUp && state.requestSignUp === true
               : true)
           ) {
             isNewUser = true;
             const userDetails = await config.mapProfileToUser?.({
               ...profile,
-              email,
+              email: steamEmail,
             });
 
             // The email is typed by the user and unverified, so never link
             // this Steam ID to the account that already owns it.
             const existingUser =
               await ctx.context.internalAdapter.findUserByEmail(
-                userDetails?.email || email,
+                userDetails?.email || steamEmail,
               );
             if (existingUser) {
               throw ctx.redirect(withError(errorURL, "email_in_use"));
@@ -579,7 +473,7 @@ export const steam = (config: SteamAuthPluginOptions) =>
               {
                 ...userDetails,
                 name: userDetails?.name || profile.personaname || "Unknown",
-                email: userDetails?.email || email,
+                email: userDetails?.email || steamEmail,
                 emailVerified: userDetails?.emailVerified || false,
                 image: userDetails?.image || profile.avatarfull || "",
               },
@@ -631,98 +525,7 @@ export const steam = (config: SteamAuthPluginOptions) =>
             user,
           });
 
-          throw ctx.redirect(
-            isNewUser
-              ? newUserCallbackURL || callbackURL || baseOrigin
-              : callbackURL || baseOrigin,
-          );
-        },
-      ),
-      linkAccountWithSteam: createAuthEndpoint(
-        "/link-social/steam",
-        {
-          method: "POST",
-          use: [sessionMiddleware],
-          metadata: {
-            openapi: {
-              description: "Link a Steam account to the current user",
-              responses: {
-                "200": {
-                  description: "Success",
-                  content: {
-                    "application/json": {
-                      schema: {
-                        type: "object",
-                        properties: {
-                          url: { type: "string" },
-                          redirect: { type: "boolean" },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          body: z.object({
-            callbackURL: z
-              .string()
-              .meta({
-                description:
-                  "The URL to redirect to after the user has linked their account.",
-              })
-              .optional(),
-            errorCallbackURL: z
-              .string()
-              .meta({
-                description: "The URL to redirect to if an error occurs.",
-              })
-              .optional(),
-            disableRedirect: z
-              .boolean()
-              .meta({ description: "Whether to disable redirect." })
-              .optional(),
-          }),
-        },
-        async (ctx) => {
-          if (config.accountLinking !== true) {
-            throw new APIError("BAD_REQUEST", {
-              message: "Account linking is disabled",
-            });
-          }
-
-          const apiOrigin = new URL(ctx.context.baseURL).origin;
-          const callbackURL = ctx.body.callbackURL || `${ctx.context.baseURL}/`;
-          const errorCallbackURL =
-            ctx.body.errorCallbackURL || `${ctx.context.baseURL}/error`;
-
-          const queryParams = new URLSearchParams({
-            callbackURL,
-            errorCallbackURL,
-            linkAccount: "true",
-          });
-
-          const openidQueryParams = new URLSearchParams({
-            "openid.ns": "http://specs.openid.net/auth/2.0",
-            "openid.mode": "checkid_setup",
-            "openid.realm": apiOrigin,
-            "openid.identity":
-              "http://specs.openid.net/auth/2.0/identifier_select",
-            "openid.claimed_id":
-              "http://specs.openid.net/auth/2.0/identifier_select",
-            "openid.return_to": `${
-              ctx.context.baseURL
-            }/steam/callback?${decodeURIComponent(queryParams.toString())}`,
-          });
-          const openidURL = new URL(
-            `/openid/login?${openidQueryParams.toString()}`,
-            `https://steamcommunity.com`,
-          );
-
-          return ctx.json({
-            url: openidURL.toString(),
-            redirect: !ctx.body.disableRedirect,
-          });
+          throw ctx.redirect(isNewUser ? newUserURL : callbackURL);
         },
       ),
     },

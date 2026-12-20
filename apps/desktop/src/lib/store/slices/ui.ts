@@ -19,6 +19,23 @@ export type AudioQuickFilter = "off" | "only" | "exclude";
 export type ContentType = "mod" | "sound" | "map" | "wip" | "collection";
 export type DatePeriod = "any" | "24h" | "7d" | "14d" | "28d" | "1y" | "custom";
 
+export enum ViewMode {
+  GRID = "grid",
+  LIST = "list",
+}
+
+// Collections come from their own catalog table, not the submissions.
+export type CatalogContentType = Exclude<ContentType, "collection">;
+
+type StoreViewModes = Record<CatalogContentType, ViewMode>;
+
+const DEFAULT_STORE_VIEW_MODES: StoreViewModes = {
+  mod: ViewMode.GRID,
+  sound: ViewMode.LIST,
+  map: ViewMode.GRID,
+  wip: ViewMode.GRID,
+};
+
 // The "Updated" and "Added" filters: a rolling window or a custom range.
 export type DateFilter = {
   period: DatePeriod;
@@ -57,6 +74,7 @@ const DEFAULT_EXPERIMENTAL_FEATURES = {
   "performance-configs": true,
   "cloud-backup": true,
   plugins: false,
+  squads: false,
 } satisfies Record<ExperimentalFeature, boolean>;
 
 const DEFAULT_FEATURES = {
@@ -110,6 +128,7 @@ export type UIState = {
   audioVolume: number; // Volume as percentage (0-100)
   modsFilters: ModsFilters;
   mapsFilters: ModsFilters;
+  storeViewModes: StoreViewModes;
   crosshairFilters: CrosshairFilters;
   hasCompletedOnboarding: boolean;
   // Sidebar entries marked "New" that the user has opened at least once.
@@ -135,6 +154,7 @@ export type UIState = {
   resetModsFilters: () => void;
   updateMapsFilters: (filters: Partial<ModsFilters>) => void;
   resetMapsFilters: () => void;
+  setStoreViewMode: (contentType: CatalogContentType, mode: ViewMode) => void;
   updateCrosshairFilters: (filters: Partial<CrosshairFilters>) => void;
   resetCrosshairFilters: () => void;
   setHasCompletedOnboarding: (completed: boolean) => void;
@@ -179,6 +199,7 @@ const DEFAULT_CROSSHAIR_FILTERS: CrosshairFilters = {
 export const uiDeepMergeKeys = [
   "modsFilters",
   "mapsFilters",
+  "storeViewModes",
   "crosshairFilters",
   "experimentalFeatures",
   "features",
@@ -193,6 +214,7 @@ export const createUISlice: StateCreator<State, [], [], UIState> = (set) => ({
   audioVolume: 50, // Default to 50%
   modsFilters: DEFAULT_MODS_FILTERS,
   mapsFilters: DEFAULT_MODS_FILTERS,
+  storeViewModes: DEFAULT_STORE_VIEW_MODES,
   crosshairFilters: DEFAULT_CROSSHAIR_FILTERS,
   hasCompletedOnboarding: false,
   seenNavItems: {},
@@ -244,6 +266,11 @@ export const createUISlice: StateCreator<State, [], [], UIState> = (set) => ({
   resetMapsFilters: () =>
     set(() => ({
       mapsFilters: DEFAULT_MODS_FILTERS,
+    })),
+
+  setStoreViewMode: (contentType: CatalogContentType, mode: ViewMode) =>
+    set((state) => ({
+      storeViewModes: { ...state.storeViewModes, [contentType]: mode },
     })),
 
   updateCrosshairFilters: (filters: Partial<CrosshairFilters>) =>

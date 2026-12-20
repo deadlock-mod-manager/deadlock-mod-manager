@@ -161,7 +161,7 @@ export const NukeReinstallDialog = ({
   const chooseFiles = (remoteId: string) => {
     const mod = localMods.find((m) => m.remoteId === remoteId);
     if (mod) {
-      void performInstall(mod, "reinstall");
+      void performInstall(mod, { entryPoint: "reinstall" });
     }
   };
 

@@ -113,7 +113,7 @@ export const STALE_MOD_DAYS = 30;
 
 /** Top-downloaded mods per category each weekly featured pick is drawn from. */
 export const FEATURED_POOL_SIZE = 20;
-/** Trending = updated within this window, ranked by downloads. */
+/** Trending = released within this window, ranked by downloads per day. */
 export const TRENDING_WINDOW_DAYS = 30;
 export const TRENDING_LIMIT = 8;
 
@@ -132,6 +132,7 @@ export const EXPERIMENTAL_FEATURES = [
   "performance-configs",
   "cloud-backup",
   "plugins",
+  "squads",
 ] as const;
 
 // Features outside mod management that users can turn off from Settings to
@@ -157,3 +158,9 @@ export const LIVE_BRIDGE_LINK = "local://dmm-live-bridge";
 
 export const isLiveBridge = (mod: { remoteUrl: string }): boolean =>
   mod.remoteUrl === LIVE_BRIDGE_LINK;
+
+/** Marks the Squads icon HUD, which next-match skins add and remove. */
+export const SQUADS_HUD_LINK = "local://dmm-squads-hud";
+
+export const isSquadsHud = (mod: { remoteUrl: string }): boolean =>
+  mod.remoteUrl === SQUADS_HUD_LINK;

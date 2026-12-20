@@ -3,6 +3,9 @@ import { platform } from "@tauri-apps/plugin-os";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
+import { useWardrobeAvailable } from "@/components/wardrobe/use-wardrobe-available";
+import { isExperimentalFeatureOn } from "@/lib/features";
+import { nextMatchSkinsSupported } from "@/lib/next-match-skins";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import {
   SETTINGS_SEARCH_INDEX,
@@ -10,6 +13,7 @@ import {
   searchSettings,
 } from "@/lib/settings-search";
 import { usePersistedStore } from "@/lib/store";
+import { useBuilderSites } from "@/hooks/use-forge-bridge";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 
 const SEARCH_HINT_MIN_VISITS = 3;
@@ -21,9 +25,15 @@ type SettingsSearchProps = {
 };
 
 export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
+  const { data: builders } = useBuilderSites();
   const pluginsEnabled = useFeatureEnabled("plugins");
   const autoexecEnabled = useFeatureEnabled("autoexec");
   const skinsEnabled = useFeatureEnabled("skins");
+  const wardrobeAvailable = useWardrobeAvailable();
+  const showSwapSettings = wardrobeAvailable && nextMatchSkinsSupported();
+  const experimentalFeatures = usePersistedStore(
+    (state) => state.experimentalFeatures,
+  );
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -43,10 +53,35 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
         (section.id !== "match-sync" || isMatchSyncBuilt()) &&
         (section.tab !== "plugin" || pluginsEnabled) &&
         (section.tab !== "autoexec" || autoexecEnabled) &&
-        (section.id !== "hero-skins" || skinsEnabled),
+        (section.id !== "hero-skins" || skinsEnabled || showSwapSettings) &&
+        (!section.experimental ||
+          isExperimentalFeatureOn(
+            { experimentalFeatures },
+            section.experimental,
+          )),
     );
-    return searchSettings(query, (key) => t(key), sections, platform());
-  }, [query, t, pluginsEnabled, autoexecEnabled, skinsEnabled]);
+    const translate = (key: string) =>
+      key === "builders.settingsDescription" && builders
+        ? [
+            t(key),
+            ...builders.flatMap((site) => [
+              site.name,
+              site.id,
+              ...site.origins,
+            ]),
+          ].join(" ")
+        : t(key);
+    return searchSettings(query, translate, sections, platform(), skinsEnabled);
+  }, [
+    builders,
+    query,
+    t,
+    pluginsEnabled,
+    autoexecEnabled,
+    skinsEnabled,
+    showSwapSettings,
+    experimentalFeatures,
+  ]);
 
   useEffect(() => {
     const focusOnFind = (event: KeyboardEvent) => {

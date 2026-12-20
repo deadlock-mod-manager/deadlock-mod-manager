@@ -6,10 +6,4 @@ import type { Position } from "./Position";
 /**
  * Document node (root)
  */
-export type DocumentNode = {
-  type: NodeType;
-  start: Position;
-  end: Position;
-  raw: string;
-  children: Array<AstNode>;
-};
+export type DocumentNode = { type: NodeType, start: Position, end: Position, raw: string, children: Array<AstNode>, };

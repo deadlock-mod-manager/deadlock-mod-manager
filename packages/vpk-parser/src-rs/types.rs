@@ -61,6 +61,9 @@ pub struct VpkParseOptions {
     pub last_modified: Option<DateTime<Utc>>,
     pub include_merkle: bool,
     pub include_entries: bool,
+    /// Rejects a VPK whose header declares a directory tree longer than this
+    /// many bytes, before the tree is read. `None` applies no limit.
+    pub max_directory_bytes: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

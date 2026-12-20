@@ -54,6 +54,27 @@ export const preparePaginatedGroupsWorld = async (world: CreatedWorld) => {
   );
 };
 
+export const OVERFLOW_GROUP_NAMES = Array.from(
+  { length: 40 },
+  (_, index) => `Overflow group ${String(index + 1).padStart(2, "0")}`,
+);
+const OVERFLOW_GROUPS = OVERFLOW_GROUP_NAMES.map((name, index) => ({
+  id: `e2e-overflow-group-${index + 1}`,
+  name,
+  modIds: index === 0 ? [...ALPHA_MODS] : [],
+  collapsed: index !== 0,
+}));
+
+export const prepareOverflowGroupsWorld = (world: CreatedWorld) =>
+  prepareInstalledProfiles(
+    world,
+    [
+      { profile: ALPHA, modIds: ALPHA_MODS, modGroups: OVERFLOW_GROUPS },
+      { profile: BETA, modIds: GROUP_BETA_MODS },
+    ],
+    ALPHA.id,
+  );
+
 export const prepareGroupedIdentificationWorld = (world: CreatedWorld) =>
   prepareInstalledProfiles(
     world,

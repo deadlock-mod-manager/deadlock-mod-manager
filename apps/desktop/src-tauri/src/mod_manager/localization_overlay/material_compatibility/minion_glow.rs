@@ -186,7 +186,7 @@ pub(super) fn build(resources: &ResourceSnapshot, paths: &[String]) -> Result<As
         return Err(invalid("Ambiguous unit material roles"));
       }
       let output = edit::bind_variants(&model, &old, &binding, &roles, &ids).map_err(invalid)?;
-      log::info!(
+      log::debug!(
         "Material migration recipe={RECIPE} source={SOURCE_PREFIX} unit={name} model={model_path} material={} isolated_meshes={selected_meshes}",
         target.material
       );

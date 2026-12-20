@@ -39,9 +39,13 @@ describe("stats season and date range", () => {
       async () => {
         await $(RANGE).click();
         await $(SEASON).click();
-        const options = await $$('[role="option"]').map((option) =>
-          option.getText(),
-        );
+        // Options read as empty while the list is still fading in.
+        const options = await browser.waitUntil(async () => {
+          const texts = await $$('[role="option"]').map((option) =>
+            option.getText(),
+          );
+          return texts.length > 0 && texts.every(Boolean) && texts;
+        });
         expect(options).toHaveLength(2);
         expect(options[0]).toMatch(/^Beta Season 2[\s\S]*present$/);
         expect(options[1]).toMatch(/^Beta Season 1/);
@@ -66,7 +70,9 @@ describe("stats season and date range", () => {
     await step("a start date replaces the season", async () => {
       await setDate('[data-testid="stats-since"]', "2026-10-26");
       await expect($(RANGE)).toHaveText(expect.stringContaining("Since"));
-      await expect($(SEASON)).toHaveText("Choose a season");
+      await expect($(SEASON)).toHaveText("Choose a season", {
+        ignoreCase: true,
+      });
       await expectRecord("3W 2L");
     });
 

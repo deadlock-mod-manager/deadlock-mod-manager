@@ -13,6 +13,7 @@ import {
 } from "@deadlock-mods/ui/components/tooltip";
 import { EyeOff, MoreHorizontal, Trash2 } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 
 interface HeroModActionsMenuProps {
   hero: string;
@@ -20,7 +21,7 @@ interface HeroModActionsMenuProps {
   /** Takes it off this hero's list without touching the download. */
   onRemove: () => void;
   onDelete: () => void;
-  variant: "secondary" | "ghost";
+  className?: string;
 }
 
 export const HeroModActionsMenu = ({
@@ -28,7 +29,7 @@ export const HeroModActionsMenu = ({
   disabled,
   onRemove,
   onDelete,
-  variant,
+  className,
 }: HeroModActionsMenuProps) => {
   const { t } = useTranslation();
 
@@ -39,12 +40,12 @@ export const HeroModActionsMenu = ({
           <DropdownMenuTrigger asChild>
             <Button
               aria-label={t("skins.modActions")}
-              className='h-7 w-7 data-[state=open]:opacity-100'
+              className={cn("h-7 w-7", className)}
               disabled={disabled}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
               size='icon'
-              variant={variant}>
+              variant='ghost'>
               <MoreHorizontal className='h-3.5 w-3.5' />
             </Button>
           </DropdownMenuTrigger>

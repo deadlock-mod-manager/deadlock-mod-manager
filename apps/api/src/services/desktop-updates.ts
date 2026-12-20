@@ -1,9 +1,7 @@
+import { ProviderError } from "@deadlock-mods/common";
+import type { Logger } from "@deadlock-mods/logging";
 import { z } from "zod";
-import { logger as mainLogger } from "../lib/logger";
-
-const logger = mainLogger.child().withContext({
-  service: "desktop-updates",
-});
+import type { GitHubReleasesService } from "./github-releases";
 
 // Kaspersky flags desktop processes that poll GitHub release downloads
 // (NetTool.GitHubGetRepo.HTTP.C&C), so the app checks for updates through the
@@ -16,7 +14,11 @@ const UPSTREAM_TIMEOUT = 10 * 1000;
 
 export const UPDATE_CHANNELS = ["stable", "nightly"] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
-export const UPDATE_MANIFESTS = ["latest.json", "latest-cef.json"] as const;
+export const UPDATE_MANIFESTS = [
+  "latest.json",
+  "latest-cef.json",
+  "latest-macos.json",
+] as const;
 export type UpdateManifestName = (typeof UPDATE_MANIFESTS)[number];
 
 const CHANNEL_PATHS = {
@@ -33,6 +35,9 @@ const UpdateManifestSchema = z
     ),
   })
   .passthrough();
+const StableManifestSchema = UpdateManifestSchema.extend({
+  version: z.string().regex(/^v?\d+\.\d+\.\d+$/),
+});
 type UpdateManifest = z.infer<typeof UpdateManifestSchema>;
 
 interface CacheEntry {
@@ -41,16 +46,16 @@ interface CacheEntry {
 }
 
 export class DesktopUpdatesService {
-  private static instance: DesktopUpdatesService;
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inFlight = new Map<string, Promise<UpdateManifest>>();
 
-  static getInstance(): DesktopUpdatesService {
-    if (!DesktopUpdatesService.instance) {
-      DesktopUpdatesService.instance = new DesktopUpdatesService();
-    }
-    return DesktopUpdatesService.instance;
-  }
+  constructor(
+    private readonly logger: Logger,
+    private readonly releases: Pick<
+      GitHubReleasesService,
+      "latestStableMacTag"
+    >,
+  ) {}
 
   async getManifest(
     channel: UpdateChannel,
@@ -78,19 +83,40 @@ export class DesktopUpdatesService {
   ): Promise<UpdateManifest> {
     const key = `${channel}/${name}`;
     try {
-      const response = await fetch(
+      const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT);
+      let response = await fetch(
         `${RELEASES_URL}/${CHANNEL_PATHS[channel]}/${name}`,
-        { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT) },
+        { signal },
       );
-      if (!response.ok) {
-        throw new Error(`GitHub responded with status ${response.status}`);
+      // Stable can publish before the Mac runner finishes. Nightly replaces its old tag.
+      if (
+        response.status === 404 &&
+        channel === "stable" &&
+        name === "latest-macos.json"
+      ) {
+        const tag = await this.releases.latestStableMacTag();
+        if (tag) {
+          response = await fetch(
+            `${RELEASES_URL}/download/${encodeURIComponent(tag)}/${name}`,
+            { signal },
+          );
+        }
       }
-      const manifest = UpdateManifestSchema.parse(await response.json());
+      if (!response.ok) {
+        throw new ProviderError(
+          `GitHub responded with status ${response.status}`,
+        );
+      }
+      const schema =
+        channel === "stable" && name === "latest.json"
+          ? StableManifestSchema
+          : UpdateManifestSchema;
+      const manifest = schema.parse(await response.json());
       this.cache.set(key, { manifest, timestamp: Date.now() });
       return manifest;
     } catch (error) {
       const stale = this.cache.get(key);
-      logger
+      this.logger
         .withMetadata({ channel, name, servedStale: Boolean(stale) })
         .withError(error)
         .warn("Failed to fetch updater manifest from GitHub");

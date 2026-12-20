@@ -100,7 +100,7 @@ pub async fn delete_profile_folder(
   get_download_manager(app_handle)
     .await
     .cancel_profile_downloads(&profile_folder)
-    .await;
+    .await?;
 
   let mod_manager = MANAGER.lock().unwrap();
   let base = mod_manager.get_addons_path(Some(&profile_folder))?;
@@ -125,6 +125,8 @@ pub async fn switch_profile(
 ) -> Result<(), Error> {
   crate::game_guard::ensure_game_idle_locked("switch_profile", guard_permit.as_deref())?;
   log::info!("Switching to profile folder: {profile_folder:?}");
+  // Only once the switch may go ahead: a refused one keeps the session's skins.
+  crate::squads::overlay::remove_for_profile_switch();
 
   let mut mod_manager = MANAGER.lock().unwrap();
   mod_manager.migrate_profile_to_shards(profile_folder.clone())?;

@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::errors::Error;
+use crate::mod_manager::filesystem_helper::filenames_ignore_case;
 use crate::mod_manager::repair_backup::create_repair_backup;
 use crate::mod_manager::shard::{
   CLEAR_STAGING_DIR, ProfileBase, REORDER_STAGING_DIR, ShardIndex, ShardLocator,
@@ -81,10 +82,10 @@ fn rebuild_manifest(
         .filter(|file| {
           if normalized.contains('/') {
             file.to_wire() == normalized
-              || (cfg!(windows) && file.to_wire().eq_ignore_ascii_case(&normalized))
+              || (filenames_ignore_case() && file.to_wire().eq_ignore_ascii_case(&normalized))
           } else {
             file.filename == normalized
-              || (cfg!(windows) && file.filename.eq_ignore_ascii_case(&normalized))
+              || (filenames_ignore_case() && file.filename.eq_ignore_ascii_case(&normalized))
           }
         })
         .collect();
@@ -197,7 +198,8 @@ fn staging_folders(base: &ProfileBase) -> Result<(Vec<String>, Vec<String>), Err
   Ok((pending, recovered))
 }
 
-fn untracked_files(
+/// The VPKs in the profile that no manifest entry owns, by wire name.
+pub(crate) fn untracked_files(
   base: &ProfileBase,
   manifest: &ProfileVpkManifest,
 ) -> Result<Vec<String>, Error> {
@@ -213,7 +215,7 @@ fn untracked_files(
       .into_iter()
       .map(|file| file.to_wire())
       .filter(|file| {
-        if cfg!(windows) {
+        if filenames_ignore_case() {
           !owned.iter().any(|name| name.eq_ignore_ascii_case(file))
         } else {
           !owned.contains(file)
@@ -545,9 +547,9 @@ mod tests {
     assert!(!backups.exists());
   }
 
-  #[cfg(windows)]
+  #[cfg(any(windows, target_os = "macos"))]
   #[test]
-  fn manifest_ownership_respects_windows_filename_case() {
+  fn manifest_ownership_ignores_filename_case_where_the_filesystem_does() {
     let temp = tempfile::tempdir().unwrap();
     let (base, backups) = world(&temp);
     write(&base, "local-abc_SKIN.vpk", b"owned");

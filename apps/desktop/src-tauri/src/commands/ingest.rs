@@ -15,7 +15,7 @@ pub struct IngestStatus {
 
 #[tauri::command]
 pub async fn trigger_cache_scan() -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
   log::info!("Triggering cache scan");
@@ -32,11 +32,9 @@ pub async fn trigger_cache_scan() -> Result<(), Error> {
 
 #[tauri::command]
 pub async fn start_cache_watcher() -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
-  log::info!("Starting cache watcher");
-
   let cache_dir = ingest_tool::get_cache_directory()
     .ok_or_else(|| Error::InvalidInput("Could not find Steam cache directory".to_string()))?;
 
@@ -44,7 +42,7 @@ pub async fn start_cache_watcher() -> Result<(), Error> {
     .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
     .is_err()
   {
-    log::warn!("Cache watcher is already running");
+    log::debug!("Cache watcher is already running");
     return Ok(());
   }
 
@@ -121,13 +119,11 @@ pub async fn get_ingest_status() -> Result<IngestStatus, Error> {
 
 #[tauri::command]
 pub async fn initialize_ingest_tool() -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     return Ok(());
   }
-  log::info!("Initializing ingest tool on startup");
-
   if INGEST_WATCHER_RUNNING.load(Ordering::Relaxed) {
-    log::warn!("Cache watcher is already running, skipping initialization");
+    log::debug!("Cache watcher is already running");
     return Ok(());
   }
 
@@ -139,12 +135,9 @@ pub async fn initialize_ingest_tool() -> Result<(), Error> {
     }
   };
 
-  log::info!("Found cache directory: {}", cache_dir.display());
-
-  log::info!("Running initial cache scan");
+  log::debug!("Scanning Steam cache directory: {}", cache_dir.display());
   ingest_tool::initial_cache_dir_ingest(&cache_dir).await;
 
-  log::info!("Starting cache watcher");
   let generation = INGEST_WATCHER_GEN.fetch_add(1, Ordering::Relaxed) + 1;
   INGEST_WATCHER_RUNNING.store(true, Ordering::Relaxed);
 
@@ -162,6 +155,6 @@ pub async fn initialize_ingest_tool() -> Result<(), Error> {
     }
   });
 
-  log::info!("Ingest tool initialized successfully");
+  log::info!(generation; "Started Steam cache watcher");
   Ok(())
 }

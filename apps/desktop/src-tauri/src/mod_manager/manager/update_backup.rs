@@ -293,7 +293,10 @@ impl ModManager {
       for name in &backed_up.parked {
         let destination = base.join(name);
         if !destination.exists() {
-          fs::copy(mod_dir.join(PARKED_DIR).join(name), destination)?;
+          crate::mod_manager::atomic_file::copy(
+            &mod_dir.join(PARKED_DIR).join(name),
+            &destination,
+          )?;
         }
       }
     }

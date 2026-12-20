@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.4 AS builder
+FROM oven/bun:1.5.0 AS builder
 
 WORKDIR /usr/src/app
 
@@ -12,7 +12,7 @@ ARG NODE_VERSION=26.13.1
 RUN curl -L https://raw.githubusercontent.com/tj/n/master/bin/n -o n && \
     bash n $NODE_VERSION && \
     rm n && \
-    npm install -g n pnpm@12.9.0
+    npm install -g n pnpm@12.26.0
 
 # Copy package configuration files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.mjs turbo.json ./
@@ -47,7 +47,7 @@ COPY apps/desktop/public/whats-new ./apps/desktop/public/whats-new
 RUN pnpm --filter @deadlock-mods/www build
 
 # Runtime stage - Minimal image with only runtime dependencies
-FROM oven/bun:1.4.4-slim AS runtime
+FROM oven/bun:1.5.0-slim AS runtime
 
 # Create non-root user first
 RUN groupadd -r appuser && useradd -r -g appuser appuser
@@ -69,7 +69,7 @@ ARG NODE_VERSION=26.13.1
 RUN curl -L https://raw.githubusercontent.com/tj/n/master/bin/n -o n && \
     bash n $NODE_VERSION && \
     rm n && \
-    npm install -g n pnpm@12.9.0
+    npm install -g n pnpm@12.26.0
 
 # Switch to non-root user before copying files
 USER appuser

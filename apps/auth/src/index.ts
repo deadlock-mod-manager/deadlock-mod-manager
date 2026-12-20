@@ -4,11 +4,12 @@ import "reflect-metadata";
 import "./instrument";
 
 import { prometheus } from "@hono/prometheus";
-import { sentry } from "@hono/sentry";
 import { createObservabilityStack, type AppEnv } from "@deadlock-mods/logging";
-import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
+import {
+  exitProcess,
+  registerProcessHandlers,
+} from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
-import { serveStatic } from "hono/bun";
 import { cors } from "hono/cors";
 import { etag } from "hono/etag";
 import { requestId } from "hono/request-id";
@@ -16,7 +17,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { trimTrailingSlash } from "hono/trailing-slash";
 import { auth } from "./lib/auth";
 import { handleAuthRequest } from "./lib/auth/token-handler";
-import { SENTRY_OPTIONS } from "./lib/constants";
+import { createClientRouter } from "./lib/client-router";
 import container from "./lib/container";
 import { env } from "./lib/env";
 import { logger, loggerContext, wideEventContext } from "./lib/logger";
@@ -45,9 +46,6 @@ app.use(
     allowHeaders: ["Content-Type", "Authorization"],
     credentials: true,
   }),
-  sentry({
-    ...SENTRY_OPTIONS,
-  }),
   etag(),
   secureHeaders(),
   trimTrailingSlash(),
@@ -73,6 +71,9 @@ app.get("/metrics", printMetrics);
 app.on(["POST", "GET"], "/api/auth/**", (c) => handleAuthRequest(c.req.raw));
 
 app.get("/login", async (c, next) => {
+  const prompt = c.req.query("prompt")?.split(" ") ?? [];
+  if (prompt.includes("login")) return next();
+
   const returnTo = c.req.query("returnTo") || "/";
   const baseURL = env.BETTER_AUTH_URL || `http://localhost:${env.PORT}`;
 
@@ -91,8 +92,7 @@ app.get("/login", async (c, next) => {
   return next();
 });
 
-app.use("/assets/*", serveStatic({ root: "./dist/client/" }));
-app.get("*", serveStatic({ path: "./dist/client/index.html" }));
+app.route("/", createClientRouter("./dist/client"));
 
 const main = async () => {
   registerProcessHandlers(logger);
@@ -104,10 +104,10 @@ const main = async () => {
 
   logger.withMetadata({ port: server.port }).info("Auth server started");
 
-  const shutdown = (signal: NodeJS.Signals) => {
+  const shutdown = async (signal: NodeJS.Signals) => {
     logger.withMetadata({ signal }).info("Auth server shutting down");
-    server.stop();
-    process.exit(0);
+    await server.stop();
+    await exitProcess(0);
   };
 
   process.on("SIGTERM", () => shutdown("SIGTERM"));
@@ -115,8 +115,8 @@ const main = async () => {
 };
 
 if (import.meta.main) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.withError(error).error("Error starting the application");
-    process.exit(1);
+    await exitProcess(1);
   });
 }

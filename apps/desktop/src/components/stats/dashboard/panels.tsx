@@ -197,13 +197,11 @@ const PANELS = {
     skeleton: ProfileSkeleton,
     needsAccount: true,
     needsHistory: true,
-    render: ({ account, accounts, onSelectAccount, stats, rankAssets }) => (
+    render: ({ account, stats, rankAssets }) => (
       <ProfilePanel
         account={account}
-        accounts={accounts}
         heroes={stats.heroes}
         matches={stats.matches}
-        onSelectAccount={onSelectAccount}
         profile={stats.profile}
         rank={stats.rank}
         rankAssets={rankAssets}
@@ -333,8 +331,7 @@ const PANELS = {
     needsHistory: false,
     tab: {
       icon: LiveTabIcon,
-      activeClassName:
-        "data-[state=active]:has-[[data-live]]:border-red-400/25",
+      activeClassName: "data-[state=active]:has-[[data-live]]:border-b-red-400",
       toolbar: LiveToolbar,
     },
     render: () => <LiveScoreboardPanel />,

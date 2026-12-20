@@ -1,5 +1,41 @@
 # @deadlock-mods/lockdex
 
+## 0.5.1
+
+### Patch Changes
+
+- 3b0dc33: Recover bot and lockdex Redis writes after a failover, except cache writes
+- Updated dependencies [bde85d3]
+- Updated dependencies [980177c]
+  - @deadlock-mods/distributed-lock@1.0.18
+  - @deadlock-mods/vpk-parser@1.1.2
+
+## 0.5.0
+
+### Minor Changes
+
+- eac0355: Add a Mod Sources page to browse and preview community mod sources
+
+### Patch Changes
+
+- 55d2924: Trace each request as one Sentry transaction and keep request secrets out of it
+- eac0355: Bound archive extraction and VPK parsing against decompression bombs
+- 56938d2: Identify service builds by Git revision in diagnostics and error reports
+- Updated dependencies [f93c634]
+- Updated dependencies [eac0355]
+- Updated dependencies [cb61c00]
+- Updated dependencies [da57863]
+- Updated dependencies [eac0355]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/instrumentation@0.1.17
+  - @deadlock-mods/database@2.7.0
+  - @deadlock-mods/shared@2.7.0
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/vpk-parser@1.1.1
+  - @deadlock-mods/logging@0.2.1
+  - @deadlock-mods/distributed-lock@1.0.17
+  - @deadlock-mods/queue@0.2.2
+
 ## 0.4.5
 
 ### Patch Changes

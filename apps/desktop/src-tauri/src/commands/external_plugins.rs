@@ -9,22 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::State;
 
-fn ensure_supported() -> Result<(), Error> {
-  if cfg!(feature = "cef") {
-    return Err(Error::InvalidInput(
-      "External plugins are not supported on the CEF runtime yet".into(),
-    ));
-  }
-  if !cfg!(windows) {
-    return Err(Error::InvalidInput(
-      "External plugin isolation is currently verified only on Windows".into(),
-    ));
-  }
-  Ok(())
-}
-
 fn ensure_enabled(host: &PluginHost) -> Result<(), Error> {
-  ensure_supported()?;
   if !host.runtime_enabled() {
     return Err(Error::InvalidInput("Plugins are disabled".into()));
   }
@@ -36,9 +21,6 @@ pub async fn external_plugins_set_enabled(
   host: State<'_, Arc<PluginHost>>,
   enabled: bool,
 ) -> Result<(), Error> {
-  if enabled {
-    ensure_supported()?;
-  }
   let host = Arc::clone(&host);
   blocking(move || {
     host.set_runtime_enabled(enabled);

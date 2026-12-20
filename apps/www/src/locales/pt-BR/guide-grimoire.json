@@ -141,7 +141,7 @@
       },
       "tech": {
         "title": "Por baixo dos panos",
-        "body": "O Deadlock Mod Manager é feito com Tauri e usa o webview do seu sistema. O Grimoire é um app Electron que vem com seu próprio Chromium."
+        "body": ""
       }
     },
     "sources": "Com base no README, na documentação e nos lançamentos de cada projeto em outubro de 2026. Viu algo desatualizado? <link>Avise a gente</link>."

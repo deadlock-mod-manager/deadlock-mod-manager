@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import {
   mkdir,
   readFile,
@@ -23,9 +23,15 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPOSITORY_ROOT = path.resolve(HERE, "../../../..");
 export const WORLDS_ROOT = path.join(REPOSITORY_ROOT, ".e2e", "worlds");
-// The launcher DMM resolves inside the Steam root on this platform.
-export const STEAM_LAUNCHER =
-  process.platform === "win32" ? "steam.exe" : "steam.sh";
+
+export const expectedSteamLauncher = (steamRoot: string) => {
+  // NixOS needs the nixpkgs wrapper on PATH to run Steam.
+  if (process.platform === "linux" && existsSync("/etc/NIXOS")) return "steam";
+  return path.join(
+    steamRoot,
+    process.platform === "win32" ? "steam.exe" : "steam.sh",
+  );
+};
 
 const safeId = (value: string): string => {
   const normalized = value
@@ -210,12 +216,13 @@ export const removeOwnedWorld = async (directory: string): Promise<void> => {
   });
 };
 
+const isMissingEntry = (error: Error): boolean =>
+  "code" in error && error.code === "ENOENT";
+
 export const collectFileInventory = async (
   root: string,
 ): Promise<Record<string, string>> => {
   const inventory: Record<string, string> = {};
-  const isMissingEntry = (error: Error): boolean =>
-    "code" in error && error.code === "ENOENT";
   const visit = async (directory: string): Promise<void> => {
     let entries;
     try {
@@ -240,7 +247,7 @@ export const collectFileInventory = async (
             break;
           } catch (error) {
             if (error instanceof Error && isMissingEntry(error)) break;
-            // WebView2 can release its file handles shortly after WDIO exits.
+            // Chromium can release its file handles shortly after WDIO exits.
             // Retry the read, never omit a locked file from the inventory.
             if (
               error instanceof Error &&

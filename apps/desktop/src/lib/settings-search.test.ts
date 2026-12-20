@@ -14,7 +14,6 @@ const i18n = createInstance();
 await i18n.init({
   lng: "en",
   resources: { en: { translation: en } },
-  showSupportNotice: false,
 });
 const translate = (key: string) => i18n.t(key);
 
@@ -112,6 +111,11 @@ describe("searchSettings", () => {
   });
 
   it("finds source actions in their settings section", () => {
+    for (const query of ["DeadlockForge", "mod builders"]) {
+      expect(searchSettings(query, translate)).toContainEqual(
+        expect.objectContaining({ tab: "application", sectionId: "system" }),
+      );
+    }
     for (const query of ["add source", "remove source"]) {
       expect(searchSettings(query, translate)).toContainEqual(
         expect.objectContaining({ tab: "mods", sectionId: "mod-sources" }),
@@ -131,11 +135,33 @@ describe("searchSettings by platform", () => {
     expect(titlesFor("tray", "windows")).toContain("settings.closeToTray");
   });
 
-  it("hides the Linux GPU toggle elsewhere", () => {
-    expect(titlesFor("gpu", "windows")).not.toContain(
-      "settings.linuxGpuCompat",
-    );
-    expect(titlesFor("gpu", "linux")).toContain("settings.linuxGpuCompat");
+  it("finds the Wardrobe controls on Windows even when the Hero Skins page is hidden", () => {
+    for (const query of [
+      "next match",
+      "pause while matchmaking",
+      "in-game portraits",
+    ]) {
+      const results = searchSettings(
+        query,
+        translate,
+        SETTINGS_SEARCH_INDEX,
+        "windows",
+        false,
+      );
+      expect(results).toContainEqual(
+        expect.objectContaining({ tab: "mods", sectionId: "hero-skins" }),
+      );
+      expect(titlesFor(query, "linux")).not.toContain(results[0].titleKey);
+    }
+    expect(
+      searchSettings(
+        "several skins",
+        translate,
+        SETTINGS_SEARCH_INDEX,
+        "windows",
+        false,
+      ),
+    ).toEqual([]);
   });
 
   it("skips a whole section limited to other platforms", () => {

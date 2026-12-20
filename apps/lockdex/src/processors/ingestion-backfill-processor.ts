@@ -5,7 +5,7 @@ import { ingestionStats } from "@/lib/metrics";
 import { archiveExtractorFactory } from "@/services/archive";
 import { modFileProcessingQueue } from "@/services/queue";
 import type { IngestionBackfillJobData } from "@/types/jobs";
-import { MAX_FILE_SIZE } from "./mod-file-processor";
+import { MAX_FILE_SIZE } from "@/lib/constants";
 
 // More than the workers finish between runs, so they never sit idle
 const TARGET_QUEUE_DEPTH = 300;

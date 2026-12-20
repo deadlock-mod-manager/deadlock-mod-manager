@@ -89,7 +89,8 @@ export const FoundryExportSheet = ({ onClose }: { onClose: () => void }) => {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
+      // A dialog over the sheet takes its own Escape and marks it handled.
+      if (event.key === "Escape" && !event.defaultPrevented && !busy) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

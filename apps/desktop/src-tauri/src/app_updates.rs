@@ -40,7 +40,7 @@ impl UpdateContext {
     };
     Self {
       channel,
-      runtime: if cfg!(feature = "cef") { "cef" } else { "wry" },
+      runtime: "cef",
       installer,
       target,
     }
@@ -51,11 +51,22 @@ fn is_nightly(version: &semver::Version) -> bool {
   version.pre.as_str().starts_with("nightly.")
 }
 
-/// Nightly offers newer builds, plus older nightlies to an installed nightly so
-/// a reset nightly base version (#784) still reaches existing testers. An
-/// installed stable build is never offered anything older than itself.
-fn nightly_offers_release(current: &semver::Version, release: &semver::Version) -> bool {
-  release > current || (is_nightly(current) && is_nightly(release) && release != current)
+/// Both channels offer newer builds. Nightly also offers older nightlies to an
+/// installed nightly so a reset nightly base version (#784) still reaches
+/// existing testers. Stable also offers its latest release to an installed
+/// nightly, so switching back to stable leaves nightly right away. An installed
+/// stable build is never offered anything older than itself.
+fn channel_offers_release(
+  channel: UpdateChannel,
+  current: &semver::Version,
+  release: &semver::Version,
+) -> bool {
+  release > current
+    || (is_nightly(current)
+      && match channel {
+        UpdateChannel::Nightly => is_nightly(release) && release != current,
+        UpdateChannel::Stable => !is_nightly(release),
+      })
 }
 
 #[derive(Serialize)]
@@ -117,10 +128,10 @@ pub async fn check_app_update(webview: tauri::Webview<AppRuntime>) -> UpdateChec
         .collect::<Result<Vec<_>, _>>()?;
       builder = builder.endpoints(endpoints)?;
     }
-    if context.channel == UpdateChannel::Nightly {
-      builder = builder
-        .version_comparator(|current, release| nightly_offers_release(&current, &release.version));
-    }
+    let channel = context.channel;
+    builder = builder.version_comparator(move |current, release| {
+      channel_offers_release(channel, &current, &release.version)
+    });
     builder.build()?.check().await
   };
   let outcome = match check.await {
@@ -187,7 +198,8 @@ mod tests {
   #[test]
   fn nightly_offers_older_builds_only_from_one_nightly_to_another() {
     let offers = |current: &str, release: &str| {
-      nightly_offers_release(
+      channel_offers_release(
+        UpdateChannel::Nightly,
         &semver::Version::parse(current).unwrap(),
         &semver::Version::parse(release).unwrap(),
       )
@@ -201,6 +213,21 @@ mod tests {
     assert!(!offers(nightly, nightly));
     assert!(offers(nightly, "2.4.0-nightly.20261107.12345678"));
     assert!(offers("2.5.0-nightly.20261101.0abc1234", nightly));
+  }
+
+  #[test]
+  fn stable_takes_an_installed_nightly_back_to_the_latest_stable() {
+    let offers = |current: &str, release: &str| {
+      channel_offers_release(
+        UpdateChannel::Stable,
+        &semver::Version::parse(current).unwrap(),
+        &semver::Version::parse(release).unwrap(),
+      )
+    };
+    let nightly = "2.4.0-nightly.20261213.fb4b17c";
+    assert!(offers(nightly, "2.3.0"));
+    assert!(offers(nightly, "2.4.0"));
+    assert!(!offers("2.3.1", "2.3.0"));
   }
 
   #[test]

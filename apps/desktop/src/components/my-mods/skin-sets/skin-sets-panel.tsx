@@ -73,7 +73,7 @@ export const SkinSetsPanel = () => {
       (c) => c.modId === candidate.modId && c.model === candidate.model,
     );
     if (!name) return candidate.vpkLabel;
-    return siblings.length > 1 ? `${name} · ${candidate.vpkLabel}` : name;
+    return siblings.length > 1 ? `${name} (${candidate.vpkLabel})` : name;
   };
 
   const build = useMutation({

@@ -1,6 +1,7 @@
 use crate::app_runtime::{AppHandle, AppRuntime};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 use tauri::{Emitter, Manager};
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -19,13 +20,11 @@ pub const EVENT_FORGE_LAUNCH: &str = "forge-launch-requested";
 pub const EVENT_REMOTE_INSTALL_PAIR: &str = "remote-install-pair-requested";
 pub const EVENT_SOURCE_INSTALL_REQUESTED: &str = "source-install-requested";
 pub const EVENT_NATIVE_SOURCE_LINK: &str = "native-source-link-requested";
+pub const EVENT_ACCOUNT_LINK_RESULT: &str = "account-link-result";
 
 pub const PATH_OIDC_CALLBACK: &str = "//auth/callback";
 pub const PATH_LEGACY_AUTH_CALLBACK: &str = "//auth-callback";
-
-/// Fired by deadlockforge.net when its 1-click button cannot find the bridge.
-/// Brings the app up and asks whether to turn 1-click installs on.
-pub const PATH_FORGE_LAUNCH: &str = "//forge/launch";
+pub const PATH_ACCOUNT_LINKED: &str = "//auth/linked";
 
 /// GameBanana's Pair button sends `registerKey,{memberID},{secretKey}`.
 pub const REMOTE_INSTALL_PAIR_PREFIX: &str = "registerKey,";
@@ -43,6 +42,12 @@ pub fn parse_query_params(query: &str) -> HashMap<String, String> {
       Some((key, value))
     })
     .collect()
+}
+
+/// The query of an `auth/linked` deep link, empty when it has none.
+pub fn account_linked_query(data_part: &str) -> Option<&str> {
+  let (path, query) = data_part.split_once('?').unwrap_or((data_part, ""));
+  (path.trim_end_matches('/') == PATH_ACCOUNT_LINKED).then_some(query)
 }
 
 pub fn strip_scheme(url: &str) -> Option<&str> {
@@ -124,6 +129,34 @@ pub fn validate_mod_deep_link(data_part: &str) -> Option<(String, String, String
   Some((download_url.to_string(), mod_type, mod_id))
 }
 
+/// The mod link that started the app. It arrives before the window listens for
+/// `deep-link-received`, so it waits here until the window takes it.
+static STARTUP_MOD_LINK: Mutex<Option<DeepLinkData>> = Mutex::new(None);
+
+/// Holds a mod installation link for the window; returns false for any other link.
+fn hold_startup_mod_link(url: &str) -> bool {
+  let Some((download_url, mod_type, mod_id)) = strip_scheme(url).and_then(validate_mod_deep_link)
+  else {
+    return false;
+  };
+  *STARTUP_MOD_LINK
+    .lock()
+    .unwrap_or_else(PoisonError::into_inner) = Some(DeepLinkData {
+    download_url,
+    mod_type,
+    mod_id,
+  });
+  true
+}
+
+/// The mod link that started the app, handed out once.
+pub fn take_startup_mod_link() -> Option<DeepLinkData> {
+  STARTUP_MOD_LINK
+    .lock()
+    .unwrap_or_else(PoisonError::into_inner)
+    .take()
+}
+
 /// Returns (member_id, secret_key) for a GameBanana Remote Install pair link.
 pub fn parse_remote_install_pair(data_part: &str) -> Option<(u32, String)> {
   let (member_id, secret_key) = data_part
@@ -161,6 +194,19 @@ pub fn handle_deep_link_url(
     }
   };
 
+  if let Some(query) = account_linked_query(data_part) {
+    let params = parse_query_params(query);
+    emit_to_main_window(
+      app_handle,
+      EVENT_ACCOUNT_LINK_RESULT,
+      serde_json::json!({
+        "provider": params.get("provider"),
+        "result": params.get("result"),
+      }),
+    )?;
+    return Ok(());
+  }
+
   if data_part.starts_with(PATH_OIDC_CALLBACK) {
     if let Some(query_start) = data_part.find('?') {
       let query = &data_part[query_start + 1..];
@@ -192,8 +238,20 @@ pub fn handle_deep_link_url(
     return Ok(());
   }
 
-  if data_part.starts_with(PATH_FORGE_LAUNCH) {
-    emit_to_main_window(app_handle, EVENT_FORGE_LAUNCH, ())?;
+  if let Some(query) = crate::sync::links::callback_query(data_part) {
+    crate::sync::login::handle_callback(app_handle, &parse_query_params(query));
+    return Ok(());
+  }
+
+  if let Some(query) = crate::sync::links::join_query(data_part) {
+    crate::sync::links::handle_join(app_handle, &parse_query_params(query));
+    return Ok(());
+  }
+
+  if let Some(site) = crate::builder_sites::launch_id(data_part) {
+    if crate::builder_sites::queue_launch(site) {
+      emit_to_main_window(app_handle, EVENT_FORGE_LAUNCH, ())?;
+    }
     return Ok(());
   }
 
@@ -279,15 +337,36 @@ pub fn handle_deep_link_url(
   Ok(())
 }
 
+#[cfg(any(target_os = "linux", test))]
+mod linux;
+
 pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Error>> {
   #[cfg(target_os = "linux")]
-  {
-    if std::env::var_os("FLATPAK_ID").is_none() {
+  match linux::handler_action(
+    crate::flatpak::running_in_flatpak(),
+    app.env().appimage.is_some(),
+    cfg!(debug_assertions),
+    &linux::data_dirs(
+      app.path().data_dir().ok(),
+      std::env::var_os("XDG_DATA_DIRS").as_deref(),
+    ),
+  ) {
+    linux::HandlerAction::Register => {
       log::info!("[DeepLink] Registering deep link protocols...");
       if let Err(e) = app.deep_link().register_all() {
         log::error!("[DeepLink] Failed to register protocols: {e}");
       }
-    } else {
+    }
+    linux::HandlerAction::RemoveLegacyHandler => {
+      log::info!("[DeepLink] Using packaged desktop-file protocol associations");
+      for scheme in SCHEMES {
+        let scheme = scheme.trim_end_matches(':');
+        if let Err(e) = app.deep_link().unregister(scheme) {
+          log::error!("[DeepLink] Failed to remove legacy handler for {scheme}: {e}");
+        }
+      }
+    }
+    linux::HandlerAction::UseFlatpakDesktopFile => {
       log::info!("[DeepLink] Using Flatpak desktop-file protocol associations");
     }
   }
@@ -309,6 +388,10 @@ pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Err
       urls.len()
     );
     for url in urls {
+      if hold_startup_mod_link(url.as_ref()) {
+        log::info!("[DeepLink] Holding the startup mod link for the window");
+        continue;
+      }
       if let Err(e) = handle_deep_link_url(handle, url.as_ref()) {
         log::error!("[DeepLink] Failed to handle startup deep link: {e}");
       }
@@ -330,7 +413,11 @@ pub fn setup(app: &tauri::App<AppRuntime>) -> Result<(), Box<dyn std::error::Err
 
 #[cfg(test)]
 mod tests {
-  use super::{PATH_FORGE_LAUNCH, parse_remote_install_pair, strip_scheme, validate_mod_deep_link};
+  use super::{
+    account_linked_query, hold_startup_mod_link, parse_query_params, parse_remote_install_pair,
+    strip_scheme, take_startup_mod_link, validate_mod_deep_link,
+  };
+  use crate::sync::links::join_query;
 
   #[test]
   fn recognises_the_forge_launch_url_the_site_fires() {
@@ -338,7 +425,36 @@ mod tests {
     // the path silently stops the 1-click button from waking the app.
     let stripped =
       strip_scheme("deadlock-mod-manager://forge/launch").expect("scheme should be recognised");
-    assert!(stripped.starts_with(PATH_FORGE_LAUNCH));
+    assert_eq!(
+      crate::builder_sites::launch_id(stripped).unwrap(),
+      "deadlockforge"
+    );
+  }
+
+  #[test]
+  fn routes_the_squad_invite_link_the_landing_page_opens() {
+    // The sync server's /join page builds this URL with URLSearchParams.
+    let stripped = strip_scheme(
+      "deadlock-mod-manager://sync/join?server=https%3A%2F%2Fsync.example.com&code=Ab3_dE-fGh1jKl2mNo3p",
+    )
+    .expect("scheme should be recognised");
+    let params = parse_query_params(join_query(stripped).expect("join path"));
+    assert_eq!(params["server"], "https://sync.example.com");
+    assert_eq!(params["code"], "Ab3_dE-fGh1jKl2mNo3p");
+    assert!(validate_mod_deep_link(stripped).is_none());
+  }
+
+  #[test]
+  fn routes_the_account_linked_link_the_done_page_opens() {
+    let stripped =
+      strip_scheme("deadlock-mod-manager://auth/linked?provider=discord&result=conflict")
+        .expect("scheme should be recognised");
+    let params = parse_query_params(account_linked_query(stripped).expect("linked path"));
+    assert_eq!(params["provider"], "discord");
+    assert_eq!(params["result"], "conflict");
+    assert_eq!(account_linked_query("//auth/linked"), Some(""));
+    assert!(account_linked_query("//auth/callback?code=x").is_none());
+    assert!(account_linked_query("//auth/linkedx?provider=steam").is_none());
   }
 
   #[test]
@@ -346,6 +462,21 @@ mod tests {
     assert!(validate_mod_deep_link("https://gamebanana.com/mmdl/12,Mod,42").is_some());
     let sound = validate_mod_deep_link("https://files.gamebanana.com/mmdl/13,Sound,42").unwrap();
     assert_eq!(sound.1, "sound");
+  }
+
+  #[test]
+  fn holds_a_startup_mod_link_until_the_window_takes_it() {
+    assert!(!hold_startup_mod_link(
+      "deadlock-mod-manager://forge/launch"
+    ));
+    assert!(take_startup_mod_link().is_none());
+
+    assert!(hold_startup_mod_link(
+      "deadlock-modmanager:https://gamebanana.com/mmdl/12,Mod,42"
+    ));
+    let link = take_startup_mod_link().expect("the mod link should wait for the window");
+    assert_eq!(link.mod_id, "42");
+    assert!(take_startup_mod_link().is_none());
   }
 
   #[test]

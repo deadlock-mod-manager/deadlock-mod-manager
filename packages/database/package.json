@@ -1,8 +1,10 @@
 {
   "name": "@deadlock-mods/database",
-  "version": "2.6.1",
+  "version": "2.7.0",
   "exports": {
-    ".": "./src/client.ts"
+    ".": "./src/client.ts",
+    "./schema/source-directory": "./src/schema/source-directory.ts",
+    "./schema/mod-licenses": "./src/schema/mod-licenses.ts"
   },
   "scripts": {
     "test": "bun test",
@@ -11,7 +13,9 @@
     "db:generate": "dotenv -e ../../.env -- drizzle-kit generate",
     "db:push": "dotenv -e ../../.env -- drizzle-kit push",
     "db:studio": "dotenv -e ../../.env -- drizzle-kit studio",
-    "db:seed": "dotenv -e ../../.env -- bun run ./src/seed.ts"
+    "db:seed": "dotenv -e ../../.env -- bun run ./src/seed.ts",
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*",

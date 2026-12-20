@@ -10,9 +10,9 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 For Linux users, we provide a complete Nix flake that sets up your entire development environment with all required dependencies in a reproducible way.
 
 <Callout type='info'>
-  This setup is currently only available on Linux due to Tauri's dependency on
-  GTK and WebKit. After setting up Nix, follow the general [Development
-  Setup](/developer-docs/development-setup) guide for the remaining steps.
+  This setup is available on Linux. After setting up Nix, follow the
+  [Development Setup](/developer-docs/development-setup) guide for the remaining
+  steps.
 </Callout>
 
 ## Why Use Nix?
@@ -151,8 +151,6 @@ Now follow the [Development Setup](/developer-docs/development-setup) guide for:
 - Setting up the database
 - Starting the development server
 
-All system dependencies (Rust, Node.js, GTK, WebKit, etc.) are already provided by Nix!
-
 </Step>
 
 </Steps>
@@ -165,14 +163,13 @@ The Nix flake automatically provides:
 
 - **Rust toolchain** (stable latest) with rust-analyzer and clippy
 - **Node.js 26** with pnpm 12 and bun
-- **Code quality tools**: biome, turbo, lefthook
+- **Development tools**: Turbo and Lefthook
 
 ### System Libraries
 
 All required libraries for Tauri development:
 
-- GTK3 and WebKit2GTK 4.1
-- GStreamer (for media playback)
+- GTK4 for CEF
 - Cairo, Pango, GDK-PixBuf
 - OpenSSL, bzip2
 
@@ -190,7 +187,7 @@ All required libraries for Tauri development:
 
 ## Building the Nix Package
 
-You can build a standalone Nix package of the desktop application:
+The `nightly` package builds the desktop app with Chromium (CEF). Its sandbox requires unprivileged user namespaces. If your system restricts them, use the distribution package instead. On Wayland, enable XWayland before running the app.
 
 ```bash
 # Build the nightly package
@@ -229,14 +226,13 @@ This uses `nixpkgs-fmt` to ensure consistent formatting.
 
 The Nix development shell automatically sets up several environment variables:
 
-| Variable                          | Value                                                       | Purpose                |
-| --------------------------------- | ----------------------------------------------------------- | ---------------------- |
-| `DATABASE_URL`                    | `postgresql://turborepo:123456789@localhost:5435/turborepo` | Database connection    |
-| `REDIS_URL`                       | `redis://localhost:6379`                                    | Redis connection       |
-| `NODE_ENV`                        | `development`                                               | Node.js environment    |
-| `CARGO_HOME`                      | `$PWD/.cargo`                                               | Cargo cache directory  |
-| `RUST_BACKTRACE`                  | `1`                                                         | Enable Rust backtraces |
-| `WEBKIT_DISABLE_COMPOSITING_MODE` | `1`                                                         | WebKit optimization    |
+| Variable         | Value                                                       | Purpose                |
+| ---------------- | ----------------------------------------------------------- | ---------------------- |
+| `DATABASE_URL`   | `postgresql://turborepo:123456789@localhost:5435/turborepo` | Database connection    |
+| `REDIS_URL`      | `redis://localhost:6379`                                    | Redis connection       |
+| `NODE_ENV`       | `development`                                               | Node.js environment    |
+| `CARGO_HOME`     | `$PWD/.cargo`                                               | Cargo cache directory  |
+| `RUST_BACKTRACE` | `1`                                                         | Enable Rust backtraces |
 
 ## Troubleshooting
 
@@ -296,7 +292,7 @@ See [`.github/workflows/nix-test.yml`](https://github.com/deadlock-mod-manager/d
 - [NixOS Manual](https://nixos.org/manual/nix/stable/)
 - [Nix Flakes Documentation](https://nix.dev/concepts/flakes)
 - [direnv Documentation](https://direnv.net/)
-- [Tauri Prerequisites](https://v2.tauri.app/start/prerequisites/)
+- [Tauri Prerequisites](https://v3.tauri.app/start/prerequisites/)
 
 ## Contributing to the Nix Setup
 

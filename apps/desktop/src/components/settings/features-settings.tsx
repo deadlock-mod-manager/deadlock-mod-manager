@@ -1,4 +1,3 @@
-import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   ChartLineUpIcon,
@@ -16,6 +15,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  ExperimentalBadge,
+  FeatureBadge,
+} from "@/components/shared/experimental-badge";
 import { FeatureToggleRow } from "@/components/settings/feature-toggle-row";
 import { MinimalModeCard } from "@/components/settings/minimal-mode-card";
 import { useFeatureLeftovers } from "@/hooks/use-feature-leftovers";
@@ -60,26 +63,18 @@ const applyChange = (state: State, change: FeatureChange): State =>
         features: { ...state.features, [change.feature]: change.enabled },
       };
 
-const BADGE_CLASS = "px-1.5 py-0 text-[10px] uppercase tracking-wide";
-
 const featureBadge = (
   t: TFunction,
   { paused, flagOff }: { paused: boolean; flagOff: boolean },
   onOpenExperimental: () => void,
 ): ReactNode => {
   if (paused) {
-    return (
-      <Badge className={BADGE_CLASS} variant='outline'>
-        {t("optionalFeatures.pausedBadge")}
-      </Badge>
-    );
+    return <FeatureBadge>{t("optionalFeatures.pausedBadge")}</FeatureBadge>;
   }
   if (!flagOff) return null;
   return (
     <>
-      <Badge className={BADGE_CLASS} variant='outline'>
-        {t("optionalFeatures.experimentalBadge")}
-      </Badge>
+      <ExperimentalBadge />
       <Button
         className='h-auto p-0 text-xs'
         onClick={onOpenExperimental}

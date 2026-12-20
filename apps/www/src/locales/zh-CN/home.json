@@ -1,179 +1,180 @@
 {
   "meta": {
-    "title": "",
-    "description": "",
-    "descriptionLatest": ""
+    "title": "Deadlock Mod Manager | 安装与管理 Deadlock 模组",
+    "description": "免费、开源的 Valve 游戏 Deadlock 模组管理器。在 Windows 与 Linux 上浏览 GameBanana 模组、一键安装并轻松管理皮肤与音效。",
+    "descriptionLatest": "适用于 Windows 与 Linux 的免费开源 Deadlock 模组管理器。一键安装 GameBanana 模组、皮肤与音效。最新版本：v{{version}}。"
   },
   "hero": {
-    "latestUpdate": "",
-    "title": "",
-    "subtitle": "",
-    "allDownloads": "",
+    "latestUpdate": "查看最新版本的更新内容",
+    "title": "玩转 Deadlock 模组，<br/><accent>从此告别繁琐。</accent>",
+    "subtitle": "轻点几下即可查找、安装并更新模组。同一款应用即可一站式管理英雄皮肤、准星与主题。",
+    "allDownloads": "所有下载",
     "facts": {
-      "free": "",
-      "platforms": "",
-      "signed": ""
+      "free": "免费且开源",
+      "platforms": "Windows 与 Linux",
+      "platformsWithMac": "Windows、macOS 与 Linux",
+      "signed": "已签名安装程序"
     },
-    "screenshotAlt": "",
+    "screenshotAlt": "Deadlock Mod Manager 中的模组商店界面，正在下载模组",
     "toast": {
-      "installing": "",
-      "installed": "",
-      "ready": ""
+      "installing": "正在安装模组",
+      "installed": "模组已安装",
+      "ready": "{{name}} 已准备就绪。"
     },
     "commissions": {
-      "title": "",
-      "body": ""
+      "title": "想要一款尚不存在的皮肤？",
+      "body": "在 Discord 或网站上向模组作者发起定制委托。"
     }
   },
   "partners": {
-    "title": ""
+    "title": "我们的合作伙伴"
   },
   "tour": {
-    "eyebrow": "",
-    "title": "",
-    "description": "",
-    "slidesLabel": "",
+    "eyebrow": "在线预览",
+    "title": "下载前先体验一下",
+    "description": "体验应用的交互式演示：模拟安装模组、切换界面主题或配置准星。",
+    "slidesLabel": "应用使用方式",
     "slides": {
       "find": {
-        "title": "",
-        "body": ""
+        "title": "查找模组",
+        "body": "在模组商店中搜索、按英雄筛选，一键即可安装。"
       },
       "launch": {
-        "title": "",
-        "body": ""
+        "title": "启动模组版游戏",
+        "body": "点击“启动模组版游戏”，应用将在游戏启动前自动加载你的模组。"
       },
       "theme": {
-        "title": "",
-        "body": ""
+        "title": "打造专属风格",
+        "body": "为每位英雄搭配心仪皮肤，并为应用挑选个性主题。"
       }
     },
-    "mobileNote": ""
+    "mobileNote": "在电脑上可以直接在此处点击体验在线预览。"
   },
   "trust": {
-    "title": "",
+    "title": "它如何处理你的游戏文件",
     "does": {
-      "heading": "",
+      "heading": "它会做什么",
       "items": {
-        "copies": "",
-        "backups": "",
-        "vanilla": ""
+        "copies": "将 .vpk 模组文件复制到你的 addons 文件夹",
+        "backups": "在更新模组前备份，并可在“设置”中还原",
+        "vanilla": "支持随时以纯净模式启动游戏"
       }
     },
     "never": {
-      "heading": "",
+      "heading": "它绝不会做什么",
       "items": {
-        "patches": "",
-        "others": "",
-        "analytics": ""
+        "patches": "修改 Deadlock 游戏可执行文件",
+        "others": "改变其他玩家在局内看到的内容",
+        "analytics": "未经你主动同意发送分析数据"
       }
     },
     "openSource": {
-      "title": "",
-      "body": "",
-      "github": "",
-      "transparency": ""
+      "title": "开源项目",
+      "body": "源代码基于 GPL-3.0 协议托管在 GitHub 上，社区成员也在 Crowdin 上协助完成多语言翻译。",
+      "github": "在 GitHub 上查看",
+      "transparency": "透明度"
     }
   },
   "themes": {
-    "title": "",
-    "description": "",
-    "screenshotAlt": "",
-    "pickerLabel": "",
-    "tryInPreview": "",
-    "builderHint": ""
+    "title": "自定义应用外观",
+    "description": "挑选社区打造的精美主题，或在主题构建器中亲手制作并分享文件给好友。",
+    "screenshotAlt": "应用了 {{theme}} 主题的 Deadlock Mod Manager 界面",
+    "pickerLabel": "主题",
+    "tryInPreview": "在预览中试用 {{theme}}",
+    "builderHint": "{{description}} 你可以在“设置”中找到主题构建器。"
   },
   "skins": {
-    "title": "",
-    "body": "",
-    "link": ""
+    "title": "来自社区的英雄皮肤",
+    "body": "选择一位英雄，在 3D 预览中查看皮肤效果并一键应用。想亲手制作？只需将模型导入模组工坊。皮肤仅在本地客户端生效，其他玩家看到的仍是默认模型。",
+    "link": "了解英雄皮肤工作原理"
   },
   "stats": {
-    "label": "",
+    "label": "统计",
     "downloads": {
-      "label": "",
-      "value": "",
-      "note": ""
+      "label": "应用下载量",
+      "value": "{{value}}+",
+      "note": "所有版本累计"
     },
     "users": {
-      "label": "",
-      "note": ""
+      "label": "注册用户",
+      "note": "截至目前累计注册"
     },
     "release": {
-      "label": "",
-      "note": ""
+      "label": "最新版本",
+      "note": "查看发行说明"
     },
     "price": {
-      "label": "",
-      "value": "",
-      "note": ""
+      "label": "价格",
+      "value": "免费",
+      "note": "自诞生起始终开源"
     }
   },
   "tools": {
-    "title": "",
+    "title": "站内免费工具",
     "items": {
       "randomizer": {
-        "title": "",
-        "description": ""
+        "title": "随机生成器",
+        "description": "为下一场比赛随机抽取一位英雄"
       },
       "crosshair": {
-        "title": "",
-        "description": ""
+        "title": "准星生成器",
+        "description": "自定义准星并一键复制配置"
       },
       "vpk": {
-        "title": "",
-        "description": ""
+        "title": "VPK 分析器",
+        "description": "查看 .vpk 文件内部结构"
       },
       "kv": {
-        "title": "",
-        "description": ""
+        "title": "KV 解析器",
+        "description": "解析并查看 Valve KeyValues 文件"
       }
     }
   },
   "faq": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
+    "eyebrow": "需要帮助？",
+    "title": "常见问题",
+    "intro": "这里没找到答案？不妨查阅<docs>文档</docs>或在 <discord>Discord</discord> 上向我们提问。",
     "items": {
       "what": {
-        "question": "",
-        "answer": ""
+        "question": "什么是 Deadlock Mod Manager？",
+        "answer": "一款小巧的桌面应用，让 Deadlock 模组管理变得轻松简单。无需手动操作游戏文件夹，即可浏览、安装并管理模组。"
       },
       "install": {
-        "question": "",
+        "question": "如何安装模组？",
         "steps": {
-          "download": "",
-          "detect": "",
-          "browse": "",
-          "install": ""
+          "download": "下载并打开 Deadlock Mod Manager。",
+          "detect": "应用会自动检测 Deadlock 安装位置，你也可以在“设置”中手动指定文件夹。",
+          "browse": "浏览模组商店并点击“下载”。",
+          "install": "应用会自动将模组安装到正确位置，无需任何手动操作。"
         }
       },
       "safe": {
-        "question": "",
-        "answer": ""
+        "question": "使用模组安全吗？",
+        "answer": "本应用仅将 .vpk 文件复制到游戏的 addons 文件夹中，绝不会修改 Deadlock 游戏可执行文件。默认情况下，应用会在更新模组前自动备份；你也可以在“设置”中手动创建备份，并随时以纯净模式启动游戏。皮肤仅在本地客户端生效，而模组本身由社区制作，因此建议只使用你信任的模组。"
       },
       "uninstall": {
-        "question": "",
-        "answer": ""
+        "question": "如何卸载模组？",
+        "answer": "打开模组库移除不需要的模组，或在“设置”中使用“清除所有模组”。"
       },
       "platforms": {
-        "question": "",
-        "answer": ""
+        "question": "支持哪些平台？",
+        "answer": "支持 Windows 与 Linux。在 Linux 上，你可以通过我们的 APT 仓库（Ubuntu/Debian）、AUR（Arch）、nixpkgs 或 Flatpak 安装包进行安装。"
       },
       "bug": {
-        "question": "",
-        "answer": ""
+        "question": "我发现了 Bug，该如何反馈？",
+        "answer": "请在我们的 <link>GitHub 仓库</link>提交 Issue，并附上复现步骤、预期结果与实际发生的情况。"
       },
       "docs": {
-        "question": "",
-        "answer": ""
+        "question": "在哪里可以查看更详细的文档？",
+        "answer": "<docs>文档站点</docs>提供了详细指南、教程与技术参考。"
       },
       "officialSkins": {
-        "question": "",
-        "answer": ""
+        "question": "Deadlock 会有官方皮肤吗？",
+        "answer": "Deadlock 仍在持续开发中。即便未来推出官方饰品，本应用仍将继续支持社区创作的内容。"
       },
       "skinsVisible": {
-        "question": "",
-        "answer": ""
+        "question": "其他玩家能看到我安装的皮肤吗？",
+        "answer": "不能。皮肤仅在本地客户端生效，其他玩家看到的仍是默认模型与贴图。"
       }
     }
   }

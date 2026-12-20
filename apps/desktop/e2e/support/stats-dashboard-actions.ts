@@ -3,7 +3,7 @@ import type { ChainablePromiseElement } from "webdriverio";
 import { z } from "zod";
 import { step } from "./evidence";
 import { readPersistedDocument } from "./observations";
-import { navigate, reveal, waitForDisplayed } from "./ui";
+import { navigate, openMenu, reveal, waitForDisplayed } from "./ui";
 
 export const DEFAULT_TAB_IDS = [
   "overview",
@@ -253,21 +253,6 @@ export const resetToDefault = () =>
 
 const menuItem = (label: string) =>
   $(`//*[@role="menuitem" and normalize-space()="${label}"]`);
-
-/**
- * Radix menus open on pointerdown, which a WebDriver click does not deliver
- * reliably; like the ordering menu elsewhere in the suite, focus the trigger
- * and open it from the keyboard.
- */
-export const openMenu = async (trigger: ChainablePromiseElement) => {
-  await trigger.waitForClickable();
-  await trigger.click();
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await expect(trigger).toBeFocused();
-    await browser.keys("ArrowDown");
-  }
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
-};
 
 /** Picks a menu entry; an entry with a submenu is opened from the keyboard. */
 const pickMenuItem = async (label: string, opensSubmenu: boolean) => {

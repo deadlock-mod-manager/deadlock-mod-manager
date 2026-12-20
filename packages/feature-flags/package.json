@@ -1,13 +1,14 @@
 {
   "name": "@deadlock-mods/feature-flags",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "private": true,
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit"
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*",

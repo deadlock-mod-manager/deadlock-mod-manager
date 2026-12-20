@@ -1,341 +1,341 @@
 {
   "meta": {
-    "title": "",
-    "description": ""
+    "title": "Deadlock Mod Manager V2 全新特性",
+    "description": "从零重构的 Deadlock Mod Manager V2：可修复过时模组的模组健康检查、无惧游戏更新的模组加载机制、本地化的 GameBanana 模组目录、冲突检测、崩溃排查、故障模组定位工具、统计数据与全新主题。"
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "download": "",
-    "changelog": ""
+    "eyebrow": "Deadlock Mod Manager 2.0",
+    "title": "从零全面重构",
+    "intro": "V2 能够修复因游戏更新而失效的模组，并在两个模组修改同一文件时及时提醒你。如果游戏启动时崩溃，它会列出近期变更内容。模组商店现已直接搜索保存在你电脑上的 GameBanana 本地目录。",
+    "download": "下载 V2",
+    "changelog": "完整更新日志"
   },
   "nav": {
-    "label": "",
-    "more": "",
-    "upgrade": "",
-    "fixes": ""
+    "label": "本页目录",
+    "more": "更多内容",
+    "upgrade": "从 V1 升级",
+    "fixes": "问题修复"
   },
   "features": {
     "updates": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "游戏更新",
+      "title": "游戏更新后，模组照常运行",
+      "body": "当应用处于打开状态时，一旦 Steam 更新或其他工具重写了 gameinfo.gi，它会自动察觉、告知你有多少个已启用的模组停止加载，并支持一键重新应用。",
       "points": {
-        "layout": "",
-        "patchNotes": "",
-        "inGame": "",
-        "vanilla": ""
+        "layout": "全新的附加文件目录结构打破了原有的 99 个文件上限",
+        "patchNotes": "在主页直接查看 Valve 的最新更新日志",
+        "inGame": "Deadlock 运行期间默认阻止修改模组，除非你手动关闭该保护",
+        "vanilla": "可选功能：游戏关闭后自动恢复为纯净版，以便下次直接从 Steam 启动时不加载任何模组"
       }
     },
     "health": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "模组健康",
+      "title": "让老旧模组重获新生",
+      "body": "每次 Deadlock 更新都可能导致部分模组失效。V2 会将你已安装的每个模组与你电脑上的当前游戏版本进行比对，并针对当前版本自动修复可验证的问题——甚至包括早已失效的老旧模组，且绝不会改动你的原始模组文件。",
       "points": {
-        "when": "",
-        "fix": "",
-        "undo": "",
-        "local": ""
+        "when": "在你安装或修改模组后，以及每次游戏更新后自动运行，同时覆盖已启用与已禁用的模组",
+        "fix": "可在模组库的顶部横幅一键修复所有模组，或在单个模组的详情页与右键菜单中单独修复，也可以在启动游戏时自动完成修复",
+        "undo": "修复内容存放在独立层中，因此点击“使用原始文件”即可将任意模组还原为作者发布时的原样",
+        "local": "所有处理均在你的电脑本地完成，各项选择会按配置文件分别保存"
       },
-      "repairsTitle": "",
+      "repairsTitle": "可修复的项目",
       "repairs": {
         "camera": {
-          "title": "",
-          "body": ""
+          "title": "视角与瞄准",
+          "body": "将旧版英雄皮肤的视角与瞄准点调整到当前游戏版本预期的位置。"
         },
         "animations": {
-          "title": "",
-          "body": ""
+          "title": "动画与移动",
+          "body": "修复动画绑定，避免英雄出现滑步、定格或跳过动画等问题。"
         },
         "appearance": {
-          "title": "",
-          "body": ""
+          "title": "颜色与贴图",
+          "body": "修复与当前游戏版本不匹配、导致显示异常偏色的材质。"
         },
         "model": {
-          "title": "",
-          "body": ""
+          "title": "模型",
+          "body": "将模型重定向至游戏当前读取的路径，让你的皮肤正常显示而非回退为默认外观。"
         },
         "gameData": {
-          "title": "",
-          "body": ""
+          "title": "技能、属性与文本",
+          "body": "当多个模组修改同一份游戏数据时，自动合并其中的技能、属性与文本更改。"
         }
       },
-      "caveat": "",
+      "caveat": "并非所有问题都能被自动修复。包含自定义骨骼绑定或自定义动画的模组可能仍需原作者更新。",
       "invite": {
-        "title": "",
-        "body": "",
-        "send": "",
-        "docs": ""
+        "title": "有已经放弃使用的失效模组？",
+        "body": "先安装试试看检查能发现什么。如果修复后依然无法正常工作，欢迎将它发给我们，帮助我们教检查工具学会修复这类问题。",
+        "send": "通过 Discord 发送模组给我们",
+        "docs": "了解修复原理"
       }
     },
     "store": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "模组商店",
+      "title": "将 GameBanana 的 Deadlock 模组目录搬到你的电脑",
+      "body": "V2 会在你的电脑本地保存一份 GameBanana 目录副本，让你浏览和搜索模组无需等待网络加载。应用会在启动时检查新增与更新的模组，并在运行期间大约每 30 分钟自动同步一次。",
       "points": {
-        "tabs": "",
-        "pages": "",
-        "authors": "",
-        "skip": ""
+        "tabs": "模组、音效、合集与开发中内容各设独立标签页",
+        "pages": "模组详情页提供概览、更新日志、评论与文件标签页",
+        "authors": "作者主页可浏览该作者发布的全部模组",
+        "skip": "支持跳过某个版本更新，直到作者发布更新的版本"
       },
-      "alt": ""
+      "alt": "Deadlock Mod Manager V2 中的模组商店界面，以网格视图展示 GameBanana 模组"
     },
     "groups": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "模组分组",
+      "title": "将模组库按分组整理",
+      "body": "在“我的模组”中将模组归入不同分组，例如你常用的主力皮肤或正在尝鲜的模组。每个分组都会显示组内模组的封面以及已启用数量，并支持一键开启或关闭整组模组。",
       "points": {
-        "drag": "",
-        "undo": "",
-        "profiles": "",
-        "order": ""
+        "drag": "将模组直接拖放到分组上，或批量选中后使用“移动到分组”",
+        "undo": "可直接从通知提示中撤销移动操作",
+        "profiles": "分组按配置文件独立保存，也可以复制到其他配置文件",
+        "order": "分组仅用于整理模组库，不会改变模组的加载顺序"
       }
     },
     "conflicts": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "冲突",
+      "title": "模组冲突一目了然",
+      "body": "“我的模组”中的“冲突”标签页会列出修改了相同文件的已启用模组，并明确标出游戏实际加载的是哪一个。",
       "points": {
-        "loadFirst": "",
-        "hidden": "",
-        "ignore": ""
+        "loadFirst": "对你想要生效的模组点击“优先加载”",
+        "hidden": "被其他模组覆盖的皮肤会显示“模型被隐藏”徽章",
+        "ignore": "按配置文件分别忽略你觉得无碍的文件重叠"
       }
     },
     "crashes": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "崩溃排查",
+      "title": "找出导致游戏崩溃的元凶",
+      "body": "如果 Deadlock 在启动后 5 分钟内异常退出，应用会询问游戏是否刚刚崩溃，并列出自上次正常游玩以来的所有变更，同时提供逐项撤销的快捷方式。",
       "points": {
-        "changes": "",
-        "undo": "",
-        "build": "",
-        "steam": ""
+        "changes": "涵盖新增与更新的模组、autoexec.cfg、启动选项，以及 addons 文件夹中的文件",
+        "undo": "可在同一弹窗中直接禁用新增模组，或打开 autoexec 与启动选项",
+        "build": "如果 Deadlock 本身刚刚更新，也会明确提示，因为游戏补丁自身也可能引发崩溃",
+        "steam": "只要应用处于打开状态，即使从 Steam 直接启动游戏也同样有效"
       }
     },
     "bisect": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "查找故障模组",
+      "title": "精准定位导致游戏异常的模组",
+      "body": "当游戏出现异常却分不清是哪个模组所致时，应用会分轮次自动关闭部分模组。你只需启动游戏并告知问题是否仍在，每一次回答都会排除掉一大批嫌疑模组。",
       "points": {
-        "fast": "",
-        "pairs": "",
-        "crash": "",
-        "restore": ""
+        "fast": "排查单个故障模组，12 个模组最多只需启动 6 次，100 个模组最多也只需 9 次",
+        "pairs": "能够找出单独正常、组合在一起才会出问题的两个冲突模组",
+        "crash": "开启崩溃排查后，游戏一旦崩溃即可自动替你完成本轮判定",
+        "restore": "排查结束后，所有模组都会按原有加载顺序恢复，也可选择保持关闭故障模组"
       }
     },
     "performance": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "性能",
+      "title": "更高帧率，由你掌控",
+      "body": "实验性功能：一键应用社区制作的 gameinfo.gi 性能配置，按需以画质换取帧率——从轻度微调到极致低配应有尽有。管理器会将其与模组一同写入，在游戏更新后自动补回，不需要时也能彻底清除。可在“设置 → 实验性”中开启。",
       "points": {
-        "presets": "",
-        "editor": "",
-        "safe": "",
-        "share": ""
+        "presets": "内置来自 Sqooky、dacooderr 等社区作者的精选预设，并支持导入 GameBanana 上的配置",
+        "editor": "配置触及的每一项设置均可自由调整，并在一旁对照显示游戏默认值",
+        "safe": "Deadlock 已不再读取的设置会自动剔除，并在写入前向你说明原因",
+        "share": "支持通过粘贴文本、本地文件或 GameBanana 链接导入配置，也能生成分享码分享你的配置"
       },
-      "alt": ""
+      "alt": "Deadlock Mod Manager V2 的性能页面，展示了已应用的配置、从“画质优先”到“帧率优先”的调节档位以及精选配置列表"
     },
     "themes": {
-      "nav": "",
-      "title": "",
-      "body": "",
-      "lovelockAlt": "",
-      "inSeason": "",
+      "nav": "主题",
+      "title": "打造专属外观",
+      "body": "V2 新增了 OLED、Lovelock 与 Gridline 主题。每年有五个节日前后，只要你没有选定自己的主题，应用还会自动切换至带有隐藏彩蛋的节日主题。",
+      "lovelockAlt": "采用 Lovelock 主题的 Deadlock Mod Manager：梅子色与粉色交织，主页背景点缀着英雄原画",
+      "inSeason": "当前当季：",
       "seasons": {
         "halloween": {
-          "name": "",
-          "window": "",
-          "description": ""
+          "name": "万圣节",
+          "window": "10 月 1 日至 11 月 1 日",
+          "description": "午夜紫底上的南瓜橙，配满月、飘散的雾气、升腾的余烬，以及偶尔掠过的蝙蝠群。"
         },
         "christmas": {
-          "name": "",
-          "window": "",
-          "description": ""
+          "name": "圣诞节",
+          "window": "12 月 1 日至 12 月 26 日",
+          "description": "炉火光、肉桂香与烛金色，雪花轻柔飘落，应用各处还藏着降临历与节日小物。"
         },
         "newYear": {
-          "name": "",
-          "window": "",
-          "description": ""
+          "name": "跨年夜",
+          "window": "12 月 27 日至 1 月 1 日",
+          "description": "午夜蓝与香槟金，烟花在城市天际线上绽放，并配有实时倒计时。"
         },
         "lunarNewYear": {
-          "name": "",
-          "window": "",
-          "description": ""
+          "name": "农历新年",
+          "window": "农历新年前三周起至元宵节",
+          "description": "漆红与金色，纸灯笼升入夜空，还有红包可以接，一直持续到元宵节。"
         },
         "easter": {
-          "name": "",
-          "window": "",
-          "description": ""
+          "name": "复活节",
+          "window": "复活节主日前 30 天起至复活节星期一",
+          "description": "黄昏中的春日草甸：小鸡黄、樱粉与新绿，花瓣飘浮空中，彩蛋藏在屏幕各处。"
         }
       }
     }
   },
   "demo": {
     "health": {
-      "window": "",
-      "banner_one": "",
-      "banner_other": "",
-      "fix_one": "",
-      "fix_other": "",
-      "seeDetails": "",
-      "fixable": "",
-      "fixed": "",
-      "fixableSummary": "",
-      "fixedSummary": "",
-      "symptomCamera": "",
-      "symptomAnimations": "",
-      "fixedToast_one": "",
-      "fixedToast_other": "",
-      "replay": ""
+      "window": "模组库",
+      "banner_one": "Deadlock 已更新。{{count}} 个模组基于旧版本制作，可自动修复。",
+      "banner_other": "Deadlock 已更新。{{count}} 个模组基于旧版本制作，可自动修复。",
+      "fix_one": "修复 {{count}} 个模组",
+      "fix_other": "修复 {{count}} 个模组",
+      "seeDetails": "查看详情",
+      "fixable": "可修复",
+      "fixed": "已针对当前版本修复",
+      "fixableSummary": "基于旧版 Deadlock 制作，以下部分可自动修复。",
+      "fixedSummary": "基于旧版 Deadlock 制作，以下部分已针对当前版本完成修复。",
+      "symptomCamera": "视角与瞄准",
+      "symptomAnimations": "动画与移动",
+      "fixedToast_one": "已修复 {{count}} 个模组",
+      "fixedToast_other": "已修复 {{count}} 个模组",
+      "replay": "重新演示"
     },
     "update": {
-      "title": "",
-      "body": "",
-      "reapply": "",
-      "reapplying": "",
-      "reapplied": ""
+      "title": "Deadlock 已更新，你的模组被关闭了。",
+      "body": "Steam 替换了 gameinfo.gi，因此你已启用的 14 个模组需要重新应用后才会加载。",
+      "reapply": "重新应用模组",
+      "reapplying": "正在重新应用",
+      "reapplied": "模组已重新应用，下次启动 Deadlock 时即可加载。"
     },
     "groups": {
       "names": {
-        "mains": "",
-        "testing": ""
+        "mains": "常用主力皮肤",
+        "testing": "尝鲜试用"
       },
-      "count_one": "",
-      "count_other": "",
-      "enabledCount": "",
-      "enable": "",
-      "disable": "",
-      "enabledAll": "",
-      "disabledAll": "",
-      "on": "",
-      "off": "",
-      "hint": ""
+      "count_one": "{{count}} 个模组",
+      "count_other": "{{count}} 个模组",
+      "enabledCount": "已启用 {{count}}/{{total}}",
+      "enable": "启用 {{name}} 中的模组",
+      "disable": "禁用 {{name}} 中的模组",
+      "enabledAll": "已启用 {{name}} 中的全部模组",
+      "disabledAll": "已禁用 {{name}} 中的全部模组",
+      "on": "已启用",
+      "off": "已禁用",
+      "hint": "试试看：点击任意分组上的电源按钮。"
     },
     "conflicts": {
-      "title": "",
-      "used": "",
-      "skipped": "",
-      "loadFirst": "",
-      "loadedFirst": "",
-      "hint": ""
+      "title": "2 个模组修改了同一模型",
+      "used": "游戏内使用",
+      "skipped": "已跳过",
+      "loadFirst": "优先加载",
+      "loadedFirst": "{{mod}} 现在优先加载",
+      "hint": "试试看：点击“优先加载”。"
     },
     "crash": {
-      "title": "",
-      "body": "",
-      "changesHeading": "",
-      "modsAdded": "",
-      "modsAddedWhen": "",
-      "modUpdated": "",
-      "modUpdatedWhen": "",
-      "launchOptions": "",
-      "launchOptionsAdded": "",
-      "disableBoth": "",
-      "disabled": "",
-      "modsDisabled": "",
-      "tip": "",
-      "closedIt": "",
-      "launchAgain": "",
-      "hint": ""
+      "title": "Deadlock 刚刚崩溃了吗？",
+      "body": "游戏在启动 1 分钟后退出并生成了崩溃报告。以下近期变更之一可能是原因。",
+      "changesHeading": "自上次正常游玩以来的变更",
+      "modsAdded": "新增 2 个模组：Formal Wraith 与 Vyper Propeller Hat",
+      "modsAddedWhen": "12 分钟前",
+      "modUpdated": "Shiv Refresh (CITY NEVER SLEEPS) 已更新",
+      "modUpdatedWhen": "昨天",
+      "launchOptions": "启动选项已更改",
+      "launchOptionsAdded": "添加了 -novid",
+      "disableBoth": "全部禁用",
+      "disabled": "已禁用",
+      "modsDisabled": "已禁用 2 个模组",
+      "tip": "每次只改动一项再重新启动，这是找出问题根源最快的方法。",
+      "closedIt": "是我自己关闭的",
+      "launchAgain": "再次启动",
+      "hint": "试试看：点击“全部禁用”。"
     },
     "bisect": {
-      "title": "",
-      "round": "",
-      "left_one": "",
-      "left_other": "",
-      "foundIn_one": "",
-      "foundIn_other": "",
-      "launch": "",
-      "launching": "",
-      "question": "",
-      "broken": "",
-      "fine": "",
-      "found": "",
-      "foundBody": "",
-      "wrongAnswer": "",
-      "restore": "",
-      "again": "",
-      "restored": "",
-      "hint": "",
-      "foundHint": ""
+      "title": "正在查找故障模组",
+      "round": "第 {{round}} 轮",
+      "left_one": "剩余 {{count}} 个嫌疑模组",
+      "left_other": "剩余 {{count}} 个嫌疑模组",
+      "foundIn_one": "共启动 {{count}} 次即定位完成",
+      "foundIn_other": "共启动 {{count}} 次即定位完成",
+      "launch": "启动 Deadlock",
+      "launching": "正在启动…",
+      "question": "问题是否仍然存在？",
+      "broken": "仍有问题",
+      "fine": "恢复正常",
+      "found": "已找到：{{name}}",
+      "foundBody": "问题随该模组的启用与禁用同步出现或消失。",
+      "wrongAnswer": "你的某次回答与游戏实际表现不符，因此这并非真正的故障源。请重试。",
+      "restore": "全部恢复",
+      "again": "再试一次",
+      "restored": "你的模组已恢复原状。",
+      "hint": "试试看：启动游戏，查看画面表现，然后作答。",
+      "foundHint": "点击“再试一次”会将故障随机藏入另一个模组。"
     }
   },
   "more": {
-    "title": "",
+    "title": "V2 的更多新特性",
     "items": {
       "foundry": {
-        "title": "",
-        "body": ""
+        "title": "模组工坊",
+        "body": "导入英雄皮肤，重新调色、替换英雄卡片与音效，并导出为可用的模组。"
       },
       "stats": {
-        "title": "",
-        "body": ""
+        "title": "统计",
+        "body": "提供英雄、物品与队友数据拆解、附带物品时间线的历史比赛记录，以及当前对局的实时段位（需配合 -condebug 启动选项）。你可以自由重排、缩放、增删小组件和标签页，并按天梯、非天梯或起始日期筛选。"
       },
       "skins": {
-        "title": "",
-        "body": ""
+        "title": "英雄皮肤",
+        "body": "在同一页面查看某位英雄的全部皮肤，并支持 3D 预览。开启皮肤随机器后，每次启动游戏都会从你选定的皮肤中随机抽取一款。"
       },
       "library": {
-        "title": "",
-        "body": ""
+        "title": "模组库排序",
+        "body": "在“我的模组”中按安装顺序、英雄、名称或添加时间进行排序。"
       },
       "launch": {
-        "title": "",
-        "body": ""
+        "title": "启动进度",
+        "body": "在 Deadlock 启动期间实时查看每一步进度——从校验模组到唤起 Steam，随时可以取消启动。"
       },
       "badges": {
-        "title": "",
-        "body": ""
+        "title": "更新徽章",
+        "body": "模组卡片与详情页现已显示“有可用更新”与“最近更新”徽章，已禁用的模组同样支持。"
       },
       "import": {
-        "title": "",
-        "body": ""
+        "title": "从 Grimoire 迁移而来？",
+        "body": "可导入其中的模组、配置文件与准星，或任意 mod-interchange 格式文件，同样支持导出。"
       },
       "updates": {
-        "title": "",
-        "body": ""
+        "title": "模组更新",
+        "body": "更新前可先阅读 GameBanana 模组的更新日志，并实时查看下载进度。"
       },
       "settings": {
-        "title": "",
-        "body": ""
+        "title": "设置搜索",
+        "body": "通过设置侧边栏的搜索框快速查找任意设置项。"
       },
       "heroes": {
-        "title": "",
-        "body": ""
+        "title": "新英雄支持",
+        "body": "现已支持识别婆婆、空骨丹尼、亥芮护士、鼠王、所罗门与阿紫。"
       },
       "forge": {
-        "title": "",
-        "body": ""
+        "title": "一键安装",
+        "body": "选择开启后可直接从 DeadlockForge 一键安装模组，每次安装前都会先征求你的确认。"
       },
       "servers": {
-        "title": "",
-        "body": ""
+        "title": "服务器浏览器",
+        "body": "浏览 Deadworks 社区服务器，并在加入前自动获取所需地图与附加文件。"
       }
     }
   },
   "upgrade": {
-    "title": "",
+    "title": "从 V1 升级而来？",
     "steps": {
       "install": {
-        "title": "",
-        "body": ""
+        "title": "像常规更新一样安装 V2",
+        "body": "你的模组、配置文件与设置都会完整保留。"
       },
       "migrate": {
-        "title": "",
-        "body": ""
+        "title": "配置文件自动迁移至新目录结构",
+        "body": "首次使用某个配置文件时，其中的模组会自动迁移至新的附加文件目录结构。"
       },
       "help": {
-        "title": "",
-        "body": ""
+        "title": "看起来有些不对劲？",
+        "body": "在“设置 → 工具”中，“修复模组文件夹”会将非本应用安装的文件移至一旁，并在不删除任何文件的前提下重建模组列表；“诊断网络连接”会检查应用依赖的每一项服务。如果应用与游戏文件夹仍不同步，可使用“彻底重装”清空并重新下载所有模组。还是遇到困难？欢迎到 <discord>Discord</discord> 提问。"
       }
     }
   },
   "fixes": {
-    "label": "",
-    "body": ""
+    "label": "自 V1 以来修复的问题",
+    "body": "自 V1 以来针对应用的修复提交。列入发行说明的内容展示于此，其余全部改动可查看<link>完整更新日志</link>。"
   },
   "thanks": {
-    "title": "",
-    "body": ""
+    "title": "致谢",
+    "body": "感谢我们 <discord>Discord</discord> 社区中 20,000 多名成员提交的每一份问题反馈与宝贵建议。"
   }
 }

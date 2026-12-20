@@ -12,16 +12,21 @@ import { MOD_PATHS_KEY } from "@/hooks/use-game-config-alert";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
+import { SKIN_MODEL_PREVIEW_QUERY_KEY } from "@/hooks/use-skin-model-preview";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
 } from "@/hooks/use-launch-randomizer";
+import { releaseFoundryArchives } from "@/lib/foundry";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
+import { flushFoundryModels } from "@/lib/model-assets";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import logger from "@/lib/logger";
+import { removeSquadsHud } from "@/lib/squads/squads-hud-library";
+import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
 import { ModStatus } from "@/types/mods";
@@ -36,10 +41,6 @@ const BACKEND_TAIL: LaunchStep[] = [
   "openingSteam",
   "waitingForGame",
 ];
-
-// Shared by every launch entry point: progress only appears after the first
-// await, so a second toolbar click or shortcut could start another launch.
-let launchInFlight = false;
 
 export const useLaunch = () => {
   const { t } = useTranslation();
@@ -62,17 +63,30 @@ export const useLaunch = () => {
   const { randomize } = useLaunchRandomizer();
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
+  const squadsLaunch = useSquadsLaunch();
   const {
     begin: beginLaunch,
+    finish: finishLaunch,
     start: startProgress,
     setModCount,
     advance,
-    clear: clearProgress,
+    clear,
   } = useLaunchProgress();
   const launchVanillaNoArgs =
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
   const mapModsLaunchWarning =
     settings?.["map-mods-launch-warning"]?.enabled ?? true;
+
+  // A macrotask, so React commits the `begin` update and the skins page stops
+  // rendering the preview: unmounting the viewer is what drops the decoded hero
+  // from this renderer. Archives are cleared after the decodes settle, so a
+  // decode still opening pak01 cannot cache it again for the roll.
+  const releasePreviewBeforeLaunch = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    queryClient.removeQueries({ queryKey: SKIN_MODEL_PREVIEW_QUERY_KEY });
+    await flushFoundryModels();
+    await releaseFoundryArchives();
+  };
 
   const checkMapCommandInAutoexec = async () => {
     try {
@@ -149,17 +163,19 @@ export const useLaunch = () => {
     }
   };
 
-  const launch = async (vanilla = false) => {
-    if (launchInFlight) {
-      logger.info("Ignored a launch request while another launch runs");
-      return;
-    }
+  const runLaunch = async (vanilla: boolean, launchId: number) => {
+    const clearProgress = () => clear(launchId);
+    const isCancelled = () =>
+      useLaunchProgress.getState().isCancelled(launchId);
+    const cancel = new AbortController();
+    const stopWatchingCancel = useLaunchProgress.subscribe((state) => {
+      if (state.isCancelled(launchId)) cancel.abort();
+    });
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
-    beginLaunch();
     const resumeAutoReset = pauseGameinfoAutoReset();
-    launchInFlight = true;
+    let cleanUpHud = false;
     try {
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
@@ -180,20 +196,51 @@ export const useLaunch = () => {
       const randomizerStep = vanilla
         ? null
         : launchRandomizerStep(usePersistedStore.getState());
-      startProgress(
-        randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
-        modCount,
-      );
+      const squads = squadsLaunch.begin({
+        launchId,
+        cancelled: cancel.signal,
+        modded: !vanilla,
+      });
+      const preparingSteps: LaunchStep[] = randomizerStep
+        ? [randomizerStep, ...squads.steps]
+        : squads.steps;
+      startProgress([...preparingSteps, ...backendSteps], modCount);
+      await releasePreviewBeforeLaunch();
+      if (isCancelled()) {
+        clearProgress();
+        logger.info("Launch cancelled before the roll");
+        attempt.finish("cancelled");
+        return;
+      }
+      await squads.settle();
       if (randomizerStep) {
-        await randomize();
+        await randomize(squads.lockedForRoll());
+      }
+      if (!vanilla) {
+        if (!(await squads.receive(backendSteps))) {
+          clearProgress();
+          logger.info("Launch cancelled at the missing squad skins prompt");
+          attempt.finish("cancelled");
+          return;
+        }
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
+      }
+      if (isCancelled()) {
+        clearProgress();
+        logger.info("Launch cancelled before the mod fix prompt");
+        attempt.finish("cancelled");
+        return;
       }
 
       const activeProfile = getActiveProfile();
       const profileFolder = vanilla
         ? null
         : (activeProfile?.folderName ?? null);
+
+      // After squad skins, which may add mods the HUD must load after.
+      cleanUpHud = !vanilla;
+      await squads.prepare(profileFolder);
 
       // Dialogs replace the checklist; starting the game brings it back.
       if (!vanilla && !(await prepareModFixes(profileFolder, clearProgress))) {
@@ -224,11 +271,12 @@ export const useLaunch = () => {
         };
         launched = await launchWithCompatibilityReview(
           async () => {
-            if (useLaunchProgress.getState().cancelled) return false;
+            if (isCancelled()) return false;
             // Shows the checklist again when a launch resumes after review.
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
             }
+            if (!(await squads.beforeStart())) return false;
             return startGame(args);
           },
           () => {
@@ -250,6 +298,7 @@ export const useLaunch = () => {
         return;
       }
 
+      cleanUpHud = false;
       const state = usePersistedStore.getState();
       const enabledModCount = vanilla
         ? 0
@@ -280,6 +329,12 @@ export const useLaunch = () => {
         logger.info("Launch cancelled while waiting for the game");
         return;
       }
+      if (isTauriError(error) && error.kind === "launchFromWrapper") {
+        // The mods are already mounted for this mode; only the start is manual.
+        cleanUpHud = false;
+        setLastLaunchVanilla(vanilla);
+        await queryClient.invalidateQueries({ queryKey: MOD_PATHS_KEY });
+      }
       console.error(error);
       logger.errorOnly(error);
       if (isTauriError(error) && error.kind === "modDataReviewRequired") {
@@ -289,13 +344,31 @@ export const useLaunch = () => {
       toast.error(
         getLaunchErrorMessage(
           error,
-          t("errors.gameLaunchFailed"),
+          {
+            gameLaunchFailed: t("errors.gameLaunchFailed"),
+            launchFromWrapper: t("errors.launchFromWrapper"),
+            crossOverNotFound: t("errors.crossOverNotFound"),
+          },
           t("errors.genericMessage"),
         ),
       );
     } finally {
-      launchInFlight = false;
+      stopWatchingCancel();
       resumeAutoReset();
+      if (cleanUpHud) await removeSquadsHud();
+    }
+  };
+
+  const launch = async (vanilla = false) => {
+    const launchId = beginLaunch();
+    if (launchId === null) {
+      logger.info("Launch ignored: another launch is in flight");
+      return;
+    }
+    try {
+      await runLaunch(vanilla, launchId);
+    } finally {
+      finishLaunch(launchId);
     }
   };
 

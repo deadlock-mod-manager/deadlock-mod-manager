@@ -5,7 +5,7 @@ import { nativeInput } from "./native-input";
 import { readLibraryGroups } from "./library-groups-oracle";
 import { observeUntil } from "./observations";
 import { ALPHA } from "./profile-fixtures";
-import { waitForOverlaysClosed } from "./ui";
+import { openMenu, waitForOverlaysClosed } from "./ui";
 
 export const group = (name: string) =>
   $(`section[data-mod-group][aria-label="${name}"]`);
@@ -16,8 +16,7 @@ export const groupToggle = (name: string) =>
 
 export const createGroup = async (name: string) => {
   await browser.waitUntil(() => $("button=Groups").isEnabled());
-  await $("button=Groups").click();
-  await browser.keys("ArrowDown");
+  await openMenu($("button=Groups"));
   await $('[role="menuitem"]=New group').click();
   await $('input[placeholder="e.g. Map cosmetics"]').setValue(name);
   await $("button=Create group").click();
@@ -31,14 +30,12 @@ export const createGroup = async (name: string) => {
 export const groupMenu = async (name: string, action: string) => {
   const trigger = group(name).$(`button[aria-label="Actions for ${name}"]`);
   await waitForOverlaysClosed();
-  await trigger.click();
-  await browser.keys("ArrowDown");
+  await openMenu(trigger);
   await $(`[role="menuitem"]=${action}`).click();
 };
 export const groupTools = async (action: string) => {
   await waitForOverlaysClosed();
-  await $("button=Groups").click();
-  await browser.keys("ArrowDown");
+  await openMenu($("button=Groups"));
   await $(`[role="menuitem"]=${action}`).click();
 };
 export const selectMods = async (ids: readonly string[]) => {
@@ -51,8 +48,7 @@ export const selectMods = async (ids: readonly string[]) => {
   }
 };
 export const moveSelected = async (name: string) => {
-  await $("button=Move to group").click();
-  await browser.keys("ArrowDown");
+  await openMenu($("button=Move to group"));
   await $(`[role="menuitem"]=${name}`).click();
 };
 export const expectMembership = async (

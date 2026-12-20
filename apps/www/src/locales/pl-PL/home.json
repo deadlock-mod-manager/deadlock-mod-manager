@@ -12,6 +12,7 @@
     "facts": {
       "free": "Darmowy i open source",
       "platforms": "Windows i Linux",
+      "platformsWithMac": "",
       "signed": "Podpisany instalator"
     },
     "screenshotAlt": "Zakładka Zdobądź mody w Deadlock Mod Manager z pobieranym modem",

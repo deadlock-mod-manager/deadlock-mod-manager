@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { downloadManager } from "@/lib/download/manager";
 import logger from "@/lib/logger";
+import { isSquadDownload } from "@/lib/mods/installed-helpers";
 import { discardPerfStaging } from "@/lib/performance/api";
 import { pickableVariants } from "@/lib/performance/import/review";
 import type { PerfImportNavigationState } from "@/lib/performance/import/save";
@@ -143,7 +144,8 @@ export const ConfigFoundListener = () => {
       if (
         !state.features.performance ||
         state.minimalMode ||
-        state.perfDismissedModConfigs[found.modId]
+        state.perfDismissedModConfigs[found.modId] ||
+        isSquadDownload(state.localMods, found.modId)
       ) {
         discardStaging(found.stagingId);
         return;

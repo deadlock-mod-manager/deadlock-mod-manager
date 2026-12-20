@@ -52,6 +52,12 @@ pub struct GameBananaTransport {
   config: TransportConfig,
 }
 
+enum ResponseMode {
+  Json,
+  Batch,
+  WithRejections,
+}
+
 impl GameBananaTransport {
   pub fn new(config: TransportConfig) -> Result<Self, Error> {
     if config.max_concurrency == 0 || config.max_requests_per_window == 0 {
@@ -88,8 +94,32 @@ impl GameBananaTransport {
   where
     T: DeserializeOwned,
   {
-    let response = self.fetch(operation, url, cancel, false).await?;
-    parse_json_body(&response.body)
+    self
+      .fetch(operation, url, cancel, ResponseMode::Json, |response| {
+        parse_json_body(&response.body)
+      })
+      .await
+  }
+
+  /// Return None for empty or truncated JSON so the caller can change the requested fields.
+  pub(super) async fn get_batch_json(
+    &self,
+    operation: &'static str,
+    url: reqwest::Url,
+    cancel: &CancellationToken,
+  ) -> Result<Option<serde_json::Value>, Error> {
+    self
+      .fetch(
+        operation,
+        url,
+        cancel,
+        ResponseMode::Batch,
+        |response| match parse_json_body(&response.body) {
+          Err(error) if error.is_eof() => Ok(None),
+          result => result.map(Some),
+        },
+      )
+      .await
   }
 
   pub async fn get_json_or_rejection<T>(
@@ -101,7 +131,9 @@ impl GameBananaTransport {
   where
     T: DeserializeOwned,
   {
-    let response = self.fetch(operation, url, cancel, true).await?;
+    let response = self
+      .fetch(operation, url, cancel, ResponseMode::WithRejections, Ok)
+      .await?;
     // GameBanana reports some rejections, like Remote Install's NOT_ENROLLED, with HTTP 200.
     let rejection = parse_json_body::<ApiErrorBody>(&response.body)
       .ok()
@@ -112,7 +144,9 @@ impl GameBananaTransport {
       return Ok(rejection);
     }
     if response.status.is_success() {
-      return parse_json_body(&response.body).map(ApiResponse::Ok);
+      return parse_json_body(&response.body)
+        .map(ApiResponse::Ok)
+        .map_err(|error| Error::ProviderInvalidResponse(error.to_string()));
     }
     Err(Error::ProviderInvalidResponse(format!(
       "{operation} failed with HTTP {}",
@@ -120,13 +154,14 @@ impl GameBananaTransport {
     )))
   }
 
-  async fn fetch(
+  async fn fetch<T>(
     &self,
     operation: &'static str,
     url: reqwest::Url,
     cancel: &CancellationToken,
-    read_client_errors: bool,
-  ) -> Result<FetchedBody, Error> {
+    mode: ResponseMode,
+    parse: impl Fn(FetchedBody) -> serde_json::Result<T>,
+  ) -> Result<T, Error> {
     for attempt in 0..=self.config.max_retries {
       self.budget.acquire(cancel).await?;
       let permit = tokio::select! {
@@ -178,7 +213,9 @@ impl GameBananaTransport {
         continue;
       }
 
-      if !(status.is_success() || read_client_errors && status.is_client_error()) {
+      if !(status.is_success()
+        || matches!(mode, ResponseMode::WithRejections) && status.is_client_error())
+      {
         return Err(Error::ProviderInvalidResponse(format!(
           "{operation} failed with HTTP {status}"
         )));
@@ -216,18 +253,21 @@ impl GameBananaTransport {
         self.config.max_response_bytes,
       )?;
 
-      // GameBanana occasionally answers 200 with an empty body; a retry gets the payload.
-      if status.is_success() && body.trim_ascii().is_empty() {
+      if status.is_success() && !matches!(mode, ResponseMode::Batch) && body.trim_ascii().is_empty()
+      {
         if attempt == self.config.max_retries {
           return Err(Error::ProviderUnavailable(format!(
             "{operation} returned an empty response"
           )));
         }
-        wait_or_cancel(retry_delay(&self.config, attempt), cancel).await?;
-        continue;
+      } else {
+        match parse(FetchedBody { status, body }) {
+          Ok(value) => return Ok(value),
+          Err(error) if error.is_eof() && attempt < self.config.max_retries => {}
+          Err(error) => return Err(Error::ProviderInvalidResponse(error.to_string())),
+        }
       }
-
-      return Ok(FetchedBody { status, body });
+      wait_or_cancel(retry_delay(&self.config, attempt), cancel).await?;
     }
 
     Err(Error::ProviderUnavailable(format!(
@@ -277,7 +317,7 @@ fn decode_body(
   Ok(decoded)
 }
 
-fn parse_json_body<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
+fn parse_json_body<T: DeserializeOwned>(body: &[u8]) -> serde_json::Result<T> {
   serde_json::from_slice(body).or_else(|error| {
     // GameBanana occasionally prints PHP warnings ahead of the JSON payload.
     // The payload itself still starts on its own line, so retry from there.
@@ -286,7 +326,7 @@ fn parse_json_body<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
       .enumerate()
       .find(|(index, byte)| *index > 0 && matches!(byte, b'{' | b'[') && body[index - 1] == b'\n')
       .and_then(|(index, _)| serde_json::from_slice(&body[index..]).ok())
-      .ok_or_else(|| Error::ProviderInvalidResponse(error.to_string()))
+      .ok_or(error)
   })
 }
 
@@ -308,8 +348,11 @@ impl RequestBudget {
   async fn acquire(&self, cancel: &CancellationToken) -> Result<(), Error> {
     loop {
       let wait = {
-        let now = Instant::now();
         let mut requests = self.requests.lock().await;
+        if cancel.is_cancelled() {
+          return Err(Error::ProviderCancelled);
+        }
+        let now = Instant::now();
         while requests
           .front()
           .is_some_and(|timestamp| now.duration_since(*timestamp) >= self.window)
@@ -387,6 +430,8 @@ mod tests {
     parse_retry_after, retry_delay,
   };
   use crate::errors::Error;
+  use crate::providers::SubmissionRef;
+  use crate::providers::gamebanana::GameBananaClient;
   use flate2::Compression;
   use flate2::write::GzEncoder;
   use serde_json::{Value, json};
@@ -440,6 +485,13 @@ mod tests {
       waiter.await.unwrap(),
       Err(crate::errors::Error::ProviderCancelled)
     ));
+
+    let available = RequestBudget::new(1, Duration::from_secs(60));
+    assert!(matches!(
+      available.acquire(&cancel).await,
+      Err(Error::ProviderCancelled)
+    ));
+    assert!(available.requests.lock().await.is_empty());
   }
 
   #[tokio::test]
@@ -533,7 +585,7 @@ mod tests {
     .unwrap();
     let expands = gzip(format!("\"{}\"", "a".repeat(1_000)).as_bytes());
     assert!(expands.len() <= 64);
-    let (expanding, _) = serve_once_with(move |_| http_ok(Some("gzip"), &expands)).await;
+    let (expanding, _) = serve_with(1, move |_, _| http_ok(Some("gzip"), &expands)).await;
     let result = decoded_limit
       .get_json::<Value>("profile", expanding, &cancel)
       .await;
@@ -541,12 +593,6 @@ mod tests {
       matches!(result, Err(Error::ProviderResponseTooLarge { limit: 64 })),
       "{result:?}"
     );
-
-    let invalid = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnope").await;
-    let result = transport
-      .get_json::<Value>("profile", invalid, &cancel)
-      .await;
-    assert!(matches!(result, Err(Error::ProviderInvalidResponse(_))));
 
     let empty = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;
     let result = transport.get_json::<Value>("profile", empty, &cancel).await;
@@ -567,6 +613,74 @@ mod tests {
   }
 
   #[tokio::test]
+  async fn empty_and_truncated_json_share_the_request_retry_budget() {
+    let transport = GameBananaTransport::new(TransportConfig {
+      max_retries: 2,
+      base_retry_delay: Duration::ZERO,
+      ..TransportConfig::default()
+    })
+    .unwrap();
+    let cancel = CancellationToken::new();
+    let (url, _) = serve_with(3, |attempt, _| {
+      let bodies = ["", "[[\"partial", "[[\"complete\"]]"];
+      http_ok(None, bodies[attempt].as_bytes())
+    })
+    .await;
+    let payload = transport
+      .get_json::<Value>("bulk hydration", url, &cancel)
+      .await
+      .unwrap();
+    assert_eq!(payload, json!([["complete"]]));
+
+    let (url, _) = serve_with(3, |attempt, _| {
+      let bodies = ["{\"_aRecords\":[", "", "{\"_aRecords\":["];
+      http_ok(None, bodies[attempt].as_bytes())
+    })
+    .await;
+    let result = transport.get_json::<Value>("index", url, &cancel).await;
+    assert!(
+      matches!(result, Err(Error::ProviderInvalidResponse(_))),
+      "{result:?}"
+    );
+
+    let invalid = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnope").await;
+    let result = transport.get_json::<Value>("index", invalid, &cancel).await;
+    assert!(matches!(result, Err(Error::ProviderInvalidResponse(_))));
+  }
+
+  #[tokio::test]
+  async fn incomplete_batches_fall_back_to_summaries_without_shifting_missing_records() {
+    let submissions = ["11", "12", "13"].map(|id| SubmissionRef::parse_slug(id).unwrap());
+    for incomplete in ["", r#"[["First",1,"","","Summary","truncated"#] {
+      let (url, _) = serve_with(2, move |attempt, request| {
+        let body = if request.contains("%2Ctext%2C") {
+          incomplete
+        } else {
+          assert_eq!(attempt, 1);
+          r#"[["First",1,"","","Summary",[{"_idRow":7,"_tsDateAdded":123}]],null,["Last",3,"","","",[]]]"#
+        };
+        http_ok(None, body.as_bytes())
+      })
+      .await;
+      let base = url.join("/").unwrap().to_string();
+      let client =
+        GameBananaClient::with_base_and_config(base.clone(), base, TransportConfig::default())
+          .unwrap();
+      let records = client
+        .bulk_hydrate(&submissions, &CancellationToken::new())
+        .await
+        .unwrap();
+      assert_eq!(records.len(), 3);
+      let first = records[0].as_ref().unwrap();
+      assert_eq!(first.description, "Summary");
+      assert!(first.text.is_empty());
+      assert_eq!(first.files_updated_at, Some(123));
+      assert!(records[1].is_none());
+      assert_eq!(records[2].as_ref().unwrap().name, "Last");
+    }
+  }
+
+  #[tokio::test]
   async fn asks_for_gzip_and_decodes_it() {
     let transport = GameBananaTransport::new(TransportConfig::default()).unwrap();
     let cancel = CancellationToken::new();
@@ -575,7 +689,7 @@ mod tests {
     let plain = serde_json::to_vec(&json!({ "_aRecords": vec![record; 50] })).unwrap();
     let plain_len = plain.len();
     // Like GameBanana: gzip only for a client that asks for it, plain JSON otherwise.
-    let (url, sent) = serve_once_with(move |request| {
+    let (url, sent) = serve_with(1, move |_, request| {
       let accepts_gzip = request.lines().any(|line| {
         line.split_once(':').is_some_and(|(name, value)| {
           name.eq_ignore_ascii_case("accept-encoding") && value.contains("gzip")
@@ -646,33 +760,36 @@ mod tests {
   }
 
   async fn serve_once(response: &'static str) -> reqwest::Url {
-    serve_once_with(move |_| response.as_bytes().to_vec())
+    serve_with(1, move |_, _| response.as_bytes().to_vec())
       .await
       .0
   }
 
-  /// Answers one request with whatever `respond` builds from the request head, and reports
-  /// how many bytes went over the wire.
-  async fn serve_once_with(
-    respond: impl FnOnce(&str) -> Vec<u8> + Send + 'static,
+  async fn serve_with(
+    requests: usize,
+    mut respond: impl FnMut(usize, &str) -> Vec<u8> + Send + 'static,
   ) -> (reqwest::Url, JoinHandle<usize>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let sent = tokio::spawn(async move {
-      let (mut stream, _) = listener.accept().await.unwrap();
-      let mut request = Vec::new();
-      while !request.windows(4).any(|window| window == b"\r\n\r\n") {
-        let mut chunk = [0; 256];
-        let read = stream.read(&mut chunk).await.unwrap();
-        if read == 0 {
-          break;
+      let mut sent = 0;
+      for attempt in 0..requests {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut request = Vec::new();
+        while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+          let mut chunk = [0; 256];
+          let read = stream.read(&mut chunk).await.unwrap();
+          if read == 0 {
+            break;
+          }
+          request.extend_from_slice(&chunk[..read]);
         }
-        request.extend_from_slice(&chunk[..read]);
+        let response = respond(attempt, &String::from_utf8_lossy(&request));
+        stream.write_all(&response).await.unwrap();
+        stream.shutdown().await.unwrap();
+        sent += response.len();
       }
-      let response = respond(&String::from_utf8_lossy(&request));
-      stream.write_all(&response).await.unwrap();
-      stream.shutdown().await.unwrap();
-      response.len()
+      sent
     });
 
     (
@@ -692,7 +809,7 @@ mod tests {
       .map(|encoding| format!("Content-Encoding: {encoding}\r\n"))
       .unwrap_or_default();
     let mut response = format!(
-      "HTTP/1.1 200 OK\r\n{encoding}Content-Length: {}\r\n\r\n",
+      "HTTP/1.1 200 OK\r\n{encoding}Connection: close\r\nContent-Length: {}\r\n\r\n",
       body.len()
     )
     .into_bytes();

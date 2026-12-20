@@ -1,0 +1,20 @@
+# Lives at the repo root so the path dependencies in packages/ sit inside the
+# workspace root. Cargo then hashes their relative path into crate metadata,
+# which keeps compiler-cache keys identical across git worktrees.
+[workspace]
+members = ["apps/desktop/src-tauri"]
+# These crates keep their own lockfile and target directory.
+exclude = ["packages"]
+resolver = "2"
+
+[profile.dev]
+# Keep backtrace locations without generating full debugger data.
+debug = "line-tables-only"
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false

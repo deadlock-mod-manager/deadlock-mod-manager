@@ -4,6 +4,11 @@ use log;
 use std::fs;
 use std::path::Path;
 
+/// NTFS and APFS (macOS's default) treat `A.vpk` and `a.vpk` as one file.
+pub const fn filenames_ignore_case() -> bool {
+  cfg!(any(windows, target_os = "macos"))
+}
+
 /// Handles file system utility operations
 pub struct FileSystemHelper;
 
@@ -42,9 +47,7 @@ impl FileSystemHelper {
     }
 
     log::debug!("Copying file from {:?} to {:?}", src, dest);
-    crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
-    fs::copy(src, dest)?;
-    Ok(())
+    crate::mod_manager::atomic_file::copy(src, dest)
   }
 
   /// Replaces `dest`. Falls back to copying when the rename fails: across
@@ -62,7 +65,7 @@ impl FileSystemHelper {
     if renamed.is_ok() {
       return Ok(());
     }
-    fs::copy(src, dest)?;
+    crate::mod_manager::atomic_file::copy(src, dest)?;
     if let Err(error) = fs::remove_file(src) {
       log::warn!("Moved {src:?} by copying but could not remove it: {error}");
     }
@@ -280,12 +283,17 @@ impl FileSystemHelper {
               "Destination file exists with different size, saving as: {:?}",
               conflict_path
             );
-            fs::copy(&src_path, &conflict_path)?;
+            crate::mod_manager::atomic_file::copy(&src_path, &conflict_path)?;
             fs::remove_file(&src_path)?;
           }
         } else {
-          fs::copy(&src_path, &dest_path)?;
-          fs::remove_file(&src_path)?;
+          // A relative link moved elsewhere can dangle, so copy what it points to.
+          let renamed =
+            !entry.file_type()?.is_symlink() && fs::rename(&src_path, &dest_path).is_ok();
+          if !renamed {
+            crate::mod_manager::atomic_file::copy(&src_path, &dest_path)?;
+            fs::remove_file(&src_path)?;
+          }
         }
       }
     }

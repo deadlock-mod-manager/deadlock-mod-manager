@@ -5,9 +5,8 @@ description: How to download and install Deadlock Mod Manager on your system
 
 import { Card, Cards } from "fumadocs-ui/components/card";
 import { Callout } from "fumadocs-ui/components/callout";
-import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-Deadlock Mod Manager is available for Windows and Linux. Choose your preferred installation method below.
+Deadlock Mod Manager is available for Windows, Linux and macOS (Apple Silicon). Choose your preferred installation method below.
 
 <Callout type='warning' title='Watch out for lookalike sites'>
   Only download Deadlock Mod Manager through the options on this page. We don't
@@ -33,12 +32,17 @@ The easiest way to install Deadlock Mod Manager is to download the latest releas
 <Cards>
   <Card
     title='Download for Windows'
-    description='Windows 10/11 (x64) - setup.exe or .msi installer'
+    description='Windows 10/11 (x64), installer or portable ZIP'
     href='https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest'
   />
   <Card
     title='Download for Linux'
     description='Ubuntu/Debian (.deb), RPM, or Flatpak'
+    href='https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest'
+  />
+  <Card
+    title='Download for macOS'
+    description='Apple Silicon, macOS 13 or later (.dmg)'
     href='https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest'
   />
 </Cards>
@@ -47,27 +51,17 @@ The easiest way to install Deadlock Mod Manager is to download the latest releas
 2. Download the appropriate installer for your operating system
 3. Run the installer and follow the setup instructions
 
-### CEF (Chromium) Builds
+### Portable Windows ZIP
 
-Releases include builds using Chromium Embedded Framework (CEF) instead of the system webview. These assets have a `-cef` suffix: `-cef-setup.exe`, `-cef.deb`, and `deadlock-mod-manager-cef.flatpak`. On Ubuntu/Debian, the CEF build is also available from the [APT repository](#ubuntudebian-apt), and on NixOS as the [`deadlock-mod-manager-cef`](#nixpkgs) package.
+To run the app without installing it, download `Deadlock.Mod.Manager_<version>_x64-portable.zip`. Right-click the ZIP, choose **Extract All** and open the app in the extracted folder. Keep the executable, Chromium libraries and `locales` folder together. Moving the executable on its own prevents the app from starting.
 
-**On Linux, the CEF build is the default.** The download buttons on [deadlockmods.app](https://deadlockmods.app/download) give you the CEF Flatpak, because the system webview (WebKitGTK) is slow or renders blank on many setups. The system webview builds (`deadlock-mod-manager.flatpak`, `.deb`, `.rpm`) are still available as alternatives. There is no CEF `.rpm`; use the CEF Flatpak on Fedora and openSUSE.
+The portable app uses the same AppData folders as the installer for settings and downloaded mods. It registers browser install links when you run it, so open it again after moving the folder.
 
-On Windows, the system webview build stays the default and the CEF installer is optional. The CEF download is larger.
-
-Both runtimes have the same manager features. If one renders badly on your system, try the other. Avoid running multiple builds against the same game installation at once.
-
-### Windows standalone executable
-
-Download `Deadlock.Mod.Manager_<version>_x64-portable.exe` from GitHub Releases and run it directly without installing DMM. Stable, nightly, and test releases include this download alongside the installer.
-
-The standalone executable uses the same default AppData locations as the installed app, including existing settings and downloaded mods. Microsoft Edge WebView2 Runtime must already be installed.
-
-To keep using DMM without installation, download the newer standalone executable and replace the old one after closing DMM. The in-app updater uses the Windows installer. Running DMM also registers its deep-link protocols, so keep the executable at a stable location for browser install links.
+To update the portable app, close it and extract the new ZIP to a fresh folder. The in-app updater runs the Windows installer.
 
 ### Option 3: Package Managers
 
-For users who prefer package managers, Deadlock Mod Manager is available through several official repositories:
+Choose your package manager below. Third-party repositories may lag behind the latest [GitHub release](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest).
 
 #### Windows (winget)
 
@@ -81,11 +75,6 @@ winget install --id=Stormix.DeadlockModManager
 ```
 
 #### Ubuntu/Debian (APT)
-
-The repository has two builds: the regular build, which uses the system webview, and the [CEF build](#optional-cef-builds), which bundles Chromium. If the regular build feels slow, use the CEF build; Chromium generally performs better.
-
-<Tabs items={["Regular", "CEF"]}>
-  <Tab value='Regular'>
 
 ```bash
 # Add the repository signing key
@@ -101,34 +90,7 @@ sudo apt update
 sudo apt install deadlock-mod-manager
 ```
 
-  </Tab>
-  <Tab value='CEF'>
-
-```bash
-# Add the repository signing key
-curl -fsSL https://apt.deadlockmods.app/key.gpg \
-  | sudo tee /usr/share/keyrings/deadlock-mod-manager.gpg > /dev/null
-
-# Add the repository (cef instead of main)
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/deadlock-mod-manager.gpg] https://apt.deadlockmods.app stable cef" \
-  | sudo tee /etc/apt/sources.list.d/deadlock-mod-manager.list
-
-# Install
-sudo apt update
-sudo apt install deadlock-mod-manager
-```
-
-  </Tab>
-</Tabs>
-
-New stable releases arrive through `sudo apt update && sudo apt upgrade`. The repository only contains stable x86_64 builds; nightly builds remain available from GitHub Releases.
-
-Both builds install the same `deadlock-mod-manager` package, chosen by the last word of the repository line, so enable only one of `main` or `cef`. To switch builds later, run the "Add the repository" command for the other build, then reinstall:
-
-```bash
-sudo apt update
-sudo apt install --reinstall deadlock-mod-manager
-```
+Use `sudo apt update && sudo apt upgrade` to get new stable releases. If your source already ends in `stable cef`, you can leave it in place. Both sources now provide the same x86_64 package. For nightly builds, use [GitHub Releases](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases).
 
 <Callout type='info' title='Supported versions'>
   Packages are built on Ubuntu 24.04. Older releases such as Ubuntu 22.04 or
@@ -139,33 +101,14 @@ sudo apt install --reinstall deadlock-mod-manager
 #### Arch Linux (AUR)
 
 ```bash
-# Latest stable release
+# Latest stable release from source
 yay -S deadlock-modmanager
+
+# Prebuilt stable package
+yay -S deadlock-modmanager-bin
 
 # Latest development build
 yay -S deadlock-modmanager-git
-```
-
-#### nixpkgs
-
-nixpkgs has two packages: `deadlock-mod-manager` uses the system webview (WebKitGTK), and `deadlock-mod-manager-cef` bundles Chromium. If the regular package is slow or renders blank, use the CEF one. New versions land in `nixos-unstable` first. Stable NixOS releases don't receive new packages, so `deadlock-mod-manager-cef` is missing from NixOS 26.05 and older; take it from `nixos-unstable` instead.
-
-```bash
-# Run in your shell
-nix-shell -p deadlock-mod-manager --run deadlock-mod-manager
-
-# Experimental nix flakes version
-nix shell nixpkgs#deadlock-mod-manager -c deadlock-mod-manager
-
-# CEF (Chromium) build from nixos-unstable
-nix shell github:NixOS/nixpkgs/nixos-unstable#deadlock-mod-manager-cef -c deadlock-mod-manager
-```
-
-```nix
-# configuration.nix (use deadlock-mod-manager-cef for the CEF build)
-environment.systemPackages = with pkgs; [
-  deadlock-mod-manager
-];
 ```
 
 #### Nix nightly
@@ -194,21 +137,16 @@ nix.settings = {
 
 Without the cache, Nix builds the app from source, which takes a while.
 
+`main` can be ahead of the cache while CI is still building, or after a build fails. The `cachix` branch only moves once a build is in the cache, so point your flake input at it to download the nightly instead of compiling it:
+
+```nix
+# flake.nix
+inputs.deadlock-mod-manager.url = "github:deadlock-mod-manager/deadlock-mod-manager/cachix";
+```
+
 #### Gentoo
 
-Available via the third-party [`::deftera`](https://github.com/Deftera186/deftera-overlay) overlay.
-
-```bash
-# Enable the overlay
-sudo eselect repository add deftera git https://github.com/Deftera186/deftera-overlay.git
-sudo emaint sync --repo deftera
-
-# Prebuilt binary (recommended)
-sudo emerge -av games-util/deadlock-modmanager-bin
-
-# Or build from source
-sudo emerge -av games-util/deadlock-modmanager
-```
+Use the [Flatpak](#flatpak) for builds that include Chromium. The third-party [`::deftera` overlay](https://github.com/Deftera186/deftera-overlay) needs to install Chromium's libraries and resources alongside the executable before it can run these builds.
 
 More package managers will be added in the future. If you would like to maintain a package manager for Deadlock Mod Manager, please contact us on [Discord](https://deadlockmods.app/discord).
 
@@ -220,15 +158,17 @@ More package managers will be added in the future. If you would like to maintain
 2. **Run the installer** by double-clicking the downloaded file
 
 <Callout type='warning' title='Windows Security Warning'>
-  You might see a prompt saying "Windows has protected your PC" due to the app
-  not being code-signed yet. Click **More Info** and then **Run Anyway** to
-  proceed with the installation.
+  Windows may warn you about a nightly installer because it uses a test
+  certificate. If you expected a stable release, cancel the installation and
+  check the [download page](https://deadlockmods.app/download).
 </Callout>
 
 3. **Follow the setup wizard** to choose installation location and options
 4. **Launch the application** from the Start Menu or desktop shortcut
 
 ### Linux Installation
+
+The app includes Chromium and uses X11. If your desktop runs Wayland, install XWayland. Native packages also need GTK4 and a desktop portal for file dialogs.
 
 <Callout type="warn" title="Linux Support - Limited">
 
@@ -240,26 +180,27 @@ If you're a Linux user and want to help improve support, contributions are very 
 
 #### Ubuntu/Debian (.deb package)
 
-To receive updates through `apt`, use the [APT repository](#ubuntudebian-apt) instead.
+To receive updates through `apt`, use the [APT repository](#ubuntudebian-apt).
 
 ```bash
-# Download the .deb file, then install
 sudo apt install ./Deadlock.Mod.Manager_*_amd64.deb
+```
+
+#### Fedora or openSUSE (.rpm package)
+
+```bash
+# Fedora
+sudo dnf install ./Deadlock.Mod.Manager-*.x86_64.rpm
+
+# openSUSE
+sudo zypper install ./Deadlock.Mod.Manager-*.x86_64.rpm
 ```
 
 #### Flatpak
 
-There are two Flatpak bundles. `deadlock-mod-manager-cef.flatpak` (Chromium) is the recommended one; `deadlock-mod-manager.flatpak` uses the system webview. Both install as `dev.stormix.deadlock-mod-manager`, so installing one replaces the other.
-
 ```bash
-# Install the recommended CEF (Chromium) bundle
-flatpak install ./deadlock-mod-manager-cef.flatpak
-
-# Or the system webview bundle
 flatpak install ./deadlock-mod-manager.flatpak
-
-# Or, once published on Flathub:
-flatpak install flathub dev.stormix.deadlock-mod-manager
+flatpak run dev.stormix.deadlock-mod-manager
 ```
 
 On Steam Deck or other Linux systems, if the Flatpak crashes when you select the game folder, see [community-reported Flatpak filesystem workaround](./troubleshooting#flatpak-crashes-when-selecting-the-game-folder).
@@ -276,18 +217,50 @@ cd deadlock-modmanager
 makepkg -si
 ```
 
-<Callout type="info" title="Linux Compatibility Note">
-If the Flatpak application opens to a grey or blank screen, particularly with an NVIDIA GPU, follow the [community-reported Flatpak rendering workaround](./troubleshooting#flatpak-opens-to-a-grey-screen-on-nvidia). Automatic GPU detection may fail inside the Flatpak sandbox.
+### macOS Installation
 
-For non-Flatpak installs (.deb / AUR / RPM), you can apply it manually:
+Deadlock has no macOS version, so on a Mac it runs inside a Windows-compatibility app: [CrossOver](https://www.codeweavers.com/crossover), [Highball](https://github.com/gauthierpiarrette/highball) or [Whisky](https://github.com/frankea/Whisky). You install Windows Steam in a bottle there, then install Deadlock from that Steam. The mod manager itself is a native Mac app that finds the game inside the bottle.
+
+#### Requirements
+
+- A Mac with Apple Silicon (M1 or later) on macOS 13 or later
+- CrossOver, Highball or Whisky, with Windows Steam and Deadlock installed in a bottle
+- Rosetta 2, which CrossOver needs. macOS offers to install it the first time an app asks for it.
+
+#### Install
+
+1. Download the `.dmg` from the [download page](https://deadlockmods.app/download) and drag Deadlock Mod Manager into Applications.
+2. Open it. The app isn't notarized by Apple, so macOS blocks the first launch. Go to **System Settings**, then **Privacy & Security**, and choose **Open Anyway**.
+3. The app looks for Steam in your CrossOver, Highball and Whisky bottles and finds Deadlock on its own. If it doesn't, set the game path in **Settings**: it's inside the bottle, under `drive_c/Program Files (x86)/Steam/steamapps/common/Deadlock`. Press **Cmd+Shift+.** in the folder picker to show hidden folders such as `Library`.
+
+If the first launch says the app is damaged, remove the download quarantine in Terminal:
 
 ```bash
-WEBKIT_DISABLE_DMABUF_RENDERER=1 deadlock-mod-manager
+xattr -dr com.apple.quarantine "/Applications/Deadlock Mod Manager.app"
 ```
 
-AUR users have this automatically handled via the `.desktop` file.
+#### Launching the game
 
+With CrossOver, Launch starts Steam in your bottle and opens Deadlock. With Whisky or Highball, Launch hands the game to that app, which asks you to confirm the first time.
+
+Some setups need you to start Deadlock yourself from the app that runs your Windows Steam:
+
+- any wrapper other than CrossOver, Highball or the current Whisky, including bottles made with the original, archived Whisky
+- a bottle the app only knows about because you set the game path by hand
+- Deadlock installed in more than one Whisky or Highball bottle, because their launch links can't say which bottle to use
+
+Press Launch in the mod manager first, so the mods are applied (or removed, for a vanilla launch), then start the game.
+
+Launch options set in the mod manager aren't passed on when Whisky, Highball or a manual start opens the game. Add them to Deadlock's launch options in the Steam inside your bottle instead. Discord presence and the live bridge need `-condebug` there.
+
+<Callout type='info' title='CrossOver bottles made from the command line'>
+  A bottle made with `cxbottle --create` has no graphics backend, and Deadlock
+  won't start. Add `"CX_GRAPHICS_BACKEND" = "d3dmetal"` and `"WINEMSYNC" = "1"`
+  under `[EnvironmentVariables]` in the bottle's `cxbottle.conf`. Bottles
+  created from CrossOver's app list already have this.
 </Callout>
+
+[Changing skins between matches](/using-mod-manager/customization#next-match-skins), the server picker and match data sharing aren't available on macOS.
 
 ## Post-Installation Setup
 
@@ -317,7 +290,7 @@ To ensure everything is working correctly:
 
 - **Windows**: Run as administrator once, then normally
 - **Windows, closes instantly with no window**: Check for an `OPENSSL_ia32cap` environment variable. See [Windows: App Closes Instantly on Launch](./troubleshooting#windows-app-closes-instantly-on-launch)
-- **Linux**: Ensure all dependencies are installed (`sudo apt install libwebkit2gtk-4.0-dev` on Ubuntu)
+- **Linux**: [Check the dependencies for your build](./troubleshooting#linux-solutions).
 
 #### "Cannot find Deadlock installation"
 
@@ -329,7 +302,7 @@ To ensure everything is working correctly:
 
 - Check your internet connection
 - Verify you have write permissions to the Deadlock directory
-- Try running the app as administrator (Windows) or with sudo (Linux)
+- On Linux, launch the manager as the same user who runs Steam. Chromium refuses to start as root with the sandbox enabled.
 
   <Callout type='warning' title='Region-Specific Issues'>
     Users in certain regions (Brazil, China, Iran, Russia, Turkey, Ukraine) may

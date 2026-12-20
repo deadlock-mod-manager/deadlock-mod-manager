@@ -1,9 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["check"],
   "workspaces": {
     ".": {
       "entry": ["scripts/*.{ts,mjs}"],
       "project": ["scripts/**/*.{ts,mjs}"],
+      "ignoreBinaries": ["rustc"],
       "ignoreDependencies": ["lefthook", "node-gyp"]
     },
     "apps/desktop": {
@@ -23,14 +25,17 @@
       "ignoreDependencies": [
         "@fontsource-variable/geist",
         "@fontsource-variable/geist-mono",
+        "@fontsource-variable/sora",
         "@wdio/cli",
         "@wdio/local-runner",
         "@wdio/mocha-framework",
-        "@wdio/spec-reporter",
-        "@wdio/tauri-service"
+        "@wdio/spec-reporter"
       ],
       "webdriver-io": {
         "config": []
+      },
+      "typescript": {
+        "config": ["tsconfig.json", "tsconfig.e2e.json"]
       }
     },
     "apps/docs": {
@@ -53,7 +58,8 @@
         "*.config.{ts,mjs}",
         "src/commands/**/*.ts",
         "src/interaction-handlers/**/*.ts",
-        "src/listeners/**/*.ts"
+        "src/listeners/**/*.ts",
+        "tests/fixtures/report-error.ts"
       ]
     },
     "tools/oxlint-plugins": {
@@ -133,6 +139,5 @@
   "drizzle": false,
   "ignoreIssues": {
     "**/routeTree.gen.ts": ["exports", "types"]
-  },
-  "ignoreWorkspaces": ["apps/dmodpkg"]
+  }
 }

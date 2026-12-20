@@ -6,7 +6,8 @@
     ]
   },
   "include": [
-    "src/**/*.test.ts"
+    "src/**/*.test.ts",
+    "tests/fixtures/*.ts"
   ],
   "exclude": [
     "node_modules",

@@ -20,7 +20,6 @@ inputs:
     required: true
   signpath-project-slug:
     description: "SignPath project slug"
-    required: true
     default: "deadlock-mod-manager"
   signpath-signing-policy:
     description: "SignPath signing policy slug"
@@ -29,6 +28,9 @@ inputs:
   tauri-private-key:
     description: "Tauri signing private key for regenerating updater signatures; leave empty for executables the updater never downloads"
     required: false
+    default: ""
+  app-version:
+    description: "Version embedded in the updater signature"
     default: ""
 
 outputs:
@@ -136,7 +138,8 @@ runs:
     - name: Regenerate Tauri updater signatures
       shell: bash
       env:
-        TAURI_PRIVATE_KEY: ${{ inputs.tauri-private-key }}
+        TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.tauri-private-key }}
+        APP_VERSION: ${{ inputs.app-version }}
       run: |
         SIGNED_DIR="$(pwd)/signpath-signed-output"
         shopt -s nullglob
@@ -146,10 +149,11 @@ runs:
           exit 1
         fi
 
-        if [ -n "$TAURI_PRIVATE_KEY" ]; then
+        if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+          : "${APP_VERSION:?Updater signatures require the app version}"
           for exeFile in "${exeFiles[@]}"; do
             echo "Regenerating Tauri signature for: $exeFile"
-            pnpm --filter @deadlock-mods/desktop tauri signer sign -k "$TAURI_PRIVATE_KEY" -p "" "$exeFile"
+            pnpm --filter @deadlock-mods/desktop tauri signer sign --app-version "$APP_VERSION" --password= "$exeFile"
           done
           mv "$SIGNED_DIR"/*.exe.sig "${{ inputs.output-directory }}/"
         fi

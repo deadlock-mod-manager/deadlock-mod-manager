@@ -13,6 +13,11 @@ use twox_hash::XxHash64;
 
 const VPK_SIGNATURE: u32 = 0x55aa1234;
 const HASH_CHUNK_SIZE: usize = 1024 * 1024;
+/// Game and mod directories stay under 128 bytes per extension, path, or filename.
+const MAX_TREE_STRING_BYTES: usize = 1024;
+/// Every entry repeats its directory's extension and path, so a small tree can
+/// expand without bound. The largest game directory needs about 45 MiB.
+const MAX_ENTRY_METADATA_BYTES: usize = 128 * 1024 * 1024;
 
 pub struct VpkParser {
     buffer: Vec<u8>,
@@ -41,7 +46,7 @@ impl VpkParser {
     /// Reads directory metadata and the inline prefix of each entry without loading archive payloads.
     pub fn parse_directory_with_preload_from_file(path: &Path) -> Result<Vec<(VpkEntry, Vec<u8>)>> {
         let mut file = File::open(path)?;
-        let mut parser = Self::new(Self::read_directory_bytes(&mut file)?);
+        let mut parser = Self::new(Self::read_directory_bytes(&mut file, None)?);
         let header = parser.parse_header()?;
         let tree_start = parser.cursor;
         parser.parse_directory_tree_with_preload(tree_start, header.tree_length as usize)
@@ -51,7 +56,8 @@ impl VpkParser {
     /// stays at the size of the directory tree instead of the whole file.
     pub fn parse_file(path: &Path, options: VpkParseOptions) -> Result<VpkParsed> {
         let mut file = File::open(path)?;
-        let (parser, header, entries) = Self::parse_directory_of(&mut file)?;
+        let (parser, header, entries) =
+            Self::parse_directory_of(&mut file, options.max_directory_bytes)?;
 
         file.seek(SeekFrom::Start(0))?;
         let hashes = ContentHashes::of_reader(&mut file)?;
@@ -67,7 +73,8 @@ impl VpkParser {
         options: VpkParseOptions,
     ) -> Result<VpkParsed> {
         let mut file = File::open(path)?;
-        let (parser, header, entries) = Self::parse_directory_of(&mut file)?;
+        let (parser, header, entries) =
+            Self::parse_directory_of(&mut file, options.max_directory_bytes)?;
         let hashes = ContentHashes {
             size: file.metadata()?.len() as usize,
             fast_hash: String::new(),
@@ -80,8 +87,11 @@ impl VpkParser {
         parser.build_parsed(header, entries, hashes, options)
     }
 
-    fn parse_directory_of(file: &mut File) -> Result<(Self, VpkHeader, Vec<VpkEntry>)> {
-        let mut parser = Self::new(Self::read_directory_bytes(file)?);
+    fn parse_directory_of(
+        file: &mut File,
+        max_directory_bytes: Option<usize>,
+    ) -> Result<(Self, VpkHeader, Vec<VpkEntry>)> {
+        let mut parser = Self::new(Self::read_directory_bytes(file, max_directory_bytes)?);
         let header = parser.parse_header()?;
         let tree_start = parser.cursor;
         let entries = parser.parse_directory_tree(tree_start, header.tree_length as usize)?;
@@ -91,11 +101,15 @@ impl VpkParser {
     /// Reads the header and directory tree, the only part of a VPK the parser
     /// walks. A file too short to hold them yields what it has, so the parser
     /// rejects it with the same error as the whole file in memory.
-    fn read_directory_bytes(file: &mut File) -> Result<Vec<u8>> {
+    fn read_directory_bytes(
+        file: &mut File,
+        max_directory_bytes: Option<usize>,
+    ) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         file.by_ref().take(28).read_to_end(&mut bytes)?;
         let mut probe = Self::new(bytes);
         if let Ok(header) = probe.parse_header() {
+            ensure_directory_within(&header, max_directory_bytes)?;
             let directory_end = probe.cursor as u64 + u64::from(header.tree_length);
             // A directory past the end of the file is rejected from the header
             // alone, without buffering the file.
@@ -109,6 +123,7 @@ impl VpkParser {
 
     fn parse_internal(&mut self, options: VpkParseOptions) -> Result<VpkParsed> {
         let header = self.parse_header()?;
+        ensure_directory_within(&header, options.max_directory_bytes)?;
         let tree_start = self.cursor;
         let entries = self.parse_directory_tree(tree_start, header.tree_length as usize)?;
         let hashes = ContentHashes::of_bytes(&self.buffer);
@@ -236,6 +251,7 @@ impl VpkParser {
                 message: "VPK directory exceeds its buffer".into(),
             })?;
         let mut closed = false;
+        let mut metadata_budget = MAX_ENTRY_METADATA_BYTES;
 
         while self.cursor < tree_end {
             let ext = self.read_tree_string(tree_end)?;
@@ -263,6 +279,14 @@ impl VpkParser {
                             buffer_size: tree_end,
                         });
                     }
+                    metadata_budget = metadata_budget
+                        .checked_sub(entry_metadata_bytes(&ext, &path, &filename))
+                        .ok_or_else(|| VpkError::Validation {
+                            message: format!(
+                                "VPK directory expands past {} MiB of entry metadata",
+                                MAX_ENTRY_METADATA_BYTES >> 20
+                            ),
+                        })?;
                     let entry = self.parse_entry(&ext, &path, &filename)?;
                     let end = self.cursor + usize::from(entry.preload_bytes);
                     let preload = self
@@ -290,10 +314,22 @@ impl VpkParser {
     }
 
     fn read_tree_string(&mut self, tree_end: usize) -> Result<String> {
-        if !self.buffer[self.cursor..tree_end].contains(&0) {
+        let remaining = &self.buffer[self.cursor..tree_end];
+        let window = &remaining[..remaining.len().min(MAX_TREE_STRING_BYTES + 1)];
+        let Some(length) = window.iter().position(|&byte| byte == 0) else {
+            if window.len() > MAX_TREE_STRING_BYTES {
+                return Err(VpkError::Validation {
+                    message: format!("VPK directory string exceeds {MAX_TREE_STRING_BYTES} bytes"),
+                });
+            }
             return Err(VpkError::InvalidString);
-        }
-        self.read_null_terminated_string()
+        };
+        let bytes = &window[..length];
+        self.cursor += length + 1;
+        Ok(match std::str::from_utf8(bytes) {
+            Ok(text) => text.to_owned(),
+            Err(_) => bytes.iter().map(|&byte| char::from(byte)).collect(),
+        })
     }
 
     fn parse_entry(&mut self, ext: &str, path: &str, filename: &str) -> Result<VpkEntry> {
@@ -494,25 +530,25 @@ impl VpkParser {
         self.cursor += 2;
         Ok(value)
     }
+}
 
-    fn read_null_terminated_string(&mut self) -> Result<String> {
-        let start = self.cursor;
+/// Heap and inline bytes one parsed entry holds: its four strings, including
+/// the joined `full_path`, its CRC hex, and its slot in the entry list.
+fn entry_metadata_bytes(ext: &str, path: &str, filename: &str) -> usize {
+    let strings = ext.len() + path.len() + filename.len();
+    let full_path = strings + 2;
+    size_of::<(VpkEntry, Vec<u8>)>() + 8 + strings + full_path
+}
 
-        while self.cursor < self.buffer.len() && self.buffer[self.cursor] != 0 {
-            self.cursor += 1;
+fn ensure_directory_within(header: &VpkHeader, max_directory_bytes: Option<usize>) -> Result<()> {
+    match max_directory_bytes {
+        Some(max_directory_bytes) if header.tree_length as usize > max_directory_bytes => {
+            Err(VpkError::DirectoryTooLarge {
+                tree_length: header.tree_length,
+                max_directory_bytes,
+            })
         }
-
-        if self.cursor >= self.buffer.len() {
-            return Err(VpkError::InvalidString);
-        }
-
-        let string_bytes = &self.buffer[start..self.cursor];
-        self.cursor += 1; // Skip null terminator
-
-        match String::from_utf8(string_bytes.to_vec()) {
-            Ok(s) => Ok(s),
-            Err(_) => Ok(string_bytes.iter().map(|&b| b as char).collect()),
-        }
+        _ => Ok(()),
     }
 }
 
@@ -633,6 +669,78 @@ mod tests {
             let in_memory = VpkParser::parse(bytes, options()).unwrap_err();
             assert_eq!(from_disk.to_string(), in_memory.to_string());
         }
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    fn directory_sharing(ext: &[u8], path: &[u8], entries: usize) -> Vec<u8> {
+        let mut tree = [ext, b"\0", path, b"\0"].concat();
+        for _ in 0..entries {
+            tree.extend_from_slice(b"a\0");
+            tree.extend_from_slice(&[0; 4]);
+            tree.extend_from_slice(&0u16.to_le_bytes());
+            tree.extend_from_slice(&0x7fffu16.to_le_bytes());
+            tree.extend_from_slice(&[0; 8]);
+            tree.extend_from_slice(&0xffffu16.to_le_bytes());
+        }
+        tree.extend_from_slice(b"\0\0\0");
+
+        let mut vpk = VPK_SIGNATURE.to_le_bytes().to_vec();
+        vpk.extend_from_slice(&1u32.to_le_bytes());
+        vpk.extend_from_slice(&(tree.len() as u32).to_le_bytes());
+        vpk.extend_from_slice(&tree);
+        vpk
+    }
+
+    #[test]
+    fn a_directory_that_repeats_long_strings_is_rejected_before_expanding() {
+        let long_extension = directory_sharing(&vec![b'x'; 1024 * 1024], b"p", 10_000);
+        let error = VpkParser::parse(long_extension, options()).unwrap_err();
+        assert!(error.to_string().contains("string exceeds"), "{error}");
+
+        let longest = vec![b'x'; MAX_TREE_STRING_BYTES];
+        let many_entries = directory_sharing(&longest, &longest, 40_000);
+        let error = VpkParser::parse(many_entries, options()).unwrap_err();
+        assert!(error.to_string().contains("entry metadata"), "{error}");
+    }
+
+    #[test]
+    fn a_directory_above_the_limit_is_rejected_before_it_is_read() {
+        const TREE_LENGTH: usize = 4096;
+        // A zero-filled tree is a valid empty directory, so the file parses
+        // unless the limit rejects it.
+        let mut bytes = VPK_SIGNATURE.to_le_bytes().to_vec();
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&(TREE_LENGTH as u32).to_le_bytes());
+        bytes.resize(28 + TREE_LENGTH, 0);
+        let path =
+            std::env::temp_dir().join(format!("vpk-parser-oversized-{}", std::process::id()));
+        std::fs::write(&path, &bytes).unwrap();
+        let limited_to = |max_directory_bytes| VpkParseOptions {
+            max_directory_bytes: Some(max_directory_bytes),
+            ..options()
+        };
+
+        let above_limit = limited_to(TREE_LENGTH - 1);
+        for rejected in [
+            VpkParser::parse_file(&path, above_limit.clone()),
+            VpkParser::parse(bytes, above_limit),
+        ] {
+            assert_eq!(
+                rejected.unwrap_err().to_string(),
+                "VPK directory is 4096 bytes, above the limit of 4095 bytes"
+            );
+        }
+
+        let mut file = File::open(&path).unwrap();
+        VpkParser::read_directory_bytes(&mut file, Some(TREE_LENGTH - 1)).unwrap_err();
+        assert_eq!(file.stream_position().unwrap(), 28);
+
+        let unlimited = VpkParser::parse_file(&path, options()).unwrap();
+        let at_limit = VpkParser::parse_file(&path, limited_to(TREE_LENGTH)).unwrap();
+        assert_eq!(
+            serde_json::to_value(&at_limit).unwrap(),
+            serde_json::to_value(&unlimited).unwrap()
+        );
         std::fs::remove_file(&path).unwrap();
     }
 

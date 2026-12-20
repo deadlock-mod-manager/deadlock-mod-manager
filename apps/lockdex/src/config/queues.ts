@@ -9,9 +9,18 @@ export const queueConfigs: Record<string, QueueConfig> = {
         type: "exponential",
         delay: 2000,
       },
-      timeout: 15 * 60 * 1000, // 15 minutes timeout
       removeOnComplete: 100,
       removeOnFail: 50,
+    },
+  },
+  sourceDirectoryArtifact: {
+    name: "source-directory-artifact-queue",
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 2000,
+      },
     },
   },
   cron: {

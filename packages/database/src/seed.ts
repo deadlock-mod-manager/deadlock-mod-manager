@@ -1,4 +1,9 @@
+import { ConfigurationError } from "@deadlock-mods/common";
 import { db, schema } from "./client";
+
+if (!process.env.DATABASE_URL) {
+  throw new ConfigurationError("DATABASE_URL environment variable is required");
+}
 
 (async () => {
   try {

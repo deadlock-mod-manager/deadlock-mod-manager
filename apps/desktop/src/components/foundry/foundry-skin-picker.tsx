@@ -283,7 +283,7 @@ export const FoundrySkinPicker = ({
 
   return (
     <div className={cn("flex min-h-0 flex-col gap-4", className)}>
-      <div className='flex shrink-0 items-center gap-2.5'>
+      <div className='flex shrink-0 flex-wrap items-center gap-2.5'>
         <SourceToggle
           counts={{
             installed: installedSkins.length,
@@ -292,7 +292,7 @@ export const FoundrySkinPicker = ({
           onChange={setSource}
           value={source}
         />
-        <div className='min-w-0 flex-1'>
+        <div className='min-w-0 flex-auto basis-44'>
           <SearchInput
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("foundry.picker.search")}

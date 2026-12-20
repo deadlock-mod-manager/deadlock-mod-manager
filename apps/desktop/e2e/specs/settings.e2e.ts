@@ -6,7 +6,7 @@ import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { observeUntil } from "../support/observations";
-import { reveal } from "../support/ui";
+import { openMenu, reveal } from "../support/ui";
 import {
   openSettings,
   setSwitch,
@@ -17,12 +17,6 @@ import {
 
 const applicationToggles = [
   { id: "toggle-setting-auto-update", key: "autoUpdateEnabled", value: true },
-  { id: "toggle-setting-developer-mode", key: "developerMode", value: true },
-  {
-    id: "toggle-setting-forge-install",
-    key: "forgeInstallEnabled",
-    value: true,
-  },
   {
     id: "toggle-setting-model-preview",
     key: "foundry3dPreviewEnabled",
@@ -83,6 +77,12 @@ describe("settings persistence", () => {
     }
     if (scenario === "settings-application") {
       await openSettings("application");
+      const forge = "#toggle-builder-deadlockforge";
+      if (editing) {
+        await expect($(forge)).toHaveAttribute("aria-checked", "false");
+        await setSwitch(forge, true);
+      }
+      await expect($(forge)).toHaveAttribute("aria-checked", "true");
       if (editing) {
         for (const control of applicationSystemToggles)
           await setSwitch(`#toggle-setting-${control.id}`, control.value);
@@ -95,10 +95,7 @@ describe("settings persistence", () => {
         );
         const theme = await $('button[aria-label="Theme"]');
         await reveal(theme);
-        await theme.click();
-        await expect(theme).toBeFocused();
-        await browser.keys("ArrowDown");
-        await expect(theme).toHaveAttribute("aria-expanded", "true");
+        await openMenu(theme);
         await $('//*[@role="menuitem" and normalize-space()="Light"]').click();
       }
       for (const control of [
@@ -158,6 +155,17 @@ describe("settings persistence", () => {
             systemToggles.every(
               (control) => systems[control.id]?.enabled === control.value,
             ) &&
+            z
+              .tuple([
+                z.object({
+                  id: z.literal("deadlockforge"),
+                  origins: z.tuple([
+                    z.literal("https://deadlockforge.net"),
+                    z.literal("https://www.deadlockforge.net"),
+                  ]),
+                }),
+              ])
+              .safeParse(state.builderGrants).success &&
             state.audioVolume === 37
           );
         },

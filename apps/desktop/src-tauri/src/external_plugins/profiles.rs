@@ -1,8 +1,9 @@
 //! DMM host adapter for the external plugin runtime: profiles, installs,
-//! game detection and the network.
-use crate::{errors::Error, mod_manager::ModManager};
+//! game detection, the game's own files and the network.
+use super::game_files::GameArchive;
+use crate::{commands::foundry::game::base_game_vpk_in, errors::Error, mod_manager::ModManager};
 use dmm_plugin_runtime::{
-  Deployment, Error as RuntimeError, HostAdapter, HttpRequest, HttpResponse, ProfileMod,
+  Deployment, Error as RuntimeError, GameEntry, HostAdapter, HttpRequest, HttpResponse, ProfileMod,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -95,20 +96,28 @@ fn mod_id(plugin_id: &str, profile_folder: &str) -> String {
 fn retain_source(mods_store: &Path, mod_id: &str, source: &Path) -> Result<(), Error> {
   let files = mods_store.join(mod_id).join("files");
   fs::create_dir_all(&files)?;
-  let retained = files.join("artifact_dir.vpk");
-  let partial = retained.with_extension("part");
-  fs::copy(source, &partial)?;
-  fs::rename(partial, retained)?;
-  Ok(())
+  crate::mod_manager::atomic_file::copy(source, &files.join("artifact_dir.vpk"))
 }
 
 #[derive(Default)]
 pub struct DesktopAdapter {
   access: ManagerAccess,
   cache: Mutex<Option<(PathBuf, Stamp, String)>>,
+  game: GameArchive,
 }
 
 impl DesktopAdapter {
+  fn base_game_vpk(&self) -> Result<PathBuf, RuntimeError> {
+    self
+      .access
+      .with(|manager, _| Ok(base_game_vpk_in(manager)))
+      .map_err(runtime_error)?
+      .ok_or_else(|| RuntimeError::Host {
+        code: "host_error",
+        message: "Deadlock's game files were not found".into(),
+      })
+  }
+
   /// Hash of the artifact that is actually enabled in the profile, read from
   /// the profile's VPK manifest rather than trusted from our own records.
   fn read_installed_hash(
@@ -253,6 +262,17 @@ impl HostAdapter for DesktopAdapter {
       .with(|manager, _| manager.is_game_running())
       .map_err(runtime_error)
   }
+  fn game_entries(&self, folder: &str) -> Result<Vec<GameEntry>, RuntimeError> {
+    self.game.entries(&self.base_game_vpk()?, folder)
+  }
+  fn read_game_file(
+    &self,
+    path: &str,
+    offset: u64,
+    length: u64,
+  ) -> Result<Option<(Vec<u8>, u64)>, RuntimeError> {
+    self.game.read(&self.base_game_vpk()?, path, offset, length)
+  }
   fn installed_hash(&self, id: &str, folder: &str) -> Result<Option<String>, RuntimeError> {
     self
       .access
@@ -299,6 +319,12 @@ impl HostAdapter for DesktopAdapter {
           mod_dir.join("metadata.json"),
           serde_json::to_vec(&metadata).map_err(|error| Error::InvalidInput(error.to_string()))?,
         )?;
+        // A replacement can keep the same size and timestamp, even if a later step fails.
+        self
+          .cache
+          .lock()
+          .map_err(|_| Error::InvalidInput("cache poisoned".into()))?
+          .take();
         manager.update_mod_from_prepared(
           &mod_id,
           plugin_name,
@@ -316,7 +342,7 @@ impl HostAdapter for DesktopAdapter {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
+  use crate::mod_manager::{shard::ProfileBase, vpk_manifest::ProfileVpkManifest};
   fn vpk(name: &str) -> Vec<u8> {
     let mut tree = b"txt\0 \0".to_vec();
     tree.extend_from_slice(name.as_bytes());
@@ -351,13 +377,42 @@ mod tests {
         mods_store: root.join("mods-store"),
       },
       cache: Mutex::new(None),
+      game: GameArchive::default(),
     }
+  }
+  #[test]
+  fn reads_the_base_game_archive_and_follows_its_updates() {
+    let dir = tempfile::tempdir().unwrap();
+    let profiles = adapter(dir.path());
+    let pak = dir.path().join("game/citadel/pak01_dir.vpk");
+    fs::write(&pak, vpk("skin")).unwrap();
+    assert_eq!(
+      profiles.game_entries("").unwrap(),
+      [GameEntry {
+        name: "skin.txt".into(),
+        folder: false
+      }]
+    );
+    assert_eq!(
+      profiles.read_game_file("skin.txt", 2, 4).unwrap(),
+      Some((b"3456".to_vec(), 9))
+    );
+    assert_eq!(profiles.read_game_file("gone.txt", 0, 4).unwrap(), None);
+    fs::write(&pak, vpk("renamed-by-an-update")).unwrap();
+    assert_eq!(
+      profiles.game_entries("").unwrap()[0].name,
+      "renamed-by-an-update.txt"
+    );
   }
   #[test]
   fn deploys_and_redeploys_without_touching_other_profiles() {
     let dir = tempfile::tempdir().unwrap();
     let profiles = adapter(dir.path());
     let plugin = "example.creator-workspace-bridge";
+    let id = mod_id(plugin, "test-profile");
+    let citadel = dir.path().join("game/citadel");
+    let base = ProfileBase::new(citadel.join("addons/test-profile")).unwrap();
+    let modified = SystemTime::now();
     for name in ["old", "new", "old"] {
       let source = dir.path().join(format!("{name}.vpk"));
       fs::write(&source, vpk(name)).unwrap();
@@ -370,6 +425,15 @@ mod tests {
           source: &source,
         })
         .unwrap();
+      let manifest = ProfileVpkManifest::load(&base).unwrap();
+      let entry = &manifest.mods[&id];
+      assert!(entry.enabled);
+      fs::File::options()
+        .write(true)
+        .open(&entry.file_paths(&base)[0])
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
       assert_eq!(
         profiles.installed_hash(plugin, "test-profile").unwrap(),
         Some(digest.clone())
@@ -377,19 +441,13 @@ mod tests {
       let retained = dir
         .path()
         .join("mods-store")
-        .join(mod_id(plugin, "test-profile"))
+        .join(&id)
         .join("files/artifact_dir.vpk");
       assert_eq!(hash(&retained).unwrap(), digest);
     }
-    let citadel = dir.path().join("game/citadel");
-    let manifest = ProfileVpkManifest::load(
-      &crate::mod_manager::shard::ProfileBase::new(citadel.join("addons/test-profile")).unwrap(),
-    )
-    .unwrap();
-    assert!(manifest.mods[&mod_id(plugin, "test-profile")].enabled);
     let listed = profiles.profile_mods("test-profile").unwrap();
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].id, mod_id(plugin, "test-profile"));
+    assert_eq!(listed[0].id, id);
     assert_eq!(listed[0].name.as_deref(), Some("Bridge"));
     assert!(listed[0].enabled);
     assert_eq!(listed[0].files.len(), 1);
@@ -402,14 +460,8 @@ mod tests {
       fs::read(citadel.join("addons/other-profile/untouched.vpk")).unwrap(),
       b"other"
     );
-    assert_ne!(
-      mod_id(plugin, "test-profile"),
-      mod_id(plugin, "other-profile")
-    );
-    assert_ne!(
-      mod_id(plugin, "test-profile"),
-      mod_id("example.other", "test-profile")
-    );
+    assert_ne!(id, mod_id(plugin, "other-profile"));
+    assert_ne!(id, mod_id("example.other", "test-profile"));
   }
   #[test]
   fn validates_existing_profiles() {

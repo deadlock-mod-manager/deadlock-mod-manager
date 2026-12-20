@@ -1,5 +1,14 @@
 # @deadlock-mods/queue
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [eac0355]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/logging@0.2.1
+
 ## 0.2.1
 
 ### Patch Changes

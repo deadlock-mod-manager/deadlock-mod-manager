@@ -115,7 +115,8 @@ export const failureOutcome = (kind?: string): AnalyticsOutcome => {
     kind === "vpkInUse" ||
     kind === "gamePathNotSet" ||
     kind === "steamNotFound" ||
-    kind === "gameNotFound"
+    kind === "gameNotFound" ||
+    kind === "launchFromWrapper"
   )
     return "blocked";
   return "failed";
@@ -152,9 +153,10 @@ export const screenName = (pathname: string): string => {
     ["/crosshairs", "crosshairs"],
     ["/skins", "skins"],
     ["/stats", "stats"],
+    ["/modding", "modding"],
     ["/foundry", "foundry"],
-    ["/developer", "developer"],
     ["/debug", "debug"],
+    ["/experimental", "experimental"],
   ]);
   return screens.get(pathname) ?? "other";
 };

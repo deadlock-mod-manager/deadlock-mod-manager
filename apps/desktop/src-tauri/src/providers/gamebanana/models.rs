@@ -226,6 +226,17 @@ where
   )
 }
 
+/// GameBanana fills in a new file's checksum a moment after upload, and a
+/// response cached in that window reports it as `""`. That means "not known
+/// yet", not a checksum every download would fail against.
+fn deserialize_md5<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+  D: serde::Deserializer<'de>,
+{
+  let value = Option::<String>::deserialize(deserializer)?;
+  Ok(value.filter(|md5| !md5.trim().is_empty()))
+}
+
 fn deserialize_percentage<'de, D>(deserializer: D) -> Result<Option<u8>, D::Error>
 where
   D: serde::Deserializer<'de>,
@@ -390,7 +401,11 @@ pub struct SubmissionFile {
   pub date_added: Option<i64>,
   #[serde(rename = "_sDownloadUrl", default)]
   pub download_url: String,
-  #[serde(rename = "_sMd5Checksum", default)]
+  #[serde(
+    rename = "_sMd5Checksum",
+    default,
+    deserialize_with = "deserialize_md5"
+  )]
   pub md5: Option<String>,
   #[serde(rename = "_sDescription", default)]
   pub description: Option<String>,
@@ -499,6 +514,26 @@ pub struct Profile {
   /// The author's note on an obsolete submission.
   #[serde(rename = "_sObsolescenceNotice", default)]
   pub obsolescence_notice: Option<String>,
+  /// The author's license terms as GameBanana HTML.
+  #[serde(rename = "_sLicense", default)]
+  pub license: String,
+  #[serde(rename = "_aLicenseChecklist", default, deserialize_with = "lenient")]
+  pub license_checklist: Option<LicenseChecklist>,
+}
+
+/// GameBanana's permission checklist. Each list holds GameBanana's own wording,
+/// such as "Redistribute this Mod on other sites".
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct LicenseChecklist {
+  #[serde(default)]
+  pub yes: Vec<String>,
+  #[serde(default)]
+  pub ask: Vec<String>,
+  /// Allowed when the result keeps this license.
+  #[serde(default)]
+  pub only_if_same: Vec<String>,
+  #[serde(default)]
+  pub no: Vec<String>,
 }
 
 /// Why GameBanana staff withheld a submission. `_sNotes` is staff-written HTML.
@@ -676,14 +711,19 @@ impl BulkHydration {
 
   fn from_array(value: serde_json::Value) -> Option<Self> {
     let values = value.as_array()?;
+    let (text, files) = match values.get(5..)? {
+      [text, files] => (text.as_str().unwrap_or_default(), files),
+      [files] if files.is_object() || files.is_array() => ("", files),
+      _ => return None,
+    };
     Some(Self {
       name: values.first()?.as_str()?.to_string(),
       download_count: values.get(1)?.as_u64()?,
       category: values.get(2)?.as_str().unwrap_or_default().to_string(),
       root_category: values.get(3)?.as_str().unwrap_or_default().to_string(),
       description: values.get(4)?.as_str().unwrap_or_default().to_string(),
-      text: values.get(5)?.as_str().unwrap_or_default().to_string(),
-      files_updated_at: latest_file_date(values.get(6)?),
+      text: text.to_string(),
+      files_updated_at: latest_file_date(files),
     })
   }
 
@@ -719,7 +759,7 @@ fn string_field(fields: &serde_json::Map<String, serde_json::Value>, key: &str) 
 mod tests {
   use super::{
     BulkHydration, CollectionDescription, DownloadPage, FileserverPage, IndexPage, Profile,
-    UpdateSnapshot, core_error,
+    SubmissionFile, UpdateSnapshot, core_error,
   };
   use crate::providers::SubmissionRef;
 
@@ -1005,6 +1045,26 @@ mod tests {
 
     let parsed_multi = UpdateSnapshot::parse_many(multi, &[mod_ref, sound_ref]);
     assert!(parsed_multi.iter().all(Option::is_some));
+  }
+
+  #[test]
+  fn treats_an_empty_md5_as_unknown() {
+    let file = |md5: serde_json::Value| {
+      serde_json::from_value::<SubmissionFile>(serde_json::json!({
+        "_idRow": 9,
+        "_sFile": "archive.zip",
+        "_sMd5Checksum": md5
+      }))
+      .unwrap()
+      .md5
+    };
+    assert_eq!(file(serde_json::json!("")), None);
+    assert_eq!(file(serde_json::json!("  ")), None);
+    assert_eq!(file(serde_json::Value::Null), None);
+    assert_eq!(
+      file(serde_json::json!("a64a0e51930cb356581d3de2b3fa7a09")).as_deref(),
+      Some("a64a0e51930cb356581d3de2b3fa7a09")
+    );
   }
 
   #[test]

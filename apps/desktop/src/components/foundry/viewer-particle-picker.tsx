@@ -293,9 +293,9 @@ export function ViewerParticlePicker({
                   className='break-words'>
                   <p>{t(`modelPreview.particleIssues.${diagnostic.code}`)}</p>
                   <p className='text-[10px] text-muted-foreground'>
-                    {diagnostic.path.split("/").pop()} ·{" "}
+                    {diagnostic.path.split("/").pop()}:{" "}
                     {diagnostic.className || diagnostic.stage}
-                    {diagnostic.detail ? ` · ${diagnostic.detail}` : ""}
+                    {diagnostic.detail ? ` (${diagnostic.detail})` : ""}
                   </p>
                 </li>
               ))}

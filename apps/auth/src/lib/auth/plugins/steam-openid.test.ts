@@ -184,7 +184,7 @@ describe("signedQueryMatches", () => {
     ).toBe(false);
   });
 
-  it("rejects a parameter added after signing, such as linkAccount", () => {
+  it("rejects a parameter added after signing", () => {
     expect(
       signedQueryMatches(signed, {
         callbackURL: "https://deadlockmods.app/",

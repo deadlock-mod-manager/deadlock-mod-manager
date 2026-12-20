@@ -78,7 +78,7 @@ Run all of these and report the results:
 ```powershell
 pnpm --filter @deadlock-mods/desktop check:dashboard-endpoints
 pnpm --filter @deadlock-mods/desktop exec bun test src/lib/stats
-pnpm --filter @deadlock-mods/desktop check-types
+pnpm -w check-types --filter=@deadlock-mods/desktop
 pnpm exec oxlint apps/desktop/src/lib/stats apps/desktop/src/components/stats
 ```
 

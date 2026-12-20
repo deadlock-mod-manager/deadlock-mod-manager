@@ -51,18 +51,21 @@ const lib = dlopen(libPath, {
 });
 
 type FFIArg = number | bigint | Pointer | NodeJS.TypedArray | null;
-type FFIFunction = (...args: FFIArg[]) => Pointer | null;
+type FFIFunction = (...args: FFIArg[]) => Pointer | bigint | null;
 
 interface ErrorResult {
   error: string;
 }
+
+/** The native parser rejected its input, such as a buffer that is not a VPK. */
+export class VpkParseError extends RuntimeError {}
 
 /**
  * Copies a string allocated by the native library and frees it. The symbols
  * return raw pointers because Bun's `cstring` return type hands back a JS
  * string and drops the pointer, which leaks every result.
  */
-function takeNativeString(result: Pointer | null): string {
+function takeNativeString(result: Pointer | bigint | null): string {
   if (result === null) {
     throw new RuntimeError("Native VPK parser returned a null pointer");
   }
@@ -75,11 +78,11 @@ function callNativeFunction<T>(fn: FFIFunction, ...args: FFIArg[]): T {
   return decodeNativeResult<T>(fn(...args));
 }
 
-function decodeNativeResult<T>(result: Pointer | null): T {
+function decodeNativeResult<T>(result: Pointer | bigint | null): T {
   const parsed = JSON.parse(takeNativeString(result)) as T | ErrorResult;
   const errorResult = parsed as ErrorResult;
   if (errorResult.error) {
-    throw new RuntimeError(errorResult.error);
+    throw new VpkParseError(errorResult.error);
   }
   return parsed as T;
 }
@@ -91,6 +94,7 @@ function encodeParseOptions(options: VpkParseOptionsInput): Buffer {
     filePath: options.filePath || "",
     lastModified: options.lastModified?.toISOString() || null,
     includeEntries: options.includeEntries !== false, // Default to true for backward compatibility
+    maxDirectoryBytes: options.maxDirectoryBytes ?? null,
   });
   return Buffer.from(`${optionsJson}\0`, "utf8");
 }

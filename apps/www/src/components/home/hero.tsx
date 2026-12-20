@@ -18,14 +18,22 @@ import { CtaArrow, DownloadCta, secondaryCta } from "./cta";
 const DownloadFacts = () => {
   const { t } = useTranslation("home");
   const { data } = useQuery(orpc.getVersion.queryOptions());
-  // Phones and Macs already get "Available for Windows and Linux" under the button.
-  const { canInstall } = usePlatformDownload();
+  // Devices that can't install already get the platform list under the button.
+  const { os, canInstall, macAvailable } = usePlatformDownload();
   const version =
     data?.version && data.version !== "unknown" ? `v${data.version}` : null;
   const facts = [
     t("hero.facts.free"),
     version,
-    ...(canInstall ? [t("hero.facts.platforms"), t("hero.facts.signed")] : []),
+    ...(canInstall
+      ? [
+          macAvailable
+            ? t("hero.facts.platformsWithMac")
+            : t("hero.facts.platforms"),
+          // The macOS build is ad-hoc signed, not notarized.
+          os === "macos" ? null : t("hero.facts.signed"),
+        ]
+      : []),
   ].filter(Boolean);
 
   return (

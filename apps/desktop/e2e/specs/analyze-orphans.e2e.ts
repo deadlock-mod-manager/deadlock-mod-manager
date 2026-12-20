@@ -12,6 +12,7 @@ import { observeUntil, readPersistedDocument } from "../support/observations";
 import { resetProfileDirectory } from "../support/rescan-after-reset-fixtures";
 import {
   navigate,
+  openMenu,
   waitForDisplayed,
   waitForOverlaysClosed,
 } from "../support/ui";
@@ -49,8 +50,7 @@ const card = (fileName: string) =>
 const runAnalyze = async () => {
   await navigate("my-mods");
   await waitForOverlaysClosed();
-  await $('button[aria-label="More actions"]').click();
-  await browser.keys("ArrowDown");
+  await openMenu($('button[aria-label="More actions"]'));
   await $('[role="menuitem"]=Analyze Local Addons').click();
 };
 

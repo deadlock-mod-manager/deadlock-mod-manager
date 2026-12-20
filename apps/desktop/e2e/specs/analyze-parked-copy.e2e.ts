@@ -16,7 +16,7 @@ import {
 } from "../support/fixed-status";
 import { observeUntil } from "../support/observations";
 import { setModEnabled } from "../support/shard-actions";
-import { navigate, waitForOverlaysClosed } from "../support/ui";
+import { navigate, openMenu, waitForOverlaysClosed } from "../support/ui";
 import { assertOwnedWorld } from "../support/world";
 
 const profileDirectory = async (world: string) => {
@@ -72,8 +72,7 @@ describe("Analyze with a disabled mod's parked copy in addons", () => {
     const analyzed = await step("Analyze identifies the copy", async () => {
       await navigate("my-mods");
       await waitForOverlaysClosed();
-      await $('button[aria-label="More actions"]').click();
-      await browser.keys("ArrowDown");
+      await openMenu($('button[aria-label="More actions"]'));
       await $('[role="menuitem"]=Analyze Local Addons').click();
       await observeUntil(
         "Analyze enabled the mod",

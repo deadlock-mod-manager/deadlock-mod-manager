@@ -76,7 +76,7 @@ export const useLiveBridge = () => {
     if (!bridge) {
       throw new Error("The live bridge is not in the library");
     }
-    await performInstall(bridge, "library");
+    await performInstall(bridge);
   };
 
   const install = useMutation({

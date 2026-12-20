@@ -18,6 +18,23 @@ export type SteamAssertionCheck =
   | { ok: true; steamId: string; nonce: string }
   | { ok: false; reason: string };
 
+export const STEAM_CALLBACK_PATH = "/steam/callback";
+
+/** `baseURL` is Better Auth's base URL, including its `/api/auth` base path. */
+export function steamOpenIdLoginURL(baseURL: string, state: string): string {
+  const returnTo = new URL(`${baseURL}${STEAM_CALLBACK_PATH}`);
+  returnTo.searchParams.set("state", state);
+  const params = new URLSearchParams({
+    "openid.ns": "http://specs.openid.net/auth/2.0",
+    "openid.mode": "checkid_setup",
+    "openid.realm": new URL(baseURL).origin,
+    "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
+    "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
+    "openid.return_to": returnTo.toString(),
+  });
+  return `${STEAM_OPENID_ENDPOINT}?${params.toString()}`;
+}
+
 /**
  * Checks that an OpenID positive assertion was issued by Steam, for this server, and is not
  * being replayed. Steam's `check_authentication` only proves the signature is genuine; it does
@@ -82,9 +99,8 @@ export function checkSteamAssertion(
 }
 
 /**
- * Steam signs `openid.return_to`, which carries our own query (`callbackURL`, `email`,
- * `linkAccount`...). The request query is what the browser sent, which an attacker can edit.
- * Every value we act on must be the signed one.
+ * Steam signs `openid.return_to`, which carries our own query (`state`). The request query is
+ * what the browser sent, which an attacker can edit. Every value we act on must be the signed one.
  */
 export function signedQueryMatches(
   signedReturnTo: string,

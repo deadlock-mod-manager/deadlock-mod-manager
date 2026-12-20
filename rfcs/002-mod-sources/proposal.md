@@ -681,6 +681,148 @@ equivalents, a mandatory source registry, custom-source mirroring, and new packa
 execution mechanisms are outside this proposal. No source has to implement every
 optional GameBanana feature to be useful.
 
+## Addendum: source directory
+
+**Status:** Implemented
+**Added:** 2026-12-03
+**Tracking:** #1423
+
+Players can only add a source whose descriptor URL they already know. The
+source directory lets them find community sources from a page in DMM. It is
+optional on both sides: adding a source by URL is unchanged, and no source has
+to be listed to work. This does not reverse the deferral of a mandatory source
+registry above.
+
+The directory is an index of descriptor URLs plus aggregates the DMM API
+computes. It never mirrors listings or artifacts. Any source that meets the
+listing rules below can be listed.
+
+### How sources reach the directory
+
+- **Desktop suggestion.** The add-source review has a "Suggest to the
+  directory" checkbox, on by default. When it is ticked, enrolling a public
+  HTTPS source sends the descriptor URL to
+  `POST /v2/source-directory/suggestions`. Local and HTTP sources are never
+  sent. Suggestions also count toward the source's "Added by N players" figure,
+  deduplicated per install.
+- **Ping.** `POST /v2/source-directory/ping { descriptorUrl }` is
+  unauthenticated and rate-limited per URL and per IP. It submits an unknown
+  source or queues a re-check of a known one, so publishers can call it from
+  their site or release pipeline. A ping for a removed source is accepted but
+  queues nothing.
+- **Discord.** An admin-only `/sources submit <url>` bot command.
+
+There is no web submission form and no repository-maintained source list.
+
+### Descriptor addition
+
+`dmm-source` 1.x gains an optional plain-text `description`, kept short. The
+directory and the source page display it. Clients that do not know the field
+ignore it.
+
+### Listing rules
+
+The API fetches every candidate itself and lists it only when:
+
+- The descriptor is public HTTPS. Resolved IPs are checked, redirects are
+  refused, and responses are bounded by size and time budgets.
+- The descriptor is valid `dmm-source` 1.0 and the catalog loads completely.
+- Every artifact has a SHA-256 digest and a size.
+- Every listing sets `isNsfw` explicitly.
+- Hero and content-type tags use DMM taxonomy IDs.
+- No other entry that is listed, unhealthy, hidden, or removed has the same
+  `(origin, sourceId)`.
+- The catalog has at most 2,000 distinct artifacts, counted by digest, whose
+  declared sizes total at most 50 GiB. Each one is a re-upload check download,
+  which stops at the artifact's declared size or 256 MiB, whichever is
+  smaller. A larger file records a check error and is never matched.
+- No moderator block applies to the source.
+
+These rules apply only to the directory. Sources added by URL keep the base
+protocol rules, where digests and classification remain optional.
+
+### Content policy
+
+Re-uploads of other people's work, including GameBanana re-uploads, downloads
+behind a paywall or Patreon, malware, and files that are not mods are refused
+or removed. Adult content is allowed when flagged.
+
+To catch GameBanana re-uploads, Lockdex downloads each new or changed artifact
+after the API stores the catalog's artifact references, and matches its VPKs
+against the stored GameBanana VPK fingerprints (`vpk.sha256` and
+`vpk.contentSig`). A check that fails with a retryable error is deferred and
+downloads the file again later. A scan that runs out of time or takes Lockdex
+down is retried too, but counts as an interrupted attempt: after two, Lockdex
+gives up on the file and records a check error. A match hides the source and
+flags it for moderators. A source that is already hidden or removed, for
+example by reports, records the match without a new moderator notification.
+A file whose download, archive, or VPKs are unusable records a check error
+without hiding the source, and an archive with no VPKs records no match. A
+listed source can therefore have checks still queued, or files that were never
+matched.
+
+### Review and removal
+
+A source that passes the listing rules is listed at once. Once a moderator
+approves it, its card shows a "Verified" badge. New listings, report hides,
+and re-upload matches post to the moderation Discord channel with moderator
+buttons.
+
+- **Health.** The API re-checks listed sources every 6 hours and on ping. A
+  source failing for 24 hours is hidden and returns when it recovers. A check
+  that finds a broken listing rule, such as a missing digest, rejects the
+  source at once. A pending source has no grace period: a check that cannot
+  load the source, even transiently, or that breaks a listing rule rejects it.
+  A worker error such as a database failure applies no outcome, so the entry
+  keeps its state and is checked again. Rejected sources are not re-checked on the
+  schedule; a ping re-checks one and lists it again once it passes.
+- **Reports.** The source page has a report button. Reports are deduplicated
+  per install, and three hide any source until a moderator restores or
+  removes it. Directory reports live in their own table; the mod `report`
+  table and its GameBanana provider types are unchanged.
+- **Publisher opt-out.** Publishers ask moderators on Discord. A removal at
+  the publisher's request blocks the source from being listed again until a
+  moderator lifts the block. Lifting it returns removed entries to pending for
+  a fresh check, except entries with a GameBanana match, which return hidden
+  with a new re-upload alert for a moderator to approve.
+- **Policy removal.** Moderators remove a source with a reason.
+
+Players who already added a removed source receive no warning in this version.
+Their enrollment and installed mods are unaffected.
+
+### API
+
+`GET /v2/source-directory` returns listed entries: descriptor URL, origin,
+source ID, name, description, icon, mod count, content types covered as
+taxonomy IDs, up to three preview image URLs taken from the catalog, last
+catalog change, add count, and review state. Preview images stay on the
+publisher's declared media origin and the desktop loads them directly.
+
+The API stores directory entries, check history, blocks, and one artifact
+reference (download URL, digest, and declared size) per distinct SHA-256 in a
+catalog for re-upload checks; files sharing a digest keep the first reference.
+A reference that matched a GameBanana mod is kept for moderators after the
+publisher drops the file from the catalog. It keeps aggregates only, never
+listing metadata.
+
+### Desktop
+
+- **Mod Sources page.** A new item in the sidebar's Mods group, after Mods
+  Store. GameBanana is always the first card, marked as built in, and opens the
+  Mods Store; it is not a directory entry. The page filters by content type and
+  sorts by last update, mod count, or add count. Each card shows the preview
+  images, name, host, the Verified badge when approved, description,
+  content-type tags, stats, and Add or Added.
+- **Source page.** Opening a source shows its name, description, stats, and
+  mods, read-only and filterable by hero, fetched from the publisher without
+  enrolling the source. Add opens the existing add-source review; installing
+  requires adding the source first.
+
+### Limitations
+
+Mods Store search covers only sources a player has added, not every listed
+source.
+
 **AI assistance:** Drafted with Codex from the maintainer's design interview and
 read-only inspection of the current implementation. Requires human review before
 implementation or publication as a stable protocol.

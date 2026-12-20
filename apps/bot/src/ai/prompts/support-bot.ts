@@ -7,8 +7,6 @@ import {
 } from "@langchain/core/prompts";
 import { ok, type Result } from "neverthrow";
 
-export const SUPPORT_BOT_PROMPT_NAME = "support-bot";
-
 let cachedPromptTemplate: string | null = null;
 
 async function loadPromptTemplate(): Promise<string> {

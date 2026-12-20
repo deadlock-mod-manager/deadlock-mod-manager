@@ -1,0 +1,1 @@
+ALTER TABLE "source_directory_entry" ADD COLUMN "kind" text DEFAULT 'catalog' NOT NULL;

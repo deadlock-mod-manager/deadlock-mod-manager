@@ -26,7 +26,6 @@ export const useIngestToolInit = (integrationEnabled = true) => {
 
       try {
         await invoke("initialize_ingest_tool");
-        logger.info("Ingest tool initialized successfully");
       } catch (error) {
         logger.withError(error).error("Failed to initialize ingest tool");
       }

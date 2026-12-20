@@ -12,9 +12,12 @@ import {
   DropdownMenuTrigger,
 } from "@deadlock-mods/ui/components/dropdown-menu";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
-import { LogInIcon, PhosphorIcons } from "@deadlock-mods/ui/icons";
+import {
+  LayoutDashboard,
+  LogInIcon,
+  PhosphorIcons,
+} from "@deadlock-mods/ui/icons";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useOIDCSession } from "@/hooks/use-oidc-session";
 

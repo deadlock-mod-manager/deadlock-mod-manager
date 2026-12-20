@@ -6,7 +6,6 @@ import {
   ToggleGroupItem,
 } from "@deadlock-mods/ui/components/toggle-group";
 import {
-  ArrowLeft,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -132,51 +131,39 @@ export const MatchHeader = ({
 
   return (
     <div className='flex flex-col gap-4'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <Button
-          asChild
-          className='-ml-2 h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground'
-          size='sm'
-          variant='ghost'>
-          <Link to='/stats'>
-            <ArrowLeft className='h-4 w-4' />
-            {t("stats.match.backToStats")}
-          </Link>
-        </Button>
-        <div className='flex items-center rounded-md border border-border/60'>
-          {(
-            [
-              [previousId, ChevronLeft, "stats.match.previous"],
-              [nextId, ChevronRight, "stats.match.next"],
-            ] as const
-          ).map(([id, Icon, label]) =>
-            id === null ? (
-              <Button
+      <div className='flex items-center self-end rounded-md border border-border/60'>
+        {(
+          [
+            [previousId, ChevronLeft, "stats.match.previous"],
+            [nextId, ChevronRight, "stats.match.next"],
+          ] as const
+        ).map(([id, Icon, label]) =>
+          id === null ? (
+            <Button
+              aria-label={t(label)}
+              className='h-7 w-7 rounded-none first:rounded-l-md last:rounded-r-md'
+              disabled
+              key={label}
+              size='icon'
+              variant='ghost'>
+              <Icon className='h-4 w-4' />
+            </Button>
+          ) : (
+            <Button
+              asChild
+              className='h-7 w-7 rounded-none first:rounded-l-md last:rounded-r-md'
+              key={label}
+              size='icon'
+              title={t(label)}
+              variant='ghost'>
+              <Link
                 aria-label={t(label)}
-                className='h-7 w-7 rounded-none first:rounded-l-md last:rounded-r-md'
-                disabled
-                key={label}
-                size='icon'
-                variant='ghost'>
+                to={`/stats/matches/${id}?view=${view}`}>
                 <Icon className='h-4 w-4' />
-              </Button>
-            ) : (
-              <Button
-                asChild
-                className='h-7 w-7 rounded-none first:rounded-l-md last:rounded-r-md'
-                key={label}
-                size='icon'
-                title={t(label)}
-                variant='ghost'>
-                <Link
-                  aria-label={t(label)}
-                  to={`/stats/matches/${id}?view=${view}`}>
-                  <Icon className='h-4 w-4' />
-                </Link>
-              </Button>
-            ),
-          )}
-        </div>
+              </Link>
+            </Button>
+          ),
+        )}
       </div>
 
       <Card className='stats-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-6 py-5 shadow-none'>

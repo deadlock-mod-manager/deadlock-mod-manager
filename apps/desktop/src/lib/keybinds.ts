@@ -36,6 +36,7 @@ export const KEYBIND_DEFINITIONS = {
   openMyMods: { category: "navigation", defaultCombo: "Mod+2" },
   openBrowseMods: { category: "navigation", defaultCombo: "Mod+3" },
   openDownloads: { category: "navigation", defaultCombo: "Mod+4" },
+  openWardrobe: { category: "navigation", defaultCombo: "Mod+Shift+W" },
   openSettings: { category: "navigation", defaultCombo: "Mod+," },
   openKeybinds: { category: "navigation", defaultCombo: "Mod+/" },
   launchModded: { category: "game", defaultCombo: "Mod+Shift+L" },

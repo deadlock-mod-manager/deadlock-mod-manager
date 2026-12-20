@@ -1,5 +1,19 @@
 # web
 
+## 0.8.0
+
+### Minor Changes
+
+- 1fc9abd: Add macOS support on Apple Silicon through CrossOver, Highball or Whisky
+
+### Patch Changes
+
+- 266d152: Download the Windows installer instead of the portable build from /download/windows
+- Updated dependencies [eac0355]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/logging@0.2.1
+
 ## 0.7.0
 
 ### Minor Changes

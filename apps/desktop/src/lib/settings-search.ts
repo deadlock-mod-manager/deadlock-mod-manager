@@ -1,5 +1,6 @@
 import type { Platform } from "@tauri-apps/plugin-os";
 import { EXPERIMENTAL_FEATURES, OPTIONAL_FEATURES } from "@/lib/constants";
+import type { ExperimentalFeature } from "@/lib/store/slices/ui";
 
 export const SETTINGS_TAB_LABEL_KEYS = {
   "launch-options": "settings.launchOptions",
@@ -28,6 +29,7 @@ type SettingsTab = keyof typeof SETTINGS_TAB_LABEL_KEYS;
 /** Former settings tabs that now have their own page; their results open it. */
 const SETTINGS_TAB_ROUTES = new Map<SettingsTab, string>([
   ["plugin", "/plugins/manage"],
+  ["experimental", "/experimental"],
 ]);
 
 type SearchableText = {
@@ -35,6 +37,7 @@ type SearchableText = {
   descriptionKey?: string;
   /** Platforms that render this setting. Omitted when every platform does. */
   platforms?: Platform[];
+  requiresSkinsPage?: boolean;
 };
 
 export type SettingsSearchSection = SearchableText & {
@@ -42,6 +45,8 @@ export type SettingsSearchSection = SearchableText & {
   id?: string;
   tab: SettingsTab;
   settings?: SearchableText[];
+  /** Hidden while this experimental feature is off. */
+  experimental?: ExperimentalFeature;
 };
 
 export type SettingsSearchResult = {
@@ -176,12 +181,34 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
     descriptionKey: "settings.heroSkinsDescription",
     settings: [
       {
+        titleKey: "squads.settings.hotSwap.title",
+        descriptionKey: "squads.settings.hotSwap.descriptionOff",
+        platforms: ["windows"],
+      },
+      {
+        titleKey: "squads.settings.hotSwap.guard.title",
+        descriptionKey: "squads.settings.hotSwap.guard.description",
+        platforms: ["windows"],
+      },
+      {
+        titleKey: "squads.settings.hotSwap.nativeCards.title",
+        descriptionKey: "squads.settings.hotSwap.nativeCards.description",
+        platforms: ["windows"],
+      },
+      {
+        titleKey: "squads.settings.hotSwap.iconHud.title",
+        descriptionKey: "squads.settings.hotSwap.iconHud.description",
+        platforms: ["windows"],
+      },
+      {
         titleKey: "settings.multipleSkins",
         descriptionKey: "settings.multipleSkinsDescription",
+        requiresSkinsPage: true,
       },
       {
         titleKey: "settings.heroExtras",
         descriptionKey: "settings.heroExtrasDescription",
+        requiresSkinsPage: true,
       },
     ],
   },
@@ -239,15 +266,9 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
         titleKey: "settings.updateChannel",
         descriptionKey: "settings.updateChannelDescription",
       },
-      { titleKey: "settings.developerMode" },
       {
-        titleKey: "settings.forgeInstall",
-        descriptionKey: "settings.forgeInstallDescription",
-      },
-      {
-        titleKey: "settings.linuxGpuCompat",
-        descriptionKey: "settings.linuxGpuCompatDescription",
-        platforms: ["linux"],
+        titleKey: "builders.settingsTitle",
+        descriptionKey: "builders.settingsDescription",
       },
       {
         titleKey: "keybinds.title",
@@ -547,6 +568,13 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
     ],
   },
   {
+    id: "skin-sync",
+    tab: "integrations",
+    titleKey: "settings.skinSync",
+    descriptionKey: "settings.skinSyncDescription",
+    experimental: "squads",
+  },
+  {
     tab: "match-data",
     titleKey: "matchSync.title",
     descriptionKey: "matchSync.overview.description",
@@ -613,6 +641,7 @@ const toCandidates = (
   sections: SettingsSearchSection[],
   translate: (key: string) => string,
   platform?: Platform,
+  skinsEnabled = true,
 ): Candidate[] =>
   sections.flatMap((section) => {
     if (!rendersOn(section, platform)) return [];
@@ -645,7 +674,11 @@ const toCandidates = (
 
     return [toCandidate(section, tabLabel, tabLabel)].concat(
       (section.settings ?? [])
-        .filter((setting) => rendersOn(setting, platform))
+        .filter(
+          (setting) =>
+            rendersOn(setting, platform) &&
+            (!setting.requiresSkinsPage || skinsEnabled),
+        )
         .map((setting) =>
           toCandidate(
             setting,
@@ -673,12 +706,13 @@ export const searchSettings = (
   translate: (key: string) => string,
   sections: SettingsSearchSection[] = SETTINGS_SEARCH_INDEX,
   platform?: Platform,
+  skinsEnabled = true,
 ): SettingsSearchResult[] => {
   const normalizedQuery = normalize(query.trim());
   if (!normalizedQuery) return [];
   const terms = normalizedQuery.split(WHITESPACE_REGEX);
 
-  return toCandidates(sections, translate, platform)
+  return toCandidates(sections, translate, platform, skinsEnabled)
     .filter((candidate) =>
       terms.every((term) => candidate.haystack.includes(term)),
     )

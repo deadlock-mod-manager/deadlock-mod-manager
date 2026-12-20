@@ -9,6 +9,10 @@
     "www:dev": "pnpm --filter www dev",
     "dev": "turbo run dev --concurrency=20",
     "desktop:dev": "pnpm --filter desktop dev",
+    "desktop:dev:cdp": "pnpm --filter desktop dev:cdp",
+    "desktop:dev:pair": "pnpm --filter desktop dev:pair",
+    "desktop:dev:peer": "pnpm --filter desktop dev:peer",
+    "desktop:dev:light": "pnpm --filter desktop dev:light",
     "desktop:build": "pnpm --filter desktop tauri build",
     "desktop:build:dev": "pnpm --filter desktop build:dev",
     "docs:dev": "pnpm --filter docs dev",
@@ -41,7 +45,6 @@
     "generate-lang-table": "bun run scripts/generate-language-table.ts --update-readme",
     "publish-packages": "turbo run build && changeset version",
     "upgrade-dependencies": "bun run scripts/upgrade-dependencies.ts",
-    "version:generate": "turbo run version:generate",
     "version:nightly": "bun run scripts/update-nightly-version.ts",
     "release-notes": "bun run scripts/generate-release-notes.ts",
     "version:without-desktop": "bun run scripts/version-without-desktop.ts",
@@ -55,10 +58,11 @@
     "postinstall": "node scripts/link-claude-skills.mjs",
     "check:toolchain": "node scripts/check-toolchain.mjs",
     "test:tooling": "bun test scripts/tests/",
+    "test:rust": "node scripts/test-rust.mjs",
     "knip": "knip",
     "knip:report": "knip --reporter compact",
     "format:check": "oxfmt . --check",
-    "check-types:tooling": "pnpm exec tsc --noEmit -p scripts/tsconfig.json",
+    "check-types:tooling": "bun check --no-script -p scripts/tsconfig.json",
     "knip:check": "node scripts/check-knip.mjs",
     "changeset:check": "node scripts/check-changesets.mjs",
     "knip:baseline": "node scripts/check-knip.mjs --update-baseline"
@@ -69,7 +73,7 @@
   },
   "devDependencies": {
     "@deadlock-mods/oxlint-plugins": "workspace:*",
-    "@types/bun": "1.3.11",
+    "@types/bun": "1.5.0",
     "cross-env": "^10.1.0",
     "dotenv-cli": "^7.4.4",
     "impeccable": "2.1.9",
@@ -83,8 +87,8 @@
     "typescript": "catalog:"
   },
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=26.13.1"
   },
-  "packageManager": "pnpm@12.9.0+sha512.8f64efa0b792986ca98ae568791bcd7722807e274c4f0c1d9853c62116495c584119db98762a2a5343b1684d361b9ae26fdd16d551666d7635346d3fae830ddd"
+  "packageManager": "pnpm@12.26.0+sha512.5b4e5e08e703dcbc8bfe091e747d1cf70b3449d96da39137b050cb4904f3eaa4ce3cf9e45fb09a3290a64f03d8e8b370f95b90ef9a937fd00fb39f83348345a9"
 }

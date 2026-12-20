@@ -1,13 +1,12 @@
 import { Card } from "@deadlock-mods/ui/components/card";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNowStrict } from "date-fns";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  AccountSwitcher,
   accountDisplayName,
   PlayerAvatar,
-} from "@/components/stats/account-switcher";
+} from "@/components/stats/account-menu";
 import { useRankInsights } from "@/hooks/use-player-stats";
 import type { SteamAccount } from "@/hooks/use-steam-accounts";
 import {
@@ -27,8 +26,6 @@ import { badgeHistogram, badgeStanding } from "@/lib/stats/rank";
 
 interface ProfilePanelProps {
   account: SteamAccount | null;
-  accounts: SteamAccount[];
-  onSelectAccount: (accountId: number) => void;
   profile: SteamProfile | null;
   rank: PlayerRank | null;
   rankAssets: RankAsset[];
@@ -96,8 +93,6 @@ const Ladder = ({
 /** Who the numbers belong to, where they stand on the ladder, and how much they play. */
 export const ProfilePanel = ({
   account,
-  accounts,
-  onSelectAccount,
   profile,
   rank,
   rankAssets,
@@ -134,19 +129,13 @@ export const ProfilePanel = ({
           profile={profile}
         />
         <div className='min-w-0'>
-          <div className='flex items-center gap-1'>
-            <span className='truncate font-bold text-lg tracking-tight'>
-              {name}
-            </span>
-            <AccountSwitcher
-              accounts={accounts}
-              onSelectAccount={onSelectAccount}
-            />
+          <div className='truncate font-bold text-lg tracking-tight'>
+            {name}
           </div>
           {facts.lastPlayed !== null && (
-            <span className='text-muted-foreground text-xs'>
+            <span className='block truncate text-muted-foreground text-xs'>
               {t("stats.profile.lastPlayed", {
-                ago: formatDistanceToNow(facts.lastPlayed * 1000, {
+                ago: formatDistanceToNowStrict(facts.lastPlayed * 1000, {
                   addSuffix: true,
                 }),
               })}

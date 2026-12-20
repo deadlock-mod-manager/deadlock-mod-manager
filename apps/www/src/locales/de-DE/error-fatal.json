@@ -11,13 +11,13 @@
     "errorSource": "Deadlock, beim Start"
   },
   "errorText": {
-    "message": "",
+    "message": "Fatal Error: Unable to load layout file",
     "errors": {
-      "layoutFile": "",
-      "findChild": "",
-      "read16Bytes": "",
-      "gameinfo": "",
-      "kv3": ""
+      "layoutFile": "Fatal Error: Unable to load layout file 'panorama/layout/…'",
+      "findChild": "Fatal Error: Unable to find child 'IdolCashInMeter'",
+      "read16Bytes": "Fatal Error: Failed to read 16 bytes",
+      "gameinfo": "Fatal Error: Application unable to load gameinfo.gi",
+      "kv3": "Fehler beim Parsen der KV3-Daten"
     }
   },
   "fix": {

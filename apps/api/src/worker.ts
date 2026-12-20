@@ -1,14 +1,22 @@
 // oxlint-disable import/no-unassigned-import
 import "./instrument";
+import "./worker-context";
 
-import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
+import {
+  exitProcess,
+  registerProcessHandlers,
+} from "@deadlock-mods/instrumentation";
+import { BaseWorker } from "@deadlock-mods/queue";
 import { type Context, Hono } from "hono";
 import { cronJobDefinitions } from "./config/cron-jobs";
+import { queueConfigs } from "./config/queues";
 import { env } from "./lib/env";
 import { logger } from "./lib/logger";
+import { redis } from "./lib/redis";
+import { SourceDirectoryCheckProcessor } from "./processors/source-directory-check";
 import { cronService } from "./services/cron";
 import { HealthService } from "./services/health";
-import { version } from "./version";
+import { build } from "./version";
 
 /**
  * Consumes the API cron queue. `index.ts` neither declares nor runs scheduled
@@ -39,7 +47,7 @@ app.get("/health/live", (c: Context) => {
   const worker = getWorkerState();
 
   return c.json(
-    { status: worker.healthy ? "ok" : "stopped", worker, version },
+    { status: worker.healthy ? "ok" : "stopped", worker, ...build },
     worker.healthy ? 200 : 503,
   );
 });
@@ -62,7 +70,7 @@ app.get("/health/ready", async (c: Context) => {
 });
 
 app.get("/", (c: Context) =>
-  c.json({ status: "ok", worker: getWorkerState(), version }, 200),
+  c.json({ status: "ok", worker: getWorkerState(), ...build }, 200),
 );
 
 const main = async () => {
@@ -74,12 +82,22 @@ const main = async () => {
 
   cronService.start();
 
+  // One check at a time, so two entries for the same source identity cannot
+  // both pass the duplicate rule at once.
+  const sourceDirectoryWorker = new BaseWorker(
+    queueConfigs.sourceDirectoryCheck.name,
+    redis,
+    logger,
+    SourceDirectoryCheckProcessor.getInstance(),
+    1,
+  );
+
   process.on("SIGTERM", async () => {
     draining = true;
     logger.info("SIGTERM received, draining in-flight cron jobs");
 
-    await cronService.shutdown();
-    process.exit(0);
+    await Promise.all([cronService.shutdown(), sourceDirectoryWorker.close()]);
+    await exitProcess(0);
   });
 
   const server = Bun.serve({
@@ -93,8 +111,8 @@ const main = async () => {
 };
 
 if (import.meta.main) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.withError(error).error("Error starting the worker");
-    process.exit(1);
+    await exitProcess(1);
   });
 }

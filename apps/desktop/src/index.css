@@ -1,5 +1,6 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/sora";
 @import "./plugins/themes/pre-defined/remlock/remlock.css";
 @import "./plugins/themes/pre-defined/oled/oled.css";
 @import "./plugins/themes/pre-defined/gridline/gridline.css";
@@ -12,6 +13,133 @@
 @tailwind utilities;
 
 @layer components {
+  .modding-library-row {
+    grid-template-columns: minmax(0, 1fr) auto 1rem;
+  }
+
+  .modding-arrow,
+  .modding-art,
+  .modding-library-detail {
+    display: none;
+  }
+
+  @container modding (width >= 620px) {
+    .modding-review {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .modding-illustrated {
+      width: clamp(62%, 32rem, 70%);
+    }
+
+    .modding-art {
+      display: block;
+      width: clamp(30%, 100% - 32rem, 38%);
+    }
+  }
+
+  @container modding (width >= 740px) {
+    .modding-steps-horizontal {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 2.5rem;
+    }
+
+    .modding-steps-horizontal .modding-arrow {
+      display: block;
+    }
+
+    .modding-live {
+      grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr);
+      column-gap: 3rem;
+    }
+
+    .modding-library-row {
+      grid-template-columns: minmax(0, 1fr) 12rem 7rem 1rem;
+    }
+
+    .modding-library-detail {
+      display: flex;
+    }
+  }
+
+  .skins-detail,
+  .skins-collection,
+  .skins-roster-rows {
+    flex: 1;
+  }
+
+  .skins-layout {
+    overflow-y: auto;
+  }
+
+  .skins-detail:has(.skins-preview) {
+    min-height: 540px;
+  }
+
+  .skins-collection {
+    --skin-card-width: clamp(164px, (100% - 0.75rem) / 2, 224px);
+  }
+
+  .skin-options {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--skin-card-width, 190px)), 1fr)
+    );
+    gap: 0.75rem;
+  }
+
+  .skins-roster {
+    width: 228px;
+    flex-direction: column;
+  }
+
+  .skins-roster-rows {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .skins-preview {
+    width: clamp(348px, 35cqw, 640px);
+  }
+
+  @container skins (width < 960px) {
+    .skins-layout {
+      flex-direction: column;
+    }
+
+    .skins-roster {
+      width: 100%;
+    }
+
+    .skins-roster-rows {
+      flex: 1 1 auto;
+      height: 100px;
+      grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+    }
+  }
+
+  @container skins (660px <= width < 960px) {
+    .skins-roster {
+      flex-direction: row;
+    }
+
+    .skins-roster > :first-child {
+      width: 176px;
+    }
+  }
+
+  @container skins (width < 660px) {
+    .skins-detail,
+    .skins-collection {
+      flex: none;
+      flex-direction: column;
+    }
+
+    .skins-preview {
+      width: 100%;
+      height: 540px;
+    }
+  }
+
   .gamebanana-description .GreenColor {
     @apply text-green-700 dark:text-green-400;
   }
@@ -227,6 +355,14 @@
     --signal-good: 152 55% 58%;
     --signal-fair: 40 85% 60%;
     --signal-poor: 355 75% 66%;
+    /* Main hero tiers; the ink stays dark because it sits on these bright fills. */
+    --main-tier-picked: 40 12% 82%;
+    --main-tier-priority: 171 72% 50%;
+    --main-tier-top: 43 96% 58%;
+    --main-tier-ink: 20 9% 6%;
+    /* Squads status tones as RGB channels, so a class can set the alpha. */
+    --squad-warning: 227 179 90;
+    --squad-danger: 248 113 113;
     --secondary: 15 10% 16%;
     --secondary-foreground: 41.6 60% 63%;
     --muted: 0 0% 14.9%;
@@ -234,6 +370,7 @@
     --accent: 0 0% 14.9%;
     --accent-foreground: 38 65% 97%;
     --destructive: 0 62.8% 30.6%;
+    --destructive-text: 0 80% 68%;
     --destructive-foreground: 38 65% 97%;
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
@@ -274,6 +411,7 @@
     --accent: 0 0% 96.1%;
     --accent-foreground: 15 10% 16%;
     --destructive: 0 84.2% 60.2%;
+    --destructive-text: 0 72% 45%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
@@ -311,6 +449,7 @@
     --accent: 0 0% 14.9%;
     --accent-foreground: 38 65% 97%;
     --destructive: 0 62.8% 30.6%;
+    --destructive-text: 0 80% 68%;
     --destructive-foreground: 38 65% 97%;
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
@@ -385,6 +524,12 @@
   .light img[src*="inverted"],
   .light svg.inverted {
     filter: invert(0.8);
+  }
+
+  /* The webview hands a dragged image to a drop target as a file, so a dragged
+     thumbnail trips the window-wide mod drop (see global-file-drop.tsx). */
+  :where(img, a) {
+    -webkit-user-drag: none;
   }
 }
 
@@ -837,6 +982,45 @@
   }
 }
 
+/* Next-match confirmation: a pick travels to the next match */
+@keyframes next-match-track {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes next-match-stop {
+  from {
+    background-color: hsl(var(--border));
+    transform: scale(0.6);
+  }
+}
+
+.next-match-track {
+  transform-origin: left;
+  animation: next-match-track 900ms cubic-bezier(0.33, 1, 0.68, 1) 150ms both;
+}
+
+/* Each stop lights as the track's ease-out reaches it. */
+.next-match-stop {
+  animation: next-match-stop 320ms var(--ease-dmm-smooth) 150ms both;
+}
+
+li:nth-child(2) > .next-match-stop {
+  animation-delay: 340ms;
+}
+
+li:nth-child(3) > .next-match-stop {
+  animation-delay: 950ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-match-track,
+  .next-match-stop {
+    animation: none;
+  }
+}
+
 /* Set by AppBackground when the background image covers the sidebar too. */
 .app-background-sidebar [data-sidebar="sidebar"] {
   background-color: transparent;
@@ -899,7 +1083,7 @@
   border-color: transparent;
 }
 
-.tea-theme-active [data-sidebar="sidebar"] * {
+.tea-theme-active [data-sidebar="sidebar"] :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
@@ -980,7 +1164,9 @@
   border-color: transparent;
 }
 
-.nightshift-theme-active [data-sidebar="sidebar"] * {
+.nightshift-theme-active
+  [data-sidebar="sidebar"]
+  :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
@@ -1081,7 +1267,9 @@
   border-color: transparent;
 }
 
-.bloodmoon-theme-active [data-sidebar="sidebar"] * {
+.bloodmoon-theme-active
+  [data-sidebar="sidebar"]
+  :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
@@ -2081,5 +2269,22 @@
       transform: translate(calc(-50% + var(--dx)), -30px) rotate(var(--rot))
         scale(0.8);
     }
+  }
+}
+
+@keyframes randomizer-deal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) rotate(-6deg) scale(0.9);
+  }
+}
+
+.randomizer-deal {
+  animation: randomizer-deal 380ms var(--ease-dmm-smooth) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .randomizer-deal {
+    animation: none;
   }
 }

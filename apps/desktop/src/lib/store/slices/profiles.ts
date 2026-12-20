@@ -4,12 +4,13 @@ import i18n from "i18next";
 import type { StateCreator } from "zustand";
 import { getMod } from "@/lib/api-client";
 import { getErrorMessage } from "@/lib/errors";
-import logger from "@/lib/logger";
+import { createLogger } from "@/lib/logger";
 import type { ImportedModDownloads } from "@/lib/profiles/types";
 import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
 import { readLocalModMetadata } from "@/lib/mods/local-metadata";
 import { unresolvedNativeProvenance } from "@/lib/mods/native-provenance";
 import { type LocalMod, ModStatus, type InstalledModInfo } from "@/types/mods";
+import { isTauriError } from "@/types/tauri";
 import {
   createProfileId,
   DEFAULT_PROFILE_ID,
@@ -35,6 +36,11 @@ import {
 import { isPlainObject } from "../merge";
 import { applyToModsInProfile } from "../utils/mod-slice";
 import { invokeGuarded } from "@/lib/game-guard";
+import type { NextMatchSkinsState } from "./next-match-skins";
+
+const logger = createLogger("profiles");
+
+type DeleteProfileResult = "deleted" | "installing" | "failed";
 
 export interface ProfilesState {
   profiles: Record<ProfileId, ModProfile>;
@@ -46,7 +52,7 @@ export interface ProfilesState {
     name: string,
     description?: string,
   ) => Promise<ProfileId | null>;
-  deleteProfile: (profileId: ProfileId) => Promise<boolean>;
+  deleteProfile: (profileId: ProfileId) => Promise<DeleteProfileResult>;
   updateProfile: (
     profileId: ProfileId,
     updates: Partial<Pick<ModProfile, "name" | "description">>,
@@ -204,9 +210,15 @@ const normalizeRecoveredProfileIds = (
   };
 };
 
-type ProfilesSliceStore = ProfilesState & {
-  localMods: LocalMod[];
-};
+type ProfilesSliceStore = ProfilesState &
+  Pick<NextMatchSkinsState, "ownSkinPicks"> & { localMods: LocalMod[] };
+
+// Pending Wardrobe picks belong to the game session that mounted the old profile.
+const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
+  activeProfileId,
+  localMods: [...mods],
+  ownSkinPicks: [],
+});
 
 type ActiveProfileState = Pick<
   ProfilesSliceStore,
@@ -242,6 +254,7 @@ export const repairMissingActiveProfile = <T extends ActiveProfileState>(
   return {
     ...state,
     activeProfileId: DEFAULT_PROFILE_ID,
+    ownSkinPicks: [],
     profiles: {
       ...profiles,
       [DEFAULT_PROFILE_ID]: { ...defaultProfile, mods: [...state.localMods] },
@@ -388,16 +401,6 @@ const planManifestReconciliation = async (
     return null;
   }
 
-  logger
-    .withMetadata({
-      profileId,
-      manifestModCount: manifestEntries.length,
-      missingCount: missingEntries.length,
-      staleCount: repaired.length,
-      orphanCount: orphanIds.length,
-    })
-    .info("Reconciling mods from manifest");
-
   let forgotten: string[] = [];
   if (orphanIds.length > 0) {
     try {
@@ -443,10 +446,12 @@ const planManifestReconciliation = async (
       };
       if (source) restoredMod.source = source;
     } catch (error) {
-      logger
-        .withMetadata({ modId })
-        .withError(error)
-        .warn("Using placeholder for unavailable mod metadata");
+      const log = logger.withMetadata({ profileId, modId }).withError(error);
+      if (trackedById.get(modId)?.metadataPending) {
+        log.debug("Mod metadata still unavailable");
+      } else {
+        log.warn("Using placeholder for unavailable mod metadata");
+      }
       restoredMod = {
         ...placeholderModFromManifest(modId, entry, installedVpks),
         missingVpks,
@@ -494,6 +499,25 @@ const reconcileAllProfiles = async (
     );
     if (!plan) {
       continue;
+    }
+
+    const placeholderCount = plan.restored.filter(
+      (mod) => mod.metadataPending,
+    ).length;
+    const restoredCount = plan.restored.length - placeholderCount;
+    const forgottenCount =
+      plan.forgotten.length + (plan.forgottenFromSnapshot?.length ?? 0);
+    if (restoredCount || plan.repaired.length || forgottenCount) {
+      logger
+        .withMetadata({
+          profileId,
+          revision,
+          restoredCount,
+          placeholderCount,
+          repairedCount: plan.repaired.length,
+          forgottenCount,
+        })
+        .info("Prepared profile changes from manifest");
     }
 
     set((state) => {
@@ -575,15 +599,6 @@ const reconcileAllProfiles = async (
         },
       };
     });
-
-    logger
-      .withMetadata({
-        profileId,
-        restoredCount: plan.restored.length,
-        repairedCount: plan.repaired.length,
-        forgottenCount: plan.forgotten.length,
-      })
-      .info("Manifest reconciliation complete");
   }
   return removedNames;
 };
@@ -660,7 +675,7 @@ export const createProfilesSlice: StateCreator<
     const profile = profiles[profileId];
 
     if (!profile || profile.isDefault) {
-      return false;
+      return "failed";
     }
 
     const isDeletingActiveProfile = activeProfileId === profileId;
@@ -724,29 +739,29 @@ export const createProfilesSlice: StateCreator<
               lastUsed: deletedAt,
             },
           },
-          activeProfileId: DEFAULT_PROFILE_ID,
-          localMods: [...nextActiveProfile.mods],
+          ...activateProfile(DEFAULT_PROFILE_ID, nextActiveProfile.mods),
         };
       });
 
-      return true;
+      return "deleted";
     } catch (error) {
       if (switchedToFallback) {
-        set({
-          activeProfileId: DEFAULT_PROFILE_ID,
-          localMods: [...fallbackProfile.mods],
-        });
+        set(activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods));
       }
-      logger
+      const log = logger
         .withMetadata({
           profileId,
           folderName: profile.folderName,
           isDeletingActiveProfile,
           switchedToFallback,
         })
-        .withError(error)
-        .error("Failed to delete profile");
-      return false;
+        .withError(error);
+      if (isTauriError(error) && error.kind === "downloadInstalling") {
+        log.warn("Profile delete refused while one of its mods installs");
+        return "installing";
+      }
+      log.error("Failed to delete profile");
+      return "failed";
     } finally {
       if (isDeletingActiveProfile) {
         set({ isSwitching: false });
@@ -977,8 +992,7 @@ export const createProfilesSlice: StateCreator<
 
       const now = new Date();
       set((state) => ({
-        activeProfileId: profileId,
-        localMods: [...targetProfile.mods],
+        ...activateProfile(profileId, targetProfile.mods),
         profiles: {
           ...state.profiles,
           [profileId]: {
@@ -1172,14 +1186,6 @@ export const createProfilesSlice: StateCreator<
 
       const localMods = profile.mods;
 
-      logger
-        .withMetadata({
-          profileId,
-          folderName: profile.folderName,
-          revision,
-        })
-        .info("Syncing profile enabled mods with filesystem");
-
       let allVpks: ProfileVpkFile[] = [];
       let manifest: VpkManifest = { version: 0, mods: {} };
       try {
@@ -1213,14 +1219,6 @@ export const createProfilesSlice: StateCreator<
           allVpks = [];
         }
       }
-
-      logger
-        .withMetadata({
-          profileId,
-          count: allVpks.length,
-          vpks: allVpks,
-        })
-        .info("Found VPKs in profile folder");
 
       const locators = enabledVpkLocators(allVpks);
       const updatedEnabledMods: Record<string, ModProfileEntry> = {};
@@ -1387,13 +1385,6 @@ export const createProfilesSlice: StateCreator<
         }
       }
 
-      logger
-        .withMetadata({
-          profileId,
-          enabledCount: Object.keys(updatedEnabledMods).length,
-        })
-        .info("Synced profile enabled mods");
-
       set((state) => {
         if (state.profileSyncRevisions[profileId] !== revision) {
           logger
@@ -1415,6 +1406,15 @@ export const createProfilesSlice: StateCreator<
         if (!nextProfile) {
           return next;
         }
+
+        logger
+          .withMetadata({
+            profileId,
+            revision,
+            vpkCount: allVpks.length,
+            enabledCount: Object.keys(updatedEnabledMods).length,
+          })
+          .debug("Synced profile enabled mods");
 
         return {
           ...next,
@@ -1454,6 +1454,10 @@ export const createProfilesSlice: StateCreator<
         set({
           profiles: normalizedState.profiles,
           activeProfileId: normalizedState.activeProfileId,
+          ownSkinPicks:
+            normalizedState.activeProfileId === state.activeProfileId
+              ? state.ownSkinPicks
+              : [],
         });
 
         logger.info("Normalized recovered profile IDs from filesystem folders");
@@ -1520,8 +1524,7 @@ export const createProfilesSlice: StateCreator<
             newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
           return {
             profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
-            activeProfileId: DEFAULT_PROFILE_ID,
-            localMods: [...fallbackProfile.mods],
+            ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
           };
         });
       }

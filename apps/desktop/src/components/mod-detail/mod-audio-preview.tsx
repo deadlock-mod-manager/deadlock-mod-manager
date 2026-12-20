@@ -7,18 +7,16 @@ import {
 } from "@deadlock-mods/ui/components/card";
 import { Slider } from "@deadlock-mods/ui/components/slider";
 import { Pause, Play, Volume2 } from "@deadlock-mods/ui/icons";
-import { useGlobalAudio, useGlobalAudioStore } from "@/hooks/use-global-audio";
+import {
+  formatAudioTime,
+  useGlobalAudio,
+  useGlobalAudioProgress,
+} from "@/hooks/use-global-audio";
 
 interface ModAudioPreviewProps {
   audioUrl: string;
   isAudio?: boolean;
 }
-
-const formatTime = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-};
 
 export const ModAudioPreview = ({
   audioUrl,
@@ -28,12 +26,7 @@ export const ModAudioPreview = ({
     audioUrl,
     audioUrl,
   );
-  const duration = useGlobalAudioStore((s) =>
-    s.currentUrl === audioUrl ? s.duration : 0,
-  );
-  const currentTime = useGlobalAudioStore((s) =>
-    s.currentUrl === audioUrl ? s.currentTime : 0,
-  );
+  const { currentTime, duration } = useGlobalAudioProgress(audioUrl);
 
   if (!isAudio || !audioUrl) {
     return null;
@@ -68,7 +61,7 @@ export const ModAudioPreview = ({
           </Button>
           <div className='flex min-w-0 flex-1 items-center gap-3'>
             <span className='w-10 shrink-0 text-muted-foreground text-xs tabular-nums'>
-              {formatTime(currentTime)}
+              {formatAudioTime(currentTime)}
             </span>
             <Slider
               max={duration || 100}
@@ -78,7 +71,7 @@ export const ModAudioPreview = ({
               value={[currentTime]}
             />
             <span className='w-10 shrink-0 text-muted-foreground text-xs tabular-nums'>
-              {formatTime(duration)}
+              {formatAudioTime(duration)}
             </span>
           </div>
         </div>

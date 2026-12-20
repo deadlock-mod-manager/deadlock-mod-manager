@@ -119,7 +119,7 @@ describe("safeMigrate", () => {
   it("runs every step on a fresh empty state from version 0", () => {
     const state: Record<string, unknown> = {};
     const result = safeMigrate(state, 0) as Record<string, unknown>;
-    expect(result.linuxGpuOptimization).toBe("auto");
+    expect(result).not.toHaveProperty("linuxGpuOptimization");
     expect(result.activeCrosshairHistory).toEqual([]);
     expect(result.activeCrosshair).toBe(null);
     expect(result.crosshairFilters).toMatchObject({
@@ -180,7 +180,7 @@ describe("safeMigrate", () => {
     expect(result.backupMode).toBe("off");
     expect(result.maxBackupCount).toBe(99);
     expect(result.fileserverPreference).toBe("auto");
-    expect(result.linuxGpuOptimization).toBe("off");
+    expect(result).not.toHaveProperty("linuxGpuOptimization");
     expect(result.heroParserIntervalSeconds).toBe(5);
   });
 
@@ -321,7 +321,61 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(49);
+    expect(LATEST_VERSION).toBe(54);
+  });
+
+  it.each([true, false])(
+    "only carries over active next-match skins with squadsIconHud=%j",
+    (squadsIconHud) => {
+      const pick = { profileId: "default", heroKey: "Haze", remoteId: null };
+      for (const squads of [true, false]) {
+        for (const hotSwapEnabled of [true, false]) {
+          const state = {
+            activeProfileId: "default",
+            experimentalFeatures: { squads },
+            hotSwapEnabled,
+            hotSwapMatchmakingGuard: false,
+            squadsIconHud,
+            ownSkinPicks: [pick, { ...pick, profileId: "other" }],
+            shareSkins: true,
+          };
+          const enabled = squads && hotSwapEnabled;
+          const expected = {
+            ...state,
+            hotSwapEnabled: enabled,
+            squadsIconHud: enabled && squadsIconHud,
+            ownSkinPicks: enabled ? [pick] : [],
+          };
+          expect(safeMigrate(state, 51)).toEqual(expected);
+          expect(safeMigrate(state, 51)).toEqual(expected);
+        }
+      }
+    },
+  );
+
+  it("limits the old Forge permission to the two previously accepted origins", () => {
+    const state = { forgeInstallEnabled: true };
+    const expected = {
+      builderGrants: [
+        {
+          id: "deadlockforge",
+          origins: [
+            "https://deadlockforge.net",
+            "https://www.deadlockforge.net",
+          ],
+        },
+      ],
+    };
+    expect(safeMigrate(state, 50)).toEqual(expected);
+    expect(safeMigrate(state, 50)).toEqual(expected);
+    for (const value of [false, "true", 1, null]) {
+      expect(safeMigrate({ forgeInstallEnabled: value }, 50)).toEqual({
+        builderGrants: [],
+      });
+    }
+    expect(
+      safeMigrate({ forgeInstallEnabled: true, builderGrants: [] }, 50),
+    ).toEqual({ builderGrants: [] });
   });
 
   it("v25 (themes switch): drops the leftover enabledPlugins.themes entry", () => {
@@ -427,6 +481,29 @@ describe("safeMigrate", () => {
         48,
       ),
     ).toStrictEqual({ experimentalFeatures: { plugins: true } });
+  });
+
+  it("v50 (friend skin record state): folds the swap flags into one state", () => {
+    expect(
+      safeMigrate(
+        {
+          friendSkinRecords: [
+            { heroKey: "haze", swapPending: false },
+            { heroKey: "wraith", swapPending: true },
+            { heroKey: "lash", swapPending: true, restoreOnly: true },
+            { heroKey: "vyper", state: "pending" },
+          ],
+        },
+        49,
+      ),
+    ).toStrictEqual({
+      friendSkinRecords: [
+        { heroKey: "haze", state: "settled" },
+        { heroKey: "wraith", state: "pending" },
+        { heroKey: "lash", state: "undoing" },
+        { heroKey: "vyper", state: "pending" },
+      ],
+    });
   });
 
   describe("specific step idempotency", () => {

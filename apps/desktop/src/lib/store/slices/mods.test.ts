@@ -525,6 +525,40 @@ describe("setModStatus", () => {
   });
 });
 
+describe("squad downloads", () => {
+  const marked = (remoteId: string) =>
+    store.getState().localMods.find((mod) => mod.remoteId === remoteId)
+      ?.downloadedForSquad;
+
+  beforeEach(() => {
+    const mods = ["1", "2"].map((remoteId) =>
+      Object.assign(modFor(remoteId), {
+        status: ModStatus.Downloaded,
+        installedVpks: [],
+        downloadedForSquad: true,
+      }),
+    );
+    store.setState((state) => ({
+      localMods: mods,
+      profiles: {
+        ...state.profiles,
+        default: { ...state.profiles.default, mods },
+      },
+    }));
+  });
+
+  it("keeps a squad download once the user accepts or installs it", () => {
+    store.getState().keepSquadDownload("1");
+    expect(marked("1")).toBeUndefined();
+    expect(marked("2")).toBe(true);
+
+    store.getState().setInstalledVpks("2", []);
+    expect(marked("2")).toBe(true);
+    store.getState().setInstalledVpks("2", ["pak02_dir.vpk"]);
+    expect(marked("2")).toBeUndefined();
+  });
+});
+
 describe("setInstalledVpks", () => {
   it("preserves unrelated mod references when installation completes", () => {
     store.setState((state) => ({ localMods: state.profiles.default.mods }));

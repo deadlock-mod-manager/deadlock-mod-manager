@@ -2,9 +2,11 @@
 import "./instrument";
 
 import { prometheus } from "@hono/prometheus";
-import { sentry } from "@hono/sentry";
 import { createObservabilityStack, type AppEnv } from "@deadlock-mods/logging";
-import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
+import {
+  exitProcess,
+  registerProcessHandlers,
+} from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { etag } from "hono/etag";
@@ -14,11 +16,7 @@ import { trimTrailingSlash } from "hono/trailing-slash";
 import { featureFlagDefinitions } from "./config/feature-flags";
 import { apiHandler } from "./handlers/api";
 import { rpcHandler } from "./handlers/rpc";
-import {
-  MODS_CACHE_CONFIG,
-  SENTRY_OPTIONS,
-  VPK_CONSTANTS,
-} from "./lib/constants";
+import { MODS_CACHE_CONFIG, VPK_CONSTANTS } from "./lib/constants";
 import { createContext } from "./lib/context";
 import { env } from "./lib/env";
 import { logger, loggerContext, wideEventContext } from "./lib/logger";
@@ -43,9 +41,6 @@ app.use(
     allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
     credentials: true,
-  }),
-  sentry({
-    ...SENTRY_OPTIONS,
   }),
   etag(),
   secureHeaders(),
@@ -140,11 +135,20 @@ const main = async () => {
   });
 
   logger.withMetadata({ port: server.port }).info("Server started");
+
+  const shutdown = async (signal: NodeJS.Signals) => {
+    logger.withMetadata({ signal }).info("Server shutting down");
+    await server.stop();
+    await exitProcess(0);
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 };
 
 if (import.meta.main) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.withError(error).error("Error starting the application");
-    process.exit(1);
+    await exitProcess(1);
   });
 }

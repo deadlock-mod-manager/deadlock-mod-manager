@@ -57,16 +57,20 @@
     "windows": {
       "requirements": "Windows 10 или 11, 64-бит"
     },
+    "macos": {
+      "requirements": "",
+      "setupNote": ""
+    },
     "linux": {
       "requirements": "64-бит, большинство дистрибутивов",
       "runtimeNote": "",
-      "alternative": "Системные сборки веб-просмотра",
+      "alternative": "",
       "alternativeDescription": ""
     },
     "detected": "Твоя система",
     "noBuilds": "Для этой версии нет сборок под {{platform}}.",
-    "experimental": "Экспериментальные сборки Chromium",
-    "experimentalDescription": "Включают движок Chromium (CEF) вместо системного webview. Весят больше и протестированы хуже; пробуй их, только если у обычной сборки проблемы с отрисовкой."
+    "experimental": "",
+    "experimentalDescription": ""
   },
   "installer": {
     "recommended": "Рекомендуем",
@@ -89,7 +93,8 @@
       },
       "portable": {
         "label": "Портативный",
-        "description": "Выполнять напрямую без установки (.exe)"
+        "description": "Выполнять напрямую без установки (.exe)",
+        "extract": ""
       },
       "dmg": {
         "label": "Образ диска",

@@ -1,3 +1,6 @@
+import { useNavigate } from "react-router";
+import { moddingUrl } from "@/lib/modding";
+import { HammerIcon } from "@phosphor-icons/react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,7 +22,9 @@ import { useTranslation } from "react-i18next";
 import { FaShare } from "react-icons/fa";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { ModHealthMenuItems } from "@/components/mod-health/mod-health-menu-items";
+import { SuggestToSquadMenuItem } from "@/components/squads/suggest-to-squad-menu-item";
 import { useReinstallAction } from "@/hooks/use-reinstall-action";
+import { useSuggestToSquadDialog } from "@/lib/squads/suggest-to-squad-dialog";
 import { usePersistedStore } from "@/lib/store";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
 import { useMoveModsToGroup } from "@/hooks/use-move-mods-to-group";
@@ -58,6 +63,7 @@ export const ModContextMenu = ({
   children,
 }: ModContextMenuProps) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
   const markFeatureUsed = usePersistedStore((state) => state.markFeatureUsed);
   const profileId = usePersistedStore((state) => state.activeProfileId);
@@ -73,6 +79,7 @@ export const ModContextMenu = ({
     isBusy: isReinstallBusy,
     canReinstall,
   } = useReinstallAction(mod);
+  const openSuggestDialog = useSuggestToSquadDialog((state) => state.open);
 
   const handleShareMod = async () => {
     if (mod.remoteUrl) {
@@ -142,7 +149,15 @@ export const ModContextMenu = ({
             {t("contextMenu.shareUrl")}
           </ContextMenuItem>
         )}
+        <SuggestToSquadMenuItem
+          mod={mod}
+          onSuggest={() => openSuggestDialog(mod)}
+        />
         <ContextMenuSeparator />
+        <ContextMenuItem onClick={() => navigate(moddingUrl(mod))}>
+          <HammerIcon className='mr-2 size-4' />
+          {t("modding.open")}
+        </ContextMenuItem>
         <ContextMenuItem onClick={handleOpenInGame}>
           <FolderOpen className='mr-2 h-4 w-4' />
           {t("contextMenu.openInGame")}

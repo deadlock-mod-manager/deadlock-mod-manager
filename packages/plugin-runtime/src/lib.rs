@@ -9,6 +9,7 @@ mod deploy;
 mod error;
 mod events;
 mod files;
+mod game_files;
 mod host_api;
 mod manifest;
 mod network;
@@ -35,7 +36,7 @@ use storage::PluginStorage;
 use supervisor::{CallOutcome, Supervisor};
 
 pub use activity::{ExternalPluginActivity, ExternalPluginActivityKind};
-pub use adapter::{Deployment, HostAdapter, HttpRequest, HttpResponse, ProfileMod};
+pub use adapter::{Deployment, GameEntry, HostAdapter, HttpRequest, HttpResponse, ProfileMod};
 pub use dmm_plugin_sdk::events as event_contract;
 pub use error::Error;
 pub use manifest::{
@@ -248,6 +249,9 @@ impl PluginHost {
     lock(&self.events).retire(id);
     lock(&self.observations).remove(id);
     lock(&self.views).remove(id);
+    if let Err(error) = self.services(id).snapshots.discard_upload() {
+      log::warn!("[ExternalPlugins] Could not discard the pending upload of {id}: {error:?}");
+    }
     self.notify(id);
   }
 
@@ -856,8 +860,8 @@ fn canonical_pick(path: &Path, kind: ExternalPluginFileKind) -> Result<PathBuf, 
     }
     ExternalPluginFileKind::File if path.exists() => {
       let canonical = fs::canonicalize(path)?;
-      if canonical.is_dir() {
-        return Err(invalid("Select a file, not a folder"));
+      if !canonical.is_file() {
+        return Err(invalid("Select a regular file"));
       }
       Ok(canonical)
     }

@@ -1,7 +1,10 @@
+import type { SkinPicker } from "@/components/wardrobe/use-skin-picker";
+import { SkinPickSummary } from "@/components/wardrobe/skin-pick-summary";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { HeroBanner } from "@/components/skins/hero-banner";
+import { HeroDetailHeader } from "@/components/skins/hero-detail-header";
 import { HeroSkinsEmpty } from "@/components/skins/hero-skins-empty";
+import type { HeroListEntry } from "@/components/skins/types";
 import { HeroSkinsSection } from "@/components/skins/hero-skins-section";
 import { HeroSoundsSection } from "@/components/skins/hero-sounds-section";
 import { SkinConflictNotice } from "@/components/skins/skin-conflict-notice";
@@ -11,7 +14,9 @@ import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 
 interface HeroModGridProps {
-  hero: string;
+  entry: HeroListEntry;
+  picker: SkinPicker | null;
+  showRandomizer: boolean;
   group: HeroModGroup<LocalMod>;
   disabled: boolean;
   onSelect: (mod: LocalMod | null, kind: HeroModKind) => void;
@@ -26,7 +31,9 @@ interface HeroModGridProps {
  * a shuffle pool ends when the user moves on to another hero.
  */
 export const HeroModGrid = ({
-  hero,
+  entry,
+  picker,
+  showRandomizer,
   group,
   disabled,
   onSelect,
@@ -36,6 +43,7 @@ export const HeroModGrid = ({
   onDelete,
 }: HeroModGridProps) => {
   const { t } = useTranslation();
+  const { hero } = entry;
   const [poolMode, setPoolMode] = useState(false);
   const randomizerEnabled = usePersistedStore(
     (state) => state.skinRandomizerEnabled,
@@ -55,7 +63,8 @@ export const HeroModGrid = ({
   });
   // Which skin the last launch rolled is meant to be found in game, so the
   // page stops pointing at it while the randomizer owns this hero.
-  const randomized = randomizerEnabled && isRandomizedPool(pool);
+  const randomized =
+    showRandomizer && randomizerEnabled && isRandomizedPool(pool);
   // Several skins at once is only a conflict while the user expects one.
   const conflicted =
     !randomized && !multipleSkinsEnabled && activeSkins.length > 1;
@@ -64,26 +73,25 @@ export const HeroModGrid = ({
   );
 
   return (
-    // The negative margin and padding keep the outline of a selected card
-    // from being clipped by the scroll container. Children must not shrink:
-    // in a scrolling flex column they would otherwise squash and overlap.
-    <div className='-ml-1 flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto pr-2 pb-1 pl-1 *:shrink-0'>
-      <HeroBanner
-        disabled={disabled}
-        group={group}
-        hero={hero}
-        onAssignMod={onAssignMod}
-        onBrowseSkins={onBrowseSkins}
-        randomizedPoolSize={randomized ? pool.length : null}
-      />
-      {conflicted && (
+    <div className='skins-collection flex min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border bg-background/90 p-4 *:shrink-0'>
+      <HeroDetailHeader entry={entry} />
+      {picker && !picker.concealRoll && (
+        <div className='rounded-lg border bg-card px-3 py-2'>
+          <SkinPickSummary inline picker={picker} />
+        </div>
+      )}
+      {conflicted && !picker && (
         <SkinConflictNotice count={activeSkins.length} hero={hero} />
       )}
-      {skins.length > 0 ? (
+      {skins.length > 0 || picker?.hasSkins ? (
         <HeroSkinsSection
+          picker={picker}
+          showRandomizer={showRandomizer}
           disabled={disabled}
           group={group}
           hero={hero}
+          onAssignMod={onAssignMod}
+          onBrowseSkins={onBrowseSkins}
           onDelete={onDelete}
           onPoolModeChange={setPoolMode}
           onRemove={onRemove}
@@ -98,7 +106,6 @@ export const HeroModGrid = ({
           hero={hero}
           onAssignMod={onAssignMod}
           onBrowseSkins={onBrowseSkins}
-          onWearDefault={() => onSelect(null, "skin")}
         />
       )}
       {sounds.length > 0 && (

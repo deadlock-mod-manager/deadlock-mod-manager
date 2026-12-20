@@ -21,6 +21,7 @@ afterEach(() => {
 
 test("selects desktop, dependency, build, and gate changes without a label", () => {
   for (const file of [
+    "apps/desktop/src/locales/en.json",
     "apps/desktop/src/hooks/use-nuke-reinstall.ts",
     "apps/desktop/src-tauri/src/mod_manager/mod.rs",
     "packages/shared/src/mod.ts",
@@ -31,6 +32,8 @@ test("selects desktop, dependency, build, and gate changes without a label", () 
     "scripts/select-critical-e2e.mjs",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
+    "Cargo.toml",
+    "Cargo.lock",
     "package.json",
     "turbo.json",
   ]) {
@@ -40,6 +43,17 @@ test("selects desktop, dependency, build, and gate changes without a label", () 
     false,
   );
   expect(requiresDesktopE2E([])).toBe(false);
+});
+
+test("skips Crowdin translations unless another change needs desktop E2E", () => {
+  const translations = [
+    "apps/desktop/src/locales/ko-KR.json",
+    "apps/www/src/locales/de-DE/common.json",
+  ];
+  expect(requiresDesktopE2E(translations)).toBe(false);
+  expect(
+    requiresDesktopE2E([...translations, "apps/desktop/src/lib/i18n.ts"]),
+  ).toBe(true);
 });
 
 test("git selection includes removed desktop files when renamed outside desktop", () => {

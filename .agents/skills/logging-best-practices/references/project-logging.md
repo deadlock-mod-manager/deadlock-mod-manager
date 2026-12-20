@@ -160,6 +160,15 @@ logger.info("Processing request");
 // }
 ```
 
+### Request Errors
+
+The request logger from `createObservabilityStack` writes one wide event per request when the response is ready. A 5xx status or a recorded error makes it an error, and the recorded error goes to Sentry with it. Report each request error once, through that event:
+
+- Let the error propagate, or throw a new one with `cause: error` to add a message.
+- When the request handles the error and still responds, record it with `wideEventContext.get()?.fail(error)`.
+- Where a framework turns errors into responses itself, as oRPC and Better Auth do, record them the same way from its error hook. The API does this for oRPC in `createHandlerOptions`. Better Auth's `onAPIError.onError` misses the 5xx responses that endpoints and after hooks return, so `apps/auth/src/lib/auth/error-reporting.ts` also records those from an after hook that runs last. Better Auth's own logs go through the app logger but skip Sentry: it logs client mistakes at error level too.
+- In an oRPC procedure, a 5xx `ORPCError` goes to Sentry only with a `cause`. Throw one without a cause only when the error behind it was already reported.
+
 ## Testing
 
 Use the mock logger for testing:

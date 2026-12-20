@@ -385,7 +385,6 @@ fn deadworks_paths_and_default_roles_survive_real_cleanup_writes() {
   ] {
     let (game, path) = game();
     fs::write(&path, original).unwrap();
-    fs::create_dir_all(path.parent().unwrap().join("deadworks_addons")).unwrap();
     let mut manager = GameConfigManager::new();
     manager.game_setup = true;
     manager
@@ -636,4 +635,25 @@ fn hand_added_mounts_of_managed_folders_are_removed_with_a_safety_copy() {
     fixture(),
     "a vanilla launch leaves only the user's other mounts"
   );
+}
+
+#[test]
+fn deadworks_content_mounts_only_while_joining_a_server() {
+  let (game, path) = game();
+  let mods = path.parent().unwrap().join("deadworks_mods");
+  fs::create_dir_all(&mods).unwrap();
+  fs::write(mods.join("pak01_dir.vpk"), b"x").unwrap();
+  let mut manager = GameConfigManager::new();
+  manager.game_setup = true;
+  let profile = ["citadel/addons/profile_alpha".to_string()];
+  let content = || fs::read_to_string(&path).unwrap();
+
+  manager
+    .update_server_mod_paths(game.path(), &profile)
+    .unwrap();
+  let joined = content();
+  assert!(joined.contains("citadel/deadworks_mods"));
+  assert!(joined.contains("citadel/deadworks_addons"));
+  manager.update_mod_paths(game.path(), &profile).unwrap();
+  assert!(!content().contains("deadworks"));
 }

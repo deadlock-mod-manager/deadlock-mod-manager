@@ -10,13 +10,27 @@ use crate::app_runtime::AppHandle;
 
 pub const E2E_CONFIG_ENV: &str = "DMM_E2E_CONFIG";
 const E2E_IDENTITY_PREFIX: &str = "dev.stormix.deadlock-mod-manager.e2e.";
+#[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+const DEV_PEER_ENV: &str = "DMM_DEV_PEER";
+#[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+const DEV_PEER_GAME_ENV: &str = "DMM_DEV_PEER_GAME";
 
 static RUNTIME_ENVIRONMENT: OnceLock<RuntimeEnvironment> = OnceLock::new();
 
 #[derive(Debug, Clone)]
 pub enum RuntimeEnvironment {
   Production,
-  E2e(E2eConfiguration),
+  E2e(Box<E2eConfiguration>),
+  /// A second debug instance running beside `pnpm dev`, signed in to another account.
+  #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+  DevPeer(DevPeerConfiguration),
+}
+
+#[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+#[derive(Debug, Clone)]
+pub struct DevPeerConfiguration {
+  name: String,
+  game: PathBuf,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -141,6 +155,9 @@ pub enum RuntimeEnvironmentError {
   },
   #[error("invalid E2E configuration: {0}")]
   InvalidConfiguration(String),
+  #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+  #[error("invalid dev peer: {0}")]
+  InvalidDevPeer(String),
   #[error("runtime environment was initialized more than once with a different value")]
   AlreadyInitialized,
 }
@@ -273,12 +290,110 @@ impl E2eRoots {
   }
 }
 
+#[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+impl DevPeerConfiguration {
+  fn from_process() -> Result<Option<Self>, RuntimeEnvironmentError> {
+    Self::from_values(
+      std::env::var_os(DEV_PEER_ENV),
+      std::env::var_os(DEV_PEER_GAME_ENV),
+    )
+  }
+
+  fn from_values(
+    name: Option<std::ffi::OsString>,
+    game: Option<std::ffi::OsString>,
+  ) -> Result<Option<Self>, RuntimeEnvironmentError> {
+    let Some(name) = name else {
+      return Ok(None);
+    };
+    let name = name.to_string_lossy().into_owned();
+    if name.is_empty()
+      || name.len() > 32
+      || !name
+        .chars()
+        .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
+    {
+      return Err(RuntimeEnvironmentError::InvalidDevPeer(format!(
+        "{DEV_PEER_ENV} must be 1-32 lowercase ASCII letters or digits"
+      )));
+    }
+    let game = game
+      .map(PathBuf::from)
+      .filter(|game| game.is_absolute() && game.join("game/citadel/gameinfo.gi").is_file())
+      .ok_or_else(|| {
+        RuntimeEnvironmentError::InvalidDevPeer(format!(
+          "{DEV_PEER_GAME_ENV} must be an absolute folder containing game/citadel/gameinfo.gi"
+        ))
+      })?;
+    // The first instance owns the real install; a peer writing its mods,
+    // gameinfo.gi or Squads overlays there would corrupt that instance's state.
+    if game.join("game/bin/win64/deadlock.exe").exists() {
+      return Err(RuntimeEnvironmentError::InvalidDevPeer(format!(
+        "{DEV_PEER_GAME_ENV} '{}' is a real Deadlock install; give the peer its own folder",
+        game.display()
+      )));
+    }
+    let game = game.canonicalize().map_err(|error| {
+      RuntimeEnvironmentError::InvalidDevPeer(format!(
+        "failed to resolve {DEV_PEER_GAME_ENV}: {error}"
+      ))
+    })?;
+    Ok(Some(Self { name, game }))
+  }
+
+  fn identifier(&self, base: &str) -> String {
+    format!("{base}.dev-peer-{}", self.name)
+  }
+}
+
 impl RuntimeEnvironment {
   pub fn e2e(&self) -> Option<&E2eConfiguration> {
     match self {
-      Self::Production => None,
       Self::E2e(configuration) => Some(configuration),
+      _ => None,
     }
+  }
+
+  pub fn mode(&self) -> &'static str {
+    match self {
+      Self::Production => "production",
+      Self::E2e(_) => "e2e",
+      #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+      Self::DevPeer(_) => "devPeer",
+    }
+  }
+}
+
+/// E2E worlds and dev peers leave machine-wide state to the instance the user
+/// runs normally.
+pub fn owns_host_integrations() -> bool {
+  match RUNTIME_ENVIRONMENT.get() {
+    Some(RuntimeEnvironment::E2e(_)) => false,
+    #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+    Some(RuntimeEnvironment::DevPeer(_)) => false,
+    _ => true,
+  }
+}
+
+pub fn dev_peer_game_path() -> Option<PathBuf> {
+  #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+  if let Some(RuntimeEnvironment::DevPeer(peer)) = RUNTIME_ENVIRONMENT.get() {
+    return Some(peer.game.clone());
+  }
+  None
+}
+
+pub fn ensure_dev_peer_game_path(path: &Path) -> Result<(), String> {
+  let Some(game) = dev_peer_game_path() else {
+    return Ok(());
+  };
+  if path.canonicalize().is_ok_and(|candidate| candidate == game) {
+    Ok(())
+  } else {
+    Err(format!(
+      "A dev peer only uses its own game folder '{}'",
+      game.display()
+    ))
   }
 }
 
@@ -382,13 +497,6 @@ pub fn configure_process() {
   unsafe {
     std::env::set_var("TMP", &configuration.roots.temporary);
     std::env::set_var("TEMP", &configuration.roots.temporary);
-    #[cfg(target_os = "windows")]
-    std::env::set_var(
-      "WEBVIEW2_USER_DATA_FOLDER",
-      &configuration.roots.webview_data,
-    );
-    // WebKitGTK, GTK and Mesa resolve their storage and caches through the
-    // XDG base directories rather than an explicit webview data folder.
     #[cfg(target_os = "linux")]
     {
       std::env::set_var("TMPDIR", &configuration.roots.temporary);
@@ -407,6 +515,20 @@ pub fn configure_process() {
 }
 
 pub fn apply_to_context(context: &mut tauri::Context<crate::app_runtime::AppRuntime>) {
+  // The identifier names the CEF profile, the AppData folders, the state file
+  // and the single-instance lock, so a new one isolates all of them at once.
+  #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+  if let RuntimeEnvironment::DevPeer(peer) = current() {
+    let config = context.config_mut();
+    config.identifier = peer.identifier(&config.identifier);
+    for window in &mut config.app.windows {
+      if window.label == "main" {
+        window.title = format!("{} (dev peer {})", window.title, peer.name);
+      }
+    }
+    return;
+  }
+
   let Some(configuration) = current().e2e() else {
     return;
   };
@@ -452,11 +574,14 @@ pub fn app_config_dir(identifier: &str) -> Option<PathBuf> {
 /// Unlike the other roots, this one is also read by unit tests, which never
 /// initialize the runtime environment.
 pub fn app_cache_dir(identifier: &str) -> Option<PathBuf> {
-  RUNTIME_ENVIRONMENT
-    .get()
-    .and_then(RuntimeEnvironment::e2e)
-    .map(|configuration| configuration.roots.app_cache.clone())
-    .or_else(|| dirs::cache_dir().map(|directory| directory.join(identifier)))
+  match RUNTIME_ENVIRONMENT.get() {
+    Some(RuntimeEnvironment::E2e(configuration)) => Some(configuration.roots.app_cache.clone()),
+    #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+    Some(RuntimeEnvironment::DevPeer(peer)) => {
+      dirs::cache_dir().map(|directory| directory.join(peer.identifier(identifier)))
+    }
+    _ => dirs::cache_dir().map(|directory| directory.join(identifier)),
+  }
 }
 
 fn environment_from_process() -> Result<RuntimeEnvironment, RuntimeEnvironmentError> {
@@ -464,12 +589,18 @@ fn environment_from_process() -> Result<RuntimeEnvironment, RuntimeEnvironmentEr
   #[cfg(feature = "e2e-harness")]
   {
     let path = config_path.ok_or(RuntimeEnvironmentError::MissingConfiguration)?;
-    return Ok(RuntimeEnvironment::E2e(E2eConfiguration::from_file(&path)?));
+    return Ok(RuntimeEnvironment::E2e(Box::new(
+      E2eConfiguration::from_file(&path)?,
+    )));
   }
   #[cfg(not(feature = "e2e-harness"))]
   {
     if config_path.is_some() {
       return Err(RuntimeEnvironmentError::UnsupportedConfiguration);
+    }
+    #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+    if let Some(peer) = DevPeerConfiguration::from_process()? {
+      return Ok(RuntimeEnvironment::DevPeer(peer));
     }
     Ok(RuntimeEnvironment::Production)
   }
@@ -724,6 +855,29 @@ mod tests {
 
     let error = E2eConfiguration::from_file(&world.config_path).unwrap_err();
     assert!(error.to_string().contains("unknown variant `native`"));
+  }
+
+  #[cfg(all(debug_assertions, not(feature = "e2e-harness")))]
+  #[test]
+  fn dev_peer_requires_its_own_game_folder() {
+    let directory = tempfile::tempdir().unwrap();
+    let game = directory.path().to_path_buf();
+    let peer = |name: &str| {
+      DevPeerConfiguration::from_values(Some(name.into()), Some(game.clone().into_os_string()))
+    };
+    assert!(peer("b").is_err(), "accepted a folder without gameinfo.gi");
+
+    std::fs::create_dir_all(game.join("game/citadel")).unwrap();
+    std::fs::write(game.join("game/citadel/gameinfo.gi"), "").unwrap();
+    assert!(peer("b").unwrap().is_some());
+    assert!(
+      peer("B").is_err(),
+      "accepted a name the identifier cannot hold"
+    );
+
+    std::fs::create_dir_all(game.join("game/bin/win64")).unwrap();
+    std::fs::write(game.join("game/bin/win64/deadlock.exe"), "").unwrap();
+    assert!(peer("b").is_err(), "accepted the real Deadlock install");
   }
 
   #[test]

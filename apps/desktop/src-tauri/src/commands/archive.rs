@@ -199,7 +199,10 @@ pub async fn copy_dropped_mod_file(file_path: String, target_dir: String) -> Res
     destination.display()
   );
 
-  tokio::fs::copy(&source, &destination).await?;
+  let copied = destination.clone();
+  tokio::task::spawn_blocking(move || crate::mod_manager::atomic_file::copy(&source, &copied))
+    .await
+    .map_err(|error| Error::BackgroundTaskFailed(format!("Copy task failed: {error}")))??;
   Ok(destination.to_string_lossy().into_owned())
 }
 

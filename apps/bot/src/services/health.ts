@@ -8,7 +8,7 @@ import type {
   HealthResponse,
   RedisHealth,
 } from "@/types/health";
-import { version } from "@/version";
+import { build } from "@/version";
 import client from "../lib/discord";
 
 export class HealthService {
@@ -85,7 +85,7 @@ export class HealthService {
       db: dbHealth,
       redis: redisHealth,
       discord: discordHealth,
-      version,
+      ...build,
     };
   }
 
@@ -96,7 +96,7 @@ export class HealthService {
         db: { alive: false, error: "Starting up" },
         redis: { alive: false, configured: true, error: "Starting up" },
         discord: { alive: false, error: "Starting up" },
-        version,
+        ...build,
       };
     }
 
@@ -124,7 +124,7 @@ export class HealthService {
         db: { alive: false, error: "Health check error" },
         redis: { alive: false, configured: true, error: "Health check error" },
         discord: { alive: false, error: "Health check error" },
-        version,
+        ...build,
       };
     }
   }

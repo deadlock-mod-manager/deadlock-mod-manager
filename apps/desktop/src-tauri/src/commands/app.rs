@@ -36,11 +36,7 @@ pub struct BuildFeatures {
 pub fn get_runtime_bootstrap() -> RuntimeBootstrap {
   let environment = crate::runtime_environment::current();
   RuntimeBootstrap {
-    mode: if environment.e2e().is_some() {
-      "e2e"
-    } else {
-      "production"
-    },
+    mode: environment.mode(),
     state_store_path: crate::runtime_environment::state_store_path()
       .to_string_lossy()
       .into_owned(),
@@ -57,15 +53,13 @@ pub fn get_runtime_bootstrap() -> RuntimeBootstrap {
     state_file_recovery: crate::state_file::recovery(),
     features: BuildFeatures {
       match_sync: cfg!(feature = "match-sync"),
-      plugins: cfg!(all(feature = "plugins", windows, not(feature = "cef"))),
+      plugins: cfg!(feature = "plugins"),
     },
   }
 }
 
 #[tauri::command]
 pub async fn set_api_url(api_url: String) -> Result<(), Error> {
-  log::info!("Setting API URL to: {api_url}");
-
   if !api_url.starts_with("http://") && !api_url.starts_with("https://") {
     return Err(Error::InvalidInput(
       "API URL must start with http:// or https://".to_string(),
@@ -106,31 +100,12 @@ pub async fn set_language(app_handle: AppHandle, language: String) -> Result<(),
 
 #[tauri::command]
 pub async fn is_auto_update_disabled() -> Result<bool, Error> {
-  let cli_args = crate::cli::get_cli_args();
-  let disabled = cli_args.disable_auto_update;
-
-  log::info!("Auto-update disabled via CLI flag: {disabled}");
-  Ok(disabled)
-}
-
-#[tauri::command]
-pub async fn is_linux_gpu_optimization_active() -> Result<bool, Error> {
-  #[cfg(target_os = "linux")]
-  {
-    let active = std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_ok_and(|value| value == "1");
-    log::info!("Linux GPU compat workaround active: {active}");
-    Ok(active)
-  }
-
-  #[cfg(not(target_os = "linux"))]
-  {
-    Ok(false)
-  }
+  Ok(crate::cli::get_cli_args().disable_auto_update)
 }
 
 #[tauri::command]
 pub fn get_runtime_kind() -> &'static str {
-  if cfg!(feature = "cef") { "cef" } else { "wry" }
+  "cef"
 }
 
 #[tauri::command]

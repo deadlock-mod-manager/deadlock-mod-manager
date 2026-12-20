@@ -7,4 +7,5 @@ export const HealthResponseSchema = z.object({
     error: z.string().optional(),
   }),
   version: z.string(),
+  revision: z.string().optional(),
 });

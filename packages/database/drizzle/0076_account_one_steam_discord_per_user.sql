@@ -1,0 +1,2 @@
+SET LOCAL lock_timeout = '3s';--> statement-breakpoint
+CREATE UNIQUE INDEX "idx_account_one_steam_discord_per_user" ON "account" USING btree ("user_id","provider_id") WHERE "account"."provider_id" in ('steam', 'discord');

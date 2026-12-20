@@ -29,7 +29,7 @@ pub fn e2e_status() -> Result<E2eStatus, String> {
     case_id: configuration.case_id.clone(),
     attempt: configuration.attempt,
     application_identity: configuration.application_identity.clone(),
-    runtime: if cfg!(feature = "cef") { "cef" } else { "wry" },
+    runtime: "cef",
     process_id: std::process::id(),
     roots: configuration.roots.clone(),
     endpoints: configuration.endpoints.clone(),

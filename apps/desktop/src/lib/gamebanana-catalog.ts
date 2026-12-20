@@ -11,6 +11,7 @@ import type { CatalogQuery } from "@/types/generated/CatalogQuery";
 import type { CatalogSyncStatusDto } from "@/types/generated/CatalogSyncStatusDto";
 import type { CatalogUpdatesDto } from "@/types/generated/CatalogUpdatesDto";
 import type { InstalledSubmissionDto } from "@/types/generated/InstalledSubmissionDto";
+import type { LicenseDto } from "@/types/generated/LicenseDto";
 import type { WithholdNoticeDto } from "@/types/generated/WithholdNoticeDto";
 import type { ModDownloadItem } from "@/types/mods";
 
@@ -89,6 +90,7 @@ export const getGameBananaCatalogMod = async (
   ModDto & {
     withheld: WithholdNoticeDto | null;
     obsolescenceNotice: string | null;
+    license: LicenseDto | null;
   }
 > => {
   const result = await invoke<CatalogModDto>(
@@ -99,6 +101,7 @@ export const getGameBananaCatalogMod = async (
     ...catalogModToModDto(result),
     withheld: result.withheld,
     obsolescenceNotice: result.obsolescenceNotice,
+    license: result.license,
   };
 };
 

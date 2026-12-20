@@ -246,13 +246,7 @@ pub(super) fn copy_file(source: &Path, destination: &Path, size: u64) -> Result<
   if let Some(parent) = destination.parent() {
     fs::create_dir_all(parent)?;
   }
-  let temp = destination.with_extension("vpk.importing");
-  fs::copy(source, &temp)?;
-  if destination.exists() {
-    fs::remove_file(destination)?;
-  }
-  fs::rename(&temp, destination)?;
-  Ok(())
+  crate::mod_manager::atomic_file::copy(source, destination)
 }
 
 /// Keep `file` in the mod store. Importing a profile lists mods the library

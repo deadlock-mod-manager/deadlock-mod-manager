@@ -1,19 +1,22 @@
 {
   "name": "@deadlock-mods/common",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "exports": {
     ".": "./src/index.ts",
-    "./client-errors": "./src/errors/client-entry.ts"
+    "./client-errors": "./src/errors/client-entry.ts",
+    "./public-network": "./src/network/public-network.ts"
   },
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit"
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@isaacs/ttlcache": "catalog:",
     "@keyv/redis": "catalog:",
     "cache-manager": "catalog:",
     "keyv": "catalog:",
+    "neverthrow": "^8.2.0",
     "pg": "^8.20.0",
     "zod": "catalog:"
   },

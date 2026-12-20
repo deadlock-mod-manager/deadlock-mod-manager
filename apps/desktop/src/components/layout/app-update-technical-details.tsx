@@ -43,7 +43,7 @@ export const AppUpdateTechnicalDetails = ({
             )}
           </dd>
           <dt className='text-muted-foreground'>{t("update.detailRuntime")}</dt>
-          <dd>{context.runtime === "wry" ? "Wry" : "CEF"}</dd>
+          <dd>{context.runtime.toUpperCase()}</dd>
           <dt className='text-muted-foreground'>{t("update.detailPackage")}</dt>
           <dd>
             {context.installer === "unpackaged"

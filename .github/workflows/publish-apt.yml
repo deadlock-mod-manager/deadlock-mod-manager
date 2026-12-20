@@ -24,9 +24,7 @@ concurrency:
 env:
   APT_BUCKET: deadlock-apt
   APT_SUITE: stable
-  # main: regular (system webview) build. cef: Chromium Embedded Framework build.
-  # Both ship the deadlock-mod-manager package so the in-app updater keeps
-  # working; users enable one component.
+  # Existing sources.list entries for cef receive the same package as main.
   APT_COMPONENTS: main cef
   APT_ARCH: amd64
 
@@ -36,12 +34,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Tauri bundle configs
+      - name: Checkout Tauri bundle config
         uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: |
             apps/desktop/src-tauri/tauri.conf.json
-            apps/desktop/src-tauri/tauri.cef.conf.json
           sparse-checkout-cone-mode: false
 
       - name: Download .deb packages from releases
@@ -69,10 +66,11 @@ jobs:
 
           for TAG in $TAGS; do
             echo "Downloading .deb packages from $TAG"
-            # Regular builds end in _amd64.deb, CEF builds in _amd64-cef.deb.
+            # Before the migration, only the suffixed archive contained CEF.
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --pattern '*_amd64.deb' --pattern '*_amd64-cef.deb' --dir "downloads/$TAG" \
-              || echo "::warning::No .deb asset in $TAG, skipping"
+              --pattern '*_amd64-cef.deb' --dir "downloads/$TAG" \
+              || gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+                --pattern '*_amd64.deb' --dir "downloads/$TAG"
           done
 
       - name: Build repository layout
@@ -80,17 +78,16 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          # Dependencies each build must declare, from the current bundle configs.
-          # tauri.cef.conf.json replaces the base depends array when merged.
-          CONF=apps/desktop/src-tauri
-          REQUIRED_main=$(jq -r '.bundle.linux.deb.depends // [] | .[]' "$CONF/tauri.conf.json")
-          REQUIRED_cef=$(jq -r '.bundle.linux.deb.depends // [] | .[]' "$CONF/tauri.cef.conf.json")
+          REQUIRED=$(jq -r '.bundle.linux.deb.depends // [] | .[]' apps/desktop/src-tauri/tauri.conf.json)
+          POOL="repo/pool/main/d/deadlock-mod-manager"
 
           for TAG_DIR in downloads/*/; do
             TAG=$(basename "$TAG_DIR")
             for DEB in "$TAG_DIR"*.deb; do
-              if [[ "$DEB" == *-cef.deb ]]; then COMPONENT=cef; else COMPONENT=main; fi
-              POOL="repo/pool/$COMPONENT/d/deadlock-mod-manager"
+              if ! dpkg-deb --fsys-tarfile "$DEB" | tar -tf - | grep -E '/libcef\.so$' >/dev/null; then
+                echo "::warning::Skipping $DEB without Chromium"
+                continue
+              fi
               mkdir -p "$POOL"
 
               PKG=$(dpkg-deb -f "$DEB" Package)
@@ -104,19 +101,18 @@ jobs:
               # version (e.g. 1.2.0-nightly.* in the v1.1.0 release), which apt
               # would rank above the next stable release. Publish them under the
               # release version instead.
-              if [[ "$COMPONENT" == cef && "$VER" != "${TAG#v}" ]]; then
+              if [[ "$DEB" == *-cef.deb && "$VER" != "${TAG#v}" ]]; then
                 NEW_VER="${TAG#v}"
               fi
 
               # Packages built before a dependency was added to the bundle config
               # (e.g. CEF builds without libnss3) install but fail to start.
-              REQUIRED_VAR="REQUIRED_$COMPONENT"
               while IFS= read -r DEP; do
                 [[ -z "$DEP" ]] && continue
                 if ! grep -qF -- "$DEP" <<< "$NEW_DEPENDS"; then
                   NEW_DEPENDS="${NEW_DEPENDS:+$NEW_DEPENDS, }$DEP"
                 fi
-              done <<< "${!REQUIRED_VAR}"
+              done <<< "$REQUIRED"
 
               if [[ "$NEW_VER" != "$VER" || "$NEW_DEPENDS" != "$DEPENDS" ]]; then
                 echo "Repacking $DEB"
@@ -146,7 +142,7 @@ jobs:
           done
 
           if [[ ! -d repo/pool/main ]]; then
-            echo "::error::No regular .deb packages downloaded"
+            echo "::error::No .deb packages containing Chromium downloaded"
             exit 1
           fi
           ls -laR repo/pool
@@ -155,13 +151,7 @@ jobs:
           for COMPONENT in $APT_COMPONENTS; do
             BINARY_DIR="dists/$APT_SUITE/$COMPONENT/binary-$APT_ARCH"
             mkdir -p "$BINARY_DIR"
-            # An empty index is still valid, so a component without packages yet
-            # doesn't break apt update for users who enabled it.
-            if [[ -d "pool/$COMPONENT" ]]; then
-              apt-ftparchive packages "pool/$COMPONENT" > "$BINARY_DIR/Packages"
-            else
-              : > "$BINARY_DIR/Packages"
-            fi
+            apt-ftparchive packages pool/main > "$BINARY_DIR/Packages"
             gzip -9kn "$BINARY_DIR/Packages"
           done
 

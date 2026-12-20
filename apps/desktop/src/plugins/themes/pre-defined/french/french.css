@@ -18,6 +18,7 @@
   --accent: 218 41% 24%;
   --accent-foreground: var(--french-cream);
   --destructive: 0 63% 31%;
+  --destructive-text: 0 75% 70%;
   --destructive-foreground: 0 91% 71%;
   --border: 216 30% 25%;
   --input: 216 30% 25%;

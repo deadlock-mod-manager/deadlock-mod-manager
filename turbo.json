@@ -1,6 +1,7 @@
 {
   "$schema": "https://v2-11-7.turborepo.dev/schema.json",
   "ui": "tui",
+  "agentGuidance": false,
   "globalPassThroughEnv": [
     "PATH",
     "PKG_CONFIG_PATH",
@@ -12,8 +13,23 @@
     "CARGO_HOME"
   ],
   "tasks": {
+    "topo": {
+      "dependsOn": ["^topo"]
+    },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["check-types:src", "check-types:tests"]
+    },
+    "check-types:src": {
+      "dependsOn": ["topo"]
+    },
+    "check-types:tests": {
+      "dependsOn": ["topo"]
+    },
+    "typegen": {
+      "outputs": [".next/types/**", "next-env.d.ts"]
+    },
+    "@deadlock-mods/docs#check-types:src": {
+      "dependsOn": ["topo", "typegen"]
     },
     "test": {
       "dependsOn": ["^build"]
@@ -22,6 +38,16 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "@deadlock-mods/desktop#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ],
+      "outputs": ["dist/**"]
     },
     "db:push": {},
     "db:seed": {},
@@ -37,8 +63,59 @@
     "//#format": {
       "cache": false
     },
-    "version:generate": {
-      "cache": false
+    "@deadlock-mods/kv-parser#build": {
+      "dependsOn": ["^build", "native:toolchain"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["target/native-toolchain.json"],
+          "from": ["native:toolchain"]
+        }
+      ],
+      "env": ["RUSTUP_TOOLCHAIN", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"],
+      "outputs": [
+        "target/release/kv_parser.dll",
+        "target/release/libkv_parser.so",
+        "target/release/libkv_parser.dylib"
+      ]
+    },
+    "@deadlock-mods/kv-parser#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/build-parser-for-test.ts"
+      ]
+    },
+    "@deadlock-mods/vpk-parser#build": {
+      "dependsOn": ["^build", "native:toolchain"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["target/native-toolchain.json"],
+          "from": ["native:toolchain"]
+        }
+      ],
+      "env": ["RUSTUP_TOOLCHAIN", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"],
+      "outputs": [
+        "target/release/vpk_parser.dll",
+        "target/release/libvpk_parser.so",
+        "target/release/libvpk_parser.dylib"
+      ]
+    },
+    "@deadlock-mods/vpk-parser#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/build-parser-for-test.ts"
+      ]
+    },
+    "native:toolchain": {
+      "cache": false,
+      "inputs": ["$TURBO_ROOT$/scripts/native-toolchain.mjs"],
+      "outputs": ["target/native-toolchain.json"],
+      "passThroughEnv": ["RUSTUP_TOOLCHAIN"]
     }
   },
   "globalEnv": ["BETTERSTACK_API_KEY", "DATABASE_URL"]

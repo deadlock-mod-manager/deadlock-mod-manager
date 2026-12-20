@@ -59,22 +59,20 @@ const GetMods = () => {
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col px-4'>
-      {/* Sections are scope, not filters: they sit with the title and share
-          one hairline with it, leaving a single toolbar row below. */}
-      <div className='mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-border/60 border-b'>
-        <PageTitle
-          className='pb-3'
-          subtitle={t("mods.subtitle")}
-          title={t("navigation.getMods")}
-        />
-        <div className='-mb-px flex items-center gap-3'>
-          <ContentTypeTabs
-            onChange={handleContentTypeChange}
-            showMaps={isCustomMapsEnabled}
-            value={contentType}
+      <div className='mb-5 border-border/60 border-b'>
+        <div className='flex items-center justify-between gap-6 pb-4'>
+          <PageTitle
+            subtitle={t("mods.subtitle")}
+            title={t("navigation.getMods")}
           />
           <SourceSelector onChange={setSourceKey} value={sourceKey} />
         </div>
+        <ContentTypeTabs
+          className='-mb-px'
+          onChange={handleContentTypeChange}
+          showMaps={isCustomMapsEnabled}
+          value={contentType}
+        />
       </div>
       {sourceKey !== "gamebanana" ? (
         <NativeSourceCatalog sourceKey={sourceKey} contentType={contentType} />

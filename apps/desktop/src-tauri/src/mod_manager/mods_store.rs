@@ -10,6 +10,7 @@ use tauri_plugin_store::StoreExt;
 
 use crate::app_runtime::AppHandle;
 use crate::errors::Error;
+use crate::mod_manager::ModManager;
 use crate::mod_manager::filesystem_helper::FileSystemHelper;
 
 const LOCATION_KEY: &str = "mods_store_location";
@@ -17,6 +18,17 @@ const LOCATION_KEY: &str = "mods_store_location";
 /// Created inside the folder the user picks, so clearing the store never
 /// deletes files of their own.
 pub const CUSTOM_STORE_FOLDER: &str = "DeadlockModManager";
+
+/// A file the app writes into the `files` folder of mod `mod_id`, which the
+/// renderer then adds to the library like any local VPK.
+pub fn library_file(
+  app_handle: &AppHandle,
+  mod_id: &str,
+  file_name: &str,
+) -> Result<PathBuf, Error> {
+  ModManager::ensure_safe_mod_id(mod_id)?;
+  Ok(dir(app_handle)?.join(mod_id).join("files").join(file_name))
+}
 
 pub fn default_dir(app_handle: &AppHandle) -> Result<PathBuf, Error> {
   Ok(crate::runtime_environment::app_local_data_dir(app_handle)?.join("mods"))

@@ -3,8 +3,6 @@ import type { PlatformDownload } from "@/types/releases";
 import {
   getDownloadRuntime,
   getPlatformInstallers,
-  getRuntimeName,
-  getRuntimeStatus,
   selectRecommendedDownload,
 } from "./release-downloads";
 
@@ -57,20 +55,23 @@ describe("selectRecommendedDownload", () => {
     ).toBe("flatpak");
   });
 
-  test("never recommends CEF on Windows", () => {
+  test("lists one Windows installer on releases with both runtimes", () => {
+    const wry: PlatformDownload = {
+      ...createDownload("deadlock-mod-manager-setup.exe", "exe", "wry"),
+      platform: "windows",
+    };
     const cef: PlatformDownload = {
       ...createDownload("deadlock-mod-manager-cef-setup.exe", "exe", "cef"),
       platform: "windows",
     };
 
-    expect(selectRecommendedDownload([cef], "windows", "x64")).toBeNull();
-    expect(getPlatformInstallers([cef], "windows")).toEqual({
-      primary: [],
-      alternative: [cef],
-    });
+    expect(selectRecommendedDownload([wry, cef], "windows", "x64")).toBe(cef);
+    expect(selectRecommendedDownload([cef], "windows", "x64")).toBe(cef);
+    expect(getPlatformInstallers([wry, cef], "windows")).toEqual([cef]);
+    expect(getPlatformInstallers([wry], "windows")).toEqual([wry]);
   });
 
-  test("lists Linux CEF installers first and Wry as the alternative", () => {
+  test("keeps all Linux formats while removing duplicate legacy builds", () => {
     const wry = createDownload(
       "deadlock-mod-manager.flatpak",
       "flatpak",
@@ -82,31 +83,41 @@ describe("selectRecommendedDownload", () => {
       "cef",
     );
 
-    expect(getPlatformInstallers([wry, cef], "linux")).toEqual({
-      primary: [cef],
-      alternative: [wry],
-    });
+    const rpm = createDownload("deadlock-mod-manager.rpm", "rpm", "wry");
+    expect(getPlatformInstallers([rpm, wry, cef], "linux")).toEqual([cef, rpm]);
   });
 
-  test("labels the platform's preferred runtime as recommended", () => {
-    const cef = createDownload(
-      "deadlock-mod-manager-cef.flatpak",
-      "flatpak",
-      "cef",
-    );
-    const wry = createDownload(
-      "deadlock-mod-manager.flatpak",
-      "flatpak",
-      "wry",
-    );
+  test("recommends the Apple Silicon DMG on both CEF and older Wry releases", () => {
+    const wry: PlatformDownload = {
+      ...createDownload("Deadlock.Mod.Manager_1.2.3_aarch64.dmg", "dmg", "wry"),
+      platform: "macos",
+      architecture: "arm64",
+    };
+    const cef: PlatformDownload = {
+      ...wry,
+      filename: "Deadlock.Mod.Manager_1.2.4_aarch64-cef.dmg",
+      runtime: "cef",
+    };
+    expect(selectRecommendedDownload([cef], "macos", "arm64")).toBe(cef);
+    expect(selectRecommendedDownload([wry], "macos", "arm64")).toBe(wry);
+  });
 
-    const windowsCef: PlatformDownload = { ...cef, platform: "windows" };
-
-    expect(getRuntimeName(cef)).toBe("CEF");
-    expect(getRuntimeStatus(cef)).toBe("Recommended");
-    expect(getRuntimeName(wry)).toBe("Wry");
-    expect(getRuntimeStatus(wry)).toBe("Alternative");
-    expect(getRuntimeStatus(windowsCef)).toBe("Alternative");
+  test("lists the portable ZIP after setup and omits its signature", () => {
+    const setup: PlatformDownload = {
+      ...createDownload("DMM_x64-setup.exe", "exe", "cef"),
+      platform: "windows",
+    };
+    const portable: PlatformDownload = {
+      ...createDownload("DMM_x64-portable.zip", "portable", "cef"),
+      platform: "windows",
+    };
+    const signature = { ...portable, filename: "DMM_x64-portable.zip.sig" };
+    const downloads = [signature, portable, setup];
+    expect(getPlatformInstallers(downloads, "windows")).toEqual([
+      setup,
+      portable,
+    ]);
+    expect(selectRecommendedDownload(downloads, "windows", "x64")).toBe(setup);
   });
 
   test("recognizes CEF filenames when runtime metadata is absent", () => {
@@ -145,11 +156,11 @@ describe("selectRecommendedDownload", () => {
     expect(selectRecommendedDownload([signature], "linux", "x64")).toBeNull();
   });
 
-  test("matches architecture before installer preference", () => {
+  test("matches architecture before runtime and installer preference", () => {
     const flatpak = createDownload(
-      "deadlock-mod-manager.flatpak",
+      "deadlock-mod-manager-cef.flatpak",
       "flatpak",
-      "wry",
+      "cef",
     );
     const armDeb: PlatformDownload = {
       ...createDownload("deadlock-mod-manager_arm64.deb", "deb", "wry"),

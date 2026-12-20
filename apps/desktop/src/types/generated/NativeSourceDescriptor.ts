@@ -8,6 +8,10 @@ export type NativeSourceDescriptor = {
   protocolVersion: string;
   sourceId: string;
   name: string;
+  /**
+   * Short plain text shown in the source directory and on the source page.
+   */
+  description: string | null;
   gameId: string;
   iconUrl: string | null;
   homepageUrl: string | null;

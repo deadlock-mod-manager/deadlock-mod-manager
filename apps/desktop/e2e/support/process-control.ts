@@ -64,6 +64,8 @@ export const runProcess = async (options: {
   outputPath: string;
   timeoutMs: number;
   signal?: AbortSignal;
+  onSpawn?: (pid: number) => void;
+  closeOutputOnExit?: boolean;
 }): Promise<{
   exitCode: number;
   output: string;
@@ -76,6 +78,7 @@ export const runProcess = async (options: {
     detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"],
   });
+  if (child.pid !== undefined) options.onSpawn?.(child.pid);
   let output = "";
   let termination: "timeout" | "interrupted" | null = null;
   const receive = (bytes: Buffer) => {
@@ -84,8 +87,8 @@ export const runProcess = async (options: {
   };
   child.stdout.on("data", receive);
   child.stderr.on("data", receive);
-  let finishTermination = () => {};
-  let failTermination = (_error: Error) => {};
+  let finishTermination: () => void;
+  let failTermination: (error: Error) => void;
   const terminate = (reason: "timeout" | "interrupted") => {
     if (termination) return;
     termination = reason;
@@ -116,6 +119,12 @@ export const runProcess = async (options: {
       finishTermination = () => resolve(1);
       failTermination = reject;
       child.once("error", reject);
+      if (options.closeOutputOnExit) {
+        child.once("exit", () => {
+          child.stdout.destroy();
+          child.stderr.destroy();
+        });
+      }
       child.once("close", (code) => {
         if (!termination) resolve(code ?? 1);
       });

@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import type { HeroModGroup } from "@/lib/mods/hero-mods";
 import type { ModFileTree } from "@/types/mods";
 import {
-  bulkSelectableSkins,
   canRandomizeMod,
   currentOutcome,
   isRandomizedPool,
@@ -186,23 +185,5 @@ describe("currentOutcome", () => {
 
   it("is unknown with several skins installed", () => {
     expect(currentOutcome([skin("a"), skin("b")])).toBeUndefined();
-  });
-});
-
-describe("bulkSelectableSkins", () => {
-  const groups = new Map([
-    ["Haze", group(skin("h1"), skin("h2"))],
-    ["Wraith", group(skin("w1"))],
-    ["Vindicta", group(skin("v1"), skin("v2", { usesCriticalPaths: true }))],
-  ]);
-
-  it("selects heroes with at least two skins to choose between", () => {
-    expect(bulkSelectableSkins(groups, {})).toEqual(["h1", "h2"]);
-  });
-
-  it("counts the default look towards the minimum", () => {
-    expect(
-      bulkSelectableSkins(groups, { Wraith: true, Vindicta: true }),
-    ).toEqual(["h1", "h2", "w1", "v1"]);
   });
 });

@@ -36,7 +36,7 @@ pub(super) fn prepare(
     };
     let input = models.get(path).map(Vec::as_slice).unwrap_or(&source.bytes);
     if let Some(repaired) = repair(input, &base, resources)? {
-      log::info!(
+      log::debug!(
         "Restored tagged sound bindings for {}:{path}",
         source.mod_id
       );

@@ -1,5 +1,9 @@
 import type { Database, JobLock } from "@deadlock-mods/database";
-import { RuntimeError, ValidationError } from "@deadlock-mods/common";
+import {
+  mapDrizzleError,
+  RuntimeError,
+  ValidationError,
+} from "@deadlock-mods/common";
 import { and, eq, gt, jobLocks, lt } from "@deadlock-mods/database";
 import type { Logger } from "@deadlock-mods/logging";
 import { v4 as uuidv4 } from "uuid";
@@ -155,10 +159,7 @@ export class DistributedLockService {
 
       return lock;
     } catch (error) {
-      this.logger
-        .withError(error)
-        .error(`Error acquiring lock for job ${jobName}:`);
-      return null;
+      throw mapDrizzleError(error);
     }
   }
 
@@ -279,7 +280,8 @@ export class DistributedLockService {
           .info(`Cleaned up ${result.length} expired locks`);
       }
     } catch (error) {
-      this.logger.withError(error).error("Error cleaning up expired locks");
+      // Best effort: the upsert in acquireLock takes over an expired lock anyway.
+      this.logger.withError(error).warn("Failed to clean up expired locks");
     }
   }
 
@@ -353,10 +355,7 @@ export class DistributedLockService {
 
       return result.length > 0;
     } catch (error) {
-      this.logger
-        .withError(error)
-        .error(`Error checking lock status for job ${jobName}`);
-      return false;
+      throw mapDrizzleError(error);
     }
   }
 
@@ -392,10 +391,7 @@ export class DistributedLockService {
         heartbeatAt: lock.heartbeatAt,
       };
     } catch (error) {
-      this.logger
-        .withError(error)
-        .error(`Error getting lock info for job ${jobName}`);
-      return { isLocked: false };
+      throw mapDrizzleError(error);
     }
   }
 

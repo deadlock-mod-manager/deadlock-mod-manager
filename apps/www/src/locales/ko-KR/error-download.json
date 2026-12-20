@@ -1,40 +1,40 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "다운로드 실패",
+    "title": "Deadlock Mod Manager 다운로드 실패 또는 속도 저하 해결 방법",
+    "description": "Deadlock Mod Manager에서 모드 다운로드 실패하거나 다운로드가 느린가요? 내장 되어있는 연결 상태 검사를 실행하고, GameBanana 요청 제한이 풀리기를 기다리고, 백신 프로그램, VPN, DNS 문제를 해결하세요."
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "errorSource": ""
+    "eyebrow": "오류 해결",
+    "title": "모드 다운로드가 실패하거나 느릴 때",
+    "intro": "Deadlock Mod Manager는 GameBanana에서 모드를 직접 다운로드 합니다. 다운로드에 실패하는 원인은 GameBanana, 네트워크, PC에서 파일을 차단하는 프로그램 중 하나입니다. 앱에서 어느 쪽이 원인인지 확인할 수 있습니다.",
+    "errorSource": "Deadlock Mod Manager (모드 카드 및 다운로드 화면)"
   },
   "errorText": {
-    "message": "",
+    "message": "다운로드 실패",
     "messages": {
-      "rateLimit": "",
-      "unavailable": "",
-      "refused": "",
-      "network": "",
-      "writeFailed": ""
+      "rateLimit": "GameBanana rate limit reached / 요청 횟수 초과 (HTTP 429)",
+      "unavailable": "GameBanana is unavailable / 서버 오류 (HTTP 5xx)",
+      "refused": "GameBanana refused automatic requests / 접근 거부 (HTTP 403)",
+      "network": "Network error / 주소를 찾을 수 없음",
+      "writeFailed": "Download failed: … (os error 5) / 파일 수정 실패"
     }
   },
   "diagnose": {
-    "title": "",
-    "intro": "",
+    "title": "먼저 연결 진단을 실행하세요.",
+    "intro": "설정을 열고 연결 진단을 클릭하세요. 사용자의 인터넷, DNS, 서비스 API, GameBanana를 차례로 테스트를 하며 실패한 항목마다 \"해결 방법\"이 표시됩니다.",
     "results": {
-      "gameBananaFails": "",
-      "everythingFails": "",
-      "everythingPasses": ""
+      "gameBananaFails": "<strong>GameBanana는 실패했고, 나머지는 모두 성공한 경우:</strong> GameBanana 또는 인터넷 연결에 문제가 있습니다. 잠시 기다리거나 VPN을 꺼주세요.",
+      "everythingFails": "<strong>모두 실패한 경우:</strong> 인터넷 연결, 방화벽 또는 DNS가 앱을 차단하고 있습니다. 방화벽과 백신 프로그램에서 Deadlock Mod Manager를 허용하세요.",
+      "everythingPasses": "<strong>모두 통과했는데 다운로드에 실패하는 경우:</strong> 파일 저장에 실패했습니다. 남은 저장 공간을 확인하거나 아래 오류 메세지를 확인하세요."
     }
   },
   "messages": {
-    "title": "",
-    "os5Link": "",
+    "title": "자주 발생하는 오류와 해결 방법",
+    "os5Link": "os error 5 해결 방법",
     "items": {
       "rateLimit": {
-        "fix": ""
+        "fix": "표시된 대기 시간이 지난 후 다시 시도하세요. 수십 개를 한번에 다운로드 하지 말고, 하나씩 다운로드 하세요."
       },
       "unavailable": {
         "fix": ""
@@ -65,16 +65,16 @@
       "answer": ""
     },
     "slow": {
-      "question": "",
-      "answer": ""
+      "question": "다운로드 속도가 왜 이렇게 느린가요?",
+      "answer": "다운로드 속도는 GameBanana 파일 서버의 상태와, 사용자와 서버 사이의 네트워크 경로에 따라 달라집니다. 용량이 큰 모드를 받거나 Deadlock 패치 직후처럼 이용자가 몰리는 시간에는 느려집니다. VPN이나 프록시를 끄면 도움이 되는 경우가 많으며, 앱 자체는 속도를 제한하지 않습니다."
     },
     "rateLimit": {
-      "question": "",
-      "answer": ""
+      "question": "\"GameBanana rate limit reached\"은 무슨 뜻인가요?",
+      "answer": "짧은 시간에 너무 많은 요청을 보냈습니다. 보통 여러 모드를 한번에 다운로드할 때 발생합니다. 메세지에 표시된 시간(초)만큼 기다린 후 다시 시도하세요."
     },
     "down": {
-      "question": "",
-      "answer": ""
+      "question": "서비스 장애가 발생했나요?",
+      "answer": "deadlockmods.app/status 에서 서비스 상태를 확인하세요. 만약 서비스가 정상이라면 앱 설정에서 연결 진단을 사용하여 GameBanana 또는 네트워크가 문제인지 확인하세요."
     }
   }
 }

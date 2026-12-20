@@ -1,17 +1,17 @@
 {
   "name": "@deadlock-mods/lockdex",
-  "version": "0.4.5",
+  "version": "0.5.1",
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit --skipLibCheck",
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json",
     "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "start": "dotenv -e ../../.env -- bun run --preload ./src/instrument.ts ./src/index.ts",
     "dev": "dotenv -e ../../.env -- bun run --watch --preload ./src/instrument.ts ./src/index.ts",
-    "version:generate": "genversion -f -p ./package.json --es6 ./src/version.ts",
     "health-check": "bun run ./src/health-check.ts"
   },
   "dependencies": {
-    "7zip-min": "^2.1.0",
+    "7zip-bin-full": "^26.6.0",
     "@deadlock-mods/common": "workspace:*",
     "@deadlock-mods/database": "workspace:*",
     "@deadlock-mods/distributed-lock": "workspace:*",
@@ -20,10 +20,9 @@
     "@deadlock-mods/queue": "workspace:*",
     "@deadlock-mods/shared": "workspace:*",
     "@deadlock-mods/vpk-parser": "workspace:*",
-    "@sentry/node": "catalog:",
+    "@sentry/bun": "catalog:",
     "bullmq": "^5.71.1",
     "dotenv-cli": "^7.4.4",
-    "genversion": "^3.2.0",
     "ioredis": "^5.10.1",
     "node-unrar-js": "^2.0.2",
     "unrar-js": "^0.2.3",
@@ -34,7 +33,7 @@
   },
   "devDependencies": {
     "@deadlock-mods/typescript-config": "workspace:*",
-    "@types/bun": "^1.3.11",
+    "@types/bun": "^1.5.0",
     "@types/uuid": "^10.0.0",
     "@types/yauzl": "^2.10.3",
     "typescript": "catalog:"

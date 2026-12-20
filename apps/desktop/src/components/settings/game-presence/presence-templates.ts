@@ -7,12 +7,16 @@ export type TemplateKey = Extract<keyof PresenceTextTemplates, string>;
 
 export type TemplateField = keyof PresenceTextTemplatePair;
 
+export type PreviewImage = "logo" | "hero" | "heroWithLogo";
+
 export interface TemplateRow {
   key: TemplateKey;
   phaseKey: string;
   descriptionKey: string;
   defaultDetails: string;
   defaultState: string;
+  /** Mirrors the large and small image choice per phase in presence_builder.rs. */
+  previewImage: PreviewImage;
 }
 
 export interface SamplePresenceValues {
@@ -30,6 +34,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.mainMenu",
     defaultDetails: "Main Menu",
     defaultState: "",
+    previewImage: "logo",
   },
   {
     key: "soloHideout",
@@ -37,6 +42,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.soloHideout",
     defaultDetails: "{heroPresence}",
     defaultState: "Playing Solo as {hero}",
+    previewImage: "hero",
   },
   {
     key: "partyHideout",
@@ -44,6 +50,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.partyHideout",
     defaultDetails: "{heroPresence}",
     defaultState: "In Party as {hero}",
+    previewImage: "hero",
   },
   {
     key: "inQueue",
@@ -51,6 +58,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.inQueue",
     defaultDetails: "Looking for Match...",
     defaultState: "Killing Time as {hero}",
+    previewImage: "heroWithLogo",
   },
   {
     key: "soloMatch",
@@ -58,6 +66,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.soloMatch",
     defaultDetails: "{mode}",
     defaultState: "Playing Solo as {hero}",
+    previewImage: "heroWithLogo",
   },
   {
     key: "partyMatch",
@@ -65,6 +74,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.partyMatch",
     defaultDetails: "{mode}",
     defaultState: "In Party as {hero}",
+    previewImage: "heroWithLogo",
   },
   {
     key: "postMatch",
@@ -72,6 +82,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.postMatch",
     defaultDetails: "Post-Match",
     defaultState: "",
+    previewImage: "heroWithLogo",
   },
   {
     key: "spectating",
@@ -79,6 +90,7 @@ export const TEMPLATE_ROWS: TemplateRow[] = [
     descriptionKey: "gamePresence.phaseDescriptions.spectating",
     defaultDetails: "Spectating a Match",
     defaultState: "",
+    previewImage: "logo",
   },
 ];
 

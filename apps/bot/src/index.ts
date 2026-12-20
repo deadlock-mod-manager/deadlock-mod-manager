@@ -1,6 +1,7 @@
 // oxlint-disable import/no-unassigned-import
 import "./instrument";
 
+import { registerProcessHandlers } from "@deadlock-mods/instrumentation";
 import { Hono } from "hono";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -11,10 +12,14 @@ import { HealthService } from "@/services/health";
 import client from "./lib/discord";
 
 const app = new Hono();
+const processManager = new ProcessManager();
 
 app.route("/", healthRouter);
 
 const main = async () => {
+  registerProcessHandlers(logger, () => processManager.shutdown(1));
+  processManager.setupSignalHandlers();
+
   logger.info("Starting health check server on port 3001");
   Bun.serve({
     port: 3001,
@@ -26,14 +31,11 @@ const main = async () => {
     return;
   }
 
+  processManager.setClient(client);
   const startupService = new BotStartupService();
   await startupService.initialize(client);
 
   const healthService = HealthService.getInstance();
-
-  const processManager = new ProcessManager();
-  processManager.setClient(client);
-  processManager.setupSignalHandlers();
 
   client.once("clientReady", async () => {
     logger.info(`Logged in as ${client.user?.tag}`);
@@ -50,6 +52,6 @@ const main = async () => {
 if (import.meta.main) {
   main().catch((error) => {
     logger.withError(error).error("Error starting the bot");
-    process.exit(1);
+    return processManager.shutdown(1);
   });
 }

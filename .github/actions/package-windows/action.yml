@@ -1,0 +1,79 @@
+name: "Package Windows"
+description: "Sign the app before bundling, then sign the offline installer and package its portable payload."
+
+inputs:
+  app-version:
+    description: "Version embedded in the unsigned executable"
+    required: true
+  signpath-api-token:
+    description: "SignPath API token"
+    required: true
+  signpath-organization-id:
+    description: "SignPath organization ID"
+    required: true
+  signpath-signing-policy:
+    description: "SignPath signing policy"
+    required: true
+  tauri-private-key:
+    description: "Updater signing key, omitted for test releases"
+    default: ""
+  store:
+    description: "Publish the offline installer under the Microsoft Store filename"
+    default: "false"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Sign application executable
+      uses: ./.github/actions/signpath-sign
+      with:
+        unsigned-artifact-path: C:/t/release/deadlock-mod-manager.exe
+        artifact-name: windows-unsigned-application
+        output-directory: C:/bundle/release
+        signpath-api-token: ${{ inputs.signpath-api-token }}
+        signpath-organization-id: ${{ inputs.signpath-organization-id }}
+        signpath-signing-policy: ${{ inputs.signpath-signing-policy }}
+
+    # Tauri copies CEF into the bundle target. Keep it separate from CEF_PATH
+    # and skip the binary patch that would invalidate the app signature.
+    - name: Bundle signed application
+      shell: pwsh
+      env:
+        CARGO_TARGET_DIR: C:/bundle
+        CARGO_BUILD_BUILD_DIR: C:/bundle
+        CEF_PATH: C:/t/release
+        APP_VERSION: ${{ inputs.app-version }}
+      run: |
+        $config = Join-Path $env:RUNNER_TEMP 'bundle-version.json'
+        $settings = @{ version = $env:APP_VERSION }
+        if ($env:APP_VERSION -like '*-nightly.*') {
+          $settings.bundle = @{ windows = @{ nsis = @{ sidebarImage = 'installer/sidebar-nightly.bmp' } } }
+        }
+        $settings | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $config
+        pnpm --filter @deadlock-mods/desktop tauri bundle --bundles nsis --no-binary-patching --no-sign --config $config
+
+    - name: Package portable app from installer payload
+      shell: pwsh
+      env:
+        APP_VERSION: ${{ inputs.app-version }}
+      run: |
+        ./scripts/package-windows-portable.ps1 -ReleaseDir C:/bundle/release -Version $env:APP_VERSION
+
+    - name: Sign Windows installer
+      uses: ./.github/actions/signpath-sign
+      with:
+        unsigned-artifact-path: C:/bundle/release/bundle/nsis/*-setup.exe
+        artifact-name: windows-unsigned-regular
+        output-directory: ./artifact-output
+        signpath-api-token: ${{ inputs.signpath-api-token }}
+        signpath-organization-id: ${{ inputs.signpath-organization-id }}
+        signpath-signing-policy: ${{ inputs.signpath-signing-policy }}
+        tauri-private-key: ${{ inputs.tauri-private-key }}
+        app-version: ${{ inputs.app-version }}
+
+    - name: Stage offline installer for Microsoft Store
+      if: inputs.store == 'true'
+      shell: pwsh
+      run: |
+        $installer = Get-ChildItem -LiteralPath ./artifact-output -Filter '*-setup.exe'
+        Copy-Item -LiteralPath $installer.FullName -Destination ($installer.FullName -replace '-setup\.exe$', '-store.exe')

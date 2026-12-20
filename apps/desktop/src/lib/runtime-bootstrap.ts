@@ -17,7 +17,7 @@ export type RuntimeServiceEndpoint = {
 };
 
 export type RuntimeBootstrap = {
-  mode: "production" | "e2e";
+  mode: "production" | "e2e" | "devPeer";
   stateStorePath: string;
   appDataPath: string | null;
   endpoints: RuntimeServiceEndpoint[];

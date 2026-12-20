@@ -74,6 +74,12 @@ export const profileRestoreRoutes = async () => {
       },
       {
         method: "GET",
+        path: "/api/v3/friends/requests",
+        status: 200,
+        body: JSON.stringify({ incoming: [], outgoing: [] }),
+      },
+      {
+        method: "GET",
         path: "/api/v2/profile-backups",
         status: 200,
         body: JSON.stringify([backup]),

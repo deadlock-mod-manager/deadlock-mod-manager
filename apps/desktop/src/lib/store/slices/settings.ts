@@ -10,6 +10,7 @@ import type { StateCreator } from "zustand";
 import type { CreateSettingSchema } from "@/lib/validation/create-setting";
 import type { TrayBehavior } from "@/lib/tray";
 import type { BackupMode } from "@/types/backup";
+import type { BuilderGrant } from "@/types/generated/BuilderGrant";
 import type { LocalSetting, SystemSetting } from "@/types/settings";
 import type { State } from "..";
 import {
@@ -53,7 +54,6 @@ export type SettingsState = {
   nsfwSettings: NSFWSettings;
   telemetrySettings: TelemetrySettings;
   perItemNSFWOverrides: Record<string, boolean>; // modId -> isVisible
-  developerMode: boolean;
   ingestToolEnabled: boolean;
   autoUpdateEnabled: boolean;
   showModUpdateBadges: boolean;
@@ -67,7 +67,6 @@ export type SettingsState = {
   multipleSkinsEnabled: boolean;
   /** Whether weapon skins, sounds and the like get listed under a hero too. */
   heroExtrasEnabled: boolean;
-  linuxGpuOptimization: "auto" | "on" | "off";
   /** Linux only: blur NSFW thumbnails through a canvas instead of CSS filters. */
   linuxCanvasNSFWBlur: boolean;
   enabledPlugins: Record<string, boolean>; // pluginId -> isEnabled
@@ -75,7 +74,7 @@ export type SettingsState = {
   /** Whether Rich Presence leaves out how many players are in the party. */
   gamePresenceHidePartySize: boolean;
   autoCondebugEnabled: boolean;
-  forgeInstallEnabled: boolean;
+  builderGrants: BuilderGrant[];
   /** Whether gameinfo.gi goes back to vanilla once Deadlock closes. */
   autoResetGameinfoOnExit: boolean;
   /** Whether changing mods is refused while Deadlock is running. The game holds
@@ -111,9 +110,6 @@ export type SettingsState = {
   // Telemetry settings management
   updateTelemetrySettings: (updates: Partial<TelemetrySettings>) => void;
 
-  // Developer mode management
-  setDeveloperMode: (enabled: boolean) => void;
-
   // Ingest tool management
   setIngestToolEnabled: (enabled: boolean) => void;
 
@@ -130,14 +126,12 @@ export type SettingsState = {
   setMultipleSkinsEnabled: (enabled: boolean) => void;
   setHeroExtrasEnabled: (enabled: boolean) => void;
 
-  // Linux GPU optimization management
-  setLinuxGpuOptimization: (value: "auto" | "on" | "off") => void;
   setLinuxCanvasNSFWBlur: (enabled: boolean) => void;
 
   setGamePresenceEnabled: (enabled: boolean) => void;
   setGamePresenceHidePartySize: (hidden: boolean) => void;
   setAutoCondebugEnabled: (enabled: boolean) => void;
-  setForgeInstallEnabled: (enabled: boolean) => void;
+  setBuilderGrants: (grants: BuilderGrant[]) => void;
   setAutoResetGameinfoOnExit: (enabled: boolean) => void;
   setBlockActionsWhileGameRunning: (enabled: boolean) => void;
   setTrayBehavior: (behavior: TrayBehavior) => void;
@@ -180,7 +174,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   nsfwSettings: DEFAULT_NSFW_SETTINGS,
   telemetrySettings: DEFAULT_TELEMETRY_SETTINGS,
   perItemNSFWOverrides: {},
-  developerMode: false,
   ingestToolEnabled: true,
   autoUpdateEnabled: true,
   showModUpdateBadges: true,
@@ -189,13 +182,12 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   crosshairsEnabled: true,
   multipleSkinsEnabled: false,
   heroExtrasEnabled: false,
-  linuxGpuOptimization: "auto",
   linuxCanvasNSFWBlur: true,
   enabledPlugins: {},
   gamePresenceEnabled: true,
   gamePresenceHidePartySize: false,
   autoCondebugEnabled: true,
-  forgeInstallEnabled: false,
+  builderGrants: [],
   autoResetGameinfoOnExit: false,
   blockActionsWhileGameRunning: true,
   minimizeToTray: false,
@@ -295,12 +287,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
       telemetrySettings: { ...state.telemetrySettings, ...updates },
     })),
 
-  // Developer mode management
-  setDeveloperMode: (enabled: boolean) =>
-    set(() => ({
-      developerMode: enabled,
-    })),
-
   // Ingest tool management
   setIngestToolEnabled: (enabled: boolean) =>
     set(() => ({
@@ -345,11 +331,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
       heroExtrasEnabled: enabled,
     })),
 
-  // Linux GPU optimization management
-  setLinuxGpuOptimization: (value: "auto" | "on" | "off") =>
-    set(() => ({
-      linuxGpuOptimization: value,
-    })),
   setLinuxCanvasNSFWBlur: (enabled: boolean) =>
     set(() => ({
       linuxCanvasNSFWBlur: enabled,
@@ -368,10 +349,7 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   setAutoCondebugEnabled: (enabled: boolean) =>
     set({ autoCondebugEnabled: enabled }),
 
-  setForgeInstallEnabled: (enabled: boolean) =>
-    set(() => ({
-      forgeInstallEnabled: enabled,
-    })),
+  setBuilderGrants: (builderGrants) => set({ builderGrants }),
 
   setAutoResetGameinfoOnExit: (enabled: boolean) =>
     set(() => ({

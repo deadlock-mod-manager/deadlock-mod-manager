@@ -1,129 +1,134 @@
 {
   "meta": {
-    "title": "",
-    "latest": "",
-    "latestVersion": "",
-    "description": ""
+    "title": "下载 Deadlock Mod Manager（Windows 与 Linux 版）",
+    "latest": "最新版 Deadlock Mod Manager",
+    "latestVersion": "最新版 Deadlock Mod Manager（v{{version}}）",
+    "description": "获取{{latest}}：提供 Windows 安装程序及 Linux 安装包（Flatpak、.deb 或 .rpm）。免费开源，基于 GitHub 公开代码构建。"
   },
   "redirect": {
     "windows": {
-      "metaTitle": "",
-      "metaDescription": "",
-      "preparing": "",
-      "redirecting": ""
+      "metaTitle": "正在下载 Windows 版 Deadlock Mod Manager",
+      "metaDescription": "正在开始下载 Windows 版 Deadlock Mod Manager。",
+      "preparing": "正在准备 Windows 版下载…",
+      "redirecting": "正在跳转至 Windows 版下载…"
     },
     "linux": {
-      "metaTitle": "",
-      "metaDescription": "",
-      "preparing": "",
-      "redirecting": ""
+      "metaTitle": "正在下载 Linux 版 Deadlock Mod Manager",
+      "metaDescription": "正在开始下载 Linux 版 Deadlock Mod Manager。",
+      "preparing": "正在准备 Linux 版下载…",
+      "redirecting": "正在跳转至 Linux 版下载…"
     },
-    "fetching": "",
-    "errorTitle": "",
-    "errorDescription": "",
-    "goToDownloads": "",
-    "fallback": ""
+    "fetching": "正在获取最新版本",
+    "errorTitle": "下载出错",
+    "errorDescription": "无法获取最新版本列表，请稍后重试。",
+    "goToDownloads": "前往下载页面",
+    "fallback": "如果下载没有自动开始，请<button>点击此处</button>前往下载页面。"
   },
   "hero": {
-    "whatsNew": "",
-    "title": "",
-    "description": "",
-    "otherPlatforms": "",
+    "whatsNew": "更新内容",
+    "title": "下载 Deadlock Mod Manager",
+    "description": "轻点几下即可查找、安装并更新 Deadlock 模组。在下方选择适合你系统的安装包。",
+    "otherPlatforms": "其他平台",
     "highlights": {
-      "openSource": "",
-      "autoUpdate": "",
-      "platforms": ""
+      "openSource": "免费且开源",
+      "autoUpdate": "启动时自动检查更新",
+      "platforms": "Windows 与 Linux"
     }
   },
   "error": {
-    "title": "",
-    "description": "",
-    "github": ""
+    "title": "下载暂时不可用",
+    "description": "无法获取最新版本信息。你仍可直接从 GitHub 下载安装程序。",
+    "github": "从 GitHub 下载"
   },
   "loading": {
-    "title": "",
-    "description": ""
+    "title": "正在加载下载列表",
+    "description": "正在获取最新版本…"
   },
   "latest": {
-    "title": "",
-    "released": "",
-    "installGuide": "",
-    "releaseNotes": ""
+    "title": "选择你的平台",
+    "released": "版本 {{version}}，发布于 {{date}}",
+    "installGuide": "安装指南",
+    "releaseNotes": "发行说明"
   },
   "releaseDate": {
-    "dateTime": ""
+    "dateTime": "{{date}} {{time}} UTC"
   },
   "platforms": {
     "windows": {
-      "requirements": ""
+      "requirements": "64 位 Windows 10 或 Windows 11"
+    },
+    "macos": {
+      "requirements": "Apple Silicon，macOS 13 及以上版本",
+      "setupNote": "Deadlock 本体需通过 CrossOver、Highball 或 Whisky 运行。由于本应用尚未经过公证，首次打开时请前往“系统设置”中的“隐私与安全性”，然后选择“仍要打开”。"
     },
     "linux": {
-      "requirements": "",
+      "requirements": "64 位，支持大多数发行版",
       "runtimeNote": "",
       "alternative": "",
       "alternativeDescription": ""
     },
-    "detected": "",
-    "noBuilds": "",
+    "detected": "检测到的系统",
+    "noBuilds": "此版本暂无 {{platform}} 构建包。",
     "experimental": "",
     "experimentalDescription": ""
   },
   "installer": {
-    "recommended": "",
-    "signature": "",
-    "signatureTitle": "",
-    "download": "",
-    "downloadLabel": "",
+    "recommended": "推荐",
+    "signature": "签名",
+    "signatureTitle": "{{filename}} 的签名",
+    "download": "下载",
+    "downloadLabel": "下载 {{filename}}",
     "runtime": {
-      "cef": "",
-      "wry": ""
+      "cef": "Chromium",
+      "wry": "系统 WebView"
     },
     "types": {
       "exe": {
-        "label": "",
-        "description": ""
+        "label": "安装程序",
+        "description": "Windows 10 和 11 安装程序（.exe）"
       },
       "msi": {
-        "label": "",
-        "description": ""
+        "label": "MSI 安装包",
+        "description": "适用于托管或静默安装（.msi）"
       },
       "portable": {
-        "label": "",
-        "description": ""
+        "label": "便携版",
+        "description": "无需安装，直接运行（.exe）",
+        "extract": ""
       },
       "dmg": {
-        "label": "",
-        "description": ""
+        "label": "磁盘映像",
+        "description": "macOS 应用程序（.dmg）"
       },
       "flatpak": {
-        "label": "",
-        "description": ""
+        "label": "Flatpak",
+        "description": "适用于大多数 Linux 发行版。更新通过 Flatpak 推送，而非应用内置更新。"
       },
       "deb": {
-        "label": "",
-        "description": ""
+        "label": "Debian 安装包",
+        "description": "Ubuntu、Debian、Mint（.deb）"
       },
       "rpm": {
-        "label": "",
-        "description": ""
+        "label": "RPM 安装包",
+        "description": "Fedora、openSUSE、Nobara（.rpm）"
       }
     }
   },
   "unofficialSites": {
-    "title": "",
-    "description": ""
+    "title": "警惕仿冒网站",
+    "description": "请仅从本页面或我们的 <github>GitHub Releases</github> 下载 Deadlock Mod Manager。我们并未运营 <code>deadlockmodmanager.com</code>、<code>deadlockmodmanager.org</code> 或 <code>deadlockmodmanager.net</code>。这些网站冒用了我们的名称，其中部分还在自有服务器上托管安装程序，随时可能被篡改或替换。"
   },
   "history": {
-    "title": "",
-    "description": "",
+    "title": "其他版本",
+    "description": "回退至早期正式版，或抢先体验即将推出的更新。",
     "tabs": {
-      "stable": "",
-      "prerelease": ""
+      "stable": "历史正式版",
+      "prerelease": "每夜构建版"
     },
-    "emptyStable": "",
-    "emptyPrerelease": "",
-    "nightlyWarning": "",
-    "prerelease": "",
-    "viewOnGithub": ""
+    "emptyStable": "暂无历史正式版。",
+    "emptyPrerelease": "目前暂无可用的每夜构建版。",
+    "nightlyWarning": "每夜构建版由最新代码自动编译而成，能够抢先体验新功能，但可能不够稳定。切换前请先备份你的模组配置。",
+    "prerelease": "预发布版",
+    "viewOnGithub": "在 GitHub 上查看此版本"
   }
 }

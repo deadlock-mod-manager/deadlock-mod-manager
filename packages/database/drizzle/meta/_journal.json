@@ -463,6 +463,83 @@
       "when": 1795360177530,
       "tag": "0065_oauth_refresh_token_rotated_at_index",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796323303761,
+      "tag": "0066_source_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796332988775,
+      "tag": "0067_source_directory_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796343287253,
+      "tag": "0068_source_directory_artifact_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796579850966,
+      "tag": "0069_license_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796596819030,
+      "tag": "0070_squads_friends",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796596855414,
+      "tag": "0071_squads_lookup_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797092708407,
+      "tag": "0072_builder_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797381647943,
+      "tag": "0073_source_directory_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797699395179,
+      "tag": "0074_friends_provider_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797787862495,
+      "tag": "0075_provider_profile_account_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797790058101,
+      "tag": "0076_account_one_steam_discord_per_user",
+      "breakpoints": true
     }
   ]
 }

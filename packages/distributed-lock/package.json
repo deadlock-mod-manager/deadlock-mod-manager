@@ -1,12 +1,13 @@
 {
   "name": "@deadlock-mods/distributed-lock",
-  "version": "1.0.16",
+  "version": "1.0.18",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "test": "bun test",
-    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json"
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*",

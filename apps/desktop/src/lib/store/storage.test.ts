@@ -261,7 +261,14 @@ describe("storage write gate", () => {
     expect(memory.get("local-config")).toBe("installed");
   });
 
-  it("flushPendingWrites resolves after queued writes land", async () => {
+  it("flushPendingWrites gives up on a write that never lands", async () => {
+    storageModule.markStorageReady();
+    getStoreImpl = () => new Promise<BackingStore>(() => {});
+    void storage.setItem("local-config", "record-pending");
+    expect(await storageModule.flushPendingWrites(1)).toBe(false);
+  });
+
+  it("flushPendingWrites waits for the write and confirms it", async () => {
     storageModule.markStorageReady();
     const backend = await getStoreImpl();
     const lookup = Promise.withResolvers<void>();
@@ -269,13 +276,29 @@ describe("storage write gate", () => {
       await lookup.promise;
       return backend;
     };
-    void storage.setItem("local-config", "installed");
-    const flushed = storageModule.flushPendingWrites();
+    void storage.setItem("local-config", "record-pending");
+    let confirmed: boolean | undefined;
+    const confirming = storageModule.flushPendingWrites().then((saved) => {
+      confirmed = saved;
+    });
     await setImmediate();
-    expect(memory.has("local-config")).toBe(false);
+    expect(confirmed).toBeUndefined();
     lookup.resolve();
-    await flushed;
-    expect(memory.get("local-config")).toBe("installed");
+    await confirming;
+    expect(confirmed).toBe(true);
+    expect(memory.get("local-config")).toBe("record-pending");
+  });
+
+  it.each([
+    ["the write failed", true],
+    ["the write gate is closed", false],
+  ])("flushPendingWrites is false when %s", async (_, gateOpen) => {
+    if (gateOpen) storageModule.markStorageReady();
+    getStoreImpl = async () => {
+      throw new Error("write rejected");
+    };
+    void storage.setItem("local-config", "record-pending");
+    expect(await storageModule.flushPendingWrites()).toBe(false);
   });
 
   it("drops removeItem before any getItem has completed", async () => {

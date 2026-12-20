@@ -29,6 +29,12 @@ pub enum VpkError {
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 
+    #[error("VPK directory is {tree_length} bytes, above the limit of {max_directory_bytes} bytes")]
+    DirectoryTooLarge {
+        tree_length: u32,
+        max_directory_bytes: usize,
+    },
+
     #[error("Validation error: {message}")]
     Validation { message: String },
 

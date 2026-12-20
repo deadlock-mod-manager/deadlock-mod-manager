@@ -16,6 +16,10 @@ const HERO_MAP: Record<string, HeroMapping> = {
   drifter: { enumKey: "Drifter", displayName: "Drifter" },
   dynamo: { enumKey: "Dynamo", displayName: "Dynamo" },
   familiar: { enumKey: "Rem", displayName: "Rem" },
+  // UI scene names that differ from the model folders.
+  apollo: { enumKey: "Apollo", displayName: "Apollo" },
+  forge: { enumKey: "McGinnis", displayName: "McGinnis" },
+  hornet: { enumKey: "Vindicta", displayName: "Vindicta" },
   fencer: { enumKey: "Apollo", displayName: "Apollo" },
   frank: { enumKey: "Victor", displayName: "Victor" },
   frank_v2: { enumKey: "Victor", displayName: "Victor" },

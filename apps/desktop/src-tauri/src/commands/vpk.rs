@@ -39,6 +39,7 @@ pub fn parse_vpk_file(
     last_modified,
     include_merkle: include_merkle.unwrap_or(false),
     include_entries: true,
+    max_directory_bytes: None,
   };
 
   let parsed = VpkParser::parse(vpk_data, options)
@@ -107,6 +108,7 @@ pub async fn analyze_local_addons(
 #[tauri::command]
 pub async fn clear_all_mods_data(guard_permit: Option<String>) -> Result<u64, Error> {
   crate::game_guard::ensure_game_idle_locked("clear_all_mods_data", guard_permit.as_deref())?;
+  let _bench = crate::squads::bench::lock_stopped("clearing all mod data")?;
   let mod_manager = MANAGER.lock().unwrap();
   mod_manager.clear_all_mods_data()
 }

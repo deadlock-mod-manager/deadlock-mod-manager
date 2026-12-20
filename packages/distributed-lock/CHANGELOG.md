@@ -1,5 +1,22 @@
 # @deadlock-mods/distributed-lock
 
+## 1.0.18
+
+### Patch Changes
+
+- bde85d3: Fix a false "sync already running" message when the database is unavailable
+
+## 1.0.17
+
+### Patch Changes
+
+- Updated dependencies [eac0355]
+- Updated dependencies [da57863]
+- Updated dependencies [56938d2]
+  - @deadlock-mods/database@2.7.0
+  - @deadlock-mods/common@1.4.0
+  - @deadlock-mods/logging@0.2.1
+
 ## 1.0.16
 
 ### Patch Changes

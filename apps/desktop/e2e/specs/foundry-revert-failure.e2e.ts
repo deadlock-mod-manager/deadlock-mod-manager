@@ -21,6 +21,7 @@ describe("Foundry revert failure", () => {
     const runtime = await startApplication();
     const world = runtime.roots.world;
     await step("open the synthetic texture-only Kelvin skin", async () => {
+      await $('a[href="/modding"]').click();
       await $('a[href="/foundry"]').click();
       await $('button[role="tab"]*=Installed skins').click();
       await $(`//button[.//*[@title="${FOUNDRY_MOD_NAME}"]]`).click();

@@ -36,7 +36,7 @@ export const holdNextIpcReply = (command: string, profileFolder: string) =>
         input: RequestInfo | URL,
         init?: RequestInit,
       ): Promise<Response> => {
-        // Tauri posts a command's arguments as JSON to `ipc://localhost/<command>`.
+        // Tauri posts a command's arguments as JSON to the IPC origin.
         if (
           hold.captured ||
           !String(input).endsWith(`/${target}`) ||

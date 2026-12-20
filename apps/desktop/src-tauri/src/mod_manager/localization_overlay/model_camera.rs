@@ -64,7 +64,7 @@ pub(super) fn prepare(
       animated.contains(path),
       sampled_bones.as_ref(),
     ) {
-      log::info!(
+      log::debug!(
         "Restored missing camera interface for {}:{path}",
         source.mod_id
       );

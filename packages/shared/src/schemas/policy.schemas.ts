@@ -8,7 +8,25 @@ export const policyRuleKindSchema = z.enum([
   "takedown",
   "metadata_correction",
   "emergency_disable",
+  "edit_restricted",
 ]);
+/** The kinds desktop releases before manifest v2 can parse. */
+export const policyV1RuleKindSchema = policyRuleKindSchema.exclude([
+  "edit_restricted",
+]);
+
+/**
+ * Request header a client sends to receive manifest v2. Clients that don't
+ * send it get v1, which leaves out the kinds and fields they would reject.
+ */
+export const POLICY_MANIFEST_VERSION_HEADER = "X-DMM-Policy-Version";
+
+export const policyEditRestrictionSchema = z
+  .object({
+    level: z.enum(["forbidden", "permission"]),
+    excerpt: z.string(),
+  })
+  .strict();
 
 const policyDonationLinkSchema = z
   .object({
@@ -53,29 +71,55 @@ export const policyMetadataCorrectionSchema = z
   })
   .strict();
 
-export const policyManifestRuleSchema = z
+const policyManifestRuleV1Schema = z
   .object({
     provider: policyProviderSchema,
     submissionType: policySubmissionTypeSchema,
     submissionId: z.string().regex(/^[1-9]\d*$/),
-    kind: policyRuleKindSchema,
+    kind: policyV1RuleKindSchema,
     reason: z.string().nullable(),
     correction: policyMetadataCorrectionSchema.nullable(),
     updatedAt: z.string().datetime(),
   })
   .strict();
 
-export const policyManifestSchema = z
+export const policyManifestRuleSchema = policyManifestRuleV1Schema
+  .extend({
+    kind: policyRuleKindSchema,
+    restriction: policyEditRestrictionSchema.nullable(),
+  })
+  .strict()
+  .refine(
+    (rule) => (rule.kind === "edit_restricted") === (rule.restriction !== null),
+    { message: "Restriction payload does not match its rule kind" },
+  );
+
+export const policyManifestV1Schema = z
   .object({
     version: z.literal(1),
     revision: z.number().int().nonnegative(),
     generatedAt: z.string().datetime(),
+    rules: z.array(policyManifestRuleV1Schema),
+  })
+  .strict();
+
+export const policyManifestV2Schema = policyManifestV1Schema
+  .extend({
+    version: z.literal(2),
     rules: z.array(policyManifestRuleSchema),
   })
   .strict();
 
+export const policyManifestSchema = z.union([
+  policyManifestV1Schema,
+  policyManifestV2Schema,
+]);
+
 export type PolicyManifest = z.infer<typeof policyManifestSchema>;
+export type PolicyManifestV1 = z.infer<typeof policyManifestV1Schema>;
+export type PolicyManifestV2 = z.infer<typeof policyManifestV2Schema>;
 export type PolicyManifestRule = z.infer<typeof policyManifestRuleSchema>;
+export type PolicyEditRestriction = z.infer<typeof policyEditRestrictionSchema>;
 export type PolicyMetadataCorrection = z.infer<
   typeof policyMetadataCorrectionSchema
 >;

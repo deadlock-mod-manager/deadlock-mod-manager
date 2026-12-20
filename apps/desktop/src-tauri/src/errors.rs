@@ -27,6 +27,10 @@ pub enum Error {
   AppHandleNotInitialized,
   #[error("Failed to parse game configuration: {0}")]
   GameConfigParse(String),
+  #[error(
+    "Cannot fully read game localization file {0}. Verify the game's files in Steam before retrying compatibility repair"
+  )]
+  GameLocalizationInvalid(String),
   #[error("Mod file not found at path")]
   ModFileNotFound,
   #[error(transparent)]
@@ -53,6 +57,12 @@ pub enum Error {
   GameStopFailed,
   #[error("Failed to launch game: {0}")]
   GameLaunchFailed(String),
+  #[error(
+    "Start Deadlock from the app that runs your Windows Steam; your mods are already applied"
+  )]
+  LaunchFromWrapper,
+  #[error("Deadlock is installed in a CrossOver bottle, but CrossOver isn't in Applications")]
+  CrossOverNotFound,
   #[error("Merged mod data must be reviewed before launching")]
   ModDataReviewRequired,
   #[error(
@@ -110,6 +120,8 @@ pub enum Error {
   DownloadFailed(String),
   #[error("Download cancelled")]
   DownloadCancelled,
+  #[error("The mod is being installed and can't be cancelled now")]
+  DownloadInstalling,
   /// The download stopped for a pause and kept its partial files to resume from.
   #[error("Download paused")]
   DownloadPaused,
@@ -176,6 +188,7 @@ impl serde::Serialize for Error {
         | Error::MissingEnabledModFiles(_)
         | Error::ReadOnlyFile(_)
         | Error::MakeWritableFailed { .. }
+        | Error::GameLocalizationInvalid(_)
         | Error::ServerPicker { .. }
     ) {
       4
@@ -195,6 +208,7 @@ impl serde::Serialize for Error {
       Error::GamePathNotSet => "gamePathNotSet",
       Error::AppHandleNotInitialized => "appHandleNotInitialized",
       Error::GameConfigParse(_) => "gameConfigParse",
+      Error::GameLocalizationInvalid(_) => "gameLocalizationInvalid",
       Error::ModFileNotFound => "modFileNotFound",
       Error::KeyValues(_) => "keyValues",
       Error::Rar(_) => "rar",
@@ -206,6 +220,8 @@ impl serde::Serialize for Error {
       Error::GameNotRunning => "gameNotRunning",
       Error::GameStopFailed => "gameStopFailed",
       Error::GameLaunchFailed(_) => "gameLaunchFailed",
+      Error::LaunchFromWrapper => "launchFromWrapper",
+      Error::CrossOverNotFound => "crossOverNotFound",
       Error::ModDataReviewRequired => "modDataReviewRequired",
       Error::MissingEnabledModFiles(_) => "missingEnabledModFiles",
       Error::ModExtractionFailed(_) => "modExtractionFailed",
@@ -230,6 +246,7 @@ impl serde::Serialize for Error {
       Error::BackupNotFound => "backupNotFound",
       Error::DownloadFailed(_) => "downloadFailed",
       Error::DownloadCancelled => "downloadCancelled",
+      Error::DownloadInstalling => "downloadInstalling",
       Error::DownloadPaused => "downloadPaused",
       Error::DownloadSourceBusy { .. } => "downloadSourceBusy",
       Error::DownloadStalled => "downloadStalled",
@@ -269,6 +286,9 @@ impl serde::Serialize for Error {
     }
     if let Error::MissingEnabledModFiles(mods) = self {
       state.serialize_field("affectedMods", mods)?;
+    }
+    if let Error::GameLocalizationInvalid(path) = self {
+      state.serialize_field("path", path)?;
     }
     if let Error::ReadOnlyFile(path) | Error::MakeWritableFailed { path, .. } = self {
       state.serialize_field("path", path)?;

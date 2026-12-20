@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/core";
 import { RuntimeError } from "@deadlock-mods/common";
 import type { Logger } from "@deadlock-mods/logging";
 import { type Job, UnrecoverableError, Worker } from "bullmq";
@@ -62,7 +63,16 @@ export class BaseWorker<T extends BaseJobData> {
     return this.lastError;
   }
 
-  private async processJob(job: Job<T>) {
+  private processJob(job: Job<T>) {
+    return Sentry.withIsolationScope(() =>
+      Sentry.startSpan(
+        { name: `${this.worker.name} ${job.name}`, op: "queue.process" },
+        () => this.runJob(job),
+      ),
+    );
+  }
+
+  private async runJob(job: Job<T>) {
     this.logger.info(`Processing job ${job.id} of type ${job.name}`);
 
     try {

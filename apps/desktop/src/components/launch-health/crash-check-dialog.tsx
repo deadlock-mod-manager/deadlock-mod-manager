@@ -23,10 +23,12 @@ import { useNavigate } from "react-router";
 import type { CrashCheck } from "@/hooks/use-crash-check";
 import { useLaunch } from "@/hooks/use-launch";
 import { openFindBrokenMod } from "@/lib/bisect/dialogs";
+import { useLaunchProgress } from "@/lib/launch-progress";
 import {
   type CrashCheckPrompt,
   modsWereLoaded,
 } from "@/lib/launch-health/evaluate";
+import logger from "@/lib/logger";
 import { ChangeRow } from "./change-row";
 import { formatUptime } from "./format";
 
@@ -42,6 +44,10 @@ const useRelaunch = ({ prepareRelaunch }: CrashCheck) => {
   return useMutation({
     meta: { skipGlobalErrorHandler: true },
     mutationFn: async (turnOffConfigFirst: boolean) => {
+      if (useLaunchProgress.getState().inFlight !== null) {
+        logger.info("Relaunch ignored: another launch is in flight");
+        return;
+      }
       const report = await prepareRelaunch(turnOffConfigFirst);
       if (report) await launch(!modsWereLoaded(report.fingerprint));
     },
@@ -108,14 +114,9 @@ export const CrashCheckDialog = ({
         {report.crashSuspect && (
           <Alert
             aria-labelledby='crash-suspect-heading'
-            className='items-start gap-3'
+            icon={<WarningCircleIcon weight='fill' />}
             role='region'
             variant='warning'>
-            <WarningCircleIcon
-              aria-hidden='true'
-              className='mt-0.5 size-5 shrink-0'
-              weight='duotone'
-            />
             <div className='min-w-0 space-y-2'>
               <div className='space-y-1'>
                 <h3 className='font-medium text-xs' id='crash-suspect-heading'>

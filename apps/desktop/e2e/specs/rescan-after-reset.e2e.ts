@@ -19,7 +19,12 @@ import {
   resetProfileDirectory,
 } from "../support/rescan-after-reset-fixtures";
 import { openSettings } from "../support/settings-actions";
-import { navigate, reveal, waitForOverlaysClosed } from "../support/ui";
+import {
+  navigate,
+  openMenu,
+  reveal,
+  waitForOverlaysClosed,
+} from "../support/ui";
 import { collectFileInventory } from "../support/world";
 
 const modSchema = z.looseObject({
@@ -123,8 +128,7 @@ describe("re-scanning after Clear Mods State", () => {
 
       await step("analyze local addons without restarting", async () => {
         await navigate("my-mods");
-        await $('button[aria-label="More actions"]').click();
-        await browser.keys("ArrowDown");
+        await openMenu($('button[aria-label="More actions"]'));
         await $('[role="menuitem"]=Analyze Local Addons').click();
         await $('[role="tab"]*=Unknown (').waitForDisplayed({
           timeout: 60_000,

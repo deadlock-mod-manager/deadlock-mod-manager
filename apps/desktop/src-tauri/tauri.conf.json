@@ -1,5 +1,5 @@
 {
-  "$schema": "https://schema.tauri.app/config/2",
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Deadlock Mod Manager",
   "version": "../package.json",
   "identifier": "dev.stormix.deadlock-mod-manager",
@@ -38,10 +38,38 @@
     },
     "linux": {
       "deb": {
-        "depends": ["desktop-file-utils", "xdg-utils"]
+        "depends": [
+          "libgtk-4-1",
+          "libnss3",
+          "libnspr4",
+          "libgbm1",
+          "libgles2",
+          "libcups2t64 | libcups2",
+          "libasound2t64 | libasound2",
+          "libxkbcommon-x11-0",
+          "desktop-file-utils",
+          "xdg-utils",
+          "xdg-desktop-portal",
+          "xdg-desktop-portal-gtk | xdg-desktop-portal-backend"
+        ],
+        "desktopTemplate": "linux/main.desktop"
       },
       "rpm": {
-        "depends": ["desktop-file-utils", "xdg-utils"]
+        "depends": [
+          "gtk4",
+          "nss",
+          "nspr",
+          "mesa-libgbm",
+          "libGLESv2.so.2()(64bit)",
+          "cups-libs",
+          "alsa-lib",
+          "libxkbcommon-x11",
+          "desktop-file-utils",
+          "xdg-utils",
+          "xdg-desktop-portal",
+          "xdg-desktop-portal-gtk"
+        ],
+        "desktopTemplate": "linux/main.desktop"
       }
     },
     "icon": [

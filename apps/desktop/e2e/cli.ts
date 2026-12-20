@@ -2,18 +2,16 @@ import {
   access,
   mkdir,
   mkdtemp,
-  readdir,
+  readFile,
   rm,
   writeFile,
 } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { createServer as createTcpServer } from "node:net";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import type { DriverProvider } from "./support/contracts";
+import { chromeDriverPath, loopbackPort } from "./support/cef";
 import { defaultBinaryPath, runE2eWorld } from "./support/supervisor";
-import { WORLDS_ROOT } from "./support/world";
+import { REPOSITORY_ROOT, WORLDS_ROOT } from "./support/world";
 import {
   parseScenarioId,
   selectScenarios,
@@ -29,15 +27,10 @@ const valueAfter = (flag: string): string | undefined => {
   return index >= 0 ? argumentsList[index + 1] : undefined;
 };
 
-const provider = (): DriverProvider => {
-  const value = valueAfter("--provider") ?? "embedded";
-  if (value !== "embedded" && value !== "external") {
-    throw new Error(
-      `Unsupported provider '${value}'. Use embedded or external.`,
-    );
-  }
-  return value;
-};
+if (argumentsList.includes("--provider"))
+  throw new Error(
+    "Remove --provider. The E2E harness uses ChromeDriver with CEF.",
+  );
 
 const commandExists = (executable: string, argument: string): boolean => {
   if (process.platform === "win32") {
@@ -69,29 +62,6 @@ const isInteractiveWindowsSession = (): boolean =>
     { stdio: "ignore", windowsHide: true },
   ).status === 0;
 
-const hasWebView2Runtime = async (): Promise<boolean> => {
-  const roots = [process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA]
-    .filter((root): root is string => root !== undefined)
-    .map((root) => path.join(root, "Microsoft", "EdgeWebView", "Application"));
-  for (const root of roots) {
-    try {
-      const entries = await readdir(root, { withFileTypes: true });
-      for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        try {
-          await access(path.join(root, entry.name, "msedgewebview2.exe"));
-          return true;
-        } catch {
-          // Continue looking through installed runtime versions.
-        }
-      }
-    } catch {
-      // Continue through per-machine and per-user installation roots.
-    }
-  }
-  return false;
-};
-
 const hasLinuxLibrary = (library: string): boolean =>
   (spawnSync("ldconfig", ["-p"], { encoding: "utf8" }).stdout ?? "").includes(
     library,
@@ -115,15 +85,6 @@ const canWriteHarnessRoot = async (): Promise<boolean> => {
   }
 };
 
-const canBindLoopback = async (): Promise<boolean> =>
-  await new Promise<boolean>((resolve) => {
-    const server = createTcpServer();
-    server.once("error", () => resolve(false));
-    server.listen(0, "127.0.0.1", () => {
-      server.close((error) => resolve(error === undefined));
-    });
-  });
-
 const binaryContains = async (
   binaryPath: string,
   markerText: string,
@@ -143,7 +104,6 @@ const binaryContains = async (
 
 const doctor = async (): Promise<void> => {
   const binaryPath = valueAfter("--binary") ?? defaultBinaryPath;
-  const selectedProvider = provider();
   const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
   const scenario = parseScenarioId(valueAfter("--case"));
   if (scenarios[scenario].nativeInput && process.platform === "linux") {
@@ -174,35 +134,24 @@ const doctor = async (): Promise<void> => {
       detail:
         "desktop WebView automation requires an interactive Windows session",
     });
-    const hasWebView2 = await hasWebView2Runtime();
-    checks.push({
-      name: "WebView2 Runtime",
-      ok: hasWebView2,
-      detail: hasWebView2
-        ? "msedgewebview2.exe found"
-        : "Microsoft Edge WebView2 Runtime is missing",
-    });
   } else if (process.platform === "linux") {
-    const display = process.env.WAYLAND_DISPLAY ?? process.env.DISPLAY;
+    const display = process.env.DISPLAY;
     checks.push({
       name: "display",
       ok: display !== undefined && display.length > 0,
-      detail:
-        display ?? "set DISPLAY or WAYLAND_DISPLAY, e.g. run under xvfb-run",
+      detail: display || "set DISPLAY for X11 or XWayland, or use xvfb-run",
     });
-    const hasWebKitGtk = hasLinuxLibrary("libwebkit2gtk-4.1.so.0");
+    const hasGtk = hasLinuxLibrary("libgtk-4.so.1");
     checks.push({
-      name: "WebKitGTK",
-      ok: hasWebKitGtk,
-      detail: hasWebKitGtk
-        ? "libwebkit2gtk-4.1.so.0 found"
-        : "WebKitGTK 4.1 runtime is missing",
+      name: "GTK 4",
+      ok: hasGtk,
+      detail: hasGtk ? "libgtk-4.so.1 found" : "GTK 4 runtime is missing",
     });
   } else {
     checks.push({
       name: "platform",
       ok: false,
-      detail: `${process.platform}; the harness supports Windows/Wry and Linux/WebKitGTK`,
+      detail: `The CEF harness supports Windows and Linux. Current platform: ${process.platform}`,
     });
   }
   const harnessRootWritable = await canWriteHarnessRoot();
@@ -211,10 +160,10 @@ const doctor = async (): Promise<void> => {
     ok: harnessRootWritable,
     detail: `${WORLDS_ROOT} write/delete access`,
   });
-  const loopbackAvailable = await canBindLoopback();
+  const loopbackAvailable = await loopbackPort().catch(() => undefined);
   checks.push({
     name: "loopback bind",
-    ok: loopbackAvailable,
+    ok: loopbackAvailable !== undefined,
     detail: "ephemeral TCP listener on 127.0.0.1",
   });
   if (process.platform === "win32")
@@ -223,25 +172,24 @@ const doctor = async (): Promise<void> => {
       ok: commandExists("taskkill.exe", "/?"),
       detail: "taskkill.exe on PATH",
     });
-  const servicePath = path.join(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "..",
-    "node_modules",
-    "@wdio",
-    "tauri-service",
-  );
-  let embeddedServiceExists = true;
-  try {
-    await access(servicePath);
-  } catch {
-    embeddedServiceExists = false;
-  }
+  const lock = await readFile(path.join(REPOSITORY_ROOT, "Cargo.lock"), "utf8");
+  const cefMajor = lock.match(/^name = "cef"\r?\nversion = "(\d+)\./m)?.[1];
+  const driver = spawnSync(chromeDriverPath(), ["--version"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 5000,
+  });
+  const version = driver.stdout?.trim();
+  const compatible =
+    driver.status === 0 &&
+    cefMajor !== undefined &&
+    version?.startsWith(`ChromeDriver ${cefMajor}.`);
   checks.push({
-    name: "embedded WDIO service",
-    ok: embeddedServiceExists,
-    detail: embeddedServiceExists
-      ? servicePath
-      : "@wdio/tauri-service is not installed",
+    name: "ChromeDriver",
+    ok: compatible,
+    detail: compatible
+      ? version
+      : `Install ChromeDriver ${cefMajor} on PATH or set DMM_E2E_CHROMEDRIVER. Found ${version || driver.error?.message || "no version"}`,
   });
   checks.push({
     name: "pnpm",
@@ -269,23 +217,17 @@ const doctor = async (): Promise<void> => {
       : `${binaryPath} missing; run pnpm e2e:build`,
   });
   if (binaryExists) {
-    const hasHarnessMarker = await binaryContains(
-      binaryPath,
-      "e2e-harness builds require an E2E configuration",
-    );
+    const hasHarnessMarker =
+      (await binaryContains(
+        binaryPath,
+        "e2e-harness builds require an E2E configuration",
+      )) && (await binaryContains(binaryPath, "DMM_E2E_CDP_PORT"));
     checks.push({
       name: "E2E binary feature",
       ok: hasHarnessMarker,
       detail: hasHarnessMarker
-        ? "binary contains the e2e-harness feature marker"
-        : "binary is not an E2E build; run pnpm e2e:build",
-    });
-  }
-  if (selectedProvider === "external") {
-    checks.push({
-      name: "tauri-driver",
-      ok: commandExists("tauri-driver", "--version"),
-      detail: "external provider requires tauri-driver on PATH",
+        ? "binary contains the E2E harness and CDP markers"
+        : "expected a CEF harness build. Run pnpm e2e:build",
     });
   }
   for (const check of checks) {
@@ -311,7 +253,6 @@ const run = async (): Promise<void> => {
     await mkdir(path.dirname(path.resolve(reportPath)), { recursive: true });
   for (const caseId of ids) {
     const result = await runE2eWorld({
-      provider: provider(),
       runId: `local-${Date.now()}`,
       caseId,
       attempt: 1,
@@ -345,11 +286,9 @@ const run = async (): Promise<void> => {
 };
 
 const qualify = async (): Promise<void> => {
-  const selectedProvider = provider();
-  const runId = `qualification-${selectedProvider}-${Date.now()}`;
+  const runId = `qualification-cef-${Date.now()}`;
   for (let attempt = 1; attempt <= 10; attempt += 1) {
     const result = await runE2eWorld({
-      provider: selectedProvider,
       runId,
       caseId: parseScenarioId(valueAfter("--case")),
       attempt,
@@ -368,7 +307,6 @@ const qualify = async (): Promise<void> => {
     );
   }
   const timeoutResult = await runE2eWorld({
-    provider: selectedProvider,
     runId,
     caseId: "about-smoke",
     attempt: 11,
@@ -382,9 +320,7 @@ const qualify = async (): Promise<void> => {
     process.exitCode = 1;
     return;
   }
-  console.log(
-    `PASS ${selectedProvider}: 10/10 fresh runs and WebDriver timeout reporting; supervisor termination is covered by process-control tests`,
-  );
+  console.log("PASS CEF: 10/10 fresh runs and WebDriver timeout reporting");
   console.log(`Retained timeout evidence: ${timeoutResult.worldDirectory}`);
 };
 

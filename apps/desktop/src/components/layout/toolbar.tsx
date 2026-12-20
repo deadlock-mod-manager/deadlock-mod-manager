@@ -14,8 +14,8 @@ import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useScrollBackButtonContext } from "@/contexts/scroll-back-button-context";
 import { useLaunch } from "@/hooks/use-launch";
+import { useToolbarBack } from "@/hooks/use-toolbar-back-button";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
@@ -35,13 +35,8 @@ export const Toolbar = () => {
   const cancelLaunch = useLaunchProgress((state) => state.cancel);
   const [vanillaAnimating, setVanillaAnimating] = useState(false);
   const [moddedAnimating, setModdedAnimating] = useState(false);
-  const [launchClicked, setLaunchClicked] = useState(false);
-  // A keybind can start a launch too, so the button follows the launch steps.
-  const launchRunning = useLaunchProgress(
-    (state) => state.progress !== null && state.progress.current !== null,
-  );
-  const launching = launchClicked || launchRunning;
-  const { showBackButton, onBackClick } = useScrollBackButtonContext();
+  const launching = useLaunchProgress((state) => state.inFlight !== null);
+  const back = useToolbarBack((state) => state.back);
 
   // useHeroDetection already polls this key every 5s; a second interval here
   // would drift out of phase and double the process scans.
@@ -81,22 +76,18 @@ export const Toolbar = () => {
         </div>
       </div>
 
-      <div
-        className={cn(
-          "flex items-center gap-2 overflow-hidden transition-all duration-300 ease-in-out",
-          showBackButton
-            ? "mr-2 w-fit opacity-100"
-            : "pointer-events-none w-0 opacity-0",
-        )}>
+      {back && (
         <Button
-          className='flex items-center gap-2 whitespace-nowrap'
-          onClick={onBackClick}
+          className='mr-2 flex min-w-0 items-center gap-2 self-center'
+          onClick={back.onClick}
           size='sm'
           variant='ghost'>
-          <ArrowLeft className='h-4 w-4' />
-          {t("common.back", "Back")}
+          <ArrowLeft className='h-4 w-4 shrink-0' />
+          <span className='max-w-72 truncate'>
+            {back.label ?? t("common.back")}
+          </span>
         </Button>
-      </div>
+      )}
 
       <div
         className='flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-3'
@@ -105,7 +96,7 @@ export const Toolbar = () => {
           {!isRunning && (
             <Button
               className='relative h-7 gap-1.5 overflow-hidden px-2.5 text-xs'
-              disabled={!gamePath}
+              disabled={!gamePath || launching}
               onClick={() => {
                 setVanillaAnimating(true);
                 launch(true);
@@ -139,8 +130,7 @@ export const Toolbar = () => {
                       .finally(() => refetch());
                   } else {
                     setModdedAnimating(true);
-                    setLaunchClicked(true);
-                    launch().finally(() => setLaunchClicked(false));
+                    launch();
                     setTimeout(() => setModdedAnimating(false), 500);
                   }
                 }}>

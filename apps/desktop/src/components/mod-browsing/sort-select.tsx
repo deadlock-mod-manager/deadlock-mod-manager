@@ -14,14 +14,15 @@ type SortSelectProps<T extends string> = {
   value: T;
   options: readonly T[];
   onChange: (sortType: T) => void;
-  triggerClassName?: string;
+  /** Borderless trigger for use inside a `ToolbarGroup`. */
+  grouped?: boolean;
 };
 
 export const SortSelect = <T extends string>({
   value,
   options,
   onChange,
-  triggerClassName,
+  grouped = false,
 }: SortSelectProps<T>) => {
   const { t } = useTranslation();
 
@@ -29,7 +30,11 @@ export const SortSelect = <T extends string>({
     <Select onValueChange={onChange} value={value}>
       <SelectTrigger
         aria-label={t("filters.sortBy")}
-        className={cn("w-fit gap-1", triggerClassName)}>
+        className={cn(
+          "w-fit gap-1",
+          grouped &&
+            "h-8 border-0 bg-transparent px-2.5 text-muted-foreground shadow-none hover:text-foreground data-[state=open]:text-foreground",
+        )}>
         <ArrowUpDown className='mr-1.5 h-4 w-4 text-muted-foreground' />
         <SelectValue placeholder={t("filters.sortBy")} />
       </SelectTrigger>

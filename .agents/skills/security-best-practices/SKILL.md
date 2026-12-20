@@ -25,7 +25,7 @@ If no relevant information is available in the skill's references directory, pre
 
 ## This project
 
-Stack: Tauri 2 + Rust desktop backend, React/TypeScript webviews (`apps/desktop`, `apps/www`), Bun + Hono API (`apps/api`), Better Auth (`apps/auth`), Fumadocs/Next.js docs site (`apps/docs`).
+Stack: Tauri 3 alpha + Rust desktop backend, React/TypeScript webviews (`apps/desktop`, `apps/www`), Bun + Hono API (`apps/api`), Better Auth (`apps/auth`), Fumadocs/Next.js docs site (`apps/docs`).
 
 For this repo, load only these references when applicable:
 

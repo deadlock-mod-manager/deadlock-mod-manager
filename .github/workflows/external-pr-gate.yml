@@ -1,0 +1,126 @@
+name: External PR gate
+
+# pull_request_target runs this file from main with a write token, so it must
+# never check out or execute code from the pull request.
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request to check without changing it"
+        required: true
+        type: number
+
+permissions:
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: external-pr-gate-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Planned issue and review note
+    if: github.repository_owner == 'deadlock-mod-manager' && github.event_name != 'schedule'
+    runs-on: depot-ubuntu-24.04
+    steps:
+      - name: Check planned issue and review note
+        uses: actions/github-script@v9
+        env:
+          BYPASS: ${{ vars.EXTERNAL_PR_GATE_BYPASS }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const number = Number(context.payload.pull_request?.number ?? context.payload.inputs.pr_number);
+            const bypass = process.env.BYPASS.split(",").map((login) => login.trim().toLowerCase());
+
+            // Read the PR live so a re-run sees the current description and labels.
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            if (
+              pr.user.type === "Bot" ||
+              ["OWNER", "MEMBER", "COLLABORATOR"].includes(pr.author_association) ||
+              bypass.includes(pr.user.login.toLowerCase())
+            ) {
+              core.info(`#${number} by ${pr.user.login} (${pr.author_association}) is exempt.`);
+              return;
+            }
+
+            const unreviewed = (pr.body ?? "").toLowerCase().includes("quillwort");
+            const { repository } = await github.graphql(
+              `query($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    closingIssuesReferences(first: 20) {
+                      nodes {
+                        repository { nameWithOwner }
+                        labels(first: 50) { nodes { name } }
+                      }
+                    }
+                  }
+                }
+              }`,
+              { owner, repo, number },
+            );
+            const planned = repository.pullRequest.closingIssuesReferences.nodes.some(
+              (issue) =>
+                issue.repository.nameWithOwner === `${owner}/${repo}` &&
+                issue.labels.nodes.some((label) => label.name === "Planned"),
+            );
+
+            const problems = [
+              unreviewed &&
+                "The review note is still at the top of the description. Delete it once you have read every line of the diff.",
+              !planned &&
+                "Link an issue a maintainer has labeled `Planned` with `Closes #123`. Once it has the label, edit the description to run this check again.",
+            ].filter(Boolean);
+            core.info(problems.join("\n") || `#${number} passes.`);
+            if (context.eventName === "workflow_dispatch") {
+              return;
+            }
+
+            const hasLabel = pr.labels.some((label) => label.name === "unreviewed");
+            if (unreviewed && !hasLabel) {
+              await github.rest.issues.addLabels({ owner, repo, issue_number: number, labels: ["unreviewed"] });
+            } else if (!unreviewed && hasLabel) {
+              await github.rest.issues.removeLabel({ owner, repo, issue_number: number, name: "unreviewed" });
+            }
+            if (problems.length > 0) {
+              core.setFailed(problems.join("\n"));
+            }
+
+  close-unreviewed:
+    name: Close PRs left unreviewed
+    if: github.repository_owner == 'deadlock-mod-manager' && github.event_name == 'schedule'
+    runs-on: depot-ubuntu-24.04
+    steps:
+      - name: Close PRs left unreviewed
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const days = 7;
+            const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+            const labeled = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: "open",
+              labels: "unreviewed",
+              per_page: 100,
+            });
+            for (const item of labeled) {
+              if (!item.pull_request || Date.parse(item.created_at) > cutoff) {
+                continue;
+              }
+              await github.rest.pulls.update({ owner, repo, pull_number: item.number, state: "closed" });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: item.number,
+                body: `Closing this because the review note is still at the top of the description after ${days} days. Once you've read every line of the diff, delete the note and leave a comment, and we'll reopen it.`,
+              });
+              core.info(`Closed #${item.number}.`);
+            }

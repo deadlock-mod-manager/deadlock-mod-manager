@@ -388,6 +388,7 @@ export const FoundryModelViewer = ({
   const [loading, setLoading] = useState(true);
   const [scanGone, setScanGone] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [materialDiagnostics, setMaterialDiagnostics] = useState<string[]>([]);
   const [autoRotate, setAutoRotate] = useState(false);
   const [background, setBackground] = useState<ViewerBackground | null>(null);
@@ -582,11 +583,20 @@ export const FoundryModelViewer = ({
     const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 5000);
     camera.position.set(0, 1.2, 8);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      powerPreference: "high-performance",
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance",
+      });
+    } catch (error) {
+      // Chromium refuses WebGL on GPUs and drivers it blocklists.
+      logger.withError(error).warn("[Foundry] WebGL is unavailable");
+      setWebglUnavailable(true);
+      setFailed(true);
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1328,7 +1338,13 @@ export const FoundryModelViewer = ({
       {failed && (
         <div className='absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground'>
           <CubeIcon className='h-14 w-14 opacity-40' weight='duotone' />
-          <p className='text-sm'>{t("foundry.preview.modelDecodeFailed")}</p>
+          <p className='text-sm'>
+            {t(
+              webglUnavailable
+                ? "foundry.preview.webglUnavailable"
+                : "foundry.preview.modelDecodeFailed",
+            )}
+          </p>
         </div>
       )}
     </div>

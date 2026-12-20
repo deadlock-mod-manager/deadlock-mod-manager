@@ -806,6 +806,87 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete features["conflict-detection"];
     },
   },
+  {
+    to: 50,
+    label: "friend-skin-record-state",
+    apply: (state) => {
+      const records = state.friendSkinRecords;
+      if (!Array.isArray(records)) return;
+      for (const record of records) {
+        if (!isPlainObject(record) || typeof record.state === "string") {
+          continue;
+        }
+        record.state =
+          record.swapPending !== true
+            ? "settled"
+            : record.restoreOnly === true
+              ? "undoing"
+              : "pending";
+        delete record.swapPending;
+        delete record.restoreOnly;
+      }
+    },
+  },
+  {
+    to: 51,
+    label: "scope-forge-permission-to-legacy-origins",
+    apply: (state) => {
+      if (!("forgeInstallEnabled" in state)) return;
+      state.builderGrants ??=
+        state.forgeInstallEnabled === true
+          ? [
+              {
+                id: "deadlockforge",
+                origins: [
+                  "https://deadlockforge.net",
+                  "https://www.deadlockforge.net",
+                ],
+              },
+            ]
+          : [];
+      delete state.forgeInstallEnabled;
+    },
+  },
+  {
+    to: 52,
+    label: "standalone-next-match-skins",
+    apply: (state) => {
+      // Disabling Squads used to suspend the experiment without clearing its switch.
+      if ("hotSwapEnabled" in state) {
+        state.hotSwapEnabled =
+          state.hotSwapEnabled === true &&
+          isPlainObject(state.experimentalFeatures) &&
+          state.experimentalFeatures.squads === true;
+      }
+      // The old default was saved as true even for players who never used Squads.
+      if ("squadsIconHud" in state) {
+        state.squadsIconHud =
+          state.hotSwapEnabled === true && state.squadsIconHud === true;
+      }
+      if (Array.isArray(state.ownSkinPicks)) {
+        state.ownSkinPicks = state.hotSwapEnabled
+          ? state.ownSkinPicks.filter(
+              (pick) =>
+                isPlainObject(pick) && pick.profileId === state.activeProfileId,
+            )
+          : [];
+      }
+    },
+  },
+  {
+    to: 53,
+    label: "remove-developer-mode",
+    apply: (state) => {
+      delete state.developerMode;
+    },
+  },
+  {
+    to: 54,
+    label: "remove-linux-gpu-workaround",
+    apply: (state) => {
+      delete state.linuxGpuOptimization;
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;

@@ -57,6 +57,9 @@ if (process.env.DMM_SYNC_TEST_CHILD !== "1") {
   mock.module("../../services/mod-sync-hooks", () => ({
     ModSyncHooksService: class {},
   }));
+  mock.module("../../services/mod-license", () => ({
+    recordModLicense: mock(async () => {}),
+  }));
 
   const { GameBananaProvider } = await import("./index");
 

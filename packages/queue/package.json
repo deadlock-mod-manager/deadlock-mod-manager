@@ -1,24 +1,28 @@
 {
   "name": "@deadlock-mods/queue",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Queue management primitives built on BullMQ with cron scheduling support",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./connection": "./src/connection.ts",
     "./cron": "./src/cron/index.ts"
   },
   "scripts": {
-    "test": "bun test"
+    "test": "bun test",
+    "check-types:src": "bun check --no-script",
+    "check-types:tests": "bun check --no-script -p tsconfig.tests.json"
   },
   "dependencies": {
     "@deadlock-mods/common": "workspace:*",
     "@deadlock-mods/logging": "workspace:*",
+    "@sentry/core": "catalog:",
     "bullmq": "^5.71.1",
     "ioredis": "^5.10.1"
   },
   "devDependencies": {
     "@deadlock-mods/typescript-config": "workspace:*",
-    "@types/bun": "^1.3.11"
+    "@types/bun": "^1.5.0"
   }
 }

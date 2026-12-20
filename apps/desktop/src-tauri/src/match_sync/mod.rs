@@ -295,20 +295,14 @@ fn apply_gc_backoff(
   match gc_backoff_from_flag(gc_error_seen, now) {
     Some(until) => {
       if let Err(e) = settings::set_gc_backoff_until(app, ctx.steam_id64, Some(until)) {
-        log::warn!(
-          "match-sync: failed to persist GC backoff for {}: {e}",
-          ctx.account_name
-        );
+        log::warn!("Failed to persist Steam GC backoff: {e}");
       }
     }
     None => {
       if prev.is_some()
         && let Err(e) = settings::set_gc_backoff_until(app, ctx.steam_id64, None)
       {
-        log::warn!(
-          "match-sync: failed to clear GC backoff for {}: {e}",
-          ctx.account_name
-        );
+        log::warn!("Failed to clear Steam GC backoff: {e}");
       }
     }
   }
@@ -419,7 +413,7 @@ pub async fn recent_local_matches(app: &AppHandle, account_id: u32) -> Vec<Local
   };
 
   let Some(ctx) = contexts.into_iter().find(|c| c.account_id() == account_id) else {
-    log::debug!("match-sync: no Steam session for account {account_id}");
+    log::debug!("No Steam session for the requested match history");
     return Vec::new();
   };
 
@@ -568,35 +562,28 @@ async fn run_account_batch<F, Fut>(
     }
     let now = settings::now_secs();
     let backoff = settings::load_gc_backoff_until(app, ctx.steam_id64);
+    let account = i as u32 + 1;
     if gc_backoff_active(backoff, now) {
-      log::info!(
-        "match-sync: skipping {}, GC unavailable until {:?}",
-        ctx.account_name,
-        backoff
-      );
+      log::debug!(account, total, until = backoff; "Skipping account during Steam GC backoff");
       continue;
     }
     if skip_if(app, ctx, now) {
       continue;
     }
     let gc_error_seen = Arc::new(AtomicBool::new(false));
-    let engine = build_engine(
-      app.clone(),
-      ctx,
-      i as u32 + 1,
-      total,
-      Arc::clone(&gc_error_seen),
-    );
+    let engine = build_engine(app.clone(), ctx, account, total, Arc::clone(&gc_error_seen));
     let result = run_engine(engine).await;
     resources_for(ctx.steam_id64).gc_client.disconnect().await;
     match &result {
       Ok(Some(p)) => log::info!(
-        "match-sync: {label} finished for {}: {p:?}",
-        ctx.account_name
+        account, total, fetched = p.fetched, skipped = p.skipped, backfilled = p.backfilled,
+        quota_remaining = p.quota_remaining, quota_reached = p.quota_reached,
+        rate_limited = p.rate_limited;
+        "{label} finished"
       ),
       Ok(None) => {}
       Err(e) => {
-        log::warn!("match-sync: {label} failed for {}: {e}", ctx.account_name);
+        log::warn!(account, total; "{label} failed: {e}");
         if notify_on_error {
           emit_error(app, e);
         }

@@ -133,21 +133,6 @@ pub(super) fn source_stamp(path: &Path) -> Result<String, Error> {
   Ok(format!("{:x}", hash.finalize()))
 }
 
-/// Copy through a `.part` file so an interrupted or concurrent copy can never
-/// leave a truncated VPK in place of a complete one.
-fn copy_atomic(source: &Path, dest: &Path) -> Result<(), Error> {
-  let temp = dest.with_extension("part");
-  if temp.exists() {
-    std::fs::remove_file(&temp)?;
-  }
-  std::fs::copy(source, &temp)?;
-  if dest.exists() {
-    std::fs::remove_file(dest)?;
-  }
-  std::fs::rename(&temp, dest)?;
-  Ok(())
-}
-
 /// Copy `source` into the staging area and return the path to parse instead.
 ///
 /// Staging is skipped while an existing copy still matches the source's length
@@ -199,7 +184,7 @@ fn stage(source: &Path, companions: Companions) -> Result<PathBuf, Error> {
   // Drop the stamp first: a copy that fails partway then leaves an obviously
   // stale staging dir rather than one that claims to be current.
   let _ = std::fs::remove_file(&stamp_path);
-  copy_atomic(source, &staged)?;
+  crate::mod_manager::atomic_file::copy(source, &staged)?;
 
   let sidecar = source2_model::vpk_extract::origin_sidecar_path(&staged);
   match companions {

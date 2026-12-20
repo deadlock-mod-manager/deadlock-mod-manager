@@ -1,12 +1,16 @@
 import { RuntimeError, toErrorMessage } from "@deadlock-mods/common";
 import { db, sql } from "@deadlock-mods/database";
-import { version } from "@/version";
+import { build } from "@/version";
 import { logger } from "../lib/logger";
 import { redis } from "../lib/redis";
 import type { DbHealth, HealthResponse, RedisHealth } from "../types/health";
 
+const CACHE_TTL_MS = 5_000;
+
 export class HealthService {
   private static singleton: HealthService;
+  private cache?: { result: HealthResponse; expiresAt: number };
+  private inFlight?: Promise<HealthResponse>;
 
   static getInstance(): HealthService {
     if (!HealthService.singleton) {
@@ -55,8 +59,24 @@ export class HealthService {
       status: healthy ? "ok" : "degraded",
       db: dbHealth,
       redis: redisHealth,
-      version,
+      ...build,
       spec: "/docs/openapi.json",
     };
+  }
+
+  async cachedCheck(): Promise<HealthResponse> {
+    if (this.cache && Date.now() < this.cache.expiresAt) {
+      return this.cache.result;
+    }
+
+    this.inFlight ??= this.check()
+      .then((result) => {
+        this.cache = { result, expiresAt: Date.now() + CACHE_TTL_MS };
+        return result;
+      })
+      .finally(() => {
+        this.inFlight = undefined;
+      });
+    return this.inFlight;
   }
 }

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { $, $$, browser, expect } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
 import { step } from "./evidence";
 import { observeUntil } from "./observations";
 import { readShardStore } from "./shard-oracle";
-import { navigate, openOrdering, waitForClickable } from "./ui";
+import { openOrdering, waitForClickable } from "./ui";
 
 const card = (modId: string) =>
   `//*[@title="${modId}"]/ancestor::*[.//button[@role="switch"]][1]`;
@@ -16,9 +16,7 @@ export const searchLibrary = async (query: string) => {
   await search.waitForDisplayed();
   await search.setValue(query);
 };
-// The debounced search re-sorts the grid after typing and React replaces the
-// cards. A held node then never recovers on Windows or WebKitGTK, so these
-// helpers look their element up again on every poll.
+// Debounced search can replace the cards after typing.
 export const findMod = async (modId: string) => {
   await searchLibrary(modId);
   // Clicks land on screen coordinates, so wait until the card stops moving:
@@ -129,8 +127,15 @@ export const deleteMod = (world: string, modId: string) =>
 export const expectOrderingDialog = (order: readonly string[]) =>
   step("list the load order", async () => {
     await openOrdering();
-    const names = await $$('[data-testid="ordered-mod-name"]').map((name) =>
-      name.getText(),
+    // One script, since a WebDriver call per row floods ChromeDriver with
+    // connections on Windows.
+    const names = await browser.execute(() =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[data-testid="ordered-mod-name"]',
+        ),
+        (name) => name.innerText,
+      ),
     );
     assert.deepEqual(names, order);
     await browser.keys("Escape");
@@ -138,16 +143,24 @@ export const expectOrderingDialog = (order: readonly string[]) =>
   });
 
 const stat = (label: string) =>
-  $(`//span[normalize-space()="${label}"]/following-sibling::span`);
+  $(`//dt[normalize-space()="${label}"]/following-sibling::dd`);
 
 export type ShardStatus = { shardsInUse: string; gameinfo: string };
 
 export const openShardStatus = () =>
   step("open shard status", async () => {
-    await navigate("developer");
-    await $("button*=Resync").waitForDisplayed();
-    // The report is cached between visits; read the disk as it is now.
-    await $("button*=Refresh").click();
+    // Debug has no sidebar link outside development builds; route there
+    // in-app so the document and its state survive.
+    await browser.execute(() => {
+      history.pushState(null, "", "/debug");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect(browser).toHaveUrl(expect.stringContaining("/debug"));
+    await $("button*=Resync").waitForClickable();
+    // Reopening the page it is already on keeps the earlier report.
+    await $(
+      '//button[contains(., "Resync")]/preceding-sibling::button[contains(., "Refresh")]',
+    ).click();
   });
 
 export const expectShardStatus = (expected: ShardStatus) =>

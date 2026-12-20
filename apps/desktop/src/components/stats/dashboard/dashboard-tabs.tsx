@@ -74,9 +74,9 @@ const ICONS = {
   coins: Coins,
 } satisfies Record<TabIcon, ComponentType<{ className?: string }>>;
 
-// Quiet tabs: only the active one gets a surface, a hairline and a primary icon.
+// Quiet tabs: only the active one gets an underline and a primary icon.
 const TAB_TRIGGER_CLASS =
-  "h-[34px] gap-2 rounded-lg border border-transparent px-[13px] font-semibold text-[13.5px] text-muted-foreground data-[state=active]:border-primary/15 data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-none [&[data-state=active]>svg:first-child]:text-primary";
+  "h-11 gap-2 rounded-none border-transparent border-b-2 px-3 font-semibold text-[13.5px] text-muted-foreground tracking-tight hover:text-foreground data-[state=active]:border-b-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none [&[data-state=active]>svg:first-child]:text-primary";
 
 interface TabSettingsProps {
   tab: DashboardTab;
@@ -283,13 +283,13 @@ export const DashboardTabs = ({
   return (
     // Many tabs outgrow a narrow window before anything else in the header
     // does; scrolling them keeps every tab reachable instead of clipped.
-    <div className='flex max-w-full items-center gap-2'>
+    <div className='flex min-w-0 max-w-full items-center gap-2'>
       <Tabs
         className='min-w-0 flex-1 overflow-x-auto'
         onValueChange={selectTab}
         ref={tabStripRef}
         value={activeTabId}>
-        <TabsList className='h-auto w-max gap-1 bg-transparent p-0'>
+        <TabsList className='h-auto w-max bg-transparent p-0'>
           {tabs.map((tab) => {
             const panel = tabPanel(tab);
             const Icon = panel?.tab?.icon ?? ICONS[tab.icon];

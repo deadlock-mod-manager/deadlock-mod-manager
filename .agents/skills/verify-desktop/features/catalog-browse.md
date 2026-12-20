@@ -12,16 +12,16 @@ A user searches the online mod catalog and opens a mod to see its details and fi
 - Sidebar `Mods Store`, type in the search box, click a result.
 - Dashboard featured, trending or latest cards, which open the same mod page.
 
-## Driving it with tauri-mcp
+## Driving it with Playwright MCP
 
 Preconditions:
 
 - Doctor passes, including the `api` check (the catalog needs the API or GameBanana).
 
 - **Open the catalog.** Click `a[href="/mods"]`. Wait for the search input `#search` (placeholder `Search mods or authors`).
-- **Search.** `webview_keyboard` `type` into `#search` a term that matches a known mod (for example a hero name). Wait for the result grid to change, then screenshot.
-- **Open a result.** Cards are not links. Click one by its title: `webview_interact` `click`, `strategy: "text"`, `selector: "<title>"`, `nth: 0`. The URL moves to `/mods/<id>`; confirm with `webview_execute_js` `location.pathname`, and the page `h1` shows the title.
-- **Files tab.** Click `[role="tab"][id$="-trigger-files"]` (accessible name `Files <count>`). Its `aria-selected` becomes `true`. `webview_dom_snapshot` `accessibility` scoped to `[role="tabpanel"]` lists each archive with its size and MD5.
+- **Search.** Use `browser_type` into `#search` a term that matches a known mod (for example a hero name). Wait for the result grid to change, then screenshot.
+- **Open a result.** Cards are not links. Click one by its title: use `browser_click` with the title ref from `browser_snapshot`. The URL moves to `/mods/<id>`; confirm with `browser_evaluate` `() => location.pathname`, and the page `h1` shows the title.
+- **Files tab.** Click `[role="tab"][id$="-trigger-files"]` (accessible name `Files <count>`). Its `aria-selected` becomes `true`. `browser_snapshot` within `[role="tabpanel"]` lists each archive with its size and MD5.
 - **Proof.** Screenshot of the filtered grid, screenshot and snapshot of the detail page, and the pathname.
 
 ## Gotchas

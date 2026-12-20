@@ -11,8 +11,15 @@ export default {
       },
       fontFamily: {
         primary: ['Forevs Demo', 'sans-serif'],
+        heading: ['Sora Variable', 'sans-serif'],
         sans: ['Geist Variable', 'sans-serif'],
         mono: ['Geist Mono Variable', 'monospace'],
+      },
+      textColor: {
+        destructive: {
+          DEFAULT: 'hsl(var(--destructive-text))',
+          foreground: 'hsl(var(--destructive-foreground))',
+        },
       },
       colors: {
         background: {

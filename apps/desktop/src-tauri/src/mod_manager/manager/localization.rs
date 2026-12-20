@@ -293,12 +293,7 @@ impl ModManager {
       &expected_fingerprint,
     )?;
     self.apply_profile_gameinfo(profile_folder)?;
-    log::info!(
-      "Applied merged mod-data overlay: {} localization tokens and {} compiled rows across {} packed files",
-      result.applied_tokens,
-      result.applied_compiled_rows,
-      result.packed_files
-    );
+    log::debug!("Applied reviewed mod repair package");
     Ok(result)
   }
 
@@ -360,7 +355,7 @@ impl ModManager {
     if let Some(previous) = &previous
       && previous.is_current(&key)?
     {
-      previous.log_status("reused");
+      previous.log_reused();
       return Ok(());
     }
     before_rebuild();
@@ -390,7 +385,6 @@ impl ModManager {
     if let Some(previous) = receipt::load(&key.output_path)?
       && previous.is_current(&key)?
     {
-      previous.log_status("reused");
       return Ok(None);
     }
     Ok(Some(ModFixRefresh {
@@ -414,13 +408,9 @@ impl ModManager {
       return Ok(());
     }
     match self.commit_mod_fix_refresh(refresh, plan) {
-      Ok(true) => Ok(()),
+      Ok(true) | Err(Error::ModDataReviewRequired) => Ok(()),
       Ok(false) => {
         log::info!("Mods changed while rebuilding the repair package; dropping the stale plan");
-        Ok(())
-      }
-      Err(Error::ModDataReviewRequired) => {
-        log::info!("Repair package needs review; launch will prepare it");
         Ok(())
       }
       Err(error) => Err(error),
@@ -477,12 +467,7 @@ impl ModManager {
     } else {
       Vec::new()
     };
-    let result = receipt::write(&plan, key, &resolutions)?;
-    log::info!(
-      "Prepared merged mod-data overlay for launch: {} localization tokens and {} compiled rows",
-      result.applied_tokens,
-      result.applied_compiled_rows
-    );
+    receipt::write(&plan, key, &resolutions)?;
     Ok(())
   }
 
@@ -494,20 +479,19 @@ impl ModManager {
     key: &LocalizationOverlayPlanKey,
   ) -> Result<Option<Vec<LocalizationResolution>>, Error> {
     let Some(saved) = review::load(&key.output_path)? else {
+      log::info!(reason = "no_saved_review"; "Mod repair package needs review");
       return Ok(None);
     };
     let inputs = review::ReviewedInputs::new(&plan.analysis, key)?;
     let Some(resolutions) = saved.resolutions_for(&inputs) else {
-      log::info!(
-        "Mods or game files changed since the compatibility review; it needs review again"
-      );
+      log::info!(reason = "inputs_changed"; "Mod repair package needs review");
       return Ok(None);
     };
     if let Err(error) = plan.analyze(&resolutions) {
       log::warn!("Saved compatibility review no longer applies: {error}");
       return Ok(None);
     }
-    log::info!("Reusing the saved compatibility review");
+    log::debug!("Reusing the saved compatibility review");
     Ok(Some(resolutions))
   }
 
@@ -595,20 +579,16 @@ fn build_overlay_plan(
 ) -> Result<LocalizationOverlayPlan, Error> {
   let started = Instant::now();
   let history_path = history::path(citadel);
+  let history = history::load(history_path.as_deref());
+  let game_build = history::version(citadel);
   let (mut plan, observed, changed) = LocalizationOverlayPlan::build_learning_history(
     citadel,
     inputs,
-    history::load(history_path.as_deref()),
-    history::version(citadel),
+    history,
+    game_build,
     &key.compatibility_mod_ids,
     progress,
   )?;
-  log::info!(
-    "Built repair plan for {} mods ({} repaired) in {} ms",
-    inputs.len(),
-    key.compatibility_mod_ids.len(),
-    started.elapsed().as_millis()
-  );
   if changed && let Some(path) = &history_path {
     // Learning is reproducible from these stamped inputs. A cache write failure
     // must not prevent analysis; the next plan can learn the same snapshot again.
@@ -620,6 +600,22 @@ fn build_overlay_plan(
   plan.analysis.review_fingerprint = input_fingerprint(key)?;
   plan.analysis.input_warnings = key.input_warnings.clone();
   plan.analysis.unmanaged_vpks = key.unmanaged_vpks.clone();
+  let analysis = &plan.analysis;
+  log::info!(
+    game_build,
+    mods = analysis.scanned_mods,
+    selected_mods = analysis.compatibility_mod_ids.len(),
+    asset_repairs = analysis.asset_repairs.len(),
+    data_repairs = analysis.data_repairs.len(),
+    conflicts = analysis.conflicts.len() + analysis.compiled_data_conflicts.len(),
+    input_warnings = analysis.input_warnings.len(),
+    parse_warnings = analysis.parse_warnings.len(),
+    snapshot_warnings = analysis.snapshot_warnings.len(),
+    asset_warnings = analysis.asset_warnings.len(),
+    data_warnings = analysis.data_warnings.len(),
+    duration_ms = started.elapsed().as_millis();
+    "Built mod repair plan"
+  );
   Ok(plan)
 }
 
@@ -1802,6 +1798,35 @@ Game core
       fs::metadata(&receipt_path).unwrap().modified().unwrap(),
       old_time
     );
+  }
+
+  #[test]
+  fn launch_preparation_rebuilds_revision_40_receipts() {
+    let temp = tempfile::tempdir().unwrap();
+    let manager = test_manager(temp.path());
+    manager
+      .prepare_localization_overlay_with_progress(None, true, || {})
+      .unwrap();
+    let overlay = manager.localization_overlay_vpk_path(None).unwrap();
+    let path = receipt::path(&overlay);
+    let mut previous: serde_json::Value =
+      serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    previous["revision"] = 40.into();
+    fs::write(&path, serde_json::to_vec(&previous).unwrap()).unwrap();
+    let old_time = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000);
+    fs::File::options()
+      .write(true)
+      .open(&path)
+      .unwrap()
+      .set_times(fs::FileTimes::new().set_modified(old_time))
+      .unwrap();
+    manager
+      .prepare_localization_overlay_with_progress(None, true, || {})
+      .unwrap();
+    assert_ne!(fs::metadata(&path).unwrap().modified().unwrap(), old_time);
+    let rebuilt: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(rebuilt["revision"], receipt::REPAIR_REVISION);
+    assert!(receipt::load(&overlay).unwrap().is_some());
   }
 
   #[test]

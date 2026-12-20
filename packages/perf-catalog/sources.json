@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "23abc37b3857024f57bd991a468146a1e60648a8",
-    "sha256": "bcd7b4c060eb9593f9f19e22b8df877612186463c7fb3c30be757b9439a57452",
-    "revision": 11292625,
-    "versionDate": "Dec 01 2026"
+    "commit": "966c525f187cac29911d4af64a69598bfea396b3",
+    "sha256": "8fea268f049ec2140c28c22deb3e454bbaefd2e401cd7459934c398c08b25a9f",
+    "revision": 11359682,
+    "versionDate": "Dec 19 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
@@ -17,6 +17,12 @@
       "path": "game/citadel/gameinfo.gi",
       "steamInf": "game/citadel/steam.inf",
       "versions": [
+        {
+          "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
+          "date": "2026-12-10",
+          "build": 6905,
+          "sha256": "3ee477b7ecb7a9f86c7822168fef1cc794a5bdfd54738b61d5ec910ac8a25a1c"
+        },
         {
           "commit": "10c3b1ddab77d16249cc5fbeffffad84315432cc",
           "date": "2026-11-18",
@@ -281,6 +287,18 @@
       "path": "DumpSource2/convars.txt",
       "since": "2026-03-01",
       "versions": [
+        {
+          "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
+          "date": "2026-12-10",
+          "build": 6905,
+          "sha256": "36830f459b1896b8cddf700f41e2060f544659499a2734d1f1b4876eaebc64f9"
+        },
+        {
+          "commit": "741383d8ab9953c63d42ebff59b51ea180805e1f",
+          "date": "2026-12-07",
+          "build": 6899,
+          "sha256": "af1d9b88676f58aa8a0c60536e6e1c51433b3a1fbeab8e1b8dc7c3946009c949"
+        },
         {
           "commit": "580cde9aec07ccddd1ae63366ba5e836b0e1d153",
           "date": "2026-11-30",
@@ -660,9 +678,9 @@
     "sqooky-default": {
       "repo": "Sqooky/OptimizationLock",
       "path": "Sqooky's .gi/gameinfo.gi",
-      "commit": "ff494a9732b94ec84a1228ddfe1f475d93cb9aaf",
-      "date": "2026-11-30",
-      "sha256": "f938ecddf60ecb5caa25d4fa2feae6357d4cb9465a91bffca743b932e2916eed"
+      "commit": "235825230e0d1a2402fc4ce26ca2de7af5a38c0e",
+      "date": "2026-12-14",
+      "sha256": "bf784fa056475fe4e12b2a8460f9cefc8bc48ae0033f21a570ab998de49c186b"
     },
     "sqooky-eskay": {
       "repo": "Sqooky/OptimizationLock",
@@ -766,7 +784,7 @@
       "md5": "eb997005b72f1193e7f5776a119090d9",
       "name": "Fps config For Competitive",
       "author": "Hanturaya",
-      "downloads": 35501,
+      "downloads": 39064,
       "updatedAt": "2026-02-05"
     },
     "616141": {
@@ -775,7 +793,7 @@
       "md5": "5f5e8209ac0cbc3199f2a573cd1a959f",
       "name": "configuration optimization from dyson",
       "author": "dyson behind",
-      "downloads": 179196,
+      "downloads": 197313,
       "updatedAt": "2026-10-16"
     },
     "650519": {
@@ -784,7 +802,7 @@
       "md5": "de4b404c97ef4c6b368e5961c0c8969e",
       "name": "Optimisationlock - Competitive FPS Optimisations",
       "author": "Maidehnless",
-      "downloads": 59350,
+      "downloads": 65298,
       "updatedAt": "2026-04-08"
     },
     "658776": {
@@ -793,7 +811,7 @@
       "md5": "04e1c4ded0c863a8e482b7869c189e66",
       "name": "Deadlock Competitive Config",
       "author": "SHR1KN",
-      "downloads": 17791,
+      "downloads": 21594,
       "updatedAt": "2026-05-31"
     },
     "671812": {
@@ -802,7 +820,7 @@
       "md5": "4518112873beeff6c6c371da52238bd5",
       "name": "config \"OptimizationDL\" - competitive by back3p",
       "author": "back3p",
-      "downloads": 95446,
+      "downloads": 105523,
       "updatedAt": "2026-06-14"
     },
     "673077": {
@@ -811,7 +829,7 @@
       "md5": "fa507f4ea07871200121859600875312",
       "name": "Max Fps but with Small Changes",
       "author": "Tysen98",
-      "downloads": 22096,
+      "downloads": 30472,
       "updatedAt": "2026-05-24"
     },
     "722944": {
@@ -820,7 +838,7 @@
       "md5": "bc5da539fd3e16000ebc07837cee91ff",
       "name": "SideLock[mb best fps cfg]",
       "author": "hitmeupwhenyourelonely",
-      "downloads": 12859,
+      "downloads": 17553,
       "updatedAt": "2026-10-01"
     }
   }

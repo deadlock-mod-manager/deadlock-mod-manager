@@ -153,6 +153,7 @@ pub unsafe extern "C" fn vpk_get_hashes(
         file_path: path,
         last_modified: None,
         include_entries: true,
+        max_directory_bytes: None,
     };
 
     match VpkParser::parse(buffer_vec, options) {
@@ -184,6 +185,7 @@ pub unsafe extern "C" fn vpk_get_info(buffer: *const u8, buffer_len: usize) -> *
         file_path: String::new(),
         last_modified: None,
         include_entries: true,
+        max_directory_bytes: None,
     };
 
     match VpkParser::parse(buffer_vec, options) {

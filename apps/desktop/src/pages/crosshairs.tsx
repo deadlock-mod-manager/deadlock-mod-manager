@@ -17,7 +17,7 @@ const Crosshairs = () => {
   };
 
   return (
-    <div className='w-full overflow-y-auto px-5 pb-6'>
+    <div className='w-full overflow-y-auto px-4 pb-6'>
       <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
         <PageTitle
           title={t("crosshairs.title")}

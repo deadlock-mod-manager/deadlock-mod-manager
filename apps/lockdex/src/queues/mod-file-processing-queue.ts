@@ -27,6 +27,12 @@ export class ModFileProcessingQueue extends BaseQueue<ModFileProcessingJobData> 
     return this.addBulk(jobs);
   }
 
+  /** True when BullMQ will not retry the file's job if its current attempt fails. */
+  async isLastAttempt(mod: ModFileProcessingJobData): Promise<boolean> {
+    const job = await this.getJob(modFileJobId(mod));
+    return !job || job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+  }
+
   async countUnfinished(): Promise<number> {
     const counts = await this.getQueue().getJobCounts(
       "wait",

@@ -1,12 +1,11 @@
-import { Button } from "@deadlock-mods/ui/components/button";
 import { Switch } from "@deadlock-mods/ui/components/switch";
-import { ArrowLeft } from "@deadlock-mods/ui/icons";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import Section from "@/components/settings/section";
 import ErrorBoundary from "@/components/shared/error-boundary";
 import PageTitle from "@/components/shared/page-title";
+import { useToolbarBackLink } from "@/hooks/use-toolbar-back-button";
 import logger from "@/lib/logger";
 import { getPlugins } from "@/lib/plugins";
 import { usePersistedStore } from "@/lib/store";
@@ -15,7 +14,7 @@ import type { PluginModule } from "@/plugins/types";
 const PluginEntry = () => {
   const { id } = useParams();
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  useToolbarBackLink("/plugins/manage");
   const [module, setModule] = useState<PluginModule | null>(null);
 
   const plugin = useMemo(
@@ -87,19 +86,11 @@ const PluginEntry = () => {
       <div className='flex w-full flex-col gap-4'>
         <div className='flex items-center justify-between px-4 pt-4 w-full'>
           <div className='flex items-start gap-2 flex-col py-8 w-full'>
-            <Button
-              className='flex items-center gap-1 my-2'
-              onClick={() => navigate("/plugins/manage")}
-              variant='transparent'
-              size='text'>
-              <ArrowLeft className='h-4 w-4' />
-              {t("common.back")}
-            </Button>
             <div className='flex items-center gap-2 justify-between w-full'>
               <PageTitle
                 title={t(plugin.manifest.nameKey)}
                 subtitle={t(plugin.manifest.descriptionKey)}
-              />{" "}
+              />
               <div className='flex items-center gap-2'>
                 <span className='text-sm text-muted-foreground'>
                   {isEnabled ? t("common.enabled") : t("common.disabled")}

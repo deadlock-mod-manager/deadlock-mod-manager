@@ -12,6 +12,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeybindsDialog } from "@/components/settings/keybinds/keybinds-dialog";
+import { WardrobeDialog } from "@/components/wardrobe/wardrobe-dialog";
 import { KeyCombo } from "@/components/shared/key-combo";
 import { useAppCommands } from "@/hooks/use-app-commands";
 import { useKeybinds, useResolvedKeybinds } from "@/hooks/use-keybinds";
@@ -233,6 +234,7 @@ export const Titlebar = () => {
       </Dialog>
 
       <KeybindsDialog />
+      <WardrobeDialog />
     </>
   );
 };

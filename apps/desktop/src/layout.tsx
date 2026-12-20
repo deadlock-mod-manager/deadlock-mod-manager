@@ -14,43 +14,46 @@ import { GameConfigBanner } from "./components/layout/game-config-banner";
 import { GlobalFileDrop } from "./components/layout/global-file-drop";
 import { AddModDialog } from "./components/mod-creation/add-mod-dialog";
 import { LaunchOverlay } from "./components/layout/launch-overlay";
+import { NightlyAdvisoryDialog } from "./components/layout/nightly-advisory-dialog";
 import { Titlebar } from "./components/layout/titlebar";
 import { WhatsNewDialog } from "./components/layout/whats-new-dialog";
+import { WindowResizeHandles } from "./components/layout/window-controls/window-resize-handles";
 import { GlobalAudioPlayer } from "./components/global-audio-player";
-import { ScrollBackButtonProvider } from "./contexts/scroll-back-button-context";
 import { useExternalPluginNotifications } from "./hooks/use-external-plugins";
 import { usePageTracking } from "./hooks/use-page-tracking";
 import { useWhatsNew } from "./hooks/use-whats-new";
+import { useNightlyAdvisoryDialog } from "./lib/nightly-advisory";
 
 export const Layout = ({ children }: { children: React.ReactNode }) => {
   const { showWhatsNew, markVersionAsSeen } = useWhatsNew();
+  const advisoryOpen = useNightlyAdvisoryDialog(
+    (state) => state.stableVersion !== null,
+  );
   usePageTracking();
   useExternalPluginNotifications();
 
   return (
     <>
       <div className='flex h-screen w-screen flex-col overflow-hidden'>
-        <ScrollBackButtonProvider>
-          <SidebarProvider className='flex min-h-0 flex-1 flex-col overflow-hidden'>
-            <Titlebar />
-            <GameConfigBanner />
-            <BisectRenderer />
-            <div className='relative flex min-h-0 flex-1 overflow-hidden'>
-              <AppSidebar />
-              <SidebarInset className='flex min-h-0 flex-1 flex-col'>
-                <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
-                  <CatalogSyncProgress />
-                  {children}
-                </div>
-              </SidebarInset>
-              <LaunchOverlay />
-            </div>
-            <BottomBar />
-          </SidebarProvider>
-        </ScrollBackButtonProvider>
+        <SidebarProvider className='flex min-h-0 flex-1 flex-col overflow-hidden'>
+          <Titlebar />
+          <GameConfigBanner />
+          <BisectRenderer />
+          <div className='relative flex min-h-0 flex-1 overflow-hidden'>
+            <AppSidebar />
+            <SidebarInset className='flex min-h-0 flex-1 flex-col'>
+              <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
+                <CatalogSyncProgress />
+                {children}
+              </div>
+            </SidebarInset>
+            <LaunchOverlay />
+          </div>
+          <BottomBar />
+        </SidebarProvider>
       </div>
       <Toaster
-        offset={{ top: 52, right: 16 }}
+        offset={{ top: 52, right: 16, bottom: 44 }}
         position='top-right'
         visibleToasts={3}
       />
@@ -63,9 +66,11 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
 
       <Dialog
         onOpenChange={(open) => !open && markVersionAsSeen()}
-        open={showWhatsNew}>
+        open={showWhatsNew && !advisoryOpen}>
         <WhatsNewDialog onClose={markVersionAsSeen} />
       </Dialog>
+      <NightlyAdvisoryDialog />
+      <WindowResizeHandles />
     </>
   );
 };

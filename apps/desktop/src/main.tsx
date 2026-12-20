@@ -4,6 +4,7 @@ import React, { type ReactNode, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import App from "./app";
+import { useWardrobeAvailable } from "./components/wardrobe/use-wardrobe-available";
 import { useExperimentalFeature } from "./hooks/use-experimental-feature";
 import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
@@ -13,11 +14,11 @@ import Collection from "./pages/collection";
 import Crosshairs from "./pages/crosshairs";
 import Dashboard from "./pages/dashboard";
 import Debug from "./pages/debug";
+import Experimental from "./pages/experimental";
 import { DebugViewer } from "./pages/debug-viewer";
 import Contributors from "./pages/contributors";
-import Developer from "./pages/developer";
 import Downloads from "./pages/downloads";
-import Foundry from "./pages/foundry";
+import Modding from "./pages/modding";
 
 import Mod from "./pages/mod";
 import Performance from "./pages/performance";
@@ -30,17 +31,16 @@ import Servers from "./pages/servers";
 import ServerPicker from "./pages/server-picker";
 import CustomSettings from "./pages/settings";
 import Skins from "./pages/skins";
+import SourcePage from "./pages/source";
+import ModSources from "./pages/sources";
 import Splash from "./pages/splash";
+import Squads from "./pages/squads";
 import Stats from "./pages/stats";
 import StatsMatch from "./pages/stats-match";
 import "flag-icons/css/flag-icons.min.css";
 import "./index.css";
 import "./lib/i18n";
 import { initializeApplication } from "./lib/application-bootstrap";
-
-if (import.meta.env.VITE_DMM_E2E_HARNESS === "1") {
-  await import("@wdio/tauri-plugin");
-}
 
 const application = await initializeApplication();
 
@@ -51,6 +51,9 @@ const MapsRouteGate = () => {
   }
   return <GetMaps />;
 };
+
+const HeroSkinsRouteGate = () =>
+  useWardrobeAvailable() ? <Skins /> : <Navigate replace to='/' />;
 
 const FeatureRouteGate = ({
   feature,
@@ -85,6 +88,8 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route element={<Dashboard />} path='/' />
               <Route element={<MyMods />} path='/my-mods' />
               <Route element={<GetMods />} path='/mods' />
+              <Route element={<ModSources />} path='/sources' />
+              <Route element={<SourcePage />} path='/sources/:id' />
 
               <Route element={<MapsRouteGate />} path='/maps' />
               <Route element={<Mod />} path='/mods/:id' />
@@ -108,8 +113,12 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 path='/server-picker'
               />
               <Route element={<CustomSettings />} path='/settings' />
+              <Route element={<Squads />} path='/squads' />
               <Route element={<Contributors />} path='/contributors' />
-              <Route element={<Developer />} path='/developer' />
+              <Route
+                element={<Navigate replace to='/debug' />}
+                path='/developer'
+              />
               <Route
                 element={
                   <FeatureRouteGate feature='plugins'>
@@ -143,14 +152,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 }
                 path='/crosshairs'
               />
-              <Route
-                element={
-                  <FeatureRouteGate feature='skins'>
-                    <Skins />
-                  </FeatureRouteGate>
-                }
-                path='/skins'
-              />
+              <Route element={<HeroSkinsRouteGate />} path='/skins' />
               <Route
                 element={
                   <FeatureRouteGate feature='stats'>
@@ -170,11 +172,12 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route
                 element={
                   <FeatureRouteGate feature='foundry'>
-                    <Foundry />
+                    <Modding foundry />
                   </FeatureRouteGate>
                 }
                 path='/foundry'
               />
+              <Route element={<Modding />} path='/modding' />
               <Route
                 element={
                   <FeatureRouteGate feature='performance'>
@@ -187,10 +190,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 element={<CustomSettings value='autoexec' />}
                 path='/settings/autoexec'
               />
-              <Route
-                element={<CustomSettings value='experimental' />}
-                path='/settings/experimental'
-              />
+              <Route element={<Experimental />} path='/experimental' />
             </Route>
           </Routes>
         </BrowserRouter>

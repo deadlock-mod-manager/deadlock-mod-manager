@@ -3,10 +3,16 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use hero_parser::HERO_PATH_PREFIXES;
+use vpk_parser::VpkParser;
+
 use crate::errors::Error;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 
 use crate::commands::state::MANAGER;
+
+use super::paint::is_weapon_path;
+use super::vdata::{canonical_body_file_names, file_name_of};
 
 /// Recursively collect `.vpk` files under `dir` (bounded depth), skipping the
 /// multi-part companion archives (`*_NNN.vpk`) so only dir/standalone VPKs match.
@@ -83,13 +89,68 @@ fn sort_store_candidates(candidates: &mut [PathBuf]) {
   });
 }
 
+/// Only the hero folders count, because Foundry import detects the hero from
+/// them. The hero table's file names then rule out accessories such as a shield.
+fn is_body_model(path: &str, body_names: Option<&HashSet<String>>) -> bool {
+  let path = path.to_ascii_lowercase();
+  let in_hero_folder = HERO_PATH_PREFIXES
+    .iter()
+    .any(|prefix| path.starts_with(prefix));
+  if !in_hero_folder || !path.ends_with(".vmdl_c") {
+    return false;
+  }
+  match body_names {
+    Some(names) => names.contains(file_name_of(&path)),
+    None => !is_weapon_path(&path),
+  }
+}
+
+fn has_body_model(vpk: &Path, body_names: Option<&HashSet<String>>) -> bool {
+  VpkParser::parse_directory_from_file(vpk).is_ok_and(|entries| {
+    entries
+      .iter()
+      .any(|entry| is_body_model(&entry.full_path, body_names))
+  })
+}
+
+/// A skin split across several VPKs keeps its body model in only one of them,
+/// so prefer that one and fall back to the first candidate.
+fn pick_primary_vpk(
+  candidates: &[PathBuf],
+  load_body_names: impl FnOnce() -> Option<HashSet<String>>,
+) -> Option<&PathBuf> {
+  match candidates {
+    [] => None,
+    [only] => Some(only),
+    _ => {
+      let body_names = load_body_names();
+      candidates
+        .iter()
+        .find(|candidate| has_body_model(candidate, body_names.as_ref()))
+        .or(candidates.first())
+    }
+  }
+}
+
 /// Resolve the absolute path to a mod's primary VPK from the DMM mod store
 /// (`<app_local_data>/mods/<mod_id>/`). Downloaded mods keep their VPK under
 /// `verified-vpk/`, local mods under `files/`, so the whole mod folder is
 /// scanned. Installed mods may no longer have a cached VPK, so the active
 /// profile's addons folder is used as a fallback.
 #[tauri::command]
-pub fn foundry_resolve_mod_vpk(
+pub async fn foundry_resolve_mod_vpk(
+  mod_id: String,
+  installed_vpks: Option<Vec<String>>,
+  profile_folder: Option<String>,
+) -> Result<String, Error> {
+  tauri::async_runtime::spawn_blocking(move || {
+    resolve_mod_vpk(mod_id, installed_vpks, profile_folder)
+  })
+  .await
+  .map_err(|e| Error::InvalidInput(format!("VPK resolve task failed: {e}")))?
+}
+
+fn resolve_mod_vpk(
   mod_id: String,
   installed_vpks: Option<Vec<String>>,
   profile_folder: Option<String>,
@@ -150,7 +211,7 @@ pub fn foundry_resolve_mod_vpk(
     }
   }
 
-  let Some(chosen) = candidates.first() else {
+  let Some(chosen) = pick_primary_vpk(&candidates, canonical_body_file_names) else {
     return Err(Error::InvalidInput(format!(
       "no VPK found for mod {mod_id}"
     )));
@@ -163,4 +224,71 @@ pub fn foundry_resolve_mod_vpk(
   );
 
   Ok(chosen.to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+  use std::fs;
+
+  use super::*;
+
+  fn write_vpk(dir: &Path, name: &str, entry: &str) -> PathBuf {
+    let source = tempfile::tempdir().unwrap();
+    let file = source.path().join(entry);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, b"data").unwrap();
+    let vpk = dir.join(name);
+    vpkmanager::pack_directory(source.path(), &vpk).unwrap();
+    vpk
+  }
+
+  #[test]
+  fn without_the_hero_table_a_split_skin_resolves_to_the_heroes_model() {
+    let addons = tempfile::tempdir().unwrap();
+    let dir = addons.path();
+    let candidates = [
+      write_vpk(dir, "pak56_dir.vpk", "materials/magician/body_color.vtex_c"),
+      write_vpk(
+        dir,
+        "pak57_dir.vpk",
+        "models/abilities/rabbit/rabbit.vmdl_c",
+      ),
+      write_vpk(
+        dir,
+        "pak58_dir.vpk",
+        "models/heroes_staging/magician_v2/magician.vmdl_c",
+      ),
+    ];
+
+    assert_eq!(pick_primary_vpk(&candidates, || None), Some(&candidates[2]));
+  }
+
+  #[test]
+  fn the_hero_table_picks_the_body_in_a_hero_folder() {
+    let addons = tempfile::tempdir().unwrap();
+    let dir = addons.path();
+    let candidates = [
+      write_vpk(
+        dir,
+        "pak10_dir.vpk",
+        "models/heroes_wip/bookworm/bookworm_shield.vmdl_c",
+      ),
+      write_vpk(
+        dir,
+        "pak11_dir.vpk",
+        "models/heroes_custom/bookworm/bookworm.vmdl_c",
+      ),
+      write_vpk(
+        dir,
+        "pak12_dir.vpk",
+        "models/heroes_wip/bookworm/bookworm.vmdl_c",
+      ),
+    ];
+    let bookworm_body = || Some(HashSet::from(["bookworm.vmdl_c".to_string()]));
+
+    assert_eq!(
+      pick_primary_vpk(&candidates, bookworm_body),
+      Some(&candidates[2])
+    );
+  }
 }

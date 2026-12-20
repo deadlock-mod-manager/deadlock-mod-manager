@@ -70,9 +70,16 @@ impl ModManager {
       localization_overlay_plan_cache: Mutex::new(None),
     };
 
-    // Harness worlds are configured explicitly during Tauri setup. Never scan
-    // the host for Steam or Deadlock when an isolated runtime is active.
-    if !crate::runtime_environment::is_e2e_active()
+    // E2E worlds are configured explicitly during Tauri setup, so they never
+    // scan the host. A dev peer finds Steam but keeps its own game folder.
+    if let Some(game_path) = crate::runtime_environment::dev_peer_game_path() {
+      if let Err(e) = manager.find_steam() {
+        log::warn!("Failed to find Steam during initialization: {e:?}");
+      }
+      if let Err(e) = manager.set_game_path(game_path) {
+        log::warn!("Failed to use the dev peer game folder: {e:?}");
+      }
+    } else if !crate::runtime_environment::is_e2e_active()
       && let Err(e) = manager.find_game()
     {
       log::warn!("Failed to find game path during initialization: {e:?}");
@@ -392,7 +399,10 @@ impl ModManager {
       if !path.is_dir() {
         continue;
       }
-      if entry.file_name().to_string_lossy().starts_with("local-") {
+      let name = entry.file_name();
+      let name = name.to_string_lossy();
+      // The skin test bench's copy goes with the bench, not with the cache.
+      if name.starts_with("local-") || name == crate::squads::bench::BENCH_MOD_ID {
         continue;
       }
       freed += dir_size(&path);
@@ -2164,5 +2174,66 @@ mod tests {
     assert!(!saved.mods.contains_key("gone"));
     assert!(saved.mods.contains_key("present"));
     assert_eq!(fs::read(base.join("pak02_dir.vpk")).unwrap(), bytes_before);
+  }
+
+  /// The Squads icon HUD is kept last so any other mod's HUD layout wins,
+  /// even from a later shard: reordering spreads mods over shards in order.
+  #[test]
+  fn a_mod_moved_last_loses_every_shared_file_across_shards() {
+    use crate::mod_manager::conflicts::detect_profile_conflicts;
+
+    let layout = "panorama/layout/hud.vxml_c";
+    let pack = |dir: &Path, name: &str, contents: &[u8]| {
+      let staging = tempfile::tempdir().unwrap();
+      let file = staging.path().join(layout);
+      fs::create_dir_all(file.parent().unwrap()).unwrap();
+      fs::write(file, contents).unwrap();
+      fs::create_dir_all(dir).unwrap();
+      vpkmanager::pack_directory(staging.path(), &dir.join(name)).unwrap();
+    };
+    let game = game_dir();
+    let mut manager = test_manager(game.path());
+    let base = manager.get_addons_path(Some("profile")).unwrap();
+    let second = ShardIndex::new(2).unwrap();
+    pack(base.path(), "pak01_dir.vpk", b"icon hud layout");
+    pack(
+      &base.shard_dir(second),
+      "pak01_dir.vpk",
+      b"hud overhaul layout",
+    );
+    let mut manifest = ProfileVpkManifest::default();
+    manifest.mark_enabled(
+      "icon-hud",
+      vec!["pak01_dir.vpk".into()],
+      Vec::new(),
+      Some(0),
+      ShardIndex::FIRST,
+    );
+    manifest.mark_enabled(
+      "hud-overhaul",
+      vec!["pak01_dir.vpk".into()],
+      Vec::new(),
+      Some(1),
+      second,
+    );
+    manifest.save(&base).unwrap();
+    let winner = |base: &ProfileBase| {
+      detect_profile_conflicts(base).unwrap().conflicts[0]
+        .winner
+        .clone()
+    };
+    assert_eq!(winner(&base), "icon-hud");
+
+    manager
+      .reorder_mods_by_remote_id(
+        vec![
+          ("hud-overhaul".into(), vec!["pak01_dir.vpk".into()], 0),
+          ("icon-hud".into(), vec!["pak01_dir.vpk".into()], 1),
+        ],
+        Some("profile".into()),
+      )
+      .unwrap();
+
+    assert_eq!(winner(&base), "hud-overhaul");
   }
 }

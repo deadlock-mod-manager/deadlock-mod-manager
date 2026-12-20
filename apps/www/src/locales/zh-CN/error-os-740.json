@@ -1,72 +1,72 @@
 {
   "meta": {
-    "name": "",
-    "title": "",
-    "description": ""
+    "name": "需要提升权限（os error 740）",
+    "title": "Deadlock Mod Manager“os error 740”（需要提升权限）修复方法",
+    "description": "当 Steam 被设为以管理员身份运行时，Deadlock Mod Manager 启动游戏会报错 os error 740。只需关闭 steam.exe 的“以管理员身份运行”选项，再重新启动模组版游戏即可。"
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "errorSource": ""
+    "eyebrow": "错误修复",
+    "title": "请求的操作需要提升（os error 740）",
+    "intro": "Deadlock Mod Manager 需要通过 Steam 启动 Deadlock。当 Steam 被设置为始终以管理员身份运行时，Windows 会阻止普通权限程序启动它，导致游戏启动失败并报错 740（os error 740）。",
+    "errorSource": "Windows 版 Deadlock Mod Manager（启动游戏时）"
   },
   "errorText": {
-    "message": ""
+    "message": "请求的操作需要提升。 (os error 740) / The requested operation requires elevation. (os error 740)"
   },
   "fix": {
-    "title": "",
+    "title": "修复步骤",
     "steps": {
       "quitSteam": {
-        "title": "",
-        "body": ""
+        "title": "彻底退出 Steam",
+        "body": "右键点击系统托盘中的 Steam 图标，选择“退出”。仅关闭主窗口是不够的。"
       },
       "findSteamExe": {
-        "title": "",
-        "body": ""
+        "title": "找到 steam.exe",
+        "body": "通常位于 <code>C:\\Program Files (x86)\\Steam\\steam.exe</code>。右键点击该文件本身（注意不是快捷方式），打开<strong>属性</strong>。"
       },
       "disableAdmin": {
-        "title": "",
-        "body": ""
+        "title": "关闭“以管理员身份运行”",
+        "body": "切换到<strong>兼容性</strong>选项卡，取消勾选<strong>以管理员身份运行此程序</strong>。随后点击<strong>更改所有用户的设置</strong>，在其中也一并取消勾选该项。"
       },
       "checkShortcuts": {
-        "title": "",
-        "body": ""
+        "title": "检查 Steam 快捷方式",
+        "body": "桌面或“开始”菜单中的快捷方式也可能在“属性 > 快捷方式 > 高级”中启用了相同设置。请检查你用来启动 Steam 的所有快捷方式，并取消勾选“用管理员身份运行”。"
       },
       "startSteam": {
-        "title": "",
-        "body": ""
+        "title": "正常启动 Steam",
+        "body": "通过常用快捷方式打开 Steam，并等待登录完成。"
       },
       "launchModded": {
-        "title": "",
-        "body": ""
+        "title": "重新启动模组版游戏",
+        "body": "回到 Deadlock Mod Manager，点击“启动模组版游戏”。此时游戏应能顺利通过 Steam 启动，不再报错。"
       }
     }
   },
   "stillSeeing": {
-    "title": "",
+    "title": "仍然出现该错误？",
     "items": {
-      "otherTools": "",
-      "appUpdate": "",
-      "runAppAsAdmin": "",
-      "discord": ""
+      "otherTools": "某些工具会自动为你勾选管理员权限。如果该设置反复恢复，请检查用来启动 Steam 的启动器、悬浮窗或优化工具中是否存在“以管理员身份运行”选项。",
+      "appUpdate": "如果该错误是在应用自动更新时出现的，请从<download>下载页面</download>获取最新安装包，并直接覆盖安装。",
+      "runAppAsAdmin": "以管理员身份运行 Deadlock Mod Manager 虽然也能绕过此错误，但之后会引发<os5>拒绝访问（os error 5）</os5>，因此仅建议作为临时变通办法。",
+      "discord": "请附上错误截图与你的应用版本号，前往 <discord>Discord</discord> 寻求帮助。"
     }
   },
   "faqs": {
     "cause": {
-      "question": "",
-      "answer": ""
+      "question": "Deadlock Mod Manager 出现 os error 740 是什么原因？",
+      "answer": "Windows 错误 740 表示“请求的操作需要提升”。Deadlock Mod Manager 需要通过 steam.exe 启动 Deadlock，如果 steam.exe 被设置为始终以管理员身份运行，Windows 就不会允许普通权限程序启动它。"
     },
     "runAsAdmin": {
-      "question": "",
-      "answer": ""
+      "question": "我可以改为以管理员身份运行 Deadlock Mod Manager 吗？",
+      "answer": "这样做确实可以绕过错误，但我们不建议这么做。在管理员权限下安装的模组会归属于管理员账户，日后以普通身份运行时会触发“拒绝访问（os error 5）”。关闭 Steam 的管理员运行设置才是更彻底的解决方法。"
     },
     "steamAdmin": {
-      "question": "",
-      "answer": ""
+      "question": "Steam 运行 Deadlock 需要管理员权限吗？",
+      "answer": "不需要。Steam 和 Deadlock 在普通用户权限下即可正常运行。当安装或更新确实需要更高权限时，Steam 会自行弹出授权提示。"
     },
     "appUpdate": {
-      "question": "",
-      "answer": ""
+      "question": "更新应用时遇到错误 740 该怎么办？",
+      "answer": "请从 deadlockmods.app/download 下载最新安装包并直接覆盖安装。你的模组和设置都会完整保留。"
     }
   }
 }

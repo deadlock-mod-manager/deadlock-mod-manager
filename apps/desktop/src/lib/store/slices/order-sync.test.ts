@@ -8,6 +8,7 @@ import { create } from "zustand";
 import { ModStatus, type LocalMod } from "@/types/mods";
 import { createProfileId, type ProfileVpkSnapshot } from "@/types/profiles";
 import type { ModsState } from "./mods";
+import type { NextMatchSkinsState } from "./next-match-skins";
 import type { ProfilesState } from "./profiles";
 
 // Load the slices after the shared IPC/API mocks, as in profiles.test.ts.
@@ -15,10 +16,14 @@ const { createModsSlice } = await import("./mods");
 const { createProfilesSlice } = await import("./profiles");
 
 const profileId = createProfileId("default");
+type TestStore = ModsState &
+  ProfilesState &
+  Pick<NextMatchSkinsState, "ownSkinPicks">;
 const createTestStore = () => {
-  const store = create<ModsState & ProfilesState>()((set, get, api) => ({
+  const store = create<TestStore>()((set, get, api) => ({
     ...createModsSlice(set, get, api),
     ...createProfilesSlice(set, get, api),
+    ownSkinPicks: [],
   }));
   const mod: LocalMod = {
     ...modFor("42"),

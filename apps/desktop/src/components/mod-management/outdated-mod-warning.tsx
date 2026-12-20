@@ -1,5 +1,4 @@
 import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
-import { AlertTriangle } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 
 type OutdatedModWarningProps = {
@@ -17,7 +16,6 @@ export const OutdatedModWarning = ({
   if (variant === "alert") {
     return (
       <Alert className={className} variant='warning'>
-        <AlertTriangle className='h-4 w-4' />
         <AlertDescription>{warningText}</AlertDescription>
       </Alert>
     );

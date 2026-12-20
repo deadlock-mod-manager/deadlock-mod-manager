@@ -23,7 +23,6 @@ import {
   Archive,
   FileCog,
   Blocks,
-  FlagIcon,
   FolderOpen,
   GamepadIcon,
   Globe,
@@ -54,9 +53,8 @@ import AddSettingDialog from "@/components/settings/add-setting";
 import { AddonsBackupManagement } from "@/components/settings/addons-backup-management";
 import { AutoUpdateToggle } from "@/components/settings/auto-update-toggle";
 import { AutoexecSettings } from "@/components/settings/autoexec-settings";
-import { DeveloperModeToggle } from "@/components/settings/developer-mode-toggle";
-import { FeatureFlagsSettings } from "@/components/settings/feature-flags-settings";
 import { FeaturesSettings } from "@/components/settings/features-settings";
+import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { FileserverSettings } from "@/components/settings/fileserver-settings";
 import { SegmentedDownloadsToggle } from "@/components/settings/segmented-downloads-toggle";
@@ -71,11 +69,12 @@ import { AutoResetGameinfoToggle } from "@/components/settings/auto-reset-gamein
 import { AutoFixModsToggle } from "@/components/settings/auto-fix-mods-toggle";
 import { HeroParserSettings } from "@/components/settings/hero-parser-settings";
 import { HeroSkinsSettings } from "@/components/settings/hero-skins-settings";
-import { ForgeInstallToggle } from "@/components/settings/forge-install-toggle";
+import { NextMatchSettings } from "@/components/settings/next-match-settings";
+import { useWardrobeAvailable } from "@/components/wardrobe/use-wardrobe-available";
+import { BuilderSites } from "@/components/settings/builder-sites";
 import { IngestToolToggle } from "@/components/settings/ingest-tool-toggle";
 import { MatchDataOverview } from "@/components/settings/match-data-overview";
 import { LanguageSettings } from "@/components/settings/language-settings";
-import { LinuxGpuToggle } from "@/components/settings/linux-gpu-toggle";
 import { LoggingSettings } from "@/components/settings/logging-settings";
 import { MatchSyncSettings } from "@/components/settings/match-sync-settings";
 import { FeatureTipsToggle } from "@/components/settings/feature-tips-toggle";
@@ -90,6 +89,7 @@ import { RemoteInstallSettings } from "@/components/settings/remote-install-sett
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import BackgroundSettings from "@/components/settings/background-settings";
 import Section, { SectionSkeleton } from "@/components/settings/section";
+import { SkinSyncSettings } from "@/components/settings/skin-sync-settings";
 import SettingCard, {
   SettingCardSkeleton,
 } from "@/components/settings/setting-card";
@@ -107,6 +107,8 @@ import { useAnalyticsContext } from "@/contexts/analytics-context";
 import { getCustomSettings } from "@/lib/api-client";
 import { GITHUB_REPO, SortType } from "@/lib/constants";
 import logger from "@/lib/logger";
+import { nextMatchSkinsSupported } from "@/lib/next-match-skins";
+import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { usePersistedStore } from "@/lib/store";
 import type { SettingsSearchResult } from "@/lib/settings-search";
 import { cn } from "@/lib/utils";
@@ -358,13 +360,18 @@ const CustomSettings = ({ value }: { value?: string }) => {
   const { analytics } = useAnalyticsContext();
   const location = useLocation();
   const navigate = useNavigate();
+  const linkedToSwaps = location.hash === `#${HOT_SWAP_TOGGLE_ID}`;
   const initialTab =
     value ??
+    (linkedToSwaps ? "mods" : undefined) ??
     (location.state as { activeTab?: string } | null)?.activeTab ??
     "launch-options";
   const [activeTab, setActiveTab] = useState(initialTab);
   const isAutoexecEnabled = useFeatureEnabled("autoexec");
   const isSkinsEnabled = useFeatureEnabled("skins");
+  const wardrobeAvailable = useWardrobeAvailable();
+  const showSwapSettings = wardrobeAvailable && nextMatchSkinsSupported();
+  const isSquadsEnabled = useExperimentalFeature("squads");
   const minimalMode = usePersistedStore((s) => s.minimalMode);
   // A link or search can still point at the autoexec tab after it was hidden.
   const visibleTab =
@@ -375,10 +382,15 @@ const CustomSettings = ({ value }: { value?: string }) => {
   const { data: remoteInstallStatus } = useRemoteInstallStatus();
 
   useEffect(() => {
-    if (value) {
-      setActiveTab(value);
-    }
-  }, [value]);
+    setActiveTab(initialTab);
+    if (!linkedToSwaps) return;
+    const frame = requestAnimationFrame(() => {
+      const toggle = document.getElementById(HOT_SWAP_TOGGLE_ID);
+      toggle?.scrollIntoView({ block: "center" });
+      toggle?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialTab, linkedToSwaps, location.key]);
 
   const goToSearchResult = ({
     tab,
@@ -468,7 +480,11 @@ const CustomSettings = ({ value }: { value?: string }) => {
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col gap-4 overflow-hidden'>
-      <PageTitle className='shrink-0 px-4' title={t("navigation.settings")} />
+      <PageTitle
+        className='shrink-0 px-4'
+        subtitle={t("settings.subtitle")}
+        title={t("navigation.settings")}
+      />
       <Tabs
         className='flex min-h-0 flex-1 gap-6 overflow-hidden'
         defaultValue='launch-options'
@@ -571,11 +587,6 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   icon={ScrollTextIcon}
                   label={t("settings.logging")}
                   value='logging'
-                />
-                <SettingsNavItem
-                  icon={FlagIcon}
-                  label={t("settings.experimental")}
-                  value='experimental'
                 />
                 <SettingsNavItem
                   icon={Share2Icon}
@@ -706,12 +717,14 @@ const CustomSettings = ({ value }: { value?: string }) => {
               <AutoFixModsToggle />
             </Section>
 
-            {isSkinsEnabled && (
+            {(isSkinsEnabled || showSwapSettings) && (
               <Section
                 description={t("settings.heroSkinsDescription")}
+                innerClassName='flex flex-col gap-4'
                 searchId='hero-skins'
                 title={t("settings.heroSkins")}>
-                <HeroSkinsSettings />
+                {showSwapSettings && <NextMatchSettings />}
+                {isSkinsEnabled && <HeroSkinsSettings />}
               </Section>
             )}
 
@@ -780,9 +793,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
                 <TrayToggles />
                 <AutoUpdateToggle />
                 <UpdateChannelSelect />
-                <DeveloperModeToggle />
-                <ForgeInstallToggle />
-                <LinuxGpuToggle />
+                <BuilderSites />
                 <KeybindSettings />
               </div>
             </Section>
@@ -846,6 +857,15 @@ const CustomSettings = ({ value }: { value?: string }) => {
               }>
               <RemoteInstallSettings />
             </Section>
+
+            {isSquadsEnabled && (
+              <Section
+                description={t("settings.skinSyncDescription")}
+                searchId='skin-sync'
+                title={t("settings.skinSync")}>
+                <SkinSyncSettings />
+              </Section>
+            )}
           </TabsContent>
 
           <TabsContent className='mt-0 space-y-4' value='tools'>
@@ -992,17 +1012,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
               description={t("optionalFeatures.description")}
               title={t("optionalFeatures.title")}>
               <FeaturesSettings
-                onOpenExperimental={() => setActiveTab("experimental")}
-              />
-            </Section>
-          </TabsContent>
-
-          <TabsContent className='mt-0 space-y-4' value='experimental'>
-            <Section
-              description={t("featureFlags.description")}
-              title={t("featureFlags.title")}>
-              <FeatureFlagsSettings
-                onOpenFeatures={() => setActiveTab("features")}
+                onOpenExperimental={() => navigate("/experimental")}
               />
             </Section>
           </TabsContent>

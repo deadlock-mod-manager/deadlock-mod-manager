@@ -5,6 +5,10 @@ packages:
 
 overrides:
   typescript: "catalog:"
+  # @opentelemetry/api 1.10 only works with OpenTelemetry SDK v3. Sentry v10 and
+  # packages/instrumentation run SDK v2, so with 1.10 spans silently stop reaching
+  # Sentry (getsentry/sentry-javascript#25717). Drop this once every OTel SDK is on v3.
+  "@opentelemetry/api": <1.10.0
   # Next.js runs type-checking through the TypeScript JS API, which TypeScript 7 does not ship
   "@deadlock-mods/docs>typescript": ^6.0.3
   "@types/node": 22.19.15
@@ -16,7 +20,7 @@ overrides:
   react: 19.2.0
   react-dom: 19.2.0
   rollup: ">=4.60.0"
-  seroval: ">=1.6.7"
+  seroval: ">=1.6.11"
   tar: ">=7.5.13"
   "@langchain/community@<=1.1.17": ">=1.1.18"
   "@orpc/client@<=1.13.5": ">=1.13.6"
@@ -37,7 +41,6 @@ overrides:
   rolldown: 1.0.1
 
 allowBuilds:
-  "@parcel/watcher": true
   "@sentry/cli": true
   "@swc/core": true
   "@tailwindcss/oxide": true
@@ -58,6 +61,22 @@ dedupePeerDependents: true
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeExclude:
+  # Bun 1.5.0 types. Remove after 2026-12-26.
+  - "@types/bun@1.5.0"
+  - "bun-types@1.5.0"
+  # CLI alpha.7 bundles Chromium 156 without the removed ANGLE DLLs. Remove after 2026-12-20.
+  - "@tauri-apps/cli@3.0.0-alpha.7"
+  - "@tauri-apps/cli-darwin-arm64@3.0.0-alpha.7"
+  - "@tauri-apps/cli-darwin-x64@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-arm-gnueabihf@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-arm64-gnu@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-arm64-musl@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-riscv64-gnu@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-x64-gnu@3.0.0-alpha.7"
+  - "@tauri-apps/cli-linux-x64-musl@3.0.0-alpha.7"
+  - "@tauri-apps/cli-win32-arm64-msvc@3.0.0-alpha.7"
+  - "@tauri-apps/cli-win32-ia32-msvc@3.0.0-alpha.7"
+  - "@tauri-apps/cli-win32-x64-msvc@3.0.0-alpha.7"
   # CVE-2026-102989 fix (react-start 1.168.60 / start-server-core 1.169.39) is newer than the release-age window
   - "@tanstack/*"
 pmOnFail: ignore
@@ -71,13 +90,15 @@ peerDependencyRules:
     "tailwindcss-animate>tailwindcss": "3"
 
 catalog:
-  vite: ^7.3.7
+  vite: ^7.3.8
   "@isaacs/ttlcache": ^1.4.1
   "@keyv/redis": ^5.1.6
-  "@sentry/node": ^10.46.0
+  # Sentry shares the active client only across matching SDK versions.
+  "@sentry/bun": 11.27.0
+  "@sentry/core": 11.27.0
   cache-manager: ^7.2.8
   cacheable: ^2.3.4
   keyv: ^5.6.0
   typescript: ^7.0.2
   zod: ^4.6.7
-  better-auth: 1.7.11
+  better-auth: 1.7.16

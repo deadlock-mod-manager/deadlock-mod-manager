@@ -1,8 +1,11 @@
 # RFC: Deadlock Mod Packaging Format (.dmodpkg)
 
-**Status:** Draft
+**Status:** Withdrawn
 **Created:** 2025-11-10
-**Updated:** 2025-11-10
+**Updated:** 2026-12-06
+
+The `.dmodpkg` library and CLI were removed from the monorepo before the format
+was implemented. Their last source is at the `archive/dmodpkg` tag.
 **Version:** 0.3.0
 
 ---

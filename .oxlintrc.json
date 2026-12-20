@@ -22,7 +22,7 @@
     "apps/desktop/src-tauri/gen/**",
     "packages/deadlock-discord-presence/src/generated/**",
     "packages/vpk-parser/src/generated/**",
-    "packages/kv-parser/src-rs/generated/**",
+    "packages/kv-parser/src/generated/**",
     "apps/docs/.source/**",
     "infrastructure/templates/**"
   ],
@@ -47,12 +47,6 @@
     "anti-slop/no-widen-then-assert": "error"
   },
   "overrides": [
-    {
-      "files": ["apps/desktop/src/**"],
-      "rules": {
-        "anti-slop/no-backdrop-filter": "error"
-      }
-    },
     {
       "files": [
         "tools/oxlint-plugins/src/plugins/anti-slop/rules/no-runtime-typeof.ts"

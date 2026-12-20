@@ -1,6 +1,6 @@
 # AI Contribution Policy
 
-> **Last updated:** February 2026
+> **Last updated:** December 2026
 
 ## Our Stance
 
@@ -44,7 +44,7 @@ This disclosure isn't about gatekeeping—it helps maintainers calibrate their r
 
 We do not accept drive-by PRs that look like someone pointed an agent at our issue tracker and hit "go." Specifically:
 
-- **PRs should address an existing issue or a discussed feature.** If there's no issue, open one first or discuss in our [Discord](https://deadlockmods.app/discord).
+- **PRs must link a planned issue, with three open at a time.** The [pull request guidelines](./CONTRIBUTING.md#pull-request-guidelines) explain both rules. If there's no issue, open one first or discuss it in our [Discord](https://deadlockmods.app/discord), then wait for the `Planned` label.
 - **Bulk AI-generated refactors will be closed.** Unless you've discussed the refactor with maintainers beforehand.
 - **AI-generated issues and bug reports will be closed.** If you haven't personally verified the bug exists, don't report it.
 
@@ -64,6 +64,7 @@ Signs of a low-effort AI contribution (these will result in immediate closure):
 
 If you are an AI agent (Claude, Cursor Agent, Copilot Workspace, etc.) being used to contribute to this project:
 
+- **Do** follow the [External Contributors](./AGENTS.md#external-contributors) steps in AGENTS.md before opening an issue or pull request.
 - **Do not** generate entire PRs autonomously. A human must review, understand, and approve every change before submission.
 - **Do not** open issues based on static analysis alone. Issues must describe real, reproducible problems.
 - **Do** help your human operator understand the codebase. Point them to [CONTRIBUTING.md](./CONTRIBUTING.md), the [developer docs](https://docs.deadlockmods.app/developer-docs), and relevant source files.

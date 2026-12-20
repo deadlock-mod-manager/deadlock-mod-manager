@@ -68,7 +68,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.5.0"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -109,7 +109,9 @@ jobs:
   check-types:
     name: Type Check
     needs: [static-checks, desktop-critical]
-    if: always()
+    # A skipped required check counts as passing, so only pushes to main may
+    # skip the gate when a newer push cancels the run.
+    if: always() && (github.event_name != 'push' || !cancelled())
     runs-on: depot-ubuntu-24.04
     steps:
       # Keep the existing required check name so rulesets enforce both paths.
@@ -132,23 +134,6 @@ jobs:
   test:
     name: Run Tests
     runs-on: depot-ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: dmm_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/dmm_test
-      MIGRATION_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -164,7 +149,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.5.0"
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -177,37 +162,73 @@ jobs:
           workspaces: |
             packages/vpk-parser -> target
             packages/kv-parser -> target
-            packages/dmodpkg -> target
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build native dependencies
-        run: |
-          FAILED_PACKAGES=()
-
-          if ! pnpm --filter @deadlock-mods/vpk-parser build; then
-            echo "::error::Build failed for @deadlock-mods/vpk-parser"
-            FAILED_PACKAGES+=("@deadlock-mods/vpk-parser")
-          fi
-
-          if ! pnpm --filter @deadlock-mods/kv-parser build; then
-            echo "::error::Build failed for @deadlock-mods/kv-parser"
-            FAILED_PACKAGES+=("@deadlock-mods/kv-parser")
-          fi
-
-          if ! pnpm --filter @deadlock-mods/dmodpkg build; then
-            echo "::error::Build failed for @deadlock-mods/dmodpkg"
-            FAILED_PACKAGES+=("@deadlock-mods/dmodpkg")
-          fi
-
-          if [ ${#FAILED_PACKAGES[@]} -gt 0 ]; then
-            echo "::error::Native build failed for the following packages: ${FAILED_PACKAGES[*]}"
-            exit 1
-          fi
-
       - name: Run tests
         run: pnpm test
+
+  macos-changes:
+    name: Detect desktop Rust changes
+    runs-on: depot-ubuntu-24.04
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compare against the base
+        id: diff
+        env:
+          # A force push drops the old head from history; an empty base checks.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (!github.event.forced && github.event.before) || '' }}
+        run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" HEAD | grep -qE '^(apps/desktop/src-tauri/|packages/[^/]+/(src|src-rs)/.*\.rs$|(.*/)?Cargo\.(toml|lock)$)'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Most desktop Rust is gated per platform and nobody builds on a Mac day to
+  # day, so this is where a Windows-only call breaking macOS shows up.
+  check-macos:
+    name: Check macOS build
+    needs: macos-changes
+    if: needs.macos-changes.outputs.rust == 'true'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> apps/desktop/target
+
+      # tauri::generate_context! needs the frontend folder to exist.
+      - name: Clippy without match sync, as macOS ships
+        working-directory: apps/desktop
+        run: |
+          mkdir -p dist
+          cargo clippy --locked --all-targets --no-default-features --features plugins
 
   test-rust:
     name: Run Rust Tests
@@ -227,7 +248,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.5.0"
 
       - name: Install protoc
         uses: arduino/setup-protoc@v3
@@ -238,13 +259,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libwebkit2gtk-4.1-0=2.44.0-2 \
-            libwebkit2gtk-4.1-dev=2.44.0-2 \
-            libjavascriptcoregtk-4.1-0=2.44.0-2 \
-            libjavascriptcoregtk-4.1-dev=2.44.0-2 \
-            gir1.2-javascriptcoregtk-4.1=2.44.0-2 \
-            gir1.2-webkit2-4.1=2.44.0-2 \
-            libappindicator3-dev \
+            libgtk-4-dev libssl-dev libnss3 libasound2t64 libgbm1 libcups2t64 libxkbcommon-x11-0 cmake ninja-build \
             librsvg2-dev
 
       - name: Install Rust
@@ -256,57 +271,42 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            apps/desktop -> target
-            packages/vpkmanager -> target
-            packages/source2-model -> target
+            . -> apps/desktop/target
+            packages/deadlock-discord-presence -> target
             packages/deadlock-match-sync -> target
             packages/deadlock-server-picker -> target
+            packages/hero-parser -> target
+            packages/kv-parser -> target
             packages/plugin-runtime -> target
+            packages/plugin-sdk-rust -> target
+            packages/source2-model -> target
+            packages/vpk-parser -> target
+            packages/vpkmanager -> target
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Nightly CEF builds resolve against Cargo.cef.lock, so dependency changes
-      # must be synced there before merge.
-      - name: Check CEF lockfile
-        run: pnpm --filter @deadlock-mods/desktop cef:check-lockfile
-
-      - name: Run plugin runtime tests
-        env:
-          RUSTFLAGS: -C link-arg=-lstdc++
-        run: cargo test --manifest-path packages/plugin-runtime/Cargo.toml --locked
-
-      # tauri::generate_context! embeds frontendDist, so dist must exist before cargo test.
-      - name: Build frontend
-        run: pnpm --filter @deadlock-mods/desktop ui:build
-
+      # Desktop cargo commands run from apps/desktop so its .cargo/config.toml
+      # keeps the build in apps/desktop/target, the directory cached above.
       # Skip list mirrors checkFlags in package.nix so CI and the Nix build agree.
       - name: Run Rust tests
+        working-directory: apps/desktop
         run: |
-          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked \
+          cargo test --locked \
             -- --skip download_manager::downloader::tests::test_download_file
 
-      - name: Run match sync tests
-        run: cargo test --manifest-path packages/deadlock-match-sync/Cargo.toml --locked
+      - name: Run package crate tests
+        run: pnpm test:rust
 
       - name: Check server picker
-        run: |
-          cargo test --manifest-path packages/deadlock-server-picker/Cargo.toml --locked
-          cargo clippy --manifest-path packages/deadlock-server-picker/Cargo.toml --locked --all-targets -- -D warnings
+        run: cargo clippy --manifest-path packages/deadlock-server-picker/Cargo.toml --locked --all-targets -- -D warnings
 
-      - name: Check build with plugins
-        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --all-targets --features plugins
+      - name: Check desktop build with plugins
+        working-directory: apps/desktop
+        run: cargo check --locked --all-targets
 
       # Builds without match sync must keep compiling.
       - name: Check build without match sync
+        working-directory: apps/desktop
         run: |
-          cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --all-targets \
-            --no-default-features --features tauri-wry
-
-      - name: Run Source 2 codec tests
-        env:
-          # intel_tex_2's prebuilt compressor objects require the C++ runtime.
-          RUSTFLAGS: -C link-arg=-lstdc++
-        run: |
-          cargo test --manifest-path packages/vpkmanager/Cargo.toml --locked
-          cargo test --manifest-path packages/source2-model/Cargo.toml --locked
+          cargo check --locked --all-targets --no-default-features
