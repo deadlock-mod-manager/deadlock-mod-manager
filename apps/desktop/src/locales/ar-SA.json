@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "المُفضلات",
-    "subtitle": "المودات التي تم حفظها للعودة إليها لاحقاً.",
     "add": "إضافة إلى المفضلات",
     "remove": "الإزالة من المفضلة",
     "favorite": "المفضلة",
-    "favorited": "تم تفضيلها",
-    "back": "العودة إلى متجر المودات",
-    "emptyTitle": "لا توجد مفضلات حتى الآن",
-    "emptyDescription": "اضغط على النجم على أي بطاقة مود لحفظها هنا لاحقاً."
+    "favorited": "تم تفضيلها"
   },
   "navigation": {
     "dashboard": "لوحة التحكم",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

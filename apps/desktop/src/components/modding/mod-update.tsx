@@ -15,7 +15,7 @@ export const ModUpdate = () => {
     <div
       key={target?.remoteId || target?.id}
       className='h-full overflow-y-auto [container:modding/inline-size]'>
-      <div className='mx-auto max-w-screen-2xl space-y-5 px-7 pb-7 text-sm'>
+      <div className='mx-auto max-w-screen-2xl space-y-5 px-4 pb-7 text-sm'>
         <TargetPicker
           mods={mods}
           target={target}

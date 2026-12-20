@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Избранные",
-    "subtitle": "Моды, которые вы сохранили для повторного посещения.",
     "add": "Добавить в избранное",
     "remove": "Удалить из избранного",
     "favorite": "",
-    "favorited": "",
-    "back": "Вернуться к поиску модов",
-    "emptyTitle": "В избранных пока ничего нет",
-    "emptyDescription": "Нажмите на звездочку на любом моде, чтобы сохранить его здесь."
+    "favorited": ""
   },
   "navigation": {
     "dashboard": "Главная",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

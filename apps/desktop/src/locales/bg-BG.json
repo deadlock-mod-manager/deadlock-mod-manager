@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Любими",
-    "subtitle": "Модове, които сте запазили за по-късно.",
     "add": "Добавяне към любими",
     "remove": "Премахване от любими",
     "favorite": "Любим",
-    "favorited": "Любим",
-    "back": "Обратно към магазина за модове",
-    "emptyTitle": "Още няма любими",
-    "emptyDescription": "Цъкнете звездата на който и да е мод за да го запазите тук за по-късно"
+    "favorited": "Любим"
   },
   "navigation": {
     "dashboard": "Табло за управление",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

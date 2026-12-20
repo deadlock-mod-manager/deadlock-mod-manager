@@ -78,7 +78,7 @@ export const BuildSource = ({
         {!path ? (
           <>
             <div>
-              <h2 className='font-["Forevs_Demo"] font-bold text-3xl leading-tight'>
+              <h2 className='font-heading font-bold text-3xl leading-tight'>
                 {t("modding.drop")}
               </h2>
               <p className='mt-2 max-w-[62ch] text-pretty text-muted-foreground leading-relaxed'>
@@ -128,7 +128,7 @@ export const BuildSource = ({
                   )}
                 </div>
               )}
-              <h2 className='max-w-full truncate font-["Forevs_Demo"] font-bold text-2xl'>
+              <h2 className='max-w-full truncate font-heading font-bold text-2xl'>
                 {active?.hero ?? t("modding.build")}
               </h2>
               <BuildFileMenu

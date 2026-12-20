@@ -17,11 +17,13 @@ import { SourcePageHeader } from "@/components/source-directory/source-page-head
 import { SourcePreviewCatalog } from "@/components/source-directory/source-preview-catalog";
 import { useNativeSources } from "@/lib/mod-sources";
 import { useSourceDirectory } from "@/hooks/use-source-directory";
+import { useToolbarBackLink } from "@/hooks/use-toolbar-back-button";
 import { findEnrolledSource } from "@/lib/source-directory/utils";
 
 const SourcePage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  useToolbarBackLink("/sources", t("sourceDirectory.backToDirectory"));
   const id = useParams().id ?? "";
   const directory = useSourceDirectory();
   const enrolled = useNativeSources();

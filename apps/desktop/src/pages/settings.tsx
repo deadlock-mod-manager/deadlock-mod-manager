@@ -482,7 +482,11 @@ const CustomSettings = ({ value }: { value?: string }) => {
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col gap-4 overflow-hidden'>
-      <PageTitle className='shrink-0 px-4' title={t("navigation.settings")} />
+      <PageTitle
+        className='shrink-0 px-4'
+        subtitle={t("settings.subtitle")}
+        title={t("navigation.settings")}
+      />
       <Tabs
         className='flex min-h-0 flex-1 gap-6 overflow-hidden'
         defaultValue='launch-options'

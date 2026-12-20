@@ -81,13 +81,13 @@ const Dashboard = () => {
   return (
     <div className='relative z-10 flex h-full w-full flex-col gap-3'>
       <AnnouncementsTicker />
-      <div className='px-6'>
+      <div className='px-4'>
         <PageTitle
           subtitle={t("dashboard.subtitle")}
           title={t("dashboard.title")}
         />
       </div>
-      <div className='flex-1 space-y-8 overflow-y-auto overflow-x-hidden px-6 pb-8 pr-2'>
+      <div className='flex-1 space-y-8 overflow-y-auto overflow-x-hidden px-4 pb-8 pr-2'>
         <FeaturedModsCarousel
           isLoading={
             isPending ||

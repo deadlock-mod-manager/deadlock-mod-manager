@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Абраныя",
-    "subtitle": "Моды, якія вы захавалі, каб вярнуцца да іх пазней.",
     "add": "Дадаць у абранае",
     "remove": "Выдаліць з абранага",
     "favorite": "Абранае",
-    "favorited": "Абраць",
-    "back": "Назад у краму модаў",
-    "emptyTitle": "Пакуль няма абранага",
-    "emptyDescription": "Націсніце на зорачку на любой картцы мода, каб захаваць яго тут на потым."
+    "favorited": "Абраць"
   },
   "navigation": {
     "dashboard": "Панэль кіравання",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

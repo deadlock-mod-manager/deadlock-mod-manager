@@ -1,7 +1,6 @@
 import type { SourceDirectoryEntryDto } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
-  ArrowLeftIcon,
   ArrowSquareOutIcon,
   CheckCircleIcon,
   ClockIcon,
@@ -14,7 +13,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import logger from "@/lib/logger";
 import { isHttpsUrl, sourceHost } from "@/lib/source-directory/utils";
 import { formatCompact } from "@/lib/stats/format";
@@ -22,6 +21,7 @@ import type { NativeSourceSummary } from "@/types/generated/NativeSourceSummary"
 import { SourceDirectoryIcon } from "./source-directory-icon";
 import { SourceReportDialog } from "./source-report-dialog";
 import { VerifiedBadge } from "./verified-badge";
+import PageHeading from "@/components/shared/page-heading";
 
 interface SourcePageHeaderProps {
   entry: SourceDirectoryEntryDto;
@@ -45,20 +45,6 @@ export const SourcePageHeader = ({
 
   return (
     <header className='space-y-4'>
-      <nav
-        aria-label={t("sourceDirectory.breadcrumb")}
-        className='flex items-center gap-2 text-muted-foreground text-sm'>
-        <Link
-          className='flex items-center gap-1.5 hover:text-foreground'
-          to='/sources'>
-          <ArrowLeftIcon aria-hidden className='size-3.5' />
-          {t("navigation.modSources")}
-        </Link>
-        <span aria-hidden>/</span>
-        <span aria-current='page' className='truncate text-foreground'>
-          {entry.name}
-        </span>
-      </nav>
       <div className='flex flex-wrap items-start gap-4'>
         <SourceDirectoryIcon
           className='size-14 text-2xl'
@@ -67,7 +53,7 @@ export const SourcePageHeader = ({
         />
         <div className='min-w-0 flex-1 space-y-2'>
           <div className='flex flex-wrap items-center gap-3'>
-            <h1 className='font-bold text-2xl'>{entry.name}</h1>
+            <PageHeading>{entry.name}</PageHeading>
             {entry.verified && <VerifiedBadge />}
           </div>
           <button

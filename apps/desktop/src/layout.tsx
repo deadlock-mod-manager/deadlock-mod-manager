@@ -19,7 +19,6 @@ import { Titlebar } from "./components/layout/titlebar";
 import { WhatsNewDialog } from "./components/layout/whats-new-dialog";
 import { WindowResizeHandles } from "./components/layout/window-controls/window-resize-handles";
 import { GlobalAudioPlayer } from "./components/global-audio-player";
-import { ScrollBackButtonProvider } from "./contexts/scroll-back-button-context";
 import { useExternalPluginNotifications } from "./hooks/use-external-plugins";
 import { usePageTracking } from "./hooks/use-page-tracking";
 import { useWhatsNew } from "./hooks/use-whats-new";
@@ -36,24 +35,22 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
     <>
       <div className='flex h-screen w-screen flex-col overflow-hidden'>
-        <ScrollBackButtonProvider>
-          <SidebarProvider className='flex min-h-0 flex-1 flex-col overflow-hidden'>
-            <Titlebar />
-            <GameConfigBanner />
-            <BisectRenderer />
-            <div className='relative flex min-h-0 flex-1 overflow-hidden'>
-              <AppSidebar />
-              <SidebarInset className='flex min-h-0 flex-1 flex-col'>
-                <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
-                  <CatalogSyncProgress />
-                  {children}
-                </div>
-              </SidebarInset>
-              <LaunchOverlay />
-            </div>
-            <BottomBar />
-          </SidebarProvider>
-        </ScrollBackButtonProvider>
+        <SidebarProvider className='flex min-h-0 flex-1 flex-col overflow-hidden'>
+          <Titlebar />
+          <GameConfigBanner />
+          <BisectRenderer />
+          <div className='relative flex min-h-0 flex-1 overflow-hidden'>
+            <AppSidebar />
+            <SidebarInset className='flex min-h-0 flex-1 flex-col'>
+              <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
+                <CatalogSyncProgress />
+                {children}
+              </div>
+            </SidebarInset>
+            <LaunchOverlay />
+          </div>
+          <BottomBar />
+        </SidebarProvider>
       </div>
       <Toaster
         offset={{ top: 52, right: 16, bottom: 44 }}

@@ -307,7 +307,11 @@ const Skins = () => {
   return (
     <div className='flex h-full w-full flex-col overflow-hidden px-4 pb-4 [container:skins/inline-size]'>
       <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4'>
-        <PageTitle className='pt-0' title={t("skins.title")} />
+        <PageTitle
+          className='pt-0'
+          subtitle={t("skins.subtitle")}
+          title={t("skins.title")}
+        />
         <SkinSettingsPopover
           groups={groups}
           heroHasSkins={selectedGroup.skins.length > 0}

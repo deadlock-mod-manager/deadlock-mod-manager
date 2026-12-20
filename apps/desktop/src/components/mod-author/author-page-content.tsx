@@ -1,5 +1,3 @@
-import { Button } from "@deadlock-mods/ui/components/button";
-import { ArrowLeft } from "@deadlock-mods/ui/icons";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import ModCard from "@/components/mod-browsing/mod-card";
@@ -37,20 +35,7 @@ export const AuthorPageContent = ({ authorId }: { authorId: string }) => {
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col px-4'>
-      <div className='mb-4 flex items-center pt-2'>
-        <Button
-          className='flex items-center gap-1'
-          onClick={goBack}
-          size='sm'
-          variant='ghost'>
-          <ArrowLeft className='h-4 w-4' />
-          <span className='max-w-96 truncate' title={backLabel}>
-            {backLabel}
-          </span>
-        </Button>
-      </div>
-
-      <div className='min-h-0 flex-1 overflow-auto pb-24'>
+      <div className='min-h-0 flex-1 overflow-auto pt-4 pb-24'>
         <AuthorProfileHeader author={author} mods={authorMods} />
 
         <div className='mb-4 flex flex-wrap items-center justify-between gap-4'>

@@ -171,7 +171,6 @@
 ["files","apps/desktop/src/components/my-mods/analysis-progress-indicator.tsx",[["","apps/desktop/src/components/my-mods/analysis-progress-indicator.tsx"]]]
 ["files","apps/desktop/src/components/topbar/topbar-menu.tsx",[["","apps/desktop/src/components/topbar/topbar-menu.tsx"]]]
 ["files","apps/desktop/src/hooks/use-mobile.tsx",[["","apps/desktop/src/hooks/use-mobile.tsx"]]]
-["files","apps/desktop/src/pages/favorites.tsx",[["","apps/desktop/src/pages/favorites.tsx"]]]
 ["files","apps/desktop/src/plugins/themes/custom/custom.tsx",[["","apps/desktop/src/plugins/themes/custom/custom.tsx"]]]
 ["files","apps/desktop/src/plugins/themes/pre-defined/bloodmoon/ui-elements.tsx",[["","apps/desktop/src/plugins/themes/pre-defined/bloodmoon/ui-elements.tsx"]]]
 ["files","apps/desktop/src/plugins/themes/pre-defined/deadlock-api/index.ts",[["","apps/desktop/src/plugins/themes/pre-defined/deadlock-api/index.ts"]]]

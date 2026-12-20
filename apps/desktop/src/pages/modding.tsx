@@ -52,9 +52,9 @@ const Modding = ({ foundry = false }: { foundry?: boolean }) => {
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <header className='flex shrink-0 flex-wrap items-center justify-between gap-3 px-7 py-4'>
+      <header className='flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-4'>
         <PageTitle
-          className='min-w-0 flex-1 basis-72 gap-1 pt-0 text-[13px]'
+          className='min-w-0 flex-1 basis-72 pt-0'
           title={t("modding.title")}
           subtitle={t(subtitle)}
         />

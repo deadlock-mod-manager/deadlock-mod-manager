@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "",
-    "subtitle": "",
     "add": "",
     "remove": "",
     "favorite": "",
-    "favorited": "",
-    "back": "",
-    "emptyTitle": "",
-    "emptyDescription": ""
+    "favorited": ""
   },
   "navigation": {
     "dashboard": "แดชบอร์ด",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

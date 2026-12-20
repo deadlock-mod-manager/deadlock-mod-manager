@@ -8,7 +8,7 @@ export const BuildHistory = () => {
   if (!history.length) return null;
   return (
     <section className='min-w-0'>
-      <h2 className='mb-2 font-["Forevs_Demo"] font-bold text-xl'>
+      <h2 className='mb-2 font-heading font-bold text-xl'>
         {t("modding.history")}
       </h2>
       <ul className='divide-y divide-border/70 text-[13px]'>

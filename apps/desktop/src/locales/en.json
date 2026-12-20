@@ -187,7 +187,6 @@
     "notListedTitle": "This source isn't listed",
     "notListedDescription": "It may have been removed from the directory. Sources you already added keep working.",
     "backToDirectory": "Back to Mod Sources",
-    "breadcrumb": "Breadcrumb",
     "report": "Report",
     "reportTitle": "Report {{name}}",
     "reportDescription": "Tell us what's wrong with this listing. If several people report it, we'll hide it until a moderator reviews it.",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Favorites",
-    "subtitle": "Mods you've saved to revisit later.",
     "add": "Add to favorites",
     "remove": "Remove from favorites",
     "favorite": "Favorite",
-    "favorited": "Favorited",
-    "back": "Back to Mods Store",
-    "emptyTitle": "No favorites yet",
-    "emptyDescription": "Tap the star on any mod card to save it here for later."
+    "favorited": "Favorited"
   },
   "navigation": {
     "dashboard": "Dashboard",
@@ -5575,6 +5570,7 @@
     }
   },
   "settings": {
+    "subtitle": "Set up the game, your mods and how the app behaves",
     "searchPlaceholder": "Search settings",
     "searchNoResults": "No matching settings",
     "language": "Language",
@@ -6546,7 +6542,6 @@
   },
   "contributors": {
     "title": "Contributors",
-    "back": "Back",
     "subtitle": "Deadlock Mod Manager is built by a team and a community. Thank you to everyone who has helped.",
     "coreTeam": "Core team",
     "coreTeamDescription": "The people who build, review and maintain the mod manager day to day.",

@@ -63,7 +63,7 @@ export const TargetPicker = ({
     <section className='min-w-0'>
       <header className='sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-background pb-4'>
         <div className='min-w-0 flex-1 basis-80 space-y-1'>
-          <h2 className='flex items-baseline gap-2 font-["Forevs_Demo"] font-bold text-xl'>
+          <h2 className='flex items-baseline gap-2 font-heading font-bold text-xl'>
             {t("modding.library")}
             <span className='font-sans font-medium text-muted-foreground text-sm tabular-nums'>
               {results.length}

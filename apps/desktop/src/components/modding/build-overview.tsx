@@ -23,9 +23,7 @@ export const BuildOverview = ({ live }: { live: boolean }) => {
 
   return (
     <section className='space-y-3 lg:space-y-4'>
-      <h2 className='font-["Forevs_Demo"] font-bold text-xl'>
-        {t("modding.preview")}
-      </h2>
+      <h2 className='font-heading font-bold text-xl'>{t("modding.preview")}</h2>
       <ol className={cn("grid gap-y-5", !live && "modding-steps-horizontal")}>
         {visibleSteps.map(({ icon: Icon, title, hint }, index) => (
           <li key={title} className='relative flex items-start gap-3'>

@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Favoriten",
-    "subtitle": "Mods, die du gespeichert hast, um sie später erneut anzusehen.",
     "add": "Zu Favoriten hinzufügen",
     "remove": "Aus Favoriten entfernen",
     "favorite": "Favorit",
-    "favorited": "Favorisiert",
-    "back": "Zurück zum Mods Store",
-    "emptyTitle": "Noch keine Favoriten",
-    "emptyDescription": "Tippe auf den Stern bei einer belieben Mod-Karte, um ihn für später zu speichern."
+    "favorited": "Favorisiert"
   },
   "navigation": {
     "dashboard": "Dashboard",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

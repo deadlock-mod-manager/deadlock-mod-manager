@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Ulubione",
-    "subtitle": "Modyfikacje, które zapisałeś(aś) aby ponownie sprawdzić później.",
     "add": "Dodaj do ulubionych",
     "remove": "Usuń z ulubionych",
     "favorite": "Dodaj do ulubionych",
-    "favorited": "Ulubione",
-    "back": "Powrót do sklepu modów",
-    "emptyTitle": "Brak ulubionych",
-    "emptyDescription": "Naciśnij gwiazdkę na karcie moda, aby zapisać ją na później."
+    "favorited": "Ulubione"
   },
   "navigation": {
     "dashboard": "Panel",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

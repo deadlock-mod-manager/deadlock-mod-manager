@@ -124,6 +124,7 @@ import { ViewMode } from "@/lib/store/slices/ui";
 import { ToolbarGroup } from "@/components/shared/toolbar-group";
 import { ViewModeToggle } from "@/components/shared/view-mode-toggle";
 import { ModsList } from "@/components/my-mods/library/mods-list";
+import PageHeading from "@/components/shared/page-heading";
 
 const PAGE_SIZE = 20;
 
@@ -570,9 +571,9 @@ const MyMods = () => {
       <div className='flex shrink-0 flex-col gap-3 pt-4 pb-2 xl:flex-row xl:items-start xl:gap-4'>
         <div className='flex min-w-0 flex-col xl:shrink-0'>
           <div className='flex flex-wrap items-center gap-2'>
-            <h1 className='text-2xl font-semibold tracking-tight text-balance'>
+            <PageHeading className='text-balance'>
               {t("navigation.myMods")}
-            </h1>
+            </PageHeading>
             <Tooltip>
               <HintAnchor
                 align='start'

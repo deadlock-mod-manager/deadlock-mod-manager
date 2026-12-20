@@ -40,6 +40,7 @@ import {
   useRankAssets,
 } from "@/hooks/use-player-stats";
 import { useSelectedSteamAccount } from "@/hooks/use-steam-accounts";
+import { useToolbarBackLink } from "@/hooks/use-toolbar-back-button";
 import type {
   MatchHistoryEntry,
   MatchMetadata,
@@ -211,6 +212,7 @@ const MatchSkeleton = () => (
 /** One match on its own page: what happened, what was built, and who was there. */
 const StatsMatch = () => {
   const { t } = useTranslation();
+  useToolbarBackLink("/stats", t("stats.match.backToStats"));
   const matchId = Number(useParams().matchId);
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get("view");

@@ -9,6 +9,7 @@ import { DmmConnect } from "./dmm-connect";
 import { SquadList } from "./squad-list";
 import { SquadsSessionProvider } from "./squads-session-provider";
 import { SyncConnect } from "./sync-connect";
+import PageHeading from "@/components/shared/page-heading";
 
 export const SquadsServer = ({ serverOrigin }: { serverOrigin: string }) => {
   const { t } = useTranslation();
@@ -28,9 +29,9 @@ export const SquadsServer = ({ serverOrigin }: { serverOrigin: string }) => {
 
   return (
     <>
-      <h1 className='font-bold text-[26px] leading-tight'>
+      <PageHeading className='leading-tight'>
         {t("squads.page.title")}
-      </h1>
+      </PageHeading>
       {!status.isPending &&
         (dmm ? <DmmConnect /> : <SyncConnect serverOrigin={serverOrigin} />)}
     </>

@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Favoris",
-    "subtitle": "Mods enregistrés pour mieux les trouver.",
     "add": "Ajouter à votre liste de favoris",
     "remove": "Supprimer des favoris",
     "favorite": "Ajouter aux favoris",
-    "favorited": "Favori",
-    "back": "",
-    "emptyTitle": "Aucun favori",
-    "emptyDescription": "Cliquez l'étoile sur n'importe quel mod pour l'enregistrer ici."
+    "favorited": "Favori"
   },
   "navigation": {
     "dashboard": "Tableau de bord",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "",
-    "back": "",
     "subtitle": "",
     "coreTeam": "",
     "coreTeamDescription": "",

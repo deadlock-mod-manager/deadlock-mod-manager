@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Favoriler",
-    "subtitle": "Daha sonra tekrar bakmak için kaydettiğiniz modlar.",
     "add": "Favorilere ekle",
     "remove": "Favorilerden kaldır",
     "favorite": "Favori",
-    "favorited": "Favorilere eklendi",
-    "back": "Mod Mağazasına Dön",
-    "emptyTitle": "Henüz favori yok",
-    "emptyDescription": "Daha sonra burada bulmak için bir mod kartındaki yıldıza dokunun."
+    "favorited": "Favorilere eklendi"
   },
   "navigation": {
     "dashboard": "Gösterge Paneli",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "Katkıda bulunanlar",
-    "back": "Geri",
     "subtitle": "Deadlock Mod Manager, bir ekip ve topluluk tarafından geliştiriliyor. Yardım eden herkese teşekkürler.",
     "coreTeam": "Çekirdek ekip",
     "coreTeamDescription": "Mod yöneticisini her gün geliştiren, inceleyen ve bakımını yapan kişiler.",

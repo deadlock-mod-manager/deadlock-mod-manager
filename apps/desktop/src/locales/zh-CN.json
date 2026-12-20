@@ -187,7 +187,6 @@
     "notListedTitle": "此来源未收录在目录中",
     "notListedDescription": "它可能已从目录中移除。你已添加的来源仍可正常使用。",
     "backToDirectory": "返回模组来源",
-    "breadcrumb": "面包屑导航",
     "report": "举报",
     "reportTitle": "举报 {{name}}",
     "reportDescription": "请告诉我们此条目存在的问题。如果有多人举报，我们将在管理员审核前暂时隐藏该条目。",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "收藏夹",
-    "subtitle": "已保存的模组。",
     "add": "添加至收藏夹",
     "remove": "从收藏夹中删除",
     "favorite": "收藏",
-    "favorited": "已收藏",
-    "back": "返回模组商店",
-    "emptyTitle": "暂无收藏",
-    "emptyDescription": "点击任意模组上的星标，即可将其保存到此处。"
+    "favorited": "已收藏"
   },
   "navigation": {
     "dashboard": "主页",
@@ -6534,7 +6529,6 @@
   },
   "contributors": {
     "title": "贡献者",
-    "back": "返回",
     "subtitle": "Deadlock Mod Manager 由核心团队与社区共同打造。感谢每一位提供帮助的人。",
     "coreTeam": "核心团队",
     "coreTeamDescription": "日常负责开发、审核与维护模组管理器的成员。",

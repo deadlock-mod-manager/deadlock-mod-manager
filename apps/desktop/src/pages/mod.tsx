@@ -8,7 +8,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@deadlock-mods/ui/components/tabs";
-import { ArrowLeft, Settings, Trash } from "@deadlock-mods/ui/icons";
+import { Settings, Trash } from "@deadlock-mods/ui/icons";
 import {
   ChatCircleIcon,
   ClockCounterClockwiseIcon,
@@ -63,6 +63,7 @@ import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useMod } from "@/hooks/use-mod";
 import { useLocalModThumbnail } from "@/hooks/use-local-mod-thumbnail";
 import { useModDetailNavigation } from "@/hooks/use-mod-detail-navigation";
+import { useToolbarBackButton } from "@/hooks/use-toolbar-back-button";
 import { useResolvedDependencies } from "@/hooks/use-mod-dependencies";
 import {
   useActiveProfileFolder,
@@ -72,7 +73,6 @@ import { useModOptions } from "@/hooks/use-mod-options";
 import { useModDownloads } from "@/hooks/use-mod-downloads";
 import { useReportCounts } from "@/hooks/use-report-counts";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
-import { useScrollBackButton } from "@/hooks/use-scroll-back-button";
 import useUninstall from "@/hooks/use-uninstall";
 import { getErrorMessage } from "@/lib/errors";
 import { isLocalMod } from "@/lib/mods/installed-helpers";
@@ -94,8 +94,6 @@ const Mod = () => {
   const { collection, backLabel, goBack, analyticsEntryPoint } =
     useModDetailNavigation();
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const backButtonRef = useRef<HTMLButtonElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [selectedTab, setSelectedTab] = useState({
     modId: "",
@@ -104,15 +102,7 @@ const Mod = () => {
 
   const { data: mod, error, isLoading } = useMod(params.id);
 
-  const isModPageReady = !isLoading && !!mod;
-
-  useScrollBackButton({
-    threshold: 100,
-    enabled: isModPageReady,
-    scrollContainerRef,
-    sentinelRef: backButtonRef,
-    onBackClick: goBack,
-  });
+  useToolbarBackButton(goBack, backLabel);
 
   const isGameBananaMod =
     !!params.id && parseSubmissionSlug(params.id)?.provider === "gamebanana";
@@ -268,19 +258,6 @@ const Mod = () => {
       <ErrorBoundary>
         <div className='w-full overflow-y-auto overflow-x-hidden px-4'>
           <div className='container mx-auto max-w-6xl space-y-6 py-6'>
-            <div className='mb-4 flex items-center justify-between'>
-              <Button
-                className='flex items-center gap-1'
-                onClick={goBack}
-                size='sm'
-                variant='ghost'>
-                <ArrowLeft className='h-4 w-4' />
-                <span className='max-w-96 truncate' title={backLabel}>
-                  {backLabel}
-                </span>
-              </Button>
-            </div>
-
             <Alert>
               <Warning className='h-6 w-6' />
               <AlertDescription className='flex flex-grow flex-row items-center justify-between gap-2'>
@@ -357,23 +334,8 @@ const Mod = () => {
 
   return (
     <ErrorBoundary>
-      <div
-        ref={scrollContainerRef}
-        className='w-full overflow-y-auto overflow-x-hidden px-4 will-change-transform'>
+      <div className='w-full overflow-y-auto overflow-x-hidden px-4 will-change-transform'>
         <div className='container mx-auto max-w-6xl space-y-6 py-6'>
-          <div className='mb-4 flex items-center justify-between'>
-            <Button
-              ref={backButtonRef}
-              className='flex items-center gap-1'
-              onClick={goBack}
-              size='sm'
-              variant='ghost'>
-              <ArrowLeft className='h-4 w-4' />
-              <span className='max-w-96 truncate' title={backLabel}>
-                {backLabel}
-              </span>
-            </Button>
-          </div>
           {configListingKind && isGameBananaMod && (
             <div className='mb-4'>
               <ConfigListingNotice

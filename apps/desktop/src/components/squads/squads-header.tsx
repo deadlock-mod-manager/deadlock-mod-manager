@@ -12,6 +12,7 @@ import { RecheckServerButton } from "./recheck-server-button";
 import { ShareSkinsSwitch } from "./share-skins-switch";
 import { SquadSettingsSheet } from "./squad-settings-sheet";
 import { useSquadsSession } from "./squads-session-context";
+import PageHeading from "@/components/shared/page-heading";
 
 const DOT_CLASS = {
   checking: "bg-muted-foreground/40",
@@ -54,9 +55,9 @@ export const SquadsHeader = ({
   return (
     <div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-3'>
       <div className='flex min-w-0 flex-col gap-1.5'>
-        <h1 className='font-bold text-[26px] leading-8'>
+        <PageHeading className='leading-8'>
           {t("squads.page.title")}
-        </h1>
+        </PageHeading>
         <div className='flex min-h-5 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground'>
           <p className='flex min-w-0 items-center gap-2.5' role='status'>
             <span

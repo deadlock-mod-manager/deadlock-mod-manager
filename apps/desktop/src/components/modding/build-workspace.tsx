@@ -20,7 +20,7 @@ export const BuildWorkspace = () => {
   const active = bench?.source === path ? bench : null;
   return (
     <div className='h-full overflow-y-auto [container:modding/inline-size]'>
-      <div className='mx-auto flex max-w-screen-2xl flex-col gap-5 px-7 pb-4 lg:gap-7 lg:pb-7 text-sm'>
+      <div className='mx-auto flex max-w-screen-2xl flex-col gap-5 px-4 pb-4 lg:gap-7 lg:pb-7 text-sm'>
         {bench && !active && (
           <Button
             className='self-start'
