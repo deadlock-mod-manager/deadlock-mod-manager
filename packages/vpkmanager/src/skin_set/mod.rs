@@ -215,7 +215,7 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
     let skin_count = donors.len() + 1;
 
     // Mirrored skeletons: stock first so its copies take the lowest indices.
-    let mut skeletons = Skeletons::new(&stock.data, &vnmskel)?;
+    let mut skeletons = Skeletons::new(&stock.data, &vnmskel, cycle[0])?;
     let mut stock_used = BTreeSet::new();
     for i in 0..stock.mesh_count()? {
         stock_used.extend(
@@ -295,7 +295,6 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
     let all_clips = game.clips();
     let (template_path, template) = template_clip(game, &all_clips, &skeleton_path)?;
     let skeleton_marker = skeleton_path.as_bytes();
-    let default_skin = cycle[0];
     for clip in all_clips {
         let Some(raw) = game.read(&clip) else {
             continue;
@@ -310,10 +309,7 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
         if clips::skeleton_of(&raw)? != skeleton_path {
             continue;
         }
-        files.insert(
-            clip,
-            clips::pad_gates(&raw, &template, &skeletons, default_skin)?,
-        );
+        files.insert(clip, clips::pad_gates(&raw, &template, &skeletons)?);
         report.clips += 1;
     }
     let template_raw = read(game, &template_path)?;

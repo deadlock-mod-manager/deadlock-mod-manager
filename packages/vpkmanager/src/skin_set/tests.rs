@@ -43,6 +43,63 @@ fn donor_only_bones_map_to_their_nearest_stock_ancestor() {
 }
 
 #[test]
+fn unsampled_gates_show_only_the_first_skin() {
+    let document = |root| Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root,
+    };
+    let vector = |values: &[f64]| {
+        let mut array = kv::empty_array();
+        kv::push(&mut array, kv::doubles(values)).unwrap();
+        array
+    };
+    let mut model = document(kv::object(vec![(
+        "m_modelSkeleton",
+        kv::object(vec![
+            ("m_boneName", typed_strings(&["root_motion"])),
+            ("m_nParent", kv::int32s(&[-1])),
+            ("m_nFlag", kv::int32s(&[0])),
+            ("m_boneSphere", kv::doubles(&[1.])),
+            ("m_bonePosParent", vector(&[0., 0., 5.])),
+            ("m_boneRotParent", vector(&[0., 0., 0., 1.])),
+            ("m_boneScaleParent", kv::doubles(&[1.])),
+        ]),
+    )]));
+    let root = [0., 0., 5., 1., 0., 0., 0., 1.];
+    let mut animation = document(kv::object(vec![
+        ("m_boneIDs", typed_strings(&["root_motion"])),
+        ("m_parentIndices", kv::int32s(&[-1])),
+        ("m_parentSpaceReferencePose", vector(&root)),
+        ("m_modelSpaceReferencePose", vector(&root)),
+    ]));
+    let mut rigs = super::skeleton::Skeletons::new(&model, &animation, 1).unwrap();
+    for skin in 0..3 {
+        rigs.add_skin(&mut model, &mut animation, skin, &[0])
+            .unwrap();
+    }
+    let skeleton = kv::get(&model.root, "m_modelSkeleton").unwrap();
+    let names = kv::texts(kv::get(skeleton, "m_boneName").unwrap()).unwrap();
+    let scales = kv::floats(kv::get(skeleton, "m_boneScaleParent").unwrap()).unwrap();
+    for (skin, expected) in [0., 1., 0.].into_iter().enumerate() {
+        let gate = names
+            .iter()
+            .position(|name| *name == format!("dmm_gate{skin}"))
+            .unwrap();
+        assert_eq!(scales[gate], expected);
+        let pose = |key| {
+            let poses = kv::get(&animation.root, key).unwrap();
+            kv::floats(&kv::element(poses, skin + 1).unwrap()).unwrap()
+        };
+        let local = pose("m_parentSpaceReferencePose");
+        let world = pose("m_modelSpaceReferencePose");
+        assert_eq!(local[3], expected);
+        assert_eq!(world[3], expected);
+        assert_eq!(world[2], root[2] + local[2]);
+    }
+}
+
+#[test]
 fn parent_constraints_append_after_existing_stock_constraints() {
     let slave = constraints::bone_hash("knee_helper_L");
     let target = constraints::bone_hash("leg_lower_L");

@@ -7,12 +7,9 @@
 use super::{
     kv::{self, invalid},
     res,
-    skeleton::{NewBone, Skeletons},
+    skeleton::{NewBone, Skeletons, gate_pose},
 };
 use crate::{error::Result, source2::kv3::wire::Node};
-
-/// Hidden skins also drop far below the map, so nothing of them can show.
-const HIDDEN_DROP: f64 = -50_000.0;
 
 fn track_size(track: &Node) -> Result<usize> {
     let flag = |k: &str| kv::get(track, k).map(kv::as_bool);
@@ -85,12 +82,7 @@ pub(super) fn skeleton_of(clip: &[u8]) -> Result<String> {
 }
 
 /// Pad a hero clip with static gate tracks (one per skin).
-pub(super) fn pad_gates(
-    clip: &[u8],
-    template: &Node,
-    skeletons: &Skeletons,
-    default_skin: usize,
-) -> Result<Vec<u8>> {
+pub(super) fn pad_gates(clip: &[u8], template: &Node, skeletons: &Skeletons) -> Result<Vec<u8>> {
     let blocks = res::Blocks::parse(clip)?;
     let mut doc = kv::decode(
         blocks
@@ -110,14 +102,13 @@ pub(super) fn pad_gates(
     let mut added = Vec::with_capacity(skeletons.new_vnm.len());
     for bone in &skeletons.new_vnm {
         let NewBone::Gate { skin } = *bone;
-        let (scale, drop) = if additive {
-            (0.0, 0.0)
-        } else if skin == default_skin {
-            (1.0, 0.0)
+        let track = if additive {
+            static_track(template, 0.0, 0.0, stride as i64)?
         } else {
-            (0.0, HIDDEN_DROP)
+            let pose = gate_pose(skin, skeletons.default_skin);
+            static_track(template, pose.scale, pose.pos[2], stride as i64)?
         };
-        added.push(static_track(template, scale, drop, stride as i64)?);
+        added.push(track);
     }
     let track_node = kv::get_mut(&mut doc.root, "m_trackCompressionSettings")?;
     for track in added {
@@ -147,13 +138,8 @@ pub(super) fn select(
     }
     for bone in &skeletons.new_vnm {
         let NewBone::Gate { skin } = *bone;
-        let hidden = skin != selected;
-        items.push(static_track(
-            template,
-            if hidden { 0.0 } else { 1.0 },
-            if hidden { HIDDEN_DROP } else { 0.0 },
-            0,
-        )?);
+        let pose = gate_pose(skin, selected);
+        items.push(static_track(template, pose.scale, pose.pos[2], 0)?);
     }
     *tracks = kv::objects(items);
     kv::set_bool(kv::get_mut(&mut doc.root, "m_bIsAdditive")?, false);

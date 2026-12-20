@@ -28,7 +28,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub(super) const ROOT: &str = "root_motion";
 pub(super) const GATES_MASK: &str = "DMM_SkinGates";
 const CLOTH_PREFIX: &str = "$cloth";
-const IDENTITY_POSE: [f64; 8] = [0., 0., 0., 1., 0., 0., 0., 1.];
 /// Mesh + vertex LOD0-3 usage. The engine skips bones (and their subtrees)
 /// without it.
 const VERTEX_FLAGS: i64 = 0x3C80;
@@ -42,6 +41,17 @@ pub(super) enum NewBone {
     Gate { skin: usize },
 }
 
+pub(super) fn gate_pose(skin: usize, selected: usize) -> Transform {
+    if skin == selected {
+        return Transform::IDENTITY;
+    }
+    Transform {
+        pos: [0., 0., -50_000.],
+        scale: 0.,
+        ..Transform::IDENTITY
+    }
+}
+
 pub(super) struct SkinRig {
     pub gate_name: String,
     pub holder_name: String,
@@ -52,7 +62,8 @@ pub(super) struct Skeletons {
     pub parents: Vec<i64>,
     root_model: usize,
     root_vnm: usize,
-    nm_ms: Vec<[f64; 8]>,
+    nm_ms: Vec<Transform>,
+    pub default_skin: usize,
     rest: Vec<Transform>,
     /// Cloth particle -> body bone its vertices ride instead.
     cloth_anchor: HashMap<usize, usize>,
@@ -66,10 +77,21 @@ pub(super) struct Skeletons {
     pub new_vnm: Vec<NewBone>,
 }
 
-fn pose(values: &[f64]) -> Result<[f64; 8]> {
-    values
-        .try_into()
-        .map_err(|_| invalid("Skeleton pose is not 8 numbers"))
+fn pose(values: &[f64]) -> Result<Transform> {
+    let &[x, y, z, scale, qx, qy, qz, qw] = values else {
+        return Err(invalid("Skeleton pose is not 8 numbers"));
+    };
+    Ok(Transform {
+        pos: [x, y, z],
+        scale,
+        rot: [qx, qy, qz, qw],
+    })
+}
+
+fn nm_pose(transform: Transform) -> [f64; 8] {
+    let [x, y, z] = transform.pos;
+    let [qx, qy, qz, qw] = transform.rot;
+    [x, y, z, transform.scale, qx, qy, qz, qw]
 }
 
 fn local_of(ms: &Node, b: usize) -> Result<Transform> {
@@ -85,7 +107,7 @@ fn local_of(ms: &Node, b: usize) -> Result<Transform> {
 }
 
 impl Skeletons {
-    pub fn new(model: &Document, vnmskel: &Document) -> Result<Self> {
+    pub fn new(model: &Document, vnmskel: &Document, default_skin: usize) -> Result<Self> {
         let ms = kv::get(&model.root, "m_modelSkeleton")?;
         let names = kv::texts(kv::get(ms, "m_boneName")?)?;
         let parents = kv::ints(kv::get(ms, "m_nParent")?)?;
@@ -103,12 +125,10 @@ impl Skeletons {
         }
         let k = &vnmskel.root;
         let vnm_names = kv::texts(kv::get(k, "m_boneIDs")?)?;
-        let read_poses = |key: &str| -> Result<Vec<[f64; 8]>> {
-            let node = kv::get(k, key)?;
-            (0..kv::len(node))
-                .map(|i| pose(&kv::floats(&kv::element(node, i)?)?))
-                .collect()
-        };
+        let poses = kv::get(k, "m_modelSpaceReferencePose")?;
+        let nm_ms = (0..vnm_names.len())
+            .map(|i| pose(&kv::floats(&kv::element(poses, i)?)?))
+            .collect::<Result<_>>()?;
         let vnm_index: HashMap<String, usize> = vnm_names
             .iter()
             .enumerate()
@@ -124,7 +144,8 @@ impl Skeletons {
         let cloth_anchor = cloth_anchors(&names, &parents, &rest, &vnm_index);
         Ok(Self {
             n_vnm_original: vnm_names.len(),
-            nm_ms: read_poses("m_modelSpaceReferencePose")?,
+            nm_ms,
+            default_skin,
             names,
             parents,
             root_model,
@@ -164,20 +185,23 @@ impl Skeletons {
         let root = self.root_model;
         let root_vnm = self.root_vnm;
 
+        // A remote pose can omit the client-only gate tracks. Both skeletons
+        // must then show the same single skin as the default clip.
+        let gate = gate_pose(skin, self.default_skin);
         add_model_bone(
             model,
             &gate_name,
             root as i64,
             root,
             ANIMATED_FLAG | VERTEX_FLAGS,
-            &Transform::IDENTITY,
+            &gate,
         )?;
         self.add_vnm_bone(
             vnmskel,
             &gate_name,
             root_vnm as i64,
-            IDENTITY_POSE,
-            self.nm_ms[root_vnm],
+            nm_pose(gate),
+            nm_pose(self.nm_ms[root_vnm].then(&gate)),
             NewBone::Gate { skin },
         )?;
 
