@@ -175,7 +175,7 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
     assert.equal(alert, "originalFiles");
 
     await step(
-      "keep the reinstall dialog open through Escape and Back while preparing file choices",
+      "keep file choices through Escape, Back and the Settings shortcut",
       async () => {
         await navigate("mods");
         await navigate("my-mods");
@@ -193,6 +193,13 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
           await expect(dialog).toHaveAttribute("data-state", "open");
           await browser.back();
           await expect($("h1=Mods Store")).toBeDisplayed();
+          await expect(dialog).toHaveAttribute("data-state", "open");
+          await browser.keys(["Control", ","]);
+          await browser.waitUntil(
+            async () =>
+              (await browser.execute(() => window.location.pathname)) ===
+              "/settings",
+          );
           await expect(dialog).toHaveAttribute("data-state", "open");
         } finally {
           await releaseHeldIpcReply();

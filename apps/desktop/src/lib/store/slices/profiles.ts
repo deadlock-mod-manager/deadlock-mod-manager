@@ -1,6 +1,6 @@
 import { type ModDto } from "@deadlock-mods/shared";
 import { invoke } from "@tauri-apps/api/core";
-import i18n from "i18next";
+import { t } from "i18next";
 import type { StateCreator } from "zustand";
 import { getMod } from "@/lib/api-client";
 import { getErrorMessage } from "@/lib/errors";
@@ -46,6 +46,11 @@ export interface ProfilesState {
   profiles: Record<ProfileId, ModProfile>;
   activeProfileId: ProfileId;
   isSwitching: boolean;
+  isSyncingProfiles: boolean;
+  profileReinstall: "review" | "active" | null;
+  openProfileReinstall: () => void;
+  startProfileReinstall: (profileId: ProfileId) => boolean;
+  closeProfileReinstall: () => void;
   profileSyncRevisions: Record<ProfileId, number>;
 
   createProfile: (
@@ -124,7 +129,7 @@ const toRecoveredProfileName = (value: string) => {
 
   return (
     displayName ||
-    i18n.t("profiles.unknownProfile", { defaultValue: "Unknown Profile" })
+    t("profiles.unknownProfile", { defaultValue: "Unknown Profile" })
   );
 };
 
@@ -216,6 +221,7 @@ type ProfilesSliceStore = ProfilesState &
 // Pending Wardrobe picks belong to the game session that mounted the old profile.
 const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
   activeProfileId,
+  profileReinstall: null,
   localMods: [...mods],
   ownSkinPicks: [],
 });
@@ -618,7 +624,32 @@ export const createProfilesSlice: StateCreator<
   },
   activeProfileId: DEFAULT_PROFILE_ID,
   isSwitching: false,
+  isSyncingProfiles: false,
+  profileReinstall: null,
   profileSyncRevisions: {},
+
+  openProfileReinstall: () => {
+    const state = get();
+    if (state.isSwitching || state.isSyncingProfiles || state.profileReinstall)
+      return;
+    set({ profileReinstall: "review" });
+  },
+
+  startProfileReinstall: (profileId) => {
+    const state = get();
+    if (
+      state.profileReinstall !== "review" ||
+      state.activeProfileId !== profileId ||
+      state.isSwitching ||
+      state.isSyncingProfiles
+    )
+      return false;
+    // File selection and recovery outlive the mutation that prepared them.
+    set({ profileReinstall: "active" });
+    return true;
+  },
+
+  closeProfileReinstall: () => set({ profileReinstall: null }),
 
   bumpProfileSyncRevision: (profileId) => {
     const revisions = get().profileSyncRevisions;
@@ -679,6 +710,8 @@ export const createProfilesSlice: StateCreator<
     }
 
     const isDeletingActiveProfile = activeProfileId === profileId;
+    if (isDeletingActiveProfile && get().profileReinstall === "active")
+      return "installing";
     const fallbackProfile =
       profiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
     let switchedToFallback = false;
@@ -966,6 +999,14 @@ export const createProfilesSlice: StateCreator<
         disabledMods: [],
         enabledMods: [],
         errors: targetProfile ? [] : [`Profile ${profileId} not found`],
+      };
+    }
+
+    if (state.profileReinstall === "active") {
+      return {
+        disabledMods: [],
+        enabledMods: [],
+        errors: [t("profiles.deleteInstalling")],
       };
     }
 
@@ -1442,6 +1483,10 @@ export const createProfilesSlice: StateCreator<
   },
 
   syncProfilesWithFilesystem: async () => {
+    const { isSyncingProfiles, isSwitching, profileReinstall } = get();
+    if (isSyncingProfiles || isSwitching || profileReinstall === "active")
+      return;
+    set({ isSyncingProfiles: true });
     try {
       const filesystemFolders = await invoke<string[]>("list_profile_folders");
       const state = get();
@@ -1451,13 +1496,13 @@ export const createProfilesSlice: StateCreator<
       );
 
       if (normalizedState.changed) {
+        const sameProfile =
+          normalizedState.activeProfileId === state.activeProfileId;
         set({
           profiles: normalizedState.profiles,
           activeProfileId: normalizedState.activeProfileId,
-          ownSkinPicks:
-            normalizedState.activeProfileId === state.activeProfileId
-              ? state.ownSkinPicks
-              : [],
+          profileReinstall: sameProfile ? state.profileReinstall : null,
+          ownSkinPicks: sameProfile ? state.ownSkinPicks : [],
         });
 
         logger.info("Normalized recovered profile IDs from filesystem folders");
@@ -1578,6 +1623,8 @@ export const createProfilesSlice: StateCreator<
       }
     } catch (error) {
       logger.withError(error).error("Failed to sync profiles with filesystem");
+    } finally {
+      set({ isSyncingProfiles: false });
     }
   },
 });

@@ -157,14 +157,9 @@ const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 interface MyModsProps {
   batchUpdate: LibraryBatchUpdate | null;
   setBatchUpdate: Dispatch<SetStateAction<LibraryBatchUpdate | null>>;
-  onOpenReinstall: () => void;
 }
 
-const MyMods = ({
-  batchUpdate,
-  setBatchUpdate,
-  onOpenReinstall,
-}: MyModsProps) => {
+const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
   const { t } = useTranslation();
   const LibraryBanner = useThemeOverride("libraryBanner");
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
@@ -174,6 +169,12 @@ const MyMods = ({
     (state) => state.profiles[activeProfileId]?.modGroups ?? EMPTY_MOD_GROUPS,
   );
   const isSwitching = usePersistedStore((state) => state.isSwitching);
+  const isSyncingProfiles = usePersistedStore(
+    (state) => state.isSyncingProfiles,
+  );
+  const openProfileReinstall = usePersistedStore(
+    (state) => state.openProfileReinstall,
+  );
   const [selection, setSelection] = useState<{
     profileId: string;
     ids: Set<string>;
@@ -796,8 +797,10 @@ const MyMods = ({
               </DropdownMenuItem>
               <DropdownMenuItem
                 className='text-destructive focus:text-destructive'
-                onClick={onOpenReinstall}
-                disabled={isSwitching || mods.length === 0}>
+                onClick={openProfileReinstall}
+                disabled={
+                  isSwitching || isSyncingProfiles || mods.length === 0
+                }>
                 <Radioactive className='h-4 w-4' />
                 {t("nuke.action")}
               </DropdownMenuItem>

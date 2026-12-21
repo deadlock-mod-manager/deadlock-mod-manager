@@ -97,6 +97,50 @@ it("switches the active profile and its mods in the same observable snapshot", a
 });
 
 describe("profiles deleted outside the app", () => {
+  it("keeps a pending folder scan and a reinstall from changing each other's profile", async () => {
+    const store = createTestStore();
+    const folders = deferred<string[]>();
+    profileTestBackend.listProfileFolders = () => folders.promise;
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [secondaryProfileId]: profileFor("secondary", [modFor("42")]),
+      },
+      activeProfileId: secondaryProfileId,
+      localMods: [modFor("42")],
+      syncProfileEnabledMods: async () => {},
+    });
+    const {
+      openProfileReinstall,
+      startProfileReinstall,
+      closeProfileReinstall,
+      syncProfilesWithFilesystem,
+      switchToProfile,
+      deleteProfile,
+    } = store.getState();
+
+    openProfileReinstall();
+    const scan = syncProfilesWithFilesystem();
+    expect(startProfileReinstall(secondaryProfileId)).toBe(false);
+    folders.resolve(["secondary"]);
+    await scan;
+
+    expect(startProfileReinstall(secondaryProfileId)).toBe(true);
+    profileTestBackend.listProfileFolders = async () => [];
+    await syncProfilesWithFilesystem();
+    await switchToProfile(defaultProfileId);
+    expect(await deleteProfile(secondaryProfileId)).toBe("installing");
+    expect(store.getState().activeProfileId).toBe(secondaryProfileId);
+    expect(store.getState().localMods.map((mod) => mod.remoteId)).toEqual([
+      "42",
+    ]);
+
+    closeProfileReinstall();
+    await syncProfilesWithFilesystem();
+    expect(store.getState().activeProfileId).toBe(defaultProfileId);
+    expect(store.getState().profiles[secondaryProfileId]).toBeUndefined();
+  });
+
   it("leaves the user in Default when the fallback switch fails", async () => {
     const store = createTestStore();
     const defaultMod = modFor("7");

@@ -20,6 +20,7 @@ import { Radioactive, WarningCircle } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMatch } from "react-router";
 import { DownloadHealthNotice } from "@/components/downloads/download-health-notice";
 import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog";
 import { useInstallAction } from "@/hooks/use-install-action";
@@ -134,20 +135,22 @@ const PlanStat = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-type NukeReinstallDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+export const NukeReinstallHost = () => {
+  const open = usePersistedStore((store) => store.profileReinstall !== null);
+  return open ? <NukeReinstallDialog /> : null;
 };
 
-export const NukeReinstallDialog = ({
-  open,
-  onOpenChange,
-}: NukeReinstallDialogProps) => {
+const NukeReinstallDialog = () => {
   const { t } = useTranslation();
+  const inLibrary = !!useMatch("/my-mods");
+  const inStore = !!useMatch("/mods");
+  const close = usePersistedStore((store) => store.closeProfileReinstall);
   const [confirming, setConfirming] = useState(false);
-  const { state, run, reset, requestCancel, retryFailed } = useNukeReinstall();
+  const { state, run, requestCancel, retryFailed } = useNukeReinstall();
   const profileId = usePersistedStore((store) => store.activeProfileId);
-  const isSwitching = usePersistedStore((store) => store.isSwitching);
+  const profilePending = usePersistedStore(
+    (store) => store.isSwitching || store.isSyncingProfiles,
+  );
   const localMods = usePersistedStore((store) => store.localMods);
   const {
     performInstall,
@@ -166,16 +169,23 @@ export const NukeReinstallDialog = ({
     networkMode: "always",
     mutationFn: async (action: "run" | "retry" | LocalMod) => {
       const store = usePersistedStore.getState();
-      if (store.isSwitching || store.activeProfileId !== profileId) return;
-      if (action === "run") return run();
+      if (action === "run") {
+        if (store.startProfileReinstall(profileId)) return run();
+        return;
+      }
+      if (
+        store.profileReinstall !== "active" ||
+        store.activeProfileId !== profileId
+      )
+        return;
       if (action === "retry") return retryFailed();
       return performInstall(action, { entryPoint: "reinstall" });
     },
   });
   const busy = state.isRunning || reinstall.isPending || currentMod !== null;
-  const canStart = !busy && !isSwitching;
+  const canStart = !busy && !profilePending;
 
-  if ((!open || isSwitching) && confirming) setConfirming(false);
+  if ((!inLibrary || profilePending) && confirming) setConfirming(false);
 
   const chooseFiles = (remoteId: string) => {
     const mod = localMods.find((m) => m.remoteId === remoteId);
@@ -220,21 +230,10 @@ export const NukeReinstallDialog = ({
   const isFinished =
     state.phase === "done" || state.phase === "failed" || backupFailed;
 
+  const visible = inLibrary || busy || summary.failed > 0;
   useEffect(() => {
-    if (!open && isFinished && !busy) {
-      reset();
-      onOpenChange(false);
-    }
-  }, [open, isFinished, busy, reset, onOpenChange]);
-
-  const closeDialog = () => {
-    if (busy) {
-      return;
-    }
-    onOpenChange(false);
-    setConfirming(false);
-    reset();
-  };
+    if (!visible && (isFinished || !inStore)) close();
+  }, [visible, isFinished, inStore, close]);
 
   const startNuke = () => {
     setConfirming(false);
@@ -244,8 +243,10 @@ export const NukeReinstallDialog = ({
   return (
     <>
       <Dialog
-        onOpenChange={(next) => (next ? onOpenChange(true) : closeDialog())}
-        open={open || busy}>
+        onOpenChange={(next) => {
+          if (!next && !busy) close();
+        }}
+        open={visible}>
         <DialogContent className='sm:max-w-lg'>
           <DialogHeader className='flex-row items-start gap-3 space-y-0 text-left'>
             <div className='flex size-10 shrink-0 items-center justify-center rounded-md border border-destructive/30 bg-destructive/10'>
@@ -387,7 +388,7 @@ export const NukeReinstallDialog = ({
           <DialogFooter>
             {state.phase === "idle" && !confirming && (
               <>
-                <Button onClick={closeDialog} variant='outline'>
+                <Button disabled={busy} onClick={close} variant='outline'>
                   {t("common.cancel")}
                 </Button>
                 <Button
@@ -428,7 +429,7 @@ export const NukeReinstallDialog = ({
               </Button>
             )}
             {isFinished && (
-              <Button disabled={busy} onClick={closeDialog}>
+              <Button disabled={busy} onClick={close}>
                 {t("common.close")}
               </Button>
             )}
