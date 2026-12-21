@@ -239,12 +239,14 @@ const CustomSettingsData = () => {
     queryKey: ["custom-settings"],
     queryFn: getCustomSettings,
   });
-  const {
-    settings,
-    toggleSetting,
-    autoCondebugEnabled,
-    setAutoCondebugEnabled,
-  } = usePersistedStore();
+  const settings = usePersistedStore((state) => state.settings);
+  const toggleSetting = usePersistedStore((state) => state.toggleSetting);
+  const autoCondebugEnabled = usePersistedStore(
+    (state) => state.autoCondebugEnabled,
+  );
+  const setAutoCondebugEnabled = usePersistedStore(
+    (state) => state.setAutoCondebugEnabled,
+  );
 
   useEffect(() => {
     if (error) {

@@ -132,9 +132,19 @@ class DownloadManager {
   private onConfigFoundHandler?: (event: ConfigFoundEvent) => void;
 
   async init() {
-    const unlistenStarted = await listen<DownloadStartedEvent>(
-      "download-started",
-      (event) => {
+    const [
+      unlistenStarted,
+      unlistenProgress,
+      unlistenCompleted,
+      unlistenError,
+      unlistenExtracting,
+      unlistenFileTree,
+      unlistenFontsFound,
+      unlistenConfigFound,
+      unlistenPaused,
+      unlistenResumed,
+    ] = await Promise.all([
+      listen<DownloadStartedEvent>("download-started", (event) => {
         // Marked before the progress patch below, which runs the selectors
         // that read it.
         const mod = this.downloads.start(
@@ -157,12 +167,8 @@ class DownloadManager {
           });
           mod.onStart();
         }
-      },
-    );
-
-    const unlistenProgress = await listen<DownloadProgressEvent>(
-      "download-progress",
-      (event) => {
+      }),
+      listen<DownloadProgressEvent>("download-progress", (event) => {
         // Progress means it is running: one resumed before its pause stopped it
         // carries on without starting again.
         const mod = this.downloads.start(
@@ -180,23 +186,15 @@ class DownloadManager {
           };
           mod.onProgress(progress);
         }
-      },
-    );
-
-    const unlistenCompleted = await listen<DownloadCompletedEvent>(
-      "download-completed",
-      (event) => {
+      }),
+      listen<DownloadCompletedEvent>("download-completed", (event) => {
         const { modId, attemptId, path } = event.payload;
         if (this.downloads.getAttempt(modId, attemptId)) {
           logger.withMetadata({ modId, attemptId }).info("Download complete");
           this.downloads.complete(modId, attemptId, path);
         }
-      },
-    );
-
-    const unlistenError = await listen<DownloadErrorEvent>(
-      "download-error",
-      (event) => {
+      }),
+      listen<DownloadErrorEvent>("download-error", (event) => {
         const { modId, attemptId, error, reason, retryAfterSecs } =
           event.payload;
         if (this.downloads.getAttempt(modId, attemptId)) {
@@ -212,22 +210,14 @@ class DownloadManager {
             this.downloads.fail(modId, attemptId, error);
           }
         }
-      },
-    );
-
-    const unlistenExtracting = await listen<DownloadExtractingEvent>(
-      "download-extracting",
-      (event) => {
+      }),
+      listen<DownloadExtractingEvent>("download-extracting", (event) => {
         const { modId, attemptId } = event.payload;
         if (!this.downloads.getAttempt(modId, attemptId)) return;
         logger.withMetadata({ mod: modId }).info("Extracting archive for mod");
         usePersistedStore.getState().setModStatus(modId, ModStatus.Extracting);
-      },
-    );
-
-    const unlistenFileTree = await listen<DownloadFileTreeEvent>(
-      "download-file-tree",
-      (event) => {
+      }),
+      listen<DownloadFileTreeEvent>("download-file-tree", (event) => {
         const mod = this.downloads.getAttempt(
           event.payload.modId,
           event.payload.attemptId,
@@ -265,12 +255,8 @@ class DownloadManager {
             }
           }
         }
-      },
-    );
-
-    const unlistenFontsFound = await listen<DownloadFontsFoundEvent>(
-      "download-fonts-found",
-      (event) => {
+      }),
+      listen<DownloadFontsFoundEvent>("download-fonts-found", (event) => {
         if (this.onFontsFoundHandler) {
           const mod = this.downloads.getMod(event.payload.modId);
           const modName = mod?.name ?? event.payload.modId;
@@ -286,12 +272,8 @@ class DownloadManager {
             event.payload.fonts,
           );
         }
-      },
-    );
-
-    const unlistenConfigFound = await listen<ConfigFoundEvent>(
-      "download-config-found",
-      (event) => {
+      }),
+      listen<ConfigFoundEvent>("download-config-found", (event) => {
         if (!this.onConfigFoundHandler) return;
         const mod = this.downloads.getMod(event.payload.modId);
         logger
@@ -304,24 +286,16 @@ class DownloadManager {
           ...event.payload,
           modName: mod?.name ?? event.payload.modName,
         });
-      },
-    );
-
-    const unlistenPaused = await listen<DownloadPausedEvent>(
-      "download-paused",
-      (event) => {
+      }),
+      listen<DownloadPausedEvent>("download-paused", (event) => {
         logger
           .withMetadata({ mod: event.payload.modId })
           .info("Download paused");
         usePersistedStore
           .getState()
           .setModStatus(event.payload.modId, ModStatus.Paused);
-      },
-    );
-
-    const unlistenResumed = await listen<DownloadResumedEvent>(
-      "download-resumed",
-      (event) => {
+      }),
+      listen<DownloadResumedEvent>("download-resumed", (event) => {
         logger
           .withMetadata({ mod: event.payload.modId })
           .info("Download resumed");
@@ -332,8 +306,8 @@ class DownloadManager {
         // the download does.
         store.patchModProgress(event.payload.modId, { slowSince: undefined });
         store.setModStatus(event.payload.modId, ModStatus.Downloading);
-      },
-    );
+      }),
+    ]);
 
     this.unlistenFns.push(
       unlistenStarted,

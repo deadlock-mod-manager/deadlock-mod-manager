@@ -18,12 +18,15 @@ export const createScrollSlice: StateCreator<State, [], [], ScrollState> = (
   scrollPositions: {},
 
   setScrollPosition: (key: string, position: number) => {
-    set((state) => ({
-      scrollPositions: {
-        ...state.scrollPositions,
-        [key]: position,
-      },
-    }));
+    set((state) => {
+      if (state.scrollPositions[key] === position) return state;
+      return {
+        scrollPositions: {
+          ...state.scrollPositions,
+          [key]: position,
+        },
+      };
+    });
   },
 
   getScrollPosition: (key: string) => {
@@ -32,6 +35,7 @@ export const createScrollSlice: StateCreator<State, [], [], ScrollState> = (
 
   clearScrollPosition: (key: string) => {
     set((state) => {
+      if (!(key in state.scrollPositions)) return state;
       const newPositions = { ...state.scrollPositions };
       delete newPositions[key];
       return { scrollPositions: newPositions };

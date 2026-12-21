@@ -1,13 +1,15 @@
-import { CompatibilityModRow } from "./compatibility-mod-row";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@deadlock-mods/ui/components/accordion";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { groupFindingsByMod } from "@/lib/mods/compatibility";
+import { usePersistedStore } from "@/lib/store";
 import type { AssetRepair, AssetWarning } from "./asset-compatibility-report";
+import { CompatibilityModRow } from "./compatibility-mod-row";
 import type { DataRepair, DataWarning } from "./data-compatibility-report";
 
 interface FindingEntry {
@@ -180,33 +182,62 @@ export function CompatibilityFixes({
   modNames,
 }: CompatibilityFixesProps) {
   const { t } = useTranslation();
-  const mods = groupFindingsByMod<FindingEntry>([
-    ...assetRepairs.map((repair) => ({
-      modId: repair.modId,
-      label: t(`modOrdering.compatibility.repairs.${repair.kind}`),
-      entry: {
-        key: JSON.stringify([repair.sourceVpk, repair.filePath]),
-        filePath: repair.filePath,
-        context: [],
-        details: [],
-      },
-    })),
-    ...dataRepairs.map((repair) => ({
-      modId: repair.modId,
-      label: t(`modOrdering.dataCompatibility.repairs.${repair.kind}`),
-      entry: {
-        key: JSON.stringify([
-          repair.sourceVpk,
-          repair.filePath,
-          repair.rowName,
-          repair.detail,
-        ]),
-        filePath: repair.filePath,
-        context: [repair.rowName].filter(Boolean),
-        details: repair.detail ? [repair.detail] : [],
-      },
-    })),
-  ]);
+  const localMods = usePersistedStore((state) => state.localMods);
+  const modsById = useMemo(
+    () => new Map(localMods.map((mod) => [mod.remoteId, mod])),
+    [localMods],
+  );
+  const { mods, labelsByMod } = useMemo(() => {
+    const labelMap = new Map<string, Set<string>>();
+    const addLabel = (modId: string, label: string) => {
+      let set = labelMap.get(modId);
+      if (!set) {
+        set = new Set<string>();
+        labelMap.set(modId, set);
+      }
+      set.add(label);
+    };
+    for (const repair of assetRepairs) {
+      addLabel(
+        repair.modId,
+        t(`myMods.compatibility.repairLabels.${repair.kind}`),
+      );
+    }
+    for (const repair of dataRepairs) {
+      addLabel(
+        repair.modId,
+        t(`myMods.compatibility.repairLabels.${repair.kind}`),
+      );
+    }
+    const grouped = groupFindingsByMod<FindingEntry>([
+      ...assetRepairs.map((repair) => ({
+        modId: repair.modId,
+        label: t(`modOrdering.compatibility.repairs.${repair.kind}`),
+        entry: {
+          key: JSON.stringify([repair.sourceVpk, repair.filePath]),
+          filePath: repair.filePath,
+          context: [],
+          details: [],
+        },
+      })),
+      ...dataRepairs.map((repair) => ({
+        modId: repair.modId,
+        label: t(`modOrdering.dataCompatibility.repairs.${repair.kind}`),
+        entry: {
+          key: JSON.stringify([
+            repair.sourceVpk,
+            repair.filePath,
+            repair.rowName,
+            repair.detail,
+          ]),
+          filePath: repair.filePath,
+          context: [repair.rowName].filter(Boolean),
+          details: repair.detail ? [repair.detail] : [],
+        },
+      })),
+    ]);
+    return { mods: grouped, labelsByMod: labelMap };
+  }, [assetRepairs, dataRepairs, t]);
   if (mods.length === 0) return null;
 
   return (
@@ -215,16 +246,9 @@ export function CompatibilityFixes({
         <li key={mod.modId}>
           <CompatibilityModRow
             modId={mod.modId}
+            mod={modsById.get(mod.modId)}
             name={modNames.get(mod.modId) ?? mod.modId}
-            labels={[
-              ...new Set(
-                [...assetRepairs, ...dataRepairs]
-                  .filter((repair) => repair.modId === mod.modId)
-                  .map((repair) =>
-                    t(`myMods.compatibility.repairLabels.${repair.kind}`),
-                  ),
-              ),
-            ]}>
+            labels={[...(labelsByMod.get(mod.modId) ?? [])]}>
             <div className='mt-3 space-y-3'>
               {mod.groups.map((group) => (
                 <div key={group.label}>

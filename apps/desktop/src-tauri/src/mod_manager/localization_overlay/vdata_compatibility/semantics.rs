@@ -91,73 +91,86 @@ pub(super) fn references(value: &Kv3Value, file: &str) -> Vec<Reference> {
   out
 }
 
-pub(super) fn known_class_and_enums(value: &Kv3Value, current: &Kv3Value) -> bool {
-  unsupported_definition(value, current).is_none()
-}
-
-pub(super) fn known_native_class(value: &Kv3Value, current: &Kv3Value) -> bool {
-  value
-    .get("_class")
-    .and_then(Kv3Value::as_str)
-    .is_some_and(|class| {
-      current.as_object().is_some_and(|rows| {
-        rows
-          .iter()
-          .any(|(_, row)| row.get("_class").and_then(Kv3Value::as_str) == Some(class))
-      })
-    })
-}
-
-pub(super) fn unsupported_definition(value: &Kv3Value, current: &Kv3Value) -> Option<String> {
-  let Some(class) = value.get("_class").and_then(Kv3Value::as_str) else {
-    return Some("_class".into());
-  };
-  if !current.as_object().is_some_and(|rows| {
-    rows
-      .iter()
-      .any(|(_, current)| current.get("_class").and_then(Kv3Value::as_str) == Some(class))
-  }) {
-    return Some(format!("_class={class}"));
-  }
-  fn enums(value: &Kv3Value, path: &mut Vec<String>, out: &mut BTreeSet<(Vec<String>, String)>) {
-    match value {
-      Kv3Value::Object(fields) => {
-        for (name, value) in fields {
-          if name.eq_ignore_ascii_case("_editor") {
-            continue;
-          }
-          path.push(name.clone());
-          if name
-            .strip_prefix("m_e")
-            .is_some_and(|tail| tail.starts_with(|c: char| c.is_ascii_uppercase()))
-            && let Some(value) = value.as_str()
-          {
-            for item in value.split('|').map(str::trim).filter(|s| !s.is_empty()) {
-              out.insert((path.clone(), item.into()));
-            }
-          }
-          enums(value, path, out);
-          path.pop();
+fn visit_enums(
+  value: &Kv3Value,
+  path: &mut Vec<String>,
+  visit: &mut impl FnMut(&[String], &str),
+) {
+  match value {
+    Kv3Value::Object(fields) => {
+      for (name, value) in fields {
+        if name.eq_ignore_ascii_case("_editor") {
+          continue;
         }
-      }
-      Kv3Value::Array(values) => {
-        path.push("[]".into());
-        for value in values {
-          enums(value, path, out);
+        path.push(name.clone());
+        if name
+          .strip_prefix("m_e")
+          .is_some_and(|tail| tail.starts_with(|c: char| c.is_ascii_uppercase()))
+          && let Some(value) = value.as_str()
+        {
+          for item in value.split('|').map(str::trim).filter(|s| !s.is_empty()) {
+            visit(path, item);
+          }
         }
+        visit_enums(value, path, visit);
         path.pop();
       }
-      _ => {}
     }
+    Kv3Value::Array(values) => {
+      path.push("[]".into());
+      for value in values {
+        visit_enums(value, path, visit);
+      }
+      path.pop();
+    }
+    _ => {}
   }
-  let mut authored = BTreeSet::new();
-  let mut known = BTreeSet::new();
-  enums(value, &mut Vec::new(), &mut authored);
-  for (_, current) in current.as_object().expect("base root is an object") {
-    enums(current, &mut Vec::new(), &mut known);
+}
+
+pub(super) struct KnownTableSchema {
+  classes: std::collections::HashSet<String>,
+  enums: std::collections::HashSet<(Vec<String>, String)>,
+}
+
+impl KnownTableSchema {
+  pub(super) fn from_root(current: &Kv3Value) -> Self {
+    let mut classes = std::collections::HashSet::new();
+    let mut enums = std::collections::HashSet::new();
+    if let Some(rows) = current.as_object() {
+      let mut path = Vec::new();
+      for (_, row) in rows {
+        if let Some(class) = row.get("_class").and_then(Kv3Value::as_str) {
+          classes.insert(class.to_string());
+        }
+        visit_enums(row, &mut path, &mut |p, item| {
+          enums.insert((p.to_vec(), item.to_string()));
+        });
+      }
+    }
+    Self { classes, enums }
   }
-  authored
-    .difference(&known)
-    .next()
-    .map(|(path, value)| format!("{}={value}", path.join(".")))
+
+  pub(super) fn has_class(&self, value: &Kv3Value) -> bool {
+    value
+      .get("_class")
+      .and_then(Kv3Value::as_str)
+      .is_some_and(|class| self.classes.contains(class))
+  }
+
+  pub(super) fn unsupported_definition(&self, value: &Kv3Value) -> Option<String> {
+    let Some(class) = value.get("_class").and_then(Kv3Value::as_str) else {
+      return Some("_class".into());
+    };
+    if !self.classes.contains(class) {
+      return Some(format!("_class={class}"));
+    }
+    let mut authored = BTreeSet::new();
+    visit_enums(value, &mut Vec::new(), &mut |p, item| {
+      authored.insert((p.to_vec(), item.to_string()));
+    });
+    authored
+      .into_iter()
+      .find(|entry| !self.enums.contains(entry))
+      .map(|(path, value)| format!("{}={value}", path.join(".")))
+  }
 }

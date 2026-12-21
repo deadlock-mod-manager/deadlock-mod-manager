@@ -154,8 +154,9 @@ impl TextCursor<'_> {
         }
         b'\\' => {
           self.position += 1;
-          self.peek()?;
-          self.position += 1;
+          let rest = std::str::from_utf8(&self.text[self.position..]).ok()?;
+          let ch = rest.chars().next()?;
+          self.position += ch.len_utf8();
         }
         _ => self.position += 1,
       }
@@ -247,6 +248,7 @@ mod tests {
       assert!(root_fields(text).is_none(), "{text}");
     }
     assert!(root_fields("{ a = 1 } // trailing comment\n").is_some());
+    assert!(root_fields("{ a = \"\\é\" }").is_some());
     let nested = format!("{{ a = {}{} }}", "[".repeat(100), "]".repeat(100));
     assert!(root_fields(&nested).is_none());
     assert!(array_items("[ 1 2 ] 3").is_none());

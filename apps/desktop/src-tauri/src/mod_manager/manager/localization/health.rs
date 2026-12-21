@@ -8,7 +8,6 @@ use crate::mod_manager::mod_health::{
 use crate::mod_manager::vdata_history::VdataHistoryIndex;
 use std::collections::BTreeSet;
 use std::ops::DerefMut;
-use std::sync::Arc;
 
 static CHECK_LOCK: Mutex<()> = Mutex::new(());
 
@@ -77,7 +76,9 @@ impl ModManager {
     if self.is_game_running()? {
       return Err(Error::GameRunning);
     }
-    self.write_mod_compatibility(mod_ids, true, profile_folder)?;
+    if self.write_mod_compatibility(mod_ids, true, profile_folder)? {
+      self.notify_compatibility_changed(profile_folder);
+    }
     let refresh = self.begin_mod_fix_refresh(profile_folder)?;
     if refresh.is_none() {
       self.apply_profile_gameinfo(profile_folder.map(str::to_owned))?;
@@ -197,7 +198,9 @@ impl ModHealthContext {
           enabled: entry.enabled,
         }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
+        Err(error) => {
+          log::warn!("Skipping unreadable mod {id} in health inventory: {error}");
+        }
       }
     }
     Ok(installed)
@@ -234,7 +237,7 @@ impl ModHealthContext {
       self.base.clone(),
       self.overlay_path.clone(),
     )?;
-    if receipt.is_current(&key)? {
+    if receipt.is_current_fast(&key)? {
       Ok(key.compatibility_mod_ids)
     } else {
       Ok(BTreeSet::new())
@@ -276,14 +279,41 @@ impl ModHealthContext {
       });
     }
     let game_build = history::version(&self.citadel);
-    let game = Arc::new(GameIndex::open(&self.citadel)?);
     let mut observed = history::load(self.history.as_deref());
     let mut recorded = BTreeSet::new();
+    // Pre-screen for checkable resources before opening the full GameIndex so
+    // batches of sound-only or non-checkable mods skip parsing game VPKs.
+    let screened: Vec<Result<Option<LocalizationModInput>, Error>> = pending
+      .iter()
+      .map(|installed| {
+        let input = installed.input();
+        if localization_overlay::has_checkable_resources(&input)? {
+          Ok(Some(input))
+        } else {
+          Ok(None)
+        }
+      })
+      .collect();
+    let needs_game_index = screened.iter().any(|item| matches!(item, Ok(Some(_))));
+    let game = if needs_game_index {
+      Some(GameIndex::open_cached(&self.citadel)?)
+    } else {
+      None
+    };
     // Analyses borrow the history, so every mod's game tables are learned
     // first, in the same order as before; the analyses then run side by side.
-    let observing: Vec<_> = pending
-      .iter()
-      .map(|installed| observe_mod(&game, installed, &mut observed, game_build, &mut recorded))
+    let observing: Vec<_> = screened
+      .into_iter()
+      .map(|item| match item {
+        Ok(Some(input)) => {
+          let game = game.as_ref().expect("game index opened for checkable mods");
+          let (standalone, changed) =
+            StandaloneMod::observe(game, input, &mut observed, game_build, &mut recorded)?;
+          Ok(ObservedMod::Standalone(Box::new(standalone), changed))
+        }
+        Ok(None) => Ok(ObservedMod::Uncovered),
+        Err(error) => Err(error),
+      })
       .collect();
     let results = analyse_mods(observing, &observed, |checked| {
       progress(ModHealthProgress { checked, total })
@@ -311,19 +341,26 @@ impl ModHealthContext {
       HealthKey::stamp(&installed.vpks, game_build, REPAIR_REVISION)
         .is_ok_and(|key| key == installed.key)
     });
+    let installed_ids: BTreeSet<String> = installed.iter().map(|m| m.id.clone()).collect();
     // Persist the batch once instead of reading and rewriting the whole cache
     // for each mod. Progress events still describe every completed analysis.
+    // A forced standalone check may replace a stale Launch entry only when the
+    // mod is no longer opted into combined repairs (an opted-in mod's Launch
+    // result reflects rival/overlap interactions standalone checks cannot see).
     if !entries.is_empty() {
-      mod_health::record(
+      mod_health::record_with_options(
         &self.app_data,
         &profile,
         game_build,
         entries.into_iter().map(|(installed, findings)| {
+          let overwrite_launch = force && installed.choice != CompatibilityChoice::Enabled;
           (
             installed.id.clone(),
             CachedModHealth::new(installed.key.clone(), findings, ModHealthSource::Standalone),
+            overwrite_launch,
           )
         }),
+        Some(&installed_ids),
       )?;
     }
     if !moved.is_empty() {
@@ -336,8 +373,8 @@ impl ModHealthContext {
     }
     let mut history_changed = false;
     if learned && let Some(path) = &self.history {
-      match history::save(path, &observed) {
-        Ok(()) => history_changed = true,
+      match history::save_merged(path, &observed) {
+        Ok(_) => history_changed = true,
         Err(error) => log::warn!("Could not persist observed compatibility history: {error}"),
       }
     }
@@ -348,28 +385,13 @@ impl ModHealthContext {
   }
 }
 
-/// The most mods analysed at once. Each analysis holds its own archives and
-/// decoded tables while it runs, so every extra worker raises peak memory.
-const MAX_WORKERS: usize = 2;
+/// The most mods analysed at once. With shared GameIndex and ParseCache, up to
+/// 4 workers parallelize large library checks without excessive memory growth.
+const MAX_WORKERS: usize = 4;
 
 enum ObservedMod {
   Uncovered,
-  Standalone(StandaloneMod, bool),
-}
-
-fn observe_mod(
-  game: &Arc<GameIndex>,
-  installed: &InstalledMod,
-  observed: &mut VdataHistoryIndex,
-  game_build: Option<u32>,
-  recorded: &mut BTreeSet<String>,
-) -> Result<ObservedMod, Error> {
-  let input = installed.input();
-  if !localization_overlay::has_checkable_resources(&input)? {
-    return Ok(ObservedMod::Uncovered);
-  }
-  let (standalone, changed) = StandaloneMod::observe(game, input, observed, game_build, recorded)?;
-  Ok(ObservedMod::Standalone(standalone, changed))
+  Standalone(Box<StandaloneMod>, bool),
 }
 
 /// Analyses the observed mods on up to [`MAX_WORKERS`] threads and returns

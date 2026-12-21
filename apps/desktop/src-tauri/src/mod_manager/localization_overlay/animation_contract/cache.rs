@@ -2,35 +2,48 @@
 use super::{Node, NodeResult, decode_node};
 use sha2::{Digest, Sha256};
 use std::{
-  collections::VecDeque,
+  collections::{HashMap, VecDeque},
   sync::{Mutex, OnceLock},
 };
 
-const MAX_BYTES: usize = 2 * 1024 * 1024;
+const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ENTRIES: usize = 2048;
 
 type Key = (String, [u8; 32]);
 
 #[derive(Default)]
 struct NodeCache {
-  entries: VecDeque<(Key, NodeResult, usize)>,
+  map: HashMap<Key, (NodeResult, usize, u64)>,
+  order: VecDeque<(Key, u64)>,
+  clock: u64,
   bytes: usize,
 }
 
 impl NodeCache {
+  fn touch(&mut self, key: Key) -> u64 {
+    self.clock = self.clock.wrapping_add(1);
+    let stamp = self.clock;
+    self.order.push_back((key, stamp));
+    if self.order.len() > MAX_ENTRIES * 8 {
+      self
+        .order
+        .retain(|(candidate, s)| self.map.get(candidate).is_some_and(|entry| entry.2 == *s));
+    }
+    stamp
+  }
+
   fn get(&mut self, key: &Key) -> Option<NodeResult> {
-    let index = self
-      .entries
-      .iter()
-      .position(|(candidate, _, _)| candidate == key)?;
-    let entry = self.entries.remove(index)?;
-    let result = entry.1.clone();
-    self.entries.push_back(entry);
-    Some(result)
+    if !self.map.contains_key(key) {
+      return None;
+    }
+    let stamp = self.touch(key.clone());
+    let entry = self.map.get_mut(key)?;
+    entry.2 = stamp;
+    Some(entry.0.clone())
   }
 
   fn insert(&mut self, key: Key, result: NodeResult) {
-    let size = std::mem::size_of::<(Key, NodeResult, usize)>()
+    let size = std::mem::size_of::<(Key, NodeResult, usize, u64)>()
       + key.0.capacity()
       + match &result {
         Ok(Node::Graph { skeleton, children }) => {
@@ -44,19 +57,28 @@ impl NodeCache {
     if size > MAX_BYTES || self.get(&key).is_some() {
       return;
     }
-    while self.bytes + size > MAX_BYTES || self.entries.len() >= MAX_ENTRIES {
-      let (_, _, removed) = self
-        .entries
-        .pop_front()
-        .expect("cache has an eviction candidate");
-      self.bytes -= removed;
+    while self.bytes + size > MAX_BYTES || self.map.len() >= MAX_ENTRIES {
+      let Some((candidate, stamp)) = self.order.pop_front() else {
+        break;
+      };
+      let is_live = self
+        .map
+        .get(&candidate)
+        .is_some_and(|entry| entry.2 == stamp);
+      if !is_live {
+        continue;
+      }
+      if let Some((_, removed, _)) = self.map.remove(&candidate) {
+        self.bytes -= removed;
+      }
     }
+    let stamp = self.touch(key.clone());
     self.bytes += size;
-    self.entries.push_back((key, result, size));
+    self.map.insert(key, (result, size, stamp));
   }
 }
 
-pub(super) fn decode(bytes: &[u8], path: &str) -> NodeResult {
+pub(in crate::mod_manager::localization_overlay) fn decode(bytes: &[u8], path: &str) -> NodeResult {
   static CACHE: OnceLock<Mutex<NodeCache>> = OnceLock::new();
   // Parsing depends on the resource type and exact bytes, not its provider.
   // The caller resolves the effective resource again on every analysis.
@@ -92,7 +114,10 @@ mod tests {
     ]);
     assert!(matches!(
       decode(&bytes, "test.vnmclip_c"),
-      Ok(Node::Clip { tracks: 0, .. })
+      Ok(Node::Clip {
+        tracks: Some(0),
+        ..
+      })
     ));
     assert!(matches!(
       decode(&bytes, "test.vnmgraph_c"),
@@ -100,7 +125,10 @@ mod tests {
     ));
     assert!(matches!(
       decode(&bytes, "renamed.vnmclip_c"),
-      Ok(Node::Clip { tracks: 0, .. })
+      Ok(Node::Clip {
+        tracks: Some(0),
+        ..
+      })
     ));
   }
 

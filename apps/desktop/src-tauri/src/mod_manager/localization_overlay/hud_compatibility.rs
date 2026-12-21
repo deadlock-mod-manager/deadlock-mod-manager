@@ -148,10 +148,16 @@ fn collect_ids(root: &Kv3Value) -> Result<BTreeSet<String>, String> {
 }
 
 pub(super) fn analyze(resources: &ResourceSnapshot) -> Vec<HudCheck> {
-  let console = read_console(&resources.console_log());
-  resources
+  let layout_paths: Vec<&String> = resources
     .mod_paths()
     .filter(|path| path.starts_with("panorama/layout/") && path.ends_with(".vxml_c"))
+    .collect();
+  if layout_paths.is_empty() {
+    return Vec::new();
+  }
+  let console = read_console(&resources.console_log());
+  layout_paths
+    .into_iter()
     .filter_map(|path| {
       let provider = resources.provider(path)?;
       let mut check = HudCheck {

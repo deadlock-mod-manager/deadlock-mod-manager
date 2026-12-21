@@ -4165,6 +4165,8 @@
       "candidateCount": "{{count}} values",
       "chooseWinner": "Choose a winner for {{token}}",
       "useLoadOrder": "Recommended: use {{modName}}",
+      "useLoadOrderAll": "Use load order for all",
+      "useVanillaAll": "Keep original game values for all",
       "chooseModValue": "{{modName}}: {{value}}",
       "compiledRow": "Compiled data row",
       "chooseCompiledWinner": "Choose a winner for {{row}}",

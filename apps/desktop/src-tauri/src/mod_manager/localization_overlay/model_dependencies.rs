@@ -1,5 +1,6 @@
 //! Explain mixed original-file animation dependencies using effective VPK order.
 //! This is provenance evidence for overlap review, not a playback validation.
+use super::animation_contract::{Node, cache as animation_node_cache};
 use super::{
   Kv3Value, LocalizationModInput, compiled_resource,
   resources::{ResourceSnapshot, resource_path},
@@ -99,7 +100,36 @@ pub(super) fn mixed_animation_dependencies(
         });
       }
     }
-    // Skeletons and clips are leaves except for their explicit skeleton binding.
+    // Skeletons are leaves with no outgoing references.
+    if path.ends_with(".vnmskel_c") {
+      continue;
+    }
+    // Graphs and clips reuse the lightweight cached animation node metadata.
+    if path.ends_with(".vnmgraph_c") || path.ends_with(".vnmclip_c") {
+      if let Ok(node) = animation_node_cache::decode(&bytes, &path) {
+        match node {
+          Node::Graph { skeleton, children } => {
+            if let Some(skeleton) = skeleton
+              && animation_path(&skeleton)
+            {
+              pending.push(skeleton);
+            }
+            for child in children {
+              if animation_path(&child) {
+                pending.push(child);
+              }
+            }
+          }
+          Node::Clip { skeleton, .. } => {
+            if animation_path(&skeleton) {
+              pending.push(skeleton);
+            }
+          }
+          Node::Skeleton(_) => {}
+        }
+      }
+      continue;
+    }
     let Ok(decoded) = compiled_resource::decode(&bytes, &path) else {
       continue;
     };

@@ -189,10 +189,16 @@ pub fn detect_hero_from_vpk_files(
     vpk_paths: &[impl AsRef<Path>],
     cache: &VpkEntryCache,
 ) -> HeroDetectionResult {
+    if let [single] = vpk_paths {
+        return match cache.get_or_parse(single.as_ref()) {
+            Some(entries) => detect_hero(&entries),
+            None => detect_hero(&[]),
+        };
+    }
     let mut all_entries = Vec::new();
     for path in vpk_paths {
         if let Some(entries) = cache.get_or_parse(path.as_ref()) {
-            all_entries.extend(entries);
+            all_entries.extend(entries.iter().cloned());
         }
     }
     detect_hero(&all_entries)

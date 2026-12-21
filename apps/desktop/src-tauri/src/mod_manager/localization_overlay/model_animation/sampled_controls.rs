@@ -59,12 +59,39 @@ pub(super) fn prepare(
     return None;
   }
   let mut additions = Vec::new();
+  let source_names: BTreeMap<String, String> = names
+    .iter()
+    .map(|name| {
+      let s = name.as_str()?;
+      Some((s.to_ascii_lowercase(), s.to_owned()))
+    })
+    .collect::<Option<_>>()?;
+  let current_names: BTreeMap<String, String> = base_names
+    .iter()
+    .map(|name| {
+      let s = name.as_str()?;
+      Some((s.to_ascii_lowercase(), s.to_owned()))
+    })
+    .collect::<Option<_>>()?;
+  let unused =
+    unmapped_reference_controls(skeleton, &source_names, &current_names).unwrap_or_default();
+  let mut parsed_current_rig: Option<ModelRig> = None;
+  let identity = Kv3Value::Array(
+    [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+      .map(Kv3Value::Double)
+      .to_vec(),
+  );
   for sample in skeleton.get("m_boneIDs")?.as_array()? {
     let name = sample.as_str()?.to_ascii_lowercase();
     if indices.contains_key(&name) {
       continue;
     }
-    let index = *base_indices.get(&name)?;
+    let Some(&index) = base_indices.get(&name) else {
+      if unused.contains(&name) {
+        continue;
+      }
+      return None;
+    };
     let parent = usize::try_from(base.get("m_nParent")?.as_array()?.get(index)?.as_int()?).ok()?;
     let parent_name = base_names.get(parent)?.as_str()?.to_ascii_lowercase();
     let old_parent = *indices.get(&parent_name)?;
@@ -84,13 +111,11 @@ pub(super) fn prepare(
     {
       return None;
     }
-    let model = ModelRig::parse(current)?;
+    let model = match parsed_current_rig.as_ref() {
+      Some(model) => model,
+      None => parsed_current_rig.insert(ModelRig::parse(current)?),
+    };
     let actual_name = base_names.get(index)?.as_str()?;
-    let identity = Kv3Value::Array(
-      [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-        .map(Kv3Value::Double)
-        .to_vec(),
-    );
     if equivalent_pose(&model.pose(actual_name)?, &identity) != Some(true) {
       return None;
     }
@@ -101,7 +126,11 @@ pub(super) fn prepare(
   }
   if rig.as_object()?.len() != FIELDS.len()
     || base.as_object()?.len() != FIELDS.len()
-    || !old.get("m_refMeshes")?.as_array()?.is_empty()
+    || old
+      .get("m_refMeshes")?
+      .as_array()?
+      .iter()
+      .any(|entry| entry.as_str() != Some(""))
     || FIELDS.iter().any(|field| {
       rig
         .get(field)
@@ -121,9 +150,15 @@ pub(super) fn prepare(
     for field in FIELDS {
       let mut item = base.get(field)?.as_array()?.get(index)?.clone();
       if *field == "m_nParent" {
-        item = match item {
+        item = match rig.get(field)?.as_array()?.first()? {
           Kv3Value::Int(_) => Kv3Value::Int(i64::try_from(parent).ok()?),
           Kv3Value::UInt(_) => Kv3Value::UInt(u64::try_from(parent).ok()?),
+          _ => return None,
+        };
+      } else if *field == "m_nFlag" {
+        item = match rig.get(field)?.as_array()?.first()? {
+          Kv3Value::Int(_) => Kv3Value::Int(item.as_int()?),
+          Kv3Value::UInt(_) => Kv3Value::UInt(item.as_uint()?),
           _ => return None,
         };
       }
@@ -140,15 +175,16 @@ pub(super) fn prepare(
       if values.len() != encodings.len() {
         return None;
       }
-      values.push(item);
-      encodings.push(
+      let item_encoding = encodings.first().cloned().or_else(|| {
         current_encoding
           .get("m_modelSkeleton")?
           .get(field)?
           .as_array()?
-          .get(index)?
-          .clone(),
-      );
+          .get(index)
+          .cloned()
+      })?;
+      values.push(item);
+      encodings.push(item_encoding);
     }
   }
   Some((value, encoding))

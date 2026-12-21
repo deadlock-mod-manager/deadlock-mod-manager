@@ -1,8 +1,8 @@
 use super::asset_compatibility::{AssetRepair, RepairKind};
-use super::model_text::{array_items, assigned_value, root_fields};
+use super::model_text::{array_items, assigned_value, field, root_fields};
 use super::{
-  CompiledDataSource, Kv3Encoding, Kv3Value, Resource, decode_compiled_data, kv3, normalize_path,
-  object_set_case_insensitive, resources::ResourceSnapshot,
+  CompiledDataSource, Kv3Encoding, Kv3Value, Resource, compiled_resource, decode_compiled_data,
+  kv3, normalize_path, object_set_case_insensitive, resources::ResourceSnapshot,
 };
 use crate::errors::Error;
 use std::collections::{BTreeMap, BTreeSet};
@@ -137,22 +137,30 @@ fn repair_with_controls(
   allow_scaled: bool,
   sampled_bones: Option<&BTreeSet<String>>,
 ) -> Option<(Vec<u8>, RepairKind)> {
-  let (format, mut model, mut encoding) = decode_compiled_data(source, "mod model camera").ok()?;
-  let (_, vanilla, vanilla_encoding) = decode_compiled_data(base, "current model camera").ok()?;
-  let old_text = model_text(&model)?;
-  let current_text = model_text(&vanilla)?;
-  let (closing, old_fields) = root_fields(old_text)?;
+  let decoded_source = compiled_resource::decode(source, "mod model camera").ok()?;
+  let decoded_vanilla = compiled_resource::decode(base, "current model camera").ok()?;
+  let vanilla = &decoded_vanilla.root;
+  let raw_old_text = model_text(&decoded_source.root)?;
+  let current_text = model_text(vanilla)?;
+  let (old_text, closing, old_fields) = if raw_old_text.trim().is_empty() {
+    let empty = "{\n}";
+    let (closing, fields) = root_fields(empty)?;
+    (empty, closing, fields)
+  } else {
+    let (closing, fields) = root_fields(raw_old_text)?;
+    (raw_old_text, closing, fields)
+  };
   let (_, current_fields) = root_fields(current_text)?;
   let missing: Vec<_> = CAMERA_FIELDS
     .iter()
     .copied()
-    .filter(|name| !old_fields.contains_key(*name))
+    .filter(|name| field(&old_fields, name).is_none())
     .collect();
   if CAMERA_FIELDS
     .iter()
-    .any(|name| !current_fields.contains_key(*name))
+    .any(|name| field(&current_fields, name).is_none())
     || (missing.contains(&"CitadelCameraSettings_t")
-      && !numeric_settings(&current_text[current_fields["CitadelCameraSettings_t"].clone()]))
+      && !numeric_settings(&current_text[field(&current_fields, "CitadelCameraSettings_t")?.clone()]))
   {
     return None;
   }
@@ -193,24 +201,31 @@ fn repair_with_controls(
   }
   let settings_only = missing.as_slice() == ["CitadelCameraSettings_t"] && !points_missing;
   let compatible = (allow_scaled
-    && compatible_camera_dependencies(&model, &vanilla, base, sampled_bones) == Some(true))
+    && compatible_camera_dependencies(&decoded_source.root, vanilla, base, sampled_bones)
+      == Some(true))
     || settings_only
-    || model
+    || decoded_source
+      .root
       .get("m_modelSkeleton")
       .zip(vanilla.get("m_modelSkeleton"))
       .and_then(|(old, current)| compatible_rigs(old, current, allow_scaled))
       == Some(true);
   let authored_attachments = missing.contains(&"AttachmentCameraData")
-    && contract::satisfied(&source_resource, &model, base, &camera_text) == Some(true);
+    && contract::satisfied(&source_resource, &decoded_source.root, base, &camera_text)
+      == Some(true);
   // Existing attachments introduce no new rig or animation dependencies.
-  if !compatible && !authored_attachments && !allow_controls(&vanilla) {
+  if !compatible && !authored_attachments && !allow_controls(vanilla) {
     return None;
   }
+  let format = decoded_source.format;
+  let mut model = decoded_source.root.clone();
+  let mut encoding = decoded_source.encoding.clone();
+  let vanilla_encoding = &decoded_vanilla.encoding;
   if !missing.is_empty() {
     let mut text = old_text[..closing].to_owned();
     text.push('\n');
     for name in &missing {
-      text.push_str(&current_text[current_fields[*name].clone()]);
+      text.push_str(&current_text[field(&current_fields, name)?.clone()]);
       text.push('\n');
     }
     text.push_str(&old_text[closing..]);
@@ -258,8 +273,8 @@ fn repair_with_controls(
         encoding: mesh_encoding,
       },
       super::camera_controls::Reference {
-        value: &vanilla,
-        encoding: &vanilla_encoding,
+        value: vanilla,
+        encoding: vanilla_encoding,
       },
       super::camera_controls::Reference {
         value: &base_mesh,
@@ -375,7 +390,7 @@ pub(super) fn missing_camera_fields(model: &Kv3Value, vanilla: &Kv3Value) -> Vec
   // Match the complete interface required by the repair rule before diagnosing it.
   if CAMERA_FIELDS
     .iter()
-    .any(|name| !current.1.contains_key(*name))
+    .any(|name| field(&current.1, name).is_none())
   {
     return Vec::new();
   }
@@ -392,7 +407,7 @@ pub(super) fn missing_camera_fields(model: &Kv3Value, vanilla: &Kv3Value) -> Vec
   };
   CAMERA_FIELDS
     .iter()
-    .filter(|name| current.1.contains_key(**name) && !old.contains_key(**name))
+    .filter(|name| field(&current.1, name).is_some() && field(&old, name).is_none())
     .map(|name| (*name).to_owned())
     .collect()
 }
@@ -904,5 +919,101 @@ mod tests {
     );
     assert_eq!(mesh, original);
     assert_eq!(enc, original_encoding);
+  }
+
+  #[test]
+  fn camera_contract_allows_empty_embedded_mesh_placeholders_but_rejects_external_meshes() {
+    let camera_text = "{ CitadelCameraSettings_t = { m_flCameraHeightStanding = 80.0 } AttachmentCameraData = [ { attachment_name = \"near_00\" fov = 90 } ] }";
+    let point = Kv3Value::Object(vec![
+      ("key".into(), Kv3Value::String("near_00".into())),
+      (
+        "value".into(),
+        Kv3Value::Object(vec![
+          ("m_name".into(), Kv3Value::String("near_00".into())),
+          ("m_nInfluences".into(), Kv3Value::Int(1)),
+          (
+            "m_influenceNames".into(),
+            Kv3Value::Array(vec![Kv3Value::String("root".into())]),
+          ),
+          (
+            "m_bInfluenceRootTransform".into(),
+            Kv3Value::Array(vec![Kv3Value::Bool(false)]),
+          ),
+          (
+            "m_influenceWeights".into(),
+            Kv3Value::Array(vec![Kv3Value::Double(1.0)]),
+          ),
+          (
+            "m_vInfluenceOffsets".into(),
+            Kv3Value::Array(vec![Kv3Value::Array(
+              [0.0, 0.0, 0.0].map(Kv3Value::Double).to_vec(),
+            )]),
+          ),
+          (
+            "m_vInfluenceRotations".into(),
+            Kv3Value::Array(vec![Kv3Value::Array(
+              [0.0, 0.0, 0.0, 1.0].map(Kv3Value::Double).to_vec(),
+            )]),
+          ),
+        ]),
+      ),
+    ]);
+    let mesh = Kv3Value::Object(vec![("m_attachments".into(), Kv3Value::Array(vec![point]))]);
+    let build_model = |ref_meshes: Vec<&str>| {
+      let mut root = super::super::model_animation::tests::model(&["root"], &[-1]);
+      let Kv3Value::Object(fields) = &mut root else {
+        unreachable!()
+      };
+      fields.push((
+        "m_modelInfo".into(),
+        Kv3Value::Object(vec![(
+          "m_keyValueText".into(),
+          Kv3Value::String(camera_text.into()),
+        )]),
+      ));
+      fields.push((
+        "m_refMeshes".into(),
+        Kv3Value::Array(
+          ref_meshes
+            .into_iter()
+            .map(|name| Kv3Value::String(name.into()))
+            .collect(),
+        ),
+      ));
+      let format = kv3::Format([0; 16]);
+      let blocks = [
+        (*b"DATA", kv3::encode(&root, &format)),
+        (*b"MDAT", kv3::encode(&mesh, &format)),
+      ];
+      let mut bytes = vec![0; 16 + blocks.len() * 12];
+      bytes[4..6].copy_from_slice(&12u16.to_le_bytes());
+      bytes[8..12].copy_from_slice(&8u32.to_le_bytes());
+      bytes[12..16].copy_from_slice(&(blocks.len() as u32).to_le_bytes());
+      for (index, (kind, data)) in blocks.into_iter().enumerate() {
+        let table = 16 + index * 12;
+        bytes[table..table + 4].copy_from_slice(&kind);
+        let relative = (bytes.len() - (table + 4)) as u32;
+        bytes[table + 4..table + 8].copy_from_slice(&relative.to_le_bytes());
+        bytes[table + 8..table + 12].copy_from_slice(&(data.len() as u32).to_le_bytes());
+        bytes.extend(data);
+      }
+      let size = bytes.len() as u32;
+      bytes[0..4].copy_from_slice(&size.to_le_bytes());
+      (root, bytes)
+    };
+    let (_, base) = build_model(vec![]);
+    let (embedded_root, embedded_bytes) = build_model(vec![""]);
+    let embedded_res = Resource::parse(&embedded_bytes).unwrap();
+    assert_eq!(
+      contract::satisfied(&embedded_res, &embedded_root, &base, camera_text),
+      Some(true)
+    );
+
+    let (external_root, external_bytes) = build_model(vec!["models/external.vmesh"]);
+    let external_res = Resource::parse(&external_bytes).unwrap();
+    assert_eq!(
+      contract::satisfied(&external_res, &external_root, &base, camera_text),
+      Some(false)
+    );
   }
 }

@@ -8,9 +8,10 @@ import { isExperimentalFeatureOn } from "@/lib/features";
 import { nextMatchSkinsSupported } from "@/lib/next-match-skins";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import {
+  buildSettingsSearchIndex,
+  querySettingsSearchIndex,
   SETTINGS_SEARCH_INDEX,
   type SettingsSearchResult,
-  searchSettings,
 } from "@/lib/settings-search";
 import { usePersistedStore } from "@/lib/store";
 import { useBuilderSites } from "@/hooks/use-forge-bridge";
@@ -46,7 +47,7 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
     usePersistedStore.getState().countFeatureHintEvent("settingsVisits");
   }, []);
 
-  const results = useMemo(() => {
+  const searchIndex = useMemo(() => {
     // Builds without match sync have no match sync settings to find.
     const sections = SETTINGS_SEARCH_INDEX.filter(
       (section) =>
@@ -71,10 +72,14 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
             ]),
           ].join(" ")
         : t(key);
-    return searchSettings(query, translate, sections, platform(), skinsEnabled);
+    return buildSettingsSearchIndex(
+      sections,
+      translate,
+      platform(),
+      skinsEnabled,
+    );
   }, [
     builders,
-    query,
     t,
     pluginsEnabled,
     autoexecEnabled,
@@ -82,6 +87,11 @@ export const SettingsSearch = ({ children, onSelect }: SettingsSearchProps) => {
     showSwapSettings,
     experimentalFeatures,
   ]);
+
+  const results = useMemo(
+    () => querySettingsSearchIndex(searchIndex, query),
+    [searchIndex, query],
+  );
 
   useEffect(() => {
     const focusOnFind = (event: KeyboardEvent) => {

@@ -38,21 +38,43 @@ const TRAILER: u32 = 0xFFEE_DD00;
 const LZ4_FRAME_SIZE: u16 = 16384;
 
 /// Decode a binary KV3 DATA payload into a [`Value`] tree.
-#[allow(clippy::too_many_lines)]
 pub(super) fn decode(data: &[u8]) -> Result<Value, DecodeError> {
-    decode_with_stats(data).map(|(value, _, _)| value)
+    decode_with(data, true, |ctx| {
+        let (root_type, _) = read_type(ctx)?;
+        read_value_only(ctx, root_type)
+    })
+}
+
+/// Decode a binary KV3 DATA payload into a [`Value`] tree without decompressing
+/// `BINARY_BLOB` payloads (emitting empty `Value::Binary` entries instead).
+pub(super) fn decode_without_blobs(data: &[u8]) -> Result<Value, DecodeError> {
+    decode_with(data, false, |ctx| {
+        let (root_type, _) = read_type(ctx)?;
+        read_value_only(ctx, root_type)
+    })
 }
 
 pub(super) fn decode_preserving(data: &[u8]) -> Result<(Value, Encoding), DecodeError> {
-    decode_with_stats(data).map(|(value, encoding, _)| (value, encoding))
+    decode_with(data, true, |ctx| {
+        let (root_type, root_flag) = read_type(ctx)?;
+        read_value(ctx, root_type, root_flag)
+    })
 }
 
 pub(super) fn encoding_stats(data: &[u8]) -> Result<EncodingStats, DecodeError> {
-    decode_with_stats(data).map(|(_, _, stats)| stats)
+    decode_with(data, false, |ctx| {
+        let (root_type, _) = read_type(ctx)?;
+        walk_value_stats(ctx, root_type)?;
+        Ok(ctx.stats)
+    })
 }
 
 #[allow(clippy::too_many_lines)]
-fn decode_with_stats(data: &[u8]) -> Result<(Value, Encoding, EncodingStats), DecodeError> {
+fn decode_with<T>(
+    data: &[u8],
+    load_blobs: bool,
+    visit: impl FnOnce(&mut Ctx<'_>) -> Result<T, DecodeError>,
+) -> Result<T, DecodeError> {
     let mut h = Cursor::new(data);
     let magic = h.u32()?;
     if magic == MAGIC_LEGACY {
@@ -176,19 +198,25 @@ fn decode_with_stats(data: &[u8]) -> Result<(Value, Encoding, EncodingStats), De
         // The blob region (per-blob lengths + trailer + frame table) sits at the
         // buf2 tail after the type stream; the compressed frames follow buf2 in
         // the stream. `h` is positioned right after buf2.
-        let blobs = if count_blocks > 0 {
-            read_blobs(
-                &mut h,
-                &buf2,
-                after_types,
-                compression,
-                usize::from(frame),
-                count_blocks,
-                size_blobs,
-                size_block_compressed,
-            )?
+        let (blobs, blob_count) = if count_blocks > 0 {
+            if load_blobs {
+                let blobs = read_blobs(
+                    &mut h,
+                    &buf2,
+                    after_types,
+                    compression,
+                    usize::from(frame),
+                    count_blocks,
+                    size_blobs,
+                    size_block_compressed,
+                )?;
+                let count = blobs.len();
+                (blobs, count)
+            } else {
+                (Vec::new(), usize_of(count_blocks)?)
+            }
         } else {
-            Vec::new()
+            (Vec::new(), 0)
         };
         Ctx {
             version,
@@ -202,6 +230,7 @@ fn decode_with_stats(data: &[u8]) -> Result<(Value, Encoding, EncodingStats), De
             main: main_buffers,
             aux,
             blobs,
+            blob_count,
             next_blob: 0,
         }
     } else {
@@ -221,23 +250,26 @@ fn decode_with_stats(data: &[u8]) -> Result<(Value, Encoding, EncodingStats), De
             count_blocks,
         )?;
         if count_blocks > 0 {
-            ctx.blobs = read_blobs(
-                &mut h,
-                &buf1,
-                after_types,
-                compression,
-                usize::from(frame),
-                count_blocks,
-                size_blobs,
-                size_block_compressed,
-            )?;
+            if load_blobs {
+                ctx.blobs = read_blobs(
+                    &mut h,
+                    &buf1,
+                    after_types,
+                    compression,
+                    usize::from(frame),
+                    count_blocks,
+                    size_blobs,
+                    size_block_compressed,
+                )?;
+                ctx.blob_count = ctx.blobs.len();
+            } else {
+                ctx.blob_count = usize_of(count_blocks)?;
+            }
         }
         ctx
     };
 
-    let (root_type, root_flag) = read_type(&mut ctx)?;
-    let (value, encoding) = read_value(&mut ctx, root_type, root_flag)?;
-    Ok((value, encoding, ctx.stats))
+    visit(&mut ctx)
 }
 
 #[derive(Default, Clone, Copy)]
@@ -268,6 +300,7 @@ struct Ctx<'a> {
     /// Decoded binary blobs in document order; each `BINARY_BLOB` node consumes
     /// the next. Empty unless the payload carries a blob section (model `ANIM`).
     blobs: Vec<Vec<u8>>,
+    blob_count: usize,
     next_blob: usize,
 }
 
@@ -576,6 +609,7 @@ fn layout_single(
             b8: Cursor::new(&[]),
         },
         blobs: Vec::new(),
+        blob_count: 0,
         next_blob: 0,
     };
     Ok((ctx, after_types))
@@ -756,6 +790,211 @@ fn read_value(ctx: &mut Ctx, datatype: u8, flag: u8) -> Result<(Value, Encoding)
         }
         other => Err(DecodeError::Kv3NodeType(other)),
     }
+}
+
+#[allow(clippy::wildcard_imports)]
+fn read_value_only(ctx: &mut Ctx, datatype: u8) -> Result<Value, DecodeError> {
+    use node::*;
+    match datatype {
+        NULL => Ok(Value::Null),
+        BOOLEAN_TRUE => Ok(Value::Bool(true)),
+        BOOLEAN_FALSE => Ok(Value::Bool(false)),
+        INT64_ZERO => Ok(Value::Int(0)),
+        INT64_ONE => Ok(Value::Int(1)),
+        DOUBLE_ZERO => Ok(Value::Double(0.0)),
+        DOUBLE_ONE => Ok(Value::Double(1.0)),
+        UINT32_ZERO => Ok(Value::UInt(0)),
+        UINT32_ONE => Ok(Value::UInt(1)),
+        INT8 => Ok(Value::Int(i64::from(i8::from_ne_bytes([ctx
+            .main
+            .b1
+            .u8()?])))),
+        BOOLEAN => Ok(Value::Bool(ctx.main.b1.u8()? == 1)),
+        INT32_AS_BYTE => Ok(Value::Int(i64::from(ctx.main.b1.u8()?))),
+        INT16 => Ok(Value::Int(i64::from(ctx.main.b2.u16()? as i16))),
+        UINT16 => Ok(Value::UInt(u64::from(ctx.main.b2.u16()?))),
+        INT32 => Ok(Value::Int(i64::from(ctx.main.b4.u32()? as i32))),
+        UINT32 => Ok(Value::UInt(u64::from(ctx.main.b4.u32()?))),
+        FLOAT => Ok(Value::Double(f64::from(f32::from_bits(ctx.main.b4.u32()?)))),
+        INT64 => Ok(Value::Int(ctx.main.b8.u64()? as i64)),
+        UINT64 => Ok(Value::UInt(ctx.main.b8.u64()?)),
+        DOUBLE => Ok(Value::Double(f64::from_bits(ctx.main.b8.u64()?))),
+        STRING => {
+            let id = ctx.main.b4.u32()? as i32;
+            Ok(Value::String(lookup_string(ctx, id)?))
+        }
+        ARRAY => {
+            let n = ctx.main.b4.u32()?;
+            let mut items = Vec::with_capacity(n as usize);
+            for _ in 0..n {
+                let (item_type, _) = read_type(ctx)?;
+                items.push(read_value_only(ctx, item_type)?);
+            }
+            Ok(Value::Array(items))
+        }
+        ARRAY_TYPED | ARRAY_TYPE_BYTE_LENGTH => {
+            let n = if datatype == ARRAY_TYPE_BYTE_LENGTH {
+                u32::from(ctx.main.b1.u8()?)
+            } else {
+                ctx.main.b4.u32()?
+            };
+            let (sub, _) = read_type(ctx)?;
+            let mut items = Vec::with_capacity(n as usize);
+            for _ in 0..n {
+                items.push(read_value_only(ctx, sub)?);
+            }
+            Ok(Value::Array(items))
+        }
+        ARRAY_TYPE_AUXILIARY_BUFFER => {
+            let n = u32::from(ctx.main.b1.u8()?);
+            let (sub, _) = read_type(ctx)?;
+            std::mem::swap(&mut ctx.main, &mut ctx.aux);
+            let mut items = Vec::with_capacity(n as usize);
+            let mut err = None;
+            for _ in 0..n {
+                match read_value_only(ctx, sub) {
+                    Ok(value) => items.push(value),
+                    Err(e) => {
+                        err = Some(e);
+                        break;
+                    }
+                }
+            }
+            std::mem::swap(&mut ctx.main, &mut ctx.aux);
+            if let Some(e) = err {
+                return Err(e);
+            }
+            Ok(Value::Array(items))
+        }
+        OBJECT => {
+            let n = if ctx.version >= 5 {
+                ctx.object_lengths.u32()?
+            } else {
+                ctx.main.b4.u32()?
+            };
+            let mut pairs = Vec::with_capacity(n as usize);
+            for _ in 0..n {
+                let (value_type, _) = read_type(ctx)?;
+                let id = ctx.main.b4.u32()? as i32;
+                let name = lookup_string(ctx, id)?;
+                let value = read_value_only(ctx, value_type)?;
+                pairs.push((name, value));
+            }
+            Ok(Value::Object(pairs))
+        }
+        BINARY_BLOB => {
+            if ctx.next_blob >= ctx.blob_count {
+                return Err(DecodeError::Kv3("blob index out of range"));
+            }
+            let blob = ctx
+                .blobs
+                .get_mut(ctx.next_blob)
+                .map(std::mem::take)
+                .unwrap_or_default();
+            ctx.next_blob += 1;
+            Ok(Value::Binary(blob))
+        }
+        other => Err(DecodeError::Kv3NodeType(other)),
+    }
+}
+
+#[allow(clippy::wildcard_imports)]
+fn walk_value_stats(ctx: &mut Ctx, datatype: u8) -> Result<(), DecodeError> {
+    use node::*;
+    match datatype {
+        NULL | BOOLEAN_TRUE | BOOLEAN_FALSE | INT64_ZERO | INT64_ONE | DOUBLE_ZERO
+        | DOUBLE_ONE | UINT32_ZERO | UINT32_ONE => Ok(()),
+        INT8 | BOOLEAN | INT32_AS_BYTE => {
+            ctx.main.b1.u8()?;
+            Ok(())
+        }
+        INT16 | UINT16 => {
+            ctx.main.b2.u16()?;
+            Ok(())
+        }
+        INT32 | UINT32 | FLOAT => {
+            ctx.main.b4.u32()?;
+            Ok(())
+        }
+        INT64 | UINT64 | DOUBLE => {
+            ctx.main.b8.u64()?;
+            Ok(())
+        }
+        STRING => {
+            let id = ctx.main.b4.u32()? as i32;
+            validate_string_id(ctx, id)
+        }
+        ARRAY => {
+            let n = ctx.main.b4.u32()?;
+            for _ in 0..n {
+                let (item_type, _) = read_type(ctx)?;
+                walk_value_stats(ctx, item_type)?;
+            }
+            Ok(())
+        }
+        ARRAY_TYPED | ARRAY_TYPE_BYTE_LENGTH => {
+            let n = if datatype == ARRAY_TYPE_BYTE_LENGTH {
+                u32::from(ctx.main.b1.u8()?)
+            } else {
+                ctx.main.b4.u32()?
+            };
+            let (sub, _) = read_type(ctx)?;
+            for _ in 0..n {
+                walk_value_stats(ctx, sub)?;
+            }
+            Ok(())
+        }
+        ARRAY_TYPE_AUXILIARY_BUFFER => {
+            let n = u32::from(ctx.main.b1.u8()?);
+            let (sub, _) = read_type(ctx)?;
+            std::mem::swap(&mut ctx.main, &mut ctx.aux);
+            let mut err = None;
+            for _ in 0..n {
+                if let Err(e) = walk_value_stats(ctx, sub) {
+                    err = Some(e);
+                    break;
+                }
+            }
+            std::mem::swap(&mut ctx.main, &mut ctx.aux);
+            if let Some(e) = err {
+                return Err(e);
+            }
+            Ok(())
+        }
+        OBJECT => {
+            let n = if ctx.version >= 5 {
+                ctx.object_lengths.u32()?
+            } else {
+                ctx.main.b4.u32()?
+            };
+            for _ in 0..n {
+                let (value_type, _) = read_type(ctx)?;
+                let id = ctx.main.b4.u32()? as i32;
+                validate_string_id(ctx, id)?;
+                walk_value_stats(ctx, value_type)?;
+            }
+            Ok(())
+        }
+        BINARY_BLOB => {
+            if ctx.next_blob >= ctx.blob_count {
+                return Err(DecodeError::Kv3("blob index out of range"));
+            }
+            ctx.next_blob += 1;
+            Ok(())
+        }
+        other => Err(DecodeError::Kv3NodeType(other)),
+    }
+}
+
+fn validate_string_id(ctx: &Ctx, id: i32) -> Result<(), DecodeError> {
+    if id == -1 {
+        return Ok(());
+    }
+    usize::try_from(id)
+        .ok()
+        .filter(|&index| index < ctx.strings.len())
+        .map(|_| ())
+        .ok_or(DecodeError::Kv3("string index out of range"))
 }
 
 fn lookup_string(ctx: &Ctx, id: i32) -> Result<String, DecodeError> {

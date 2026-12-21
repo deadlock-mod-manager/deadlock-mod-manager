@@ -237,10 +237,20 @@ pub fn pack_directory(source_dir: &Path, output_path: &Path) -> Result<usize> {
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
     }
+    struct TempFileGuard(Option<PathBuf>);
+    impl Drop for TempFileGuard {
+        fn drop(&mut self) {
+            if let Some(path) = self.0.take() {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+
     let tmp_path = output_path.with_extension("vpk.tmp");
     if tmp_path.exists() {
         fs::remove_file(&tmp_path)?;
     }
+    let mut guard = TempFileGuard(Some(tmp_path.clone()));
     {
         // Written in parts: one copy of a map-sized data section is enough in memory.
         let mut file = fs::File::create(&tmp_path)?;
@@ -252,7 +262,8 @@ pub fn pack_directory(source_dir: &Path, output_path: &Path) -> Result<usize> {
     if output_path.exists() {
         fs::remove_file(output_path)?;
     }
-    fs::rename(tmp_path, output_path)?;
+    fs::rename(&tmp_path, output_path)?;
+    guard.0 = None;
 
     Ok(file_count)
 }

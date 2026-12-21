@@ -171,6 +171,9 @@ export type ModsState = {
     remoteId: string,
     detection: HeroDetectionResult | null,
   ) => void;
+  setDetectedHeroes: (
+    entries: Array<{ remoteId: string; detection: HeroDetectionResult | null }>,
+  ) => void;
   setHeroOverride: (
     remoteId: string,
     heroOverride: string | null | undefined,
@@ -982,6 +985,45 @@ export const createModsSlice: StateCreator<
 
       return applyToModsAndAllProfiles(state, updateMods);
     }),
+
+  setDetectedHeroes: (entries) => {
+    if (entries.length === 0) return;
+    const byId = new Map(
+      entries.map((entry) => [entry.remoteId, entry.detection]),
+    );
+    set((state) => {
+      const updateMods = (mods: LocalMod[]) => {
+        let changed = false;
+        const next = mods.map((mod) => {
+          if (!byId.has(mod.remoteId)) return mod;
+          const detection = byId.get(mod.remoteId) ?? null;
+          const detectedHero = detection
+            ? resolveDetectedHeroLabel(detection)
+            : null;
+          const detectedContent = detection?.content ?? null;
+          const usesCriticalPaths =
+            detection?.usesCriticalPaths ?? mod.usesCriticalPaths;
+          if (
+            mod.detectedHero === detectedHero &&
+            mod.detectedContent === detectedContent &&
+            mod.usesCriticalPaths === usesCriticalPaths
+          ) {
+            return mod;
+          }
+          changed = true;
+          return {
+            ...mod,
+            detectedHero,
+            detectedContent,
+            usesCriticalPaths,
+          };
+        });
+        return changed ? next : mods;
+      };
+
+      return applyToModsAndAllProfiles(state, updateMods);
+    });
+  },
 
   setHeroOverride: (remoteId, heroOverride) =>
     set((state) => {

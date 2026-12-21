@@ -34,14 +34,36 @@ export const buildKnownAliases = (
   return knownAliases;
 };
 
-export const buildKnownRegexes = (
-  definitions: HeroDefinitions,
-): Map<DeadlockHeroes, RegExp[]> => {
-  const knownRegexes = new Map<DeadlockHeroes, RegExp[]>();
+const ALNUM_TOKEN_REGEX = /^[a-z0-9]+$/;
 
-  for (const hero of Object.values(DeadlockHeroes)) {
+interface HeroPhraseRule {
+  parts: string[];
+  heroIndex: number;
+}
+
+interface HeroSnippetRule {
+  pattern: RegExp;
+  heroIndex: number;
+}
+
+export interface HeroGuessMatcher {
+  heroes: DeadlockHeroes[];
+  wordToHeroIndex: Map<string, number>;
+  phrasesByFirstWord: Map<string, HeroPhraseRule[]>;
+  snippets: HeroSnippetRule[];
+}
+
+export const buildHeroGuessMatcher = (
+  definitions: HeroDefinitions,
+): HeroGuessMatcher => {
+  const heroes = Object.values(DeadlockHeroes);
+  const wordToHeroIndex = new Map<string, number>();
+  const phrasesByFirstWord = new Map<string, HeroPhraseRule[]>();
+  const snippets: HeroSnippetRule[] = [];
+
+  for (let heroIndex = 0; heroIndex < heroes.length; heroIndex++) {
+    const hero = heroes[heroIndex];
     const definition = definitions[hero];
-    const patterns: RegExp[] = [];
     const seenWords = new Set<string>();
 
     const addWord = (token: string) => {
@@ -49,9 +71,32 @@ export const buildKnownRegexes = (
       if (normalizedToken.length === 0 || seenWords.has(normalizedToken)) {
         return;
       }
-
       seenWords.add(normalizedToken);
-      patterns.push(word(normalizedToken));
+      if (ALNUM_TOKEN_REGEX.test(normalizedToken)) {
+        if (!wordToHeroIndex.has(normalizedToken)) {
+          wordToHeroIndex.set(normalizedToken, heroIndex);
+        }
+      } else {
+        snippets.push({ pattern: word(normalizedToken), heroIndex });
+      }
+    };
+
+    const addPhrase = (parts: readonly string[]) => {
+      const lowerParts = parts.map((part) => part.toLowerCase());
+      if (
+        lowerParts.length > 0 &&
+        lowerParts.every((part) => ALNUM_TOKEN_REGEX.test(part))
+      ) {
+        if (lowerParts.length === 1) {
+          addWord(lowerParts[0]);
+          return;
+        }
+        const list = phrasesByFirstWord.get(lowerParts[0]) ?? [];
+        list.push({ parts: lowerParts, heroIndex });
+        phrasesByFirstWord.set(lowerParts[0], list);
+      } else {
+        snippets.push({ pattern: phrase(...parts), heroIndex });
+      }
     };
 
     if (isSingleWordDisplayName(hero)) {
@@ -70,22 +115,20 @@ export const buildKnownRegexes = (
     }
 
     for (const phraseParts of definition.phrases ?? []) {
-      patterns.push(phrase(...phraseParts));
+      addPhrase(phraseParts);
     }
 
     for (const alias of definition.aliases ?? []) {
       const aliasParts = normalizeHeroKey(alias).split(" ");
       if (aliasParts.length > 1) {
-        patterns.push(phrase(...aliasParts));
+        addPhrase(aliasParts);
       }
     }
 
     for (const snippet of definition.regexSnippets ?? []) {
-      patterns.push(tokenPattern(snippet));
+      snippets.push({ pattern: tokenPattern(snippet), heroIndex });
     }
-
-    knownRegexes.set(hero, patterns);
   }
 
-  return knownRegexes;
+  return { heroes, wordToHeroIndex, phrasesByFirstWord, snippets };
 };

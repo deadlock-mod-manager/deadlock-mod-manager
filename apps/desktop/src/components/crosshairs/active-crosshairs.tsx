@@ -22,11 +22,15 @@ export const ActiveCrosshairs = () => {
   const activeCrosshairHistory = usePersistedStore(
     (state) => state.activeCrosshairHistory,
   );
-  const {
-    setActiveCrosshair,
-    removeFromActiveCrosshairHistory,
-    clearActiveCrosshair,
-  } = usePersistedStore();
+  const setActiveCrosshair = usePersistedStore(
+    (state) => state.setActiveCrosshair,
+  );
+  const removeFromActiveCrosshairHistory = usePersistedStore(
+    (state) => state.removeFromActiveCrosshairHistory,
+  );
+  const clearActiveCrosshair = usePersistedStore(
+    (state) => state.clearActiveCrosshair,
+  );
   const activeCrosshair = usePersistedStore((state) => state.activeCrosshair);
   const crosshairsEnabled = usePersistedStore(
     (state) => state.crosshairsEnabled,

@@ -268,6 +268,7 @@ export const loadCatalog = async (
       );
     }
 
+    const indexedItems: SourceListing[] = [];
     for (const item of items) {
       const indexed = normalizeListing(item, pageUrl, networkOrigins);
       if (indexed.isErr()) return err(indexed.error);
@@ -279,12 +280,33 @@ export const loadCatalog = async (
         );
       }
       listingIds.add(indexed.value.id);
+      indexedItems.push(indexed.value);
+    }
 
-      const listing = await withDetail(indexed.value)
-        .andThen(withRelease)
-        .andThen(requireRelease);
-      if (listing.isErr()) return err(listing.error);
-      listings.push(listing.value);
+    const resolved: (SourceListing | undefined)[] = Array.from({
+      length: indexedItems.length,
+    });
+    let nextIndex = 0;
+    let firstError: SourceLoadError | null = null;
+    const workerCount = Math.min(8, indexedItems.length);
+    const workers = Array.from({ length: workerCount }, async () => {
+      while (firstError === null) {
+        const index = nextIndex++;
+        if (index >= indexedItems.length) return;
+        const listing = await withDetail(indexedItems[index])
+          .andThen(withRelease)
+          .andThen(requireRelease);
+        if (listing.isErr()) {
+          if (firstError === null) firstError = listing.error;
+          return;
+        }
+        resolved[index] = listing.value;
+      }
+    });
+    await Promise.all(workers);
+    if (firstError !== null) return err(firstError);
+    for (const entry of resolved) {
+      if (entry) listings.push(entry);
     }
 
     const next = nextPageUrl(page.value, pageUrl, initialUrl, descriptor);

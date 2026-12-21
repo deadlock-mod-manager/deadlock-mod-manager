@@ -83,14 +83,16 @@ export const ModHealthBanner = ({
     fix.mutate(
       { profileFolder, modIds: fixableIds },
       {
-        onSuccess: () =>
+        onSuccess: (outcome) => {
+          if (outcome === "cancelled") return;
           review(
             heldBackIn(
               queryClient.getQueryData<ModHealthReport>(
                 modHealthQueryKey(profileFolder),
               ),
             ),
-          ),
+          );
+        },
       },
     );
   };

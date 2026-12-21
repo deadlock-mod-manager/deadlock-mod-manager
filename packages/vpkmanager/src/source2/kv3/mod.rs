@@ -104,6 +104,12 @@ pub fn decode(data: &[u8]) -> Result<Value, DecodeError> {
     reader::decode(data)
 }
 
+/// Decode a binary KV3 DATA payload into a [`Value`] tree without decompressing
+/// `BINARY_BLOB` payloads (emitting empty `Value::Binary` entries instead).
+pub fn decode_without_blobs(data: &[u8]) -> Result<Value, DecodeError> {
+    reader::decode_without_blobs(data)
+}
+
 /// Decode values together with their engine-significant wire encodings.
 pub fn decode_preserving(data: &[u8]) -> Result<(Value, Encoding), DecodeError> {
     reader::decode_preserving(data)

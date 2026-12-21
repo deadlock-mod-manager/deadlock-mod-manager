@@ -13,7 +13,8 @@ import { usePersistedStore } from "@/lib/store";
 
 export const GamePathSettings = () => {
   const { t } = useTranslation();
-  const { gamePath, setGamePath } = usePersistedStore();
+  const gamePath = usePersistedStore((state) => state.gamePath);
+  const setGamePath = usePersistedStore((state) => state.setGamePath);
   const [isAutoDetecting, setIsAutoDetecting] = useState(false);
   const [isBrowsing, setIsBrowsing] = useState(false);
 

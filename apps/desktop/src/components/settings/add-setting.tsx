@@ -44,7 +44,7 @@ import {
 
 const AddSettingDialog = ({ children }: { children: React.ReactNode }) => {
   const { t } = useTranslation();
-  const { createSetting } = usePersistedStore();
+  const createSetting = usePersistedStore((state) => state.createSetting);
   const [open, setOpen] = useState(false);
   const form = useForm<CreateSettingSchema>({
     resolver: zodResolver(createSettingSchema),

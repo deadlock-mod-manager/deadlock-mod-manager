@@ -122,7 +122,7 @@ impl VpkArchive {
                 preload,
             })
             .collect();
-        let mut entry_index = HashMap::new();
+        let mut entry_index = HashMap::with_capacity(entries.len());
         for (index, entry) in entries.iter().enumerate() {
             entry_index
                 .entry(entry.full_path.to_ascii_lowercase())
@@ -174,6 +174,14 @@ impl VpkArchive {
 
     pub fn preview_report(&self) -> PreviewReport {
         crate::preview_report::snapshot(&self.evidence)
+    }
+
+    /// Return the actual byte source without reading it. A present corrupt override still wins.
+    pub fn entry_path(&self, entry_path: &str) -> Option<&str> {
+        let key = entry_key(entry_path);
+        self.entry_index
+            .get(&key)
+            .map(|&index| self.entries[index].full_path.as_str())
     }
 
     /// Return the actual byte source without reading it. A present corrupt override still wins.
@@ -244,6 +252,19 @@ impl VpkArchive {
             .iter()
             .map(|entry| entry.full_path.clone())
             .collect()
+    }
+
+    pub fn entry_paths(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().map(|entry| entry.full_path.as_str())
+    }
+
+    pub fn entry_paths_with_sizes(&self) -> impl Iterator<Item = (&str, u32)> {
+        self.entries.iter().map(|entry| {
+            (
+                entry.full_path.as_str(),
+                entry.entry_length.saturating_add(entry.preload.len() as u32),
+            )
+        })
     }
 
     /// An entry's unpacked size, read from the directory without touching its data.
@@ -439,14 +460,83 @@ impl VpkArchive {
         Ok((archive_file, u64::from(entry.entry_offset)))
     }
 
+    /// Read the bytes of one already-resolved entry, reusing a caller-owned
+    /// pool of open payload files so batch extractions open each archive once.
+    fn read_entry_cached(
+        &self,
+        entry: &EntryInfo,
+        open_files: &mut HashMap<u16, (fs::File, u64)>,
+    ) -> Result<Vec<u8>> {
+        let mut bytes = entry.preload.clone();
+        if entry.entry_length == 0 {
+            return Ok(bytes);
+        }
+        let (file, file_len, start) = self.payload_handle(entry, open_files)?;
+        if start + u64::from(entry.entry_length) > file_len {
+            let msg = if entry.archive_index == 0x7fff {
+                "inline entry exceeds the VPK file"
+            } else {
+                "entry exceeds its companion archive"
+            };
+            return Err(Source2Error::Vpk(msg.into()));
+        }
+        file.seek(SeekFrom::Start(start))?;
+        let prefix = bytes.len();
+        bytes.resize(prefix + entry.entry_length as usize, 0);
+        file.read_exact(&mut bytes[prefix..])?;
+        Ok(bytes)
+    }
+
+    fn payload_handle<'a>(
+        &self,
+        entry: &EntryInfo,
+        open_files: &'a mut HashMap<u16, (fs::File, u64)>,
+    ) -> Result<(&'a mut fs::File, u64, u64)> {
+        if entry.archive_index == 0x7fff {
+            if self.inline_data_length.is_some_and(|length| {
+                u64::from(entry.entry_offset) + u64::from(entry.entry_length) > u64::from(length)
+            }) {
+                return Err(Source2Error::Vpk(
+                    "inline entry exceeds the VPK data section".into(),
+                ));
+            }
+            let start = self.data_section_start as u64 + u64::from(entry.entry_offset);
+            let (file, len) = match open_files.entry(0x7fff) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    let file = fs::File::open(&self.path)?;
+                    let len = file.metadata()?.len();
+                    e.insert((file, len))
+                }
+            };
+            return Ok((file, *len, start));
+        }
+
+        let start = u64::from(entry.entry_offset);
+        let (file, len) = match open_files.entry(entry.archive_index) {
+            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+            std::collections::hash_map::Entry::Vacant(e) => {
+                let stem = self.path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                let base = stem.strip_suffix("_dir").unwrap_or(stem);
+                let archive_name = format!("{base}_{:03}.vpk", entry.archive_index);
+                let file = fs::File::open(self.companion_dir.join(&archive_name))?;
+                let len = file.metadata()?.len();
+                e.insert((file, len))
+            }
+        };
+        Ok((file, *len, start))
+    }
+
     /// Unpack every entry to `dest_dir`, preserving the VPK's internal directory
     /// layout. Returns the number of files written. Entries whose path would
     /// escape `dest_dir` (contain `..`, absolute/root components) are skipped.
     /// This only reads the source VPK; nothing is moved or removed.
     pub fn extract_all_to(&self, dest_dir: &Path) -> Result<usize> {
+        let mut open_files = HashMap::new();
+        let mut created_dirs = std::collections::HashSet::new();
         let mut written = 0usize;
         for entry in &self.entries {
-            written += self.write_entry(entry, dest_dir)?;
+            written += self.write_entry(entry, dest_dir, &mut open_files, &mut created_dirs)?;
         }
         Ok(written)
     }
@@ -455,6 +545,8 @@ impl VpkArchive {
     /// preserving their internal directory layout. Used to pull a single hero's
     /// assets out of the shared base-game pak without unpacking gigabytes.
     pub fn extract_entries_to(&self, dest_dir: &Path, entry_paths: &[String]) -> Result<usize> {
+        let mut open_files = HashMap::new();
+        let mut created_dirs = std::collections::HashSet::new();
         let mut written = 0usize;
         for entry_path in entry_paths {
             let key = entry_key(entry_path);
@@ -463,7 +555,7 @@ impl VpkArchive {
                 .get(&key)
                 .and_then(|index| self.entries.get(*index))
             {
-                written += self.write_entry(entry, dest_dir)?;
+                written += self.write_entry(entry, dest_dir, &mut open_files, &mut created_dirs)?;
             }
         }
         Ok(written)
@@ -471,13 +563,21 @@ impl VpkArchive {
 
     /// Write one entry's bytes under `dest_dir` at its sanitized relative path.
     /// Returns 1 if written, 0 if the path was rejected as unsafe.
-    fn write_entry(&self, entry: &EntryInfo, dest_dir: &Path) -> Result<usize> {
+    fn write_entry(
+        &self,
+        entry: &EntryInfo,
+        dest_dir: &Path,
+        open_files: &mut HashMap<u16, (fs::File, u64)>,
+        created_dirs: &mut std::collections::HashSet<PathBuf>,
+    ) -> Result<usize> {
         let Some(rel) = sanitize_relative(&entry.full_path) else {
             return Ok(0);
         };
         let out_path = dest_dir.join(&rel);
-        let data = self.read_entry(entry)?;
-        if let Some(parent) = out_path.parent() {
+        let data = self.read_entry_cached(entry, open_files)?;
+        if let Some(parent) = out_path.parent()
+            && created_dirs.insert(parent.to_path_buf())
+        {
             fs::create_dir_all(parent)?;
         }
         fs::write(&out_path, &data)?;

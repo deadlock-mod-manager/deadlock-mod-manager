@@ -1,9 +1,11 @@
+use super::animation_contract::{Node, cache as animation_node_cache};
 use super::animation_skeleton::equivalent_pose;
 use super::{
   CompiledDataSource, Kv3Value, Resource, asset_compatibility, compiled_resource, kv3,
   normalize_path, resources::ResourceSnapshot,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Additional evidence for sampling changes. The model's deformation rig is never replaced.
 pub(super) struct ModelEvidence {
@@ -102,6 +104,8 @@ impl ModelRig {
 pub(super) struct AnimationInputs {
   mod_ids: BTreeSet<String>,
   overrides: BTreeMap<String, String>,
+  overrides_unrelated: RefCell<HashMap<String, bool>>,
+  graph_closure_valid: RefCell<HashMap<(String, String), bool>>,
 }
 
 impl AnimationInputs {
@@ -163,11 +167,15 @@ impl AnimationInputs {
       // Legacy graphs cannot replace the active NM graphs required by this proof.
       // A legacy graph belonging to the skeleton's own mod still prevents migration.
       let path = normalize_path(path);
-      if !path.ends_with(".vanmgrph_c") {
-        self
+      if !path.ends_with(".vanmgrph_c")
+        && self
           .overrides
           .entry(path)
-          .or_insert_with(|| mod_id.to_owned());
+          .or_insert_with(|| mod_id.to_owned())
+          == mod_id
+      {
+        self.overrides_unrelated.borrow_mut().clear();
+        self.graph_closure_valid.borrow_mut().clear();
       }
     }
   }
@@ -184,18 +192,37 @@ impl AnimationInputs {
     let mut visited = BTreeSet::new();
     let mut visiting = BTreeSet::new();
     for graph in bindings.values() {
-      if !walk_animation(
+      let cache_key = (graph.clone(), skeleton.to_owned());
+      if let Some(&cached) = self.graph_closure_valid.borrow().get(&cache_key) {
+        if !cached {
+          return false;
+        }
+        continue;
+      }
+      visited.clear();
+      visiting.clear();
+      let ok = walk_animation(
         resources,
         graph,
         skeleton,
         true,
         &mut visited,
         &mut visiting,
-      ) {
+      );
+      self
+        .graph_closure_valid
+        .borrow_mut()
+        .insert(cache_key, ok);
+      if !ok {
         return false;
       }
     }
+    if let Some(&cached) = self.overrides_unrelated.borrow().get(skeleton) {
+      return cached;
+    }
     visited.clear();
+    visiting.clear();
+    let mut all_unrelated = true;
     for path in self.overrides.keys() {
       if !walk_animation(
         resources,
@@ -205,10 +232,15 @@ impl AnimationInputs {
         &mut visited,
         &mut visiting,
       ) {
-        return false;
+        all_unrelated = false;
+        break;
       }
     }
-    true
+    self
+      .overrides_unrelated
+      .borrow_mut()
+      .insert(skeleton.to_owned(), all_unrelated);
+    all_unrelated
   }
 }
 
@@ -276,51 +308,49 @@ fn walk_animation(
   if model_closure && provider.mod_id.is_some() {
     return false;
   }
-  let Ok(decoded_root) = compiled_resource::decode(&bytes, &path) else {
+  let Ok(node) = animation_node_cache::decode(&bytes, &path) else {
+    visiting.remove(&path);
     return false;
   };
-  let root = &decoded_root.root;
-  let binding = root.get("m_skeleton").map(|value| {
-    value
-      .as_str()
-      .and_then(super::resources::resource_path)
-      .is_some_and(|reference| {
-        reference.ends_with(".vnmskel_c")
-          && if model_closure {
-            reference == skeleton
-          } else {
-            reference != skeleton
-          }
-      })
-  });
-  let valid = if path.ends_with(".vnmclip_c") {
-    binding == Some(true)
-  } else if path.ends_with(".vnmgraph_c") {
-    root
-      .get("m_resources")
-      .and_then(Kv3Value::as_array)
-      .is_some_and(|refs| {
-        // Event graphs can be leaves. Their explicit skeleton binding supplies
-        // the evidence that would otherwise come from child graphs or clips.
-        binding != Some(false)
-          && (!refs.is_empty() || binding == Some(true))
-          && refs.iter().all(|reference| {
-            reference.as_str().is_some_and(|name| {
-              // Installed graphs can retain references to optional, absent clips.
-              // A verified game graph binding proves its target, and an absent
-              // provider cannot introduce an override into this closure.
-              let absent_clip = model_closure
-                && binding == Some(true)
-                && super::resources::resource_path(name).is_some_and(|path| {
-                  path.ends_with(".vnmclip_c") && resources.provider(&path).is_none()
-                });
-              absent_clip
-                || walk_animation(resources, name, skeleton, model_closure, visited, visiting)
-            })
-          })
-      })
-  } else {
-    false
+  let valid = match node {
+    Node::Clip {
+      skeleton: reference,
+      ..
+    } => {
+      if model_closure {
+        reference == skeleton
+      } else {
+        reference != skeleton
+      }
+    }
+    Node::Graph {
+      skeleton: reference,
+      children,
+    } => {
+      let binding = reference.map(|reference| {
+        if model_closure {
+          reference == skeleton
+        } else {
+          reference != skeleton
+        }
+      });
+      // Event graphs can be leaves. Their explicit skeleton binding supplies
+      // the evidence that would otherwise come from child graphs or clips.
+      binding != Some(false)
+        && (!children.is_empty() || binding == Some(true))
+        && children.iter().all(|child| {
+          // Installed graphs can retain references to optional, absent clips.
+          // A verified game graph binding proves its target, and an absent
+          // provider cannot introduce an override into this closure.
+          let absent_clip = model_closure
+            && binding == Some(true)
+            && child.ends_with(".vnmclip_c")
+            && resources.provider(child).is_none();
+          absent_clip
+            || walk_animation(resources, child, skeleton, model_closure, visited, visiting)
+        })
+    }
+    Node::Skeleton(_) => false,
   };
   visiting.remove(&path);
   if valid {
@@ -357,10 +387,25 @@ pub(super) fn find(
     if !resources.has_game_resource(path) {
       continue;
     }
-    let matching = sources
-      .iter()
-      .map(|model| compiled_resource::decode(&model.bytes, path).ok())
-      .collect::<Option<Vec<_>>>()?;
+    let mut matching = Vec::with_capacity(sources.len());
+    let mut decode_failed = false;
+    for model in sources {
+      match compiled_resource::decode(&model.bytes, path) {
+        Ok(decoded) => matching.push(decoded),
+        Err(_) => {
+          // Fail closed if the skeleton's own mod has an unreadable model;
+          // ignore unreadable models from unrelated mods so they cannot poison this check.
+          if model.mod_id == source.mod_id {
+            return None;
+          }
+          decode_failed = true;
+          break;
+        }
+      }
+    }
+    if decode_failed {
+      continue;
+    }
     if !matching
       .iter()
       .any(|model| references_skeleton(&model.root, skeleton_path))
@@ -439,12 +484,22 @@ pub(super) fn graphs(model: &Kv3Value) -> Option<BTreeMap<String, String>> {
   (!graphs.is_empty()).then_some(graphs)
 }
 
-fn contains_bone(value: &Kv3Value, name: &str) -> bool {
+fn collect_mesh_strings<'a>(value: &'a Kv3Value, out: &mut HashSet<&'a str>) {
   match value {
-    Kv3Value::String(value) => value == name,
-    Kv3Value::Array(values) => values.iter().any(|value| contains_bone(value, name)),
-    Kv3Value::Object(fields) => fields.iter().any(|(_, value)| contains_bone(value, name)),
-    _ => false,
+    Kv3Value::String(value) => {
+      out.insert(value.as_str());
+    }
+    Kv3Value::Array(values) => {
+      for value in values {
+        collect_mesh_strings(value, out);
+      }
+    }
+    Kv3Value::Object(fields) => {
+      for (_, value) in fields {
+        collect_mesh_strings(value, out);
+      }
+    }
+    _ => {}
   }
 }
 
@@ -468,7 +523,7 @@ impl ModelEvidence {
     if current
       .get("m_refMeshes")
       .and_then(Kv3Value::as_array)
-      .is_some_and(|refs| refs.is_empty())
+      .is_some_and(|refs| refs.iter().all(|entry| entry.as_str() == Some("")))
       && let Some(meshes) = meshes.filter(|meshes| !meshes.is_empty())
       && meshes.iter().all(|mesh| {
         mesh
@@ -489,10 +544,12 @@ impl ModelEvidence {
         .and_then(Kv3Value::as_array)
         .filter(|spheres| spheres.len() == rig.indices.len())
     {
+      let mut referenced_strings = HashSet::new();
+      for mesh in meshes {
+        collect_mesh_strings(mesh, &mut referenced_strings);
+      }
       for (name, index) in &rig.indices {
-        if spheres[*index].as_f64() == Some(0.0)
-          && !meshes.iter().any(|mesh| contains_bone(mesh, name))
-        {
+        if spheres[*index].as_f64() == Some(0.0) && !referenced_strings.contains(name.as_str()) {
           unused_current_bones.insert(name.clone());
         }
       }

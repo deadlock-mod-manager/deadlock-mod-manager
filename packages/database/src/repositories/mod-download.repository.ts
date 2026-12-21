@@ -107,19 +107,18 @@ export class ModDownloadRepository {
 
   async upsertMultipleByModId(
     modId: string,
-    modDownloads: NewModDownload[],
+    newModDownloads: NewModDownload[],
   ): Promise<ModDownload[]> {
-    // Delete existing downloads for this mod
-    await this.deleteByModId(modId);
-
-    // Create new downloads
-    const results: ModDownload[] = [];
-    for (const modDownload of modDownloads) {
-      const created = await this.create({ ...modDownload, modId });
-      results.push(created);
-    }
-
-    return results;
+    return await this.db.transaction(async (tx) => {
+      await tx.delete(modDownloads).where(eq(modDownloads.modId, modId));
+      if (newModDownloads.length === 0) {
+        return [];
+      }
+      return await tx
+        .insert(modDownloads)
+        .values(newModDownloads.map((item) => ({ ...item, modId })))
+        .returning();
+    });
   }
 
   async createMultiple(

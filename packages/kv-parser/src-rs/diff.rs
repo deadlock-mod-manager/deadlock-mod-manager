@@ -4,6 +4,92 @@ use crate::types::{
     CommentNode, CommentPosition, CommentStyle, DiffEntry, DiffOp, DiffStats, DocumentDiff,
     KeyValuesObject, KeyValuesValue, NodeType, Position, WhitespaceNode,
 };
+use std::collections::HashMap;
+
+const ZERO_POS: Position = Position {
+    offset: 0,
+    line: 0,
+    column: 0,
+};
+
+fn ws_node(raw: impl Into<String>) -> WhitespaceNode {
+    let raw = raw.into();
+    WhitespaceNode {
+        node_type: NodeType::Whitespace,
+        start: ZERO_POS,
+        end: ZERO_POS,
+        value: raw.clone(),
+        raw,
+    }
+}
+
+fn quoted_string_node(value: impl Into<String>) -> StringNode {
+    let value = value.into();
+    StringNode {
+        node_type: NodeType::String,
+        start: ZERO_POS,
+        end: ZERO_POS,
+        raw: format!("\"{}\"", value),
+        value,
+        quoted: true,
+        quote_char: Some("\"".to_string()),
+    }
+}
+
+fn kv_node(key: &str, value: ValueNode, separator: impl Into<String>) -> KeyValueNode {
+    KeyValueNode {
+        node_type: NodeType::KeyValue,
+        start: ZERO_POS,
+        end: ZERO_POS,
+        raw: String::new(),
+        key: quoted_string_node(key),
+        value,
+        separator: Some(ws_node(separator)),
+        conditional_separator: None,
+        conditional: None,
+    }
+}
+
+fn token_node(token_type: &str, value: &str) -> TokenNode {
+    TokenNode {
+        node_type: NodeType::Token,
+        start: ZERO_POS,
+        end: ZERO_POS,
+        raw: value.to_string(),
+        token_type: token_type.to_string(),
+        value: value.to_string(),
+    }
+}
+
+fn diff_entry(
+    op: DiffOp,
+    path: String,
+    old_value: Option<KeyValuesValue>,
+    new_value: Option<KeyValuesValue>,
+) -> DiffEntry {
+    DiffEntry {
+        op,
+        path,
+        old_value,
+        new_value,
+        comment: None,
+        old_comment: None,
+        new_comment: None,
+        comment_position: None,
+    }
+}
+
+fn join_path(path: &str, key: &str) -> String {
+    if path.is_empty() {
+        key.to_string()
+    } else {
+        let mut full = String::with_capacity(path.len() + 1 + key.len());
+        full.push_str(path);
+        full.push('.');
+        full.push_str(key);
+        full
+    }
+}
 
 pub struct DiffGenerator;
 
@@ -11,128 +97,54 @@ impl DiffGenerator {
     /// Generate diff between two data objects
     pub fn generate_diff(source: &KeyValuesObject, target: &KeyValuesObject) -> DocumentDiff {
         let mut changes = Vec::new();
-        Self::compare_objects(
-            &KeyValuesValue::Object(source.clone()),
-            &KeyValuesValue::Object(target.clone()),
-            "",
-            &mut changes,
-        );
+        Self::compare_objects(source, target, "", &mut changes);
         DocumentDiff { changes }
     }
 
     fn compare_objects(
-        source: &KeyValuesValue,
-        target: &KeyValuesValue,
+        src_obj: &KeyValuesObject,
+        tgt_obj: &KeyValuesObject,
         path: &str,
         changes: &mut Vec<DiffEntry>,
     ) {
-        match (source, target) {
-            (KeyValuesValue::Object(src_obj), KeyValuesValue::Object(tgt_obj)) => {
-                // Check for removed keys
-                for key in src_obj.keys() {
-                    if !tgt_obj.contains_key(key) {
-                        let full_path = if path.is_empty() {
-                            key.clone()
-                        } else {
-                            format!("{}.{}", path, key)
-                        };
-                        changes.push(DiffEntry {
-                            op: DiffOp::Remove,
-                            path: full_path,
-                            old_value: Some(src_obj[key].clone()),
-                            new_value: None,
-                            comment: None,
-                            old_comment: None,
-                            new_comment: None,
-                            comment_position: None,
-                        });
-                    }
-                }
-
-                // Check for added or modified keys
-                for (key, tgt_value) in tgt_obj {
-                    let full_path = if path.is_empty() {
-                        key.clone()
-                    } else {
-                        format!("{}.{}", path, key)
-                    };
-
-                    if let Some(src_value) = src_obj.get(key) {
-                        // Key exists in both - check if modified
-                        if !Self::values_equal(src_value, tgt_value) {
-                            if matches!(src_value, KeyValuesValue::Object(_))
-                                && matches!(tgt_value, KeyValuesValue::Object(_))
-                            {
-                                // Recursively compare objects
-                                Self::compare_objects(src_value, tgt_value, &full_path, changes);
-                            } else {
-                                // Values differ
-                                changes.push(DiffEntry {
-                                    op: DiffOp::Replace,
-                                    path: full_path,
-                                    old_value: Some(src_value.clone()),
-                                    new_value: Some(tgt_value.clone()),
-                                    comment: None,
-                                    old_comment: None,
-                                    new_comment: None,
-                                    comment_position: None,
-                                });
-                            }
-                        }
-                    } else {
-                        // Key added
-                        changes.push(DiffEntry {
-                            op: DiffOp::Add,
-                            path: full_path,
-                            old_value: None,
-                            new_value: Some(tgt_value.clone()),
-                            comment: None,
-                            old_comment: None,
-                            new_comment: None,
-                            comment_position: None,
-                        });
-                    }
-                }
-            }
-            _ => {
-                // Values are different types or primitives
-                if !Self::values_equal(source, target) {
-                    changes.push(DiffEntry {
-                        op: DiffOp::Replace,
-                        path: path.to_string(),
-                        old_value: Some(source.clone()),
-                        new_value: Some(target.clone()),
-                        comment: None,
-                        old_comment: None,
-                        new_comment: None,
-                        comment_position: None,
-                    });
-                }
+        // Check for removed keys
+        for (key, src_value) in src_obj {
+            if !tgt_obj.contains_key(key) {
+                changes.push(diff_entry(
+                    DiffOp::Remove,
+                    join_path(path, key),
+                    Some(src_value.clone()),
+                    None,
+                ));
             }
         }
-    }
 
-    fn values_equal(a: &KeyValuesValue, b: &KeyValuesValue) -> bool {
-        match (a, b) {
-            (KeyValuesValue::String(s1), KeyValuesValue::String(s2)) => s1 == s2,
-            (KeyValuesValue::Number(n1), KeyValuesValue::Number(n2)) => {
-                (n1 - n2).abs() < f64::EPSILON
-            }
-            (KeyValuesValue::Array(a1), KeyValuesValue::Array(a2)) => {
-                a1.len() == a2.len()
-                    && a1
-                        .iter()
-                        .zip(a2.iter())
-                        .all(|(v1, v2)| Self::values_equal(v1, v2))
-            }
-            (KeyValuesValue::Object(o1), KeyValuesValue::Object(o2)) => {
-                if o1.len() != o2.len() {
-                    return false;
+        // Check for added or modified keys
+        for (key, tgt_value) in tgt_obj {
+            if let Some(src_value) = src_obj.get(key) {
+                match (src_value, tgt_value) {
+                    (KeyValuesValue::Object(src_child), KeyValuesValue::Object(tgt_child)) => {
+                        let full_path = join_path(path, key);
+                        Self::compare_objects(src_child, tgt_child, &full_path, changes);
+                    }
+                    _ if !values_equal(src_value, tgt_value) => {
+                        changes.push(diff_entry(
+                            DiffOp::Replace,
+                            join_path(path, key),
+                            Some(src_value.clone()),
+                            Some(tgt_value.clone()),
+                        ));
+                    }
+                    _ => {}
                 }
-                o1.iter()
-                    .all(|(k, v1)| o2.get(k).is_some_and(|v2| Self::values_equal(v1, v2)))
+            } else {
+                changes.push(diff_entry(
+                    DiffOp::Add,
+                    join_path(path, key),
+                    None,
+                    Some(tgt_value.clone()),
+                ));
             }
-            _ => false,
         }
     }
 
@@ -276,131 +288,184 @@ impl DiffApplicator {
     /// Apply diff to AST (creates a modified AST)
     pub fn apply_to_ast(source: &DocumentNode, diff: &DocumentDiff) -> Result<DocumentNode> {
         let mut result = source.clone();
+        let changes = &diff.changes;
+        let mut idx = 0;
 
-        for change in &diff.changes {
-            Self::apply_change_to_ast(&mut result, change)?;
+        while idx < changes.len() {
+            if let Some(parent_path) = Self::simple_replace_parent(&changes[idx]) {
+                let mut end = idx + 1;
+                while end < changes.len()
+                    && Self::simple_replace_parent(&changes[end]) == Some(parent_path)
+                {
+                    end += 1;
+                }
+                if end - idx >= 2 {
+                    Self::apply_simple_replaces_batch(
+                        &mut result,
+                        parent_path,
+                        &changes[idx..end],
+                    )?;
+                    idx = end;
+                    continue;
+                }
+            }
+            Self::apply_change_to_ast(&mut result, &changes[idx])?;
+            idx += 1;
         }
 
         Ok(result)
     }
 
-    fn apply_change_to_ast(ast: &mut DocumentNode, change: &DiffEntry) -> Result<()> {
-        // Handle comment Replace operations (uses old_comment/new_comment fields)
-        if change.old_comment.is_some() || change.new_comment.is_some() {
-            if change.op == DiffOp::Replace {
-                let path_parts: Vec<&str> = change.path.split('.').collect();
-                let position = change.comment_position.unwrap_or(CommentPosition::Before);
+    fn simple_replace_parent(change: &DiffEntry) -> Option<&str> {
+        if change.op != DiffOp::Replace
+            || change.comment.is_some()
+            || change.old_comment.is_some()
+            || change.new_comment.is_some()
+            || matches!(change.new_value, Some(KeyValuesValue::Array(_)))
+        {
+            return None;
+        }
+        Some(match change.path.rsplit_once('.') {
+            Some((parent, _)) => parent,
+            None => "",
+        })
+    }
 
-                if let Some(old_comment) = &change.old_comment {
-                    Self::remove_comment_from_ast_path(ast, &path_parts, old_comment)?;
-                }
-                if let Some(new_comment) = &change.new_comment {
-                    Self::add_comment_to_ast_path(ast, &path_parts, new_comment, position)?;
-                }
-                return Ok(());
+    fn apply_simple_replaces_batch(
+        ast: &mut DocumentNode,
+        parent_path: &str,
+        batch: &[DiffEntry],
+    ) -> Result<()> {
+        let children = if parent_path.is_empty() {
+            &mut ast.children
+        } else {
+            let parent_parts: Vec<&str> = parent_path.split('.').collect();
+            Self::resolve_parent_children_mut(&mut ast.children, &parent_parts).ok_or_else(
+                || KvError::PathNotFound {
+                    path: batch[0].path.clone(),
+                },
+            )?
+        };
+
+        let mut key_positions: HashMap<String, usize> = HashMap::new();
+        for (pos, child) in children.iter().enumerate() {
+            if let AstNode::KeyValue(kv) = child {
+                key_positions.entry(kv.key.value.clone()).or_insert(pos);
             }
         }
 
-        // Handle comment Add/Remove operations (uses comment field)
-        if let Some(comment_text) = &change.comment {
-            let path_parts: Vec<&str> = change.path.split('.').collect();
-            let position = change.comment_position.unwrap_or(CommentPosition::Before);
+        for change in batch {
+            let leaf = match change.path.rsplit_once('.') {
+                Some((_, key)) => key,
+                None => change.path.as_str(),
+            };
+            let &pos = key_positions.get(leaf).ok_or_else(|| KvError::PathNotFound {
+                path: leaf.to_string(),
+            })?;
+            if let Some(value) = &change.new_value
+                && let AstNode::KeyValue(kv) = &mut children[pos]
+            {
+                kv.value = Self::create_value_node(value)?;
+            }
+        }
+        Ok(())
+    }
 
-            match change.op {
-                DiffOp::Add => {
-                    Self::add_comment_to_ast_path(ast, &path_parts, comment_text, position)?;
+    fn resolve_parent_children_mut<'a>(
+        mut children: &'a mut Vec<AstNode>,
+        parent_parts: &[&str],
+    ) -> Option<&'a mut Vec<AstNode>> {
+        for &part in parent_parts {
+            let next = children.iter_mut().find_map(|child| {
+                if let AstNode::KeyValue(kv) = child
+                    && kv.key.value == part
+                    && let ValueNode::Object(obj) = &mut kv.value
+                {
+                    Some(&mut obj.children)
+                } else {
+                    None
                 }
-                DiffOp::Remove => {
-                    Self::remove_comment_from_ast_path(ast, &path_parts, comment_text)?;
-                }
-                DiffOp::Replace => {
-                    return Err(KvError::DiffError {
-                        message: "Comment Replace operations must use old_comment/new_comment fields, not comment field".to_string(),
-                    });
-                }
+            })?;
+            children = next;
+        }
+        Some(children)
+    }
+
+    fn with_target_children_mut(
+        ast: &mut DocumentNode,
+        path_parts: &[&str],
+        op: impl FnOnce(&mut Vec<AstNode>, &str) -> Result<()>,
+    ) -> Result<()> {
+        let Some((&leaf, parents)) = path_parts.split_last() else {
+            return Err(KvError::InvalidPath {
+                path: String::new(),
+            });
+        };
+        let children = Self::resolve_parent_children_mut(&mut ast.children, parents).ok_or_else(
+            || KvError::PathNotFound {
+                path: path_parts.join("."),
+            },
+        )?;
+        op(children, leaf)
+    }
+
+    fn apply_change_to_ast(ast: &mut DocumentNode, change: &DiffEntry) -> Result<()> {
+        let path_parts: Vec<&str> = change.path.split('.').collect();
+
+        // Handle comment Replace operations (uses old_comment/new_comment fields)
+        if (change.old_comment.is_some() || change.new_comment.is_some())
+            && change.op == DiffOp::Replace
+        {
+            let position = change.comment_position.unwrap_or(CommentPosition::Before);
+            if let Some(old_comment) = &change.old_comment {
+                Self::with_target_children_mut(ast, &path_parts, |children, _| {
+                    Self::remove_comment_from_children(children, old_comment)
+                })?;
+            }
+            if let Some(new_comment) = &change.new_comment {
+                Self::with_target_children_mut(ast, &path_parts, |children, leaf| {
+                    Self::add_comment_to_children(children, leaf, new_comment, position)
+                })?;
             }
             return Ok(());
         }
 
-        // Handle regular data operations
-        let path_parts: Vec<&str> = change.path.split('.').collect();
+        // Handle comment Add/Remove operations (uses comment field)
+        if let Some(comment_text) = &change.comment {
+            let position = change.comment_position.unwrap_or(CommentPosition::Before);
+            return match change.op {
+                DiffOp::Add => Self::with_target_children_mut(ast, &path_parts, |children, leaf| {
+                    Self::add_comment_to_children(children, leaf, comment_text, position)
+                }),
+                DiffOp::Remove => {
+                    Self::with_target_children_mut(ast, &path_parts, |children, _| {
+                        Self::remove_comment_from_children(children, comment_text)
+                    })
+                }
+                DiffOp::Replace => Err(KvError::DiffError {
+                    message: "Comment Replace operations must use old_comment/new_comment fields, not comment field".to_string(),
+                }),
+            };
+        }
 
+        // Handle regular data operations
         match change.op {
             DiffOp::Replace => {
-                Self::update_keyvalue_in_ast_path(ast, &path_parts, change.new_value.as_ref())?;
-            }
-            DiffOp::Add => {
-                Self::add_keyvalue_to_ast_path(ast, &path_parts, change.new_value.as_ref())?;
-            }
-            DiffOp::Remove => {
-                Self::remove_keyvalue_from_ast_path(ast, &path_parts)?;
-            }
-        }
-
-        Ok(())
-    }
-
-    fn update_keyvalue_in_ast_path(
-        ast: &mut DocumentNode,
-        path_parts: &[&str],
-        new_value: Option<&KeyValuesValue>,
-    ) -> Result<()> {
-        if path_parts.is_empty() {
-            return Err(KvError::InvalidPath {
-                path: String::new(),
-            });
-        }
-
-        // Special handling for arrays at the top level
-        if path_parts.len() == 1 {
-            if let Some(KeyValuesValue::Array(arr)) = new_value {
-                return Self::replace_array_keyvalues(&mut ast.children, path_parts[0], arr);
-            }
-            Self::update_keyvalue_in_children(&mut ast.children, path_parts[0], new_value)
-        } else {
-            Self::update_in_nested_path(&mut ast.children, path_parts, new_value)
-        }
-    }
-
-    fn update_in_nested_path(
-        children: &mut [AstNode],
-        path_parts: &[&str],
-        new_value: Option<&KeyValuesValue>,
-    ) -> Result<()> {
-        let key = path_parts[0];
-
-        for child in children.iter_mut() {
-            if let AstNode::KeyValue(kv) = child
-                && kv.key.value == key
-                && let ValueNode::Object(obj) = &mut kv.value
-            {
-                if path_parts.len() == 2 {
-                    // Check if new_value is an array and handle it specially
-                    if let Some(KeyValuesValue::Array(arr)) = new_value {
-                        return Self::replace_array_keyvalues(
-                            &mut obj.children,
-                            path_parts[1],
-                            arr,
-                        );
+                Self::with_target_children_mut(ast, &path_parts, |children, leaf| {
+                    if let Some(KeyValuesValue::Array(arr)) = &change.new_value {
+                        Self::replace_array_keyvalues(children, leaf, arr)
+                    } else {
+                        Self::update_keyvalue_in_children(children, leaf, change.new_value.as_ref())
                     }
-                    return Self::update_keyvalue_in_children(
-                        &mut obj.children,
-                        path_parts[1],
-                        new_value,
-                    );
-                } else {
-                    return Self::update_in_nested_path(
-                        &mut obj.children,
-                        &path_parts[1..],
-                        new_value,
-                    );
-                }
+                })
             }
+            DiffOp::Add => Self::with_target_children_mut(ast, &path_parts, |children, leaf| {
+                Self::add_keyvalue_to_children(children, leaf, change.new_value.as_ref())
+            }),
+            DiffOp::Remove => Self::with_target_children_mut(ast, &path_parts, |children, leaf| {
+                Self::remove_keyvalue_from_children(children, leaf)
+            }),
         }
-
-        Err(KvError::PathNotFound {
-            path: path_parts.join("."),
-        })
     }
 
     fn update_keyvalue_in_children(
@@ -423,37 +488,33 @@ impl DiffApplicator {
         })
     }
 
+    fn extract_line_tabs(ws_raw: &str) -> Option<String> {
+        let tabs: String = ws_raw
+            .chars()
+            .skip_while(|c| *c != '\n' && *c != '\r')
+            .skip_while(|c| *c == '\n' || *c == '\r')
+            .take_while(|c| *c == '\t')
+            .collect();
+        (!tabs.is_empty()).then(|| format!("\n{}", tabs))
+    }
+
     /// Replace all KeyValue nodes with the given key with nodes from an array.
-    /// This handles the case where duplicate keys need to be replaced with a new array of values.
     fn replace_array_keyvalues(
         children: &mut Vec<AstNode>,
         key: &str,
         array_values: &[KeyValuesValue],
     ) -> Result<()> {
-        // Find the position of the first occurrence
-        let first_pos = children.iter().position(|child| {
-            if let AstNode::KeyValue(kv) = child {
-                kv.key.value == key
-            } else {
-                false
-            }
-        });
-
-        if first_pos.is_none() {
-            return Err(KvError::PathNotFound {
+        let first_pos = children
+            .iter()
+            .position(|child| matches!(child, AstNode::KeyValue(kv) if kv.key.value == key))
+            .ok_or_else(|| KvError::PathNotFound {
                 path: key.to_string(),
-            });
-        }
+            })?;
 
-        let first_pos = first_pos.unwrap();
-
-        // Capture the formatting from the preceding whitespace node and the KeyValue separator
-        // Indentation is in the whitespace node BEFORE the KeyValue, not in the key's raw string
-        let (indentation, separator_raw) = {
-            // Get indentation from whitespace before first KeyValue
-            let indent = if first_pos > 0 {
-                if let AstNode::Whitespace(ws) = &children[first_pos - 1] {
-                    // Extract tabs after the last newline
+        let indentation = first_pos
+            .checked_sub(1)
+            .and_then(|idx| match &children[idx] {
+                AstNode::Whitespace(ws) => {
                     let tabs: String = ws
                         .raw
                         .chars()
@@ -463,389 +524,115 @@ impl DiffApplicator {
                         .chars()
                         .rev()
                         .collect();
-                    if tabs.is_empty() {
-                        "\t\t\t".to_string()
-                    } else {
-                        tabs
-                    }
-                } else {
-                    "\t\t\t".to_string()
+                    (!tabs.is_empty()).then_some(tabs)
                 }
-            } else {
-                "\t\t\t".to_string()
-            };
+                _ => None,
+            })
+            .unwrap_or_else(|| "\t\t\t".to_string());
 
-            let sep = if let AstNode::KeyValue(kv) = &children[first_pos] {
-                kv.separator
-                    .as_ref()
-                    .map(|s| s.raw.clone())
-                    .unwrap_or_else(|| "\t\t\t\t".to_string())
-            } else {
-                "\t\t\t\t".to_string()
-            };
-
-            (indent, sep)
+        let separator_raw = match &children[first_pos] {
+            AstNode::KeyValue(kv) => kv
+                .separator
+                .as_ref()
+                .map(|s| s.raw.clone())
+                .unwrap_or_else(|| "\t\t\t\t".to_string()),
+            _ => "\t\t\t\t".to_string(),
         };
 
-        // Find positions of all KeyValue nodes with this key
-        // IMPORTANT: Preserve whitespace before the FIRST occurrence (it separates from previous content)
-        // Remove whitespace before subsequent occurrences (they're just separators between duplicate keys)
+        // Preserve whitespace before the first occurrence; remove subsequent duplicates and their leading whitespace.
         let mut positions_to_remove: Vec<usize> = Vec::new();
         let mut is_first = true;
         for (i, child) in children.iter().enumerate() {
-            if let AstNode::KeyValue(kv) = child {
-                if kv.key.value == key {
-                    // For non-first occurrences, remove preceding whitespace
-                    if !is_first && i > 0 && matches!(&children[i - 1], AstNode::Whitespace(_)) {
-                        if positions_to_remove.last() != Some(&(i - 1)) {
-                            positions_to_remove.push(i - 1);
-                        }
-                    }
-                    positions_to_remove.push(i);
-                    is_first = false;
+            if let AstNode::KeyValue(kv) = child
+                && kv.key.value == key
+            {
+                if !is_first
+                    && i > 0
+                    && matches!(&children[i - 1], AstNode::Whitespace(_))
+                    && positions_to_remove.last() != Some(&(i - 1))
+                {
+                    positions_to_remove.push(i - 1);
                 }
+                positions_to_remove.push(i);
+                is_first = false;
             }
         }
-
-        // Remove in reverse order to preserve indices
         for pos in positions_to_remove.into_iter().rev() {
             children.remove(pos);
         }
 
-        // Find where to insert: after the last KeyValue, but before any trailing whitespace
-        // Trailing whitespace (before closing brace) should remain at the end
-        let mut insert_base = if let Some((last_kv_pos, _)) = children
+        // Insert after the last KeyValue, staying before any trailing closing-brace whitespace.
+        let mut insert_base = children
             .iter()
             .enumerate()
             .rev()
             .find(|(_, child)| matches!(child, AstNode::KeyValue(_)))
-        {
-            // Found last KeyValue - check what comes after it
-            if last_kv_pos + 1 < children.len() {
-                // There's something after the last KeyValue
-                if matches!(&children[last_kv_pos + 1], AstNode::Whitespace(_)) {
-                    // There's whitespace after - check if it's trailing (last node) or separator
-                    if last_kv_pos + 1 == children.len() - 1 {
-                        // This whitespace is the last node (trailing whitespace before closing brace)
-                        // Insert BEFORE it, not after
-                        last_kv_pos + 1
-                    } else {
-                        // Whitespace is a separator between entries, insert after it
-                        last_kv_pos + 2
-                    }
+            .map_or(0, |(last_kv_pos, _)| {
+                if last_kv_pos + 1 < children.len()
+                    && matches!(&children[last_kv_pos + 1], AstNode::Whitespace(_))
+                    && last_kv_pos + 1 != children.len() - 1
+                {
+                    last_kv_pos + 2
                 } else {
-                    // No whitespace after KeyValue, insert right after it
                     last_kv_pos + 1
                 }
-            } else {
-                // Last KeyValue is the last node, insert after it
-                last_kv_pos + 1
-            }
-        } else {
-            // No KeyValue found, insert at start
-            0
-        };
+            });
 
-        // Ensure there's whitespace before inserting the first entry
         if insert_base == 0
             || !matches!(
                 children.get(insert_base.saturating_sub(1)),
                 Some(AstNode::Whitespace(_))
             )
         {
-            // Need to add whitespace before first entry
-            let ws_raw = format!("\r\n{}", indentation);
-            let ws_node = AstNode::Whitespace(WhitespaceNode {
-                node_type: NodeType::Whitespace,
-                start: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                end: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                raw: ws_raw.clone(),
-                value: ws_raw,
-            });
-            children.insert(insert_base, ws_node);
+            children.insert(
+                insert_base,
+                AstNode::Whitespace(ws_node(format!("\r\n{}", indentation))),
+            );
             insert_base += 1;
         }
 
-        // Create new KeyValue nodes for each array element
-        // Track the current insertion position
         let mut current_pos = insert_base;
-
         for (i, value) in array_values.iter().enumerate() {
-            // Add whitespace before each key EXCEPT the first one (which uses preserved/added whitespace)
             if i > 0 {
-                let ws_raw = format!("\r\n{}", indentation);
                 children.insert(
                     current_pos,
-                    AstNode::Whitespace(WhitespaceNode {
-                        node_type: NodeType::Whitespace,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: ws_raw.clone(),
-                        value: ws_raw,
-                    }),
+                    AstNode::Whitespace(ws_node(format!("\r\n{}", indentation))),
                 );
                 current_pos += 1;
             }
-
-            let kv_node = KeyValueNode {
-                node_type: NodeType::KeyValue,
-                start: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                end: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                raw: String::new(),
-                key: StringNode {
-                    node_type: NodeType::String,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: format!("\"{}\"", key),
-                    value: key.to_string(),
-                    quoted: true,
-                    quote_char: Some("\"".to_string()),
-                },
-                value: Self::create_value_node(value)?,
-                separator: Some(WhitespaceNode {
-                    node_type: NodeType::Whitespace,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: separator_raw.clone(),
-                    value: separator_raw.clone(),
-                }),
-                conditional_separator: None,
-                conditional: None,
-            };
-
-            children.insert(current_pos, AstNode::KeyValue(Box::new(kv_node)));
+            let node = kv_node(key, Self::create_value_node(value)?, separator_raw.clone());
+            children.insert(current_pos, AstNode::KeyValue(Box::new(node)));
             current_pos += 1;
         }
 
-        // Always ensure trailing whitespace exists after the last entry (for closing brace)
-        // This is critical because comment removal may have removed the original trailing whitespace
-        // For SearchPaths entries (3 tabs indentation), trailing whitespace is newline + 2 tabs
-        // This ensures the closing brace is on its own line with proper indentation
-        let trailing_ws = "\r\n\t\t".to_string();
-
-        // Remove any existing trailing whitespace (it might be wrong format)
         while matches!(children.last(), Some(AstNode::Whitespace(_))) {
             children.pop();
         }
-
-        // Add correct trailing whitespace
-        children.push(AstNode::Whitespace(WhitespaceNode {
-            node_type: NodeType::Whitespace,
-            start: Position {
-                offset: 0,
-                line: 0,
-                column: 0,
-            },
-            end: Position {
-                offset: 0,
-                line: 0,
-                column: 0,
-            },
-            raw: trailing_ws.clone(),
-            value: trailing_ws,
-        }));
-
+        children.push(AstNode::Whitespace(ws_node("\r\n\t\t")));
         Ok(())
     }
 
-    fn add_keyvalue_to_ast_path(
-        ast: &mut DocumentNode,
-        path_parts: &[&str],
-        new_value: Option<&KeyValuesValue>,
-    ) -> Result<()> {
-        if path_parts.is_empty() {
-            return Err(KvError::InvalidPath {
-                path: String::new(),
-            });
-        }
-
-        if path_parts.len() == 1 {
-            Self::add_keyvalue_to_children(&mut ast.children, path_parts[0], new_value)
-        } else {
-            Self::add_in_nested_path(&mut ast.children, path_parts, new_value)
-        }
-    }
-
-    fn add_in_nested_path(
-        children: &mut [AstNode],
-        path_parts: &[&str],
-        new_value: Option<&KeyValuesValue>,
-    ) -> Result<()> {
-        let key = path_parts[0];
-
-        for child in children.iter_mut() {
-            if let AstNode::KeyValue(kv) = child
-                && kv.key.value == key
-                && let ValueNode::Object(obj) = &mut kv.value
-            {
-                if path_parts.len() == 2 {
-                    // Check if new_value is an array and handle it specially
-                    if let Some(KeyValuesValue::Array(arr)) = new_value {
-                        return Self::add_multiple_keyvalues(&mut obj.children, path_parts[1], arr);
-                    }
-                    return Self::add_keyvalue_to_children(
-                        &mut obj.children,
-                        path_parts[1],
-                        new_value,
-                    );
-                } else {
-                    return Self::add_in_nested_path(
-                        &mut obj.children,
-                        &path_parts[1..],
-                        new_value,
-                    );
-                }
-            }
-        }
-
-        Err(KvError::PathNotFound {
-            path: path_parts.join("."),
-        })
-    }
-
-    /// Add multiple KeyValue nodes with the same key (for array values).
-    /// This handles the case where we're adding new entries that should be duplicate keys.
     fn add_multiple_keyvalues(
         children: &mut Vec<AstNode>,
         key: &str,
         array_values: &[KeyValuesValue],
     ) -> Result<()> {
-        // Check if there's trailing whitespace that should be preserved at the end
-        // This whitespace typically contains the newline + indentation before the closing brace
-        let trailing_ws = if let Some(last) = children.last() {
-            if matches!(last, AstNode::Whitespace(_)) {
-                children.pop()
-            } else {
-                None
-            }
-        } else {
-            None
+        let trailing_ws = match children.last() {
+            Some(AstNode::Whitespace(_)) => children.pop(),
+            _ => None,
         };
 
-        // Add each array element as a separate KeyValue node
         for (i, value) in array_values.iter().enumerate() {
-            // Only add whitespace if the last node is not already whitespace (or if it's the first entry)
-            if i == 0
-                || !children
-                    .last()
-                    .map(|c| matches!(c, AstNode::Whitespace(_)))
-                    .unwrap_or(false)
-            {
-                let ws_node = AstNode::Whitespace(WhitespaceNode {
-                    node_type: NodeType::Whitespace,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: "\r\n\t\t\t".to_string(),
-                    value: "\r\n\t\t\t".to_string(),
-                });
-                children.push(ws_node);
+            if i == 0 || !matches!(children.last(), Some(AstNode::Whitespace(_))) {
+                children.push(AstNode::Whitespace(ws_node("\r\n\t\t\t")));
             }
-
-            let kv_node = KeyValueNode {
-                node_type: NodeType::KeyValue,
-                start: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                end: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                raw: String::new(),
-                key: StringNode {
-                    node_type: NodeType::String,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: format!("\"{}\"", key),
-                    value: key.to_string(),
-                    quoted: true,
-                    quote_char: Some("\"".to_string()),
-                },
-                value: Self::create_value_node(value)?,
-                separator: Some(WhitespaceNode {
-                    node_type: NodeType::Whitespace,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: "    ".to_string(),
-                    value: "    ".to_string(),
-                }),
-                conditional_separator: None,
-                conditional: None,
-            };
-            children.push(AstNode::KeyValue(Box::new(kv_node)));
+            let node = kv_node(key, Self::create_value_node(value)?, "    ");
+            children.push(AstNode::KeyValue(Box::new(node)));
         }
 
-        // Restore trailing whitespace at the end
         if let Some(ws) = trailing_ws {
             children.push(ws);
         }
-
         Ok(())
     }
 
@@ -854,315 +641,94 @@ impl DiffApplicator {
         key: &str,
         new_value: Option<&KeyValuesValue>,
     ) -> Result<()> {
-        if let Some(value) = new_value {
-            // Check if value is an array - handle like replace_array_keyvalues
-            if let KeyValuesValue::Array(arr) = value {
-                return Self::add_multiple_keyvalues(children, key, arr);
-            }
-
-            // Single value - existing logic
-            // Detect indentation from existing whitespace, or use default
-            let indent = if let Some(last) = children.last() {
-                if let AstNode::Whitespace(ws) = last {
-                    // Extract indentation (tabs) from existing whitespace
-                    let tabs: String = ws
-                        .raw
-                        .chars()
-                        .skip_while(|c| *c != '\n' && *c != '\r')
-                        .skip_while(|c| *c == '\n' || *c == '\r')
-                        .take_while(|c| *c == '\t')
-                        .collect();
-                    if !tabs.is_empty() {
-                        format!("\n{}", tabs)
-                    } else {
-                        "\n\t\t\t".to_string()
-                    }
-                } else {
-                    // Look backwards for whitespace to detect indentation
-                    let mut found_indent = None;
-                    for child in children.iter().rev() {
-                        if let AstNode::Whitespace(ws) = child {
-                            let tabs: String = ws
-                                .raw
-                                .chars()
-                                .skip_while(|c| *c != '\n' && *c != '\r')
-                                .skip_while(|c| *c == '\n' || *c == '\r')
-                                .take_while(|c| *c == '\t')
-                                .collect();
-                            if !tabs.is_empty() {
-                                found_indent = Some(format!("\n{}", tabs));
-                                break;
-                            }
-                        } else if let AstNode::KeyValue(_) = child {
-                            break;
-                        }
-                    }
-                    found_indent.unwrap_or_else(|| "\n\t\t\t".to_string())
-                }
-            } else {
-                "\n\t\t\t".to_string()
-            };
-
-            // Only add whitespace if the last node is not already whitespace
-            if !children
-                .last()
-                .map(|c| matches!(c, AstNode::Whitespace(_)))
-                .unwrap_or(false)
-            {
-                let ws_node = AstNode::Whitespace(WhitespaceNode {
-                    node_type: NodeType::Whitespace,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: indent.clone(),
-                    value: indent.clone(),
-                });
-                children.push(ws_node);
-            }
-
-            let kv_node = KeyValueNode {
-                node_type: NodeType::KeyValue,
-                start: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                end: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                raw: String::new(),
-                key: StringNode {
-                    node_type: NodeType::String,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: format!("\"{}\"", key),
-                    value: key.to_string(),
-                    quoted: true,
-                    quote_char: Some("\"".to_string()),
-                },
-                value: Self::create_value_node(value)?,
-                separator: Some(WhitespaceNode {
-                    node_type: NodeType::Whitespace,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    raw: "    ".to_string(),
-                    value: "    ".to_string(),
-                }),
-                conditional_separator: None,
-                conditional: None,
-            };
-            children.push(AstNode::KeyValue(Box::new(kv_node)));
+        let Some(value) = new_value else {
+            return Ok(());
+        };
+        if let KeyValuesValue::Array(arr) = value {
+            return Self::add_multiple_keyvalues(children, key, arr);
         }
+
+        let indent = match children.last() {
+            Some(AstNode::Whitespace(ws)) => Self::extract_line_tabs(&ws.raw),
+            Some(_) => children
+                .iter()
+                .rev()
+                .take_while(|child| !matches!(child, AstNode::KeyValue(_)))
+                .find_map(|child| match child {
+                    AstNode::Whitespace(ws) => Self::extract_line_tabs(&ws.raw),
+                    _ => None,
+                }),
+            None => None,
+        }
+        .unwrap_or_else(|| "\n\t\t\t".to_string());
+
+        if !matches!(children.last(), Some(AstNode::Whitespace(_))) {
+            children.push(AstNode::Whitespace(ws_node(indent)));
+        }
+        let node = kv_node(key, Self::create_value_node(value)?, "    ");
+        children.push(AstNode::KeyValue(Box::new(node)));
         Ok(())
     }
 
-    fn remove_keyvalue_from_ast_path(ast: &mut DocumentNode, path_parts: &[&str]) -> Result<()> {
-        if path_parts.is_empty() {
-            return Err(KvError::InvalidPath {
-                path: String::new(),
-            });
-        }
-
-        if path_parts.len() == 1 {
-            Self::remove_keyvalue_from_children(&mut ast.children, path_parts[0])
-        } else {
-            Self::remove_in_nested_path(&mut ast.children, path_parts)
-        }
-    }
-
-    fn remove_in_nested_path(children: &mut [AstNode], path_parts: &[&str]) -> Result<()> {
-        let key = path_parts[0];
-
-        for child in children.iter_mut() {
+    fn remove_keyvalue_from_children(children: &mut Vec<AstNode>, key: &str) -> Result<()> {
+        let mut positions_to_remove: Vec<usize> = Vec::new();
+        for (i, child) in children.iter().enumerate() {
             if let AstNode::KeyValue(kv) = child
                 && kv.key.value == key
-                && let ValueNode::Object(obj) = &mut kv.value
             {
-                if path_parts.len() == 2 {
-                    return Self::remove_keyvalue_from_children(&mut obj.children, path_parts[1]);
-                } else {
-                    return Self::remove_in_nested_path(&mut obj.children, &path_parts[1..]);
+                if i > 0
+                    && matches!(&children[i - 1], AstNode::Whitespace(_))
+                    && positions_to_remove.last() != Some(&(i - 1))
+                {
+                    positions_to_remove.push(i - 1);
                 }
+                positions_to_remove.push(i);
             }
         }
-
-        Err(KvError::PathNotFound {
-            path: path_parts.join("."),
-        })
-    }
-
-    fn remove_keyvalue_from_children(children: &mut Vec<AstNode>, key: &str) -> Result<()> {
-        // Find all positions with this key, along with their preceding whitespace positions
-        let mut positions_to_remove: Vec<usize> = Vec::new();
-
-        for (i, child) in children.iter().enumerate() {
-            if let AstNode::KeyValue(kv) = child {
-                if kv.key.value == key {
-                    // Check if previous node is whitespace - if so, mark it for removal too
-                    if i > 0 {
-                        if let AstNode::Whitespace(_) = &children[i - 1] {
-                            // Only remove whitespace if it's not already marked for removal
-                            if !positions_to_remove.contains(&(i - 1)) {
-                                positions_to_remove.push(i - 1);
-                            }
-                        }
-                    }
-                    positions_to_remove.push(i);
-                }
-            }
-        }
-
         if positions_to_remove.is_empty() {
             return Err(KvError::PathNotFound {
                 path: key.to_string(),
             });
         }
-
-        // Remove all occurrences (in reverse order to maintain indices)
-        positions_to_remove.sort();
-        for &pos in positions_to_remove.iter().rev() {
+        for pos in positions_to_remove.into_iter().rev() {
             children.remove(pos);
         }
-
         Ok(())
     }
 
     /// Create a ValueNode from a KeyValuesValue.
     ///
     /// Note: Arrays are not supported in the AST representation and will return an error.
-    /// KeyValues format does not natively support arrays, and arrays are only used
-    /// internally when duplicate keys are encountered during parsing.
     fn create_value_node(value: &KeyValuesValue) -> Result<ValueNode> {
         match value {
-            KeyValuesValue::String(s) => Ok(ValueNode::String(StringNode {
-                node_type: NodeType::String,
-                start: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                end: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                raw: format!("\"{}\"", s),
-                value: s.clone(),
-                quoted: true,
-                quote_char: Some("\"".to_string()),
-            })),
+            KeyValuesValue::String(s) => Ok(ValueNode::String(quoted_string_node(s))),
             KeyValuesValue::Number(n) => Ok(ValueNode::Number(NumberNode {
                 node_type: NodeType::Number,
-                start: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                end: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
+                start: ZERO_POS,
+                end: ZERO_POS,
                 raw: n.to_string(),
                 value: *n,
                 is_float: n.fract() != 0.0,
             })),
             KeyValuesValue::Object(obj) => {
-                let mut children = Vec::new();
-                let mut raw_parts = Vec::new();
+                let mut children = Vec::with_capacity(obj.len());
+                let mut raw_parts = Vec::with_capacity(obj.len());
 
                 for (key, val) in obj {
-                    let key_node = StringNode {
-                        node_type: NodeType::String,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: format!("\"{}\"", key),
-                        value: key.clone(),
-                        quoted: true,
-                        quote_char: Some("\"".to_string()),
-                    };
-
                     let value_node = Self::create_value_node(val)?;
-
-                    let kv_node = KeyValueNode {
-                        node_type: NodeType::KeyValue,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: String::new(),
-                        key: key_node.clone(),
-                        value: value_node.clone(),
-                        separator: Some(WhitespaceNode {
-                            node_type: NodeType::Whitespace,
-                            start: Position {
-                                offset: 0,
-                                line: 0,
-                                column: 0,
-                            },
-                            end: Position {
-                                offset: 0,
-                                line: 0,
-                                column: 0,
-                            },
-                            raw: "    ".to_string(),
-                            value: "    ".to_string(),
-                        }),
-                        conditional_separator: None,
-                        conditional: None,
+                    let node = kv_node(key, value_node, "    ");
+                    let value_raw = match &node.value {
+                        ValueNode::String(s) => s.raw.as_str(),
+                        ValueNode::Number(n) => n.raw.as_str(),
+                        ValueNode::Object(o) => o.raw.as_str(),
                     };
-
                     raw_parts.push(format!(
                         "{}{}{}",
-                        key_node.raw,
-                        kv_node.separator.as_ref().unwrap().raw,
-                        match &value_node {
-                            ValueNode::String(s) => s.raw.clone(),
-                            ValueNode::Number(n) => n.raw.clone(),
-                            ValueNode::Object(o) => o.raw.clone(),
-                        }
+                        node.key.raw,
+                        node.separator.as_ref().unwrap().raw,
+                        value_raw
                     ));
-
-                    children.push(AstNode::KeyValue(Box::new(kv_node)));
+                    children.push(AstNode::KeyValue(Box::new(node)));
                 }
 
                 let raw = if children.is_empty() {
@@ -1173,114 +739,18 @@ impl DiffApplicator {
 
                 Ok(ValueNode::Object(Box::new(ObjectNode {
                     node_type: NodeType::Object,
-                    start: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
-                    end: Position {
-                        offset: 0,
-                        line: 0,
-                        column: 0,
-                    },
+                    start: ZERO_POS,
+                    end: ZERO_POS,
                     raw,
-                    open_brace: TokenNode {
-                        node_type: NodeType::Token,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: "{".to_string(),
-                        token_type: "OPEN_BRACE".to_string(),
-                        value: "{".to_string(),
-                    },
+                    open_brace: token_node("OPEN_BRACE", "{"),
                     children,
-                    close_brace: TokenNode {
-                        node_type: NodeType::Token,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: "}".to_string(),
-                        token_type: "CLOSE_BRACE".to_string(),
-                        value: "}".to_string(),
-                    },
+                    close_brace: token_node("CLOSE_BRACE", "}"),
                 })))
             }
-            KeyValuesValue::Array(_) => {
-                Err(KvError::Other(
-                    "Arrays are not supported in AST representation. KeyValues format does not natively support arrays.".to_string()
-                ))
-            }
+            KeyValuesValue::Array(_) => Err(KvError::Other(
+                "Arrays are not supported in AST representation. KeyValues format does not natively support arrays.".to_string(),
+            )),
         }
-    }
-
-    /// Add a comment to the AST at the specified path
-    fn add_comment_to_ast_path(
-        ast: &mut DocumentNode,
-        path_parts: &[&str],
-        comment_text: &str,
-        position: CommentPosition,
-    ) -> Result<()> {
-        if path_parts.is_empty() {
-            return Err(KvError::InvalidPath {
-                path: String::new(),
-            });
-        }
-
-        if path_parts.len() == 1 {
-            Self::add_comment_to_children(&mut ast.children, path_parts[0], comment_text, position)
-        } else {
-            Self::add_comment_in_nested_path(&mut ast.children, path_parts, comment_text, position)
-        }
-    }
-
-    fn add_comment_in_nested_path(
-        children: &mut Vec<AstNode>,
-        path_parts: &[&str],
-        comment_text: &str,
-        position: CommentPosition,
-    ) -> Result<()> {
-        let key = path_parts[0];
-
-        for child in children.iter_mut() {
-            if let AstNode::KeyValue(kv) = child
-                && kv.key.value == key
-                && let ValueNode::Object(obj) = &mut kv.value
-            {
-                if path_parts.len() == 2 {
-                    return Self::add_comment_to_children(
-                        &mut obj.children,
-                        path_parts[1],
-                        comment_text,
-                        position,
-                    );
-                } else {
-                    return Self::add_comment_in_nested_path(
-                        &mut obj.children,
-                        &path_parts[1..],
-                        comment_text,
-                        position,
-                    );
-                }
-            }
-        }
-
-        Err(KvError::PathNotFound {
-            path: path_parts.join("."),
-        })
     }
 
     fn add_comment_to_children(
@@ -1289,239 +759,82 @@ impl DiffApplicator {
         comment_text: &str,
         position: CommentPosition,
     ) -> Result<()> {
-        // Find the position of the target key-value node (first occurrence)
-        let target_pos = children.iter().position(|child| {
-            if let AstNode::KeyValue(kv) = child {
-                kv.key.value == target_key
-            } else {
-                false
-            }
-        });
+        let pos = children
+            .iter()
+            .position(|child| matches!(child, AstNode::KeyValue(kv) if kv.key.value == target_key))
+            .ok_or_else(|| KvError::PathNotFound {
+                path: target_key.to_string(),
+            })?;
 
-        if let Some(pos) = target_pos {
-            // Get indentation from the target KeyValue node
-            let tabs = if let AstNode::KeyValue(target_kv) = &children[pos] {
+        let tabs = match &children[pos] {
+            AstNode::KeyValue(target_kv) => {
                 let t: String = target_kv
                     .key
                     .raw
                     .chars()
                     .take_while(|c| *c == '\t' || *c == ' ')
                     .collect();
-                if t.is_empty() {
-                    "\t\t\t".to_string()
-                } else {
-                    t
-                }
-            } else {
-                "\t\t\t".to_string()
-            };
-
-            // Create comment node with proper indentation
-            // Note: Comment raw includes leading tabs but NOT trailing newline
-            // The trailing newline will be handled by the whitespace node after it
-            let comment_raw = format!("// {}", comment_text);
-            let comment_node = AstNode::Comment(CommentNode {
-                node_type: NodeType::Comment,
-                start: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                end: Position {
-                    offset: 0,
-                    line: 0,
-                    column: 0,
-                },
-                raw: comment_raw.clone(),
-                value: comment_text.to_string(),
-                style: CommentStyle::Line,
-            });
-
-            // Insert comment based on position
-            match position {
-                CommentPosition::Before => {
-                    // Insert comment before the target node
-                    // Structure: [existing content] [ws: \r\n + tabs] [comment: // text] [ws: \r\n + tabs] [target]
-                    let ws_before_comment = format!("\r\n{}", tabs);
-                    let ws_after_comment = format!("\r\n{}", tabs);
-
-                    let ws_before_node = AstNode::Whitespace(WhitespaceNode {
-                        node_type: NodeType::Whitespace,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: ws_before_comment.clone(),
-                        value: ws_before_comment,
-                    });
-
-                    let ws_after_node = AstNode::Whitespace(WhitespaceNode {
-                        node_type: NodeType::Whitespace,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: ws_after_comment.clone(),
-                        value: ws_after_comment,
-                    });
-
-                    // Insert in order: ws_before, comment, ws_after (before target at pos)
-                    // After insertion, target will be at pos + 3
-                    children.insert(pos, ws_before_node);
-                    children.insert(pos + 1, comment_node);
-                    children.insert(pos + 2, ws_after_node);
-                }
-                CommentPosition::After => {
-                    // For "After" position, place the comment at the very end of all entries
-                    // This ensures the comment appears after ALL key-value entries (Game, Mod, Write, etc.)
-
-                    // Find the last KeyValue node in children
-                    let last_kv_pos = children
-                        .iter()
-                        .enumerate()
-                        .rev()
-                        .find_map(|(i, child)| {
-                            if matches!(child, AstNode::KeyValue(_)) {
-                                Some(i)
-                            } else {
-                                None
-                            }
-                        })
-                        .unwrap_or(pos);
-
-                    let insert_pos = last_kv_pos + 1;
-                    let ws_content = format!("\r\n{}", tabs);
-
-                    // Insert whitespace before comment
-                    let ws_before_node = AstNode::Whitespace(WhitespaceNode {
-                        node_type: NodeType::Whitespace,
-                        start: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        end: Position {
-                            offset: 0,
-                            line: 0,
-                            column: 0,
-                        },
-                        raw: ws_content.clone(),
-                        value: ws_content,
-                    });
-
-                    // Insert: ws_before, comment
-                    children.insert(insert_pos, ws_before_node);
-                    children.insert(insert_pos + 1, comment_node);
-                }
+                if t.is_empty() { "\t\t\t".to_string() } else { t }
             }
-            Ok(())
-        } else {
-            Err(KvError::PathNotFound {
-                path: target_key.to_string(),
-            })
-        }
-    }
+            _ => "\t\t\t".to_string(),
+        };
 
-    /// Remove a comment from the AST at the specified path
-    fn remove_comment_from_ast_path(
-        ast: &mut DocumentNode,
-        path_parts: &[&str],
-        comment_text: &str,
-    ) -> Result<()> {
-        if path_parts.is_empty() {
-            return Err(KvError::InvalidPath {
-                path: String::new(),
-            });
-        }
+        let comment_node = AstNode::Comment(CommentNode {
+            node_type: NodeType::Comment,
+            start: ZERO_POS,
+            end: ZERO_POS,
+            raw: format!("// {}", comment_text),
+            value: comment_text.to_string(),
+            style: CommentStyle::Line,
+        });
 
-        if path_parts.len() == 1 {
-            Self::remove_comment_from_children(&mut ast.children, comment_text)
-        } else {
-            Self::remove_comment_in_nested_path(&mut ast.children, path_parts, comment_text)
-        }
-    }
-
-    fn remove_comment_in_nested_path(
-        children: &mut Vec<AstNode>,
-        path_parts: &[&str],
-        comment_text: &str,
-    ) -> Result<()> {
-        let key = path_parts[0];
-
-        for child in children.iter_mut() {
-            if let AstNode::KeyValue(kv) = child
-                && kv.key.value == key
-                && let ValueNode::Object(obj) = &mut kv.value
-            {
-                if path_parts.len() == 2 {
-                    return Self::remove_comment_from_children(&mut obj.children, comment_text);
-                } else {
-                    return Self::remove_comment_in_nested_path(
-                        &mut obj.children,
-                        &path_parts[1..],
-                        comment_text,
-                    );
-                }
+        let ws_line = format!("\r\n{}", tabs);
+        match position {
+            CommentPosition::Before => {
+                children.insert(pos, AstNode::Whitespace(ws_node(ws_line.clone())));
+                children.insert(pos + 1, comment_node);
+                children.insert(pos + 2, AstNode::Whitespace(ws_node(ws_line)));
+            }
+            CommentPosition::After => {
+                let last_kv_pos = children
+                    .iter()
+                    .enumerate()
+                    .rev()
+                    .find_map(|(i, child)| matches!(child, AstNode::KeyValue(_)).then_some(i))
+                    .unwrap_or(pos);
+                let insert_pos = last_kv_pos + 1;
+                children.insert(insert_pos, AstNode::Whitespace(ws_node(ws_line)));
+                children.insert(insert_pos + 1, comment_node);
             }
         }
-
-        Err(KvError::PathNotFound {
-            path: path_parts.join("."),
-        })
+        Ok(())
     }
 
     fn remove_comment_from_children(children: &mut Vec<AstNode>, comment_text: &str) -> Result<()> {
-        // Find positions of comments to remove, along with their surrounding whitespace
         let mut positions_to_remove: Vec<usize> = Vec::new();
-
         for (i, child) in children.iter().enumerate() {
-            if let AstNode::Comment(comment) = child {
-                if comment.value.contains(comment_text) {
-                    // Check if previous node is whitespace - if so, mark it for removal too
-                    if i > 0 {
-                        if let AstNode::Whitespace(_) = &children[i - 1] {
-                            // Only remove whitespace if it's not already marked for removal
-                            if !positions_to_remove.contains(&(i - 1)) {
-                                positions_to_remove.push(i - 1);
-                            }
-                        }
-                    }
-                    // Check if next node is whitespace - if so, mark it for removal too
-                    if i + 1 < children.len() {
-                        if let AstNode::Whitespace(_) = &children[i + 1] {
-                            // Only remove whitespace if it's not already marked for removal
-                            if !positions_to_remove.contains(&(i + 1)) {
-                                positions_to_remove.push(i + 1);
-                            }
-                        }
-                    }
-                    positions_to_remove.push(i);
+            if let AstNode::Comment(comment) = child
+                && comment.value.contains(comment_text)
+            {
+                if i > 0
+                    && matches!(&children[i - 1], AstNode::Whitespace(_))
+                    && !positions_to_remove.contains(&(i - 1))
+                {
+                    positions_to_remove.push(i - 1);
                 }
+                if i + 1 < children.len()
+                    && matches!(&children[i + 1], AstNode::Whitespace(_))
+                    && !positions_to_remove.contains(&(i + 1))
+                {
+                    positions_to_remove.push(i + 1);
+                }
+                positions_to_remove.push(i);
             }
         }
-
-        if positions_to_remove.is_empty() {
-            return Ok(());
-        }
-
-        // Remove all occurrences (in reverse order to maintain indices)
-        positions_to_remove.sort();
-        for &pos in positions_to_remove.iter().rev() {
+        positions_to_remove.sort_unstable();
+        for pos in positions_to_remove.into_iter().rev() {
             children.remove(pos);
         }
-
         Ok(())
     }
 }
@@ -1552,119 +865,89 @@ pub fn is_patch_already_applied(content: &str, diff: &DocumentDiff) -> Result<bo
     Ok(true)
 }
 
-/// Check if a comment with the given text exists in the AST at the specified path.
-/// Searches the children of the node at the given path for a comment containing the text.
-fn comment_exists_at_path(
-    ast: &crate::types::DocumentNode,
-    path_parts: &[&str],
-    comment_text: &str,
-) -> bool {
-    use crate::types::{AstNode, ValueNode};
-
+fn comment_exists_at_path(ast: &DocumentNode, path_parts: &[&str], comment_text: &str) -> bool {
     if path_parts.is_empty() {
         return comment_exists_in_children(&ast.children, comment_text);
     }
 
-    // Navigate to the parent container and search for comments there
     let mut children: &[AstNode] = &ast.children;
-
     for (i, part) in path_parts.iter().enumerate() {
         let is_last = i == path_parts.len() - 1;
-
-        // Find the key-value node with this key
-        let found = children.iter().find_map(|child| {
-            if let AstNode::KeyValue(kv) = child {
-                if kv.key.value == *part {
-                    return Some(kv);
-                }
-            }
-            None
+        let found = children.iter().find_map(|child| match child {
+            AstNode::KeyValue(kv) if kv.key.value == *part => Some(kv),
+            _ => None,
         });
-
         match found {
-            Some(kv) => {
-                if is_last {
-                    // At target path - search in the parent's children (current level)
-                    return comment_exists_in_children(children, comment_text);
-                }
-                // Navigate deeper into object
-                if let ValueNode::Object(obj) = &kv.value {
-                    children = &obj.children;
-                } else {
-                    return false;
-                }
-            }
+            Some(_) if is_last => return comment_exists_in_children(children, comment_text),
+            Some(kv) => match &kv.value {
+                ValueNode::Object(obj) => children = &obj.children,
+                _ => return false,
+            },
             None => return false,
         }
     }
-
     false
 }
 
-/// Check if any comment in the children list contains the given text.
-fn comment_exists_in_children(children: &[crate::types::AstNode], comment_text: &str) -> bool {
-    use crate::types::AstNode;
-
+fn comment_exists_in_children(children: &[AstNode], comment_text: &str) -> bool {
     children.iter().any(|child| {
-        if let AstNode::Comment(comment) = child {
-            comment.value.contains(comment_text)
-        } else {
-            false
-        }
+        matches!(child, AstNode::Comment(comment) if comment.value.contains(comment_text))
     })
+}
+
+fn find_data_target<'a>(
+    data: &'a KeyValuesObject,
+    path: &'a str,
+) -> Option<(&'a KeyValuesObject, &'a str)> {
+    let mut parts = path.split('.').peekable();
+    let mut current = data;
+    while let Some(part) = parts.next() {
+        if parts.peek().is_none() {
+            return Some((current, part));
+        }
+        match current.get(part) {
+            Some(KeyValuesValue::Object(obj)) => current = obj,
+            _ => return None,
+        }
+    }
+    None
+}
+
+fn value_matches_at_path(data: &KeyValuesObject, change: &DiffEntry) -> bool {
+    let Some((parent, last_key)) = find_data_target(data, &change.path) else {
+        return false;
+    };
+    let (Some(new_value), Some(existing_value)) = (&change.new_value, parent.get(last_key)) else {
+        return false;
+    };
+    match (new_value, existing_value) {
+        (KeyValuesValue::Array(expected_arr), KeyValuesValue::Array(actual_arr)) => {
+            arrays_match(expected_arr, actual_arr)
+        }
+        (KeyValuesValue::Array(expected_arr), other) => {
+            expected_arr.len() == 1 && values_equal(&expected_arr[0], other)
+        }
+        _ => values_equal(existing_value, new_value),
+    }
 }
 
 fn check_add_already_applied(
     data: &KeyValuesObject,
-    ast: &crate::types::DocumentNode,
+    ast: &DocumentNode,
     change: &DiffEntry,
 ) -> Result<bool> {
-    // For comment-only Add operations, verify the comment exists in the AST
     if let Some(comment_text) = &change.comment {
         let path_parts: Vec<&str> = change.path.split('.').collect();
         return Ok(comment_exists_at_path(ast, &path_parts, comment_text));
     }
-
-    let path_parts: Vec<&str> = change.path.split('.').collect();
-    if path_parts.is_empty() {
-        return Ok(false);
-    }
-
-    let mut current = data;
-    for part in &path_parts[..path_parts.len() - 1] {
-        match current.get(*part) {
-            Some(KeyValuesValue::Object(obj)) => {
-                current = obj;
-            }
-            _ => return Ok(false),
-        }
-    }
-
-    let last_key = path_parts[path_parts.len() - 1];
-
-    if let Some(new_value) = &change.new_value {
-        if let Some(existing_value) = current.get(last_key) {
-            match (new_value, existing_value) {
-                (KeyValuesValue::Array(expected_arr), _) => {
-                    let actual_values = get_all_values_for_key(current, last_key);
-                    return Ok(arrays_match(expected_arr, &actual_values));
-                }
-                _ => {
-                    return Ok(values_equal(existing_value, new_value));
-                }
-            }
-        }
-    }
-
-    Ok(false)
+    Ok(value_matches_at_path(data, change))
 }
 
 fn check_replace_already_applied(
     data: &KeyValuesObject,
-    ast: &crate::types::DocumentNode,
+    ast: &DocumentNode,
     change: &DiffEntry,
 ) -> Result<bool> {
-    // For comment Replace operations, verify the new comment exists and old comment is gone
     if change.new_comment.is_some() || change.old_comment.is_some() {
         let path_parts: Vec<&str> = change.path.split('.').collect();
         let new_exists = change
@@ -1677,98 +960,32 @@ fn check_replace_already_applied(
             .is_none_or(|c| !comment_exists_at_path(ast, &path_parts, c));
         return Ok(new_exists && old_gone);
     }
-
-    // For comment-only operations (legacy field)
     if let Some(comment_text) = &change.comment {
         let path_parts: Vec<&str> = change.path.split('.').collect();
         return Ok(comment_exists_at_path(ast, &path_parts, comment_text));
     }
-
-    let path_parts: Vec<&str> = change.path.split('.').collect();
-    if path_parts.is_empty() {
-        return Ok(false);
-    }
-
-    let mut current = data;
-    for part in &path_parts[..path_parts.len() - 1] {
-        match current.get(*part) {
-            Some(KeyValuesValue::Object(obj)) => {
-                current = obj;
-            }
-            _ => return Ok(false),
-        }
-    }
-
-    let last_key = path_parts[path_parts.len() - 1];
-
-    if let Some(new_value) = &change.new_value {
-        if let Some(existing_value) = current.get(last_key) {
-            match (new_value, existing_value) {
-                (KeyValuesValue::Array(expected_arr), _) => {
-                    let actual_values = get_all_values_for_key(current, last_key);
-                    return Ok(arrays_match(expected_arr, &actual_values));
-                }
-                _ => {
-                    return Ok(values_equal(existing_value, new_value));
-                }
-            }
-        }
-    }
-
-    Ok(false)
+    Ok(value_matches_at_path(data, change))
 }
 
 fn check_remove_already_applied(
     data: &KeyValuesObject,
-    ast: &crate::types::DocumentNode,
+    ast: &DocumentNode,
     change: &DiffEntry,
 ) -> Result<bool> {
-    // For comment-only Remove operations, verify the comment no longer exists
     if let Some(comment_text) = &change.comment {
         let path_parts: Vec<&str> = change.path.split('.').collect();
         return Ok(!comment_exists_at_path(ast, &path_parts, comment_text));
     }
-
-    let path_parts: Vec<&str> = change.path.split('.').collect();
-    if path_parts.is_empty() {
-        return Ok(true);
-    }
-
-    let mut current = data;
-    for part in &path_parts[..path_parts.len() - 1] {
-        match current.get(*part) {
-            Some(KeyValuesValue::Object(obj)) => {
-                current = obj;
-            }
-            _ => return Ok(true),
-        }
-    }
-
-    let last_key = path_parts[path_parts.len() - 1];
-    Ok(!current.contains_key(last_key))
-}
-
-fn get_all_values_for_key(obj: &KeyValuesObject, key: &str) -> Vec<KeyValuesValue> {
-    obj.get(key)
-        .map(|v| match v {
-            KeyValuesValue::Array(arr) => arr.clone(),
-            other => vec![other.clone()],
-        })
-        .unwrap_or_default()
+    Ok(find_data_target(data, &change.path)
+        .is_none_or(|(parent, last_key)| !parent.contains_key(last_key)))
 }
 
 fn arrays_match(expected: &[KeyValuesValue], actual: &[KeyValuesValue]) -> bool {
-    if expected.len() != actual.len() {
-        return false;
-    }
-
-    for (exp, act) in expected.iter().zip(actual.iter()) {
-        if !values_equal(exp, act) {
-            return false;
-        }
-    }
-
-    true
+    expected.len() == actual.len()
+        && expected
+            .iter()
+            .zip(actual.iter())
+            .all(|(exp, act)| values_equal(exp, act))
 }
 
 fn values_equal(a: &KeyValuesValue, b: &KeyValuesValue) -> bool {
@@ -1776,32 +993,12 @@ fn values_equal(a: &KeyValuesValue, b: &KeyValuesValue) -> bool {
         (KeyValuesValue::String(s1), KeyValuesValue::String(s2)) => s1 == s2,
         (KeyValuesValue::Number(n1), KeyValuesValue::Number(n2)) => (n1 - n2).abs() < f64::EPSILON,
         (KeyValuesValue::Object(o1), KeyValuesValue::Object(o2)) => {
-            if o1.len() != o2.len() {
-                return false;
-            }
-            for (key, val1) in o1 {
-                match o2.get(key) {
-                    Some(val2) => {
-                        if !values_equal(val1, val2) {
-                            return false;
-                        }
-                    }
-                    None => return false,
-                }
-            }
-            true
+            o1.len() == o2.len()
+                && o1
+                    .iter()
+                    .all(|(key, val1)| o2.get(key).is_some_and(|val2| values_equal(val1, val2)))
         }
-        (KeyValuesValue::Array(a1), KeyValuesValue::Array(a2)) => {
-            if a1.len() != a2.len() {
-                return false;
-            }
-            for (v1, v2) in a1.iter().zip(a2.iter()) {
-                if !values_equal(v1, v2) {
-                    return false;
-                }
-            }
-            true
-        }
+        (KeyValuesValue::Array(a1), KeyValuesValue::Array(a2)) => arrays_match(a1, a2),
         _ => false,
     }
 }

@@ -126,6 +126,15 @@ pub fn decode_texture_png(vpk_path: &Path, entry_path: &str) -> Result<TexturePn
     decode_texture_png_bytes(bytes, false)
 }
 
+/// Decode a `.vtex_c` entry from an already-opened archive to a PNG.
+pub fn decode_texture_png_from_archive(
+    archive: &VpkArchive,
+    entry_path: &str,
+) -> Result<TexturePng> {
+    let bytes = archive.extract_entry(entry_path)?;
+    decode_texture_png_bytes(bytes, false)
+}
+
 /// Decode a `.vtex_c` file that is already available as raw bytes to a PNG.
 pub fn decode_texture_png_bytes(bytes: Vec<u8>, opaque: bool) -> Result<TexturePng> {
     let res = Resource::parse(bytes)?;

@@ -42,46 +42,50 @@ const bootstrapApplication = async (): Promise<ApplicationBootstrap> => {
   await load(runtime.stateStorePath, { autoSave: true, defaults: {} });
   await usePersistedStore.persist.rehydrate();
   const storage = await storageReady();
-  await setPluginRuntimeEnabled(
-    storage.ok && isFeatureEnabled(usePersistedStore.getState(), "plugins"),
-  );
+  const {
+    hasCompletedOnboarding,
+    blockActionsWhileGameRunning,
+    segmentedDownloads,
+    minimizeToTray,
+    closeToTray,
+  } = usePersistedStore.getState();
 
   logger
     .withMetadata({
-      hasCompletedOnboarding:
-        usePersistedStore.getState().hasCompletedOnboarding,
+      hasCompletedOnboarding,
       runtimeMode: runtime.mode,
       storageReady: storage.ok,
     })
     .info("Persisted store hydration completed");
 
-  await initializeApiUrl(getRuntimeServiceOrigin(runtime, "dmmApi"));
-  await syncProxyConfigToBackend();
-  // The backend starts enforced, so a failed sync leaves the guard on.
-  await applyGameGuardSetting(
-    usePersistedStore.getState().blockActionsWhileGameRunning,
-  ).catch((error) => {
-    logger.withError(error).warn("Failed to sync the game guard setting");
-  });
-  // The backend starts with segmented downloads off, so a failed sync leaves
-  // them off.
-  await applySegmentedDownloadsSetting(
-    usePersistedStore.getState().segmentedDownloads,
-  ).catch((error) => {
-    logger
-      .withError(error)
-      .warn("Failed to sync the segmented downloads setting");
-  });
-  const { minimizeToTray, closeToTray } = usePersistedStore.getState();
-  await applyTrayBehavior({ minimizeToTray, closeToTray }).catch((error) => {
-    logger.withError(error).warn("Failed to sync the tray settings");
-  });
   void invoke("refresh_policy_manifest").catch((error) => {
     logger
       .withError(error)
       .warn("Policy refresh failed; keeping the last cached policy");
   });
-  await downloadManager.init();
+
+  await Promise.all([
+    setPluginRuntimeEnabled(
+      storage.ok && isFeatureEnabled(usePersistedStore.getState(), "plugins"),
+    ),
+    initializeApiUrl(getRuntimeServiceOrigin(runtime, "dmmApi")),
+    syncProxyConfigToBackend(),
+    // The backend starts enforced, so a failed sync leaves the guard on.
+    applyGameGuardSetting(blockActionsWhileGameRunning).catch((error) => {
+      logger.withError(error).warn("Failed to sync the game guard setting");
+    }),
+    // The backend starts with segmented downloads off, so a failed sync leaves
+    // them off.
+    applySegmentedDownloadsSetting(segmentedDownloads).catch((error) => {
+      logger
+        .withError(error)
+        .warn("Failed to sync the segmented downloads setting");
+    }),
+    applyTrayBehavior({ minimizeToTray, closeToTray }).catch((error) => {
+      logger.withError(error).warn("Failed to sync the tray settings");
+    }),
+    downloadManager.init(),
+  ]);
   // Tauri saves the store on exit with whatever writes have reached it.
   void getCurrentWindow().onCloseRequested(async (event) => {
     await flushPendingWrites();

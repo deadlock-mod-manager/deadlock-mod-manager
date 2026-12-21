@@ -144,8 +144,83 @@ const allDeepMergeKeys = new Set<string>([
 
 const persistMerge = buildPersistMerge(allDeepMergeKeys);
 
+const partializeState = (state: State) => {
+  const {
+    modProgress: _modProgress,
+    batchUpdateProgress: _batchUpdateProgress,
+    isSwitching: _isSwitching,
+    isSyncingProfiles: _isSyncingProfiles,
+    profileReinstall: _profileReinstall,
+    profileSyncRevisions: _profileSyncRevisions,
+    showWhatsNew: _showWhatsNew,
+    lastSeenVersion: _lastSeenVersion,
+    forceShowWhatsNew: _forceShowWhatsNew,
+    markVersionAsSeen: _markVersionAsSeen,
+    setShowWhatsNew: _setShowWhatsNew,
+    analysisResult: _analysisResult,
+    analysisDialogOpen: _analysisDialogOpen,
+    analysisTarget: _analysisTarget,
+    heroDetection: _heroDetection,
+    ...rest
+  } = state;
+  return {
+    ...rest,
+    syncServerUrl: savedSyncServerUrl(rest.syncServerUrl),
+  };
+};
+
+type PersistedState = ReturnType<typeof partializeState>;
+
+const arePersistedFieldsUnchanged = (
+  prev: PersistedState,
+  next: PersistedState,
+): boolean => {
+  const prevEntries = Object.entries(prev);
+  const nextEntries = Object.entries(next);
+  if (prevEntries.length !== nextEntries.length) {
+    return false;
+  }
+  for (let i = 0; i < nextEntries.length; i++) {
+    const [prevKey, prevValue] = prevEntries[i];
+    const [nextKey, nextValue] = nextEntries[i];
+    if (prevKey !== nextKey) {
+      return false;
+    }
+    if (!Object.is(prevValue, nextValue)) {
+      return false;
+    }
+  }
+  return true;
+};
+
 const createPersistedStore = (storage: StateStorage) => {
   let merged = false;
+  let lastPersistedSnapshot: PersistedState | null = null;
+  let skipNextSetItem = false;
+  const jsonStorage = createJSONStorage(() => storage);
+  const persistStorage: typeof jsonStorage = jsonStorage
+    ? {
+        getItem: (key) => {
+          merged = false;
+          lastPersistedSnapshot = null;
+          skipNextSetItem = false;
+          return jsonStorage.getItem(key);
+        },
+        setItem: (key, value) => {
+          if (!merged || skipNextSetItem) {
+            skipNextSetItem = false;
+            return;
+          }
+          return jsonStorage.setItem(key, value);
+        },
+        removeItem: (key) => {
+          if (!merged) return;
+          lastPersistedSnapshot = null;
+          skipNextSetItem = false;
+          return jsonStorage.removeItem(key);
+        },
+      }
+    : undefined;
   return create<State>()(
     persist(
       (...a) => ({
@@ -172,18 +247,7 @@ const createPersistedStore = (storage: StateStorage) => {
       {
         name: "local-config",
         version: LATEST_VERSION,
-        storage: createJSONStorage(() => ({
-          getItem: (key) => {
-            merged = false;
-            return storage.getItem(key);
-          },
-          setItem: (key, value) => {
-            if (merged) return storage.setItem(key, value);
-          },
-          removeItem: (key) => {
-            if (merged) return storage.removeItem(key);
-          },
-        })),
+        storage: persistStorage,
         skipHydration: true,
         migrate: safeMigrate,
         // Runs on every hydration, before the download manager scans for stale
@@ -213,28 +277,23 @@ const createPersistedStore = (storage: StateStorage) => {
             .debug("Persist rehydrate complete");
         },
         partialize: (state) => {
-          const {
-            modProgress: _modProgress,
-            batchUpdateProgress: _batchUpdateProgress,
-            isSwitching: _isSwitching,
-            isSyncingProfiles: _isSyncingProfiles,
-            profileReinstall: _profileReinstall,
-            profileSyncRevisions: _profileSyncRevisions,
-            showWhatsNew: _showWhatsNew,
-            lastSeenVersion: _lastSeenVersion,
-            forceShowWhatsNew: _forceShowWhatsNew,
-            markVersionAsSeen: _markVersionAsSeen,
-            setShowWhatsNew: _setShowWhatsNew,
-            analysisResult: _analysisResult,
-            analysisDialogOpen: _analysisDialogOpen,
-            analysisTarget: _analysisTarget,
-            heroDetection: _heroDetection,
-            ...rest
-          } = state;
-          return {
-            ...rest,
-            syncServerUrl: savedSyncServerUrl(rest.syncServerUrl),
-          };
+          const next = partializeState(state);
+          // Ephemeral updates (such as download progress ticks) re-enter persist
+          // with identical persisted slice references; skip JSON.stringify when
+          // nothing persisted changed.
+          if (
+            merged &&
+            lastPersistedSnapshot !== null &&
+            arePersistedFieldsUnchanged(lastPersistedSnapshot, next)
+          ) {
+            skipNextSetItem = true;
+          } else {
+            skipNextSetItem = false;
+            if (merged) {
+              lastPersistedSnapshot = next;
+            }
+          }
+          return next;
         },
       },
     ),

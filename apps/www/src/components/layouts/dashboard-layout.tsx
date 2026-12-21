@@ -7,20 +7,20 @@ import {
   BreadcrumbSeparator,
 } from "@deadlock-mods/ui/components/breadcrumb";
 import {
-  DashboardSidebar,
-  DashboardSidebarContent,
-  DashboardSidebarFooter,
-  DashboardSidebarGroup,
-  DashboardSidebarGroupContent,
-  DashboardSidebarGroupLabel,
-  DashboardSidebarHeader,
-  DashboardSidebarInset,
-  DashboardSidebarMenu,
-  DashboardSidebarMenuButton,
-  DashboardSidebarMenuItem,
-  DashboardSidebarProvider,
-  DashboardSidebarTrigger,
-} from "@deadlock-mods/ui/components/dashboard-sidebar";
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@deadlock-mods/ui/components/sidebar";
 import { Separator } from "@deadlock-mods/ui/components/separator";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Home, Megaphone } from "@deadlock-mods/ui/icons";
@@ -74,29 +74,29 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const breadcrumbs = getBreadcrumbs(location.pathname);
 
   return (
-    <DashboardSidebarProvider>
-      <DashboardSidebar collapsible='icon' variant='inset'>
-        <DashboardSidebarHeader className='border-b border-sidebar-border'>
+    <SidebarProvider cookieName='sidebar_state' sidebarWidth='16rem'>
+      <Sidebar collapsible='icon' variant='inset'>
+        <SidebarHeader className='border-b border-sidebar-border'>
           <div className='flex items-center gap-2 px-2 py-2'>
             <Logo className='h-6 w-auto' />
             <span className='font-bold text-sm group-data-[collapsible=icon]:hidden'>
               {APP_NAME}
             </span>
           </div>
-        </DashboardSidebarHeader>
-        <DashboardSidebarContent>
-          <DashboardSidebarGroup>
-            <DashboardSidebarGroupLabel>Navigation</DashboardSidebarGroupLabel>
-            <DashboardSidebarGroupContent>
-              <DashboardSidebarMenu>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
                 {navigationItems.map((item) => {
                   const isActive =
                     location.pathname === item.url ||
                     (item.url !== "/dashboard" &&
                       location.pathname.startsWith(item.url));
                   return (
-                    <DashboardSidebarMenuItem key={item.url}>
-                      <DashboardSidebarMenuButton
+                    <SidebarMenuItem key={item.url}>
+                      <SidebarMenuButton
                         asChild
                         isActive={isActive}
                         tooltip={item.title}>
@@ -104,24 +104,24 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                           <item.icon className='h-5 w-5' />
                           <span>{item.title}</span>
                         </Link>
-                      </DashboardSidebarMenuButton>
-                    </DashboardSidebarMenuItem>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
                   );
                 })}
-              </DashboardSidebarMenu>
-            </DashboardSidebarGroupContent>
-          </DashboardSidebarGroup>
-        </DashboardSidebarContent>
-        <DashboardSidebarFooter className='border-t border-sidebar-border p-2'>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter className='border-t border-sidebar-border p-2'>
           <div className='flex items-center justify-between w-full'>
             <UserMenu />
           </div>
-        </DashboardSidebarFooter>
-      </DashboardSidebar>
-      <DashboardSidebarInset>
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarInset>
         <header className='flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12'>
           <div className='flex items-center gap-2 px-4'>
-            <DashboardSidebarTrigger className='-ml-1' />
+            <SidebarTrigger className='-ml-1' />
             <Separator
               orientation='vertical'
               className='mr-2 data-[orientation=vertical]:h-4'
@@ -150,7 +150,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           </div>
         </header>
         <main className='flex-1 overflow-auto'>{children}</main>
-      </DashboardSidebarInset>
-    </DashboardSidebarProvider>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

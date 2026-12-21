@@ -3,16 +3,43 @@
 //! then replaces it. An error or a crash never leaves a partial file there.
 
 use crate::errors::Error;
-use std::{fs, io, path::Path};
+use std::{
+  fs,
+  io::{self, Write},
+  path::Path,
+};
+
+/// Atomically replace `dest` with a synced staged file, clearing any Windows
+/// read-only attribute and retrying transient antivirus/sharing locks.
+pub fn replace_staged(staged: tempfile::TempPath, dest: &Path) -> Result<(), Error> {
+  #[cfg(windows)]
+  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
+  crate::mod_manager::fs_retry::retry_file_operation(
+    "replace",
+    &dest.display().to_string(),
+    || fs::rename(&staged, dest),
+  )?;
+  Ok(())
+}
+
+/// Write `bytes` to a sibling temp file, fsync it, and atomically replace `dest`.
+pub fn write_bytes(dest: &Path, bytes: &[u8]) -> Result<(), Error> {
+  let directory = dest
+    .parent()
+    .ok_or_else(|| Error::InvalidInput(format!("{} has no parent", dest.display())))?;
+  fs::create_dir_all(directory)?;
+  let mut staged = tempfile::NamedTempFile::new_in(directory)?;
+  staged.write_all(bytes)?;
+  staged.as_file_mut().flush()?;
+  staged.as_file().sync_all()?;
+  replace_staged(staged.into_temp_path(), dest)
+}
 
 /// `dest`'s directory must exist.
 pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
   let directory = dest
     .parent()
     .ok_or_else(|| Error::InvalidInput(format!("{} has no parent", dest.display())))?;
-  // Unix replaces a read-only target, Windows refuses to.
-  #[cfg(windows)]
-  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
   let file = fs::File::open(source)?;
   // A device would copy as an empty or endless file.
   if !file.metadata()?.is_file() {
@@ -42,13 +69,7 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
   temp.as_file().sync_all()?;
   // A virus scanner often holds a file it just saw written. std's rename, not
   // tempfile's persist, which hands Windows a path it rejects past MAX_PATH.
-  let temp = temp.into_temp_path();
-  crate::mod_manager::fs_retry::retry_file_operation(
-    "replace",
-    &dest.display().to_string(),
-    || fs::rename(&temp, dest),
-  )?;
-  Ok(())
+  replace_staged(temp.into_temp_path(), dest)
 }
 
 #[cfg(test)]

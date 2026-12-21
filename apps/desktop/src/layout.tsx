@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Dialog } from "@deadlock-mods/ui/components/dialog";
 import {
   SidebarInset,
@@ -44,7 +45,9 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             <SidebarInset className='flex min-h-0 flex-1 flex-col'>
               <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
                 <CatalogSyncProgress />
-                {children}
+                <Suspense fallback={<div className='flex-1' />}>
+                  {children}
+                </Suspense>
               </div>
             </SidebarInset>
             <LaunchOverlay />

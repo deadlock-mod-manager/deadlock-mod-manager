@@ -102,7 +102,9 @@ export const CrosshairForm = () => {
   const isHeroAvailable = useIsHeroAvailable();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
-  const { setActiveCrosshair } = usePersistedStore();
+  const setActiveCrosshair = usePersistedStore(
+    (state) => state.setActiveCrosshair,
+  );
   const crosshairsEnabled = usePersistedStore(
     (state) => state.crosshairsEnabled,
   );

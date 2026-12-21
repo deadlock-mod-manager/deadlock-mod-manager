@@ -105,30 +105,42 @@ export const useSearch = <T = LocalMod>({
   const { query, sortType } = searchQueryState;
   const debouncedQuery = useDebouncedValue(query, 300);
 
-  const fuse = useMemo(
-    () =>
-      new Fuse(data, {
-        keys,
-        threshold: FUSE_MOD_SEARCH_THRESHOLD,
-        shouldSort: true,
-        useExtendedSearch: true,
-      }),
-    [data, keys],
-  );
+  const fuseCacheRef = useRef<{
+    data: T[];
+    keys: FuseOptionKey<T>[];
+    fuse: Fuse<T>;
+  } | null>(null);
+
+  const getFuse = useCallback(() => {
+    const cached = fuseCacheRef.current;
+    if (cached && cached.data === data && cached.keys === keys) {
+      return cached.fuse;
+    }
+    const fuse = new Fuse(data, {
+      keys,
+      threshold: FUSE_MOD_SEARCH_THRESHOLD,
+      shouldSort: true,
+      useExtendedSearch: true,
+    });
+    fuseCacheRef.current = { data, keys, fuse };
+    return fuse;
+  }, [data, keys]);
 
   const search = useCallback(
     (q: string) => {
       if (!q || !q.trim()) {
         return sortMods(data as LocalMod[], sortType);
       }
-      const results = fuse.search(q).map((result) => result.item) as LocalMod[];
+      const results = getFuse()
+        .search(q)
+        .map((result) => result.item) as LocalMod[];
       // DEFAULT sort preserves Fuse.js relevance order during search
       if (sortType === SortType.DEFAULT) {
         return results;
       }
       return sortMods(results, sortType);
     },
-    [fuse, data, sortType],
+    [getFuse, data, sortType],
   );
 
   const results = useMemo(

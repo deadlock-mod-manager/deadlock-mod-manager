@@ -189,7 +189,7 @@ fn inspect_materials(
     match edit::references(&bytes) {
       Ok(references) => {
         for (_, name) in references {
-          if resources.resolve(&name)?.is_none() {
+          if resources.provider(&name).is_none() {
             add(WarningKind::MissingResource, name);
           }
         }
@@ -270,8 +270,10 @@ fn validate_dependencies(resources: &ResourceSnapshot, assets: &Assets) -> Resul
       {
         return Err(invalid(format!("Ambiguous resource references in {path}")));
       }
-      let compiled = format!("{name}_c");
-      if !assets.contains_key(&compiled) && resources.resolve(&name)?.is_none() {
+      let Some(compiled) = super::resources::resource_path(&name) else {
+        return Err(invalid(format!("{path} has invalid resource path {name}")));
+      };
+      if !assets.contains_key(&compiled) && resources.provider(&compiled).is_none() {
         return Err(invalid(format!("{path} requires missing resource {name}")));
       }
     }
