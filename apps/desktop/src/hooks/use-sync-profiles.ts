@@ -8,10 +8,7 @@ export const useSyncProfiles = (enabled = true) => {
 
   return useQuery({
     queryKey: ["sync-profiles"],
-    queryFn: async () => {
-      await syncProfilesWithFilesystem();
-      return null;
-    },
+    queryFn: syncProfilesWithFilesystem,
     enabled,
     staleTime: 0,
     gcTime: 0,

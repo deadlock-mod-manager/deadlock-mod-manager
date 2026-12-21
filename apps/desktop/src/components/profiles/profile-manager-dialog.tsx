@@ -250,13 +250,9 @@ export const ProfileManagerDialog = ({
   };
 
   const handleSyncProfiles = async () => {
-    try {
-      await syncProfilesWithFilesystem();
-      toast.success(t("profiles.syncSuccess"));
-    } catch (error) {
-      logger.withError(error).error("Failed to sync profiles");
-      toast.error(t("profiles.syncError"));
-    }
+    const result = await syncProfilesWithFilesystem();
+    if (result === "synced") toast.success(t("profiles.syncSuccess"));
+    if (result === "failed") toast.error(t("profiles.syncError"));
   };
 
   const localList = (

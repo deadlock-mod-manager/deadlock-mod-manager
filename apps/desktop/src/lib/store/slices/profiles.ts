@@ -41,6 +41,7 @@ import type { NextMatchSkinsState } from "./next-match-skins";
 const logger = createLogger("profiles");
 
 type DeleteProfileResult = "deleted" | "installing" | "failed";
+type ProfileSyncResult = "synced" | "skipped" | "failed";
 
 export interface ProfilesState {
   profiles: Record<ProfileId, ModProfile>;
@@ -90,7 +91,7 @@ export interface ProfilesState {
   getAllProfiles: () => ModProfile[];
   getProfilesCount: () => number;
   getEnabledModsCount: () => number;
-  syncProfilesWithFilesystem: () => Promise<void>;
+  syncProfilesWithFilesystem: () => Promise<ProfileSyncResult>;
   bumpProfileSyncRevision: (profileId: ProfileId) => number;
   syncProfileEnabledMods: (profileId: ProfileId) => Promise<void>;
   /**
@@ -1485,7 +1486,7 @@ export const createProfilesSlice: StateCreator<
   syncProfilesWithFilesystem: async () => {
     const { isSyncingProfiles, isSwitching, profileReinstall } = get();
     if (isSyncingProfiles || isSwitching || profileReinstall === "active")
-      return;
+      return "skipped";
     set({ isSyncingProfiles: true });
     try {
       const filesystemFolders = await invoke<string[]>("list_profile_folders");
@@ -1540,11 +1541,13 @@ export const createProfilesSlice: StateCreator<
         }
       }
 
+      let result: ProfileSyncResult = "synced";
       if (shouldSwitchToDefault) {
         logger.info(
           "Active profile no longer exists in filesystem, switching to default",
         );
-        await get().switchToProfile(DEFAULT_PROFILE_ID);
+        const { errors } = await get().switchToProfile(DEFAULT_PROFILE_ID);
+        if (errors.length > 0) result = "failed";
       }
 
       if (profilesToRemove.length > 0) {
@@ -1621,8 +1624,10 @@ export const createProfilesSlice: StateCreator<
           .withMetadata({ count: Object.keys(newProfiles).length })
           .info("Added unknown profiles to state");
       }
+      return result;
     } catch (error) {
       logger.withError(error).error("Failed to sync profiles with filesystem");
+      return "failed";
     } finally {
       set({ isSyncingProfiles: false });
     }

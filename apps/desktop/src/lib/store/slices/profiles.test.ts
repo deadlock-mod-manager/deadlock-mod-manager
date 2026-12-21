@@ -96,7 +96,22 @@ it("switches the active profile and its mods in the same observable snapshot", a
   }
 });
 
-describe("profiles deleted outside the app", () => {
+describe("syncing profiles with the filesystem", () => {
+  it("reports a failed folder scan and lets the user retry", async () => {
+    const store = createTestStore();
+    const { syncProfilesWithFilesystem } = store.getState();
+    profileTestBackend.listProfileFolders = async () => {
+      throw new Error("Cannot read the profiles folder");
+    };
+
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+    profileTestBackend.listProfileFolders = async () => ["secondary"];
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(store.getState().profiles[secondaryProfileId]?.folderName).toBe(
+      "secondary",
+    );
+  });
+
   it("keeps a pending folder scan and a reinstall from changing each other's profile", async () => {
     const store = createTestStore();
     const folders = deferred<string[]>();
@@ -127,7 +142,7 @@ describe("profiles deleted outside the app", () => {
 
     expect(startProfileReinstall(secondaryProfileId)).toBe(true);
     profileTestBackend.listProfileFolders = async () => [];
-    await syncProfilesWithFilesystem();
+    expect(await syncProfilesWithFilesystem()).toBe("skipped");
     await switchToProfile(defaultProfileId);
     expect(await deleteProfile(secondaryProfileId)).toBe("installing");
     expect(store.getState().activeProfileId).toBe(secondaryProfileId);
@@ -156,7 +171,7 @@ describe("profiles deleted outside the app", () => {
       throw new Error("gameinfo.gi validation failed");
     };
 
-    await store.getState().syncProfilesWithFilesystem();
+    expect(await store.getState().syncProfilesWithFilesystem()).toBe("failed");
 
     const state = store.getState();
     expect(state.profiles[secondaryProfileId]).toBeUndefined();
