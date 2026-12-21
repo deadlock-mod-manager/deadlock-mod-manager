@@ -229,21 +229,13 @@ const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
   ownSkinPicks: [],
 });
 
-// A modded launch can repair the paths before the next profile sync.
+// A server join mounts its own paths ahead of the active profile's.
 const profileAlreadyMounted = async (profileFolder: string | null) => {
-  const { expectedSearchPaths, gameinfoSearchPaths, needsMigration } =
-    await invoke<{
-      expectedSearchPaths: string[];
-      gameinfoSearchPaths: string[];
-      needsMigration: boolean;
-    }>("get_shard_diagnostics", { profileFolder });
-  return (
-    !needsMigration &&
-    expectedSearchPaths.length === gameinfoSearchPaths.length &&
-    expectedSearchPaths.every(
-      (path, index) => path === gameinfoSearchPaths[index],
-    )
-  );
+  const { searchPathsInSync, needsMigration } = await invoke<{
+    searchPathsInSync: boolean;
+    needsMigration: boolean;
+  }>("get_shard_diagnostics", { profileFolder });
+  return searchPathsInSync && !needsMigration;
 };
 
 type ActiveProfileState = Pick<

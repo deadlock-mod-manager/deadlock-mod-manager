@@ -195,18 +195,27 @@ describe("syncing profiles with the filesystem", () => {
     expect(await syncProfilesWithFilesystem()).toBe("synced");
   });
 
-  it("skips the guarded switch when a launch already mounted Default", async () => {
-    const store = createTestStore();
-    store.setState({ pendingDefaultProfileSwitch: true });
-    profileTestBackend.gameinfoSearchPaths = ["citadel/addons"];
-    profileTestBackend.switchProfile = async () => {
-      throw new Error("The game is running");
-    };
+  it.each([
+    { source: "game launch", paths: ["citadel/addons"] },
+    {
+      source: "server join",
+      paths: ["citadel/addons/server_1", "citadel/addons"],
+    },
+  ])(
+    "skips the guarded switch when a $source already mounted Default",
+    async ({ paths }) => {
+      const store = createTestStore();
+      store.setState({ pendingDefaultProfileSwitch: true });
+      profileTestBackend.gameinfoSearchPaths = paths;
+      profileTestBackend.switchProfile = async () => {
+        throw new Error("The game is running");
+      };
 
-    const { syncProfilesWithFilesystem } = store.getState();
-    expect(await syncProfilesWithFilesystem()).toBe("synced");
-    expect(store.getState().pendingDefaultProfileSwitch).toBe(false);
-  });
+      const { syncProfilesWithFilesystem } = store.getState();
+      expect(await syncProfilesWithFilesystem()).toBe("synced");
+      expect(store.getState().pendingDefaultProfileSwitch).toBe(false);
+    },
+  );
 
   it("drops the pending fallback when the user switches to another profile", async () => {
     const store = createTestStore();

@@ -103,7 +103,7 @@ type ProfileTestBackend = {
   >;
   forgetOrphans: (folder: string | null, modIds: string[]) => Promise<string[]>;
   listProfileFolders: () => Promise<string[]>;
-  gameinfoSearchPaths: string[];
+  gameinfoSearchPaths: readonly string[];
   switchProfile: (folder: string | null) => Promise<void>;
   seedManifest: (entries: SeedManifestEntry[]) => Promise<void>;
 };
@@ -140,6 +140,8 @@ mock.module("@tauri-apps/api/core", () => ({
       return {
         expectedSearchPaths: ["citadel/addons"],
         gameinfoSearchPaths: profileTestBackend.gameinfoSearchPaths,
+        searchPathsInSync:
+          profileTestBackend.gameinfoSearchPaths.includes("citadel/addons"),
         needsMigration: false,
       };
     if (command === "switch_profile")
