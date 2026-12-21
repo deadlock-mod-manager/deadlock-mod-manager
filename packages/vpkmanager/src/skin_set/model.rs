@@ -153,20 +153,74 @@ pub(super) fn renumber_blocks(node: &mut Node, after: i64, count: i64) {
     walk(&mut node.val, after, count);
 }
 
+/// Verify `parents` matches `names`, every parent is `-1` or in bounds, and no
+/// bone parent chain forms a cycle.
+pub(super) fn validate_skeleton(names: &[String], parents: &[i64]) -> Result<()> {
+    if names.len() != parents.len() {
+        return Err(invalid(format!(
+            "Donor skeleton bone count ({}) does not match parent count ({})",
+            names.len(),
+            parents.len()
+        )));
+    }
+    let count = names.len();
+    // 0 = unvisited, 1 = visiting, 2 = verified acyclic.
+    let mut state = vec![0u8; count];
+    for start in 0..count {
+        if state[start] == 2 {
+            continue;
+        }
+        let mut cur = start;
+        let mut path = Vec::new();
+        loop {
+            state[cur] = 1;
+            path.push(cur);
+            let parent = parents[cur];
+            if parent == -1 {
+                break;
+            }
+            let Ok(parent_idx) = usize::try_from(parent) else {
+                return Err(invalid(format!(
+                    "Donor bone {cur} has invalid negative parent {parent}"
+                )));
+            };
+            if parent_idx >= count {
+                return Err(invalid(format!(
+                    "Donor bone {cur} parent {parent_idx} is out of bounds ({count} bones)"
+                )));
+            }
+            match state[parent_idx] {
+                1 => {
+                    return Err(invalid(format!(
+                        "Donor skeleton has a cyclic parent chain at bone {parent_idx}"
+                    )));
+                }
+                2 => break,
+                _ => cur = parent_idx,
+            }
+        }
+        for node in path {
+            state[node] = 2;
+        }
+    }
+    Ok(())
+}
+
 /// Donor bone -> (stock bone, exact name match). Missing bones map to their
 /// nearest ancestor the stock skeleton has.
 pub(super) fn bone_map(
     stock: &[String],
     donor: &[String],
     donor_parents: &[i64],
-) -> Vec<(usize, bool)> {
+) -> Result<Vec<(usize, bool)>> {
+    validate_skeleton(donor, donor_parents)?;
     let index: std::collections::HashMap<&str, usize> = stock
         .iter()
         .enumerate()
         .map(|(i, n)| (n.as_str(), i))
         .collect();
     let fallback = index.get("root_motion").copied().unwrap_or(0);
-    (0..donor.len())
+    Ok((0..donor.len())
         .map(|i| {
             let mut j = i as i64;
             while j >= 0 {
@@ -178,7 +232,7 @@ pub(super) fn bone_map(
             }
             (fallback, false)
         })
-        .collect()
+        .collect())
 }
 
 fn bind_position(bone: &Val) -> Result<[f64; 3]> {
@@ -212,7 +266,25 @@ pub(super) fn fold_donor_mesh(
 ) -> Result<FoldedMesh> {
     let names = donor.bone_names()?;
     let parents = donor.bone_parents()?;
+    validate_skeleton(&names, &parents)?;
+    if map.len() != names.len() {
+        return Err(invalid("Donor bone map does not match skeleton length"));
+    }
     let segment = donor.remap_segment(mesh_index)?;
+    let validated_segment: Vec<usize> = segment
+        .iter()
+        .map(|&bi| {
+            let idx = usize::try_from(bi)
+                .map_err(|_| invalid(format!("Donor mesh palette has negative bone index {bi}")))?;
+            if idx >= map.len() {
+                return Err(invalid(format!(
+                    "Donor mesh palette bone index {idx} is out of bounds ({} bones)",
+                    map.len()
+                )));
+            }
+            Ok(idx)
+        })
+        .collect::<Result<_>>()?;
     let mesh = donor.mesh(mesh_index)?;
     let data_index = usize::try_from(kv::as_int(kv::get(&mesh, "m_nDataBlock")?)?)
         .map_err(|_| invalid("Mesh has no data"))?;
@@ -241,17 +313,16 @@ pub(super) fn fold_donor_mesh(
         })
         .collect();
     let mut body = Vec::new();
-    for j in 0..original.len().min(segment.len()) {
-        let bi = segment[j] as usize;
+    for j in 0..original.len().min(validated_segment.len()) {
+        let bi = validated_segment[j];
         if map[bi].1 && under_pelvis(bi as i64) {
             body.push((j, bind_position(&original[j])?));
         }
     }
-    let mut palette = Vec::with_capacity(segment.len());
+    let mut palette = Vec::with_capacity(validated_segment.len());
     let mut folded = 0;
     let mut elements = kv::elements_mut(bones_node);
-    for (j, &bi) in segment.iter().enumerate() {
-        let bi = bi as usize;
+    for (j, &bi) in validated_segment.iter().enumerate() {
         let (mut target, exact) = map[bi];
         if !exact && j < elements.len() {
             let mut k = bi as i64;
@@ -269,7 +340,7 @@ pub(super) fn fold_donor_mesh(
                     .min_by(|a, b| distance(&a.1, &pos).total_cmp(&distance(&b.1, &pos)))
                     .copied()
                     .unwrap_or(body[0]);
-                let donor_bone = segment[jj] as usize;
+                let donor_bone = validated_segment[jj];
                 target = map[donor_bone].0;
                 Some((jj, names[donor_bone].clone()))
             } else {

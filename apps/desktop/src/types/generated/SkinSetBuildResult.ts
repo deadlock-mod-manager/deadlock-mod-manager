@@ -13,5 +13,4 @@ export type SkinSetBuildResult = {
   fileCount: number;
   sizeBytes: number;
   textureCount: number;
-  textureCacheBytes: number;
 };

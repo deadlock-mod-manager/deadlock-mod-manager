@@ -10581,7 +10581,7 @@
     "textureCap2048": "2048px — High",
     "textureCapOriginal": "Original — Full resolution",
     "textureCap512": "512px — Low VRAM",
-    "textureResolutionHint": "Strips top mip levels from oversized skin textures to cut VRAM and disk usage without re-encoding. Textures are shared across sets.",
+    "textureResolutionHint": "Strips top mip levels from oversized skin textures to cut VRAM and pack size without re-encoding.",
     "scanning": "Looking for hero skins in your mods…",
     "noCandidates": "No installed mod replaces a hero model yet. Download or enable a hero skin to build a set.",
     "heroSummary": "{{hero}} ({{count}} skins)",
@@ -10589,7 +10589,7 @@
     "buildInstall": "Build and install",
     "rebuild": "Rebuild and install",
     "built": "{{name}} is installed with {{count}} skins.",
-    "builtDetail": "{{size}} MB pack + {{cacheSize}} MB shared textures, {{clips}} animation clips updated.",
+    "builtDetail": "{{size}} MB pack, {{clips}} animation clips updated.",
     "disableIncluded": "Disable {{mods}} in your mod list. While enabled they replace the same hero model and can hide the set."
   }
 }

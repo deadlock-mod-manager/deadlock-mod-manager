@@ -15,6 +15,7 @@ import type { SkinSetCandidate } from "@/types/generated/SkinSetCandidate";
 import type { SkinSetConfig } from "@/types/generated/SkinSetConfig";
 import { SkinSetEditor } from "./skin-set-editor";
 import {
+  captureActiveProfileTarget,
   enabledSkinMods,
   installSkinSet,
   uninstallSkinSet,
@@ -80,23 +81,29 @@ export const SkinSetsPanel = () => {
     mutationKey: ["skin-set-build"],
     mutationFn: async () => {
       setResult(null);
+      const target = captureActiveProfileTarget();
       const built = await invoke<SkinSetBuildResult>("build_skin_set", {
         config: draft,
-        profileFolder,
+        profileFolder: target.profileFolder,
       });
+      // Persist the saved set identity before install so retrying after a cancelled
+      // install updates this set rather than creating a duplicate.
+      setDraft(built.config);
+      void client.invalidateQueries({ queryKey: ["skin-sets"] });
       const hero = (candidates.data ?? []).find(
         (c) => c.model === built.config.model,
       )?.heroName;
-      const installed = await installSkinSet(built, enableMod, hero);
-      return { built, installed };
+      const installed = await installSkinSet(built, enableMod, target, hero);
+      return { built, installed, target };
     },
-    onSuccess: async ({ built, installed }) => {
+    onSuccess: async ({ built, installed, target }) => {
       setResult(installed ? built : null);
-      setDraft(built.config);
       const donors = built.config.skins.flatMap((slot) =>
         slot.modId ? [slot.modId] : [],
       );
-      setOverriding(installed ? await enabledSkinMods(donors) : []);
+      setOverriding(
+        installed ? await enabledSkinMods(donors, target.profileFolder) : [],
+      );
       await client.invalidateQueries({ queryKey: ["skin-sets"] });
     },
   });
@@ -105,7 +112,7 @@ export const SkinSetsPanel = () => {
     mutationKey: ["skin-set-delete"],
     mutationFn: async (id: string) => {
       await uninstallSkinSet(skinSetModId(id));
-      await invoke("delete_skin_set", { id, profileFolder });
+      await invoke("delete_skin_set", { id });
     },
     onSuccess: async () => {
       setDraft(emptySet(t("skinSets.defaultSkin")));
@@ -220,9 +227,6 @@ export const SkinSetsPanel = () => {
               <p className='text-muted-foreground'>
                 {t("skinSets.builtDetail", {
                   size: (result.sizeBytes / 1024 / 1024).toFixed(1),
-                  cacheSize: (result.textureCacheBytes / 1024 / 1024).toFixed(
-                    1,
-                  ),
                   clips: result.clips,
                 })}
               </p>

@@ -168,7 +168,7 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
                 })?;
                 let donor = Model::load(raw)?;
                 let names = donor.bone_names()?;
-                let map = model::bone_map(&stock_names, &names, &donor.bone_parents()?);
+                let map = model::bone_map(&stock_names, &names, &donor.bone_parents()?)?;
                 grow_bone_spheres(&mut stock, &donor, &map)?;
                 let mut meshes = Vec::new();
                 for mesh in donor.lod0_meshes()? {
@@ -187,6 +187,7 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
                     }
                 }
                 let (mat_remap, pruned) = assets::isolate_donor_materials(
+                    &request.model,
                     skin_index,
                     &donor_drawn,
                     donor_files,
@@ -392,6 +393,13 @@ fn template_clip(
 
 fn grow_bone_spheres(stock: &mut Model, donor: &Model, map: &[(usize, bool)]) -> Result<()> {
     let donor_spheres = kv::floats(kv::get(donor.skeleton()?, "m_boneSphere")?)?;
+    if donor_spheres.len() > map.len() {
+        return Err(invalid(format!(
+            "Donor m_boneSphere count ({}) exceeds skeleton bone count ({})",
+            donor_spheres.len(),
+            map.len()
+        )));
+    }
     let spheres = kv::get_mut(
         kv::get_mut(&mut stock.data.root, "m_modelSkeleton")?,
         "m_boneSphere",
@@ -399,7 +407,13 @@ fn grow_bone_spheres(stock: &mut Model, donor: &Model, map: &[(usize, bool)]) ->
     let mut current = kv::floats(spheres)?;
     for (bi, radius) in donor_spheres.iter().enumerate() {
         let target = map[bi].0;
-        if *radius > current[target] {
+        let Some(existing) = current.get(target).copied() else {
+            return Err(invalid(format!(
+                "Mapped stock bone {target} is out of bounds for m_boneSphere ({})",
+                current.len()
+            )));
+        };
+        if *radius > existing {
             current[target] = *radius;
             kv::set_element_f64(spheres, target, *radius)?;
         }

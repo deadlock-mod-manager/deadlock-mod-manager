@@ -104,6 +104,7 @@ export type ModsState = {
       description?: string | null;
       hero?: string | null;
       images?: string[];
+      isNSFW?: boolean;
     },
   ) => void;
   setModStatus: (

@@ -38,19 +38,43 @@ fn read_u32(buf: &[u8], off: usize) -> Option<u32> {
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
 }
 
-fn has_compressed_mips(data: &[u8]) -> bool {
+/// Return `(table_base, entry_count)` when the extra-data table fits inside `data`,
+/// or `None` when the header declares a table outside the DATA block.
+fn extra_data_table(data: &[u8]) -> Option<(usize, usize)> {
     let (Some(extra_offset), Some(extra_count)) = (read_u32(data, 32), read_u32(data, 36)) else {
-        return false;
+        return None;
     };
-    let Some(base) = 32usize.checked_add(extra_offset as usize) else {
-        return false;
+    let count = extra_count as usize;
+    if count == 0 {
+        return Some((0, 0));
+    }
+    let base = 32usize.checked_add(extra_offset as usize)?;
+    let table_bytes = count.checked_mul(12)?;
+    let end = base.checked_add(table_bytes)?;
+    (end <= data.len()).then_some((base, count))
+}
+
+/// Whether the texture's extra-data table declares LZ4-compressed mips (or is
+/// malformed, in which case the caller should leave the texture untouched).
+fn has_compressed_mips(data: &[u8]) -> bool {
+    let Some((base, count)) = extra_data_table(data) else {
+        return true;
     };
-    for i in 0..extra_count as usize {
-        let Some(entry) = base.checked_add(i.saturating_mul(12)) else {
-            break;
-        };
-        if read_u32(data, entry) == Some(EXTRA_DATA_COMPRESSED_MIP_SIZE) {
+    for i in 0..count {
+        let entry = base + i * 12;
+        if read_u32(data, entry) != Some(EXTRA_DATA_COMPRESSED_MIP_SIZE) {
+            continue;
+        }
+        // Layout (matches source2-model::vtex): payload starts with u32 compressed flag.
+        let Some(rel) = read_u32(data, entry + 4) else {
             return true;
+        };
+        let Some(payload) = entry.checked_add(4).and_then(|o| o.checked_add(rel as usize)) else {
+            return true;
+        };
+        match read_u32(data, payload) {
+            Some(0) => {}
+            _ => return true,
         }
     }
     false
@@ -98,7 +122,7 @@ pub(super) fn cap_texture(raw: &[u8], max_dim: Option<u16>) -> Vec<u8> {
     let mut drop_mips: u8 = 0;
     let mut w = info.width;
     let mut h = info.height;
-    while w.max(h) > max_dim && (info.mip_count - drop_mips) > 1 && w.min(h) >= 8 {
+    while w.max(h) > max_dim && (info.mip_count - drop_mips) > 1 {
         w = (w >> 1).max(1);
         h = (h >> 1).max(1);
         drop_mips += 1;
@@ -142,13 +166,9 @@ pub(super) fn cap_texture(raw: &[u8], max_dim: Option<u16>) -> Vec<u8> {
         let next = (picmip0 >> u32::from(drop_mips)).max(1);
         header[28..32].copy_from_slice(&next.to_le_bytes());
     }
-    if let (Some(extra_offset), Some(extra_count)) = (read_u32(header, 32), read_u32(header, 36))
-        && let Some(base) = 32usize.checked_add(extra_offset as usize)
-    {
-        for i in 0..extra_count as usize {
-            let Some(entry) = base.checked_add(i.saturating_mul(12)) else {
-                break;
-            };
+    if let Some((base, count)) = extra_data_table(header) {
+        for i in 0..count {
+            let entry = base + i * 12;
             if read_u32(header, entry) != Some(EXTRA_DATA_FILL_TO_POWER_OF_TWO) {
                 continue;
             }

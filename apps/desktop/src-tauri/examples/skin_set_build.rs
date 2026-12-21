@@ -1,5 +1,9 @@
 //! Build a live-swappable skin set from the game archive and skin mod VPKs.
-use std::{collections::BTreeMap, error::Error, path::PathBuf};
+use std::{
+  collections::BTreeMap,
+  error::Error,
+  path::{Component, Path, PathBuf},
+};
 
 use clap::Parser;
 use source2_model::vpk_extract::VpkArchive;
@@ -50,6 +54,41 @@ impl GameFiles for Game {
   }
 }
 
+fn safe_join(root: &Path, entry_path: &str) -> Result<PathBuf> {
+  let normalized = entry_path.replace('\\', "/");
+  let mut rel = PathBuf::new();
+  for component in Path::new(&normalized).components() {
+    match component {
+      Component::Normal(part) => {
+        let text = part.to_string_lossy();
+        let bytes = text.as_bytes();
+        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+          return Err(format!("invalid output path: {entry_path}").into());
+        }
+        rel.push(part);
+      }
+      Component::CurDir => {}
+      Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+        return Err(format!("invalid output path: {entry_path}").into());
+      }
+    }
+  }
+  if rel.as_os_str().is_empty() {
+    return Err("output path cannot be empty".into());
+  }
+  Ok(root.join(rel))
+}
+
+fn write_checked(root: &Path, entry_path: &str, bytes: &[u8], skip_existing: bool) -> Result<()> {
+  let target = safe_join(root, entry_path)?;
+  if skip_existing && target.is_file() {
+    return Ok(());
+  }
+  std::fs::create_dir_all(target.parent().ok_or("bad path")?)?;
+  std::fs::write(target, bytes)?;
+  Ok(())
+}
+
 fn main() -> Result<()> {
   let args = Args::parse();
   let started = std::time::Instant::now();
@@ -88,23 +127,15 @@ fn main() -> Result<()> {
   )?;
   let staging = tempfile::tempdir()?;
   for (path, bytes) in &built.files {
-    let target = staging.path().join(path);
-    std::fs::create_dir_all(target.parent().ok_or("bad path")?)?;
-    std::fs::write(target, bytes)?;
+    write_checked(staging.path(), path, bytes, false)?;
   }
   if let Some(loose_dir) = &args.loose_dir {
     for (path, bytes) in &built.textures {
-      let target = loose_dir.join(path);
-      if !target.is_file() {
-        std::fs::create_dir_all(target.parent().ok_or("bad path")?)?;
-        std::fs::write(target, bytes)?;
-      }
+      write_checked(loose_dir, path, bytes, true)?;
     }
   } else {
     for (path, bytes) in &built.textures {
-      let target = staging.path().join(path);
-      std::fs::create_dir_all(target.parent().ok_or("bad path")?)?;
-      std::fs::write(target, bytes)?;
+      write_checked(staging.path(), path, bytes, false)?;
     }
   }
   let count = vpkmanager::pack::pack_directory(staging.path(), &args.out)?;

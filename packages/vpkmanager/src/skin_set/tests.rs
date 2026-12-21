@@ -35,11 +35,22 @@ fn donor_only_bones_map_to_their_nearest_stock_ancestor() {
     let stock = ["root_motion", "pelvis", "spine_0"].map(String::from);
     let donor = ["root_motion", "pelvis", "coat_0", "coat_1", "spine_0"].map(String::from);
     let parents = [-1, 0, 1, 2, 1];
-    let map = model::bone_map(&stock, &donor, &parents);
+    let map = model::bone_map(&stock, &donor, &parents).unwrap();
     assert_eq!(
         map,
         vec![(0, true), (1, true), (1, false), (1, false), (2, true)]
     );
+}
+
+#[test]
+fn bone_map_rejects_cycles_oob_and_mismatched_parents() {
+    let stock = ["root_motion"].map(String::from);
+    let donor = ["root_motion", "coat"].map(String::from);
+    assert!(model::bone_map(&stock, &donor, &[-1, 1]).is_err());
+    assert!(model::bone_map(&stock, &donor, &[1, 0]).is_err());
+    assert!(model::bone_map(&stock, &donor, &[-1, 99]).is_err());
+    assert!(model::bone_map(&stock, &donor, &[-1, -2]).is_err());
+    assert!(model::bone_map(&stock, &donor, &[-1]).is_err());
 }
 
 #[test]
@@ -368,7 +379,10 @@ fn donor_materials_and_textures_are_isolated_without_touching_stock_paths() {
     let mut out_texs = std::collections::BTreeMap::new();
     let game = |path: &str| (path == format!("{stock_mat}_c")).then(|| stock_mat_bytes.clone());
 
+    let model_a = "models/heroes_wip/drifter/drifter.vmdl_c";
+    let model_b = "models/heroes_wip/bebop/bebop.vmdl_c";
     let (remap1, _) = assets::isolate_donor_materials(
+        model_a,
         1,
         &[stock_mat.to_owned()],
         &donor1,
@@ -379,6 +393,7 @@ fn donor_materials_and_textures_are_isolated_without_touching_stock_paths() {
     )
     .unwrap();
     let (remap2, _) = assets::isolate_donor_materials(
+        model_a,
         2,
         &[stock_mat.to_owned()],
         &donor2,
@@ -389,7 +404,19 @@ fn donor_materials_and_textures_are_isolated_without_touching_stock_paths() {
     )
     .unwrap();
     let (remap3, _) = assets::isolate_donor_materials(
+        model_a,
         3,
+        &[stock_mat.to_owned()],
+        &donor3,
+        &game,
+        None,
+        &mut out_mats,
+        &mut out_texs,
+    )
+    .unwrap();
+    let (remap_other_hero, _) = assets::isolate_donor_materials(
+        model_b,
+        1,
         &[stock_mat.to_owned()],
         &donor3,
         &game,
@@ -402,14 +429,15 @@ fn donor_materials_and_textures_are_isolated_without_touching_stock_paths() {
     // Stock path is never written into the addon.
     assert!(!out_mats.contains_key(&format!("{stock_mat}_c")));
     assert!(!out_texs.contains_key(&format!("{stock_tex}_c")));
-    // Each donor gets its own isolated material path.
-    assert_eq!(remap1[stock_mat], format!("dmm/s1/{stock_mat}"));
-    assert_eq!(remap2[stock_mat], format!("dmm/s2/{stock_mat}"));
-    assert_eq!(remap3[stock_mat], format!("dmm/s3/{stock_mat}"));
+    // Each donor gets its own isolated material path, and different heroes never collide at slot 1.
+    assert!(remap1[stock_mat].ends_with(&format!("/s1/{stock_mat}")));
+    assert!(remap2[stock_mat].ends_with(&format!("/s2/{stock_mat}")));
+    assert!(remap3[stock_mat].ends_with(&format!("/s3/{stock_mat}")));
+    assert_ne!(remap1[stock_mat], remap_other_hero[stock_mat]);
     // Identical texture bytes across donor1 and donor2 deduplicate to one file; donor3 gets its own.
     assert_eq!(out_texs.len(), 2);
     // Rewritten material RERL points to the isolated texture, not the stock path.
-    let refs1 = res::references(&out_mats[&format!("dmm/s1/{stock_mat}_c")]).unwrap();
+    let refs1 = res::references(&out_mats[&format!("{}_c", remap1[stock_mat])]).unwrap();
     assert!(refs1.iter().all(|(_, p)| p.starts_with("dmm/t/")));
 }
 
@@ -443,4 +471,169 @@ fn mip_cap_strips_top_mips_from_tail_and_updates_vtex_header() {
     assert!(mip0.iter().all(|&b| b == 0x22));
     // Already within cap -> unchanged.
     assert_eq!(vtex_cap::cap_texture(&capped, Some(16)), capped);
+}
+
+#[test]
+fn mip_cap_rejects_unbounded_extra_data_and_checks_compression_flag() {
+    use crate::source2::{resource::Resource, texture};
+    let build_vtex = |extra_offset: u32, extra_count: u32, extra_bytes: &[u8]| {
+        let mut header = vec![0u8; 40];
+        header[0..2].copy_from_slice(&1u16.to_le_bytes());
+        header[20..22].copy_from_slice(&32u16.to_le_bytes());
+        header[22..24].copy_from_slice(&32u16.to_le_bytes());
+        header[24..26].copy_from_slice(&1u16.to_le_bytes());
+        header[26] = 20; // BC7
+        header[27] = 3; // mip_count
+        header[28..32].copy_from_slice(&32u32.to_le_bytes());
+        header[32..36].copy_from_slice(&extra_offset.to_le_bytes());
+        header[36..40].copy_from_slice(&extra_count.to_le_bytes());
+        header.extend_from_slice(extra_bytes);
+        let mut tail = Vec::new();
+        tail.extend(std::iter::repeat_n(0x11u8, 64));
+        tail.extend(std::iter::repeat_n(0x22u8, 256));
+        tail.extend(std::iter::repeat_n(0x33u8, 1024));
+        build_resource_with_tail(&[(*b"DATA", &header)], &tail, 1).unwrap()
+    };
+
+    // Huge extra_count in a 40-byte DATA block returns immediately without looping.
+    let bogus = build_vtex(8, u32::MAX, &[]);
+    assert_eq!(vtex_cap::cap_texture(&bogus, Some(16)), bogus);
+
+    // Type-4 block with flag=0 (uncompressed) still caps down to 16x16.
+    let mut extra_flag_zero = Vec::new();
+    extra_flag_zero.extend_from_slice(&4u32.to_le_bytes()); // kind = COMPRESSED_MIP_SIZE
+    extra_flag_zero.extend_from_slice(&8u32.to_le_bytes()); // rel offset from entry+4 -> +12
+    extra_flag_zero.extend_from_slice(&4u32.to_le_bytes()); // size
+    extra_flag_zero.extend_from_slice(&0u32.to_le_bytes()); // compressed = 0
+    let uncompressed_block = build_vtex(8, 1, &extra_flag_zero);
+    let capped = vtex_cap::cap_texture(&uncompressed_block, Some(16));
+    assert_eq!(capped.len(), uncompressed_block.len() - 1024);
+    let parsed = Resource::parse(&capped).unwrap();
+    let info = texture::parse_texture_header(parsed.data_block().unwrap()).unwrap();
+    assert_eq!((info.width, info.height, info.mip_count), (16, 16, 2));
+
+    // Type-4 block with flag=1 (compressed) leaves bytes untouched.
+    let mut extra_flag_one = extra_flag_zero.clone();
+    extra_flag_one[12..16].copy_from_slice(&1u32.to_le_bytes());
+    let compressed_block = build_vtex(8, 1, &extra_flag_one);
+    assert_eq!(
+        vtex_cap::cap_texture(&compressed_block, Some(16)),
+        compressed_block
+    );
+}
+
+#[test]
+fn mip_cap_continues_shrinking_rectangular_textures_past_short_axis_4() {
+    use crate::source2::{resource::Resource, texture};
+    // 64x8 BC7 with 4 mips: 8x1 (32B), 16x2 (64B), 32x4 (128B), 64x8 (512B).
+    let mut header = vec![0u8; 40];
+    header[0..2].copy_from_slice(&1u16.to_le_bytes());
+    header[20..22].copy_from_slice(&64u16.to_le_bytes());
+    header[22..24].copy_from_slice(&8u16.to_le_bytes());
+    header[24..26].copy_from_slice(&1u16.to_le_bytes());
+    header[26] = 20; // BC7
+    header[27] = 4; // mip_count
+    header[28..32].copy_from_slice(&64u32.to_le_bytes());
+
+    let mut tail = Vec::new();
+    tail.extend(std::iter::repeat_n(0x11u8, 32)); // mip 3: 8x1
+    tail.extend(std::iter::repeat_n(0x22u8, 64)); // mip 2: 16x2
+    tail.extend(std::iter::repeat_n(0x33u8, 128)); // mip 1: 32x4
+    tail.extend(std::iter::repeat_n(0x44u8, 512)); // mip 0: 64x8
+    let raw = build_resource_with_tail(&[(*b"DATA", &header)], &tail, 1).unwrap();
+
+    let capped = vtex_cap::cap_texture(&raw, Some(16));
+    assert_eq!(capped.len(), raw.len() - (512 + 128));
+    let parsed = Resource::parse(&capped).unwrap();
+    let info = texture::parse_texture_header(parsed.data_block().unwrap()).unwrap();
+    assert_eq!((info.width, info.height, info.mip_count), (16, 2, 2));
+}
+
+fn minimal_model_bytes(
+    bone_names: &[&str],
+    bone_parents: &[i64],
+    bone_spheres: &[f64],
+    remap_table: &[i64],
+) -> Vec<u8> {
+    let mdat_root = kv::object(vec![(
+        "m_skeleton",
+        kv::object(vec![("m_bones", kv::empty_array())]),
+    )]);
+    let mdat_bytes = kv::encode(&Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root: mdat_root,
+    })
+    .unwrap();
+    let ctrl_root = kv::object(vec![(
+        "embedded_meshes",
+        kv::objects(vec![kv::object(vec![
+            ("m_Name", kv::string("mesh0")),
+            ("m_nMeshIndex", kv::int32(0)),
+            ("m_nDataBlock", kv::int32(2)),
+        ])]),
+    )]);
+    let data_root = kv::object(vec![
+        (
+            "m_modelSkeleton",
+            kv::object(vec![
+                ("m_boneName", typed_strings(bone_names)),
+                ("m_nParent", kv::int32s(bone_parents)),
+                ("m_boneSphere", kv::doubles(bone_spheres)),
+            ]),
+        ),
+        ("m_remappingTableStarts", kv::int32s(&[0])),
+        ("m_remappingTable", kv::int32s(remap_table)),
+        ("m_refLODGroupMasks", kv::int32s(&[1])),
+    ]);
+    let ctrl_bytes = kv::encode(&Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root: ctrl_root,
+    })
+    .unwrap();
+    let data_bytes = kv::encode(&Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root: data_root,
+    })
+    .unwrap();
+    build_resource_with_tail(
+        &[
+            (*b"CTRL", &ctrl_bytes),
+            (*b"DATA", &data_bytes),
+            (*b"MDAT", &mdat_bytes),
+        ],
+        &[],
+        0,
+    )
+    .unwrap()
+}
+
+#[test]
+fn malformed_donor_palette_and_bone_spheres_return_errors_instead_of_panicking() {
+    let stock_bytes = minimal_model_bytes(&["root_motion"], &[-1], &[1.0], &[0]);
+    let mut stock = model::Model::load(&stock_bytes).unwrap();
+    let stock_names = stock.bone_names().unwrap();
+
+    // Out-of-bounds palette entry [1] on a 1-bone donor.
+    let oob_palette_bytes = minimal_model_bytes(&["root_motion"], &[-1], &[1.0], &[1]);
+    let oob_donor = model::Model::load(&oob_palette_bytes).unwrap();
+    let map = model::bone_map(
+        &stock_names,
+        &oob_donor.bone_names().unwrap(),
+        &oob_donor.bone_parents().unwrap(),
+    )
+    .unwrap();
+    assert!(model::fold_donor_mesh(&stock_names, &oob_donor, 0, &map).is_err());
+
+    // Negative palette entry [-1].
+    let neg_palette_bytes = minimal_model_bytes(&["root_motion"], &[-1], &[1.0], &[-1]);
+    let neg_donor = model::Model::load(&neg_palette_bytes).unwrap();
+    assert!(model::fold_donor_mesh(&stock_names, &neg_donor, 0, &map).is_err());
+
+    // Two m_boneSphere entries on a 1-bone donor.
+    let extra_spheres_bytes = minimal_model_bytes(&["root_motion"], &[-1], &[1.0, 2.0], &[0]);
+    let extra_spheres_donor = model::Model::load(&extra_spheres_bytes).unwrap();
+    assert!(super::grow_bone_spheres(&mut stock, &extra_spheres_donor, &map).is_err());
 }

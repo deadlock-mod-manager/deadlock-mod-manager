@@ -30,22 +30,26 @@ fn isolated_texture_path(original: &str, bytes: &[u8]) -> String {
     format!("dmm/t/{hash:016x}/{file}")
 }
 
-fn isolated_material_path(skin: usize, original: &str) -> String {
+fn isolated_material_path(model_scope: &str, skin: usize, original: &str) -> String {
     let clean = original.replace('\\', "/");
     let trimmed = clean.trim_start_matches('/');
-    format!("dmm/s{skin}/{trimmed}")
+    let scope = fnv1a_64(norm(model_scope).as_bytes()) as u32;
+    format!("dmm/m{scope:08x}/s{skin}/{trimmed}")
 }
 
 /// Isolate every material drawn by donor `skin` that either ships in the donor
 /// or references a texture shipped by the donor.
 ///
-/// Rewritten materials live in `out_materials` at `dmm/s<skin>/<orig>.vmat_c`
-/// and rewritten textures live in `out_textures` at content-addressed
+/// Rewritten materials live in `out_materials` at `dmm/m<hero-hash>/s<skin>/<orig>.vmat_c`
+/// (namespaced by hero model so two different-hero skin sets never collide on a shared
+/// material path) and rewritten textures live in `out_textures` at content-addressed
 /// `dmm/t/<hash>/<file>.vtex_c` (hashed after optional mip capping, so sets with
 /// different resolution caps never collide and identical textures deduplicate).
 ///
 /// Returns `(old_material -> new_material, pruned_bytes)`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn isolate_donor_materials(
+    model_scope: &str,
     skin: usize,
     drawn: &[String],
     donor_files: &BTreeMap<String, Vec<u8>>,
@@ -113,7 +117,7 @@ pub(super) fn isolate_donor_materials(
             used_donor_keys.insert(mat_c_key);
         }
 
-        let new_mat = isolated_material_path(skin, mat);
+        let new_mat = isolated_material_path(model_scope, skin, mat);
         let rewritten = rewrite_material(
             raw,
             &new_mat,
