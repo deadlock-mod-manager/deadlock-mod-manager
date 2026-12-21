@@ -59,6 +59,7 @@ beforeEach(() => {
   profileTestBackend.readLocalMetadata = async (id) => modFor(id);
   profileTestBackend.forgetOrphans = async (_folder, modIds) => modIds;
   profileTestBackend.listProfileFolders = async () => [];
+  profileTestBackend.gameinfoSearchPaths = ["citadel/addons/secondary"];
   profileTestBackend.switchProfile = async () => {};
   profileTestBackend.seedManifest = async () => {};
 });
@@ -192,6 +193,19 @@ describe("syncing profiles with the filesystem", () => {
       throw new Error("A completed switch should not be repeated");
     };
     expect(await syncProfilesWithFilesystem()).toBe("synced");
+  });
+
+  it("skips the guarded switch when a launch already mounted Default", async () => {
+    const store = createTestStore();
+    store.setState({ pendingDefaultProfileSwitch: true });
+    profileTestBackend.gameinfoSearchPaths = ["citadel/addons"];
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("The game is running");
+    };
+
+    const { syncProfilesWithFilesystem } = store.getState();
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(store.getState().pendingDefaultProfileSwitch).toBe(false);
   });
 
   it("drops the pending fallback when the user switches to another profile", async () => {

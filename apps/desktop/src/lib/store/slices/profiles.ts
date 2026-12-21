@@ -229,6 +229,23 @@ const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
   ownSkinPicks: [],
 });
 
+// A modded launch can repair the paths before the next profile sync.
+const profileAlreadyMounted = async (profileFolder: string | null) => {
+  const { expectedSearchPaths, gameinfoSearchPaths, needsMigration } =
+    await invoke<{
+      expectedSearchPaths: string[];
+      gameinfoSearchPaths: string[];
+      needsMigration: boolean;
+    }>("get_shard_diagnostics", { profileFolder });
+  return (
+    !needsMigration &&
+    expectedSearchPaths.length === gameinfoSearchPaths.length &&
+    expectedSearchPaths.every(
+      (path, index) => path === gameinfoSearchPaths[index],
+    )
+  );
+};
+
 type ActiveProfileState = Pick<
   ProfilesSliceStore,
   "profiles" | "activeProfileId" | "localMods"
@@ -1031,9 +1048,10 @@ export const createProfilesSlice: StateCreator<
     try {
       if (!retryingDefault) get().saveCurrentModsToProfile();
 
-      await invokeGuarded("switch_profile", {
-        profileFolder: targetProfile.folderName,
-      });
+      const profileFolder = targetProfile.folderName;
+      if (!retryingDefault || !(await profileAlreadyMounted(profileFolder))) {
+        await invokeGuarded("switch_profile", { profileFolder });
+      }
       if (retryingDefault) {
         set({ pendingDefaultProfileSwitch: false });
         return result;
