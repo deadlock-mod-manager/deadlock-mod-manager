@@ -84,7 +84,7 @@ fn unsampled_gates_show_only_the_first_skin() {
         ("m_parentSpaceReferencePose", vector(&root)),
         ("m_modelSpaceReferencePose", vector(&root)),
     ]));
-    let mut rigs = super::skeleton::Skeletons::new(&model, &animation, 1).unwrap();
+    let mut rigs = super::skeleton::Skeletons::new(&model, None, &animation, 1).unwrap();
     for skin in 0..3 {
         rigs.add_skin(&mut model, &mut animation, skin, &[0])
             .unwrap();
@@ -636,4 +636,103 @@ fn malformed_donor_palette_and_bone_spheres_return_errors_instead_of_panicking()
     let extra_spheres_bytes = minimal_model_bytes(&["root_motion"], &[-1], &[1.0, 2.0], &[0]);
     let extra_spheres_donor = model::Model::load(&extra_spheres_bytes).unwrap();
     assert!(super::grow_bone_spheres(&mut stock, &extra_spheres_donor, &map).is_err());
+}
+
+#[test]
+fn cloth_anchors_follow_phys_rods_and_exclude_limb_extremities() {
+    let document = |root| Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root,
+    };
+    let vec3_array = |positions: &[[f64; 3]]| {
+        let mut array = kv::empty_array();
+        for pos in positions {
+            kv::push(&mut array, kv::doubles(pos)).unwrap();
+        }
+        array
+    };
+    let vec4_array = |count: usize| {
+        let mut array = kv::empty_array();
+        for _ in 0..count {
+            kv::push(&mut array, kv::doubles(&[0., 0., 0., 1.])).unwrap();
+        }
+        array
+    };
+    let pose_array = |count: usize| {
+        let mut array = kv::empty_array();
+        for _ in 0..count {
+            kv::push(&mut array, kv::doubles(&[0., 0., 0., 1., 0., 0., 0., 1.])).unwrap();
+        }
+        array
+    };
+    // Coat particle sits right next to hand_R (1 unit away) and far from pelvis (30 units away).
+    let model = document(kv::object(vec![(
+        "m_modelSkeleton",
+        kv::object(vec![
+            (
+                "m_boneName",
+                typed_strings(&["root_motion", "pelvis", "arm_lower_R", "hand_R", "$cloth_0"]),
+            ),
+            ("m_nParent", kv::int32s(&[-1, 0, 1, 2, -1])),
+            ("m_nFlag", kv::int32s(&[0, 0, 0, 0, 0])),
+            ("m_boneSphere", kv::doubles(&[1., 1., 1., 1., 1.])),
+            (
+                "m_bonePosParent",
+                vec3_array(&[
+                    [0., 0., 0.],
+                    [0., 0., 40.],
+                    [20., 0., -10.],
+                    [5., 0., -10.],
+                    [26., 0., 20.],
+                ]),
+            ),
+            ("m_boneRotParent", vec4_array(5)),
+            ("m_boneScaleParent", kv::doubles(&[1., 1., 1., 1., 1.])),
+        ]),
+    )]));
+    let animation = document(kv::object(vec![
+        (
+            "m_boneIDs",
+            typed_strings(&["root_motion", "pelvis", "arm_lower_R", "hand_R"]),
+        ),
+        ("m_parentIndices", kv::int32s(&[-1, 0, 1, 2])),
+        ("m_parentSpaceReferencePose", pose_array(4)),
+        ("m_modelSpaceReferencePose", pose_array(4)),
+    ]));
+
+    // Without PHYS: proximity fallback skips arm_lower_R and hand_R and picks pelvis (1).
+    let no_phys = super::skeleton::Skeletons::new(&model, None, &animation, 0).unwrap();
+    assert_eq!(no_phys.anchor(4), 1);
+
+    // With PHYS rods connecting $cloth_0 -> pelvis: anchors directly to pelvis (1).
+    let phys_doc = document(kv::object(vec![(
+        "m_pFeModel",
+        kv::object(vec![
+            ("m_nNodeCount", kv::int32(2)),
+            ("m_nStaticNodes", kv::int32(1)),
+            ("m_CtrlName", typed_strings(&["pelvis", "$cloth_0"])),
+            ("m_NodeInvMasses", kv::doubles(&[0.0, 1.0])),
+            ("m_SkelParents", kv::int32s(&[-1, 0])),
+            (
+                "m_Rods",
+                kv::objects(vec![kv::object(vec![("nNode", kv::int32s(&[0, 1]))])]),
+            ),
+        ]),
+    )]));
+    let phys_bytes = kv::encode(&phys_doc).unwrap();
+    let with_phys =
+        super::skeleton::Skeletons::new(&model, Some(&phys_bytes), &animation, 0).unwrap();
+    assert_eq!(with_phys.anchor(4), 1);
+}
+
+#[test]
+fn mesh_blocks_collects_morph_and_legacy_vbib_blocks() {
+    let mesh = kv::object(vec![
+        ("m_nDataBlock", kv::int32(2)),
+        ("m_nMorphBlock", kv::int32(5)),
+        ("m_nVBIBBlock", kv::int32(3)),
+        ("m_nToolsVBBlock", kv::int32(-1)),
+    ]);
+    assert_eq!(model::mesh_blocks(&mesh).unwrap(), vec![2, 5, 3]);
 }

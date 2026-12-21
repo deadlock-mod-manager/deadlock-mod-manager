@@ -127,6 +127,14 @@ pub(super) fn mesh_blocks(mesh: &Node) -> Result<Vec<usize>> {
     if !out.contains(&data) {
         out.push(data);
     }
+    for key in ["m_nMorphBlock", "m_nVBIBBlock", "m_nToolsVBBlock"] {
+        if let Some(node) = kv::val_get(&mesh.val, key)
+            && let Ok(index) = usize::try_from(kv::as_int(node)?)
+            && !out.contains(&index)
+        {
+            out.push(index);
+        }
+    }
     Ok(out)
 }
 
@@ -298,6 +306,15 @@ pub(super) fn fold_donor_mesh(
         }
         false
     };
+    let has_non_core_ancestor = |mut k: i64| {
+        while k >= 0 {
+            if super::skeleton::is_non_core_bone(&names[k as usize]) {
+                return true;
+            }
+            k = parents[k as usize];
+        }
+        false
+    };
     let bones_node = kv::get_mut(kv::get_mut(&mut mdat.root, "m_skeleton")?, "m_bones")?;
     let original: Vec<Val> = kv::elements(bones_node)
         .into_iter()
@@ -312,13 +329,23 @@ pub(super) fn fold_donor_mesh(
                 .map(|n| (n.to_owned(), j))
         })
         .collect();
-    let mut body = Vec::new();
+    let mut all_body = Vec::new();
+    let mut core_body = Vec::new();
     for j in 0..original.len().min(validated_segment.len()) {
         let bi = validated_segment[j];
         if map[bi].1 && under_pelvis(bi as i64) {
-            body.push((j, bind_position(&original[j])?));
+            let entry = (j, bind_position(&original[j])?);
+            if !has_non_core_ancestor(bi as i64) {
+                core_body.push(entry);
+            }
+            all_body.push(entry);
         }
     }
+    let body = if core_body.is_empty() {
+        all_body
+    } else {
+        core_body
+    };
     let mut palette = Vec::with_capacity(validated_segment.len());
     let mut folded = 0;
     let mut elements = kv::elements_mut(bones_node);

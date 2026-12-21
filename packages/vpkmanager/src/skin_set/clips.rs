@@ -39,9 +39,9 @@ pub(super) fn static_track(
 ) -> Result<Node> {
     let mut track = template.clone();
     set_range_start(&mut track, "m_scaleRange", scale)?;
-    if drop != 0.0 {
-        set_range_start(&mut track, "m_translationRangeZ", drop)?;
-    }
+    set_range_start(&mut track, "m_translationRangeX", 0.0)?;
+    set_range_start(&mut track, "m_translationRangeY", 0.0)?;
+    set_range_start(&mut track, "m_translationRangeZ", drop)?;
     kv::set_int(kv::get_mut(&mut track, "m_nTrackReadOffset")?, read_offset);
     Ok(track)
 }

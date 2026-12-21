@@ -604,8 +604,9 @@ fn build(
   }
 
   let output = files_dir.join(OUTPUT_FILE);
-  let temporary = tempfile::NamedTempFile::new_in(&files_dir)?;
-  let file_count = vpkmanager::pack::pack_directory(staging.path(), temporary.path())
+  // Close the handle before packing so Windows can replace the temp path.
+  let temporary = tempfile::NamedTempFile::new_in(&files_dir)?.into_temp_path();
+  let file_count = vpkmanager::pack::pack_directory(staging.path(), &temporary)
     .map_err(|e| Error::InvalidInput(e.to_string()))?;
   temporary.persist(&output).map_err(|e| e.error)?;
   let size_bytes = std::fs::metadata(&output)?.len();

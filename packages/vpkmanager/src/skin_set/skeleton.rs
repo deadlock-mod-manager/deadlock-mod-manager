@@ -106,8 +106,60 @@ fn local_of(ms: &Node, b: usize) -> Result<Transform> {
     })
 }
 
+/// Whether a bone name belongs to a limb extremity, appendage, or secondary
+/// prop that cloth / unmatched donor bones should avoid anchoring to when a
+/// core torso/pelvis/thigh bone is available.
+pub(super) fn is_non_core_bone(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    [
+        "arm_",
+        "forearm",
+        "elbow",
+        "wrist",
+        "hand",
+        "finger",
+        "thumb",
+        "pinky",
+        "index_",
+        "middle_",
+        "ring_",
+        "weapon",
+        "gun",
+        "book",
+        "leg_lower",
+        "knee",
+        "shin",
+        "calf",
+        "ankle",
+        "foot",
+        "toe",
+        "tail",
+        "tie",
+        "hair",
+        "pony",
+        "braid",
+        "cape",
+        "coat",
+        "skirt",
+        "scarf",
+        "ribbon",
+        "strap",
+        "chain",
+        "tassel",
+        "pouch",
+        "holster",
+    ]
+    .iter()
+    .any(|token| lower.contains(token))
+}
+
 impl Skeletons {
-    pub fn new(model: &Document, vnmskel: &Document, default_skin: usize) -> Result<Self> {
+    pub fn new(
+        model: &Document,
+        phys: Option<&[u8]>,
+        vnmskel: &Document,
+        default_skin: usize,
+    ) -> Result<Self> {
         let ms = kv::get(&model.root, "m_modelSkeleton")?;
         let names = kv::texts(kv::get(ms, "m_boneName")?)?;
         let parents = kv::ints(kv::get(ms, "m_nParent")?)?;
@@ -141,7 +193,7 @@ impl Skeletons {
         let root_vnm = *vnm_index
             .get(ROOT)
             .ok_or_else(|| invalid("Animation skeleton has no root_motion"))?;
-        let cloth_anchor = cloth_anchors(&names, &parents, &rest, &vnm_index);
+        let cloth_anchor = cloth_anchors(&names, &parents, &rest, &vnm_index, phys);
         Ok(Self {
             n_vnm_original: vnm_names.len(),
             nm_ms,
@@ -375,14 +427,157 @@ impl Skeletons {
     }
 }
 
+/// Walk `m_pFeModel` inside the stock `PHYS` block to map each dynamic `$cloth`
+/// particle to the static body bone it is actually pinned to via `m_Rods` or
+/// `m_SkelParents`.
+fn phys_cloth_anchors(
+    names: &[String],
+    vnm: &HashMap<String, usize>,
+    phys: &[u8],
+) -> HashMap<usize, usize> {
+    let Ok(doc) = kv::decode(phys) else {
+        return HashMap::new();
+    };
+    let Some(fe) = kv::val_get(&doc.root.val, "m_pFeModel") else {
+        return HashMap::new();
+    };
+    let Ok(node_count) = kv::val_get(&fe.val, "m_nNodeCount")
+        .and_then(|n| kv::as_int(n).ok())
+        .and_then(|n| usize::try_from(n).ok())
+        .ok_or(())
+    else {
+        return HashMap::new();
+    };
+    if node_count == 0 {
+        return HashMap::new();
+    }
+    let static_count = kv::val_get(&fe.val, "m_nStaticNodes")
+        .and_then(|n| kv::as_int(n).ok())
+        .and_then(|n| usize::try_from(n).ok())
+        .unwrap_or(0);
+    let Some(ctrl_node) = kv::val_get(&fe.val, "m_CtrlName") else {
+        return HashMap::new();
+    };
+    let ctrl_names: Vec<String> = kv::elements(ctrl_node)
+        .into_iter()
+        .map(|(_, val)| match val {
+            Val::String(s) => s.clone(),
+            Val::Blob(bytes) => {
+                let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+                String::from_utf8_lossy(&bytes[..end]).into_owned()
+            }
+            _ => String::new(),
+        })
+        .collect();
+    if ctrl_names.len() < node_count {
+        return HashMap::new();
+    }
+    let inv_masses = kv::val_get(&fe.val, "m_NodeInvMasses")
+        .and_then(|n| kv::floats(n).ok())
+        .unwrap_or_default();
+    let skel_parents = kv::val_get(&fe.val, "m_SkelParents")
+        .and_then(|n| kv::ints(n).ok())
+        .unwrap_or_default();
+
+    let model_index: HashMap<&str, usize> = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| (name.as_str(), i))
+        .collect();
+
+    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); node_count];
+    if let Some(rods) = kv::val_get(&fe.val, "m_Rods") {
+        for (_, rod) in kv::elements(rods) {
+            let Some(pair) = kv::val_get(rod, "nNode").and_then(|n| kv::ints(n).ok()) else {
+                continue;
+            };
+            if let [a, b] = pair.as_slice()
+                && let (Ok(au), Ok(bu)) = (usize::try_from(*a), usize::try_from(*b))
+                && au < node_count
+                && bu < node_count
+            {
+                adj[au].push(bu);
+                adj[bu].push(au);
+            }
+        }
+    }
+    for (node, &parent) in skel_parents.iter().enumerate().take(node_count) {
+        if let Ok(pu) = usize::try_from(parent)
+            && pu < node_count
+            && pu != node
+        {
+            adj[node].push(pu);
+            adj[pu].push(node);
+        }
+    }
+
+    // Seed BFS from core static body bones first so coats/capes never weld onto
+    // secondary limbs/appendages; only use remaining static nodes for cloth
+    // components that have no path to any core bone (e.g. a wristband tassel).
+    let mut owner: Vec<Option<usize>> = vec![None; node_count];
+    let mut run_bfs = |only_core: bool| {
+        let mut queue = std::collections::VecDeque::new();
+        for i in 0..node_count {
+            if owner[i].is_some() {
+                continue;
+            }
+            let is_static = i < static_count || inv_masses.get(i).copied().unwrap_or(0.0) <= 0.0;
+            if !is_static {
+                continue;
+            }
+            let bone_name = ctrl_names[i].as_str();
+            if only_core && is_non_core_bone(bone_name) {
+                continue;
+            }
+            if vnm.contains_key(bone_name)
+                && let Some(&bone_idx) = model_index.get(bone_name)
+            {
+                owner[i] = Some(bone_idx);
+                queue.push_back(i);
+            }
+        }
+        while let Some(cur) = queue.pop_front() {
+            let anchor = owner[cur];
+            for &next in &adj[cur] {
+                if owner[next].is_none() {
+                    owner[next] = anchor;
+                    queue.push_back(next);
+                }
+            }
+        }
+    };
+    run_bfs(true);
+    run_bfs(false);
+
+    let mut out = HashMap::new();
+    for (i, anchor) in owner.into_iter().enumerate() {
+        let Some(anchor) = anchor else {
+            continue;
+        };
+        if let Some(&bone_idx) = model_index.get(ctrl_names[i].as_str())
+            && ctrl_names[i].starts_with(CLOTH_PREFIX)
+        {
+            out.insert(bone_idx, anchor);
+        }
+    }
+    out
+}
+
 /// Each cloth particle (a root, simulated rather than animated) maps to the
-/// nearest animated bone under the pelvis at rest.
+/// static animated bone it is pinned to in `PHYS` (`m_pFeModel`), falling back
+/// to the nearest core body bone (excluding arms/hands/weapons/lower legs so
+/// coats and capes never weld onto swinging limbs).
 fn cloth_anchors(
     names: &[String],
     parents: &[i64],
     rest: &[Transform],
     vnm: &HashMap<String, usize>,
+    phys: Option<&[u8]>,
 ) -> HashMap<usize, usize> {
+    let mut anchors = phys
+        .map(|bytes| phys_cloth_anchors(names, vnm, bytes))
+        .unwrap_or_default();
+
     let under_pelvis = |mut b: i64| {
         while b >= 0 {
             if names[b as usize] == "pelvis" {
@@ -392,20 +587,39 @@ fn cloth_anchors(
         }
         false
     };
+    let has_non_core_ancestor = |mut b: i64| {
+        while b >= 0 {
+            if is_non_core_bone(&names[b as usize]) {
+                return true;
+            }
+            b = parents[b as usize];
+        }
+        false
+    };
     let body: Vec<usize> = (0..names.len())
         .filter(|&b| vnm.contains_key(&names[b]) && under_pelvis(b as i64))
         .collect();
-    (0..names.len())
-        .filter(|&b| parents[b] < 0 && names[b].starts_with(CLOTH_PREFIX))
-        .filter_map(|b| {
-            body.iter()
-                .min_by(|x, y| {
-                    distance(rest[**x].pos, rest[b].pos)
-                        .total_cmp(&distance(rest[**y].pos, rest[b].pos))
-                })
-                .map(|&anchor| (b, anchor))
-        })
-        .collect()
+    let core_body: Vec<usize> = body
+        .iter()
+        .copied()
+        .filter(|&b| !has_non_core_ancestor(b as i64))
+        .collect();
+    let fallback_pool = if core_body.is_empty() {
+        &body
+    } else {
+        &core_body
+    };
+
+    for b in 0..names.len() {
+        if parents[b] < 0 && names[b].starts_with(CLOTH_PREFIX) && !anchors.contains_key(&b) {
+            if let Some(&anchor) = fallback_pool.iter().min_by(|x, y| {
+                distance(rest[**x].pos, rest[b].pos).total_cmp(&distance(rest[**y].pos, rest[b].pos))
+            }) {
+                anchors.insert(b, anchor);
+            }
+        }
+    }
+    anchors
 }
 
 fn weight_one(weights: &Node) -> Val {

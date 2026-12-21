@@ -216,7 +216,12 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
     let skin_count = donors.len() + 1;
 
     // Mirrored skeletons: stock first so its copies take the lowest indices.
-    let mut skeletons = Skeletons::new(&stock.data, &vnmskel, cycle[0])?;
+    let mut skeletons = Skeletons::new(
+        &stock.data,
+        stock.blocks.find(b"PHYS"),
+        &vnmskel,
+        cycle[0],
+    )?;
     let mut stock_used = BTreeSet::new();
     for i in 0..stock.mesh_count()? {
         stock_used.extend(
@@ -493,6 +498,15 @@ fn graft_meshes(stock: &mut Model, skeletons: &Skeletons, donors: &[Donor]) -> R
                 kv::get_mut(&mut entry, "m_nDataBlock")?,
                 block_map[&data_index] as i64,
             );
+            for key in ["m_nMorphBlock", "m_nVBIBBlock", "m_nToolsVBBlock"] {
+                if let Some(index) = kv::val_get_mut(&mut entry.val, key)
+                    && let Some(&to) = usize::try_from(kv::as_int(index)?)
+                        .ok()
+                        .and_then(|b| block_map.get(&b))
+                {
+                    kv::set_int(index, to as i64);
+                }
+            }
             for key in ["m_vertexBuffers", "m_indexBuffers", "m_toolsBuffers"] {
                 if let Some(buffers) = kv::val_get_mut(&mut entry.val, key) {
                     for (_, buffer) in kv::elements_mut(buffers) {
