@@ -54,7 +54,16 @@ import { Radioactive } from "@phosphor-icons/react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
 import { platform } from "@tauri-apps/plugin-os";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  memo,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { shallow } from "zustand/shallow";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
@@ -66,6 +75,7 @@ import { VpkScanAlert } from "@/components/mods/vpk-scan-alert";
 import { AnalysisProgressToast } from "@/components/my-mods/analysis-progress-toast";
 import { AnalysisResultsDialog } from "@/components/my-mods/analysis-results-dialog";
 import { BatchUpdateDialog } from "@/components/my-mods/batch-update-dialog";
+import type { LibraryBatchUpdate } from "@/components/my-mods/library/library-types";
 import { EnableAllRecapDialog } from "@/components/my-mods/enable-all-recap-dialog";
 import { BatchUpdateButton } from "@/components/my-mods/batch-update-button";
 import { ExportDialog } from "@/components/mod-interchange/export-dialog";
@@ -144,7 +154,17 @@ type LibraryTab = ModFilter | typeof CONFLICTS_TAB;
 
 const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 
-const MyMods = ({ onOpenReinstall }: { onOpenReinstall: () => void }) => {
+interface MyModsProps {
+  batchUpdate: LibraryBatchUpdate | null;
+  setBatchUpdate: Dispatch<SetStateAction<LibraryBatchUpdate | null>>;
+  onOpenReinstall: () => void;
+}
+
+const MyMods = ({
+  batchUpdate,
+  setBatchUpdate,
+  onOpenReinstall,
+}: MyModsProps) => {
   const { t } = useTranslation();
   const LibraryBanner = useThemeOverride("libraryBanner");
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
@@ -248,9 +268,7 @@ const MyMods = ({ onOpenReinstall }: { onOpenReinstall: () => void }) => {
     (group) => group.severity === "critical",
   ).length;
   const showConflicts = useCallback(() => setActiveTab(CONFLICTS_TAB), []);
-  const [showBatchUpdateDialog, setShowBatchUpdateDialog] = useState(false);
-  const [batchUpdateIds, setBatchUpdateIds] =
-    useState<ReadonlySet<string> | null>(null);
+  const batchUpdateIds = batchUpdate?.ids;
   const [showModOrdering, setShowModOrdering] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
@@ -630,7 +648,7 @@ const MyMods = ({ onOpenReinstall }: { onOpenReinstall: () => void }) => {
           {updatableCount > 0 && (
             <BatchUpdateButton
               variant='default'
-              onClick={() => setShowBatchUpdateDialog(true)}>
+              onClick={() => setBatchUpdate({ open: true })}>
               {t("myMods.updateAvailableCount", { count: updatableCount })}
             </BatchUpdateButton>
           )}
@@ -1079,20 +1097,23 @@ const MyMods = ({ onOpenReinstall }: { onOpenReinstall: () => void }) => {
               </div>
             )}
           </Tabs>
-          <BatchUpdateDialog
-            open={showBatchUpdateDialog}
-            onOpenChange={(open) => {
-              setShowBatchUpdateDialog(open);
-              if (!open) setBatchUpdateIds(null);
-            }}
-            updates={
-              batchUpdateIds
-                ? updatableMods.filter((update) =>
-                    batchUpdateIds.has(update.mod.remoteId),
-                  )
-                : updatableMods
-            }
-          />
+          {batchUpdate && (
+            <BatchUpdateDialog
+              open={batchUpdate.open}
+              onOpenChange={(open) =>
+                setBatchUpdate((current) =>
+                  current === batchUpdate ? { open } : current,
+                )
+              }
+              updates={
+                batchUpdateIds
+                  ? updatableMods.filter((update) =>
+                      batchUpdateIds.has(update.mod.remoteId),
+                    )
+                  : updatableMods
+              }
+            />
+          )}
           <ModOrderingDialog
             open={showModOrdering}
             onOpenChange={setShowModOrdering}
@@ -1153,10 +1174,7 @@ const MyMods = ({ onOpenReinstall }: { onOpenReinstall: () => void }) => {
             onExit={() => setSelection(null)}
             onEnable={() => enableAll(selectedIds)}
             onDisable={() => disableAll(selectedIds)}
-            onUpdate={() => {
-              setBatchUpdateIds(selectedIds);
-              setShowBatchUpdateDialog(true);
-            }}
+            onUpdate={() => setBatchUpdate({ open: true, ids: selectedIds })}
             onCopy={() => copyModList(true, selectedMods)}
             onDelete={() => deleteMods(selectedIds)}
           />
