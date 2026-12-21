@@ -8,6 +8,7 @@
 //! skin's, and the player cycles skins with an in-game trigger; no files change.
 mod assets;
 mod clips;
+mod cloth;
 mod constraints;
 mod graph;
 mod kv;
@@ -23,7 +24,7 @@ use crate::error::Result;
 use kv::invalid;
 use model::{FoldedMesh, Model};
 use skeleton::Skeletons;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// How the player cycles to the next skin in game.
 #[derive(Clone, Debug, PartialEq)]
@@ -215,13 +216,7 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
     }
     let skin_count = donors.len() + 1;
 
-    // Mirrored skeletons: stock first so its copies take the lowest indices.
-    let mut skeletons = Skeletons::new(
-        &stock.data,
-        stock.blocks.find(b"PHYS"),
-        &vnmskel,
-        cycle[0],
-    )?;
+    // Inspect cloth usage per skin so active cloth skins keep live `FeModel` simulation.
     let mut stock_used = BTreeSet::new();
     for i in 0..stock.mesh_count()? {
         stock_used.extend(
@@ -231,23 +226,49 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
                 .filter_map(|b| usize::try_from(b).ok()),
         );
     }
+    let donor_used: Vec<BTreeSet<usize>> = donors
+        .iter()
+        .map(|donor| {
+            donor
+                .meshes
+                .iter()
+                .flat_map(|(_, m)| m.palette.iter().filter_map(|b| usize::try_from(*b).ok()))
+                .collect()
+        })
+        .collect();
+    let cloth_info = cloth::inspect(stock.blocks.find(b"PHYS"), &stock_names);
+    let mut skin_uses_cloth: HashMap<usize, bool> = HashMap::with_capacity(skin_count);
+    skin_uses_cloth.insert(
+        0,
+        stock_used.iter().any(|b| cloth_info.sim_bones.contains(b)),
+    );
+    for (i, used) in donor_used.iter().enumerate() {
+        skin_uses_cloth.insert(i + 1, used.iter().any(|b| cloth_info.sim_bones.contains(b)));
+    }
+    let live_cloth_list = cloth::select_live_skins(&cloth_info, &cycle, &skin_uses_cloth);
+    let live_cloth_set: BTreeSet<usize> = live_cloth_list.iter().copied().collect();
+
+    // Mirrored skeletons: stock first so its copies take the lowest indices.
+    let mut skeletons = Skeletons::new(
+        &stock.data,
+        stock.blocks.find(b"PHYS"),
+        &vnmskel,
+        cycle[0],
+        cloth_info,
+        live_cloth_set.clone(),
+    )?;
     skeletons.add_skin(
         &mut stock.data,
         &mut vnmskel,
         0,
-        &stock_used.into_iter().collect::<Vec<_>>(),
+        &stock_used.iter().copied().collect::<Vec<_>>(),
     )?;
-    for (i, donor) in donors.iter().enumerate() {
-        let used: BTreeSet<usize> = donor
-            .meshes
-            .iter()
-            .flat_map(|(_, m)| m.palette.iter().filter_map(|b| usize::try_from(*b).ok()))
-            .collect();
+    for (i, used) in donor_used.iter().enumerate() {
         skeletons.add_skin(
             &mut stock.data,
             &mut vnmskel,
             i + 1,
-            &used.into_iter().collect::<Vec<_>>(),
+            &used.iter().copied().collect::<Vec<_>>(),
         )?;
     }
     let animation_bones = skeletons.n_vnm_original + skeletons.new_vnm.len();
@@ -263,24 +284,36 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
     }
     skeletons.finish(&mut vnmskel)?;
     let mut rigid = BTreeSet::new();
-    for i in 0..stock.mesh_count()? {
-        rigid.extend(stock.remap_segment(i)?);
+    for &skin in &cycle {
+        if live_cloth_set.contains(&skin) {
+            continue;
+        }
+        let used = if skin == 0 {
+            &stock_used
+        } else {
+            &donor_used[skin - 1]
+        };
+        for &b in used {
+            if skeletons.is_cloth(b) {
+                rigid.insert(b);
+            }
+        }
     }
-    for donor in &donors {
-        rigid.extend(
-            donor
-                .meshes
-                .iter()
-                .flat_map(|(_, m)| m.palette.iter().copied()),
-        );
-    }
-    report.rigid_cloth_bones = rigid
-        .into_iter()
-        .filter(|b| usize::try_from(*b).is_ok_and(|b| skeletons.is_cloth(b)))
-        .count();
+    report.rigid_cloth_bones = rigid.len();
     report.constraints = constraints::append_skin_constraints(&mut stock.data, &skeletons)?;
 
-    let drawn = graft_meshes(&mut stock, &skeletons, &donors)?;
+    let mut drawn = graft_meshes(&mut stock, &skeletons, &donors)?;
+    if !live_cloth_list.is_empty()
+        && let Some(phys_index) = stock
+            .blocks
+            .items
+            .iter()
+            .position(|(kind, _)| kind == b"PHYS")
+    {
+        let phys_raw = &stock.blocks.items[phys_index].1;
+        let updated_phys = cloth::build_phys(phys_raw, &stock_names, &live_cloth_list)?;
+        drawn.replaced.insert(phys_index, updated_phys);
+    }
     let model_bytes = stock.assemble_with(&drawn.new_blocks, drawn.after, &drawn.replaced)?;
     files.insert(
         request.model.clone(),
@@ -333,9 +366,15 @@ pub fn build(game: &dyn GameFiles, request: &SkinSetRequest) -> Result<SkinSetBu
         cycle_clips.push(path);
     }
 
-    // Graphs.
+    // Graphs: keep custom skin-cycle clips in an appended child graph so
+    // stock SerializationContext clip indices remain unshifted for remote pawns.
+    let cycle_graph_path = format!("{clip_dir}/dmm_skinset_cycle.vnmgraph");
+    files.insert(
+        format!("{cycle_graph_path}_c"),
+        graph::GraphEdit::build_cycle_child(&graph_raw, &cycle_clips, &request.trigger)?,
+    );
     let mut hero_graph = graph::GraphEdit::new(&graph_raw)?;
-    hero_graph.skin_cycle(&cycle_clips, &request.trigger)?;
+    hero_graph.attach_cycle_child(&cycle_graph_path)?;
     files.insert(format!("{graph_path}_c"), hero_graph.finish()?);
     if let Some(ui) = ui_graph_path {
         let mut ui_graph = graph::GraphEdit::new(&read(game, &format!("{ui}_c"))?)?;
@@ -451,10 +490,8 @@ fn graft_meshes(stock: &mut Model, skeletons: &Skeletons, donors: &[Donor]) -> R
         replaced.insert(data_index, kv::encode(&mdat)?);
     }
 
-    let body_mask = kv::ints(kv::get(&stock.data.root, "m_refMeshGroupMasks")?)?
-        .first()
-        .copied()
-        .unwrap_or(1);
+    let body_mask = kv::element(kv::get(&stock.data.root, "m_refMeshGroupMasks")?, 0)
+        .unwrap_or_else(|_| kv::int(1));
     let lods = kv::len(kv::get(&stock.data.root, "m_lodGroupSwitchDistances")?).max(1);
     let all_lods = (1i64 << lods) - 1;
     let mut new_blocks = Vec::new();
@@ -521,7 +558,7 @@ fn graft_meshes(stock: &mut Model, skeletons: &Skeletons, donors: &[Donor]) -> R
                 }
             }
             new_meshes.push(entry);
-            append_mesh_arrays(stock, all_lods, body_mask, &retargeted)?;
+            append_mesh_arrays(stock, all_lods, body_mask.clone(), &retargeted)?;
         }
     }
     model::renumber_blocks(&mut stock.ctrl.root, after as i64, new_blocks.len() as i64);
@@ -548,11 +585,16 @@ fn set_remap_segment(stock: &mut Model, mesh: usize, values: &[i64]) -> Result<(
     Ok(())
 }
 
-fn append_mesh_arrays(stock: &mut Model, lods: i64, groups: i64, palette: &[i64]) -> Result<()> {
+fn append_mesh_arrays(
+    stock: &mut Model,
+    lods: i64,
+    groups: crate::source2::kv3::wire::Node,
+    palette: &[i64],
+) -> Result<()> {
     let root = &mut stock.data.root;
     let start = kv::len(kv::get(root, "m_remappingTable")?) as i64;
     kv::push_int(kv::get_mut(root, "m_refLODGroupMasks")?, lods)?;
-    kv::push_int(kv::get_mut(root, "m_refMeshGroupMasks")?, groups)?;
+    kv::push(kv::get_mut(root, "m_refMeshGroupMasks")?, groups)?;
     kv::push_int(kv::get_mut(root, "m_remappingTableStarts")?, start)?;
     let table = kv::get_mut(root, "m_remappingTable")?;
     for &bone in palette {

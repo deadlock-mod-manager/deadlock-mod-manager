@@ -16,6 +16,7 @@
 //! Cloth particles are simulated in place of animation, so vertices skinned to
 //! cloth are re-anchored rigidly to the nearest animated body bone.
 use super::{
+    cloth::ClothInfo,
     kv::{self, invalid},
     math::{Transform, distance},
 };
@@ -31,6 +32,8 @@ const CLOTH_PREFIX: &str = "$cloth";
 /// Mesh + vertex LOD0-3 usage. The engine skips bones (and their subtrees)
 /// without it.
 const VERTEX_FLAGS: i64 = 0x3C80;
+/// Cloth/physics usage flag present on `$cloth_*` and simulated jiggle bones.
+const CLOTH_FLAG: i64 = 0x08;
 /// Animated and constraint-driven bits.
 const ANIMATED_FLAG: i64 = 0x40;
 const CONSTRAINT_FLAG: i64 = 0x40_0000;
@@ -65,8 +68,12 @@ pub(super) struct Skeletons {
     nm_ms: Vec<Transform>,
     pub default_skin: usize,
     rest: Vec<Transform>,
-    /// Cloth particle -> body bone its vertices ride instead.
+    /// Cloth particle -> body bone its vertices ride when not live-simulated.
     cloth_anchor: HashMap<usize, usize>,
+    /// Stock `PHYS` (`m_pFeModel`) driver/simulated bone classification.
+    cloth_info: ClothInfo,
+    /// Skins whose cloth/jiggle bones are driven live by `PHYS` (`m_pFeModel`).
+    live_cloth_skins: BTreeSet<usize>,
     pub n_vnm_original: usize,
     /// (skin, original model bone) -> model bone index of the copy.
     pub copies: HashMap<(usize, usize), usize>,
@@ -159,6 +166,8 @@ impl Skeletons {
         phys: Option<&[u8]>,
         vnmskel: &Document,
         default_skin: usize,
+        cloth_info: ClothInfo,
+        live_cloth_skins: BTreeSet<usize>,
     ) -> Result<Self> {
         let ms = kv::get(&model.root, "m_modelSkeleton")?;
         let names = kv::texts(kv::get(ms, "m_boneName")?)?;
@@ -204,6 +213,8 @@ impl Skeletons {
             root_vnm,
             rest,
             cloth_anchor,
+            cloth_info,
+            live_cloth_skins,
             copies: HashMap::new(),
             copies_by_source: BTreeMap::new(),
             skins: Vec::new(),
@@ -211,13 +222,17 @@ impl Skeletons {
         })
     }
 
-    /// The bone a mesh vertex skinned to `bone` follows in a skin set.
+    /// The bone a mesh vertex skinned to `bone` follows when not live-simulated.
     pub fn anchor(&self, bone: usize) -> usize {
         self.cloth_anchor.get(&bone).copied().unwrap_or(bone)
     }
 
     pub fn is_cloth(&self, bone: usize) -> bool {
         self.cloth_anchor.contains_key(&bone)
+    }
+
+    fn is_live_sim(&self, skin: usize, bone: usize) -> bool {
+        self.live_cloth_skins.contains(&skin) && self.cloth_info.sim_bones.contains(&bone)
     }
 
     /// Add skin `skin`'s animated gate, model-only holder, and flat model-only
@@ -270,7 +285,19 @@ impl Skeletons {
             holder_name,
         });
 
-        let needed: BTreeSet<usize> = used.iter().map(|&b| self.anchor(b)).collect();
+        let live_cloth = self.live_cloth_skins.contains(&skin);
+        let mut needed: BTreeSet<usize> = BTreeSet::new();
+        for &b in used {
+            if live_cloth && self.cloth_info.sim_bones.contains(&b) {
+                continue;
+            }
+            needed.insert(self.anchor(b));
+        }
+        if live_cloth {
+            // Every static FeModel driver/collider bone must exist on this skin
+            // so `vphysics2` drives and hides its cloth with `dmm_holder<skin>`.
+            needed.extend(&self.cloth_info.driver_bones);
+        }
         self.ensure_vertex_flags(model, &needed)?;
 
         let flags = kv::ints(kv::get(
@@ -286,6 +313,22 @@ impl Skeletons {
             let new = add_model_bone(model, &name, holder as i64, b, flag, &local)?;
             self.copies.insert((skin, b), new);
             self.copies_by_source.entry(b).or_default().push(name);
+        }
+        if live_cloth {
+            // Simulated cloth/jiggle bones sit under `dmm_holder<skin>` with no
+            // `CParentConstraint`: static previews hide inactive skins via the
+            // holder, while `vphysics2` writes live simulated poses directly.
+            for &b in &self.cloth_info.sim_bones {
+                if self.copies.contains_key(&(skin, b)) {
+                    continue;
+                }
+                let name = format!("{}_dmm{skin}", self.names[b]);
+                let flag =
+                    (flags[b] & !ANIMATED_FLAG) | VERTEX_FLAGS | CLOTH_FLAG | CONSTRAINT_FLAG;
+                let local = root_inv.then(&self.rest[b]);
+                let new = add_model_bone(model, &name, holder as i64, b, flag, &local)?;
+                self.copies.insert((skin, b), new);
+            }
         }
         Ok(())
     }
@@ -382,7 +425,13 @@ impl Skeletons {
             .iter()
             .map(|&b| {
                 usize::try_from(b)
-                    .map(|b| self.anchor(b))
+                    .map(|b| {
+                        if self.is_live_sim(skin, b) {
+                            b
+                        } else {
+                            self.anchor(b)
+                        }
+                    })
                     .map_err(|_| invalid("Negative palette entry"))
             })
             .collect::<Result<_>>()?;
@@ -415,7 +464,8 @@ impl Skeletons {
                         .unwrap_or_default(),
                 );
             }
-            if usize::try_from(palette[j]).is_ok_and(|b| self.is_cloth(b))
+            if usize::try_from(palette[j])
+                .is_ok_and(|b| self.is_cloth(b) && !self.is_live_sim(skin, b))
                 && let Some(bind) = kv::val_get_mut(bone, "m_invBindPose")
             {
                 for (i, value) in self.rest[anchors[j]].inverse_bind().into_iter().enumerate() {
@@ -613,7 +663,8 @@ fn cloth_anchors(
     for b in 0..names.len() {
         if parents[b] < 0 && names[b].starts_with(CLOTH_PREFIX) && !anchors.contains_key(&b) {
             if let Some(&anchor) = fallback_pool.iter().min_by(|x, y| {
-                distance(rest[**x].pos, rest[b].pos).total_cmp(&distance(rest[**y].pos, rest[b].pos))
+                distance(rest[**x].pos, rest[b].pos)
+                    .total_cmp(&distance(rest[**y].pos, rest[b].pos))
             }) {
                 anchors.insert(b, anchor);
             }

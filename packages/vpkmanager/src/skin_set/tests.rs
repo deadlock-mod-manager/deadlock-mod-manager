@@ -84,7 +84,15 @@ fn unsampled_gates_show_only_the_first_skin() {
         ("m_parentSpaceReferencePose", vector(&root)),
         ("m_modelSpaceReferencePose", vector(&root)),
     ]));
-    let mut rigs = super::skeleton::Skeletons::new(&model, None, &animation, 1).unwrap();
+    let mut rigs = super::skeleton::Skeletons::new(
+        &model,
+        None,
+        &animation,
+        1,
+        super::cloth::ClothInfo::default(),
+        std::collections::BTreeSet::new(),
+    )
+    .unwrap();
     for skin in 0..3 {
         rigs.add_skin(&mut model, &mut animation, skin, &[0])
             .unwrap();
@@ -702,7 +710,15 @@ fn cloth_anchors_follow_phys_rods_and_exclude_limb_extremities() {
     ]));
 
     // Without PHYS: proximity fallback skips arm_lower_R and hand_R and picks pelvis (1).
-    let no_phys = super::skeleton::Skeletons::new(&model, None, &animation, 0).unwrap();
+    let no_phys = super::skeleton::Skeletons::new(
+        &model,
+        None,
+        &animation,
+        0,
+        super::cloth::ClothInfo::default(),
+        std::collections::BTreeSet::new(),
+    )
+    .unwrap();
     assert_eq!(no_phys.anchor(4), 1);
 
     // With PHYS rods connecting $cloth_0 -> pelvis: anchors directly to pelvis (1).
@@ -721,8 +737,15 @@ fn cloth_anchors_follow_phys_rods_and_exclude_limb_extremities() {
         ]),
     )]));
     let phys_bytes = kv::encode(&phys_doc).unwrap();
-    let with_phys =
-        super::skeleton::Skeletons::new(&model, Some(&phys_bytes), &animation, 0).unwrap();
+    let with_phys = super::skeleton::Skeletons::new(
+        &model,
+        Some(&phys_bytes),
+        &animation,
+        0,
+        super::cloth::ClothInfo::default(),
+        std::collections::BTreeSet::new(),
+    )
+    .unwrap();
     assert_eq!(with_phys.anchor(4), 1);
 }
 
@@ -735,4 +758,313 @@ fn mesh_blocks_collects_morph_and_legacy_vbib_blocks() {
         ("m_nToolsVBBlock", kv::int32(-1)),
     ]);
     assert_eq!(model::mesh_blocks(&mesh).unwrap(), vec![2, 5, 3]);
+}
+
+#[test]
+fn child_graph_keeps_root_graph_free_of_custom_clips() {
+    let params = typed_strings(&["crouch_fraction", "look_pitch"]);
+    let nodes = kv::objects(vec![
+        kv::object(vec![
+            (
+                "_class",
+                kv::string("CNmControlParameterFloatNode::CDefinition"),
+            ),
+            ("m_nNodeIdx", kv::int(0)),
+        ]),
+        kv::object(vec![
+            (
+                "_class",
+                kv::string("CNmControlParameterFloatNode::CDefinition"),
+            ),
+            ("m_nNodeIdx", kv::int(1)),
+        ]),
+        kv::object(vec![
+            ("_class", kv::string("CNmReferencedGraphNode::CDefinition")),
+            ("m_nNodeIdx", kv::int32(2)),
+            ("m_nReferencedGraphIdx", kv::int32(0)),
+            ("m_nFallbackNodeIdx", kv::int32(-1)),
+        ]),
+    ]);
+    let root_doc = Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root: kv::object(vec![
+            (
+                "m_skeleton",
+                kv::string("models/heroes_wip/abrams/abrams.vnmskel"),
+            ),
+            ("m_controlParameterIDs", params),
+            ("m_persistentNodeIndices", kv::int32s(&[0, 1])),
+            ("m_virtualParameterIDs", kv::empty_array()),
+            ("m_virtualParameterNodeIndices", kv::empty_array()),
+            ("m_nRootNodeIdx", kv::int32(2)),
+            (
+                "m_referencedGraphSlots",
+                kv::objects(vec![kv::object(vec![
+                    ("m_nNodeIdx", kv::int32(2)),
+                    ("m_dataSlotIdx", kv::int(0)),
+                ])]),
+            ),
+            ("m_externalGraphSlots", kv::empty_array()),
+            ("m_externalPoseSlots", kv::empty_array()),
+            (
+                "m_nodePaths",
+                typed_strings(&["crouch_fraction", "look_pitch", "StockChild"]),
+            ),
+            (
+                "m_resources",
+                Node {
+                    tag: node::ARRAY_TYPE_BYTE_LENGTH,
+                    flag: None,
+                    val: Val::Typed {
+                        sub: node::STRING,
+                        sub_flag: Some(1),
+                        items: vec![Val::String("animgraphs/stock_child.vnmgraph".into())],
+                    },
+                },
+            ),
+            ("m_nodes", nodes),
+        ]),
+    };
+    let data_bytes = kv::encode(&root_doc).unwrap();
+    let empty_rerl = [8u8, 0, 0, 0, 0, 0, 0, 0];
+    let base_graph =
+        build_resource_with_tail(&[(*b"RERL", &empty_rerl), (*b"DATA", &data_bytes)], &[], 0)
+            .unwrap();
+    let clips = vec![
+        "models/heroes_wip/abrams/anim/dmm_skinset_skin0.vnmclip".to_owned(),
+        "models/heroes_wip/abrams/anim/dmm_skinset_skin1.vnmclip".to_owned(),
+    ];
+    let child_path = "models/heroes_wip/abrams/anim/dmm_skinset_cycle.vnmgraph";
+
+    let child_bytes = GraphEdit::build_cycle_child(
+        &base_graph,
+        &clips,
+        &Trigger::LookUpCrouch {
+            pitch_degrees: 40.0,
+        },
+    )
+    .unwrap();
+    let mut hero = GraphEdit::new(&base_graph).unwrap();
+    hero.attach_cycle_child(child_path).unwrap();
+    let hero_bytes = hero.finish().unwrap();
+
+    // Root graph keeps zero `.vnmclip` resources and appends our child graph last.
+    let hero_doc = kv::decode(
+        res::Blocks::parse(&hero_bytes)
+            .unwrap()
+            .find(b"DATA")
+            .unwrap(),
+    )
+    .unwrap();
+    let root_resources = kv::texts(kv::get(&hero_doc.root, "m_resources").unwrap()).unwrap();
+    assert_eq!(
+        root_resources,
+        vec!["animgraphs/stock_child.vnmgraph", child_path]
+    );
+    assert!(root_resources.iter().all(|r| !r.ends_with(".vnmclip")));
+    let ref_slots = kv::get(&hero_doc.root, "m_referencedGraphSlots").unwrap();
+    assert_eq!(kv::len(ref_slots), 2);
+    let appended_slot = kv::element(ref_slots, 1).unwrap();
+    assert_eq!(
+        kv::as_int(kv::get(&appended_slot, "m_dataSlotIdx").unwrap()).unwrap(),
+        1
+    );
+
+    // Child graph holds our custom clips and only depends on the skeleton + clips.
+    let child_doc = kv::decode(
+        res::Blocks::parse(&child_bytes)
+            .unwrap()
+            .find(b"DATA")
+            .unwrap(),
+    )
+    .unwrap();
+    let child_resources = kv::texts(kv::get(&child_doc.root, "m_resources").unwrap()).unwrap();
+    assert_eq!(child_resources, clips);
+    let child_refs: Vec<String> = res::references(&child_bytes)
+        .unwrap()
+        .into_iter()
+        .map(|(_, path)| path)
+        .collect();
+    assert_eq!(
+        child_refs,
+        vec![
+            "models/heroes_wip/abrams/abrams.vnmskel",
+            clips[0].as_str(),
+            clips[1].as_str(),
+        ]
+    );
+}
+
+#[test]
+fn live_cloth_rebinds_single_skin_and_merges_two_skins() {
+    let uint_array = |values: &[u64]| Node {
+        tag: node::ARRAY_TYPE_AUXILIARY_BUFFER,
+        flag: None,
+        val: Val::Typed {
+            sub: node::UINT32,
+            sub_flag: None,
+            items: values.iter().map(|&v| Val::UInt(v)).collect(),
+        },
+    };
+    let uint_scalar = |v: u64| Node {
+        tag: node::UINT32,
+        flag: None,
+        val: Val::UInt(v),
+    };
+    let ctrl_names = ["$cloth_pin", "pelvis", "$cloth_0", "$cloth_1"];
+    let ctrl_hashes: Vec<u64> = ctrl_names
+        .iter()
+        .map(|n| u64::from(constraints::bone_hash(n)))
+        .collect();
+    let pose = || kv::doubles(&[0., 0., 0., 1., 0., 0., 0., 1.]);
+    let mut poses = kv::empty_array();
+    for _ in 0..4 {
+        kv::push(&mut poses, pose()).unwrap();
+    }
+    let phys_doc = Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root: kv::object(vec![(
+            "m_pFeModel",
+            kv::object(vec![
+                ("m_nNodeCount", uint_scalar(4)),
+                ("m_nStaticNodes", uint_scalar(2)),
+                ("m_nRotLockStaticNodes", uint_scalar(1)),
+                ("m_nFirstPositionDrivenNode", uint_scalar(4)),
+                ("m_nTreeDepth", uint_scalar(2)),
+                ("m_CtrlName", typed_strings(&ctrl_names)),
+                ("m_CtrlHash", uint_array(&ctrl_hashes)),
+                ("m_InitPose", poses),
+                ("m_NodeInvMasses", kv::doubles(&[0.0, 0.0, 1.0, 1.0])),
+                ("m_SkelParents", kv::int32s(&[1, -1, 0, 2])),
+                ("m_NodeCollisionRadii", kv::doubles(&[1.0, 1.0])),
+                ("m_DynNodeFriction", kv::doubles(&[0.5, 0.5])),
+                (
+                    "m_CtrlOffsets",
+                    kv::objects(vec![kv::object(vec![
+                        ("nCtrlParent", uint_scalar(1)),
+                        ("nCtrlChild", uint_scalar(0)),
+                    ])]),
+                ),
+                (
+                    "m_Rods",
+                    kv::objects(vec![
+                        kv::object(vec![("nNode", uint_array(&[0, 2]))]),
+                        kv::object(vec![("nNode", uint_array(&[2, 3]))]),
+                    ]),
+                ),
+                (
+                    "m_SimdRods",
+                    kv::objects(vec![kv::object(vec![(
+                        "nNode",
+                        Node {
+                            tag: node::ARRAY_TYPE_BYTE_LENGTH,
+                            flag: None,
+                            val: Val::Typed {
+                                sub: node::ARRAY_TYPE_AUXILIARY_BUFFER,
+                                sub_flag: None,
+                                items: vec![
+                                    uint_array(&[0, 2, 0, 2]).val,
+                                    uint_array(&[2, 3, 2, 3]).val,
+                                ],
+                            },
+                        },
+                    )])]),
+                ),
+                (
+                    "m_TreeChildren",
+                    kv::objects(vec![kv::object(vec![("nChild", uint_array(&[0, 1]))])]),
+                ),
+                ("m_TreeParents", uint_array(&[2, 2, 65535])),
+                ("m_TreeCollisionMasks", uint_array(&[1, 2, 3])),
+            ]),
+        )]),
+    };
+    let phys_bytes = kv::encode(&phys_doc).unwrap();
+    let skel_bones: Vec<String> = ["root_motion", "pelvis", "$cloth_0", "$cloth_1"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+
+    let info = super::cloth::inspect(Some(&phys_bytes), &skel_bones);
+    assert_eq!(info.node_count, 4);
+    assert!(info.can_merge);
+    assert_eq!(
+        info.driver_bones.iter().copied().collect::<Vec<_>>(),
+        vec![1]
+    );
+    assert_eq!(
+        info.sim_bones.iter().copied().collect::<Vec<_>>(),
+        vec![2, 3]
+    );
+
+    // Single-skin rebind renames skeleton-bound nodes and keeps internal pin intact.
+    let single = super::cloth::build_phys(&phys_bytes, &skel_bones, &[0]).unwrap();
+    let single_doc = kv::decode(&single).unwrap();
+    let single_fe = kv::get(&single_doc.root, "m_pFeModel").unwrap();
+    let single_names = kv::texts(kv::get(single_fe, "m_CtrlName").unwrap()).unwrap();
+    assert_eq!(
+        single_names,
+        vec![
+            "$cloth_pin",
+            "pelvis_dmm0",
+            "$cloth_0_dmm0",
+            "$cloth_1_dmm0"
+        ]
+    );
+    let single_hashes = kv::ints(kv::get(single_fe, "m_CtrlHash").unwrap()).unwrap();
+    assert_eq!(
+        single_hashes[1],
+        i64::from(constraints::bone_hash("pelvis_dmm0"))
+    );
+
+    // Two-skin merge doubles counts, keeps static bands before dynamic bands, and builds a valid BVH.
+    let merged = super::cloth::build_phys(&phys_bytes, &skel_bones, &[0, 1]).unwrap();
+    let merged_doc = kv::decode(&merged).unwrap();
+    let merged_fe = kv::get(&merged_doc.root, "m_pFeModel").unwrap();
+    assert_eq!(
+        kv::as_int(kv::get(merged_fe, "m_nNodeCount").unwrap()).unwrap(),
+        8
+    );
+    assert_eq!(
+        kv::as_int(kv::get(merged_fe, "m_nStaticNodes").unwrap()).unwrap(),
+        4
+    );
+    assert_eq!(
+        kv::as_int(kv::get(merged_fe, "m_nRotLockStaticNodes").unwrap()).unwrap(),
+        2
+    );
+    let merged_names = kv::texts(kv::get(merged_fe, "m_CtrlName").unwrap()).unwrap();
+    assert_eq!(
+        merged_names,
+        vec![
+            "$cloth_pin_dmm0",
+            "$cloth_pin_dmm1",
+            "pelvis_dmm0",
+            "pelvis_dmm1",
+            "$cloth_0_dmm0",
+            "$cloth_1_dmm0",
+            "$cloth_0_dmm1",
+            "$cloth_1_dmm1",
+        ]
+    );
+    let merged_hashes = kv::ints(kv::get(merged_fe, "m_CtrlHash").unwrap()).unwrap();
+    for (name, hash) in merged_names.iter().zip(merged_hashes.iter()) {
+        assert_eq!(*hash, i64::from(constraints::bone_hash(name)));
+    }
+    let rods = kv::get(merged_fe, "m_Rods").unwrap();
+    assert_eq!(kv::len(rods), 4);
+    assert_eq!(
+        kv::ints(kv::get(&kv::element(rods, 0).unwrap(), "nNode").unwrap()).unwrap(),
+        vec![0, 4]
+    );
+    assert_eq!(
+        kv::ints(kv::get(&kv::element(rods, 2).unwrap(), "nNode").unwrap()).unwrap(),
+        vec![1, 6]
+    );
+    let tree_parents = kv::ints(kv::get(merged_fe, "m_TreeParents").unwrap()).unwrap();
+    assert_eq!(tree_parents.len(), 7);
+    assert_eq!(*tree_parents.last().unwrap(), 65535);
+    assert_eq!(kv::len(kv::get(merged_fe, "m_TreeChildren").unwrap()), 3);
 }

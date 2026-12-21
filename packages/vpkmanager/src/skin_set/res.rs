@@ -111,6 +111,21 @@ pub(super) fn replace_references(
     if !changed {
         return Ok(bytes.to_vec());
     }
+    write_references(bytes, &entries)
+}
+
+/// Replace the entire `RERL` block with `paths` (deduplicated, preserving order).
+pub(super) fn set_references(bytes: &[u8], paths: &[String]) -> Result<Vec<u8>> {
+    let mut entries: Vec<(u64, String)> = Vec::with_capacity(paths.len());
+    for path in paths {
+        if !entries.iter().any(|(_, existing)| existing == path) {
+            entries.push((resource_id(path)?, path.clone()));
+        }
+    }
+    write_references(bytes, &entries)
+}
+
+fn write_references(bytes: &[u8], entries: &[(u64, String)]) -> Result<Vec<u8>> {
     let count = u32::try_from(entries.len()).map_err(|_| invalid("Too many RERL entries"))?;
     let mut data = vec![0u8; 8 + entries.len() * 16];
     data[..4].copy_from_slice(&8u32.to_le_bytes());

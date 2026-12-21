@@ -7,7 +7,10 @@ use super::{
 };
 use crate::{
     error::Result,
-    source2::kv3::wire::{Document, Node, Val},
+    source2::kv3::{
+        node,
+        wire::{Document, Node, Val},
+    },
 };
 
 pub(super) struct GraphEdit {
@@ -197,11 +200,98 @@ impl GraphEdit {
         )
     }
 
-    /// Cycle through `clips` (one per entry of the skin order). Each skin has
-    /// an idle state and a held state for the next skin: the trigger enters the
-    /// held state (showing the next skin) and releasing crouch settles there.
-    pub fn skin_cycle(&mut self, clips: &[String], trigger: &Trigger) -> Result<i64> {
+    /// Build a standalone child `.vnmgraph_c` hosting the `DMM_SkinCycle` state
+    /// machine and all `dmm_skinset_skin*.vnmclip` references.
+    ///
+    /// Source 2's `SerializationContext` flattens clips in graph traversal order
+    /// (root `m_resources` first, then `m_referencedGraphSlots`). Keeping the
+    /// custom clips in an appended child graph instead of root `m_resources`
+    /// leaves every stock clip at its exact vanilla index so server-serialized
+    /// `CPoseRecipe` payloads for remote players keep matching stock clips.
+    pub fn build_cycle_child(
+        hero_graph_raw: &[u8],
+        clips: &[String],
+        trigger: &Trigger,
+    ) -> Result<Vec<u8>> {
+        let mut child = Self::new(hero_graph_raw)?;
+        let skeleton = kv::as_str(kv::get(&child.doc.root, "m_skeleton")?)?.to_owned();
+        let param_count = kv::len(kv::get(&child.doc.root, "m_controlParameterIDs")?);
+        truncate_array(kv::get_mut(&mut child.doc.root, "m_nodes")?, param_count)?;
+        truncate_array(
+            kv::get_mut(&mut child.doc.root, "m_nodePaths")?,
+            param_count,
+        )?;
+        if let Some(persistent) =
+            kv::val_get_mut(&mut child.doc.root.val, "m_persistentNodeIndices")
+        {
+            let indices: Vec<i64> = (0..param_count as i64).collect();
+            *persistent = kv::int32s(&indices);
+            kv::fix_framing(persistent);
+        }
+        for key in [
+            "m_virtualParameterIDs",
+            "m_virtualParameterNodeIndices",
+            "m_referencedGraphSlots",
+            "m_externalGraphSlots",
+            "m_externalPoseSlots",
+        ] {
+            if let Some(field) = kv::val_get_mut(&mut child.doc.root.val, key) {
+                *field = kv::empty_array();
+            }
+        }
+        *kv::get_mut(&mut child.doc.root, "m_resources")? = Node {
+            tag: node::ARRAY_TYPE_BYTE_LENGTH,
+            flag: None,
+            val: Val::Typed {
+                sub: node::STRING,
+                sub_flag: Some(1),
+                items: Vec::new(),
+            },
+        };
+        let machine = child.build_state_machine(clips, trigger, -1)?;
+        kv::set_int(kv::get_mut(&mut child.doc.root, "m_nRootNodeIdx")?, machine);
+        let data = kv::encode(&child.doc)?;
+        let rebuilt = res::with_data(&child.raw, data)?;
+        let mut refs = Vec::with_capacity(1 + clips.len());
+        refs.push(skeleton);
+        refs.extend(clips.iter().cloned());
+        res::set_references(&rebuilt, &refs)
+    }
+
+    /// Reference `child_graph` from the last slot of `m_referencedGraphSlots`
+    /// and overlay it on the current root masked to `DMM_SkinGates`.
+    pub fn attach_cycle_child(&mut self, child_graph: &str) -> Result<i64> {
         let mask = self.gates_mask()?;
+        let data_slot = self.resource_slot(child_graph)?;
+        let ref_slot_idx = kv::len(kv::get(&self.doc.root, "m_referencedGraphSlots")?) as i64;
+        let ref_node = self.add(
+            "DMM_Skin/CycleGraph",
+            "CNmReferencedGraphNode::CDefinition",
+            vec![
+                ("m_nReferencedGraphIdx", kv::int32(ref_slot_idx)),
+                ("m_nFallbackNodeIdx", kv::int32(-1)),
+            ],
+        )?;
+        let slot_entry = kv::object(vec![
+            ("m_nNodeIdx", kv::int32(ref_node)),
+            ("m_dataSlotIdx", kv::int(data_slot)),
+        ]);
+        let slots = kv::get_mut(&mut self.doc.root, "m_referencedGraphSlots")?;
+        if kv::len(slots) == 0 && matches!(slots.val, Val::Array(_)) {
+            *slots = kv::objects(vec![slot_entry]);
+        } else {
+            kv::push(slots, slot_entry)?;
+        }
+        self.final_layer(ref_node, mask, false)?;
+        Ok(ref_node)
+    }
+
+    fn build_state_machine(
+        &mut self,
+        clips: &[String],
+        trigger: &Trigger,
+        state_mask: i64,
+    ) -> Result<i64> {
         let crouch = self.control_parameter("crouch_fraction")?;
         let down = self.compare("CrouchDown", crouch, "GreaterThanEqual", 0.5)?;
         let up = self.compare("CrouchUp", crouch, "LessThan", 0.5)?;
@@ -232,7 +322,7 @@ impl GraphEdit {
                 (format!("Skin{next}_Held"), next),
             ] {
                 let clip = self.clip_node(slots[skin], &format!("DMM_SkinCycle/{name}/Clip"))?;
-                states.push(self.state(&name, clip, mask)?);
+                states.push(self.state(&name, clip, state_mask)?);
             }
         }
         let mut definitions = Vec::with_capacity(states.len());
@@ -254,14 +344,21 @@ impl GraphEdit {
                 ),
             ]));
         }
-        let machine = self.add(
+        self.add(
             "DMM_SkinCycle",
             "CNmStateMachineNode::CDefinition",
             vec![
                 ("m_stateDefinitions", kv::objects(definitions)),
                 ("m_nDefaultStateIndex", kv::int(0)),
             ],
-        )?;
+        )
+    }
+
+    /// Cycle through `clips` inline (kept for unit tests of the state machine).
+    #[cfg(test)]
+    pub fn skin_cycle(&mut self, clips: &[String], trigger: &Trigger) -> Result<i64> {
+        let mask = self.gates_mask()?;
+        let machine = self.build_state_machine(clips, trigger, mask)?;
         self.final_layer(machine, mask, true)?;
         Ok(machine)
     }
@@ -283,4 +380,24 @@ impl GraphEdit {
         let rebuilt = res::with_data(&self.raw, data)?;
         res::add_references(&rebuilt, &self.extra_refs)
     }
+}
+
+fn truncate_array(array: &mut Node, keep: usize) -> Result<()> {
+    match &mut array.val {
+        Val::Array(items) => {
+            if items.len() < keep {
+                return Err(invalid("Graph array shorter than control parameter count"));
+            }
+            items.truncate(keep);
+        }
+        Val::Typed { items, .. } => {
+            if items.len() < keep {
+                return Err(invalid("Graph array shorter than control parameter count"));
+            }
+            items.truncate(keep);
+        }
+        _ => return Err(invalid("Graph field is not an array")),
+    }
+    kv::fix_framing(array);
+    Ok(())
 }
