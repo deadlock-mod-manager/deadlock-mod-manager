@@ -214,6 +214,7 @@ const createPersistedStore = (storage: StateStorage) => {
             batchUpdateProgress: _batchUpdateProgress,
             isSwitching: _isSwitching,
             isSyncingProfiles: _isSyncingProfiles,
+            pendingDefaultProfileSwitch: _pendingDefaultProfileSwitch,
             profileReinstall: _profileReinstall,
             profileSyncRevisions: _profileSyncRevisions,
             showWhatsNew: _showWhatsNew,

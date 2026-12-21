@@ -156,7 +156,7 @@ describe("syncing profiles with the filesystem", () => {
     expect(store.getState().profiles[secondaryProfileId]).toBeUndefined();
   });
 
-  it("leaves the user in Default when the fallback switch fails", async () => {
+  it("keeps Default active and retries the failed gameinfo switch until it succeeds", async () => {
     const store = createTestStore();
     const defaultMod = modFor("7");
     store.setState({
@@ -167,16 +167,60 @@ describe("syncing profiles with the filesystem", () => {
       activeProfileId: secondaryProfileId,
       localMods: [modFor("42")],
     });
+    let mounted: string | null = "secondary";
     profileTestBackend.switchProfile = async () => {
       throw new Error("gameinfo.gi validation failed");
     };
 
-    expect(await store.getState().syncProfilesWithFilesystem()).toBe("failed");
+    const { syncProfilesWithFilesystem } = store.getState();
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
 
     const state = store.getState();
     expect(state.profiles[secondaryProfileId]).toBeUndefined();
     expect(state.activeProfileId).toBe(defaultProfileId);
     expect(state.localMods).toEqual([defaultMod]);
+
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+    profileTestBackend.switchProfile = async (folder) => {
+      mounted = folder;
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(mounted).toBeNull();
+    expect(store.getState().localMods).toEqual([defaultMod]);
+
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("A completed switch should not be repeated");
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+  });
+
+  it("drops the pending fallback when the user switches to another profile", async () => {
+    const store = createTestStore();
+    const other = createProfileId("other");
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [secondaryProfileId]: profileFor("secondary"),
+        [other]: profileFor("other"),
+      },
+      activeProfileId: secondaryProfileId,
+      syncProfileEnabledMods: async () => {},
+    });
+    const { syncProfilesWithFilesystem, switchToProfile } = store.getState();
+    profileTestBackend.listProfileFolders = async () => ["other"];
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("Cannot switch to Default");
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+
+    let mounted: string | null = "secondary";
+    profileTestBackend.switchProfile = async (folder) => {
+      mounted = folder;
+    };
+    await switchToProfile(other);
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(store.getState().activeProfileId).toBe(other);
+    expect(mounted).toBe("other");
   });
 });
 

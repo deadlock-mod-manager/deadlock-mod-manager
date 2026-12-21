@@ -48,6 +48,7 @@ export interface ProfilesState {
   activeProfileId: ProfileId;
   isSwitching: boolean;
   isSyncingProfiles: boolean;
+  pendingDefaultProfileSwitch: boolean;
   profileReinstall: "review" | "active" | null;
   openProfileReinstall: () => void;
   startProfileReinstall: (profileId: ProfileId) => boolean;
@@ -222,6 +223,7 @@ type ProfilesSliceStore = ProfilesState &
 // Pending Wardrobe picks belong to the game session that mounted the old profile.
 const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
   activeProfileId,
+  pendingDefaultProfileSwitch: false,
   profileReinstall: null,
   localMods: [...mods],
   ownSkinPicks: [],
@@ -626,6 +628,7 @@ export const createProfilesSlice: StateCreator<
   activeProfileId: DEFAULT_PROFILE_ID,
   isSwitching: false,
   isSyncingProfiles: false,
+  pendingDefaultProfileSwitch: false,
   profileReinstall: null,
   profileSyncRevisions: {},
 
@@ -991,8 +994,10 @@ export const createProfilesSlice: StateCreator<
     const state = get();
     const { profiles, activeProfileId } = state;
     const targetProfile = profiles[profileId];
+    const retryingDefault =
+      state.pendingDefaultProfileSwitch && profileId === DEFAULT_PROFILE_ID;
 
-    if (!targetProfile || profileId === activeProfileId) {
+    if (!targetProfile || (profileId === activeProfileId && !retryingDefault)) {
       logger
         .withMetadata({ profileId })
         .error("Profile not found or already active");
@@ -1003,11 +1008,15 @@ export const createProfilesSlice: StateCreator<
       };
     }
 
-    if (state.profileReinstall === "active") {
+    if (state.isSwitching || state.profileReinstall === "active") {
       return {
         disabledMods: [],
         enabledMods: [],
-        errors: [t("profiles.deleteInstalling")],
+        errors: [
+          state.isSwitching
+            ? t("profiles.switching")
+            : t("profiles.deleteInstalling"),
+        ],
       };
     }
 
@@ -1020,11 +1029,15 @@ export const createProfilesSlice: StateCreator<
     };
 
     try {
-      get().saveCurrentModsToProfile();
+      if (!retryingDefault) get().saveCurrentModsToProfile();
 
       await invokeGuarded("switch_profile", {
         profileFolder: targetProfile.folderName,
       });
+      if (retryingDefault) {
+        set({ pendingDefaultProfileSwitch: false });
+        return result;
+      }
       logger
         .withMetadata({
           profileId,
@@ -1523,7 +1536,6 @@ export const createProfilesSlice: StateCreator<
       );
 
       const profilesToRemove: ProfileId[] = [];
-      let shouldSwitchToDefault = false;
 
       for (const [_, profile] of Object.entries(profiles)) {
         if (profile.isDefault) {
@@ -1535,17 +1547,14 @@ export const createProfilesSlice: StateCreator<
           !filesystemFoldersSet.has(profile.folderName)
         ) {
           profilesToRemove.push(profile.id as ProfileId);
-          if (profile.id === activeProfileId) {
-            shouldSwitchToDefault = true;
-          }
         }
       }
 
       let result: ProfileSyncResult = "synced";
-      if (shouldSwitchToDefault) {
-        logger.info(
-          "Active profile no longer exists in filesystem, switching to default",
-        );
+      if (
+        profilesToRemove.includes(activeProfileId) ||
+        state.pendingDefaultProfileSwitch
+      ) {
         const { errors } = await get().switchToProfile(DEFAULT_PROFILE_ID);
         if (errors.length > 0) result = "failed";
       }
@@ -1566,13 +1575,13 @@ export const createProfilesSlice: StateCreator<
           if (!profilesToRemove.includes(state.activeProfileId)) {
             return { profiles: newProfiles };
           }
-          // The fallback switch failed. The deleted profile still cannot stay
-          // active; the next switch or launch rewrites gameinfo.gi.
+          // Keep the Library usable even if gameinfo.gi still points at the deleted profile.
           const fallbackProfile =
             newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
           return {
             profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
             ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
+            pendingDefaultProfileSwitch: true,
           };
         });
       }
