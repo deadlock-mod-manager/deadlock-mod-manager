@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { VirtualGridCell } from "./virtual-grid-cell";
 
 interface VirtualGridProps<T> {
   items: readonly T[];
@@ -28,7 +29,6 @@ export const VirtualGrid = <T,>({
 }: VirtualGridProps<T>) => {
   const gridRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(() => new Set<string>());
-  const [focused, setFocused] = useState<string | null>(null);
 
   useEffect(() => {
     const grid = gridRef.current;
@@ -67,18 +67,13 @@ export const VirtualGrid = <T,>({
           return <Fragment key={key}>{renderItem(item, index)}</Fragment>;
         }
         return (
-          <div
-            className='grid grid-cols-1'
-            data-grid-key={key}
+          <VirtualGridCell
+            itemKey={key}
             key={key}
-            onFocusCapture={() => setFocused(key)}
-            onBlurCapture={() => setFocused(null)}>
-            {visible.has(key) || focused === key || keepMounted?.(item) ? (
-              renderItem(item, index)
-            ) : (
-              <div className={placeholderClassName} />
-            )}
-          </div>
+            mounted={visible.has(key) || !!keepMounted?.(item)}
+            placeholderClassName={placeholderClassName}
+            render={() => renderItem(item, index)}
+          />
         );
       })}
     </div>

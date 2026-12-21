@@ -58,7 +58,7 @@ export const reveal = async (
   await browser.execute(
     (node: HTMLElement) =>
       node.scrollIntoView({ block: "center", behavior: "instant" }),
-    element,
+    await element,
   );
   await browser.waitUntil(() => element.isDisplayed({ withinViewport: true }), {
     timeoutMsg: "Target did not become visible in the viewport",

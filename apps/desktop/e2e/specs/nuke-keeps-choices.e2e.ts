@@ -33,6 +33,19 @@ import {
 
 const expected = { ...ORIGINAL_FILES, loadOrder: NUKE_LOAD_ORDER };
 const fileSelector = () => $('[role="dialog"]:has([data-install-file])');
+const card = `[data-library-mod="${REINSTALLED_MOD}"]`;
+const neighbor = `[data-library-mod="${NUKE_LOAD_ORDER[1]}"]`;
+const revealCard = () => reveal($(`[data-grid-key="${REINSTALLED_MOD}"]`));
+
+const scrollPastCard = async () => {
+  await browser.execute(() => {
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+  });
+  await reveal($(`[data-grid-key="${NUKE_LOAD_ORDER.at(-1)}"]`));
+  await expect($(neighbor)).not.toExist();
+  await expect($(card)).toExist();
+};
 
 const reviewPlan = async () => {
   await openMenu($('button[aria-label="More actions"]'));
@@ -163,35 +176,56 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
       },
     );
 
-    await step(
+    const disabledMod = await step(
       "keep a pending file choice when the card scrolls away",
       async () => {
-        const card = `[data-library-mod="${REINSTALLED_MOD}"]`;
-        const neighbor = `[data-library-mod="${NUKE_LOAD_ORDER[1]}"]`;
         const toggle = `${card} [role="switch"]`;
-        await reveal($(`[data-grid-key="${REINSTALLED_MOD}"]`));
+        await revealCard();
         await $(toggle).waitForClickable();
         await expect($(neighbor)).toExist();
         await holdNextIpcReply("get_profile_vpk_snapshot", CHOICES.folder);
         try {
           await $(toggle).click();
           await browser.waitUntil(ipcReplyHeld);
-          await browser.execute(() => {
-            if (document.activeElement instanceof HTMLElement)
-              document.activeElement.blur();
-          });
-          await reveal($(`[data-grid-key="${NUKE_LOAD_ORDER.at(-1)}"]`));
-          await expect($(neighbor)).not.toExist();
-          await expect($(card)).toExist();
+          await scrollPastCard();
         } finally {
           await releaseHeldIpcReply();
         }
         await fileSelector().waitForDisplayed();
         await fileSelector().$("button=Cancel").click();
         await waitForOverlaysClosed();
-        await reinstalled(world, false);
-        await reveal($(`[data-grid-key="${REINSTALLED_MOD}"]`));
+        await revealCard();
         await expect($(toggle)).toHaveAttribute("aria-checked", "false");
+        return reinstalled(world, false);
+      },
+    );
+
+    await step(
+      "keep Reinstall disabled across a scroll during purge",
+      async () => {
+        const downloadedAt = disabledMod.mod?.downloadedAt;
+        assert(downloadedAt);
+        const reinstall = '[role="menuitem"]=Reinstall';
+        await expect($(neighbor)).toExist();
+        await $(card).click({ button: "right" });
+        await $(reinstall).click();
+        const confirm = $('[role="alertdialog"]').$("button=Reinstall");
+        await confirm.waitForClickable();
+        await holdNextIpcReply("purge_mod", CHOICES.folder);
+        try {
+          await confirm.click();
+          await browser.waitUntil(ipcReplyHeld);
+          await waitForOverlaysClosed();
+          await scrollPastCard();
+          await revealCard();
+          await $(card).click({ button: "right" });
+          await expect($(reinstall)).toHaveAttribute("aria-disabled", "true");
+          await browser.keys("Escape");
+          await waitForOverlaysClosed();
+        } finally {
+          await releaseHeldIpcReply();
+        }
+        await reinstalled(world, false, new Date(downloadedAt));
       },
     );
 
