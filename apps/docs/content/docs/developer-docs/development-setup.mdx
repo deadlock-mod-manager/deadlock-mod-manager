@@ -277,16 +277,17 @@ pnpm build
 
 ### Core Commands
 
-| Command                  | Description                                         |
-| ------------------------ | --------------------------------------------------- |
-| `pnpm dev`               | Run every workspace's dev task through Turborepo    |
-| `pnpm desktop:dev`       | Start desktop development with CEF                  |
-| `pnpm desktop:dev:light` | Skip external plugins and match sync                |
-| `pnpm api:dev`           | Start API server development                        |
-| `pnpm www:dev`           | Start web app development                           |
-| `pnpm docs:dev`          | Start documentation development                     |
-| `pnpm impeccable`        | Run the Impeccable CLI                              |
-| `pnpm impeccable:detect` | Scan the desktop UI source for design anti-patterns |
+| Command                     | Description                                         |
+| --------------------------- | --------------------------------------------------- |
+| `pnpm dev`                  | Run every workspace's dev task through Turborepo    |
+| `pnpm --filter desktop dev` | Start the desktop app without remote debugging      |
+| `pnpm desktop:dev`          | [Debug the desktop app with CDP](#desktop-runtime)  |
+| `pnpm desktop:dev:light`    | Skip external plugins and match sync                |
+| `pnpm api:dev`              | Start API server development                        |
+| `pnpm www:dev`              | Start web app development                           |
+| `pnpm docs:dev`             | Start documentation development                     |
+| `pnpm impeccable`           | Run the Impeccable CLI                              |
+| `pnpm impeccable:detect`    | Scan the desktop UI source for design anti-patterns |
 
 ### Quality Assurance
 
@@ -327,7 +328,7 @@ For **desktop app development** (most common):
 pnpm api:dev
 
 # Start the desktop app (in another terminal)
-pnpm desktop:dev
+pnpm --filter desktop dev
 ```
 
 Impeccable is installed as a repository-local skill in `.agents/skills/impeccable`
@@ -422,8 +423,8 @@ The desktop app uses Tauri v3 alpha and the [Chromium Embedded Framework (CEF)](
 
 | Command                       | Runtime and purpose                                   |
 | ----------------------------- | ----------------------------------------------------- |
-| `pnpm desktop:dev`            | Start the app with local debugging for Playwright MCP |
 | `pnpm --filter desktop dev`   | Start the app without remote debugging                |
+| `pnpm desktop:dev`            | Start the app with local debugging for Playwright MCP |
 | `pnpm desktop:dev:pair`       | Start two instances side by side to test Squads       |
 | `pnpm --filter desktop build` | Build and bundle the app with Chromium                |
 

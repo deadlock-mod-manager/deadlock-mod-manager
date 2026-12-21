@@ -52,9 +52,9 @@ See [Development with Nix](#development-with-nix) section below for setup instru
 
 #### Desktop runtime
 
-The desktop app uses Tauri v3 alpha and [CEF](https://v3.tauri.app/develop/cef/). `pnpm desktop:dev` and `pnpm --filter desktop build` use the workspace Tauri CLI and the root `Cargo.lock`. The first build downloads Chromium. Run direct Cargo commands such as `cargo check --locked` and `cargo test --locked` from `apps/desktop`.
+The desktop app uses Tauri v3 alpha and [CEF](https://v3.tauri.app/develop/cef/). `pnpm --filter desktop dev` and `pnpm --filter desktop build` use the workspace Tauri CLI and the root `Cargo.lock`. The first build downloads Chromium. Run direct Cargo commands such as `cargo check --locked` and `cargo test --locked` from `apps/desktop`.
 
-`pnpm desktop:dev` opens the Chrome DevTools Protocol (CDP) on `127.0.0.1:9223`. Local processes can control the app and access your real mod library without authentication. Use `pnpm --filter desktop dev` to run without CDP.
+Use `pnpm desktop:dev` only when you need the Chrome DevTools Protocol (CDP). It opens `127.0.0.1:9223` so local processes can control the app and access your real mod library without authentication. Close the app when you finish debugging.
 
 To inspect React renders, set `DMM_REACT_SCAN=1` in the root `.env.local` before starting the dev app. Leave it unset when measuring performance because React Scan adds overhead.
 
@@ -153,7 +153,7 @@ See [Tauri Prerequisites](https://v3.tauri.app/start/prerequisites/) for other d
 
    ```bash
    # For desktop app development (most common)
-   pnpm desktop:dev
+   pnpm --filter desktop dev
 
    # Or for API development
    pnpm api:dev
@@ -262,7 +262,7 @@ For Linux users, we provide a complete Nix flake that sets up your entire develo
 5. **Start developing**:
 
    ```bash
-   pnpm desktop:dev
+   pnpm --filter desktop dev
    ```
 
 #### What's Included in the Nix Environment?
@@ -312,16 +312,17 @@ nix run .#nightly
 
 ### Available Commands
 
-| Command            | Description                         |
-| ------------------ | ----------------------------------- |
-| `pnpm desktop:dev` | Start desktop app development       |
-| `pnpm api:dev`     | Start API server development        |
-| `pnpm build`       | Build all packages and applications |
-| `pnpm lint`        | Run linting checks                  |
-| `pnpm format`      | Format code with oxlint/oxfmt       |
-| `pnpm check-types` | Run TypeScript type checking        |
-| `pnpm db:push`     | Push schema changes to database     |
-| `pnpm db:seed`     | Seed database with initial data     |
+| Command                     | Description                                        |
+| --------------------------- | -------------------------------------------------- |
+| `pnpm --filter desktop dev` | Start the desktop app without CDP                  |
+| `pnpm desktop:dev`          | [Debug the desktop app with CDP](#desktop-runtime) |
+| `pnpm api:dev`              | Start API server development                       |
+| `pnpm build`                | Build all packages and applications                |
+| `pnpm lint`                 | Run linting checks                                 |
+| `pnpm format`               | Format code with oxlint/oxfmt                      |
+| `pnpm check-types`          | Run TypeScript type checking                       |
+| `pnpm db:push`              | Push schema changes to database                    |
+| `pnpm db:seed`              | Seed database with initial data                    |
 
 ## Project Structure
 

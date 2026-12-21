@@ -195,7 +195,7 @@ You need [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), [Bun](https:/
 git clone https://github.com/deadlock-mod-manager/deadlock-mod-manager.git
 cd deadlock-mod-manager
 pnpm install
-pnpm desktop:dev
+pnpm --filter desktop dev
 ```
 
 The desktop app talks to the production API by default, so you don't need a local database to work on it. To run the API, web app, and other services locally, follow the [development setup guide](https://docs.deadlockmods.app/developer-docs/development-setup) (Docker, `.env`, `pnpm db:push`).
@@ -216,7 +216,7 @@ nix develop
 
 # Install dependencies and start
 pnpm install
-pnpm desktop:dev
+pnpm --filter desktop dev
 ```
 
 The Nix environment includes everything you need: Rust, Node.js, pnpm, Docker, system libraries, and all development tools.

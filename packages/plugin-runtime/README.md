@@ -16,7 +16,7 @@ modules remain private.
 
 The desktop host is compiled only with the `plugins` Cargo feature, which is
 off by default for builds. The desktop dev script enables it automatically: run
-`pnpm desktop:dev`, then enable
+`pnpm --filter desktop dev`, then enable
 Plugins in Experimental settings. Build support is reported by
 `get_runtime_bootstrap.features.plugins`; unsupported platforms and CEF report
 false. Generate IPC bindings with `pnpm --filter @deadlock-mods/desktop generate-types`.
