@@ -146,6 +146,8 @@ export const NukeReinstallDialog = ({
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState(false);
   const { state, run, reset, requestCancel, retryFailed } = useNukeReinstall();
+  const profileId = usePersistedStore((store) => store.activeProfileId);
+  const isSwitching = usePersistedStore((store) => store.isSwitching);
   const localMods = usePersistedStore((store) => store.localMods);
   const {
     performInstall,
@@ -159,21 +161,26 @@ export const NukeReinstallDialog = ({
     (mod) => mod.status === ModStatus.Installing,
   );
 
-  const manualInstall = useMutation({
-    mutationKey: ["library-bulk", "reinstall-files"],
+  const reinstall = useMutation({
+    mutationKey: ["library-bulk", "nuke-reinstall"],
     networkMode: "always",
-    mutationFn: (mod: LocalMod) =>
-      performInstall(mod, { entryPoint: "reinstall" }),
+    mutationFn: async (action: "run" | "retry" | LocalMod) => {
+      const store = usePersistedStore.getState();
+      if (store.isSwitching || store.activeProfileId !== profileId) return;
+      if (action === "run") return run();
+      if (action === "retry") return retryFailed();
+      return performInstall(action, { entryPoint: "reinstall" });
+    },
   });
-  const choosingFiles = manualInstall.isPending || currentMod !== null;
-  const busy = state.isRunning || choosingFiles;
+  const busy = state.isRunning || reinstall.isPending || currentMod !== null;
+  const canStart = !busy && !isSwitching;
 
-  if (!open && confirming) setConfirming(false);
+  if ((!open || isSwitching) && confirming) setConfirming(false);
 
   const chooseFiles = (remoteId: string) => {
     const mod = localMods.find((m) => m.remoteId === remoteId);
     if (mod) {
-      manualInstall.mutate(mod);
+      reinstall.mutate(mod);
     }
   };
 
@@ -231,7 +238,7 @@ export const NukeReinstallDialog = ({
 
   const startNuke = () => {
     setConfirming(false);
-    void run();
+    reinstall.mutate("run");
   };
 
   return (
@@ -326,7 +333,7 @@ export const NukeReinstallDialog = ({
                   <div className='divide-y divide-border/50'>
                     {state.mods.map((entry) => (
                       <ModRow
-                        canChooseFiles={!busy && !installing}
+                        canChooseFiles={canStart && !installing}
                         entry={entry}
                         key={entry.remoteId}
                         onChooseFiles={chooseFiles}
@@ -384,7 +391,7 @@ export const NukeReinstallDialog = ({
                   {t("common.cancel")}
                 </Button>
                 <Button
-                  disabled={plan.total === 0}
+                  disabled={!canStart || plan.total === 0}
                   onClick={() => setConfirming(true)}
                   variant='destructive'>
                   {t("nuke.continue")}
@@ -413,7 +420,10 @@ export const NukeReinstallDialog = ({
               </Button>
             )}
             {isFinished && summary.failed > 0 && (
-              <Button disabled={busy} onClick={retryFailed} variant='outline'>
+              <Button
+                disabled={!canStart}
+                onClick={() => reinstall.mutate("retry")}
+                variant='outline'>
                 {t("nuke.retryFailed", { count: summary.failed })}
               </Button>
             )}

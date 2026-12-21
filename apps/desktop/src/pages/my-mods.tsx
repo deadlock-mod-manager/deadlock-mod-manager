@@ -797,7 +797,7 @@ const MyMods = ({
               <DropdownMenuItem
                 className='text-destructive focus:text-destructive'
                 onClick={onOpenReinstall}
-                disabled={mods.length === 0}>
+                disabled={isSwitching || mods.length === 0}>
                 <Radioactive className='h-4 w-4' />
                 {t("nuke.action")}
               </DropdownMenuItem>

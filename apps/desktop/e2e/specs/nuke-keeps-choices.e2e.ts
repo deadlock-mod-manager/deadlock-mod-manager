@@ -32,6 +32,8 @@ import {
 } from "../support/ui";
 
 const expected = { ...ORIGINAL_FILES, loadOrder: NUKE_LOAD_ORDER };
+const nukeMenuItem =
+  '//*[@role="menuitem" and normalize-space()="Nuke & Reinstall"]';
 const fileSelector = () => $('[role="dialog"]:has([data-install-file])');
 const card = `[data-library-mod="${REINSTALLED_MOD}"]`;
 const neighbor = `[data-library-mod="${NUKE_LOAD_ORDER[1]}"]`;
@@ -49,9 +51,7 @@ const scrollPastCard = async () => {
 
 const reviewPlan = async () => {
   await openMenu($('button[aria-label="More actions"]'));
-  await $(
-    '//*[@role="menuitem" and normalize-space()="Nuke & Reinstall"]',
-  ).click();
+  await $(nukeMenuItem).click();
   const dialog = await $('[role="dialog"]');
   await dialog.waitForDisplayed();
   await dialog.$("button=Continue").click();
@@ -95,6 +95,40 @@ describe("Nuke & Reinstall keeps the player's choices", () => {
         await expect($("button=Nuke it")).not.toBeDisplayed();
         await activateProfile(CHOICES.name);
         await expect($("button=Nuke it")).not.toBeDisplayed();
+      },
+    );
+
+    await step(
+      "block Nuke & Reinstall while a profile switch is pending",
+      async () => {
+        await waitForOverlaysClosed();
+        const activeProfile = $('button[aria-label="Active Profile"]');
+        await activeProfile.click();
+        const toggle = $(
+          '[role="switch"][aria-label="Activate Default Profile profile"]',
+        );
+        await toggle.waitForClickable();
+        await holdNextIpcReply("switch_profile", null);
+        try {
+          await toggle.click();
+          await browser.waitUntil(ipcReplyHeld);
+          await browser.keys("Escape");
+          await waitForOverlaysClosed();
+          await expect($(card)).toExist();
+          await openMenu($('button[aria-label="More actions"]'));
+          await expect($(nukeMenuItem)).toHaveAttribute(
+            "aria-disabled",
+            "true",
+          );
+          await browser.keys("Escape");
+          await waitForOverlaysClosed();
+        } finally {
+          await releaseHeldIpcReply();
+        }
+        await expect(activeProfile).toHaveText(
+          expect.stringContaining("Default Profile"),
+        );
+        await activateProfile(CHOICES.name);
       },
     );
 
