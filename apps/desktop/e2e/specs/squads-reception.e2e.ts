@@ -140,6 +140,20 @@ describe("Squads over the DMM API", () => {
       await expect(talon).toBeFocused();
     });
 
+    await step("turning sharing on reaches the DMM API", async () => {
+      await $("#toggle-share-skins").click();
+      await observeUntil(
+        "The last sharing choice sent is on",
+        async () =>
+          requestsTo(
+            await fixtureRequests(world),
+            "PATCH",
+            SQUADS_SYNC_ROUTES.sharesSkins,
+          ).at(-1)?.body,
+        (body) => body === JSON.stringify({ sharesSkins: true }),
+      );
+    });
+
     await closeApplication(world, runtime.processId);
 
     const closed = await readSquadsState(world);
