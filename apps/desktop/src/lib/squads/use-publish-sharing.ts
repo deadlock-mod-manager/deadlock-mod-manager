@@ -1,14 +1,11 @@
-import {
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-} from "@deadlock-mods/common/client-errors";
+import { NotFoundError } from "@deadlock-mods/common/client-errors";
 import { DMM_FRIENDS_SQUAD_ID } from "@deadlock-mods/shared";
 import { hasTokens, onTokenChange } from "@/lib/auth/token";
 import { queryClient } from "@/lib/client";
 import { createLogger } from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
 import {
+  DmmRefusalError,
   dmmSquadsOrigin,
   isDmmSquadsOrigin,
 } from "@/lib/sync/dmm-squads-backend";
@@ -50,11 +47,9 @@ export const usePublishSharing = () =>
         try {
           await setSquadSharesSkins(origin, DMM_FRIENDS_SQUAD_ID, choice);
         } catch (error) {
-          // A refusal, such as an account without Steam, would only repeat.
+          // A refusal the API explains, such as an account without Steam, would only repeat.
           const refused =
-            error instanceof ForbiddenError ||
-            error instanceof NotFoundError ||
-            error instanceof ValidationError;
+            error instanceof DmmRefusalError || error instanceof NotFoundError;
           if (!refused) lastSent = null;
           logger
             .withMetadata({ origin, sharesSkins: choice })

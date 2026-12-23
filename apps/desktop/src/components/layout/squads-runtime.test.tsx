@@ -66,6 +66,8 @@ const initialState = usePersistedStore.getState();
 /** What the DMM API holds for the user, and how it answers. */
 type FakeDmmApi = {
   sharesSkins: boolean;
+  /** Whether the account has a linked Steam account, without which the API refuses. */
+  steamLinked: boolean;
   /** Statuses the next sharing requests get instead of a success. */
   failures: number[];
   sharingRequests: boolean[];
@@ -87,13 +89,19 @@ const answer = (request: Request, body: string): Response => {
   if (request.method === "PATCH" && pathname === SHARING_PATH) {
     const { sharesSkins }: { sharesSkins: boolean } = JSON.parse(body);
     server.sharingRequests.push(sharesSkins);
+    if (!server.steamLinked) {
+      return Response.json(
+        { data: { reason: "steamNotLinked" } },
+        { status: 403 },
+      );
+    }
     const failure = server.failures.shift();
     // A gateway that gives up may still have passed the request on.
     if (failure === undefined || failure === 504) {
       server.sharesSkins = sharesSkins;
     }
     if (failure !== undefined) {
-      return new Response("refused", { status: failure });
+      return new Response("<html></html>", { status: failure });
     }
   }
   if (pathname.endsWith("/v1/loadout")) {
@@ -133,7 +141,12 @@ const start = async () => {
 
 describe("sharing skins with DMM friends", () => {
   beforeEach(async () => {
-    server = { sharesSkins: true, failures: [], sharingRequests: [] };
+    server = {
+      sharesSkins: true,
+      steamLinked: true,
+      failures: [],
+      sharingRequests: [],
+    };
     jest.useFakeTimers();
     await signIn();
     usePersistedStore.setState({
@@ -181,16 +194,20 @@ describe("sharing skins with DMM friends", () => {
     expect(server.sharesSkins).toBe(false);
   });
 
-  it("sends the choice again by itself after the server failed to take it", async () => {
-    server.sharesSkins = false;
-    server.failures = [503];
-    usePersistedStore.setState({ shareSkins: true });
-    await start();
-    expect(server.sharesSkins).toBe(false);
-    await settle(70_000);
-    expect(server.sharingRequests).toEqual([true, true]);
-    expect(server.sharesSkins).toBe(true);
-  });
+  // 200 and 403 here come from something in between, such as a login page or a firewall.
+  it.each([200, 403, 503])(
+    "sends the choice again by itself after an unexplained %d",
+    async (status) => {
+      server.sharesSkins = false;
+      server.failures = [status];
+      usePersistedStore.setState({ shareSkins: true });
+      await start();
+      expect(server.sharesSkins).toBe(false);
+      await settle(70_000);
+      expect(server.sharingRequests).toEqual([true, true]);
+      expect(server.sharesSkins).toBe(true);
+    },
+  );
 
   it("sends a choice switched back after an answer that was lost", async () => {
     usePersistedStore.setState({ shareSkins: true });
@@ -228,17 +245,17 @@ describe("sharing skins with DMM friends", () => {
     expect(server.sharesSkins).toBe(true);
   });
 
-  // 403: no linked Steam account. 200: an answer the app cannot read.
-  it.each([200, 403, 404])(
-    "asks once when the server answers %d without taking the choice",
-    async (status) => {
-      server.failures = [status, status, status];
-      usePersistedStore.setState({ shareSkins: true });
-      await start();
-      await settle(130_000);
-      expect(server.sharingRequests).toEqual([true]);
-    },
-  );
+  it.each([
+    { refusal: "without a linked Steam account", steamLinked: false },
+    { refusal: "when the API lacks the route", steamLinked: true },
+  ])("asks once $refusal", async ({ steamLinked }) => {
+    server.steamLinked = steamLinked;
+    server.failures = [404, 404, 404];
+    usePersistedStore.setState({ shareSkins: true });
+    await start();
+    await settle(130_000);
+    expect(server.sharingRequests).toEqual([true]);
+  });
 
   it("leaves another server's per-squad choices alone", async () => {
     usePersistedStore.setState({
