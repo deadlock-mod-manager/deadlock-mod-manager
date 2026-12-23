@@ -9,8 +9,10 @@ import {
   SettingRow,
   SettingToggleRow,
 } from "@/components/settings/setting-row";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useMatchSync } from "@/hooks/use-match-sync";
 import {
+  matchSyncErrorMessage,
   rawErrorMessage,
   useMatchSyncToggle,
 } from "@/hooks/use-match-sync-toggle";
@@ -157,6 +159,12 @@ export const MatchSyncSettings = () => {
                 ))}
               </ul>
             )}
+            {setAccountExcluded.isError && (
+              <InlineMessage
+                description={matchSyncErrorMessage(setAccountExcluded.error, t)}
+                title={t("matchSync.changeFailed")}
+              />
+            )}
           </div>
 
           <div className='flex flex-col gap-2 border-border/30 border-t pt-4'>
@@ -182,6 +190,12 @@ export const MatchSyncSettings = () => {
                 </Button>
               )}
             </SettingRow>
+            {startFullSync.isError && !running && (
+              <InlineMessage
+                description={matchSyncErrorMessage(startFullSync.error, t)}
+                title={t("matchSync.fullSync.failed")}
+              />
+            )}
             {running && (
               <div className='space-y-1'>
                 <Progress value={quotaUsedPct} />

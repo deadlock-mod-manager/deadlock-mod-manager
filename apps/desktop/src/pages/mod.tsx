@@ -74,7 +74,6 @@ import { useModDownloads } from "@/hooks/use-mod-downloads";
 import { useReportCounts } from "@/hooks/use-report-counts";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import useUninstall from "@/hooks/use-uninstall";
-import { getErrorMessage } from "@/lib/errors";
 import { isLocalMod } from "@/lib/mods/installed-helpers";
 import { getUpdatePercent } from "@/lib/mods/batch-update-progress";
 import { healthByModId, showsDateOutdatedWarning } from "@/lib/mods/mod-health";
@@ -246,10 +245,6 @@ const Mod = () => {
     try {
       setDeleting(true);
       await uninstall(localMod, true);
-    } catch (error) {
-      toast.error(t("mods.deleteError"), {
-        description: getErrorMessage(error),
-      });
     } finally {
       setDeleting(false);
     }
@@ -700,8 +695,10 @@ const Mod = () => {
             onCancelApply={modOptions.cancelApply}
             progress={modOptions.progress}
             onApply={modOptions.apply}
+            applyError={modOptions.applyError}
             fileTree={modOptions.fileTree}
             onApplyFiles={modOptions.applyFileSelection}
+            filesError={modOptions.filesError}
             isSavingFiles={modOptions.isSavingFiles}
             modName={mod.name}
             downloads={modOptions.downloads}

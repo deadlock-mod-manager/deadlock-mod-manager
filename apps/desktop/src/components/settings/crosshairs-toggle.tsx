@@ -1,12 +1,13 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { useGameRunning } from "@/hooks/use-mod-health";
 import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
-import { isTauriError } from "@/types/tauri";
 
 export const CrosshairsToggle = ({
   compact = false,
@@ -22,6 +23,7 @@ export const CrosshairsToggle = ({
     (state) => state.setCrosshairsEnabled,
   );
   const activeCrosshair = usePersistedStore((state) => state.activeCrosshair);
+  const gameRunning = useGameRunning();
 
   const toggleMutation = useMutation({
     mutationFn: async (enabled: boolean) => {
@@ -36,28 +38,45 @@ export const CrosshairsToggle = ({
     },
     onSuccess: (_, enabled) => {
       setCrosshairsEnabled(enabled);
-      if (!enabled) {
-        toast.success(t("crosshairs.removedRestart"));
-      } else if (activeCrosshair) {
-        toast.success(t("crosshairs.appliedRestart"));
-      }
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
     meta: { skipGlobalErrorHandler: true },
-    onError: (error) => {
-      logger.errorOnly(error);
-      if (isTauriError(error) && error.kind === "gameRunning") {
-        toast.error(t("crosshairs.stopGameBeforeChange"));
-        return;
-      }
-      toast.error(t("crosshairs.toggleError"), {
-        description: getErrorMessage(error),
-      });
-    },
+    onError: (error) => logger.errorOnly(error),
   });
 
   const handleToggle = (checked: boolean) => {
     toggleMutation.mutate(checked);
+  };
+
+  const message = () => {
+    const { error, isSuccess } = toggleMutation;
+    if (gameRunning || isGameRunningError(error)) {
+      return (
+        <InlineMessage
+          title={t("crosshairs.stopGameBeforeChange")}
+          tone={gameRunning ? "note" : "error"}
+        />
+      );
+    }
+    if (error) {
+      return (
+        <InlineMessage
+          description={getErrorMessage(error)}
+          title={t("crosshairs.toggleError")}
+        />
+      );
+    }
+    if (!isSuccess || (crosshairsEnabled && !activeCrosshair)) return null;
+    return (
+      <InlineMessage
+        title={t(
+          crosshairsEnabled
+            ? "crosshairs.appliedRestart"
+            : "crosshairs.removedRestart",
+        )}
+        tone='note'
+      />
+    );
   };
 
   return (
@@ -68,8 +87,9 @@ export const CrosshairsToggle = ({
           ? "crosshairs.toggleHint"
           : "settings.customCrosshairsDescription",
       )}
-      disabled={toggleMutation.isPending}
+      disabled={toggleMutation.isPending || gameRunning}
       id='toggle-setting-crosshairs'
+      notes={message()}
       onCheckedChange={handleToggle}
       title={t("settings.customCrosshairs")}
     />

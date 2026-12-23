@@ -860,8 +860,6 @@
         "saveFailed": "Couldn't save the file"
       },
       "copy": "Copy",
-      "copied": "Copied to the clipboard",
-      "copyFailed": "Couldn't copy to the clipboard",
       "loading": "Building the share code…",
       "failed": "Couldn't build the share code"
     },
@@ -913,7 +911,6 @@
       "handEdited_one": "{{count}} line was edited by hand since the mod manager wrote it ({{keys}}). Re-applying puts the config's value back.",
       "handEdited_other": "{{count}} lines were edited by hand since the mod manager wrote them ({{keys}}). Re-applying puts the config's values back.",
       "reapply": "Re-apply now",
-      "reapplied": "Config written to gameinfo.gi",
       "reapplyFailed": "Couldn't re-apply the config",
       "foreignAlso": "{{tool}}'s performance config is also in gameinfo.gi.",
       "foreignAlsoLabelled": "{{tool}}'s performance config ({{label}}) is also in gameinfo.gi.",
@@ -1229,7 +1226,6 @@
     "assignCurrent": "Detected as {{hero}}",
     "assignUnrecognized": "No hero",
     "assignRemoved": "Removed",
-    "assignSuccess": "{{mod}} is now listed under {{hero}}",
     "randomizer": {
       "title": "Skin randomizer",
       "inactiveSummary": "Off, skins stay as you set them",
@@ -2926,10 +2922,8 @@
       "replaceTitle": "Choose a replacement file",
       "replaceImageHint": "Pick a PNG or JPG. It's cropped and re-encoded into this texture.",
       "replaceFileHint": "Pick a .{{ext}} file to swap in.",
-      "replaced": "Replaced {{file}}",
       "replaceFailed": "Couldn't replace that file.",
       "revert": "Revert",
-      "reverted": "Reverted {{file}}",
       "revertFailed": "Couldn't revert that file.",
       "workspacePending": "Preparing the editable copy of this skin…",
       "workspaceFailed": "Couldn’t prepare this skin for editing. You can still preview it. Retry to edit and export.",
@@ -3476,7 +3470,6 @@
     "backingUpOne": "Backing up {{name}}",
     "nothingBackedUp": "Nothing was backed up",
     "backupError": "Couldn't back up. Check your connection and try again.",
-    "deleted": "Deleted the backup of {{name}}",
     "deleteError": "Couldn't delete the backup. Try again.",
     "emptyTitle": "No backups yet",
     "emptyDescription": "Back up a profile from the On this PC tab to restore it on another PC or after a reinstall.",
@@ -3769,7 +3762,6 @@
       "changelogTitle_other": "What's new since your install ({{count}} updates)",
       "skip": "Skip this update",
       "skipDescription": "Hide this update until the author publishes a newer one",
-      "skipped": "Skipped the update for {{name}}",
       "chooseFiles": "None of these files match the one you installed. Pick the ones to update to"
     },
     "copyModList": "Copy mod list",
@@ -4312,14 +4304,12 @@
       "deleteConfirmTitle": "Delete mod file?",
       "deleteConfirmBody": "This will permanently delete \"{{name}}\" from your addons folder. This action cannot be undone.",
       "deleteConfirmAction": "Delete",
-      "deleteSuccess": "Deleted {{name}}",
       "deleteError": "Failed to delete {{name}}",
       "openError": "Failed to open file location",
       "deleteAll": "Delete all",
       "deleteAllConfirmTitle": "Delete all unrecognized mod files?",
       "deleteAllConfirmBody": "This will permanently delete {{count}} mod file(s) from your addons folder. This action cannot be undone.",
       "deleteAllConfirmAction": "Delete all",
-      "deleteAllSuccess": "Deleted {{count}} unrecognized mod file(s)",
       "deleteAllError": "Failed to delete some mod files"
     }
   },
@@ -4340,7 +4330,6 @@
     "openProfileError": "Failed to open the GameBanana profile",
     "copyDiscordUsername": "Copy Discord username",
     "joinDiscordServer": "Join Discord server",
-    "discordCopied": "Copied {{username}} to the clipboard",
     "openContactError": "Failed to open this link",
     "commission": "Commission",
     "commissionNudge": "Get a custom mod",
@@ -4611,7 +4600,9 @@
     "retry": "Retry",
     "dismiss": "Dismiss",
     "notFound": "Not found",
-    "failedToOpenFolder": "Failed to open folder"
+    "failedToOpenFolder": "Failed to open folder",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy to the clipboard"
   },
   "squads": {
     "page": {
@@ -4826,8 +4817,6 @@
         "load": "Your next match loads it",
         "keep": "It stays after you close the game"
       },
-      "hotSwapEnabledToast": "Skins now change between matches",
-      "hotSwapEnabledToastBody": "Pick a skin on Hero Skins and it shows up in your next match.",
       "hotSwapConfirmRisks": {
         "penalty": "Modified map files may not be safe in matchmaking. Use at your own risk.",
         "tested": "This has only been tested in private matches.",
@@ -5654,7 +5643,6 @@
     "fileserverDefault": "Standard download link from the API",
     "fileserverAutoTitle": "Automatic",
     "fileserverAuto": "Faster GameBanana mirror, standard link as fallback",
-    "fileserverPreferenceSaved": "Network preference saved",
     "segmentedDownloads": "Faster downloads (experimental)",
     "segmentedDownloadsDescription": "Downloads large files in 4 parts at once from the same server, using up to four connections. Helps most when you're far from GameBanana's file servers. Falls back to a normal download if the server doesn't support it.",
     "segmentedDownloadsSyncFailed": "Could not change the download setting. Try again.",
@@ -5734,8 +5722,6 @@
     "currentGamePath": "Current Game Path",
     "browseGamePath": "Browse",
     "autoDetectGamePath": "Auto-Detect",
-    "gamePathSet": "Game path set",
-    "gamePathAutoDetected": "Game path auto-detected",
     "invalidGamePath": "Invalid game path. Please select a valid Deadlock installation folder.",
     "macBottlePathHint": "On a Mac, Steam and Deadlock are usually inside your CrossOver, Highball or Whisky bottle, under drive_c. If Mac Steam runs Deadlock for you, choose the Mac Steam folders instead. Press Cmd+Shift+. in the folder picker to show hidden folders such as Library.",
     "steamPath": "Steam Path",
@@ -5744,7 +5730,6 @@
     "steamPathAutoDetected": "Using auto-detected Steam installation",
     "currentSteamPath": "Custom Steam Path",
     "browseSteamPath": "Browse for Steam folder",
-    "steamPathSet": "Steam path set",
     "invalidSteamPath": "Invalid Steam path. Please select a valid Steam installation folder.",
     "steamPathToggleFailed": "Failed to update Steam path settings",
     "downloadCacheLocation": "Download cache location",
@@ -5827,7 +5812,6 @@
     "deleteBackup": "Delete",
     "deleteBackupConfirm": "Are you sure you want to delete this backup?",
     "deleteBackupConfirmAction": "Delete",
-    "backupDeleted": "Backup deleted",
     "backupDeleteFailed": "Failed to delete backup",
     "backupListFailed": "Could not load your backups",
     "openBackupsFolder": "Open Backups Folder",
@@ -5880,9 +5864,6 @@
     "selectType": "Select a type",
     "description": "Description",
     "addSetting": "Add Setting",
-    "settingCreated": "Setting created",
-    "settingUpdated": "Setting updated",
-    "settingRemoved": "Setting removed",
     "copiedToClipboard": "Copied to clipboard",
     "commandKeyRequired": "Command key is required",
     "commandValueRequired": "Command value is required",
@@ -5931,7 +5912,6 @@
     "autoexecLibrarySearchPlaceholder": "Search commands...",
     "autoexecLibraryEmpty": "No commands match your search.",
     "autoexecCommandAdd": "Add",
-    "autoexecCommandAdded": "Command added to config. Save to apply.",
     "autoexecCommandAddedBadge": "Added",
     "outdatedConvarBadge": "Outdated",
     "outdatedConvarTooltip": "The current Deadlock build no longer has this setting, so the game ignores it.",
@@ -5947,7 +5927,6 @@
     "autoexecClearConfirmTitle": "Clear Autoexec Config?",
     "autoexecClearConfirmBody": "This will remove all commands from your autoexec.cfg. The managed map section will be restored automatically.",
     "autoexecClearConfirmAction": "Clear Config",
-    "autoexecCleared": "Autoexec config cleared.",
     "autoexecCategories": {
       "all": "All",
       "performance": "Performance",
@@ -6243,7 +6222,6 @@
     "removeDmmPathsOnExitDescription": "Removes DMM's paths from gameinfo.gi after you quit. Custom settings and other tools' mod paths are kept. Launching modded from here adds DMM's paths back. Only works while the mod manager is open.",
     "autoFixMods": "Fix mods automatically before launch",
     "autoFixModsDescription": "Before launching, apply verified fixes to enabled mods made for an older game version. Your mod files are never changed.",
-    "dmmPathsRemovedOnExit": "Deadlock closed. DMM mod paths removed.",
     "dmmPathsRemovalFailed": "Couldn't remove DMM mod paths after Deadlock closed",
     "dmmPathsRemovalFailedDescription": "Your game config was kept. Check it in Settings → Game.",
     "showModUpdateBadges": "Mod update badges",
@@ -6258,7 +6236,9 @@
     "multipleSkins": "Allow several skins per hero",
     "multipleSkinsDescription": "Picking a skin adds it instead of replacing the one already on. Only useful for skins that change different parts of a hero. Two full skins will fight over the same files.",
     "heroExtras": "Sort sounds and weapon skins by hero",
-    "heroExtrasDescription": "Try to match weapon skins, ability sounds and voice lines to a hero and list them there too. This is a guess more often than a skin's hero is, so use \"Assign Mod\" on the page to correct it."
+    "heroExtrasDescription": "Try to match weapon skins, ability sounds and voice lines to a hero and list them there too. This is a guess more often than a skin's hero is, so use \"Assign Mod\" on the page to correct it.",
+    "gamePathNotFound": "Couldn't find your Deadlock installation. Choose the folder yourself.",
+    "restartFailed": "Couldn't restart the app. Quit it, then open it again."
   },
   "featureFlags": {
     "title": "Experimental Features",
@@ -6372,7 +6352,6 @@
     "resetToVanilla": "Reset to Vanilla",
     "validateConfiguration": "Validate Configuration",
     "openInEditor": "Open in Editor",
-    "backupCreatedSuccess": "gameinfo.gi backup created",
     "backupFailed": "Couldn't back up gameinfo.gi",
     "restoreSuccess": "gameinfo.gi restored from backup",
     "restoreFailed": "Couldn't restore gameinfo.gi",
@@ -6381,7 +6360,6 @@
     "resetFailed": "Failed to reset gameinfo.gi to vanilla",
     "validationPassed": "gameinfo.gi validation passed",
     "validationFailed": "gameinfo.gi validation failed",
-    "openedInEditor": "Opened gameinfo.gi with system editor",
     "openEditorFailed": "Couldn't open gameinfo.gi",
     "confirmRestore": "Are you sure you want to restore gameinfo.gi from backup? This will overwrite the current file.",
     "confirmReset": "Are you sure you want to reset gameinfo.gi to vanilla state? This will remove all mod configurations and restore the original game settings."
@@ -6680,7 +6658,6 @@
     "copyright": "Not affiliated with Valve. Deadlock, and the Deadlock logo are registered trademarks of Valve Corporation.",
     "resetOnboarding": "Reset Onboarding",
     "resetOnboardingDescription": "Show the onboarding wizard again on next launch.",
-    "resetOnboardingSuccess": "Onboarding will be shown on next launch",
     "resetFeatureTips": "Reset Feature Tips",
     "resetFeatureTipsDescription": "Show feature tips again, including ones you dismissed.",
     "resetFeatureTipsSuccess": "Feature tips will show again"
@@ -6973,7 +6950,6 @@
       "deleteConfirmTitle": "Delete {{name}}?",
       "deleteConfirmBody": "This permanently deletes \"{{name}}\" from this profile's addons folder. This can't be undone.",
       "deleteConfirmAction": "Delete",
-      "deleted": "Deleted {{name}}",
       "deleteError": "Couldn't delete {{name}}",
       "quarantined": "Moved {{name}} to quarantine",
       "quarantinedDescription": "The game won't load it from the profile's .dmm-quarantine folder. Move it back to use it again.",
@@ -6988,7 +6964,6 @@
     "analysisSuccessAllIdentified": "Analysis complete! All {{identified}} addon(s) were automatically identified and added to current profile",
     "analysisWarning": "Analysis complete! Found {{count}} addon(s) with {{errors}} error(s)",
     "analysisError": "Failed to analyze local addons",
-    "registrationError": "Could not register {{modName}}",
     "registrationErrorDetail": "Could not register {{modName}}: {{error}}",
     "restoreFromRecordsInterrupted": "DMM's records list this mod, but restoring it was interrupted. Run Analyze Local Addons again.",
     "foundAddons": "Found Addons",
@@ -7003,7 +6978,6 @@
     "vpkContents": "VPK Contents",
     "files": "files",
     "noEntriesFound": "No entries found in VPK file",
-    "noAddonSelected": "No addon selected",
     "failedToAddModToLibrary": "Failed to add mod to library",
     "alreadyInLibrary": "{{fileName}} is already in your library.",
     "addToLibraryTitle": "Add to Library",
@@ -7141,7 +7115,6 @@
     "copyCommand": "Copy command",
     "commandCopied": "Command copied to clipboard",
     "autoTuningDocs": "Read more in the troubleshooting guide",
-    "copied": "Diagnostics copied to clipboard",
     "runAgain": "Run again",
     "checks": {
       "network": "Network adapter",
@@ -8384,7 +8357,6 @@
         "noError": "It didn't report an error.",
         "restart": "Restart",
         "copyDetails": "Copy details",
-        "copied": "Copied the error details",
         "copyFailed": "Couldn't copy the error details"
       },
       "noPage": {
@@ -8444,7 +8416,6 @@
         "action": "Remove plugin",
         "title": "Remove {{name}}?",
         "body": "Uninstalls the plugin and deletes its data and access. Install it again to restore it.",
-        "done": "Removed {{name}}.",
         "failed": "Couldn't remove the plugin"
       },
       "toggleFailed": "Couldn't change the plugin state",
@@ -8519,11 +8490,9 @@
         "noTestProfiles": "Create a profile other than the default one first.",
         "notChosen": "Not chosen yet",
         "unknownProfile": "Missing profile ({{folder}})",
-        "grantSaved": "Updated access for {{name}}.",
         "grantFailed": "Couldn't update access",
         "clearConfirmTitle": "Clear the data {{name}} saved?",
         "clearConfirmBody": "Deletes everything in its private store ({{size}}). The plugin restarts with empty storage.",
-        "cleared": "Cleared the data {{name}} saved.",
         "clearFailed": "Couldn't clear the plugin's data",
         "revokeAll": "Revoke all access",
         "revokeConfirmTitle": "Revoke all access for {{name}}?",
@@ -8717,7 +8686,6 @@
       "installing": "Installing…",
       "chooseArchive": "Choose a plugin archive",
       "archiveFilter": "Plugin archive",
-      "installed": "Installed {{name}} {{version}}.",
       "installFailed": "Couldn't install the plugin",
       "loadFailed": "Couldn't load plugins: {{message}}",
       "sections": {
@@ -8779,7 +8747,6 @@
         "remove": "Remove",
         "removeConfirmTitle": "Remove {{name}}?",
         "removeConfirmBody": "Uninstalls the plugin and deletes its access and private data. Builds it already deployed stay in their profile as ordinary mods.",
-        "removed": "Removed {{name}}.",
         "removeFailed": "Couldn't remove the plugin",
         "emptyTitle": "No plugins installed yet",
         "emptyBody": "Install one from a file or browse the catalog. You choose what it can touch before it runs."
@@ -8905,7 +8872,6 @@
     "updatedBody": "Patches can break mods. If something looks off in game, check My Mods for updates.",
     "reapply": "Re-apply mods",
     "reapplying": "Re-applying",
-    "reapplied": "Mods re-applied. They'll load next time you start Deadlock.",
     "reapplyFailed": "Couldn't re-apply your mods",
     "patchNotes": "Patch notes",
     "dismiss": "Dismiss"
@@ -8968,7 +8934,8 @@
     "consentGiven": "Consent granted",
     "consentMissing": "Waiting for consent",
     "inspect": "Inspect local mod data",
-    "reset": "Reset local data"
+    "reset": "Reset local data",
+    "simulateMatchSyncFailed": "Couldn't simulate match sync"
   },
   "developer": {
     "shards": {
@@ -8999,7 +8966,6 @@
       "resyncSuccess": "Shards and gameinfo.gi search paths rewritten.",
       "resyncFailed": "Couldn't resync the shards",
       "copyJson": "Copy JSON",
-      "copied": "Diagnostics copied to clipboard.",
       "copyFailed": "Couldn't copy the diagnostics",
       "unavailable": "No shard diagnostics available."
     }
@@ -9009,9 +8975,6 @@
     "openInGame": "Open Location in Game",
     "urlCopied": "URL copied to clipboard!",
     "failedToCopyUrl": "Failed to copy URL to clipboard",
-    "noUrlAvailable": "No URL available for this mod",
-    "openedGameFolder": "Opened game folder",
-    "openedModInGame": "Opened mod files in game folder",
     "failedToOpenGameFolder": "Failed to open game folder",
     "failedToOpenModInGame": "Failed to show mod in game",
     "select": "Select",
@@ -9035,10 +8998,8 @@
     "editProfile": "Edit Profile",
     "editDescription": "{{profileName}}",
     "update": "Update",
-    "updating": "Updating...",
     "name": "Name",
     "namePlaceholder": "Enter profile name",
-    "nameRequired": "Profile name is required",
     "nameAlreadyExists": "A profile with this name already exists",
     "description": "Description",
     "descriptionPlaceholder": "Optional description for this profile",
@@ -9059,9 +9020,6 @@
     "switchFailed": "Could not switch profiles",
     "createSuccess": "Profile '{{profileName}}' created",
     "createError": "Failed to create profile",
-    "updateSuccess": "Profile '{{profileName}}' updated",
-    "updateError": "Failed to update profile",
-    "deleteSuccess": "Profile '{{profileName}}' deleted",
     "deleteError": "Failed to delete profile",
     "deleteInstalling": "A mod is still being installed in this profile, try again in a moment",
     "sync": "Sync Profiles",
@@ -9070,10 +9028,8 @@
     "shareSuccess": "Profile shared",
     "shareError": "Failed to share profile",
     "shareNoMods": "Cannot share profile: no mods are enabled",
-    "noHardwareIdOrVersion": "Cannot share profile: hardware ID or version information is missing",
     "shareInstructions": "Share this Profile ID with your friends so they can import your mod profile:",
     "profileId": "Profile ID",
-    "profileIdCopied": "Profile ID copied to clipboard!",
     "profileIdCopyError": "Failed to copy Profile ID",
     "import": "Import Profile",
     "importing": "Importing...",
@@ -9087,7 +9043,6 @@
     "submissionTypeMod": "Mod",
     "submissionTypeSound": "Sound",
     "profileIdPlaceholder": "Enter Profile ID (e.g., abc123def456)",
-    "profileIdRequired": "Profile ID is required",
     "importError": "Failed to import profile. Please check the Profile ID and try again.",
     "includedMods": "Included Mods",
     "noModsIncluded": "No mods are included in this profile",
@@ -9149,7 +9104,6 @@
       "step4Glitch": "If you notice any visual glitches, try disconnecting and running {{mapCommand}} again to fix it.",
       "step5Status": "Type \"status\" in the console and copy your SteamID, the part in square brackets (e.g. [1234567890]), including the brackets.",
       "step6Share": "Share your SteamID like \"status [your_steamid]\" so others can connect to your custom map server. Enjoy!",
-      "copied": "Copied!",
       "mapNameFallback": "Check the mod description for the map name to use with this command.",
       "launchMap": "Launch Map",
       "launchingMap": "Launching...",
@@ -9286,7 +9240,6 @@
     "loadFirst": "Load this mod before its requirement"
   },
   "reports": {
-    "reportSubmitted": "Report submitted",
     "reportFailed": "Failed to submit report",
     "thankYou": "Thank You!",
     "thankYouDescription": "Thank you for letting the community know!",
@@ -9306,13 +9259,14 @@
     "yesItsBroken": "Yes, it's broken",
     "reportBroken": "Report as broken",
     "brokenReportsCount_one": "{{count}} broken report",
-    "brokenReportsCount_other": "{{count}} broken reports"
+    "brokenReportsCount_other": "{{count}} broken reports",
+    "openIssuesFailed": "Couldn't open the issues page"
   },
   "crosshairs": {
     "title": "Crosshairs",
     "currentCrosshair": "Your crosshair",
     "toggleHint": "Close Deadlock before applying changes. Turn off to restore your previous settings.",
-    "currentDescription": "Applied as your game default. Individual hero overrides are preserved.",
+    "currentDescription": "Applied as your game default. Deadlock loads it at launch. Individual hero overrides are preserved.",
     "pausedDescription": "Custom crosshairs are off. Enable them to use your selection.",
     "restorePrevious": "Restore previous settings",
     "recentlyUsed": "Recently used",
@@ -9341,10 +9295,8 @@
     "currentlyActive": "Currently Active",
     "remove": "Remove",
     "removeFromHistory": "Remove from history",
-    "removedFromHistory": "Crosshair removed from history",
     "appliedRestart": "Crosshair applied. Launch Deadlock to use it.",
     "removedRestart": "Custom crosshair removed. Previous crosshair settings restored.",
-    "disabledError": "Custom crosshairs are disabled. Enable them in settings to apply crosshairs.",
     "toggleError": "Failed to toggle custom crosshairs",
     "stopGameBeforeDisable": "Stop Deadlock before disabling custom crosshairs.",
     "stopGameBeforeChange": "Close Deadlock before changing custom crosshairs.",
@@ -9386,7 +9338,6 @@
         "title": "Import Crosshair Settings",
         "description": "Paste your citadel crosshair format settings below to import them into the form.",
         "placeholder": "citadel_crosshair_color_r 255; citadel_crosshair_color_g 255; citadel_crosshair_color_b 255; citadel_crosshair_pip_border true; ...",
-        "success": "Crosshair settings imported",
         "emptyError": "Please paste crosshair settings to import",
         "parseError": "Failed to parse crosshair settings. Please check the format and try again."
       }
@@ -9419,7 +9370,6 @@
       "pipBorder": "Pip Border",
       "pipGapStatic": "Pip Gap Static",
       "hero": "Hero",
-      "commandCopied": "Console command copied to clipboard!",
       "commandCopyFailed": "Failed to copy console command"
     }
   },
@@ -9557,7 +9507,6 @@
     "resetAll": "Reset all",
     "discardChanges": "Discard",
     "saveTemplates": "Save changes",
-    "templatesSaved": "Discord status saved",
     "parts": {
       "largeImage": "Large image",
       "smallImage": "Small image",
@@ -9684,7 +9633,6 @@
     "notCheckedYet": "Not checked yet",
     "checkNow": "Check now",
     "unpair": "Unlink",
-    "unpaired": "Remote Install unlinked",
     "unpairFailed": "Could not unlink Remote Install",
     "statusLinked": "Linked",
     "statusError": "Check failed",
@@ -9870,7 +9818,6 @@
     "detecting": "Looking for installed mod managers…",
     "detected": "Detected",
     "notDetected": "Not found",
-    "notFoundPick": "{{source}} was not found automatically. Choose its data folder.",
     "pickManagerFolder": "Choose the {{source}} data folder",
     "chooseManagerFolder": "Choose {{source}} folder…",
     "pickBundle": "Open a mod-interchange.json",
@@ -9919,15 +9866,12 @@
     "unrecognizedHint_one": "{{count}} mod has no GameBanana link.",
     "unrecognizedHint_other": "{{count}} mods have no GameBanana link.",
     "analyze": "Analyze",
-    "analyzeResult_one": "Found a match for {{count}} mod",
-    "analyzeResult_other": "Found matches for {{count}} mods",
     "analyzeFailed": "Couldn't look up GameBanana matches",
     "suggestion": "Looks like {{name}} ({{certainty}}% match)",
     "useSuggestion": "Use",
     "noMatch": "No match found. Paste the GameBanana link below.",
     "linkPlaceholder": "GameBanana link or ID",
     "link": "Link",
-    "linked": "Linked to {{name}}",
     "linkFailed": "Couldn't link the mod to GameBanana",
     "linkedBadge": "Linked: {{name}}",
     "invalidReference": "That is not a GameBanana mod or sound link",
@@ -10090,8 +10034,7 @@
     "recovery": {
       "outdated": "This search was started by an older version of the app and can't continue.",
       "error": "Something went wrong with this search.",
-      "restore": "Put my mods back",
-      "forget": "Forget it"
+      "restore": "Put my mods back"
     },
     "toasts": {
       "restored": "Your mods are back the way they were.",
@@ -10181,9 +10124,6 @@
       "addonFiles": "Files in your addons folder changed recently."
     },
     "toasts": {
-      "modsDisabled_zero": "Those mods were already off",
-      "modsDisabled_one": "Disabled {{count}} mod",
-      "modsDisabled_other": "Disabled {{count}} mods",
       "disableFailed": "Couldn't disable those mods. You can turn them off in My Mods."
     },
     "settings": {
@@ -10576,7 +10516,6 @@
     "playingWithYou": "Playing with you",
     "noSteam": "{{status}}, hasn't linked Steam",
     "remove": "Remove {{name}}",
-    "removed": "Removed {{name}} from your friends.",
     "status": {
       "online": "Online",
       "offline": "Offline",
@@ -10684,7 +10623,6 @@
     "openFailed": "Could not open your browser. Try again.",
     "linked": "{{provider}} is now linked to your account.",
     "alreadyLinked": "{{provider}} is already linked to your account.",
-    "cancelled": "Linking {{provider}} was cancelled.",
     "expired": "Linking {{provider}} took too long. Try again.",
     "failed": "Could not link {{provider}}. Try again.",
     "failedDiscord": "Could not link Discord. Check that your Discord email is verified, then try again.",

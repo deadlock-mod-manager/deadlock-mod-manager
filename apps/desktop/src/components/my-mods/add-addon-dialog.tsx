@@ -14,14 +14,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { AlertTriangle } from "@deadlock-mods/ui/icons";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ModMetadataForm, {
   type ModMetadata,
   type ModMetadataFormHandle,
 } from "@/components/mod-creation/mod-metadata-form";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useModProcessor } from "@/hooks/use-mod-processor";
 import { getErrorMessage } from "@/lib/errors";
 import {
@@ -29,6 +30,7 @@ import {
   MOD_CATEGORY_ORDER,
   ModCategory,
 } from "@/lib/constants";
+import logger from "@/lib/logger";
 import type { LocalAddonInfo } from "@/types/mods";
 
 interface AddAddonDialogProps {
@@ -44,13 +46,12 @@ export const AddAddonDialog = ({
 }: AddAddonDialogProps) => {
   const { t } = useTranslation();
   const { processLocalAddon } = useModProcessor();
-  const [isProcessing, setIsProcessing] = useState(false);
   const [category, setCategory] = useState(ModCategory.SKINS);
   const [initialMeta, setInitialMeta] = useState<
     Partial<ModMetadata> | undefined
   >(undefined);
   const metaRef = useRef<ModMetadataFormHandle>(null);
-  // A second click lands before isProcessing re-renders the button disabled.
+  // A second click lands before isPending re-renders the button disabled.
   const submitting = useRef(false);
 
   // Reset form when addon changes
@@ -66,39 +67,37 @@ export const AddAddonDialog = ({
     }
   }, [addon]);
 
-  const handleAdd = async () => {
-    if (!addon) {
-      toast.error(t("addons.noAddonSelected"));
-      return;
-    }
-    if (submitting.current) return;
-    submitting.current = true;
-
-    try {
-      const metadata = await metaRef.current?.validateAndGet();
-      if (!metadata) {
-        return;
-      }
-
-      setIsProcessing(true);
-      // Use a custom processMod for already-installed local addons
-      await processLocalAddon(metadata, category, addon);
-      onOpenChange(false);
-    } catch (error) {
-      console.error("Failed to add mod:", error);
-      toast.error(t("addons.failedToAddModToLibrary"), {
-        description: getErrorMessage(error),
-      });
-    } finally {
+  const addMod = useMutation({
+    mutationFn: (request: { metadata: ModMetadata; addon: LocalAddonInfo }) =>
+      processLocalAddon(request.metadata, category, request.addon),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: () => onOpenChange(false),
+    onError: (error) => {
+      logger.withError(error).error("Failed to add an analyzed file as a mod");
+    },
+    onSettled: () => {
       submitting.current = false;
-      setIsProcessing(false);
-    }
-  };
+    },
+  });
 
   if (!addon) return null;
 
+  const handleAdd = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    const metadata = await metaRef.current?.validateAndGet();
+    if (metadata) addMod.mutate({ metadata, addon });
+    else submitting.current = false;
+  };
+
+  const changeOpen = (next: boolean) => {
+    if (addMod.isPending) return;
+    addMod.reset();
+    onOpenChange(next);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className='max-w-2xl'>
         <DialogHeader>
           <DialogTitle>{t("addons.addToLibraryTitle")}</DialogTitle>
@@ -148,15 +147,24 @@ export const AddAddonDialog = ({
           </div>
         </div>
 
+        {addMod.isError && (
+          <InlineMessage
+            description={getErrorMessage(addMod.error)}
+            title={t("addons.failedToAddModToLibrary")}
+          />
+        )}
+
         <div className='flex justify-end gap-2 mt-6'>
           <Button
             variant='ghost'
-            onClick={() => onOpenChange(false)}
-            disabled={isProcessing}>
+            onClick={() => changeOpen(false)}
+            disabled={addMod.isPending}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={handleAdd} disabled={isProcessing}>
-            {isProcessing ? t("addons.adding") : t("addons.addToLibraryTitle")}
+          <Button onClick={handleAdd} disabled={addMod.isPending}>
+            {addMod.isPending
+              ? t("addons.adding")
+              : t("addons.addToLibraryTitle")}
           </Button>
         </div>
       </DialogContent>

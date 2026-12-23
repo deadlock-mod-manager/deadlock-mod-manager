@@ -15,6 +15,8 @@ import { useTranslation } from "react-i18next";
 import { ChangeRow } from "@/components/plugins/page/change-row";
 import { updateChanges } from "@/components/plugins/page/update-changes";
 import { PluginTile } from "@/components/plugins/plugin-identity";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { getErrorMessage } from "@/lib/errors";
 import {
   applyExternalPluginUpdate,
@@ -42,11 +44,13 @@ export const UpdateSheet = ({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { added, kept, removed } = updateChanges(plugin, update);
+  const shown = useShownRef(open);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: EXTERNAL_PLUGINS_QUERY_KEY });
   const reportFailure = (titleKey: string) => (error: Error) => {
     logger.errorOnly(error);
+    if (shown.current) return;
     toast.error(t(titleKey), { description: getErrorMessage(error) });
   };
 
@@ -78,8 +82,17 @@ export const UpdateSheet = ({
 
   const busy = apply.isPending || discard.isPending;
 
+  const clearFailure = () => {
+    apply.reset();
+    discard.reset();
+  };
+  const changeOpen = (next: boolean) => {
+    if (!busy) clearFailure();
+    onOpenChange(next);
+  };
+
   return (
-    <Sheet onOpenChange={onOpenChange} open={open}>
+    <Sheet onOpenChange={changeOpen} open={open}>
       <SheetContent
         aria-describedby={undefined}
         className='flex w-[480px] max-w-full flex-col gap-0 border-0 bg-card p-0 shadow-[inset_1px_0_0_0_hsl(var(--border))] sm:max-w-[480px]'
@@ -114,7 +127,7 @@ export const UpdateSheet = ({
           <button
             aria-label={t("plugins.page.update.close")}
             className='flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-muted-foreground hover:bg-foreground/5 hover:text-foreground'
-            onClick={() => onOpenChange(false)}
+            onClick={() => changeOpen(false)}
             type='button'>
             <XIcon size={16} />
           </button>
@@ -171,20 +184,40 @@ export const UpdateSheet = ({
             {t("plugins.page.update.note", { version: plugin.version })}
           </p>
         </div>
-        <div className='flex shrink-0 items-center justify-end gap-2.5 border-border border-t px-6 pt-[13px] pb-[14px]'>
-          <PageButton
-            disabled={busy}
-            onClick={() => discard.mutate()}
-            variant='outline'>
-            {t("plugins.page.update.keep", { version: plugin.version })}
-          </PageButton>
-          <PageButton
-            disabled={busy}
-            onClick={() => apply.mutate()}
-            variant='primary'>
-            <ArrowCircleUpIcon />
-            {t("plugins.page.update.allow")}
-          </PageButton>
+        <div className='flex shrink-0 flex-col gap-2.5 border-border border-t px-6 pt-[13px] pb-[14px]'>
+          {apply.isError && (
+            <InlineMessage
+              description={getErrorMessage(apply.error)}
+              title={t("plugins.page.update.applyFailed")}
+            />
+          )}
+          {discard.isError && (
+            <InlineMessage
+              description={getErrorMessage(discard.error)}
+              title={t("plugins.page.update.discardFailed")}
+            />
+          )}
+          <div className='flex items-center justify-end gap-2.5'>
+            <PageButton
+              disabled={busy}
+              onClick={() => {
+                clearFailure();
+                discard.mutate();
+              }}
+              variant='outline'>
+              {t("plugins.page.update.keep", { version: plugin.version })}
+            </PageButton>
+            <PageButton
+              disabled={busy}
+              onClick={() => {
+                clearFailure();
+                apply.mutate();
+              }}
+              variant='primary'>
+              <ArrowCircleUpIcon />
+              {t("plugins.page.update.allow")}
+            </PageButton>
+          </div>
         </div>
       </SheetContent>
     </Sheet>

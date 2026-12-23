@@ -13,11 +13,13 @@ import {
   TextAaIcon,
 } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import type { FontInfo } from "@/types/mods";
 
 interface FontInstallDialogProps {
   readonly isOpen: boolean;
   readonly fonts: FontInfo[];
+  readonly error?: string;
   readonly onInstall: () => void;
   readonly onSkip: () => void;
 }
@@ -25,6 +27,7 @@ interface FontInstallDialogProps {
 export function FontInstallDialog({
   isOpen,
   fonts,
+  error,
   onInstall,
   onSkip,
 }: FontInstallDialogProps) {
@@ -78,6 +81,8 @@ export function FontInstallDialog({
             </ul>
           </div>
         </div>
+
+        {error && <InlineMessage title={error} />}
 
         <DialogFooter className='gap-2 sm:gap-2'>
           <button

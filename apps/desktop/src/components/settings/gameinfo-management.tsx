@@ -22,10 +22,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { getErrorMessage } from "@/lib/errors";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import { refreshGameinfoState } from "@/lib/gameinfo-reset";
+import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { resetToVanilla } from "@/lib/tauri-commands";
 
@@ -127,7 +129,6 @@ const GameInfoManagement = () => {
       });
     },
   });
-  const operating = isOperating || reset.isPending;
 
   const { data: status, refetch } = useQuery<GameInfoStatus>({
     queryKey: ["gameinfo-status"],
@@ -135,6 +136,18 @@ const GameInfoManagement = () => {
     staleTime: STALE_TIME_POLL,
     refetchInterval: 5000,
   });
+
+  const validate = useMutation({
+    mutationFn: async (expectedVanilla: boolean) => {
+      await invoke("validate_gameinfo_patch", { expectedVanilla });
+      await refetch();
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).warn("gameinfo.gi validation failed");
+    },
+  });
+  const operating = isOperating || reset.isPending || validate.isPending;
 
   const statusInfo = useMemo(() => {
     if (!status) {
@@ -161,7 +174,6 @@ const GameInfoManagement = () => {
       setIsOperating(true);
       await invoke("backup_gameinfo");
       await refetch();
-      toast.success(t("game.backupCreatedSuccess"));
     } catch (error) {
       toast.error(t("game.backupFailed"), {
         description: getErrorMessage(error),
@@ -178,6 +190,7 @@ const GameInfoManagement = () => {
 
     try {
       setIsOperating(true);
+      validate.reset();
       await invokeGuarded("restore_gameinfo_backup");
       await refetch();
       toast.success(t("game.restoreSuccess"));
@@ -196,30 +209,15 @@ const GameInfoManagement = () => {
       return;
     }
 
+    validate.reset();
     reset.mutate();
   };
 
-  const handleValidatePatch = async () => {
-    try {
-      setIsOperating(true);
-      const isVanilla = !status?.has_mod_paths;
-      await invoke("validate_gameinfo_patch", { expectedVanilla: isVanilla });
-      await refetch();
-      toast.success(t("game.validationPassed"));
-    } catch (error) {
-      toast.error(t("game.validationFailed"), {
-        description: getErrorMessage(error),
-      });
-    } finally {
-      setIsOperating(false);
-    }
-  };
-
   const handleOpenEditor = async () => {
+    validate.reset();
     try {
       setIsOperating(true);
       await invoke("open_gameinfo_editor");
-      toast.success(t("game.openedInEditor"));
     } catch (error) {
       toast.error(t("game.openEditorFailed"), {
         description: getErrorMessage(error),
@@ -276,6 +274,21 @@ const GameInfoManagement = () => {
             );
           })}
         </div>
+
+        {validate.isSuccess && (
+          <InlineMessage
+            className='mt-3'
+            title={t("game.validationPassed")}
+            tone='note'
+          />
+        )}
+        {validate.isError && (
+          <InlineMessage
+            className='mt-3'
+            description={getErrorMessage(validate.error)}
+            title={t("game.validationFailed")}
+          />
+        )}
 
         {status.is_modified_externally && (
           <div className='mt-3 rounded-md border-yellow-500 border-l-4 bg-yellow-50 p-3 dark:bg-yellow-950/20'>
@@ -337,7 +350,7 @@ const GameInfoManagement = () => {
 
         <Button
           disabled={operating}
-          onClick={handleValidatePatch}
+          onClick={() => validate.mutate(!status.has_mod_paths)}
           size='default'
           variant='outline'>
           <FileCheck className='h-4 w-4' />

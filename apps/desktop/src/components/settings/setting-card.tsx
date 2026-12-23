@@ -1,11 +1,17 @@
 import { CustomSettingType } from "@deadlock-mods/shared";
-import { toast } from "@deadlock-mods/ui/components/sonner";
-import { PencilIcon, SaveIcon, TrashIcon } from "@deadlock-mods/ui/icons";
+import {
+  Check,
+  PencilIcon,
+  SaveIcon,
+  TrashIcon,
+} from "@deadlock-mods/ui/icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OutdatedConvarBadge } from "@/components/settings/outdated-convar-badge";
 import { SwitchStatus } from "@/components/settings/setting-row";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useRemovedConvars } from "@/hooks/performance/use-perf-queries";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalSetting } from "@/types/settings";
 
@@ -31,6 +37,10 @@ import {
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
 
+type CommandError =
+  | "settings.commandKeyRequired"
+  | "settings.commandValueRequired";
+
 type SettingsCardProps = {
   setting: LocalSetting | undefined;
   onChange: (newValue: boolean) => void;
@@ -48,6 +58,7 @@ const parseCommand = (input: string) => {
 
 const Command = ({ setting }: Pick<SettingsCardProps, "setting">) => {
   const { t } = useTranslation();
+  const { copy, copied, failed } = useCopyToClipboard();
   if (!setting) {
     return null;
   }
@@ -61,28 +72,34 @@ const Command = ({ setting }: Pick<SettingsCardProps, "setting">) => {
     );
   }
 
+  const command = `${setting.key} ${setting.value}`.trim();
+
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          className='flex cursor-copy flex-row items-center gap-2 bg-transparent p-0 text-left'
-          onClick={() => {
-            navigator.clipboard.writeText(
-              `${setting.key} ${setting.value}`.trim(),
-            );
-            toast.success(t("settings.copiedToClipboard"));
-          }}
-          type='button'>
-          {t("settings.commandLabel")}:{" "}
-          <span className='font-mono text-sm underline decoration-dotted underline-offset-4'>
-            {`${setting.key} ${setting.value}`.trim()}
-          </span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>
-        <p>{t("settings.copyToClipboardTooltip")}</p>
-      </TooltipContent>
-    </Tooltip>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            className='flex cursor-copy flex-row items-center gap-2 bg-transparent p-0 text-left'
+            onClick={() => copy(command)}
+            type='button'>
+            {t("settings.commandLabel")}:{" "}
+            <span className='font-mono text-sm underline decoration-dotted underline-offset-4'>
+              {command}
+            </span>
+            {copied && (
+              <span className='flex items-center gap-1 text-xs'>
+                <Check aria-hidden className='size-3.5' />
+                {t("common.copied")}
+              </span>
+            )}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{t("settings.copyToClipboardTooltip")}</p>
+        </TooltipContent>
+      </Tooltip>
+      {failed && <InlineMessage title={t("common.copyFailed")} />}
+    </>
   );
 };
 
@@ -120,6 +137,7 @@ const SettingCard = ({
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editCmd, setEditCmd] = useState("");
+  const [cmdError, setCmdError] = useState<CommandError | null>(null);
 
   if (!setting) {
     return <SettingCardSkeleton />;
@@ -127,6 +145,7 @@ const SettingCard = ({
   const custom = setting.id.startsWith("local_setting_");
   const switchId = `toggle-setting-${setting.id}`;
   const subtitleId = subtitle ? `${switchId}-subtitle` : undefined;
+  const cmdErrorId = `cmd-${setting.id}-error`;
   const commandId =
     setting.key || setting.value ? `${switchId}-command` : undefined;
   const describedBy =
@@ -137,6 +156,7 @@ const SettingCard = ({
     const valueStr = setting.value ? ` ${setting.value}` : "";
     const cmd = `${setting.key}${valueStr}`;
     setEditCmd(cmd.trim());
+    setCmdError(null);
     setEditOpen(true);
   };
 
@@ -147,10 +167,10 @@ const SettingCard = ({
 
     const { key, value } = parseCommand(editCmd);
     if (!key) {
-      return toast.error(t("settings.commandKeyRequired"));
+      return setCmdError("settings.commandKeyRequired");
     }
     if (setting.type === CustomSettingType.LAUNCH_OPTION && !value) {
-      return toast.error(t("settings.commandValueRequired"));
+      return setCmdError("settings.commandValueRequired");
     }
 
     const updated: LocalSetting = {
@@ -163,7 +183,6 @@ const SettingCard = ({
 
     addSetting(updated);
     setEditOpen(false);
-    toast.success(t("settings.settingUpdated"));
   };
 
   const deleteSetting = () => {
@@ -171,7 +190,6 @@ const SettingCard = ({
       return;
     }
     removeSetting(setting.id);
-    toast.success(t("settings.settingRemoved"));
   };
 
   return (
@@ -187,9 +205,9 @@ const SettingCard = ({
               {subtitle}
             </p>
           )}
-          <p className='text-muted-foreground text-sm' id={commandId}>
+          <div className='text-muted-foreground text-sm' id={commandId}>
             <Command setting={setting} />
-          </p>
+          </div>
         </div>
 
         <div className='flex shrink-0 items-center space-x-2'>
@@ -263,11 +281,23 @@ const SettingCard = ({
                 {t("settings.commandLabel")}
               </Label>
               <Input
+                aria-describedby={cmdError ? cmdErrorId : undefined}
+                aria-invalid={cmdError !== null}
                 id={`cmd-${setting.id}`}
-                onChange={(e) => setEditCmd(e.target.value)}
+                onChange={(e) => {
+                  setEditCmd(e.target.value);
+                  setCmdError(null);
+                }}
                 placeholder={t("settings.placeholderCommand")}
                 value={editCmd}
               />
+              {cmdError && (
+                <InlineMessage
+                  className='text-xs'
+                  id={cmdErrorId}
+                  title={t(cmdError)}
+                />
+              )}
               <span className='text-muted-foreground text-xs'>
                 {t("settings.formatCommandHint")}
               </span>

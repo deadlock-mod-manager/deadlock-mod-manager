@@ -45,6 +45,7 @@ import {
   DragPreview,
   SortableModRow,
 } from "@/components/my-mods/mod-order-row";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
@@ -319,9 +320,6 @@ export const ModOrderingDialog = ({
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).error("Failed to save mod order");
-      toast.error(t("modOrdering.orderSaveFailed"), {
-        description: getErrorMessage(error),
-      });
     },
   });
 
@@ -329,13 +327,19 @@ export const ModOrderingDialog = ({
     setOrderedMods(initialMods);
     setFileOrders(initialFiles);
     setTouched(new Set());
+    saveOrderMutation.reset();
   };
 
   const isLoading = saveOrderMutation.isPending;
+  const changeOpen = (next: boolean) => {
+    if (isLoading) return;
+    saveOrderMutation.reset();
+    setOpen(next);
+  };
   const activeMod = activeIndex === -1 ? null : orderedMods[activeIndex];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       {children && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -460,6 +464,14 @@ export const ModOrderingDialog = ({
           </>
         )}
 
+        {saveOrderMutation.isError && (
+          <InlineMessage
+            className='shrink-0'
+            description={getErrorMessage(saveOrderMutation.error)}
+            title={t("modOrdering.orderSaveFailed")}
+          />
+        )}
+
         <DialogFooter className='flex shrink-0 items-center gap-2 border-t pt-3 sm:justify-between'>
           <div className='flex items-center gap-2'>
             <Button
@@ -485,7 +497,7 @@ export const ModOrderingDialog = ({
           <div className='flex items-center gap-2'>
             <Button
               variant='outline'
-              onClick={() => setOpen(false)}
+              onClick={() => changeOpen(false)}
               disabled={isLoading}>
               {t("common.cancel")}
             </Button>

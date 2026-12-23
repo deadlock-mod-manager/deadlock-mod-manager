@@ -4,6 +4,7 @@ import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   AlertTriangle,
+  Check,
   CheckCircle,
   Copy,
   RefreshCcw,
@@ -14,6 +15,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getErrorMessage } from "@/lib/errors";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -92,16 +95,7 @@ const ShardDiagnostics = () => {
       });
     },
   });
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
-      toast.success(t("developer.shards.copied"));
-    } catch (reason) {
-      toast.error(t("developer.shards.copyFailed"), {
-        description: getErrorMessage(reason),
-      });
-    }
-  };
+  const { copy, copied, failed: copyFailed } = useCopyToClipboard();
 
   const refresh = (
     <Button
@@ -183,11 +177,11 @@ const ShardDiagnostics = () => {
           </div>
           <div className='flex flex-wrap items-center gap-2'>
             <Button
-              onClick={handleCopy}
+              onClick={() => copy(JSON.stringify(data, null, 2))}
               variant='ghost'
               size='sm'
-              icon={<Copy />}>
-              {t("developer.shards.copyJson")}
+              icon={copied ? <Check /> : <Copy />}>
+              {t(copied ? "common.copied" : "developer.shards.copyJson")}
             </Button>
             {refresh}
             <Button
@@ -200,6 +194,9 @@ const ShardDiagnostics = () => {
             </Button>
           </div>
         </header>
+        {copyFailed && (
+          <InlineMessage title={t("developer.shards.copyFailed")} />
+        )}
         {hasIssues && (
           <ul className='list-disc space-y-1 pl-5 text-amber-800 dark:text-amber-200 select-text'>
             {data.issues.map((issue) => (

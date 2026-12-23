@@ -6,6 +6,11 @@ import logger from "@/lib/logger";
 import { isTauriError } from "@/types/tauri";
 
 export const queryClient = new QueryClient({
+  defaultOptions: {
+    // Most mutations only touch local files. Offline, the default would hold
+    // them back until the connection returns.
+    mutations: { networkMode: "always" },
+  },
   queryCache: new QueryCache({
     onError: (error, query) => {
       const skipGlobalError = query.meta?.skipGlobalErrorHandler;

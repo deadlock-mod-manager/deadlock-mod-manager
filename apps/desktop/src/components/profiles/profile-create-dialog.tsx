@@ -1,3 +1,4 @@
+import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Dialog,
@@ -9,12 +10,15 @@ import {
 } from "@deadlock-mods/ui/components/dialog";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Textarea } from "@deadlock-mods/ui/components/textarea";
 import { PlusIcon } from "@phosphor-icons/react";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
+import logger from "@/lib/logger";
+import { isProfileNameTaken } from "@/lib/profiles/profile-name";
 import { usePersistedStore } from "@/lib/store";
 
 interface ProfileCreateDialogProps {
@@ -30,63 +34,51 @@ export const ProfileCreateDialog = ({
   const { analytics } = useAnalyticsContext();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [isCreating, setIsCreating] = useState(false);
 
   const createProfile = usePersistedStore((state) => state.createProfile);
-  const getAllProfiles = usePersistedStore((state) => state.getAllProfiles);
+  const nameExists = usePersistedStore((state) =>
+    isProfileNameTaken(state.profiles, name),
+  );
 
-  const handleCreate = async () => {
-    if (!name.trim()) {
-      toast.error(t("profiles.nameRequired"));
-      return;
-    }
-
-    const existingProfiles = getAllProfiles();
-    if (
-      existingProfiles.some(
-        (p) => p.name.toLowerCase() === name.trim().toLowerCase(),
-      )
-    ) {
-      toast.error(t("profiles.nameAlreadyExists"));
-      return;
-    }
-
-    setIsCreating(true);
-
-    try {
+  const create = useMutation({
+    mutationFn: async () => {
       const profileId = await createProfile(
         name.trim(),
         description.trim() || undefined,
       );
+      if (!profileId) throw new RuntimeError("The profile was not created");
+      return profileId;
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: (profileId) => {
+      analytics.trackProfileCreated(profileId, 0);
+      setName("");
+      setDescription("");
+      onOpenChange(false);
+    },
+    onError: (error) => {
+      logger.withError(error).error("Failed to create profile");
+    },
+  });
+  const isCreating = create.isPending;
+  // The new profile is in the list before the dialog closes.
+  const nameTaken = nameExists && !isCreating;
+  const canCreate = !!name.trim() && !nameTaken && !isCreating;
 
-      if (profileId) {
-        analytics.trackProfileCreated(profileId, 0);
-
-        toast.success(
-          t("profiles.createSuccess", { profileName: name.trim() }),
-        );
-        setName("");
-        setDescription("");
-        onOpenChange(false);
-      } else {
-        toast.error(t("profiles.createError"));
-      }
-    } catch (error) {
-      console.error("Failed to create profile:", error);
-      toast.error(t("profiles.createError"));
-    } finally {
-      setIsCreating(false);
-    }
+  const changeOpen = (next: boolean) => {
+    if (isCreating) return;
+    create.reset();
+    onOpenChange(next);
   };
 
   const handleCancel = () => {
     setName("");
     setDescription("");
-    onOpenChange(false);
+    changeOpen(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className='sm:max-w-[425px]'>
         <DialogHeader>
           <DialogTitle>{t("profiles.createNew")}</DialogTitle>
@@ -99,6 +91,8 @@ export const ProfileCreateDialog = ({
             <Label htmlFor='profile-name'>{t("profiles.name")}</Label>
             <Input
               id='profile-name'
+              aria-describedby={nameTaken ? "profile-name-error" : undefined}
+              aria-invalid={nameTaken}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className='col-span-3'
@@ -106,11 +100,15 @@ export const ProfileCreateDialog = ({
               maxLength={50}
               disabled={isCreating}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && name.trim()) {
-                  handleCreate();
-                }
+                if (e.key === "Enter" && canCreate) create.mutate();
               }}
             />
+            {nameTaken && (
+              <InlineMessage
+                id='profile-name-error'
+                title={t("profiles.nameAlreadyExists")}
+              />
+            )}
           </div>
 
           <div className='flex flex-col gap-4'>
@@ -130,6 +128,8 @@ export const ProfileCreateDialog = ({
           </div>
         </div>
 
+        {create.isError && <InlineMessage title={t("profiles.createError")} />}
+
         <DialogFooter>
           <Button
             variant='outline'
@@ -138,8 +138,8 @@ export const ProfileCreateDialog = ({
             {t("common.cancel")}
           </Button>
           <Button
-            onClick={handleCreate}
-            disabled={!name.trim() || isCreating}
+            onClick={() => create.mutate()}
+            disabled={!canCreate}
             icon={<PlusIcon className='h-4 w-4' />}
             isLoading={isCreating}>
             {isCreating ? t("profiles.creating") : t("profiles.create")}

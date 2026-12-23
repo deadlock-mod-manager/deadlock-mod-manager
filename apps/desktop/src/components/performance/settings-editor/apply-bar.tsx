@@ -1,6 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { CheckIcon, InfoIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import { useFloatingBar } from "@/hooks/use-floating-bar";
 
 type ApplyBarProps = {
   configName: string;
@@ -21,6 +22,7 @@ export const ApplyBar = ({
   onApply,
 }: ApplyBarProps) => {
   const { t } = useTranslation();
+  useFloatingBar();
   let message = t("performance.editor.applyBar.notApplied", {
     name: configName,
   });
@@ -30,7 +32,7 @@ export const ApplyBar = ({
   }
 
   return (
-    <div className='sticky bottom-0 z-20 mt-4 pb-1' data-floating-bar>
+    <div className='sticky bottom-0 z-20 mt-4 pb-1'>
       <div
         aria-live='polite'
         className='flex items-center gap-3 rounded-lg border border-primary/40 bg-card px-4 py-3 shadow-lg'

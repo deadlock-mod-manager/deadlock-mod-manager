@@ -17,6 +17,7 @@ import { REFETCH_INTERVAL_GAME_RUNNING } from "@/lib/query-constants";
 import { useSkinBench } from "@/lib/squads/skin-bench";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { VpkList } from "@/components/modding/vpk-list";
 import { ModStatus, type LocalMod } from "@/types/mods";
 
@@ -30,18 +31,14 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
     mutationFn: () =>
       open({ multiple: true, filters: [{ name: "VPK", extensions: ["vpk"] }] }),
     onSuccess: (files) => {
-      if (!files) return;
-      if (!validBuild(files)) {
-        toast.error(t("modding.invalid"));
-        return;
-      }
+      if (!files || !validBuild(files)) return;
+      replace.reset();
       setReview(null);
       setPaths(files);
     },
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).error("Failed to open the file picker");
-      toast.error(t("modding.pickFailed"));
     },
   });
   const { data: running } = useQuery({
@@ -81,9 +78,6 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).error("Failed to replace a mod's VPKs");
-      toast.error(t("modDetail.vpkReplacement.error"), {
-        description: getErrorMessage(error),
-      });
     },
   });
   if (!eligible) return <p role='status'>{t("modding.install")}</p>;
@@ -128,6 +122,16 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
         </p>
       )}
       {watching?.error && <p role='alert'>{t("modding.failed")}</p>}
+      {picker.isError && <InlineMessage title={t("modding.pickFailed")} />}
+      {picker.data && !validBuild(picker.data) && (
+        <InlineMessage title={t("modding.invalid")} />
+      )}
+      {replace.error && (
+        <InlineMessage
+          description={getErrorMessage(replace.error)}
+          title={t("modDetail.vpkReplacement.error")}
+        />
+      )}
       {running && <p role='status'>{t("modding.close")}</p>}
       <div className='flex flex-wrap gap-2'>
         {reviewing ? (

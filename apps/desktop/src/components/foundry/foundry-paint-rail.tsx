@@ -1,5 +1,4 @@
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { HandPointingIcon, SparkleIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
@@ -38,7 +37,6 @@ export const PaintRail = ({ brush }: { brush: PaintBrush }) => {
   const reset = (part: FoundryPaintPart) =>
     revertEntry(part.texture).catch((err) => {
       logger.withError(err).error("[Foundry] Section reset failed");
-      toast.error(t("foundry.editor.revertFailed"));
     });
   const removed = new Set(
     (primaryModelPath && removedParts[primaryModelPath]?.textures) || [],
@@ -57,7 +55,6 @@ export const PaintRail = ({ brush }: { brush: PaintBrush }) => {
   const toggleRemoved = (part: FoundryPaintPart) =>
     toggleRemovedPart(part.texture).catch((err) => {
       logger.withError(err).error("[Foundry] Section removal failed");
-      toast.error(t("foundry.paint.removeFailed"));
     });
   const hasSections = paintParts.length > 0;
   // A hero without sections can only be painted part by part.

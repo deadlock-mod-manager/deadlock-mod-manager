@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ArrowCounterClockwiseIcon,
   FileIcon,
@@ -9,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import logger from "@/lib/logger";
 import { useFoundry } from "./foundry-context";
+import { FoundryFailedEdit } from "./foundry-failed-edit";
 import type { Change, ChangeGroup } from "./use-foundry-export-changes";
 
 export const GROUP_ICONS = {
@@ -23,7 +23,7 @@ export const ChangeRow = ({ change }: { change: Change }) => {
   const { revertEntry, busy } = useFoundry();
   const Icon = GROUP_ICONS[change.group];
   return (
-    <li className='flex items-center gap-2.5 rounded-md bg-background px-2 py-1.5'>
+    <li className='flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md bg-background px-2 py-1.5'>
       {change.swatch ? (
         <span
           className='h-[22px] w-[22px] shrink-0 rounded-[5px] border border-white/15'
@@ -53,13 +53,17 @@ export const ChangeRow = ({ change }: { change: Change }) => {
         onClick={() =>
           revertEntry(change.path).catch((err) => {
             logger.withError(err).error("[Foundry] Revert failed");
-            toast.error(t("foundry.editor.revertFailed"));
           })
         }
         title={t("foundry.exportSheet.undo", { name: change.label })}
         type='button'>
         <ArrowCounterClockwiseIcon className='h-[13px] w-[13px]' />
       </button>
+      <FoundryFailedEdit
+        actions={["revert"]}
+        className='w-full text-[11px]'
+        entryPath={change.path}
+      />
     </li>
   );
 };

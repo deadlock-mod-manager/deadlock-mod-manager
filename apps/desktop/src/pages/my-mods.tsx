@@ -218,12 +218,8 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
     isFetching: isCheckingUpdates,
   } = useCheckUpdates({
     onSuccess: (data) => {
-      const count = data.updates?.length ?? 0;
-      if (count > 0) {
-        toast.success(t("myMods.updateAvailableCount", { count }));
-      } else {
-        toast.success(t("myMods.allModsUpToDate"));
-      }
+      // The update button shows how many there are.
+      if (!data.updates?.length) toast.success(t("myMods.allModsUpToDate"));
     },
   });
   const {
@@ -1132,9 +1128,7 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
       </div>
 
       {selecting && (
-        <div
-          className='pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center'
-          data-floating-bar>
+        <div className='pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center'>
           <LibrarySelectionBar
             count={selectedIds.size}
             selectedIds={[...selectedIds]}

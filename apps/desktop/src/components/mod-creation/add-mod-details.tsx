@@ -38,6 +38,7 @@ import {
   type ImportMode,
   ModPartsList,
 } from "@/components/mod-creation/mod-parts-list";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { pickModFiles } from "@/hooks/use-file-drop";
 import { useModProcessor } from "@/hooks/use-mod-processor";
 import { IMPORT_MODS_KEY } from "@/lib/add-mod-dialog";
@@ -236,10 +237,6 @@ export const AddModDetails = ({
     },
     onError: (error) => {
       logger.withError(error).error("Failed to process mod");
-      toast.error(t("addMods.processingError"), {
-        id: PROCESSING_TOAST_ID,
-        description: getErrorMessage(error),
-      });
     },
     onSettled: () => {
       submitting.current = false;
@@ -250,6 +247,7 @@ export const AddModDetails = ({
   const handleFinalize = async () => {
     if (submitting.current) return;
     submitting.current = true;
+    importMods.reset();
     const metadata = await metaRef.current?.validateAndGet();
     const valid = await form.trigger(
       askMapName ? ["category", "mapName"] : "category",
@@ -395,6 +393,13 @@ export const AddModDetails = ({
           />
         )}
       </div>
+
+      {importMods.isError && (
+        <InlineMessage
+          description={getErrorMessage(importMods.error)}
+          title={t("addMods.processingError")}
+        />
+      )}
 
       <DialogFooter className='mt-2'>
         <Button

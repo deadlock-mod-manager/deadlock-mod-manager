@@ -13,7 +13,7 @@ describe("application updater", () => {
       await check.click();
       await expect($("div=Could not check for updates")).toBeDisplayed();
       await expect($("button=Install update")).not.toExist();
-      await expect($("div=You have the latest version.")).not.toExist();
+      await expect($("button=You have the latest version.")).not.toExist();
     } else {
       const install = await $("button=Install update");
       await install.waitForClickable();

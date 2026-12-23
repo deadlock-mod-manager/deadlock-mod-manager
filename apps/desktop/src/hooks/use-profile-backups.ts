@@ -225,7 +225,7 @@ const useBackupProfile = () => {
       profileId: ProfileId;
       overwrite?: boolean;
     }) => backupOne(profileId, await freshBackupsById(), overwrite),
-    onSuccess: (result, { profileId }) => {
+    onSuccess: (result, { profileId, overwrite }) => {
       const name = usePersistedStore.getState().profiles[profileId]?.name;
       const id = backupToastId(profileId);
       if (result.status === "conflict") {
@@ -244,7 +244,12 @@ const useBackupProfile = () => {
         });
         return;
       }
-      toast.success(t("cloudBackup.backedUpOne", { name }), { id });
+      if (overwrite) {
+        toast.success(t("cloudBackup.backedUpOne", { name }), { id });
+      } else {
+        // An earlier try may have left its question open.
+        toast.dismiss(id);
+      }
     },
     onError: (error, { profileId }) => {
       logger.withError(error).error("Profile backup failed");
@@ -323,7 +328,6 @@ export const useDeleteProfileBackup = () => {
       deleteProfileBackup(backup.id),
     onSuccess: (_, backup) => {
       unlinkCloudBackup(backup.id);
-      toast.success(t("cloudBackup.deleted", { name: backup.name }));
     },
     onError: (error) => {
       logger.withError(error).error("Deleting a profile backup failed");

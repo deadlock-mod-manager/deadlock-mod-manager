@@ -62,7 +62,6 @@ export const useGameinfoAutoReset = () => {
       await refreshGameinfoState(queryClient, setLastLaunchVanilla);
       logger.info("Removed DMM search paths after the game closed");
       toast.dismiss(FAILED_TOAST_ID);
-      toast.info(t("settings.dmmPathsRemovedOnExit"));
     },
     onError: (error) => {
       logger

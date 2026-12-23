@@ -1,6 +1,5 @@
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
 import { Slider } from "@deadlock-mods/ui/components/slider";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import {
   ArrowCounterClockwiseIcon,
@@ -15,6 +14,7 @@ import { usePersistedStore } from "@/lib/store";
 import type { FoundryEntry, FoundrySoundGroup } from "@/types/foundry";
 import { useFoundry } from "./foundry-context";
 import { FoundryDropZone } from "./foundry-drop-zone";
+import { FoundryFailedEdit } from "./foundry-failed-edit";
 import { type SoundPlayer } from "./use-foundry-sound-player";
 import { useClipInfo } from "./use-foundry-clip-info";
 import {
@@ -68,13 +68,11 @@ export const ClipInspector = ({
       if (!entry) return;
       try {
         await replaceEntry(entry.path, path);
-        toast.success(t("foundry.editor.replaced", { file: entry.filename }));
       } catch (err) {
         logger.withError(err).error("[Foundry] Replace failed");
-        toast.error(t("foundry.editor.replaceFailed"));
       }
     },
-    [entry, replaceEntry, t],
+    [entry, replaceEntry],
   );
 
   if (!entry) {
@@ -180,6 +178,7 @@ export const ClipInspector = ({
             onFile={replace}
             title={t("foundry.drop.sound")}
           />
+          <FoundryFailedEdit actions={["replace"]} entryPath={entry.path} />
           <button
             className={cn(
               "flex items-center gap-1.5 font-medium text-xs transition-colors",
@@ -191,13 +190,13 @@ export const ClipInspector = ({
             onClick={() =>
               revertEntry(entry.path).catch((err) => {
                 logger.withError(err).error("[Foundry] Revert failed");
-                toast.error(t("foundry.editor.revertFailed"));
               })
             }
             type='button'>
             <ArrowCounterClockwiseIcon className='h-[13px] w-[13px]' />
             {t("foundry.editor.revertToOriginal")}
           </button>
+          <FoundryFailedEdit actions={["revert"]} entryPath={entry.path} />
         </section>
         <InGameSection disabled={disabled} entryPath={entry.path} />
       </ScrollArea>

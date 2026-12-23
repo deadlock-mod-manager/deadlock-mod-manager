@@ -2,10 +2,12 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { Card } from "@deadlock-mods/ui/components/card";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { ArrowClockwiseIcon, Pause, Play, XIcon } from "@phosphor-icons/react";
+import { useMutation } from "@tanstack/react-query";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { DownloadHealthNotice } from "@/components/downloads/download-health-notice";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { isDownloadComplete, isDownloadFailed } from "@/lib/download/status";
 import { downloadManager } from "@/lib/download/manager";
 import { useDownload } from "@/hooks/use-download";
@@ -132,26 +134,28 @@ const DownloadCard = ({ download }: DownloadCardProps) => {
   );
   const { retryDownload } = useDownload(download, download.downloads ?? []);
 
+  // The download manager logs both failures.
+  const pause = useMutation({
+    mutationFn: () => downloadManager.pauseDownload(download.remoteId),
+    meta: { skipGlobalErrorHandler: true },
+  });
+  const resume = useMutation({
+    mutationFn: () => downloadManager.resumeDownload(download.remoteId),
+    meta: { skipGlobalErrorHandler: true },
+  });
+
   const handleOpen = () => navigate(`/mods/${download.remoteId}`);
 
   const handlePause = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
-    downloadManager.pauseDownload(download.remoteId).catch((err: unknown) => {
-      toast.error(t("downloads.pauseFailed"), {
-        description: getErrorMessage(err),
-      });
-    });
+    pause.mutate();
   };
 
   const handleResume = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
-    downloadManager.resumeDownload(download.remoteId).catch((err: unknown) => {
-      toast.error(t("downloads.resumeFailed"), {
-        description: getErrorMessage(err),
-      });
-    });
+    resume.mutate();
   };
 
   const handleCancel = (e: MouseEvent<HTMLButtonElement>) => {
@@ -254,6 +258,20 @@ const DownloadCard = ({ download }: DownloadCardProps) => {
           onClick={(e) => {
             e.stopPropagation();
           }}>
+          {isDownloading && pause.isError && (
+            <InlineMessage
+              className='basis-full'
+              description={getErrorMessage(pause.error)}
+              title={t("downloads.pauseFailed")}
+            />
+          )}
+          {isPaused && resume.isError && (
+            <InlineMessage
+              className='basis-full'
+              description={getErrorMessage(resume.error)}
+              title={t("downloads.resumeFailed")}
+            />
+          )}
           {isFailed && (
             <Button
               className='h-8'

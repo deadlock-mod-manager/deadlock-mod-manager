@@ -9,12 +9,16 @@ import { type AppUpdate, checkForAppUpdates } from "@/lib/app-updates";
 import { APP_UPDATE_TOAST_ID } from "@/lib/constants";
 import { GC_TIME_UPDATER, STALE_TIME_UPDATER } from "@/lib/query-constants";
 import { isFlatpak } from "@/lib/tauri-commands";
+import { useResetAfter } from "./use-reset-after";
 import useUpdateManager from "./use-update-manager";
 
 const NATIVE_UPDATES_QUERY_KEY = ["app-updates", "native"] as const;
 const IS_FLATPAK_QUERY_KEY = ["app-env", "is-flatpak"] as const;
 
-export const useCheckForUpdates = () => {
+const LATEST_VERSION_MS = 4000;
+
+/** With `showsLatestVersion`, the caller shows `isLatestVersion` instead of a toast. */
+export const useCheckForUpdates = ({ showsLatestVersion = false } = {}) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { startUpdate, isInstalling, isInstallRunning } =
@@ -54,33 +58,45 @@ export const useCheckForUpdates = () => {
     if (nativeUpdate) startUpdate(nativeUpdate);
   };
 
-  const { mutate: checkForUpdates, isPending: isCheckForUpdatesPending } =
-    useMutation({
-      mutationFn: async (): Promise<AppUpdate | null> => {
-        return queryClient.fetchQuery({
-          queryKey: NATIVE_UPDATES_QUERY_KEY,
-          queryFn: () => checkForAppUpdates(),
-          staleTime: 0,
-          meta: { skipGlobalErrorHandler: true },
-        });
-      },
-      onSuccess: (result) => {
-        // The toast already belongs to the running install.
-        if (isInstallRunning()) return;
-        if (result) {
-          showAppUpdateAvailable(result, () => startUpdate(result));
-        } else {
-          toast.info(t("about.latestVersion"), { id: APP_UPDATE_TOAST_ID });
-        }
-      },
-      meta: { skipGlobalErrorHandler: true },
-      onError: (checkError) => {
-        if (!isInstallRunning()) showAppUpdateError(checkError);
-      },
-    });
+  const {
+    mutate: checkForUpdates,
+    reset: resetCheck,
+    data: checkedUpdate,
+    isPending: isCheckForUpdatesPending,
+  } = useMutation({
+    mutationFn: async (): Promise<AppUpdate | null> => {
+      return queryClient.fetchQuery({
+        queryKey: NATIVE_UPDATES_QUERY_KEY,
+        queryFn: () => checkForAppUpdates(),
+        staleTime: 0,
+        meta: { skipGlobalErrorHandler: true },
+      });
+    },
+    onSuccess: (result) => {
+      // The toast already belongs to the running install.
+      if (isInstallRunning()) return;
+      if (result) {
+        showAppUpdateAvailable(result, () => startUpdate(result));
+      } else if (showsLatestVersion) {
+        // An error from an earlier check no longer applies.
+        toast.dismiss(APP_UPDATE_TOAST_ID);
+      } else {
+        toast.info(t("about.latestVersion"), { id: APP_UPDATE_TOAST_ID });
+      }
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onError: (checkError) => {
+      if (!isInstallRunning()) showAppUpdateError(checkError);
+    },
+  });
+
+  const isLatestVersion =
+    showsLatestVersion && checkedUpdate === null && !isInstalling;
+  useResetAfter(isLatestVersion, resetCheck, LATEST_VERSION_MS);
 
   return {
     updateAvailable,
+    isLatestVersion,
     isRunningAsFlatpak,
     isCheckingForUpdates: isNativeLoading || isCheckForUpdatesPending,
     isError,

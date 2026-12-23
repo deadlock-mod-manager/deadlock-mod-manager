@@ -99,12 +99,12 @@ describe("Foundry workspace preparation failure", () => {
         await expect($("button*=Drop a PNG, JPG or WebP")).toBeEnabled();
         await expect(revert()).toBeEnabled();
         await revert().click();
-        // The button is disabled while the revert runs; the toast marks its end.
-        await expect(
-          $(
-            '//*[@data-sonner-toast and @data-type="success" and contains(., "Reverted")]',
-          ),
-        ).toBeDisplayed();
+        // The button is also disabled while the revert runs.
+        await observeUntil(
+          "The revert is recorded",
+          () => readFoundryJournals(root),
+          (journals) => !journals.edits.includes(FOUNDRY_TEXTURE),
+        );
         await expect(revert()).toBeDisabled();
       },
     );

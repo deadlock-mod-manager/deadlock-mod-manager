@@ -79,8 +79,6 @@ const text = (value: string, scope = "") =>
   $(`${scope}//*[contains(normalize-space(text()), "${value}")]`);
 const badge = () =>
   text("Can be fixed", `//*[@data-library-mod="${HEALTH_MOD.id}"]`);
-const toast = (text: string) =>
-  $(`//*[@data-sonner-toast and contains(., "${text}")]`);
 
 describe("mod health after a mod update", () => {
   it("rechecks an updated mod without a restart", async () => {
@@ -106,10 +104,9 @@ describe("mod health after a mod update", () => {
       const check = await $('button[aria-label="Check for updates"]');
       await check.waitForEnabled({ timeout: 30_000 });
       await check.click();
-      await expect(toast("1 update available")).toBeDisplayed({
-        wait: 30_000,
-      });
-      await $("button=1 update available").click();
+      const updates = await $("button=1 update available");
+      await updates.waitForClickable({ timeout: 30_000 });
+      await updates.click();
       const update = await $('[role="dialog"]').$("button*=Update");
       await update.waitForEnabled();
       await update.click();

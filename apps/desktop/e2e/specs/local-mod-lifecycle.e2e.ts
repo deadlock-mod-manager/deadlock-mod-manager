@@ -104,7 +104,7 @@ describe("local mod lifecycle", () => {
           await picker,
         );
         await expect(
-          $('//*[@data-sonner-toast and contains(., "original VPK")]'),
+          $('//*[@role="alert" and contains(., "original VPK")]'),
         ).toBeDisplayed();
         await expect($("p=Drop to add a mod")).not.toBeDisplayed();
         await expect(picker).toBeClickable();

@@ -20,13 +20,14 @@ import {
 } from "@tanstack/react-query";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { invoke } from "@tauri-apps/api/core";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ErrorBoundary from "@/components/shared/error-boundary";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useCrosshairSearch } from "@/hooks/use-crosshair-search";
 import { getCrosshairs } from "@/lib/api-client";
+import { formatUserError } from "@/lib/format-error";
 import logger from "@/lib/logger";
-import { isTauriError } from "@/types/tauri";
 import { usePersistedStore } from "@/lib/store";
 import { CrosshairCard } from "./crosshair-card";
 import { CrosshairPreviewDialog } from "./crosshair-preview-dialog";
@@ -47,12 +48,17 @@ const CrosshairLibraryData = () => {
     useState<PublishedCrosshairDto | null>(null);
   const queryClient = useQueryClient();
 
-  const { data } = useSuspenseQuery({
+  const { data, error: loadError } = useSuspenseQuery({
     queryKey: ["crosshairs"],
     queryFn: getCrosshairs,
     retry: 3,
-    meta: { errorTitleKey: "crosshairs.loadError" },
+    meta: { skipGlobalErrorHandler: true },
   });
+  useEffect(() => {
+    if (loadError) {
+      logger.withError(loadError).error("Failed to refresh the crosshairs");
+    }
+  }, [loadError]);
 
   const applyCrosshairMutation = useMutation({
     mutationFn: (crosshairConfig: PublishedCrosshairDto["config"]) => {
@@ -69,22 +75,13 @@ const CrosshairLibraryData = () => {
       toast.success(t("crosshairs.appliedRestart"));
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => {
-      logger.errorOnly(error);
-      if (isTauriError(error) && error.kind === "gameRunning") {
-        toast.error(t("crosshairs.stopGameBeforeChange"));
-        return;
-      }
-      if (
-        error instanceof Error &&
-        error.message === "Custom crosshairs are disabled"
-      ) {
-        toast.error(t("crosshairs.disabledError"));
-      } else {
-        toast.error(t("crosshairs.form.applyError"));
-      }
-    },
+    onError: (error) => logger.errorOnly(error),
   });
+
+  const openPreview = (crosshair: PublishedCrosshairDto) => {
+    applyCrosshairMutation.reset();
+    setPreviewCrosshair(crosshair);
+  };
 
   const handleApply = () => {
     if (!previewCrosshair?.config) return;
@@ -130,6 +127,12 @@ const CrosshairLibraryData = () => {
           {t("crosshairs.communityDescription")}
         </p>
       </div>
+      {loadError && (
+        <InlineMessage
+          description={formatUserError(loadError).description}
+          title={t("crosshairs.loadError")}
+        />
+      )}
       <CrosshairSearchBar
         crosshairs={data ?? []}
         filterMode={filterMode}
@@ -190,17 +193,20 @@ const CrosshairLibraryData = () => {
           ])}
           crosshairs={filteredResults}
           activeCrosshair={activeCrosshair}
-          onPreview={setPreviewCrosshair}
+          onPreview={openPreview}
         />
       )}
       {previewCrosshair && (
         <CrosshairPreviewDialog
           open={!!previewCrosshair}
           onOpenChange={(open) => {
-            if (!open) setPreviewCrosshair(null);
+            if (!open && !applyCrosshairMutation.isPending) {
+              setPreviewCrosshair(null);
+            }
           }}
           crosshair={previewCrosshair}
           onApply={handleApply}
+          applyError={applyCrosshairMutation.error}
           isApplying={applyCrosshairMutation.isPending}
         />
       )}

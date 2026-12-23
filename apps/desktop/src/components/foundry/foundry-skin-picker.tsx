@@ -6,6 +6,7 @@ import { FolderOpenIcon, HammerIcon, ImageIcon } from "@phosphor-icons/react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import {
   DEFAULT_FOUNDRY_SKINS,
@@ -17,6 +18,17 @@ import type { FoundryManifest } from "@/types/foundry";
 import type { LocalMod } from "@/types/mods";
 import { useFoundry } from "./foundry-context";
 import { FoundryLoadingBar } from "./foundry-loading-bar";
+
+const LOAD_FAILURE_KEYS = {
+  notHeroSkin: {
+    title: "foundry.errors.notHeroSkinTitle",
+    description: "foundry.errors.notHeroSkinDescription",
+  },
+  analyzeFailed: {
+    title: "foundry.errors.analyzeFailedTitle",
+    description: "foundry.errors.analyzeFailedDescription",
+  },
+} as const;
 
 type PickerSource = "installed" | "heroes";
 
@@ -210,7 +222,8 @@ export const FoundrySkinPicker = ({
   className?: string;
 }) => {
   const { t } = useTranslation();
-  const { importDefaultHero, importMod, importVpk, status } = useFoundry();
+  const { importDefaultHero, importMod, importVpk, loadFailure, status } =
+    useFoundry();
   const localMods = usePersistedStore((state) => state.localMods);
   const activeProfile = usePersistedStore(
     (state) => state.profiles[state.activeProfileId],
@@ -310,6 +323,14 @@ export const FoundrySkinPicker = ({
             : t("foundry.picker.openFile")}
         </Button>
       </div>
+
+      {loadFailure && (
+        <InlineMessage
+          className='shrink-0'
+          description={t(LOAD_FAILURE_KEYS[loadFailure].description)}
+          title={t(LOAD_FAILURE_KEYS[loadFailure].title)}
+        />
+      )}
 
       {empty ? (
         <div className='flex min-h-0 flex-1 items-center justify-center'>

@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Textarea } from "@deadlock-mods/ui/components/textarea";
 import { Download } from "@deadlock-mods/ui/icons";
 import { useState } from "react";
@@ -50,7 +49,6 @@ export const CrosshairImportDialog = ({
 
     const mergedConfig = mergeCrosshairConfig(result.config);
     onImport(mergedConfig);
-    toast.success(t("crosshairs.form.import.success"));
     setInput("");
     setError(null);
     onOpenChange(false);

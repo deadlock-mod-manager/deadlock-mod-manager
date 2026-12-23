@@ -48,22 +48,12 @@ export const VpkScanAlert = ({
       const results = await Promise.allSettled(
         vpks.map((vpk) => deleteProfileVpk(vpk, activeProfileFolder)),
       );
-      const deletedCount = results.filter(
-        (r) => r.status === "fulfilled",
-      ).length;
-      const failed = results.some(
+      return results.some(
         (r) => r.status === "rejected" && !isGameRunningError(r.reason),
       );
-      return { deletedCount, failed };
     },
-    onSuccess: async ({ deletedCount, failed }) => {
-      if (failed) {
-        toast.error(t("mods.vpkScanAlert.deleteAllError"));
-      } else if (deletedCount > 0) {
-        toast.success(
-          t("mods.vpkScanAlert.deleteAllSuccess", { count: deletedCount }),
-        );
-      }
+    onSuccess: async (failed) => {
+      if (failed) toast.error(t("mods.vpkScanAlert.deleteAllError"));
       await refetch();
     },
     meta: { skipGlobalErrorHandler: true },
@@ -122,7 +112,6 @@ export const VpkScanAlert = ({
     setPendingFile(vpk);
     try {
       await deleteProfileVpk(vpk, activeProfileFolder);
-      toast.success(t("mods.vpkScanAlert.deleteSuccess", { name: vpk }));
       await refetch();
     } catch (error) {
       if (isGameRunningError(error)) return;

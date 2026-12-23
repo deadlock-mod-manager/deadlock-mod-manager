@@ -37,14 +37,16 @@ import {
   CloudIcon,
   DesktopTowerIcon,
 } from "@phosphor-icons/react";
-import { useIsMutating } from "@tanstack/react-query";
+import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useCloudBackups } from "@/hooks/use-profile-backups";
+import { useResetAfter } from "@/hooks/use-reset-after";
 import type { RestoreDestination } from "@/hooks/use-restore-profile-backup";
 import { useSyncProfiles } from "@/hooks/use-sync-profiles";
 import { getErrorMessage } from "@/lib/errors";
@@ -74,6 +76,8 @@ interface EnabledModsInfo {
   count: number;
   mods: ModInfo[];
 }
+
+const SYNCED_MS = 2000;
 
 const localModCount = (profile: ModProfile) =>
   Object.values(profile.enabledMods).filter((entry) => !canDownloadAgain(entry))
@@ -109,6 +113,8 @@ export const ProfileManagerDialog = ({
   const bulkPending = useIsMutating({ mutationKey: ["library-bulk"] }) > 0;
   const isSwitching =
     profileSwitchPending || isSyncing || bulkPending || reinstalling;
+  // The session restores mods into the profile it started in.
+  const bisectActive = usePersistedStore((state) => !!state.bisectSession);
   const profiles = usePersistedStore(
     useShallow((state) => state.getAllProfiles()),
   );
@@ -155,9 +161,7 @@ export const ProfileManagerDialog = ({
 
     if (!shouldDelete) return;
     const result = await deleteProfile(profileId);
-    if (result === "deleted") {
-      toast.success(t("profiles.deleteSuccess", { profileName }));
-    } else {
+    if (result !== "deleted") {
       toast.error(
         result === "installing"
           ? t("profiles.deleteInstalling")
@@ -168,11 +172,6 @@ export const ProfileManagerDialog = ({
 
   const handleSetActive = async (profileId: ProfileId) => {
     if (profileId === activeProfile?.id) {
-      return;
-    }
-    // The session restores mods into the profile it started in.
-    if (usePersistedStore.getState().bisectSession) {
-      toast.error(t("bisect.toasts.switchBlocked"));
       return;
     }
 
@@ -250,11 +249,19 @@ export const ProfileManagerDialog = ({
     };
   };
 
-  const handleSyncProfiles = async () => {
-    const result = await syncProfilesWithFilesystem();
-    if (result === "synced") toast.success(t("profiles.syncSuccess"));
-    if (result === "failed") toast.error(t("profiles.syncError"));
-  };
+  const {
+    mutate: syncProfiles,
+    reset: resetSync,
+    data: syncResult,
+  } = useMutation({
+    mutationFn: syncProfilesWithFilesystem,
+    onSuccess: (result) => {
+      if (result === "failed") toast.error(t("profiles.syncError"));
+    },
+  });
+  const isSynced = syncResult === "synced";
+
+  useResetAfter(isSynced, resetSync, SYNCED_MS);
 
   const localList = (
     <div className='grid gap-4 pb-4'>
@@ -315,7 +322,10 @@ export const ProfileManagerDialog = ({
               <div className='flex items-center gap-2 ml-4'>
                 <div className='flex items-center gap-2'>
                   <Switch
-                    disabled={isSwitching}
+                    aria-describedby={
+                      bisectActive ? "profile-switch-blocked" : undefined
+                    }
+                    disabled={isSwitching || bisectActive}
                     checked={profile.id === activeProfile?.id}
                     onCheckedChange={(checked) => {
                       if (checked && profile.id !== activeProfile?.id) {
@@ -466,6 +476,13 @@ export const ProfileManagerDialog = ({
               {t("profiles.switching")}
             </p>
           )}
+          {bisectActive && (
+            <InlineMessage
+              id='profile-switch-blocked'
+              title={t("bisect.toasts.switchBlocked")}
+              tone='note'
+            />
+          )}
           {isCloudBackupEnabled ? (
             <Tabs
               value={tab}
@@ -509,15 +526,19 @@ export const ProfileManagerDialog = ({
           )}
           <DialogFooter>
             <Button
-              onClick={handleSyncProfiles}
+              onClick={() => syncProfiles()}
               disabled={isSwitching}
               variant='outline'
               icon={
-                <RefreshCw
-                  className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`}
-                />
+                isSynced ? (
+                  <CheckIcon className='size-4' />
+                ) : (
+                  <RefreshCw
+                    className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`}
+                  />
+                )
               }>
-              {t("profiles.sync")}
+              {isSynced ? t("profiles.syncSuccess") : t("profiles.sync")}
             </Button>
             {showBackups && tab === "local" && (
               <Button

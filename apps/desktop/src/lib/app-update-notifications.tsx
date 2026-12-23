@@ -41,13 +41,13 @@ const releasesUrl = (context: UpdateContext | null | undefined) => {
     : `${GITHUB_REPO}/releases/latest`;
 };
 
-const openDownloads = async (url: string) => {
+const openDownloads = async (error: Error | null, url: string) => {
   try {
     await openUrl(url);
     toast.dismiss(APP_UPDATE_TOAST_ID);
-  } catch (error) {
-    logger.withError(error).error("Failed to open manual update downloads");
-    toast.error(i18n.t("update.openDownloadsFailed"));
+  } catch (openError) {
+    logger.withError(openError).error("Failed to open manual update downloads");
+    showFailure(error, "update.openDownloadsFailed");
   }
 };
 
@@ -96,22 +96,27 @@ export const showAppUpdateRestart = () => {
   });
 };
 
-export const showAppUpdateError = (error: Error | null) => {
+const showFailure = (
+  error: Error | null,
+  descriptionKey?: "update.openDownloadsFailed",
+) => {
   const failure = error instanceof AppUpdateError ? error : null;
   const phase = failure?.phase ?? "check-failed";
   const { title, guidance } = FAILURES[phase];
   const show = phase === "missing-target" ? toast.warning : toast.error;
   show(i18n.t(title), {
     id: APP_UPDATE_TOAST_ID,
-    description: i18n.t(guidance),
+    description: i18n.t(descriptionKey ?? guidance),
     duration: Number.POSITIVE_INFINITY,
     action: {
       label: i18n.t("update.viewDownloads"),
       onClick: (event) => {
         event.preventDefault();
-        void openDownloads(releasesUrl(failure?.context));
+        void openDownloads(error, releasesUrl(failure?.context));
       },
     },
     cancel: failure ? <AppUpdateCopyDetails failure={failure} /> : undefined,
   });
 };
+
+export const showAppUpdateError = (error: Error | null) => showFailure(error);

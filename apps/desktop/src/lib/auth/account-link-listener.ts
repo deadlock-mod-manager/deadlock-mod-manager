@@ -108,7 +108,7 @@ const showResult = (
       toast.info(i18n.t("accountLink.alreadyLinked", options), { id });
       return;
     case "cancelled":
-      toast.info(i18n.t("accountLink.cancelled", options), { id });
+      toast.dismiss(id);
       return;
     case "expired":
       toast.error(i18n.t("accountLink.expired", options), { id });

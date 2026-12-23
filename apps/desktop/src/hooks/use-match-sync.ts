@@ -1,15 +1,14 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { matchSyncErrorMessage } from "@/hooks/use-match-sync-toggle";
 import {
   cancelFullMatchSync,
   startFullMatchSync,
 } from "@/lib/match-sync/full-match-sync";
+import logger from "@/lib/logger";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 
 export type AccountStatus = {
@@ -100,19 +99,17 @@ export const useMatchSync = () => {
     mutationFn: (vars: { accountId: number; excluded: boolean }) =>
       invoke("set_match_sync_account_excluded", vars),
     onSuccess: invalidate,
-    onError: (error) =>
-      toast.error(t("matchSync.changeFailed"), {
-        description: matchSyncErrorMessage(error, t),
-      }),
+    onError: (error) => {
+      logger.withError(error).error("Failed to change a match sync account");
+    },
   });
   const startFullSync = useMutation({
     meta: { skipGlobalErrorHandler: true },
     mutationFn: () => startFullMatchSync(t),
     onSuccess: invalidate,
-    onError: (error) =>
-      toast.error(t("matchSync.fullSync.failed"), {
-        description: matchSyncErrorMessage(error, t),
-      }),
+    onError: (error) => {
+      logger.withError(error).error("Failed to start the full match sync");
+    },
   });
   const cancelFullSync = useMutation({
     mutationFn: cancelFullMatchSync,

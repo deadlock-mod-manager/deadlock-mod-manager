@@ -1,16 +1,16 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { NavigateFunction } from "react-router";
 
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getMod } from "@/lib/api-client";
 import { queryClient } from "@/lib/client";
-import i18n from "@/lib/i18n";
 
 const GAMEBANANA_HOST_SUFFIX = ".gamebanana.com";
 
@@ -41,75 +41,80 @@ const parseGameBananaCatalogModRemoteId = (href: string): string | null => {
   return /^\d+$/.test(id) ? id : null;
 };
 
-const copyDescriptionSnippet = async (raw: string) => {
-  const text = raw.replace(/\u00a0/g, " ").trimEnd();
-  if (text.length === 0) return;
-
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success(i18n.t("settings.copiedToClipboard"));
-  } catch {
-    toast.error(i18n.t("common.error"));
-  }
-};
-
-const handleCopyableKeyDown = (
-  event: React.KeyboardEvent<HTMLElement>,
-  getText: () => string,
-) => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  event.preventDefault();
-  void copyDescriptionSnippet(getText());
-};
+const snippetText = (node: HTMLElement) =>
+  (node.textContent ?? "").replace(/\u00a0/g, " ").trimEnd();
 
 const CopyableSnippet = ({
   tag: Tag,
   className,
   children,
-  getText,
-  copyTitle,
+  text,
   stopPropagation,
 }: {
   tag: "pre" | "code";
   className: string;
   children: ReactNode[];
-  getText: () => string;
-  copyTitle: string;
+  text: string;
   stopPropagation?: boolean;
-}) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <Tag
-        className={className}
-        role='button'
-        tabIndex={0}
-        onClick={(e: React.MouseEvent) => {
-          if (stopPropagation) e.stopPropagation();
-          void copyDescriptionSnippet(getText());
-        }}
-        onKeyDown={(e: React.KeyboardEvent<HTMLElement>) => {
-          handleCopyableKeyDown(e, getText);
-          if (stopPropagation && (e.key === "Enter" || e.key === " "))
-            e.stopPropagation();
-        }}>
-        {children}
-      </Tag>
-    </TooltipTrigger>
-    <TooltipContent>{copyTitle}</TooltipContent>
-  </Tooltip>
-);
+}) => {
+  const { t } = useTranslation();
+  const { copy, copied, failed } = useCopyToClipboard();
+  const [hovered, setHovered] = useState(false);
+  // A click closes the tooltip, so the result opens it again until the pointer
+  // or focus leaves the snippet.
+  const [showResult, setShowResult] = useState(false);
+
+  const copyText = () => {
+    if (text.length === 0) return;
+    setShowResult(true);
+    copy(text);
+  };
+
+  return (
+    <Tooltip
+      onOpenChange={setHovered}
+      open={hovered || (showResult && (copied || failed))}>
+      <TooltipTrigger asChild>
+        <Tag
+          className={className}
+          role='button'
+          tabIndex={0}
+          onBlur={() => setShowResult(false)}
+          onClick={(e: React.MouseEvent) => {
+            if (stopPropagation) e.stopPropagation();
+            copyText();
+          }}
+          onKeyDown={(e: React.KeyboardEvent<HTMLElement>) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            if (stopPropagation) e.stopPropagation();
+            copyText();
+          }}
+          onMouseLeave={() => setShowResult(false)}>
+          {children}
+        </Tag>
+      </TooltipTrigger>
+      <TooltipContent>
+        {t(
+          copied
+            ? "settings.copiedToClipboard"
+            : failed && showResult
+              ? "common.copyFailed"
+              : "settings.copyToClipboardTooltip",
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+};
 
 export const createMarkupLinkTransform = (navigate: NavigateFunction) => {
-  const copyTitle = i18n.t("settings.copyToClipboardTooltip");
-
   return (node: HTMLElement, children: ReactNode[]): ReactNode => {
     if (node.tagName === "PRE") {
       return (
         <CopyableSnippet
           tag='pre'
           className={node.className}
-          getText={() => node.textContent ?? ""}
-          copyTitle={copyTitle}>
+          text={snippetText(node)}>
           {children}
         </CopyableSnippet>
       );
@@ -123,8 +128,7 @@ export const createMarkupLinkTransform = (navigate: NavigateFunction) => {
         <CopyableSnippet
           tag='code'
           className={node.className}
-          getText={() => node.textContent ?? ""}
-          copyTitle={copyTitle}
+          text={snippetText(node)}
           stopPropagation>
           {children}
         </CopyableSnippet>

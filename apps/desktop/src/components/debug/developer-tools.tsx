@@ -5,7 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { WipeCatalogResult } from "@/components/debug/wipe-catalog-result";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useWipeLocalCatalog } from "@/hooks/use-gamebanana-catalog-sync";
 import {
   MATCH_SYNC_STATUS_KEY,
@@ -15,6 +17,8 @@ import {
 import { useMatchSyncToggle } from "@/hooks/use-match-sync-toggle";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { useWhatsNew } from "@/hooks/use-whats-new";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { useNightlyAdvisoryDialog } from "@/lib/nightly-advisory";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import { usePersistedStore } from "@/lib/store";
@@ -52,6 +56,13 @@ export const DeveloperTools = () => {
       } else {
         usePersistedStore.setState({ matchSyncPromptDismissed: false });
       }
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error, scenario) => {
+      logger
+        .withMetadata({ scenario })
+        .withError(error)
+        .error("Failed to simulate match sync");
     },
   });
   // No status forces the consent dialog even if consent was already given.
@@ -144,6 +155,12 @@ export const DeveloperTools = () => {
               {t("debug.simulateMatchSyncUpdate")}
             </Button>
           </div>
+          {simulateMatchSync.isError && (
+            <InlineMessage
+              description={getErrorMessage(simulateMatchSync.error)}
+              title={t("debug.simulateMatchSyncFailed")}
+            />
+          )}
         </section>
       )}
       <details
@@ -173,6 +190,7 @@ export const DeveloperTools = () => {
             {t("debug.wipeCatalog")}
           </Button>
         </div>
+        <WipeCatalogResult status={wipeCatalog.status} />
       </section>
     </div>
   );

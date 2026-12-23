@@ -1,3 +1,4 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -9,9 +10,12 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { REFETCH_INTERVAL_REMOTE_INSTALL } from "@/lib/query-constants";
 import type { GameBananaMember } from "@/types/generated/GameBananaMember";
 import type { DeepLinkData, OneClickInstall } from "./use-deep-link";
+import { useShownRef } from "./use-shown-ref";
 
 const PAIR_EVENT = "remote-install-pair-requested";
 const STATUS_KEY = ["remote-install", "status"];
@@ -77,7 +81,9 @@ export const useRemoteInstallSummary = () => {
 };
 
 export const useRemoteInstallPairing = () => {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const shownRef = useShownRef();
   const onSettled = () => {
     queryClient.invalidateQueries({ queryKey: STATUS_KEY });
     queryClient.removeQueries({ queryKey: queueQuery.queryKey });
@@ -91,6 +97,13 @@ export const useRemoteInstallPairing = () => {
   const unpair = useMutation({
     mutationFn: () => invoke<void>("unpair_remote_install"),
     meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to unlink Remote Install");
+      if (shownRef.current) return;
+      toast.error(t("remoteInstall.unpairFailed"), {
+        description: getErrorMessage(error),
+      });
+    },
     onSettled,
   });
 
@@ -99,17 +112,18 @@ export const useRemoteInstallPairing = () => {
 
 // GameBanana's Pair button opens the app with the member's key. Any page can
 // fire that link, so Rust holds the key until the user confirms the member.
-export const useRemoteInstallPairRequest = () => {
+export const useRemoteInstallPairRequest = (onRequest: () => void) => {
   const [memberId, setMemberId] = useState<number | null>(null);
 
   useEffect(() => {
-    const unlisten = listen<{ memberId: number }>(PAIR_EVENT, (event) =>
-      setMemberId(event.payload.memberId),
-    );
+    const unlisten = listen<{ memberId: number }>(PAIR_EVENT, (event) => {
+      onRequest();
+      setMemberId(event.payload.memberId);
+    });
     return () => {
       unlisten.then((dispose) => dispose()).catch(() => undefined);
     };
-  }, []);
+  }, [onRequest]);
 
   return { memberId, dismiss: () => setMemberId(null) };
 };

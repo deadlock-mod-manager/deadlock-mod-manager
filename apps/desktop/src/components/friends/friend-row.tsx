@@ -82,7 +82,7 @@ export const FriendRow = ({ friend }: { friend: FriendV3 }) => {
         actionLabel={t("friends.removeConfirm.action")}
         description={t("friends.removeConfirm.description")}
         icon={<UserMinusIcon />}
-        onConfirm={() => remove.mutate(friend)}
+        onConfirm={() => remove.mutate(friend.userId)}
         onOpenChange={setConfirming}
         open={confirming}
         title={t("friends.removeConfirm.title", { name: friend.name })}

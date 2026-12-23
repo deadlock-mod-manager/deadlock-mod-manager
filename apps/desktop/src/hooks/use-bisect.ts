@@ -1,4 +1,3 @@
-import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -10,6 +9,14 @@ import {
   nextStep,
   recordOutcome,
 } from "@/lib/bisect/search";
+import { BISECT_MUTATION_KEY, ROUND_CHANGED } from "@/lib/bisect/constants";
+import {
+  GameRunningError,
+  ModSwitchError,
+  OutdatedSessionError,
+  ProfileMismatchError,
+  RestoreIncompleteError,
+} from "@/lib/bisect/errors";
 import { loadOrderOf, sortByLoadOrder } from "@/lib/bisect/load-order";
 import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
@@ -35,27 +42,6 @@ export const getEnabledMods = (state: State) =>
  */
 export const isBisectCandidate = (mod: LocalMod) =>
   !mod.isMap && !mod.usesCriticalPaths;
-
-const BISECT_MUTATION_KEY = ["bisect"];
-const RESTORE_FAILED_TOAST_ID = "bisect-restore-failed";
-
-class ModSwitchError extends RuntimeError {
-  constructor(readonly modName: string) {
-    super(`Could not enable ${modName}`);
-  }
-}
-
-class RestoreIncompleteError extends RuntimeError {
-  constructor(readonly modNames: string[]) {
-    super(`Could not restore ${modNames.join(", ")}`);
-  }
-}
-
-class GameRunningError extends Error {
-  constructor() {
-    super("Deadlock started while mods were being switched");
-  }
-}
 
 /**
  * Re-enabled mods take the next free pak slots, so without this the order on
@@ -182,18 +168,6 @@ const useApplyModSet = () => {
   };
 };
 
-class OutdatedSessionError extends Error {
-  constructor() {
-    super("The bisect session was saved by an older version");
-  }
-}
-
-class ProfileMismatchError extends Error {
-  constructor() {
-    super("The bisect session belongs to another profile");
-  }
-}
-
 /** True when a candidate was toggled by hand since the round was set up. */
 const roundDrifted = (state: State, session: BisectSession) => {
   const candidates = new Set(session.candidates);
@@ -281,9 +255,8 @@ export const useBisect = () => {
     outcome: BisectOutcome,
   ) => {
     if (roundDrifted(state, session)) {
-      toast.warning(t("bisect.toasts.roundChanged"));
       await applyRound(session);
-      return;
+      return ROUND_CHANGED;
     }
     const history = [
       ...session.history,
@@ -345,6 +318,8 @@ export const useBisect = () => {
 
   const mutation = useMutation({
     mutationKey: BISECT_MUTATION_KEY,
+    // useBisectFeedback reads the last result from the cache.
+    gcTime: Number.POSITIVE_INFINITY,
     meta: { skipGlobalErrorHandler: true },
     mutationFn: async (action: BisectAction) => {
       const state = usePersistedStore.getState();
@@ -369,8 +344,7 @@ export const useBisect = () => {
 
       switch (action.type) {
         case "answer":
-          await answer(state, session, action.outcome);
-          return;
+          return await answer(state, session, action.outcome);
         case "undo":
           await undo(session);
           return;
@@ -388,49 +362,24 @@ export const useBisect = () => {
           return;
       }
     },
-    onSuccess: () => {
-      toast.dismiss(RESTORE_FAILED_TOAST_ID);
-    },
     onError: (error) => {
-      const showRestoreFailed = (description: string) =>
-        toast.error(t("bisect.toasts.restoreFailedTitle"), {
-          id: RESTORE_FAILED_TOAST_ID,
-          description,
-          duration: Number.POSITIVE_INFINITY,
-        });
-      if (error instanceof GameRunningError || isGameRunningError(error)) {
-        toast.error(t("bisect.toasts.gameRunning"));
-        return;
+      const gameRunning =
+        error instanceof GameRunningError || isGameRunningError(error);
+      if (
+        !gameRunning &&
+        !(error instanceof OutdatedSessionError) &&
+        !(error instanceof ProfileMismatchError)
+      ) {
+        logger.withError(error).error("Mod bisect step failed");
       }
-      if (error instanceof OutdatedSessionError) {
-        toast.error(t("bisect.recovery.outdated"));
-        return;
-      }
-      if (error instanceof ProfileMismatchError) {
-        toast.error(t("bisect.toasts.wrongProfile"));
-        return;
-      }
-      logger.withError(error).error("Mod bisect step failed");
-      if (error instanceof RestoreIncompleteError) {
-        showRestoreFailed(
-          t("bisect.toasts.restoreIncomplete", {
-            names: error.modNames.join(", "),
-          }),
-        );
-        return;
-      }
-      if (usePersistedStore.getState().bisectSession?.stage === "restoring") {
-        showRestoreFailed(
-          error instanceof ModSwitchError
-            ? t("bisect.toasts.restoreSwitchFailed", { name: error.modName })
-            : t("bisect.toasts.restoreFailed"),
-        );
-        return;
-      }
+      // Without a session there is no banner to show the failure in.
+      if (usePersistedStore.getState().bisectSession) return;
       toast.error(
-        error instanceof ModSwitchError
-          ? t("bisect.toasts.switchFailed", { name: error.modName })
-          : t("bisect.toasts.stepFailed"),
+        t(
+          gameRunning
+            ? "bisect.toasts.gameRunning"
+            : "bisect.toasts.stepFailed",
+        ),
       );
     },
   });

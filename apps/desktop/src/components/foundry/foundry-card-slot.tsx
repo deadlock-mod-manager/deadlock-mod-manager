@@ -2,6 +2,7 @@ import { cn } from "@deadlock-mods/ui/lib/utils";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import type { FoundryCardPreview } from "@/types/foundry";
 import {
   ABILITY_PREFIX,
@@ -16,6 +17,7 @@ export const CardSlot = ({
   selected,
   edited,
   dragging,
+  wrongFile,
   onSelect,
   onDropFile,
 }: {
@@ -23,6 +25,8 @@ export const CardSlot = ({
   selected: boolean;
   edited: boolean;
   dragging: boolean;
+  /** The last file dropped here was not an image. */
+  wrongFile: boolean;
   onSelect: () => void;
   onDropFile: (file: File) => void;
 }) => {
@@ -87,6 +91,12 @@ export const CardSlot = ({
         <span className='font-mono text-[10px] text-muted-foreground'>
           {card.width} × {card.height}
         </span>
+        {wrongFile && (
+          <InlineMessage
+            className='text-[11px]'
+            title={t("foundry.cards.wrongFile")}
+          />
+        )}
       </div>
     </div>
   );

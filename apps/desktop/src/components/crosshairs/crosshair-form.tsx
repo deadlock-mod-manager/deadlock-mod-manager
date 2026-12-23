@@ -45,6 +45,7 @@ import { type FieldValues, type SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { HeroIcon } from "@/components/heroes/hero-icon";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import { publishCrosshair } from "@/lib/api-client";
@@ -54,7 +55,10 @@ import { isTauriError } from "@/types/tauri";
 import { usePersistedStore } from "@/lib/store";
 import { CrosshairCanvas } from "./crosshair/crosshair-canvas";
 import { CrosshairControls } from "./crosshair/crosshair-controls";
+import { CROSSHAIR_FORM_KEY } from "./constants";
+import { CrosshairApplyError } from "./crosshair-apply-error";
 import { CrosshairImportDialog } from "./crosshair-import-dialog";
+import { useCrosshairApplyBlocker } from "./use-crosshair-apply-blocker";
 
 const ALL_HEROES = ["Default", ...Object.values(DeadlockHeroes)];
 
@@ -104,9 +108,6 @@ export const CrosshairForm = () => {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
   const { setActiveCrosshair } = usePersistedStore();
-  const crosshairsEnabled = usePersistedStore(
-    (state) => state.crosshairsEnabled,
-  );
   const [tagInput, setTagInput] = useState("");
   const [importDialogOpen, setImportDialogOpen] = useState(false);
 
@@ -149,16 +150,14 @@ export const CrosshairForm = () => {
     }
   };
 
+  const applyBlocker = useCrosshairApplyBlocker();
   const applyCrosshairMutation = useMutation({
+    mutationKey: CROSSHAIR_FORM_KEY,
     mutationFn: async (crosshairConfig: CrosshairConfig) => {
       const attempt = analytics.start("crosshair_apply", {
         entry_point: "editor",
       });
       try {
-        if (!crosshairsEnabled) {
-          attempt.finish("blocked");
-          throw new Error("Custom crosshairs are disabled");
-        }
         await invoke<void>("apply_crosshair_to_autoexec", {
           config: crosshairConfig,
         });
@@ -178,24 +177,11 @@ export const CrosshairForm = () => {
       toast.success(t("crosshairs.appliedRestart"));
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => {
-      logger.errorOnly(error);
-      if (isTauriError(error) && error.kind === "gameRunning") {
-        toast.error(t("crosshairs.stopGameBeforeChange"));
-        return;
-      }
-      if (
-        error instanceof Error &&
-        error.message === "Custom crosshairs are disabled"
-      ) {
-        toast.error(t("crosshairs.disabledError"));
-      } else {
-        toast.error(t("crosshairs.form.applyError"));
-      }
-    },
+    onError: (error) => logger.errorOnly(error),
   });
 
   const publishCrosshairMutation = useMutation({
+    mutationKey: CROSSHAIR_FORM_KEY,
     mutationFn: (data: CreateCrosshairDto) => publishCrosshair(data),
     meta: {
       skipGlobalErrorHandler: true,
@@ -211,12 +197,7 @@ export const CrosshairForm = () => {
         config: DEFAULT_CROSSHAIR_CONFIG,
       });
     },
-    onError: (error) => {
-      logger.errorOnly(error);
-      toast.error(t("crosshairs.form.publishError"), {
-        description: getErrorMessage(error),
-      });
-    },
+    onError: (error) => logger.errorOnly(error),
   });
 
   const handleApply = () => {
@@ -228,11 +209,6 @@ export const CrosshairForm = () => {
   };
 
   const onSubmit: SubmitHandler<CrosshairFormValues> = (values) => {
-    if (!isAuthenticated) {
-      toast.error(t("crosshairs.form.loginRequired"));
-      return;
-    }
-
     publishCrosshairMutation.mutate({
       name: values.name.trim(),
       description: values.description?.trim() || undefined,
@@ -490,8 +466,8 @@ export const CrosshairForm = () => {
           </div>
         </div>
 
-        <div className='flex justify-between'>
-          <div className='flex gap-2'>
+        <div className='flex items-center justify-between gap-4'>
+          <div className='flex shrink-0 gap-2'>
             <Button
               type='button'
               variant='outline'
@@ -507,11 +483,42 @@ export const CrosshairForm = () => {
               Reset Crosshair
             </Button>
           </div>
-          <div className='flex gap-2 justify-end'>
+          <div className='min-w-0 flex-1 space-y-1 text-right'>
+            {applyBlocker ? (
+              <InlineMessage
+                className='text-xs'
+                title={applyBlocker}
+                tone='note'
+              />
+            ) : (
+              applyCrosshairMutation.error && (
+                <CrosshairApplyError
+                  className='text-xs'
+                  error={applyCrosshairMutation.error}
+                />
+              )
+            )}
+            {!isAuthenticated && (
+              <InlineMessage
+                className='text-xs'
+                title={t("crosshairs.form.loginRequired")}
+                tone='note'
+              />
+            )}
+            {publishCrosshairMutation.error && (
+              <InlineMessage
+                className='text-xs'
+                description={getErrorMessage(publishCrosshairMutation.error)}
+                title={t("crosshairs.form.publishError")}
+              />
+            )}
+          </div>
+          <div className='flex shrink-0 gap-2'>
             <Button
               type='button'
               variant='secondary'
               icon={<CheckIcon className='h-4 w-4' />}
+              disabled={applyBlocker !== null}
               onClick={handleApply}>
               {t("crosshairs.form.apply")}
             </Button>

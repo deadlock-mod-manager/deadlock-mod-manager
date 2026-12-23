@@ -5,15 +5,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
-import { toast } from "@deadlock-mods/ui/components/sonner";
+import { Button } from "@deadlock-mods/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
+import { relaunch } from "@tauri-apps/plugin-process";
 import { platform } from "@tauri-apps/plugin-os";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { SettingRow } from "@/components/settings/setting-row";
 import { UpdateChannelNotes } from "@/components/settings/update-channel-notes";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { UPDATE_CHANNEL_QUERY_KEY } from "@/lib/app-updates";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
@@ -35,18 +37,22 @@ export const UpdateChannelSelect = () => {
     staleTime: Infinity,
   });
 
-  const { mutate: setChannel } = useMutation({
+  const changeChannel = useMutation({
     mutationFn: setUpdateChannel,
     onSuccess: (_data, newChannel) => {
       queryClient.setQueryData(UPDATE_CHANNEL_QUERY_KEY, newChannel);
-      toast.info(t("settings.updateChannelRestartRequired"));
     },
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).error("Failed to change the update channel");
-      toast.error(t("settings.updateChannelChangeFailed"), {
-        description: getErrorMessage(error),
-      });
+    },
+  });
+
+  const restart = useMutation({
+    mutationFn: relaunch,
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to restart for the update channel");
     },
   });
 
@@ -55,7 +61,39 @@ export const UpdateChannelSelect = () => {
       description={t("settings.updateChannelDescription")}
       descriptionId={DESCRIPTION_ID}
       notes={
-        <UpdateChannelNotes id={NOTES_ID} windows={platform() === "windows"} />
+        <>
+          {changeChannel.isError && (
+            <InlineMessage
+              description={getErrorMessage(changeChannel.error)}
+              title={t("settings.updateChannelChangeFailed")}
+            />
+          )}
+          {changeChannel.isSuccess && (
+            <div className='flex flex-wrap items-center gap-3'>
+              <InlineMessage
+                title={t("settings.updateChannelRestartRequired")}
+                tone='note'
+              />
+              <Button
+                disabled={restart.isPending}
+                onClick={() => restart.mutate()}
+                size='sm'
+                variant='outline'>
+                {t("update.restart")}
+              </Button>
+            </div>
+          )}
+          {restart.isError && (
+            <InlineMessage
+              description={getErrorMessage(restart.error)}
+              title={t("settings.restartFailed")}
+            />
+          )}
+          <UpdateChannelNotes
+            id={NOTES_ID}
+            windows={platform() === "windows"}
+          />
+        </>
       }
       title={t("settings.updateChannel")}>
       <Select
@@ -63,7 +101,7 @@ export const UpdateChannelSelect = () => {
           setOpen(nextOpen);
           if (nextOpen) markFeatureUsed("nightly-channel");
         }}
-        onValueChange={setChannel}
+        onValueChange={changeChannel.mutate}
         open={open}
         value={channel}>
         <HintAnchor

@@ -9,7 +9,6 @@ import {
 } from "@deadlock-mods/ui/components/dialog";
 import { Progress } from "@deadlock-mods/ui/components/progress";
 import { AlertCircle, Loader2, RefreshCw } from "@deadlock-mods/ui/icons";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
@@ -200,7 +199,6 @@ export const BatchUpdateDialog = ({
         ? JSON.stringify([mod.source.releaseId, mod.source.contentRevision])
         : undefined,
     );
-    toast.success(t("myMods.batchUpdate.skipped", { name: mod.name }));
     if (updatableMods.length <= 1) {
       onOpenChange(false);
     }

@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useTranslation } from "react-i18next";
 import { usePrompt } from "@/components/providers/alert-dialog";
 import type { PresenceDraft } from "@/hooks/use-presence-draft";
@@ -26,9 +25,7 @@ export const usePresetNames = (draft: PresenceDraft) => {
   return {
     saveAsNew: async () => {
       const name = await askName(t("gamePresence.presets.nameTitle"));
-      if (!name) return;
-      draft.saveAsNew(name);
-      toast.success(t("gamePresence.templatesSaved"));
+      if (name) draft.saveAsNew(name);
     },
     rename: async (preset: GamePresencePreset) => {
       const name = await askName(

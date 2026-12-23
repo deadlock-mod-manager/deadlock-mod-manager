@@ -1,7 +1,6 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { FolderOpen } from "@deadlock-mods/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
@@ -9,9 +8,12 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { MacBottlePathHint } from "@/components/settings/mac-bottle-path-hint";
 import { SettingToggleRow } from "@/components/settings/setting-row";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
+
+const ERROR_ID = "steam-path-error";
 
 export const SteamPathSettings = () => {
   const { t } = useTranslation();
@@ -51,9 +53,6 @@ export const SteamPathSettings = () => {
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.steamPathToggleFailed"), {
-        description: getErrorMessage(error),
-      });
     },
   });
 
@@ -74,19 +73,11 @@ export const SteamPathSettings = () => {
       return null;
     },
     onSuccess: (path) => {
-      if (!path) {
-        return;
-      }
-
-      setSteamPath(path);
-      toast.success(t("settings.steamPathSet"));
+      if (path) setSteamPath(path);
     },
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.invalidSteamPath"), {
-        description: getErrorMessage(error),
-      });
     },
   });
 
@@ -96,7 +87,18 @@ export const SteamPathSettings = () => {
         checked={useCustomSteamPath}
         disabled={toggleMutation.isPending}
         id='toggle-custom-steam-path'
-        onCheckedChange={(enabled) => toggleMutation.mutate(enabled)}
+        notes={
+          toggleMutation.isError && (
+            <InlineMessage
+              description={getErrorMessage(toggleMutation.error)}
+              title={t("settings.steamPathToggleFailed")}
+            />
+          )
+        }
+        onCheckedChange={(enabled) => {
+          browseMutation.reset();
+          toggleMutation.mutate(enabled);
+        }}
         title={t("settings.useCustomSteamPath")}
       />
 
@@ -111,6 +113,8 @@ export const SteamPathSettings = () => {
           </Label>
           <div className='flex gap-2'>
             <Input
+              aria-describedby={browseMutation.isError ? ERROR_ID : undefined}
+              aria-invalid={browseMutation.isError}
               className='flex-1 font-mono text-sm'
               id='steam-path'
               placeholder={t("settings.browseSteamPath")}
@@ -126,6 +130,13 @@ export const SteamPathSettings = () => {
               <FolderOpen className='h-4 w-4' />
             </Button>
           </div>
+          {browseMutation.isError && (
+            <InlineMessage
+              description={getErrorMessage(browseMutation.error)}
+              id={ERROR_ID}
+              title={t("settings.invalidSteamPath")}
+            />
+          )}
           <MacBottlePathHint />
         </div>
       )}

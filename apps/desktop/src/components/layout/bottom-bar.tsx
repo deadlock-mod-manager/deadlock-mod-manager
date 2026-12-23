@@ -2,6 +2,7 @@ import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Separator } from "@deadlock-mods/ui/components/separator";
 import {
+  CheckIcon,
   CloudArrowDownIcon,
   DownloadSimpleIcon,
   HardDrivesIcon,
@@ -93,11 +94,12 @@ export const BottomBar = () => {
   const syncServerUrl = usePersistedStore(activeSyncServerUrl);
   const {
     updateAvailable,
+    isLatestVersion,
     checkForUpdates,
     installUpdate,
     isCheckingForUpdates,
     isInstallingUpdate,
-  } = useCheckForUpdates();
+  } = useCheckForUpdates({ showsLatestVersion: true });
   const { status: apiStatus } = useApiStatus();
   const { status: authStatus } = useAuthStatus();
   const { status: fsStatus } = useFilesystemStatus();
@@ -230,10 +232,16 @@ export const BottomBar = () => {
           }
           size='sm'
           variant={updateAvailable ? "default" : "ghost"}>
-          <CloudArrowDownIcon className='h-3 w-3' />
+          {isLatestVersion ? (
+            <CheckIcon className='h-3 w-3' />
+          ) : (
+            <CloudArrowDownIcon className='h-3 w-3' />
+          )}
           {updateAvailable
             ? t("about.installUpdate")
-            : t("about.checkForUpdates")}
+            : isLatestVersion
+              ? t("about.latestVersion")
+              : t("about.checkForUpdates")}
         </Button>
       </div>
     </div>

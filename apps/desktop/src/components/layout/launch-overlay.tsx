@@ -4,6 +4,7 @@ import { cn } from "@deadlock-mods/ui/lib/utils";
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { type ComponentType, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { LaunchSquadCheckLabel } from "./launch-squad-check-label";
 import { LaunchSquadDownload } from "./launch-squad-download";
@@ -36,6 +37,7 @@ export const LaunchOverlay = () => {
   const progress = useLaunchProgress((state) => state.progress);
   const hide = useLaunchProgress((state) => state.hide);
   const cancel = useLaunchProgress((state) => state.cancel);
+  const cancelFailed = useLaunchProgress((state) => state.cancelFailed);
   const visible = !!progress && !progress.hidden;
 
   useEffect(() => {
@@ -126,9 +128,21 @@ export const LaunchOverlay = () => {
           />
         </div>
         {current !== null && (
-          <Button className='mt-4' onClick={cancel} size='sm' variant='outline'>
-            {t("launch.cancel")}
-          </Button>
+          <>
+            {cancelFailed && (
+              <InlineMessage
+                className='mt-4 text-center'
+                title={t("launch.cancelFailed")}
+              />
+            )}
+            <Button
+              className='mt-4'
+              onClick={cancel}
+              size='sm'
+              variant='outline'>
+              {t("launch.cancel")}
+            </Button>
+          </>
         )}
       </div>
     </div>

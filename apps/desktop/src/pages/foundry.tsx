@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import { FoundryEmptyState } from "@/components/foundry/foundry-empty-state";
 import { useFoundry } from "@/components/foundry/foundry-context";
 import { FoundryShell } from "@/components/foundry/foundry-shell";
 
 const FoundryWorkspace = () => {
-  const { status } = useFoundry();
+  const { clearLoadFailure, status } = useFoundry();
+  useEffect(() => clearLoadFailure, [clearLoadFailure]);
 
   if (status === "ready") {
     return <FoundryShell />;

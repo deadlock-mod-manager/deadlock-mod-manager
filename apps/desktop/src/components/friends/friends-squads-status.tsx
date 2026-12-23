@@ -1,10 +1,10 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { ArrowRight } from "@deadlock-mods/ui/icons";
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { SquadConfirmDialog } from "@/components/squads/squad-confirm-dialog";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { StatusCallout } from "./status-callout";
@@ -25,12 +25,9 @@ export const FriendsSquadsStatus = ({
   const { t } = useTranslation();
   const squadsOn = useExperimentalFeature("squads");
   const serverOrigin = usePersistedStore((state) => state.syncServerUrl);
-  const change = useChangeSyncServer();
+  const change = useChangeSyncServer({ showsError: true });
   const [confirming, setConfirming] = useState(false);
-  const switchToDmm = () =>
-    change.mutate(dmmSquadsOrigin(), {
-      onError: () => toast.error(t("friends.errors.unavailable")),
-    });
+  const switchToDmm = () => change.mutate(dmmSquadsOrigin());
 
   if (!squadsOn) {
     return (
@@ -56,6 +53,12 @@ export const FriendsSquadsStatus = ({
           size='sm'>
           {t("friends.squads.use")}
         </Button>
+        {change.isError && (
+          <InlineMessage
+            className='text-xs'
+            title={t("friends.errors.unavailable")}
+          />
+        )}
         {serverOrigin !== null && (
           <SquadConfirmDialog
             actionLabel={t("friends.squads.switchAction")}

@@ -22,6 +22,7 @@ import {
   usePermissionCopy,
 } from "@/components/plugins/plugin-permissions";
 import { TONE_COLOR } from "@/components/plugins/plugin-status";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { getErrorMessage } from "@/lib/errors";
 import {
   DEFAULT_PROFILE_FOLDER,
@@ -43,7 +44,11 @@ export const FinishSetup = ({ plugin }: { plugin: ExternalPluginSummary }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const describe = usePermissionCopy();
-  const { confirmRemove, busy: actionBusy } = usePluginActions(plugin);
+  const {
+    confirmRemove,
+    busy: actionBusy,
+    failure: removeFailure,
+  } = usePluginActions(plugin, { showsFailure: true });
   const profiles = usePersistedStore((state) => state.profiles);
   const createProfile = usePersistedStore((state) => state.createProfile);
   const allProfiles = Object.values(profiles);
@@ -86,11 +91,6 @@ export const FinishSetup = ({ plugin }: { plugin: ExternalPluginSummary }) => {
     name: plugin.name,
   });
 
-  const reportFailure = (titleKey: string) => (error: Error) => {
-    logger.errorOnly(error);
-    toast.error(t(titleKey), { description: getErrorMessage(error) });
-  };
-
   const browse = useMutation({
     mutationFn: (request: FilesRequest) =>
       chooseGrantedPath(t, request, plugin.name),
@@ -114,7 +114,7 @@ export const FinishSetup = ({ plugin }: { plugin: ExternalPluginSummary }) => {
       setProfileFolder(folder);
       setProfileMenuOpen(false);
     },
-    onError: reportFailure("plugins.page.setup.createFailed"),
+    onError: (error) => logger.errorOnly(error),
   });
 
   const enable = useMutation({
@@ -131,7 +131,14 @@ export const FinishSetup = ({ plugin }: { plugin: ExternalPluginSummary }) => {
     meta: { skipGlobalErrorHandler: true },
     onSuccess: () =>
       toast.success(t("plugins.page.setup.enabled", { name: plugin.name })),
-    onError: reportFailure("plugins.page.setup.enableFailed"),
+    // A plugin that got its access but didn't turn on leaves this screen, so
+    // an inline message would go with it.
+    onError: (error) => {
+      logger.errorOnly(error);
+      toast.error(t("plugins.page.setup.enableFailed"), {
+        description: getErrorMessage(error),
+      });
+    },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: EXTERNAL_PLUGINS_QUERY_KEY }),
   });
@@ -171,21 +178,26 @@ export const FinishSetup = ({ plugin }: { plugin: ExternalPluginSummary }) => {
     }
     if (permission.id === "mods" && permission.profiles === "picked") {
       return (
-        <ProfileSelect
-          creating={createTestProfile.isPending}
-          defaultProfile={defaultProfile}
-          install={!allowsDefaultProfile(permission)}
-          onCreate={() => createTestProfile.mutate()}
-          onOpenChange={setProfileMenuOpen}
-          onSelect={(folder) => {
-            setProfileFolder(folder);
-            setProfileMenuOpen(false);
-          }}
-          open={profileMenuOpen}
-          profiles={testProfiles}
-          selectedFolder={profileFolder}
-          testProfileName={testProfileName}
-        />
+        <>
+          <ProfileSelect
+            creating={createTestProfile.isPending}
+            defaultProfile={defaultProfile}
+            install={!allowsDefaultProfile(permission)}
+            onCreate={() => createTestProfile.mutate()}
+            onOpenChange={setProfileMenuOpen}
+            onSelect={(folder) => {
+              setProfileFolder(folder);
+              setProfileMenuOpen(false);
+            }}
+            open={profileMenuOpen}
+            profiles={testProfiles}
+            selectedFolder={profileFolder}
+            testProfileName={testProfileName}
+          />
+          {createTestProfile.isError && (
+            <InlineMessage title={t("plugins.page.setup.createFailed")} />
+          )}
+        </>
       );
     }
     return null;
@@ -239,6 +251,7 @@ export const FinishSetup = ({ plugin }: { plugin: ExternalPluginSummary }) => {
               : "plugins.page.setup.neverOffline",
           )}
         </p>
+        {removeFailure && <InlineMessage {...removeFailure} />}
         <div className='flex items-center gap-2.5 pt-2.5'>
           <PageButton
             disabled={actionBusy || enable.isPending}

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, mock } from "bun:test";
 import { createInstance } from "i18next";
 import type { ReactNode } from "react";
@@ -20,9 +21,6 @@ mock.module("@deadlock-mods/ui/components/button", () => ({
   Button: Container,
 }));
 mock.module("@deadlock-mods/ui/components/card", () => ({ Card: Container }));
-mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: { success: () => {}, error: () => {} },
-}));
 mock.module("@deadlock-mods/ui/components/toggle-group", () => ({
   ToggleGroup: Container,
   ToggleGroupItem: Container,
@@ -30,6 +28,7 @@ mock.module("@deadlock-mods/ui/components/toggle-group", () => ({
 mock.module("@deadlock-mods/ui/icons", () => ({
   ArrowLeft: Icon,
   Calendar: Icon,
+  Check: Icon,
   ChevronLeft: Icon,
   ChevronRight: Icon,
   Copy: Icon,
@@ -79,34 +78,36 @@ const renderHeader = async (
   const me = info.players[0];
   if (!me) throw new Error("Missing test player");
   return renderToStaticMarkup(
-    <I18nextProvider i18n={i18n}>
-      <MemoryRouter>
-        <MatchHeader
-          heroesById={new Map()}
-          profiles={
-            new Map([
-              [
-                2,
-                steamProfileSchema.parse({
-                  account_id: 2,
-                  personaname: "Boomo6349",
-                }),
-              ],
-            ])
-          }
-          damageRank={null}
-          hero={undefined}
-          historyEntry={entry}
-          match={info}
-          me={me}
-          nextId={null}
-          onViewChange={() => {}}
-          previousId={null}
-          rankChange={null}
-          view='overview'
-        />
-      </MemoryRouter>
-    </I18nextProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>
+          <MatchHeader
+            heroesById={new Map()}
+            profiles={
+              new Map([
+                [
+                  2,
+                  steamProfileSchema.parse({
+                    account_id: 2,
+                    personaname: "Boomo6349",
+                  }),
+                ],
+              ])
+            }
+            damageRank={null}
+            hero={undefined}
+            historyEntry={entry}
+            match={info}
+            me={me}
+            nextId={null}
+            onViewChange={() => {}}
+            previousId={null}
+            rankChange={null}
+            view='overview'
+          />
+        </MemoryRouter>
+      </I18nextProvider>
+    </QueryClientProvider>,
   );
 };
 

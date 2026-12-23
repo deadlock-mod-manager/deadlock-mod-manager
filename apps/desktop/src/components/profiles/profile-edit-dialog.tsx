@@ -9,11 +9,12 @@ import {
 } from "@deadlock-mods/ui/components/dialog";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Textarea } from "@deadlock-mods/ui/components/textarea";
 import { FloppyDiskIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { isProfileNameTaken } from "@/lib/profiles/profile-name";
 import { usePersistedStore } from "@/lib/store";
 import type { ProfileId } from "@/types/profiles";
 
@@ -31,11 +32,12 @@ export const ProfileEditDialog = ({
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [isUpdating, setIsUpdating] = useState(false);
 
   const updateProfile = usePersistedStore((state) => state.updateProfile);
-  const getAllProfiles = usePersistedStore((state) => state.getAllProfiles);
   const profile = usePersistedStore((state) => state.profiles[profileId]);
+  const nameTaken = usePersistedStore((state) =>
+    isProfileNameTaken(state.profiles, name, profileId),
+  );
 
   useEffect(() => {
     if (profile) {
@@ -44,46 +46,12 @@ export const ProfileEditDialog = ({
     }
   }, [profile]);
 
-  const handleUpdate = async () => {
-    if (!name.trim()) {
-      toast.error(t("profiles.nameRequired"));
-      return;
-    }
-
-    const existingProfiles = getAllProfiles();
-    if (
-      existingProfiles.some(
-        (p) =>
-          p.id !== profileId &&
-          p.name.toLowerCase() === name.trim().toLowerCase(),
-      )
-    ) {
-      toast.error(t("profiles.nameAlreadyExists"));
-      return;
-    }
-
-    setIsUpdating(true);
-
-    try {
-      const success = updateProfile(profileId, {
-        name: name.trim(),
-        description: description.trim() || undefined,
-      });
-
-      if (success) {
-        toast.success(
-          t("profiles.updateSuccess", { profileName: name.trim() }),
-        );
-        onOpenChange(false);
-      } else {
-        toast.error(t("profiles.updateError"));
-      }
-    } catch (error) {
-      console.error("Failed to update profile:", error);
-      toast.error(t("profiles.updateError"));
-    } finally {
-      setIsUpdating(false);
-    }
+  const handleUpdate = () => {
+    updateProfile(profileId, {
+      name: name.trim(),
+      description: description.trim() || undefined,
+    });
+    onOpenChange(false);
   };
 
   const handleCancel = () => {
@@ -97,6 +65,8 @@ export const ProfileEditDialog = ({
   if (!profile) {
     return null;
   }
+
+  const canUpdate = !!name.trim() && !nameTaken && !profile.isDefault;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -113,18 +83,24 @@ export const ProfileEditDialog = ({
             <Label htmlFor='profile-name'>{t("profiles.name")}</Label>
             <Input
               id='profile-name'
+              aria-describedby={nameTaken ? "profile-name-error" : undefined}
+              aria-invalid={nameTaken}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className='col-span-3'
               placeholder={t("profiles.namePlaceholder")}
               maxLength={50}
-              disabled={isUpdating || profile.isDefault}
+              disabled={profile.isDefault}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && name.trim()) {
-                  handleUpdate();
-                }
+                if (e.key === "Enter" && canUpdate) handleUpdate();
               }}
             />
+            {nameTaken && (
+              <InlineMessage
+                id='profile-name-error'
+                title={t("profiles.nameAlreadyExists")}
+              />
+            )}
           </div>
 
           <div className='flex flex-col gap-4'>
@@ -139,7 +115,6 @@ export const ProfileEditDialog = ({
               placeholder={t("profiles.descriptionPlaceholder")}
               maxLength={200}
               rows={3}
-              disabled={isUpdating}
             />
           </div>
 
@@ -151,18 +126,14 @@ export const ProfileEditDialog = ({
         </div>
 
         <DialogFooter>
-          <Button
-            variant='outline'
-            onClick={handleCancel}
-            disabled={isUpdating}>
+          <Button variant='outline' onClick={handleCancel}>
             {t("common.cancel")}
           </Button>
           <Button
             onClick={handleUpdate}
-            disabled={!name.trim() || isUpdating || profile.isDefault}
-            icon={<FloppyDiskIcon className='h-4 w-4' />}
-            isLoading={isUpdating}>
-            {isUpdating ? t("profiles.updating") : t("profiles.update")}
+            disabled={!canUpdate}
+            icon={<FloppyDiskIcon className='h-4 w-4' />}>
+            {t("profiles.update")}
           </Button>
         </DialogFooter>
       </DialogContent>

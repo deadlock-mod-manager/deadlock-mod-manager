@@ -1,6 +1,8 @@
 import type { FriendsMeV3 } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
 import { AdvancedSwitchRow } from "@/components/squads/advanced-switch-row";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { classifyFriendError } from "@/lib/squads/friends-api";
 import { useSetSearchable } from "@/lib/squads/use-friends";
 
 type NameSearchSwitchProps = {
@@ -26,7 +28,13 @@ export const NameSearchSwitch = ({ me, userName }: NameSearchSwitchProps) => {
       id='toggle-friends-searchable'
       onCheckedChange={(checked) => update.mutate(checked)}
       snugDescription
-      title={t("friends.search.toggle")}
-    />
+      title={t("friends.search.toggle")}>
+      {update.isError && (
+        <InlineMessage
+          className='text-xs'
+          title={t(`friends.errors.${classifyFriendError(update.error)}`)}
+        />
+      )}
+    </AdvancedSwitchRow>
   );
 };

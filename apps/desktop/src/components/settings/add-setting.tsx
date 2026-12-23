@@ -30,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -58,7 +57,6 @@ const AddSettingDialog = ({ children }: { children: React.ReactNode }) => {
 
   const onSubmit = (values: CreateSettingSchema) => {
     createSetting(values);
-    toast.success(t("settings.settingCreated"));
     setOpen(false);
   };
 

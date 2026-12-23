@@ -198,7 +198,6 @@ export const AddonsBackupManagement = () => {
 
     try {
       await invoke("delete_addons_backup", { fileName });
-      toast.success(t("settings.backupDeleted"));
       logger.withMetadata({ fileName }).info("Backup deleted");
       await reload();
     } catch (error) {

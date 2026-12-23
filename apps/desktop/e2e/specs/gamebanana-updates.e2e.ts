@@ -59,11 +59,15 @@ const expectUpdates = (count: 0 | 1) =>
     // Wait for any automatic check to finish so a manual one cannot race it.
     await check.waitForEnabled({ timeout: 30_000 });
     await check.click();
-    await expect(
-      toast(count ? "1 update available" : "All mods are up to date"),
-    ).toBeDisplayed({ wait: 30_000 });
-    if (count) await expect($(UPDATES_BUTTON)).toBeDisplayed();
-    else await expect($(UPDATES_BUTTON)).not.toBeDisplayed();
+    if (count) {
+      await expect($(UPDATES_BUTTON)).toBeDisplayed({ wait: 30_000 });
+      await check.waitForEnabled({ timeout: 30_000 });
+    } else {
+      await expect(toast("All mods are up to date")).toBeDisplayed({
+        wait: 30_000,
+      });
+      await expect($(UPDATES_BUTTON)).not.toBeDisplayed();
+    }
   });
 
 const expectModPage = (hasUpdate: boolean) =>
@@ -126,9 +130,6 @@ describe("skipping mod updates", () => {
         );
         await dialog.$("button=Skip this update").click();
         await expect(dialog).not.toBeDisplayed();
-        await expect(
-          toast(`Skipped the update for ${CATALOG_MOD_NAME}`),
-        ).toBeDisplayed();
         await observeUntil(
           "Persisted skipped update",
           skippedUpdateAt,
