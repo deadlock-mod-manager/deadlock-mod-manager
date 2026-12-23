@@ -53,6 +53,8 @@ export default defineConfig(async () => ({
   optimizeDeps: {
     include: ['react', 'react-dom', 'react/jsx-runtime'],
   },
+  // V8 stores a script as two bytes a character once one falls outside Latin-1.
+  esbuild: { charset: 'ascii' },
   build: {
     rollupOptions: {
       output: {

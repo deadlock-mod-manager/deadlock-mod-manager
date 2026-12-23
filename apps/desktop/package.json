@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "test": "bun test --isolate",
+    "check:startup-size": "cross-env NODE_ENV=production bun scripts/check-startup-size.ts",
     "check:dashboard-endpoints": "cross-env DASHBOARD_LIVE=1 bun test src/lib/stats/dashboard/endpoints.live.test.ts",
     "ui:dev": "vite",
     "check-types:src": "bun check --no-script",
     "check-types:tests": "bun check --no-script -p tsconfig.tests.json",
-    "ui:build": "vite build",
+    "ui:build": "cross-env NODE_ENV=production vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "dev": "pnpm tauri dev --config src-tauri/tauri.dev.conf.json",

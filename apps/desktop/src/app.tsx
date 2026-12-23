@@ -2,7 +2,7 @@ import { toast } from "@deadlock-mods/ui/components/sonner";
 import { TooltipProvider } from "@deadlock-mods/ui/components/tooltip";
 import { QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
 import { DownloadsToastRenderer } from "./components/downloads/downloads-toast-renderer";
@@ -232,7 +232,10 @@ const App = ({ runtime, storage }: AppProps) => {
                           <ThemeOverridesProvider>
                             <FoundryProvider>
                               <Layout>
-                                <Outlet />
+                                {/* Inside the layout, so the sidebar stays while a page loads. */}
+                                <Suspense>
+                                  <Outlet />
+                                </Suspense>
                               </Layout>
                               <NukeReinstallHost />
                             </FoundryProvider>

@@ -56,26 +56,30 @@ const bootstrapApplication = async (): Promise<ApplicationBootstrap> => {
     .info("Persisted store hydration completed");
 
   await initializeApiUrl(getRuntimeServiceOrigin(runtime, "dmmApi"));
-  await syncProxyConfigToBackend();
-  // The backend starts enforced, so a failed sync leaves the guard on.
-  await applyGameGuardSetting(
-    usePersistedStore.getState().blockActionsWhileGameRunning,
-  ).catch((error) => {
-    logger.withError(error).warn("Failed to sync the game guard setting");
-  });
-  // The backend starts with segmented downloads off, so a failed sync leaves
-  // them off.
-  await applySegmentedDownloadsSetting(
-    usePersistedStore.getState().segmentedDownloads,
-  ).catch((error) => {
-    logger
-      .withError(error)
-      .warn("Failed to sync the segmented downloads setting");
-  });
-  const { minimizeToTray, closeToTray } = usePersistedStore.getState();
-  await applyTrayBehavior({ minimizeToTray, closeToTray }).catch((error) => {
-    logger.withError(error).warn("Failed to sync the tray settings");
-  });
+  const {
+    blockActionsWhileGameRunning,
+    closeToTray,
+    minimizeToTray,
+    segmentedDownloads,
+  } = usePersistedStore.getState();
+  // Each sets its own backend state, and downloads start only after all of them.
+  await Promise.all([
+    syncProxyConfigToBackend(),
+    // The backend starts enforced, so a failed sync leaves the guard on.
+    applyGameGuardSetting(blockActionsWhileGameRunning).catch((error) => {
+      logger.withError(error).warn("Failed to sync the game guard setting");
+    }),
+    // The backend starts with segmented downloads off, so a failed sync leaves
+    // them off.
+    applySegmentedDownloadsSetting(segmentedDownloads).catch((error) => {
+      logger
+        .withError(error)
+        .warn("Failed to sync the segmented downloads setting");
+    }),
+    applyTrayBehavior({ minimizeToTray, closeToTray }).catch((error) => {
+      logger.withError(error).warn("Failed to sync the tray settings");
+    }),
+  ]);
   void invoke("refresh_policy_manifest").catch((error) => {
     logger
       .withError(error)

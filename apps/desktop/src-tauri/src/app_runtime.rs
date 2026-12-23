@@ -82,6 +82,8 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
       "OptimizationHints",
       // Drops a hidden page to idle priority despite the switch above.
       "PMProcessPriorityPolicy",
+      // Keeps an empty renderer ready for a site this app never opens.
+      "SpareRendererForSitePerProcess",
       "Translate",
       "TranslateRankerQuery",
       "TranslateRankerEnforcement",

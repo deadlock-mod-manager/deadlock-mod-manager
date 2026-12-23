@@ -16,6 +16,7 @@
         "width": 1440,
         "height": 900,
         "decorations": false,
+        "backgroundColor": "#110f0e",
         "label": "main",
         "dragDropEnabled": false
       }
