@@ -12,7 +12,7 @@ import { StopIcon } from "@phosphor-icons/react";
 import { PlayCircleIcon } from "@phosphor-icons/react/dist/ssr";
 import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLaunch } from "@/hooks/use-launch";
 import { useToolbarBack } from "@/hooks/use-toolbar-back-button";
@@ -25,7 +25,7 @@ import { ProfileShareDialog } from "../profiles/profile-share-dialog";
 import UserMenu from "../user/user-menu";
 import Profile from "./profile";
 
-export const Toolbar = () => {
+export const Toolbar = memo(function Toolbar() {
   const { t } = useTranslation();
   const { state } = useSidebar();
   const isSidebarCollapsed = state === "collapsed";
@@ -189,4 +189,4 @@ export const Toolbar = () => {
       </div>
     </div>
   );
-};
+});

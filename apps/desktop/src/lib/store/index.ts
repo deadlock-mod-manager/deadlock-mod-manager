@@ -5,6 +5,7 @@ import {
   type StateStorage,
 } from "zustand/middleware";
 import logger from "@/lib/logger";
+import { DEFAULT_PROFILE_ID } from "@/types/profiles";
 import { buildPersistMerge } from "./merge";
 import { LATEST_VERSION, safeMigrate } from "./migrate";
 import { builderGrantsSchema } from "@/lib/builder-sites";
@@ -191,6 +192,9 @@ const createPersistedStore = (storage: StateStorage) => {
           const state = persistMerge(persisted, current);
           state.builderGrants = builderGrantsSchema.parse(state.builderGrants);
           state.syncServerUrl = loadedSyncServerUrl(state.syncServerUrl);
+          state.pendingDefaultProfileSwitch =
+            state.activeProfileId === DEFAULT_PROFILE_ID &&
+            state.pendingDefaultProfileSwitch === true;
           const repaired = repairMissingActiveProfile(state);
           // Zustand saves migrations after merge, before hasHydrated() is true.
           merged = true;
@@ -213,6 +217,8 @@ const createPersistedStore = (storage: StateStorage) => {
             modProgress: _modProgress,
             batchUpdateProgress: _batchUpdateProgress,
             isSwitching: _isSwitching,
+            isSyncingProfiles: _isSyncingProfiles,
+            profileReinstall: _profileReinstall,
             profileSyncRevisions: _profileSyncRevisions,
             showWhatsNew: _showWhatsNew,
             lastSeenVersion: _lastSeenVersion,

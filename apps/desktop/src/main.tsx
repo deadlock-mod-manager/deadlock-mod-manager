@@ -22,8 +22,8 @@ import Modding from "./pages/modding";
 
 import Mod from "./pages/mod";
 import Performance from "./pages/performance";
-import GetMods, { GetMaps } from "./pages/mods";
-import MyMods from "./pages/my-mods";
+import { ModPages } from "./pages/mod-pages";
+import { GetMaps } from "./pages/mods";
 import ExternalPluginPage from "./pages/external-plugin";
 import PluginEntry from "./pages/plugin";
 import ManagePlugins from "./pages/plugins-manage";
@@ -86,8 +86,8 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 />
               }>
               <Route element={<Dashboard />} path='/' />
-              <Route element={<MyMods />} path='/my-mods' />
-              <Route element={<GetMods />} path='/mods' />
+              <Route element={<ModPages page='library' />} path='/my-mods' />
+              <Route element={<ModPages page='store' />} path='/mods' />
               <Route element={<ModSources />} path='/sources' />
               <Route element={<SourcePage />} path='/sources/:id' />
 

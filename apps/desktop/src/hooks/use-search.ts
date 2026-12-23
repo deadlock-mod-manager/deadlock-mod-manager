@@ -35,43 +35,46 @@ export const useSearchQueryState = (queryState?: SearchQueryState) => {
   const sortType = queryState?.sortType ?? modsFilters.currentSort;
   const preSearchSortRef = useRef<SortType | null>(null);
 
-  const setQuery = (newQuery: string) => {
-    const trimmed = newQuery.trim();
+  const setQuery = useCallback(
+    (newQuery: string) => {
+      const trimmed = newQuery.trim();
 
-    if (queryState) {
+      if (queryState) {
+        if (trimmed && sortType !== SortType.DEFAULT) {
+          preSearchSortRef.current = sortType;
+          queryState.setSortType(SortType.DEFAULT);
+          queryState.setQuery(newQuery);
+          return;
+        }
+
+        if (!trimmed && preSearchSortRef.current) {
+          const restored = preSearchSortRef.current;
+          preSearchSortRef.current = null;
+          queryState.setSortType(restored);
+          queryState.setQuery(newQuery);
+          return;
+        }
+
+        queryState.setQuery(newQuery);
+        return;
+      }
+
       if (trimmed && sortType !== SortType.DEFAULT) {
         preSearchSortRef.current = sortType;
-        queryState.setSortType(SortType.DEFAULT);
-        queryState.setQuery(newQuery);
-        return;
-      }
-
-      if (!trimmed && preSearchSortRef.current) {
+        updateModsFilters({
+          searchQuery: newQuery,
+          currentSort: SortType.DEFAULT,
+        });
+      } else if (!trimmed && preSearchSortRef.current) {
         const restored = preSearchSortRef.current;
         preSearchSortRef.current = null;
-        queryState.setSortType(restored);
-        queryState.setQuery(newQuery);
-        return;
+        updateModsFilters({ searchQuery: newQuery, currentSort: restored });
+      } else {
+        updateModsFilters({ searchQuery: newQuery });
       }
-
-      queryState.setQuery(newQuery);
-      return;
-    }
-
-    if (trimmed && sortType !== SortType.DEFAULT) {
-      preSearchSortRef.current = sortType;
-      updateModsFilters({
-        searchQuery: newQuery,
-        currentSort: SortType.DEFAULT,
-      });
-    } else if (!trimmed && preSearchSortRef.current) {
-      const restored = preSearchSortRef.current;
-      preSearchSortRef.current = null;
-      updateModsFilters({ searchQuery: newQuery, currentSort: restored });
-    } else {
-      updateModsFilters({ searchQuery: newQuery });
-    }
-  };
+    },
+    [queryState, sortType, updateModsFilters],
+  );
 
   const setSortType = useCallback(
     (newSortType: SortType) => {

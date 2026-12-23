@@ -563,6 +563,29 @@ describe("missing active profile", () => {
     mods: [],
   };
 
+  it("keeps a failed Default switch across restarts without keeping the sync locked", async () => {
+    const { LATEST_VERSION } = await import("./migrate");
+    seedFromVersion(LATEST_VERSION, seededState);
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const store = getPersistedStore(storageModule.default);
+    await store.persist.rehydrate();
+    expect(store.getState().pendingDefaultProfileSwitch).toBe(false);
+    store.setState({
+      pendingDefaultProfileSwitch: true,
+      isSyncingProfiles: true,
+      isSwitching: true,
+    });
+    await storageModule.flushPendingWrites();
+
+    const restored = getPersistedStore(storageModule.default);
+    await restored.persist.rehydrate();
+    expect(restored.getState()).toMatchObject({
+      pendingDefaultProfileSwitch: true,
+      isSyncingProfiles: false,
+      isSwitching: false,
+    });
+  });
+
   it("hands the visible library to the default profile so status writes land", async () => {
     const { LATEST_VERSION } = await import("./migrate");
     seedFromVersion(LATEST_VERSION, {

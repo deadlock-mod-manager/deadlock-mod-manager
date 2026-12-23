@@ -277,16 +277,17 @@ pnpm build
 
 ### Core Commands
 
-| Command                  | Description                                         |
-| ------------------------ | --------------------------------------------------- |
-| `pnpm dev`               | Run every workspace's dev task through Turborepo    |
-| `pnpm desktop:dev`       | Start desktop development with CEF                  |
-| `pnpm desktop:dev:light` | Skip external plugins and match sync                |
-| `pnpm api:dev`           | Start API server development                        |
-| `pnpm www:dev`           | Start web app development                           |
-| `pnpm docs:dev`          | Start documentation development                     |
-| `pnpm impeccable`        | Run the Impeccable CLI                              |
-| `pnpm impeccable:detect` | Scan the desktop UI source for design anti-patterns |
+| Command                     | Description                                         |
+| --------------------------- | --------------------------------------------------- |
+| `pnpm dev`                  | Run every workspace's dev task through Turborepo    |
+| `pnpm --filter desktop dev` | Start the desktop app without remote debugging      |
+| `pnpm desktop:dev`          | [Debug the desktop app with CDP](#desktop-runtime)  |
+| `pnpm desktop:dev:light`    | Skip external plugins and match sync                |
+| `pnpm api:dev`              | Start API server development                        |
+| `pnpm www:dev`              | Start web app development                           |
+| `pnpm docs:dev`             | Start documentation development                     |
+| `pnpm impeccable`           | Run the Impeccable CLI                              |
+| `pnpm impeccable:detect`    | Scan the desktop UI source for design anti-patterns |
 
 ### Quality Assurance
 
@@ -327,7 +328,7 @@ For **desktop app development** (most common):
 pnpm api:dev
 
 # Start the desktop app (in another terminal)
-pnpm desktop:dev
+pnpm --filter desktop dev
 ```
 
 Impeccable is installed as a repository-local skill in `.agents/skills/impeccable`
@@ -420,20 +421,20 @@ The project should work with any IDE that supports:
 
 The desktop app uses Tauri v3 alpha and the [Chromium Embedded Framework (CEF)](https://v3.tauri.app/develop/cef/). The first build downloads Chromium and caches it for later builds. Use the workspace Tauri CLI and the root `Cargo.lock`.
 
-| Command                       | Runtime and purpose                                      |
-| ----------------------------- | -------------------------------------------------------- |
-| `pnpm desktop:dev`            | Start the app with CEF                                   |
-| `pnpm desktop:dev:cdp`        | Start CEF with local remote debugging for Playwright MCP |
-| `pnpm desktop:dev:pair`       | Start two instances side by side to test Squads          |
-| `pnpm --filter desktop build` | Build and bundle the app with Chromium                   |
+| Command                       | Runtime and purpose                                   |
+| ----------------------------- | ----------------------------------------------------- |
+| `pnpm --filter desktop dev`   | Start the app without remote debugging                |
+| `pnpm desktop:dev`            | Start the app with local debugging for Playwright MCP |
+| `pnpm desktop:dev:pair`       | Start two instances side by side to test Squads       |
+| `pnpm --filter desktop build` | Build and bundle the app with Chromium                |
 
-For Playwright MCP, use the CDP endpoint `http://127.0.0.1:9223` while `pnpm desktop:dev:cdp` is running. Local clients can control the app through that port. Close the app when you're done. Normal development and release builds leave remote debugging off.
+`pnpm desktop:dev` opens the Chrome DevTools Protocol (CDP) at `http://127.0.0.1:9223`. Local processes can control the app and access your real mod library without authentication. Close the app when you're done. Release builds keep remote debugging off.
 
 Run `cargo check --locked` and `cargo test --locked` from `apps/desktop` to use the desktop Cargo configuration.
 
 ### Running two instances
 
-To test Squads between two accounts on one Windows machine, run `pnpm desktop:dev:pair`. It starts instance A with `desktop:dev:cdp`. Once A is up, it launches instance B, the dev peer, from a copy of the same debug build. If A is already running, `pnpm desktop:dev:peer` launches only B.
+To test Squads between two accounts on one Windows machine, run `pnpm desktop:dev:pair`. It starts instance A with `pnpm desktop:dev`. Once A is up, it launches instance B, the dev peer, from a copy of the same debug build. If A is already running, `pnpm desktop:dev:peer` launches only B.
 
 B uses A's Vite server, so frontend changes reach both windows. After a Rust change, wait for A to rebuild, then close B and run `pnpm desktop:dev:peer` again.
 

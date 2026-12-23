@@ -91,9 +91,12 @@ export const ProfileManagerDialog = ({
   const [expandedProfiles, setExpandedProfiles] = useState<Set<ProfileId>>(
     new Set(),
   );
-  const [isSyncing, setIsSyncing] = useState(false);
+  const isSyncing = usePersistedStore((state) => state.isSyncingProfiles);
+  const reinstalling = usePersistedStore(
+    (state) => state.profileReinstall === "active",
+  );
 
-  useSyncProfiles(open);
+  useSyncProfiles(open && !reinstalling);
 
   const profileSwitchPending = usePersistedStore((state) => state.isSwitching);
   const deleteProfile = usePersistedStore((state) => state.deleteProfile);
@@ -103,7 +106,8 @@ export const ProfileManagerDialog = ({
   );
 
   const bulkPending = useIsMutating({ mutationKey: ["library-bulk"] }) > 0;
-  const isSwitching = profileSwitchPending || bulkPending;
+  const isSwitching =
+    profileSwitchPending || isSyncing || bulkPending || reinstalling;
   const profiles = usePersistedStore(
     useShallow((state) => state.getAllProfiles()),
   );
@@ -246,16 +250,9 @@ export const ProfileManagerDialog = ({
   };
 
   const handleSyncProfiles = async () => {
-    setIsSyncing(true);
-    try {
-      await syncProfilesWithFilesystem();
-      toast.success(t("profiles.syncSuccess"));
-    } catch (error) {
-      logger.withError(error).error("Failed to sync profiles");
-      toast.error(t("profiles.syncError"));
-    } finally {
-      setIsSyncing(false);
-    }
+    const result = await syncProfilesWithFilesystem();
+    if (result === "synced") toast.success(t("profiles.syncSuccess"));
+    if (result === "failed") toast.error(t("profiles.syncError"));
   };
 
   const localList = (
@@ -512,7 +509,7 @@ export const ProfileManagerDialog = ({
           <DialogFooter>
             <Button
               onClick={handleSyncProfiles}
-              disabled={isSyncing || isSwitching}
+              disabled={isSwitching}
               variant='outline'
               icon={
                 <RefreshCw

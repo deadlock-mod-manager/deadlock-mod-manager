@@ -63,8 +63,7 @@ export const prepareShardWorld = async (world: CreatedWorld): Promise<void> => {
     ],
     SHARDS.id,
   );
-  // The specs count badges across all
-  // 101 mods, so Linux's default library pagination is turned off.
+  // Keep the overflow mods reachable by scrolling even on Linux, which defaults to pagination.
   const storePath = path.join(world.configuration.roots.appData, "state.json");
   const store = z
     .object({ "local-config": z.string() })

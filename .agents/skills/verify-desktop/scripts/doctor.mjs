@@ -51,7 +51,7 @@ report(
   vite === "200",
   vite === "200"
     ? "http://localhost:1420 answers 200"
-    : `http://localhost:1420 answered '${vite}'; ask the user to run 'pnpm desktop:dev:cdp'`,
+    : `http://localhost:1420 answered '${vite}'. Ask the user to run 'pnpm desktop:dev'`,
 );
 
 const ready = await hasDevTarget().catch(() => false);
@@ -60,7 +60,7 @@ report(
   ready,
   ready
     ? "127.0.0.1:9223 exposes the desktop dev page"
-    : "No dev page on 127.0.0.1:9223. Ask the user to run pnpm desktop:dev:cdp",
+    : "No dev page on 127.0.0.1:9223. Ask the user to run pnpm desktop:dev",
 );
 
 const api = await apiUrl();

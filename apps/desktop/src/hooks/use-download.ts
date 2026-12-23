@@ -3,7 +3,6 @@ import type { z } from "zod";
 import { ModDownloadDtoSchema } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useState } from "react";
-import { useLocation } from "react-router";
 import { modEntryPoint } from "@/lib/analytics/client";
 import type { ModEntryPoint } from "@/lib/analytics/schema";
 import { useTranslation } from "react-i18next";
@@ -133,7 +132,6 @@ export const useDownload = (
   entryPoint?: ModEntryPoint,
 ) => {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [nativeSelection, setNativeSelection] =
     useState<NativeSourceMod | null>(null);
@@ -160,6 +158,7 @@ export const useDownload = (
       return;
     }
 
+    const { pathname } = window.location;
     const profileFolder =
       pinnedProfileFolder === undefined
         ? (getActiveProfile()?.folderName ?? null)

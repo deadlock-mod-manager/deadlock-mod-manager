@@ -30,6 +30,7 @@ import {
   type HeroConflictResolution,
 } from "@/components/mod-browsing/hero-conflict-dialog";
 import ErrorBoundary from "@/components/shared/error-boundary";
+import { useGridAction } from "@/components/shared/virtual-grid-cell";
 import { useConfigListing } from "@/hooks/performance/use-config-listing";
 import { useDownload } from "@/hooks/use-download";
 import { downloadManager } from "@/lib/download/manager";
@@ -240,7 +241,7 @@ const InstallModButton = ({
     return result.downloads;
   }, [queryClient, remoteMod?.remoteId, remoteMod?.downloadable]);
 
-  const action = useCallback(async () => {
+  const performAction = useCallback(async () => {
     if (isActionInProgress) {
       return;
     }
@@ -329,6 +330,7 @@ const InstallModButton = ({
     remoteMod?.remoteId,
   ]);
 
+  const action = useGridAction(performAction);
   const onClick = useCallback(
     async (e: React.MouseEvent<HTMLButtonElement>) => {
       if (isActionInProgress) {

@@ -18,8 +18,9 @@ import { Package } from "@deadlock-mods/ui/icons";
 import { CardsThreeIcon, MagnifyingGlass } from "@phosphor-icons/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import Fuse from "fuse.js";
-import { useMemo, useState } from "react";
+import { type RefObject, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { VirtualGrid } from "@/components/shared/virtual-grid";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useSearchQueryState } from "@/hooks/use-search";
 import { collectionsQueryOptions } from "@/lib/collections/queries";
@@ -47,22 +48,28 @@ type SizeRange = keyof typeof SIZE_RANGES;
 const CollectionSection = ({
   title,
   collections,
+  scrollRef,
 }: {
   title?: string;
   collections: CatalogCollectionDto[];
+  scrollRef: RefObject<HTMLDivElement | null>;
 }) => (
   <section className='flex flex-col gap-3'>
     {title && <h2 className='px-1 font-semibold text-lg'>{title}</h2>}
-    <div className={GRID_CLASS}>
-      {collections.map((collection) => (
-        <CollectionCard collection={collection} key={collection.id} />
-      ))}
-    </div>
+    <VirtualGrid
+      className={GRID_CLASS}
+      items={collections}
+      getItemKey={(collection) => collection.id}
+      scrollRef={scrollRef}
+      placeholderClassName='aspect-[3/4] w-full'
+      renderItem={(collection) => <CollectionCard collection={collection} />}
+    />
   </section>
 );
 
 export const CollectionGrid = () => {
   const { t } = useTranslation();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { data } = useSuspenseQuery(collectionsQueryOptions());
   const hideNSFW = usePersistedStore((state) => state.nsfwSettings.hideNSFW);
   const [size, setSize] = useState<SizeRange>("any");
@@ -131,7 +138,7 @@ export const CollectionGrid = () => {
         <div className='min-w-48 max-w-sm flex-1'>
           <SearchInput
             className='w-full'
-            id='search'
+            id='catalog-search'
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("collections.searchPlaceholder")}
             value={query}
@@ -173,19 +180,21 @@ export const CollectionGrid = () => {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className='min-h-0 flex-1 overflow-auto pb-24'>
+        <div className='min-h-0 flex-1 overflow-auto pb-24' ref={scrollRef}>
           <div className='flex flex-col gap-8'>
             {results ? (
-              <CollectionSection collections={results} />
+              <CollectionSection collections={results} scrollRef={scrollRef} />
             ) : (
               <>
                 {featured.length > 0 && (
                   <CollectionSection
                     collections={featured}
+                    scrollRef={scrollRef}
                     title={t("collections.featured")}
                   />
                 )}
                 <CollectionSection
+                  scrollRef={scrollRef}
                   collections={collections.filter(
                     (collection) => !collection.isFeatured,
                   )}

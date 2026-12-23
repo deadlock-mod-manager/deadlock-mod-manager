@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { $, $$, browser, expect } from "@wdio/globals";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
@@ -13,7 +14,7 @@ import {
   searchPathsFor,
   type ShardExpectation,
 } from "../support/shard-oracle";
-import { navigate } from "../support/ui";
+import { navigate, resizeWindow } from "../support/ui";
 
 const INITIAL: ShardExpectation = {
   loadOrder: CONFLICT_MODS,
@@ -40,6 +41,70 @@ const readGroups = () =>
     providers: (await row.getAttribute("data-providers")) ?? "",
     severity: (await row.getAttribute("data-severity")) ?? "",
   }));
+
+const libraryCard = (id: string) => $(`[data-library-mod="${id}"]`);
+
+const checkGridFocus = async () => {
+  await resizeWindow(1600);
+  const first = libraryCard(CONFLICT_MODS[0]);
+  const fourth = libraryCard(CONFLICT_MODS[3]);
+  await fourth.waitForDisplayed();
+  await browser.waitUntil(
+    async () =>
+      (await fourth.getLocation("y")) === (await first.getLocation("y")),
+  );
+  const checkbox = await fourth.$('[role="checkbox"]');
+  await browser.execute((node: HTMLElement) => node.focus(), checkbox);
+  await expect(checkbox).toBeFocused();
+  await resizeWindow(1024);
+  await browser.waitUntil(
+    async () =>
+      (await fourth.getLocation("y")) > (await first.getLocation("y")),
+  );
+  const moved = await fourth.$('[role="checkbox"]');
+  await expect(moved).toBeFocused();
+  assert.equal(moved.elementId, checkbox.elementId);
+  await browser.execute((node: HTMLElement) => node.blur(), moved);
+};
+
+const checkConflictBadges = async () => {
+  await libraryCard(SHARD_ONE_WINNER)
+    .$('[data-testid="mod-conflict-badge"]')
+    .waitForExist();
+  await expect(libraryCard(OVERFLOW_CHALLENGER)).not.toExist();
+
+  const badgeCounts = new Map<string, number>();
+  await browser.waitUntil(
+    async () => {
+      const mounted = await browser.execute(() => {
+        const cards = Array.from(
+          document.querySelectorAll("[data-library-mod]"),
+        );
+        cards.at(-1)?.scrollIntoView({ block: "center", behavior: "instant" });
+        return cards.map((card) => ({
+          id: card.getAttribute("data-library-mod") ?? "",
+          badges: card.querySelectorAll('[data-testid="mod-conflict-badge"]')
+            .length,
+        }));
+      });
+      for (const { id, badges } of mounted) badgeCounts.set(id, badges);
+      return (
+        badgeCounts.has(OVERFLOW_CHALLENGER) &&
+        libraryCard(OVERFLOW_CHALLENGER).isDisplayed({ withinViewport: true })
+      );
+    },
+    { interval: 100, timeoutMsg: "Scrolling never reached the overflow mod" },
+  );
+  await expect(libraryCard(SHARD_ONE_WINNER)).not.toExist();
+  assert.deepEqual([...badgeCounts.keys()], CONFLICT_MODS);
+  assert.deepEqual(
+    [...badgeCounts].filter(([, count]) => count > 0),
+    [
+      [SHARD_ONE_WINNER, 1],
+      [OVERFLOW_CHALLENGER, 1],
+    ],
+  );
+};
 
 /** Providers are listed in load order, so the first one is used in game. */
 const expectWinner = (first: string, second: string) =>
@@ -70,14 +135,11 @@ describe("conflicts across addon shards", () => {
 
     if (process.env.DMM_E2E_PHASE === "cross-shard") {
       await assertShardLayout(world, "initial", INITIAL);
-      await step("badge only the two conflicting mods", async () => {
-        // Both ship pak01_dir.vpk, in different shards; the rest never conflict.
-        await browser.waitUntil(
-          async () =>
-            (await $$('[data-testid="mod-conflict-badge"]').length) === 2,
-          { timeoutMsg: "Exactly the two conflicting mods should be badged" },
-        );
-      });
+      await step("keep focus when a card moves to another row", checkGridFocus);
+      await step(
+        "scroll the library and check every conflict badge",
+        checkConflictBadges,
+      );
       await openConflictsTab();
       await expectWinner(SHARD_ONE_WINNER, OVERFLOW_CHALLENGER);
 

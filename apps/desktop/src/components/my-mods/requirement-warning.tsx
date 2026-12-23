@@ -1,13 +1,13 @@
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import { unmetRequirements } from "@/lib/mods/requirements";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, ModStatus } from "@/types/mods";
 
 export function RequirementWarning({ mod }: { mod: LocalMod }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const { navigate } = useApp();
   const count = usePersistedStore((state) =>
     mod.status === ModStatus.Installed
       ? unmetRequirements(mod.dependencies ?? [], state.localMods).length

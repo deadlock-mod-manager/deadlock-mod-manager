@@ -1,6 +1,6 @@
 import { type ModDto } from "@deadlock-mods/shared";
 import { invoke } from "@tauri-apps/api/core";
-import i18n from "i18next";
+import { t } from "i18next";
 import type { StateCreator } from "zustand";
 import { getMod } from "@/lib/api-client";
 import { getErrorMessage } from "@/lib/errors";
@@ -41,11 +41,18 @@ import type { NextMatchSkinsState } from "./next-match-skins";
 const logger = createLogger("profiles");
 
 type DeleteProfileResult = "deleted" | "installing" | "failed";
+type ProfileSyncResult = "synced" | "skipped" | "failed";
 
 export interface ProfilesState {
   profiles: Record<ProfileId, ModProfile>;
   activeProfileId: ProfileId;
   isSwitching: boolean;
+  isSyncingProfiles: boolean;
+  pendingDefaultProfileSwitch: boolean;
+  profileReinstall: "review" | "active" | null;
+  openProfileReinstall: () => void;
+  startProfileReinstall: (profileId: ProfileId) => boolean;
+  closeProfileReinstall: () => void;
   profileSyncRevisions: Record<ProfileId, number>;
 
   createProfile: (
@@ -85,7 +92,7 @@ export interface ProfilesState {
   getAllProfiles: () => ModProfile[];
   getProfilesCount: () => number;
   getEnabledModsCount: () => number;
-  syncProfilesWithFilesystem: () => Promise<void>;
+  syncProfilesWithFilesystem: () => Promise<ProfileSyncResult>;
   bumpProfileSyncRevision: (profileId: ProfileId) => number;
   syncProfileEnabledMods: (profileId: ProfileId) => Promise<void>;
   /**
@@ -124,7 +131,7 @@ const toRecoveredProfileName = (value: string) => {
 
   return (
     displayName ||
-    i18n.t("profiles.unknownProfile", { defaultValue: "Unknown Profile" })
+    t("profiles.unknownProfile", { defaultValue: "Unknown Profile" })
   );
 };
 
@@ -216,9 +223,20 @@ type ProfilesSliceStore = ProfilesState &
 // Pending Wardrobe picks belong to the game session that mounted the old profile.
 const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
   activeProfileId,
+  pendingDefaultProfileSwitch: false,
+  profileReinstall: null,
   localMods: [...mods],
   ownSkinPicks: [],
 });
+
+// A server join mounts its own paths ahead of the active profile's.
+const profileAlreadyMounted = async (profileFolder: string | null) => {
+  const { searchPathsInSync, needsMigration } = await invoke<{
+    searchPathsInSync: boolean;
+    needsMigration: boolean;
+  }>("get_shard_diagnostics", { profileFolder });
+  return searchPathsInSync && !needsMigration;
+};
 
 type ActiveProfileState = Pick<
   ProfilesSliceStore,
@@ -618,7 +636,33 @@ export const createProfilesSlice: StateCreator<
   },
   activeProfileId: DEFAULT_PROFILE_ID,
   isSwitching: false,
+  isSyncingProfiles: false,
+  pendingDefaultProfileSwitch: false,
+  profileReinstall: null,
   profileSyncRevisions: {},
+
+  openProfileReinstall: () => {
+    const state = get();
+    if (state.isSwitching || state.isSyncingProfiles || state.profileReinstall)
+      return;
+    set({ profileReinstall: "review" });
+  },
+
+  startProfileReinstall: (profileId) => {
+    const state = get();
+    if (
+      state.profileReinstall !== "review" ||
+      state.activeProfileId !== profileId ||
+      state.isSwitching ||
+      state.isSyncingProfiles
+    )
+      return false;
+    // File selection and recovery outlive the mutation that prepared them.
+    set({ profileReinstall: "active" });
+    return true;
+  },
+
+  closeProfileReinstall: () => set({ profileReinstall: null }),
 
   bumpProfileSyncRevision: (profileId) => {
     const revisions = get().profileSyncRevisions;
@@ -679,6 +723,8 @@ export const createProfilesSlice: StateCreator<
     }
 
     const isDeletingActiveProfile = activeProfileId === profileId;
+    if (isDeletingActiveProfile && get().profileReinstall === "active")
+      return "installing";
     const fallbackProfile =
       profiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
     let switchedToFallback = false;
@@ -957,8 +1003,10 @@ export const createProfilesSlice: StateCreator<
     const state = get();
     const { profiles, activeProfileId } = state;
     const targetProfile = profiles[profileId];
+    const retryingDefault =
+      state.pendingDefaultProfileSwitch && profileId === DEFAULT_PROFILE_ID;
 
-    if (!targetProfile || profileId === activeProfileId) {
+    if (!targetProfile || (profileId === activeProfileId && !retryingDefault)) {
       logger
         .withMetadata({ profileId })
         .error("Profile not found or already active");
@@ -966,6 +1014,18 @@ export const createProfilesSlice: StateCreator<
         disabledMods: [],
         enabledMods: [],
         errors: targetProfile ? [] : [`Profile ${profileId} not found`],
+      };
+    }
+
+    if (state.isSwitching || state.profileReinstall === "active") {
+      return {
+        disabledMods: [],
+        enabledMods: [],
+        errors: [
+          state.isSwitching
+            ? t("profiles.switching")
+            : t("profiles.deleteInstalling"),
+        ],
       };
     }
 
@@ -978,11 +1038,16 @@ export const createProfilesSlice: StateCreator<
     };
 
     try {
-      get().saveCurrentModsToProfile();
+      if (!retryingDefault) get().saveCurrentModsToProfile();
 
-      await invokeGuarded("switch_profile", {
-        profileFolder: targetProfile.folderName,
-      });
+      const profileFolder = targetProfile.folderName;
+      if (!retryingDefault || !(await profileAlreadyMounted(profileFolder))) {
+        await invokeGuarded("switch_profile", { profileFolder });
+      }
+      if (retryingDefault) {
+        set({ pendingDefaultProfileSwitch: false });
+        return result;
+      }
       logger
         .withMetadata({
           profileId,
@@ -1442,6 +1507,10 @@ export const createProfilesSlice: StateCreator<
   },
 
   syncProfilesWithFilesystem: async () => {
+    const { isSyncingProfiles, isSwitching, profileReinstall } = get();
+    if (isSyncingProfiles || isSwitching || profileReinstall === "active")
+      return "skipped";
+    set({ isSyncingProfiles: true });
     try {
       const filesystemFolders = await invoke<string[]>("list_profile_folders");
       const state = get();
@@ -1451,13 +1520,13 @@ export const createProfilesSlice: StateCreator<
       );
 
       if (normalizedState.changed) {
+        const sameProfile =
+          normalizedState.activeProfileId === state.activeProfileId;
         set({
           profiles: normalizedState.profiles,
           activeProfileId: normalizedState.activeProfileId,
-          ownSkinPicks:
-            normalizedState.activeProfileId === state.activeProfileId
-              ? state.ownSkinPicks
-              : [],
+          profileReinstall: sameProfile ? state.profileReinstall : null,
+          ownSkinPicks: sameProfile ? state.ownSkinPicks : [],
         });
 
         logger.info("Normalized recovered profile IDs from filesystem folders");
@@ -1477,7 +1546,6 @@ export const createProfilesSlice: StateCreator<
       );
 
       const profilesToRemove: ProfileId[] = [];
-      let shouldSwitchToDefault = false;
 
       for (const [_, profile] of Object.entries(profiles)) {
         if (profile.isDefault) {
@@ -1489,17 +1557,16 @@ export const createProfilesSlice: StateCreator<
           !filesystemFoldersSet.has(profile.folderName)
         ) {
           profilesToRemove.push(profile.id as ProfileId);
-          if (profile.id === activeProfileId) {
-            shouldSwitchToDefault = true;
-          }
         }
       }
 
-      if (shouldSwitchToDefault) {
-        logger.info(
-          "Active profile no longer exists in filesystem, switching to default",
-        );
-        await get().switchToProfile(DEFAULT_PROFILE_ID);
+      let result: ProfileSyncResult = "synced";
+      if (
+        profilesToRemove.includes(activeProfileId) ||
+        state.pendingDefaultProfileSwitch
+      ) {
+        const { errors } = await get().switchToProfile(DEFAULT_PROFILE_ID);
+        if (errors.length > 0) result = "failed";
       }
 
       if (profilesToRemove.length > 0) {
@@ -1518,13 +1585,13 @@ export const createProfilesSlice: StateCreator<
           if (!profilesToRemove.includes(state.activeProfileId)) {
             return { profiles: newProfiles };
           }
-          // The fallback switch failed. The deleted profile still cannot stay
-          // active; the next switch or launch rewrites gameinfo.gi.
+          // Keep the Library usable even if gameinfo.gi still points at the deleted profile.
           const fallbackProfile =
             newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
           return {
             profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
             ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
+            pendingDefaultProfileSwitch: true,
           };
         });
       }
@@ -1576,8 +1643,12 @@ export const createProfilesSlice: StateCreator<
           .withMetadata({ count: Object.keys(newProfiles).length })
           .info("Added unknown profiles to state");
       }
+      return result;
     } catch (error) {
       logger.withError(error).error("Failed to sync profiles with filesystem");
+      return "failed";
+    } finally {
+      set({ isSyncingProfiles: false });
     }
   },
 });

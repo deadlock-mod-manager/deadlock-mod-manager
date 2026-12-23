@@ -1,4 +1,6 @@
 import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
+import type { RefObject } from "react";
+import { VirtualGrid } from "@/components/shared/virtual-grid";
 import type { ModGroupActions } from "@/components/my-mods/mod-group-enablement";
 import { LibraryModGroups } from "@/components/my-mods/library-mod-groups";
 import { DraggableLibraryMod } from "@/components/my-mods/draggable-library-mod";
@@ -7,7 +9,7 @@ import { usePersistedStore } from "@/lib/store";
 import type { ModConflictStatus } from "@/lib/mods/conflicts";
 import { cn } from "@/lib/utils";
 import type { ModHealth } from "@/types/generated/ModHealth";
-import { type LocalMod } from "@/types/mods";
+import { type LocalMod, ModStatus } from "@/types/mods";
 import { ViewMode } from "@/lib/store/slices/ui";
 import { GridModCard } from "@/components/my-mods/library/grid-mod-card";
 import { ListModCard } from "@/components/my-mods/library/list-mod-card";
@@ -18,6 +20,7 @@ export const ModsList = ({
   revealMatches,
   showEmptyGroups,
   viewMode,
+  scrollRef,
   conflictStatusByMod,
   onShowConflicts,
   healthById,
@@ -41,6 +44,7 @@ export const ModsList = ({
   revealMatches: boolean;
   showEmptyGroups: boolean;
   viewMode: ViewMode;
+  scrollRef?: RefObject<HTMLDivElement | null>;
   conflictStatusByMod: ReadonlyMap<string, ModConflictStatus>;
   onShowConflicts: () => void;
   /** Points the right-click hint at the first card. */
@@ -59,22 +63,30 @@ export const ModsList = ({
       selectedIds={selection.ids}
       actions={groupActions}
       renderMods={(members, draggable) => (
-        <div
+        <VirtualGrid
+          scrollRef={scrollRef}
+          items={members}
+          getItemKey={(mod) => mod.remoteId}
+          keepMounted={(mod) => mod.status === ModStatus.Installing}
+          placeholderClassName={
+            viewMode === ViewMode.GRID
+              ? "h-[var(--cell-height,20rem)]"
+              : "h-[var(--cell-height,4.125rem)]"
+          }
           className={
             viewMode === ViewMode.GRID
               ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3"
-              : "flex flex-col gap-2"
-          }>
-          {members.map((mod, index) => {
+              : "grid grid-cols-1 gap-2"
+          }
+          key={viewMode}
+          renderItem={(mod, index) => {
             const selected = selection.ids.has(mod.remoteId);
             return (
               <DraggableLibraryMod
                 id={mod.remoteId}
-                disabled={!draggable || selection.busy}
-                key={mod.remoteId}>
+                disabled={!draggable || selection.busy}>
                 <div
                   inert={selection.busy}
-                  key={mod.remoteId}
                   onClickCapture={
                     selection.active
                       ? undefined
@@ -156,8 +168,8 @@ export const ModsList = ({
                 </div>
               </DraggableLibraryMod>
             );
-          })}
-        </div>
+          }}
+        />
       )}
     />
   );

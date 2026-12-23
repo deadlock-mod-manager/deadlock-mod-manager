@@ -100,13 +100,6 @@ export const useNukeReinstall = () => {
     setState((current) => ({ ...current, cancelRequested: true }));
   }, []);
 
-  const reset = useCallback(() => {
-    cancelRef.current = false;
-    targetsRef.current = [];
-    keptChoicesRef.current = new Map();
-    setState(INITIAL_STATE);
-  }, []);
-
   /**
    * Downloads and installs each target in order. Progress runs from
    * `startUnits` to `totalUnits`, two units (download, install) per mod.
@@ -269,9 +262,10 @@ export const useNukeReinstall = () => {
       setProgress();
 
       setState((current) => ({ ...current, phase: "clearingState" }));
-      usePersistedStore
-        .getState()
-        .nukeModsState(localMods.map((m) => m.remoteId));
+      usePersistedStore.getState().nukeModsState(
+        localMods.map((m) => m.remoteId),
+        store.activeProfileId,
+      );
       completedUnits += 1;
       setProgress();
 
@@ -343,5 +337,5 @@ export const useNukeReinstall = () => {
     }
   }, [state.mods, reinstallTargets]);
 
-  return { state, run, reset, requestCancel, retryFailed };
+  return { state, run, requestCancel, retryFailed };
 };

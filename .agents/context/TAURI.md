@@ -13,4 +13,4 @@ Use the published [Tauri 3 alpha](https://v3.tauri.app/start/migrate/from-tauri-
 
 Use the schema bundled with the workspace CLI. Define permissions in `apps/desktop/src-tauri/capabilities/`. Scope fixture permissions to the isolated E2E world in the Rust setup hook.
 
-For desktop UI, IPC or command verification, use [verify-desktop](../skills/verify-desktop/SKILL.md). The user starts the dev app. Keep unauthenticated CDP disabled outside opt-in debug sessions and isolated tests.
+For desktop UI, IPC or command verification, use [verify-desktop](../skills/verify-desktop/SKILL.md). The user starts the dev app. Limit unauthenticated CDP to desktop debug sessions and isolated tests.

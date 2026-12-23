@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { $, $$, browser, expect } from "@wdio/globals";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
@@ -46,6 +47,18 @@ describe("grouped pagination and filters", () => {
       await $('button[aria-label="Done selecting"]').click();
       await expectCards(PAGINATED_MODS.slice(0, 20));
       await turnPage("Next");
+      await expectCards(PAGINATED_MODS.slice(20));
+      await selectMods([PAGINATED_MODS[20]]);
+      const card = `[data-library-mod="${PAGINATED_MODS[20]}"]`;
+      const cardId = (await $(card)).elementId;
+      await expect($('button[aria-label="Done selecting"]')).toBeDisplayed();
+      await navigate("mods");
+      await expect($("h1=Mods Store")).toBeDisplayed();
+      await expect($(card)).not.toBeDisplayed();
+      await navigate("my-mods");
+      await expect($(card)).toBeDisplayed();
+      assert.equal((await $(card)).elementId, cardId);
+      await expect($('button[aria-label="Done selecting"]')).not.toExist();
       await expectCards(PAGINATED_MODS.slice(20));
       await expect(group("Cosmetics")).toHaveText(
         expect.stringContaining("5 of 25 on this page"),
