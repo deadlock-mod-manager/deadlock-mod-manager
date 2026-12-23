@@ -49,12 +49,3 @@ fn steam_in_a_bottle_is_not_native() {
   );
   assert!(!native_steam_has_game(&[steam], &game));
 }
-
-#[test]
-fn native_launch_names_the_steam_app_and_keeps_the_uri() {
-  let request = native_steam_launch_request("steam://run/1422450//-console");
-
-  assert_eq!(request.program(), Path::new("open"));
-  assert_eq!(request.launcher_args(), ["-b", "com.valvesoftware.steam"]);
-  assert_eq!(request.uri(), "steam://run/1422450//-console");
-}

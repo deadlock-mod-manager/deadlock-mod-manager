@@ -187,9 +187,6 @@ fn macos_bottle_steam_dirs() -> Vec<steamlocate::SteamDir> {
   steam_dirs
 }
 
-#[cfg(target_os = "macos")]
-const MAC_STEAM_BUNDLE_ID: &str = "com.valvesoftware.steam";
-
 /// Whether the game at `game_path` is in a native Mac Steam library. Mac
 /// Steam can run the Windows build through a compatibility tool such as NotProton.
 #[cfg(target_os = "macos")]
@@ -197,24 +194,14 @@ fn native_steam_has_game(
   steam_dirs: &[steamlocate::SteamDir],
   game_path: &std::path::Path,
 ) -> bool {
-  let resolved = |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or(path.to_path_buf());
+  use crate::mod_manager::wine_bottle::{prefix_of, resolved};
+
   let game_path = resolved(game_path);
   steam_dirs
     .iter()
-    .filter(|steam_dir| crate::mod_manager::wine_bottle::prefix_of(steam_dir.path()).is_none())
+    .filter(|steam_dir| prefix_of(steam_dir.path()).is_none())
     .filter_map(|steam_dir| find_game_in(steam_dir).ok().flatten())
     .any(|installed| resolved(&installed) == game_path)
-}
-
-/// Opens the URI in native Mac Steam by bundle id, because a wrapper's Windows
-/// Steam may be registered as the handler for `steam://`.
-#[cfg(target_os = "macos")]
-fn native_steam_launch_request(steam_uri: &str) -> SteamUriLaunchRequest {
-  SteamUriLaunchRequest::wrapped(
-    PathBuf::from("open"),
-    vec!["-b".into(), MAC_STEAM_BUNDLE_ID.into()],
-    steam_uri.to_string(),
-  )
 }
 
 /// steamlocate only reads `InstallPath` under HKLM, which a moved or restored
@@ -505,7 +492,13 @@ impl SteamManager {
         && native_steam_has_game(&self.candidate_steam_dirs(), game_path)
       {
         log::info!("Launching Deadlock through native Mac Steam");
-        return Ok(native_steam_launch_request(steam_uri));
+        // By bundle id, because a wrapper's Windows Steam may be registered as
+        // the handler for `steam://`.
+        return Ok(SteamUriLaunchRequest::wrapped(
+          PathBuf::from("open"),
+          vec!["-b".into(), "com.valvesoftware.steam".into()],
+          steam_uri.to_string(),
+        ));
       }
       log::warn!("No known bottle or Mac Steam library has Deadlock; asking the user to start it");
       return Err(Error::LaunchFromWrapper);

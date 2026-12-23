@@ -119,17 +119,17 @@ impl SteamUriLaunchRequest {
     })
   }
 
-  #[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+  #[cfg(all(test, target_os = "linux"))]
   pub(crate) fn uri(&self) -> &str {
     &self.uri
   }
 
-  #[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+  #[cfg(all(test, target_os = "linux"))]
   pub(crate) fn program(&self) -> &Path {
     &self.program
   }
 
-  #[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+  #[cfg(all(test, target_os = "linux"))]
   pub(crate) fn launcher_args(&self) -> &[OsString] {
     &self.launcher_args
   }

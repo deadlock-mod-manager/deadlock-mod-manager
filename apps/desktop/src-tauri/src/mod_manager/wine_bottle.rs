@@ -175,7 +175,7 @@ pub fn prefix_of(path: &Path) -> Option<&Path> {
     .parent()
 }
 
-fn resolved(path: &Path) -> PathBuf {
+pub(crate) fn resolved(path: &Path) -> PathBuf {
   std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
