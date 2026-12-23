@@ -22,6 +22,7 @@ import { GlobalAudioPlayer } from "./components/global-audio-player";
 import { useExternalPluginNotifications } from "./hooks/use-external-plugins";
 import { usePageTracking } from "./hooks/use-page-tracking";
 import { useServerConnectProgress } from "./hooks/use-server-connect-progress";
+import { usePauseDecorativeMotion } from "./hooks/use-pause-decorative-motion";
 import { useWhatsNew } from "./hooks/use-whats-new";
 import { useNightlyAdvisoryDialog } from "./lib/nightly-advisory";
 
@@ -31,6 +32,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     (state) => state.stableVersion !== null,
   );
   usePageTracking();
+  usePauseDecorativeMotion();
   useExternalPluginNotifications();
   useServerConnectProgress();
 
