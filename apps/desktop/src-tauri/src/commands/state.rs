@@ -42,7 +42,8 @@ pub(crate) fn game_path() -> Result<PathBuf, Error> {
 }
 
 /// The Steam install every reader of Steam's own files should use: the one set
-/// by hand, else the detected one (on macOS, Windows Steam inside a bottle).
+/// by hand, else the detected one (on macOS, Windows Steam inside a bottle, or
+/// else native Mac Steam).
 pub(crate) fn steam_path() -> Result<PathBuf, Error> {
   MANAGER
     .lock()

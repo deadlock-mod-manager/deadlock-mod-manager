@@ -221,17 +221,21 @@ makepkg -si
 
 Deadlock has no macOS version, so on a Mac it runs inside a Windows-compatibility app: [CrossOver](https://www.codeweavers.com/crossover), [Highball](https://github.com/gauthierpiarrette/highball) or [Whisky](https://github.com/frankea/Whisky). You install Windows Steam in a bottle there, then install Deadlock from that Steam. The mod manager itself is a native Mac app that finds the game inside the bottle.
 
+It also works if Mac Steam installed Deadlock and runs it with a compatibility tool such as NotProton.
+
 #### Requirements
 
 - A Mac with Apple Silicon (M1 or later) on macOS 13 or later
-- CrossOver, Highball or Whisky, with Windows Steam and Deadlock installed in a bottle
+- Deadlock installed in one of these:
+  - Windows Steam, in a CrossOver, Highball or Whisky bottle
+  - Mac Steam, with a compatibility tool such as NotProton
 - Rosetta 2, which CrossOver needs. macOS offers to install it the first time an app asks for it.
 
 #### Install
 
 1. Download the `.dmg` from the [download page](https://deadlockmods.app/download) and drag Deadlock Mod Manager into Applications.
 2. Open it. The app isn't notarized by Apple, so macOS blocks the first launch. Go to **System Settings**, then **Privacy & Security**, and choose **Open Anyway**.
-3. The app looks for Steam in your CrossOver, Highball and Whisky bottles and finds Deadlock on its own. If it doesn't, set the game path in **Settings**: it's inside the bottle, under `drive_c/Program Files (x86)/Steam/steamapps/common/Deadlock`. Press **Cmd+Shift+.** in the folder picker to show hidden folders such as `Library`.
+3. The app looks for Deadlock in your CrossOver, Highball and Whisky bottles, then in your Mac Steam libraries. If it doesn't find the game, set the game path in **Settings**. In a bottle, it's under `drive_c/Program Files (x86)/Steam/steamapps/common/Deadlock`. In a Mac Steam library, it's under `steamapps/common/Deadlock`. Press **Cmd+Shift+.** in the folder picker to show hidden folders such as `Library`.
 
 If the first launch says the app is damaged, remove the download quarantine in Terminal:
 
@@ -243,10 +247,12 @@ xattr -dr com.apple.quarantine "/Applications/Deadlock Mod Manager.app"
 
 With CrossOver, Launch starts Steam in your bottle and opens Deadlock. With Whisky or Highball, Launch hands the game to that app, which asks you to confirm the first time.
 
-Some setups need you to start Deadlock yourself from the app that runs your Windows Steam:
+If Deadlock is in a Mac Steam library, Launch opens it through Mac Steam, which runs it with the compatibility tool you chose there.
+
+Some setups need you to start Deadlock yourself from the app you usually use:
 
 - any wrapper other than CrossOver, Highball or the current Whisky, including bottles made with the original, archived Whisky
-- a bottle the app only knows about because you set the game path by hand
+- a game path you set by hand, when it's outside the bottles and Mac Steam libraries the app can find
 - Deadlock installed in more than one Whisky or Highball bottle, because their launch links can't say which bottle to use
 
 Press Launch in the mod manager first, so the mods are applied (or removed, for a vanilla launch), then start the game.
