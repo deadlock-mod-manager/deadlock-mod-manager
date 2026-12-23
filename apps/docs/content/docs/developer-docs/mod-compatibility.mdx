@@ -656,14 +656,16 @@ first-provider precedence. Installed citadel/core loose files and top-level VPK
 archives provide game baselines. This scope does not emulate arbitrary workshop,
 map, server, or language search-path overrides. Entry extraction includes VPK
 preload prefixes, including entries stored entirely in the directory tree, and
-reads payloads lazily. Repeated reads share bytes within the plan. Successful KV3
-parses use an exact-content LRU cache limited to 16 entries and a conservative
-32 MiB allocation charge; oversized trees are parsed without being retained.
+reads payloads lazily. Repeated reads share bytes within the plan, up to 128 MB;
+past that the snapshot starts over and reads files again. Successful KV3 parses
+use an exact-content LRU cache limited to 16 entries and a conservative 32 MiB
+allocation charge; oversized trees are parsed without being retained.
 Observed game-table fingerprints have a separate process-local LRU cache of up to
 8 entries with a conservative 64 MiB allocation budget, keyed by table path and
 the exact compiled resource bytes. Reuse still records the observation into the
 current installation's history, including when that history is new or reset.
-These caches require no persistent-format migration and clear on app restart.
+These caches require no persistent-format migration. Both are released after two
+idle minutes, and a cached repair plan after five; the next check rebuilds them.
 Loose file presence is stamped, with content hashes for supported compiled
 baseline formats and the language files supplied by enabled mods. Other languages
 do not need a content hash. Directory aliases are followed with cycle guards.

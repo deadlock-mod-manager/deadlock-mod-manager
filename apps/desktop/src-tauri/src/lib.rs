@@ -26,6 +26,7 @@ mod game_guard;
 mod game_presence;
 mod game_session;
 mod hero_detector;
+mod idle_release;
 mod ingest_tool;
 mod install_sources;
 mod live_bridge;
