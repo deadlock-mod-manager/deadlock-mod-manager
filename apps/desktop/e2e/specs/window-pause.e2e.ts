@@ -1,7 +1,10 @@
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import {
   clickTrayIcon,
+  measureUsage,
   minimizeFromTaskbar,
   restoreFromTaskbar,
 } from "../support/native-window";
@@ -48,17 +51,23 @@ const framesDrawn = () =>
       }),
   );
 
+// Lets startup work finish, so the numbers show an app nobody is using.
+const SETTLE_MS = 15_000;
+const MEASURE_SECONDS = 10;
+
+const idleUsage = async (processId: number) => {
+  await browser.pause(SETTLE_MS);
+  return measureUsage(processId, MEASURE_SECONDS);
+};
+
 describe("Window and page visibility", () => {
   it("pauses the page while the window is away and wakes it on return", async () => {
     const { processId, roots } = await startApplication();
     await pageBecomes("visible", "startup");
+    const open = await idleUsage(processId);
 
-    await minimizeFromTaskbar(processId);
-    await pageBecomes("hidden", "minimizing");
-    expect(await framesDrawn()).toBe(0);
-    await restoreFromTaskbar(processId);
-    await pageBecomes("visible", "restoring");
-
+    // First, while the page has the keyboard focus from startup: Windows hands
+    // that to the window when the page hides, which must not wake it.
     await setTray(false, true);
     expect(await invoke("hide_to_tray_on_close")).toBe(true);
     await pageBecomes("hidden", "closing to the tray");
@@ -67,6 +76,17 @@ describe("Window and page visibility", () => {
     await pageBecomes("visible", "returning from the tray");
     expect(await windowIs("is_visible")).toBe(true);
     expect(await framesDrawn()).toBeGreaterThan(0);
+
+    await minimizeFromTaskbar(processId);
+    await pageBecomes("hidden", "minimizing");
+    expect(await framesDrawn()).toBe(0);
+    // A trend to read across runs. CI machines are too noisy for a limit.
+    await writeFile(
+      path.join(roots.world, "artifacts", "idle-usage.json"),
+      JSON.stringify({ open, minimized: await idleUsage(processId) }),
+    );
+    await restoreFromTaskbar(processId);
+    await pageBecomes("visible", "restoring");
 
     await setTray(true, false);
     await minimizeFromTaskbar(processId);

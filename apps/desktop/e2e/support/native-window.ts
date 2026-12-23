@@ -61,3 +61,42 @@ const WM_LBUTTONUP = 0x0202;
 
 export const clickTrayIcon = (processId: number) =>
   post(processId, "tray_icon_app", WM_TRAY_ICON, 0, WM_LBUTTONUP);
+
+export interface ProcessUsage {
+  type: string;
+  cpuPercent: number;
+  memoryMb: number;
+}
+
+/** What the app and its Chromium processes use over `seconds`. */
+export const measureUsage = async (
+  processId: number,
+  seconds: number,
+): Promise<ProcessUsage[]> => {
+  const { stdout } = await execute(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `$all = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq ${processId} -or $_.ParentProcessId -eq ${processId} })
+$before = @{}
+foreach ($p in $all) { $before[$p.ProcessId] = (Get-Process -Id $p.ProcessId).TotalProcessorTime.TotalMilliseconds }
+$clock = [Diagnostics.Stopwatch]::StartNew()
+Start-Sleep -Seconds ${seconds}
+$usage = foreach ($p in $all) {
+  $now = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
+  if (-not $now) { continue }
+  $type = if ($p.ProcessId -eq ${processId}) { "main" } elseif ($p.CommandLine -match "--type=([a-z-]+)") { $Matches[1] } else { "other" }
+  [pscustomobject]@{
+    type = $type
+    cpuPercent = [math]::Round(($now.TotalProcessorTime.TotalMilliseconds - $before[$p.ProcessId]) / $clock.ElapsedMilliseconds * 100, 1)
+    memoryMb = [math]::Round($now.PrivateMemorySize64 / 1MB)
+  }
+}
+ConvertTo-Json -Compress @($usage)`,
+    ],
+    { windowsHide: true, timeout: (seconds + 30) * 1000 },
+  );
+  return JSON.parse(stdout);
+};
