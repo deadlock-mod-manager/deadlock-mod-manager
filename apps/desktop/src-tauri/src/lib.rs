@@ -168,6 +168,9 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .manage(sync::login::PendingSyncLogins::default())
     .on_window_event(main_window::handle_window_event)
     .setup(|app| {
+      #[cfg(target_os = "linux")]
+      app_runtime::idle_spin::stop();
+
       #[cfg(feature = "e2e-harness")]
       {
         let capability = tauri::ipc::CapabilityBuilder::new("e2e")

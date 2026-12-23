@@ -112,8 +112,9 @@ dmm-plugin-runtime = { path = "../../../packages/plugin-runtime", optional = tru
 [dev-dependencies]
 tempfile = "3.27.0"
 
-# Already in the tree; gives the CEF browser X11 keyboard focus.
+# Already in the tree; they stop CEF's idle spin and give its browser X11 keyboard focus.
 [target.'cfg(target_os = "linux")'.dependencies]
+glib = "0.22"
 raw-window-handle = "0.6"
 x11rb = { version = "0.14", default-features = false }
 

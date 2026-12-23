@@ -1,4 +1,6 @@
 #[cfg(target_os = "linux")]
+pub(crate) mod idle_spin;
+#[cfg(target_os = "linux")]
 pub(crate) mod keyboard_focus;
 #[cfg(target_os = "linux")]
 mod nix_store;
