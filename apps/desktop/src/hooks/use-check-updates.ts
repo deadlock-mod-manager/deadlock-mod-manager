@@ -1,15 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { useShallow } from "zustand/react/shallow";
-import { shallow } from "zustand/shallow";
 import { checkModUpdates } from "@/lib/api-client";
-import { fileIdFromDownloadUrl } from "@/lib/mod-interchange";
 import {
   REFETCH_INTERVAL_MOD_UPDATES,
   STALE_TIME_API,
 } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
-import type { State } from "@/lib/store";
+import { selectModsToCheck } from "@/lib/mods/mods-to-check";
 import {
   canCheckModUpdates,
   isModUpdateSkipped,
@@ -18,52 +15,6 @@ import {
 import { type LocalMod } from "@/types/mods";
 
 type CheckUpdatesData = Awaited<ReturnType<typeof checkModUpdates>>;
-type ModToCheck = Parameters<typeof checkModUpdates>[0][number];
-
-// Reuse entries per mod object so the shallow selector stays stable until a mod changes.
-const modsToCheckCache = new WeakMap<LocalMod, ModToCheck>();
-
-const toModToCheck = (mod: LocalMod): ModToCheck => {
-  const cached = modsToCheckCache.get(mod);
-  if (cached) return cached;
-  const entry = {
-    remoteId: mod.remoteId,
-    source: mod.source,
-    installedAt:
-      mod.downloadedAt ??
-      mod.selectedDownloads?.[0]?.createdAt ??
-      mod.createdAt ??
-      new Date(0),
-    selectedFileIds:
-      mod.selectedDownloads?.flatMap((download) => {
-        const id = fileIdFromDownloadUrl(download.url);
-        return id === null ? [] : [String(id)];
-      }) ?? [],
-    selectedFileNames:
-      mod.selectedDownloads?.map((download) => download.name) ?? [],
-  };
-  modsToCheckCache.set(mod, entry);
-  return entry;
-};
-
-// Every mod card subscribes, so derive once per localMods change.
-let lastLocalMods: LocalMod[] | undefined;
-let lastModsToCheck: ModToCheck[] = [];
-// Stands in for the list in the query key. Every card observes this query, and React Query
-// hashes the key on each observer render, so keying on the whole list cost O(n) per card.
-let modsToCheckRevision = 0;
-
-const selectModsToCheck = (state: State) => {
-  if (state.localMods !== lastLocalMods) {
-    lastLocalMods = state.localMods;
-    const next = state.localMods.filter(canCheckModUpdates).map(toModToCheck);
-    if (!shallow(next, lastModsToCheck)) {
-      lastModsToCheck = next;
-      modsToCheckRevision++;
-    }
-  }
-  return lastModsToCheck;
-};
 
 type ModUpdate = CheckUpdatesData["updates"][number];
 
@@ -88,12 +39,12 @@ const getUpdatesByRemoteId = (data: CheckUpdatesData) => {
 };
 
 const useModUpdatesQuery = () => {
-  const modsToCheck = usePersistedStore(useShallow(selectModsToCheck));
+  const { mods, revision } = usePersistedStore(selectModsToCheck);
 
   return useQuery({
-    queryKey: ["check-mod-updates", modsToCheckRevision],
-    queryFn: () => checkModUpdates(modsToCheck),
-    enabled: modsToCheck.length > 0,
+    queryKey: ["check-mod-updates", revision],
+    queryFn: () => checkModUpdates(mods),
+    enabled: mods.length > 0,
     staleTime: STALE_TIME_API,
     refetchInterval: REFETCH_INTERVAL_MOD_UPDATES,
     refetchOnWindowFocus: false,
