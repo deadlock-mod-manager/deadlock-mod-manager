@@ -9463,28 +9463,96 @@
     "indicatorConnecting": "正在连接到 Discord 游戏状态",
     "indicatorConnected": "Discord 游戏状态已连接",
     "indicatorError": "Discord 游戏状态连接问题",
-    "previewTitle": "预览",
-    "previewDescription": "查看你的 Discord 状态在示例值下会是什么样子。",
-    "previewNoDetails": "无详情行",
-    "placeholdersTitle": "占位符",
-    "placeholdersDescription": "点击占位符，将其追加到你最后聚焦的模板字段中。",
     "templatesTitle": "Discord 上显示的内容",
-    "templatesDescription": "自定义人们在你的 Discord 个人资料上看到的文本。将字段留空以使用默认值。",
-    "detailsTemplate": "顶线",
-    "stateTemplate": "底线",
-    "defaultValue": "如果为空：{{value}}",
-    "fallbackValue": "如果为空：{{value}}",
+    "templatesDescription": "",
+    "defaultValue": "",
     "emptyLine": "无显示内容",
-    "phaseSelectorTitle": "阶段",
-    "insertIntoDetails": "添加到首行",
-    "insertIntoState": "添加到底线",
-    "preview": "预览",
-    "previewing": "预览中",
-    "resetRow": "重置此标签页",
+    "phaseSelectorTitle": "",
+    "customizedPhase": "",
+    "text": "",
+    "hoverText": "",
+    "insert": "",
+    "useDefault": "",
     "resetAll": "全部重置",
     "discardChanges": "弃置",
     "saveTemplates": "保存更改",
     "templatesSaved": "Discord 状态已保存",
+    "parts": {
+      "largeImage": "",
+      "smallImage": "",
+      "details": "",
+      "state": "",
+      "button": "",
+      "memberList": ""
+    },
+    "card": {
+      "playing": "",
+      "playingLine": "",
+      "partyAndTime": "",
+      "addButton": "",
+      "you": "",
+      "inMemberList": "",
+      "everyPhaseNote": ""
+    },
+    "image": {
+      "default": "",
+      "defaultDescription": "",
+      "defaultHeroDescription": "",
+      "hero": "",
+      "heroDescription": "",
+      "logo": "",
+      "logoDescription": "",
+      "none": "",
+      "noneDescription": "",
+      "link": "",
+      "linkDescription": "",
+      "linkLabel": "",
+      "linkHelp": "",
+      "linkInvalid": "",
+      "linkFailed": ""
+    },
+    "button": {
+      "label": "",
+      "length": "",
+      "link": "",
+      "linkInvalid": "",
+      "remove": ""
+    },
+    "memberList": {
+      "description": ""
+    },
+    "problems": {
+      "button": "",
+      "image": "",
+      "heroImage": ""
+    },
+    "presets": {
+      "label": "",
+      "default": "",
+      "edited": "",
+      "saveAsNew": "",
+      "rename": "",
+      "delete": "",
+      "import": "",
+      "export": "",
+      "exportNeedsPreset": "",
+      "exported": "",
+      "exportFailed": "",
+      "nameTitle": "",
+      "renameTitle": "",
+      "discardTitle": "",
+      "discardBody": "",
+      "discardAction": "",
+      "deleteTitle": "",
+      "deleteBody": "",
+      "importTitle": "",
+      "importBody": "",
+      "importLinks": "",
+      "importLinksNote": "",
+      "imported": "",
+      "importFailed": "",
+      "importFailedBody": ""
+    },
     "phases": {
       "mainMenu": "主菜单",
       "soloHideout": "藏身处（单人）",
@@ -9505,39 +9573,21 @@
       "postMatch": "比赛结束后，在赛后统计界面上",
       "spectating": "在观看其他人比赛时"
     },
-    "placeholderTooltips": {
-      "hero": {
-        "description": "当前使用的英雄名称",
-        "example": "薇妲"
-      },
-      "heroPresence": {
-        "description": "英雄的藏身处状态栏（由 Valve 为每位英雄设置）",
-        "example": "在藏身处梦游"
-      },
-      "mode": {
-        "description": "当前比赛模式",
-        "example": "标准对战（6v6）"
-      },
-      "partySize": {
-        "description": "你队伍中的玩家数量",
-        "example": "3"
-      },
-      "partyMax": {
-        "description": "此模式允许的最大玩家人数",
-        "example": "6"
-      }
+    "placeholders": {
+      "hero": "",
+      "heroPresence": "",
+      "mode": "",
+      "partySize": "",
+      "partyMax": "",
+      "modCount": "",
+      "profile": "",
+      "random": ""
     },
     "heroOverrides": {
-      "title": "英雄专属文本",
-      "description": "此文本仅在你使用此英雄时显示。",
-      "selectHero": "选择英雄",
+      "title": "",
+      "description": "",
       "scopeLabel": "自定义",
-      "globalTemplates": "所有英雄（默认）",
-      "editingHero": "{{hero}}",
-      "overrideActive": "自定义文本已激活",
-      "noOverride": "使用默认文本。输入内容以自定义此英雄。",
-      "removeOverride": "恢复默认",
-      "inheritPlaceholder": "留空以使用默认值"
+      "globalTemplates": "所有英雄（默认）"
     }
   },
   "remoteInstall": {

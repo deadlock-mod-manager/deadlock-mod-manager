@@ -9463,28 +9463,96 @@
     "indicatorConnecting": "Discord Oyun Durumuna bağlanılıyor",
     "indicatorConnected": "Discord Oyun Durumu bağlandı",
     "indicatorError": "Discord Oyun Durumu bağlantı sorunu",
-    "previewTitle": "Önizleme",
-    "previewDescription": "Örnek değerlerle Discord durumunuzun nasıl görüneceğini görün.",
-    "previewNoDetails": "Ayrıntı satırı yok",
-    "placeholdersTitle": "Yer tutucular",
-    "placeholdersDescription": "Bir yer tutucuya tıklayarak onu odakladığınız son şablon alanına ekleyin.",
     "templatesTitle": "Discord’da görünenler",
-    "templatesDescription": "Discord profilinizde başkalarının göreceği metni özelleştirin. Varsayılanı kullanmak için bir alanı boş bırakın.",
-    "detailsTemplate": "Üst satır",
-    "stateTemplate": "Alt satır",
-    "defaultValue": "Boşsa: {{value}}",
-    "fallbackValue": "Boşsa: {{value}}",
+    "templatesDescription": "",
+    "defaultValue": "",
     "emptyLine": "hiçbir şey gösterilmesin",
-    "phaseSelectorTitle": "Aşama",
-    "insertIntoDetails": "Üst satıra ekle",
-    "insertIntoState": "Alt satıra ekle",
-    "preview": "Önizleme",
-    "previewing": "Önizleniyor",
-    "resetRow": "Bu sekmeyi sıfırla",
+    "phaseSelectorTitle": "",
+    "customizedPhase": "",
+    "text": "",
+    "hoverText": "",
+    "insert": "",
+    "useDefault": "",
     "resetAll": "Tümünü sıfırla",
     "discardChanges": "Vazgeç",
     "saveTemplates": "Değişiklikleri kaydet",
     "templatesSaved": "Discord durumu kaydedildi",
+    "parts": {
+      "largeImage": "",
+      "smallImage": "",
+      "details": "",
+      "state": "",
+      "button": "",
+      "memberList": ""
+    },
+    "card": {
+      "playing": "",
+      "playingLine": "",
+      "partyAndTime": "",
+      "addButton": "",
+      "you": "",
+      "inMemberList": "",
+      "everyPhaseNote": ""
+    },
+    "image": {
+      "default": "",
+      "defaultDescription": "",
+      "defaultHeroDescription": "",
+      "hero": "",
+      "heroDescription": "",
+      "logo": "",
+      "logoDescription": "",
+      "none": "",
+      "noneDescription": "",
+      "link": "",
+      "linkDescription": "",
+      "linkLabel": "",
+      "linkHelp": "",
+      "linkInvalid": "",
+      "linkFailed": ""
+    },
+    "button": {
+      "label": "",
+      "length": "",
+      "link": "",
+      "linkInvalid": "",
+      "remove": ""
+    },
+    "memberList": {
+      "description": ""
+    },
+    "problems": {
+      "button": "",
+      "image": "",
+      "heroImage": ""
+    },
+    "presets": {
+      "label": "",
+      "default": "",
+      "edited": "",
+      "saveAsNew": "",
+      "rename": "",
+      "delete": "",
+      "import": "",
+      "export": "",
+      "exportNeedsPreset": "",
+      "exported": "",
+      "exportFailed": "",
+      "nameTitle": "",
+      "renameTitle": "",
+      "discardTitle": "",
+      "discardBody": "",
+      "discardAction": "",
+      "deleteTitle": "",
+      "deleteBody": "",
+      "importTitle": "",
+      "importBody": "",
+      "importLinks": "",
+      "importLinksNote": "",
+      "imported": "",
+      "importFailed": "",
+      "importFailedBody": ""
+    },
     "phases": {
       "mainMenu": "Ana Menü",
       "soloHideout": "Sığınak (Tekli)",
@@ -9505,39 +9573,21 @@
       "postMatch": "Maç bittikten sonra, maç sonu istatistik ekranında",
       "spectating": "Başka birinin maçını izlerken"
     },
-    "placeholderTooltips": {
-      "hero": {
-        "description": "Şu anda oynadığınız kahramanın adı",
-        "example": "Vindicta"
-      },
-      "heroPresence": {
-        "description": "Kahramanın sığınak durum satırı (Valve tarafından her kahraman için belirlenir)",
-        "example": "Sığınakta Uyurgezerlik"
-      },
-      "mode": {
-        "description": "Geçerli maç modu",
-        "example": "Standart modda oynuyor (6v6)"
-      },
-      "partySize": {
-        "description": "Ekibinizdeki oyuncu sayısı",
-        "example": "3"
-      },
-      "partyMax": {
-        "description": "Bu modda izin verilen en fazla oyuncu sayısı",
-        "example": "6"
-      }
+    "placeholders": {
+      "hero": "",
+      "heroPresence": "",
+      "mode": "",
+      "partySize": "",
+      "partyMax": "",
+      "modCount": "",
+      "profile": "",
+      "random": ""
     },
     "heroOverrides": {
-      "title": "Kahramana özel metin",
-      "description": "Bu metin yalnızca bu kahramanla oynarken gösterilir.",
-      "selectHero": "Kahraman seçin",
+      "title": "",
+      "description": "",
       "scopeLabel": "Şunun için özelleştir",
-      "globalTemplates": "Tüm kahramanlar (varsayılan)",
-      "editingHero": "{{hero}}",
-      "overrideActive": "Özel metin etkin",
-      "noOverride": "Varsayılan metin kullanılıyor. Bu kahraman için özelleştirmek üzere bir şeyler yazın.",
-      "removeOverride": "Varsayılana sıfırla",
-      "inheritPlaceholder": "Varsayılanı kullanmak için boş bırakın"
+      "globalTemplates": "Tüm kahramanlar (varsayılan)"
     }
   },
   "remoteInstall": {

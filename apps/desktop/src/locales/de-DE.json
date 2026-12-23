@@ -9463,28 +9463,96 @@
     "indicatorConnecting": "",
     "indicatorConnected": "",
     "indicatorError": "",
-    "previewTitle": "",
-    "previewDescription": "",
-    "previewNoDetails": "",
-    "placeholdersTitle": "",
-    "placeholdersDescription": "",
     "templatesTitle": "",
     "templatesDescription": "",
-    "detailsTemplate": "",
-    "stateTemplate": "",
     "defaultValue": "",
-    "fallbackValue": "",
     "emptyLine": "",
     "phaseSelectorTitle": "",
-    "insertIntoDetails": "",
-    "insertIntoState": "",
-    "preview": "",
-    "previewing": "",
-    "resetRow": "",
+    "customizedPhase": "",
+    "text": "",
+    "hoverText": "",
+    "insert": "",
+    "useDefault": "",
     "resetAll": "",
     "discardChanges": "",
     "saveTemplates": "",
     "templatesSaved": "",
+    "parts": {
+      "largeImage": "",
+      "smallImage": "",
+      "details": "",
+      "state": "",
+      "button": "",
+      "memberList": ""
+    },
+    "card": {
+      "playing": "",
+      "playingLine": "",
+      "partyAndTime": "",
+      "addButton": "",
+      "you": "",
+      "inMemberList": "",
+      "everyPhaseNote": ""
+    },
+    "image": {
+      "default": "",
+      "defaultDescription": "",
+      "defaultHeroDescription": "",
+      "hero": "",
+      "heroDescription": "",
+      "logo": "",
+      "logoDescription": "",
+      "none": "",
+      "noneDescription": "",
+      "link": "",
+      "linkDescription": "",
+      "linkLabel": "",
+      "linkHelp": "",
+      "linkInvalid": "",
+      "linkFailed": ""
+    },
+    "button": {
+      "label": "",
+      "length": "",
+      "link": "",
+      "linkInvalid": "",
+      "remove": ""
+    },
+    "memberList": {
+      "description": ""
+    },
+    "problems": {
+      "button": "",
+      "image": "",
+      "heroImage": ""
+    },
+    "presets": {
+      "label": "",
+      "default": "",
+      "edited": "",
+      "saveAsNew": "",
+      "rename": "",
+      "delete": "",
+      "import": "",
+      "export": "",
+      "exportNeedsPreset": "",
+      "exported": "",
+      "exportFailed": "",
+      "nameTitle": "",
+      "renameTitle": "",
+      "discardTitle": "",
+      "discardBody": "",
+      "discardAction": "",
+      "deleteTitle": "",
+      "deleteBody": "",
+      "importTitle": "",
+      "importBody": "",
+      "importLinks": "",
+      "importLinksNote": "",
+      "imported": "",
+      "importFailed": "",
+      "importFailedBody": ""
+    },
     "phases": {
       "mainMenu": "",
       "soloHideout": "",
@@ -9505,39 +9573,21 @@
       "postMatch": "",
       "spectating": ""
     },
-    "placeholderTooltips": {
-      "hero": {
-        "description": "",
-        "example": ""
-      },
-      "heroPresence": {
-        "description": "",
-        "example": ""
-      },
-      "mode": {
-        "description": "",
-        "example": ""
-      },
-      "partySize": {
-        "description": "",
-        "example": ""
-      },
-      "partyMax": {
-        "description": "",
-        "example": ""
-      }
+    "placeholders": {
+      "hero": "",
+      "heroPresence": "",
+      "mode": "",
+      "partySize": "",
+      "partyMax": "",
+      "modCount": "",
+      "profile": "",
+      "random": ""
     },
     "heroOverrides": {
       "title": "",
       "description": "",
-      "selectHero": "",
       "scopeLabel": "",
-      "globalTemplates": "",
-      "editingHero": "",
-      "overrideActive": "",
-      "noOverride": "",
-      "removeOverride": "",
-      "inheritPlaceholder": ""
+      "globalTemplates": ""
     }
   },
   "remoteInstall": {
