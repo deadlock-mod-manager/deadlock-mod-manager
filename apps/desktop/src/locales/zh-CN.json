@@ -5681,7 +5681,7 @@
     "gamePathSet": "已设置游戏路径",
     "gamePathAutoDetected": "已自动检测游戏路径",
     "invalidGamePath": "游戏路径无效。请选择一个有效的 Deadlock 安装文件夹。",
-    "macBottlePathHint": "在 Mac 上，Steam 和 Deadlock 位于 CrossOver、Highball 或 Whisky 容器的 drive_c 目录下。在文件夹选择器中按 Cmd+Shift+. 可显示 Library 等隐藏文件夹。",
+    "macBottlePathHint": "",
     "steamPath": "Steam 路径",
     "steamPathSectionDescription": "配置模组管理器如何定位你的 Steam 安装以启动游戏及相关功能。",
     "useCustomSteamPath": "使用自定义 Steam 路径",
@@ -7121,7 +7121,7 @@
   "errors": {
     "genericMessage": "出了点问题。",
     "gameLaunchFailed": "无法启动 Deadlock。请确认 Steam 正在运行，然后重试。",
-    "launchFromWrapper": "一切已就绪。请从运行 Windows 版 Steam 的应用（如 CrossOver 或 Whisky）中启动 Deadlock。",
+    "launchFromWrapper": "",
     "crossOverNotFound": "Deadlock 安装在 CrossOver 容器中，但未在“应用程序”文件夹中找到 CrossOver。",
     "modDataReviewRequired": "兼容性检查后模组或游戏文件发生了更改。请再次点击“启动模组版”以查看更新后的方案。",
     "errorCode": "错误代码：",
