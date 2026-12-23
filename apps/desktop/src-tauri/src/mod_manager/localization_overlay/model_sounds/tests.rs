@@ -159,6 +159,18 @@ fn absent_binding_is_copied_from_the_current_model() {
 }
 
 #[test]
+fn a_model_without_metadata_gets_the_binding_under_the_current_header() {
+  let temp = tempfile::tempdir().unwrap();
+  let resources = snapshot(temp.path(), &[]);
+  let repaired = repair(&model("", &[]), &current(), &resources)
+    .unwrap()
+    .unwrap();
+  let updated = text_of(&repaired);
+  assert!(updated.starts_with(HEADER));
+  assert!(updated.contains(&binding(SETTINGS, GAME_TABLE)));
+}
+
+#[test]
 fn authored_unknown_or_unverifiable_bindings_are_left_alone() {
   let temp = tempfile::tempdir().unwrap();
   let wrong = table("CSomethingElse_t");

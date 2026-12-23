@@ -132,3 +132,45 @@ fn finishing_a_fix_keeps_a_same_profile_remount_including_a_noop_mount() {
   assert!(mounted.contains(&ModManager::localization_overlay_search_path(Some("first"))));
   assert!(mounted.contains("citadel/addons/first"));
 }
+
+#[test]
+fn applying_a_review_keeps_a_profile_mounted_while_the_plan_was_built() {
+  let (temp, mut manager, refresh) = pending_fix();
+  finish_fix(&mut manager, refresh);
+  let fingerprint = manager
+    .analyze_localization_overlay(Some("first".into()), &[])
+    .unwrap()
+    .review_fingerprint;
+  // Without the cached plan the apply rebuilds it, with the manager unlocked.
+  manager
+    .localization_overlay_plan_cache
+    .lock()
+    .unwrap()
+    .take();
+  let manager = std::cell::RefCell::new(manager);
+  let switched = std::cell::Cell::new(false);
+  ModManager::apply_localization_overlay_unlocked(
+    || Ok(manager.borrow_mut()),
+    Some("first".into()),
+    Vec::new(),
+    fingerprint,
+    &|_| {
+      if !switched.replace(true) {
+        manager
+          .borrow_mut()
+          .apply_profile_gameinfo(Some("second".into()))
+          .unwrap();
+      }
+    },
+  )
+  .unwrap();
+  assert!(switched.get());
+  assert_eq!(
+    manager
+      .borrow()
+      .config_manager
+      .marker_addons_paths(temp.path())
+      .unwrap(),
+    vec!["citadel/addons/second"]
+  );
+}

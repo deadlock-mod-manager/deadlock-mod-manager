@@ -2,9 +2,24 @@
 //! It is not a KV3 serializer: it preserves authored text verbatim and
 //! declines unsupported syntax.
 use std::{
+  borrow::Cow,
   collections::{BTreeMap, BTreeSet},
   ops::Range,
 };
+
+/// The mod's own text, or an empty document under the KV3 header of the
+/// installed model's text when the mod has none.
+pub(super) fn text_or_empty_document<'a>(text: &'a str, current: &str) -> Cow<'a, str> {
+  if !text.trim().is_empty() {
+    return Cow::Borrowed(text);
+  }
+  let header = if current.trim_start().starts_with("<!--") {
+    current.find("-->").map_or("", |end| &current[..end + 3])
+  } else {
+    ""
+  };
+  Cow::Owned(format!("{header}\n{{\n}}"))
+}
 
 /// The `name = value` assignments of an object and the offset of its closing
 /// brace. A KV3 header comment is recognized only at the start of the text, and

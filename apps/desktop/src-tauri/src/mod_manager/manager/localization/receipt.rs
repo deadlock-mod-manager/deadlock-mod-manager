@@ -21,8 +21,6 @@ const RECEIPT_NAME: &str = "compatibility.json";
 #[derive(Serialize, Deserialize)]
 pub(super) struct OverlayReceipt {
   revision: u32,
-  #[serde(default)]
-  app_version: Option<String>,
   pub key: LocalizationOverlayPlanKey,
   pub resolutions: Vec<LocalizationResolution>,
   overlay_hash: Option<String>,
@@ -46,12 +44,7 @@ pub(super) fn path(overlay: &Path) -> PathBuf {
 pub(super) fn load(overlay: &Path) -> Result<Option<OverlayReceipt>, Error> {
   match fs::read(path(overlay)) {
     Ok(bytes) => match serde_json::from_slice::<OverlayReceipt>(&bytes) {
-      Ok(receipt)
-        if receipt.revision == REPAIR_REVISION
-          && receipt.app_version.as_deref() == Some(env!("CARGO_PKG_VERSION")) =>
-      {
-        Ok(Some(receipt))
-      }
+      Ok(receipt) if receipt.revision == REPAIR_REVISION => Ok(Some(receipt)),
       _ => {
         log::info!("Rebuilding overlay with missing or outdated compatibility receipt");
         Ok(None)
@@ -193,7 +186,6 @@ fn write_inner(
   };
   let receipt = OverlayReceipt {
     revision: REPAIR_REVISION,
-    app_version: Some(env!("CARGO_PKG_VERSION").to_owned()),
     overlay_hash,
     overlay_len,
     overlay_modified,
@@ -257,7 +249,6 @@ mod tests {
     assert!(load(&key.output_path).unwrap().is_none());
     let mut receipt = OverlayReceipt {
       revision: REPAIR_REVISION,
-      app_version: Some(env!("CARGO_PKG_VERSION").to_owned()),
       overlay_hash: digest(&key.output_path).unwrap(),
       overlay_len: None,
       overlay_modified: None,

@@ -514,14 +514,9 @@ impl VdataHistoryIndex {
       fields,
       bindings,
     } = snapshot;
-    const MAX_OBSERVED_STRING_KEYS: usize = 65_536;
     let mut bindings_changed = false;
     for (&key, &value) in bindings {
-      if self.observed_strings.contains_key(&key)
-        || self.observed_strings.len() < MAX_OBSERVED_STRING_KEYS
-      {
-        bindings_changed |= self.observed_strings.entry(key).or_default().insert(value);
-      }
+      bindings_changed |= self.observed_strings.entry(key).or_default().insert(value);
     }
     let table = self
       .tables
@@ -570,17 +565,12 @@ impl VdataHistoryIndex {
   /// Merge another observed history index into `self`, preserving tables and
   /// newer builds recorded concurrently by another task.
   pub fn merge_from(&mut self, other: &Self) {
-    const MAX_OBSERVED_STRING_KEYS: usize = 65_536;
     for (key, values) in &other.observed_strings {
-      if self.observed_strings.contains_key(key)
-        || self.observed_strings.len() < MAX_OBSERVED_STRING_KEYS
-      {
-        self
-          .observed_strings
-          .entry(*key)
-          .or_default()
-          .extend(values.iter().copied());
-      }
+      self
+        .observed_strings
+        .entry(*key)
+        .or_default()
+        .extend(values.iter().copied());
     }
     for (path, other_table) in &other.tables {
       match self.tables.get_mut(path) {
@@ -1135,6 +1125,39 @@ mod tests {
       "models/version_1.vmdl"
     ));
     assert!(!restored.observed_string_field(path, row, "m_strModelName", "models/version_71.vmdl"));
+  }
+
+  #[test]
+  fn a_large_abilities_table_leaves_room_for_hero_models() {
+    let abilities = Kv3Value::Object(vec![(
+      "ability_test".into(),
+      Kv3Value::Object(
+        (0..70_000)
+          .map(|index| (format!("m_str{index}"), Kv3Value::String("value".into())))
+          .collect(),
+      ),
+    )]);
+    let heroes = Kv3Value::Object(vec![(
+      "hero_copper".into(),
+      Kv3Value::Object(vec![(
+        "m_strModelName".into(),
+        Kv3Value::String("models/copper.vmdl".into()),
+      )]),
+    )]);
+    let path = "scripts/heroes.vdata_c";
+    let mut learned = VdataHistoryIndex::default();
+    learned
+      .record("scripts/abilities.vdata_c", 1, &abilities)
+      .unwrap();
+    learned.record(path, 1, &heroes).unwrap();
+    let mut merged = VdataHistoryIndex::default();
+    merged.merge_from(&learned);
+    assert!(merged.observed_string_field(
+      path,
+      "hero_copper",
+      "m_strModelName",
+      "models/copper.vmdl"
+    ));
   }
 
   #[test]

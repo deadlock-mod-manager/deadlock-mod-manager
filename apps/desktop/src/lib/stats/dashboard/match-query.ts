@@ -100,7 +100,7 @@ const perMatch = (match: MatchHistoryEntry, metric: MatchMetric) => {
         ? match.ranked_display_badge
         : null;
     case "rankDelta":
-      return match.ranked_delta;
+      return match.ranked_delta ?? null;
   }
 };
 
@@ -344,8 +344,9 @@ const perMatchRows = (
       rankBadgeSum += sign * match.ranked_display_badge;
       rankBadgeCount += sign;
     }
-    if (match.ranked_delta !== null) {
-      rankDeltaSum += sign * match.ranked_delta;
+    const rankDelta = perMatch(match, "rankDelta");
+    if (rankDelta !== null) {
+      rankDeltaSum += sign * rankDelta;
       rankDeltaCount += sign;
     }
   };

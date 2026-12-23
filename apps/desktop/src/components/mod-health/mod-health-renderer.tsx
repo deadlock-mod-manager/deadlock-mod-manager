@@ -113,12 +113,12 @@ export const ModHealthRenderer = () => {
   }, [report.data, profileFolder, check]);
 
   // The game or app may have changed while DMM was closed or this profile was
-  // inactive. Refresh the repair package directly without scheduling a duplicate
-  // health check alongside the startup check above.
+  // inactive. A current package costs only a stamp comparison.
   const hasReport = report.data !== undefined;
   useEffect(() => {
-    if (gamePath && hasReport && !isSwitching) refreshFixes(profileFolder);
-  }, [gamePath, hasReport, isSwitching, profileFolder, refreshFixes]);
+    if (gamePath && hasReport && !isSwitching)
+      refreshQueue.schedule(profileFolder);
+  }, [gamePath, hasReport, isSwitching, profileFolder, refreshQueue]);
 
   const installed = useMemo(
     () =>

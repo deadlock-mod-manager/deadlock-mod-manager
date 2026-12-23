@@ -30,13 +30,13 @@ struct ParseCache {
 
 impl ParseCache {
   fn touch(&mut self, key: [u8; 32]) -> u64 {
-    self.clock = self.clock.wrapping_add(1);
-    let stamp = self.clock;
-    self.order.push_back((key, stamp));
-    if self.order.len() > MAX_ENTRIES * 8 {
+    // Before the push: the map takes the new stamp only after this returns.
+    if self.order.len() >= MAX_ENTRIES * 8 {
       self.compact_order();
     }
-    stamp
+    self.clock = self.clock.wrapping_add(1);
+    self.order.push_back((key, self.clock));
+    self.clock
   }
 
   fn compact_order(&mut self) {

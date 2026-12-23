@@ -27,15 +27,22 @@ export const ProfileEditDialog = ({
     <ProfileFormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t("profiles.editTitle")}
-      descriptionText={t("profiles.editDescription")}
-      submitLabel={t("profiles.save")}
-      submittingLabel={t("profiles.saving")}
+      title={t("profiles.editProfile")}
+      descriptionText={t("profiles.editDescription", {
+        profileName: profile.name,
+      })}
+      submitLabel={t("profiles.update")}
+      submittingLabel={t("profiles.updating")}
       submitIcon={<FloppyDiskIcon className='h-4 w-4' />}
       idPrefix='edit-profile'
       initialName={profile.name}
       initialDescription={profile.description || ""}
       excludeProfileId={profileId}
+      lockedNameNote={
+        profile.isDefault
+          ? t("profiles.defaultProfileEditLimitation")
+          : undefined
+      }
       onSubmit={async (name, description) =>
         updateProfile(profileId, { name, description })
       }

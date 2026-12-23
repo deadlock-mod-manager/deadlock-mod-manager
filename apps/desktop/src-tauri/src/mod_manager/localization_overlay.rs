@@ -3,7 +3,10 @@ use crate::mod_manager::vdata_history::{BaselineEvidence, VdataHistory, VdataHis
 use keyvalues_parser::Value;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use source2_model::vpk_extract::{VpkArchive, normalize_resource_path};
+use source2_model::{
+  Source2Error,
+  vpk_extract::{VpkArchive, normalize_resource_path},
+};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -838,7 +841,7 @@ impl LocalizationOverlayPlan {
         skeleton_paths.sort();
         model_paths.sort();
         for file_path in mesh_paths {
-          let bytes = match archive.extract_entry(&file_path) {
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
             Ok(bytes) => bytes,
             Err(error) => {
               log::warn!(
@@ -867,7 +870,7 @@ impl LocalizationOverlayPlan {
             });
         }
         for file_path in model_paths {
-          let bytes = match archive.extract_entry(&file_path) {
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
             Ok(bytes) => bytes,
             Err(error) => {
               log::warn!(
@@ -897,7 +900,7 @@ impl LocalizationOverlayPlan {
         }
 
         for file_path in skeleton_paths {
-          let bytes = match archive.extract_entry(&file_path) {
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
             Ok(bytes) => bytes,
             Err(error) => {
               log::warn!(
@@ -927,7 +930,7 @@ impl LocalizationOverlayPlan {
         }
 
         for file_path in compiled_paths {
-          let bytes = match archive.extract_entry(&file_path) {
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
             Ok(bytes) => bytes,
             Err(error) => {
               // Preserve priority order with empty bytes so compile_source marks this
@@ -1586,6 +1589,31 @@ fn verify_packed_overlay(workspace: &Path, output_path: &Path) -> Result<(), Err
     }
   }
   Ok(())
+}
+
+/// Reads one mod file for the plan. The inner error is damage the plan can
+/// report and work around. A file that only could not be read right now fails
+/// the plan, because the package saved without it would keep looking current.
+fn extract_mod_entry(
+  archive: &VpkArchive,
+  vpk_path: &Path,
+  file_path: &str,
+) -> Result<Result<Vec<u8>, Source2Error>, Error> {
+  use std::io::ErrorKind;
+  match archive.extract_entry(file_path) {
+    Err(Source2Error::Io(error))
+      if !matches!(
+        error.kind(),
+        ErrorKind::NotFound | ErrorKind::UnexpectedEof
+      ) =>
+    {
+      Err(Error::ModInvalid(format!(
+        "Failed to extract {file_path} from {}: {error}",
+        vpk_path.display()
+      )))
+    }
+    result => Ok(result),
+  }
 }
 
 fn build_compiled_data(
@@ -3806,6 +3834,20 @@ pub(crate) mod tests {
     let (_, data, _) =
       decode_compiled_data(&archive.extract_entry(HEROES_VDATA_PATH).unwrap(), "merged").unwrap();
     assert!(data.get("hero_new").is_some());
+  }
+
+  #[test]
+  fn a_mod_file_that_cannot_be_opened_right_now_fails_instead_of_being_skipped() {
+    let temp = tempfile::tempdir().unwrap();
+    let model = "models/test.vmdl_c";
+    let path = resources::tests::pack(temp.path(), "mod", &[(model, b"model")]);
+    let archive = VpkArchive::open(&path).unwrap();
+    assert!(extract_mod_entry(&archive, &path, model).unwrap().is_ok());
+    fs::remove_file(&path).unwrap();
+    assert!(extract_mod_entry(&archive, &path, model).unwrap().is_err());
+    // A directory in its place is refused by the system, like a locked file.
+    fs::create_dir(&path).unwrap();
+    assert!(extract_mod_entry(&archive, &path, model).is_err());
   }
 
   #[test]

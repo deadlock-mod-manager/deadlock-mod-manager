@@ -213,7 +213,9 @@ fn decode_with<T>(
                 let count = blobs.len();
                 (blobs, count)
             } else {
-                (Vec::new(), usize_of(count_blocks)?)
+                let (lengths, _) =
+                    read_blob_lengths(&buf2, after_types, count_blocks, size_blobs)?;
+                (Vec::new(), lengths.len())
             }
         } else {
             (Vec::new(), 0)
@@ -263,7 +265,9 @@ fn decode_with<T>(
                 )?;
                 ctx.blob_count = ctx.blobs.len();
             } else {
-                ctx.blob_count = usize_of(count_blocks)?;
+                let (lengths, _) =
+                    read_blob_lengths(&buf1, after_types, count_blocks, size_blobs)?;
+                ctx.blob_count = lengths.len();
             }
         }
         ctx
@@ -353,6 +357,34 @@ fn zstd_decompress(input: &[u8], size_unc: usize) -> Result<Vec<u8>, DecodeError
     Ok(out)
 }
 
+/// Reads the per-blob uncompressed lengths (i32 each) and checks the document
+/// trailer behind them. Returns the lengths, which fit in `size_blobs`, and the
+/// offset of the frame table that follows.
+fn read_blob_lengths(
+    buf: &[u8],
+    after_types: usize,
+    count_blocks: i64,
+    size_blobs: i64,
+) -> Result<(Vec<usize>, usize), DecodeError> {
+    let lengths_len = usize_of(count_blocks)?
+        .checked_mul(4)
+        .ok_or(DecodeError::Kv3("blob length table overflow"))?;
+    let lengths: Vec<usize> = slice(buf, after_types, lengths_len)?
+        .chunks_exact(4)
+        .map(|b| usize_of(i64::from(i32::from_le_bytes([b[0], b[1], b[2], b[3]]))))
+        .collect::<Result<_, _>>()?;
+    let trailer = after_types + lengths_len;
+    check_trailer(buf, trailer)?;
+    let total = lengths
+        .iter()
+        .try_fold(0usize, |total, len| total.checked_add(*len))
+        .ok_or(DecodeError::Kv3("blob slice overflow"))?;
+    if total > usize_of(size_blobs)? {
+        return Err(DecodeError::Kv3("blob region underrun"));
+    }
+    Ok((lengths, trailer + 4))
+}
+
 /// Reads the v5 binary-blob section. `after_types` is the offset into the
 /// decompressed `buf2` just past the type stream: there sit the per-blob
 /// uncompressed lengths, the trailer, then (for LZ4) the per-frame
@@ -369,22 +401,8 @@ fn read_blobs(
     size_blobs: i64,
     size_block_compressed: i64,
 ) -> Result<Vec<Vec<u8>>, DecodeError> {
-    let count = usize_of(count_blocks)?;
+    let (lengths, off) = read_blob_lengths(buf2, after_types, count_blocks, size_blobs)?;
     let size_blobs = usize_of(size_blobs)?;
-
-    // Per-blob uncompressed lengths (i32 each), then the document trailer.
-    let lengths_len = count
-        .checked_mul(4)
-        .ok_or(DecodeError::Kv3("blob length table overflow"))?;
-    let mut off = after_types;
-    let lengths_region = slice(buf2, off, lengths_len)?;
-    off += lengths_len;
-    let lengths: Vec<usize> = lengths_region
-        .chunks_exact(4)
-        .map(|b| usize_of(i64::from(i32::from_le_bytes([b[0], b[1], b[2], b[3]]))))
-        .collect::<Result<_, _>>()?;
-    check_trailer(buf2, off)?;
-    off += 4;
 
     // Decompress the whole blob region into one buffer, then carve per blob.
     let blob_buf = match compression {
@@ -398,17 +416,11 @@ fn read_blobs(
         other => return Err(DecodeError::Kv3Compression(other)),
     };
 
-    let mut blobs = Vec::with_capacity(count);
+    let mut blobs = Vec::with_capacity(lengths.len());
     let mut p = 0usize;
     for len in lengths {
-        let end = p
-            .checked_add(len)
-            .ok_or(DecodeError::Kv3("blob slice overflow"))?;
-        let bytes = blob_buf
-            .get(p..end)
-            .ok_or(DecodeError::Kv3("blob region underrun"))?;
-        blobs.push(bytes.to_vec());
-        p = end;
+        blobs.push(slice(&blob_buf, p, len)?.to_vec());
+        p += len;
     }
     Ok(blobs)
 }
@@ -1126,4 +1138,30 @@ fn read_u32_at(buf: &[u8], at: usize) -> Result<u32, DecodeError> {
 
 fn usize_of(v: i64) -> Result<usize, DecodeError> {
     usize::try_from(v).map_err(|_| DecodeError::Kv3("negative count"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Format, encode};
+    use super::*;
+
+    #[test]
+    fn skipping_blobs_still_rejects_a_damaged_blob_table() {
+        let blob = [7u8; 5];
+        let value = Value::Object(vec![("pose".into(), Value::Binary(blob.to_vec()))]);
+        let data = encode(&value, &Format([0; 16]));
+        assert!(decode_without_blobs(&data).is_ok());
+
+        // The body ends with the blob length and a trailer; the blob and a
+        // second trailer follow it.
+        let trailer = data.len() - 4 - blob.len() - 4;
+        let length = trailer - 4;
+        assert_eq!(data[length..trailer], 5i32.to_le_bytes());
+        let mut wrong_length = data.clone();
+        wrong_length[length..trailer].copy_from_slice(&6i32.to_le_bytes());
+        assert!(decode_without_blobs(&wrong_length).is_err());
+        let mut wrong_trailer = data;
+        wrong_trailer[trailer] ^= 0xFF;
+        assert!(decode_without_blobs(&wrong_trailer).is_err());
+    }
 }

@@ -51,10 +51,11 @@ impl GameIndexStamp {
           let entry = entry?;
           if let Some(name) = entry.file_name().to_str() {
             let lower = name.to_ascii_lowercase();
-            names.push(lower);
-            if name.ends_with("_dir.vpk") {
+            // An update can replace a data chunk without touching its directory file.
+            if lower.ends_with(".vpk") {
               paths.push(entry.path());
             }
+            names.push(lower);
           }
         }
         names.sort();
@@ -92,9 +93,9 @@ impl GameIndex {
   }
 
   /// Returns a process-cached `Arc<GameIndex>` for `citadel` when the
-  /// installed `*_dir.vpk` archives and top-level directory entries are
-  /// unchanged, avoiding repeated ~100k-entry VPK directory parses across
-  /// concurrent health checks, fix refreshes, reviews, and launches.
+  /// installed VPK files and top-level directory entries are unchanged,
+  /// avoiding repeated ~100k-entry VPK directory parses across concurrent
+  /// health checks, fix refreshes, reviews, and launches.
   pub(crate) fn open_cached(citadel: &Path) -> Result<Arc<Self>, Error> {
     type CachedGameIndices = Vec<(GameIndexStamp, Arc<GameIndex>)>;
     static CACHE: OnceLock<Mutex<CachedGameIndices>> = OnceLock::new();
@@ -157,8 +158,8 @@ impl GameIndex {
   }
 }
 
-// Shared across analyses of the same unchanged GameIndex; mod bytes stay in
-// their own snapshot and cannot contaminate it.
+// Shared across analyses of the same unchanged GameIndex. Mod bytes and loose
+// game files, which can change without a new index, stay in their own snapshot.
 const MAX_GAME_BYTES: usize = 96 * 1024 * 1024;
 const MAX_GAME_ENTRIES: usize = 256;
 
@@ -172,15 +173,15 @@ struct GameBytes {
 
 impl GameBytes {
   fn touch(&mut self, key: PathBuf) -> u64 {
-    self.clock = self.clock.wrapping_add(1);
-    let stamp = self.clock;
-    self.order.push_back((key, stamp));
-    if self.order.len() > MAX_GAME_ENTRIES * 8 {
+    // Before the push: the map takes the new stamp only after this returns.
+    if self.order.len() >= MAX_GAME_ENTRIES * 8 {
       self
         .order
         .retain(|(candidate, s)| self.map.get(candidate).is_some_and(|entry| entry.2 == *s));
     }
-    stamp
+    self.clock = self.clock.wrapping_add(1);
+    self.order.push_back((key, self.clock));
+    self.clock
   }
 
   fn get(&mut self, key: &Path) -> Option<Arc<Vec<u8>>> {
@@ -374,7 +375,8 @@ impl ResourceSnapshot {
     if let Some(bytes) = self.bytes.borrow().get(&key) {
       return Ok(Arc::clone(bytes));
     }
-    if provider.mod_id.is_none()
+    let shared = provider.mod_id.is_none() && !provider.entry.is_empty();
+    if shared
       && let Some(bytes) = self
         .game
         .bytes
@@ -402,7 +404,7 @@ impl ResourceSnapshot {
         })?
     };
     let bytes = Arc::new(bytes);
-    if provider.mod_id.is_none() {
+    if shared {
       self
         .game
         .bytes
@@ -543,26 +545,48 @@ pub(super) mod tests {
   }
 
   #[test]
-  fn game_bytes_are_shared_across_mod_checks_but_refresh_with_the_index() {
+  fn packed_game_bytes_are_shared_across_checks_but_loose_edits_are_read_again() {
     let temp = tempfile::tempdir().unwrap();
-    let path = "scripts/shared.vdata_c";
-    fs::create_dir_all(temp.path().join("scripts")).unwrap();
-    fs::write(temp.path().join(path), b"before").unwrap();
-    let game = Arc::new(GameIndex::open(temp.path()).unwrap());
-    let first = ResourceSnapshot::with_game(Arc::clone(&game), &[]).unwrap();
-    let bytes = first.game_bytes(path).unwrap().unwrap();
-    let second = ResourceSnapshot::with_game(game, &[]).unwrap();
+    let citadel = temp.path().join("citadel");
+    let (packed, loose) = ("scripts/packed.vdata_c", "scripts/loose.vdata_c");
+    fs::create_dir_all(citadel.join("scripts")).unwrap();
+    pack(&citadel, "pak01", &[(packed, b"packed")]);
+    fs::write(citadel.join(loose), b"before").unwrap();
+    fs::write(citadel.join("pak01_000.vpk"), b"chunk").unwrap();
+    let open =
+      || ResourceSnapshot::with_game(GameIndex::open_cached(&citadel).unwrap(), &[]).unwrap();
+    let first = open();
+    let bytes = first.game_bytes(packed).unwrap().unwrap();
+    assert_eq!(
+      first.game_bytes(loose).unwrap().unwrap().as_slice(),
+      b"before"
+    );
+    fs::write(citadel.join(loose), b"after!").unwrap();
+    let second = open();
+    assert!(Arc::ptr_eq(&first.game, &second.game));
     assert!(Arc::ptr_eq(
       &bytes,
-      &second.game_bytes(path).unwrap().unwrap()
+      &second.game_bytes(packed).unwrap().unwrap()
     ));
-    fs::write(temp.path().join(path), b"after").unwrap();
-    let fresh =
-      ResourceSnapshot::with_game(Arc::new(GameIndex::open(temp.path()).unwrap()), &[]).unwrap();
     assert_eq!(
-      fresh.game_bytes(path).unwrap().unwrap().as_slice(),
-      b"after"
+      second.game_bytes(loose).unwrap().unwrap().as_slice(),
+      b"after!"
     );
+    fs::write(citadel.join("pak01_000.vpk"), b"new chunk").unwrap();
+    assert!(!Arc::ptr_eq(&second.game, &open().game));
+  }
+
+  #[test]
+  fn a_file_read_often_enough_to_compact_the_queue_can_still_be_evicted() {
+    let mut cache = GameBytes::default();
+    cache.insert("hot".into(), Arc::new(vec![1]));
+    for _ in 0..MAX_GAME_ENTRIES * 8 {
+      cache.get(Path::new("hot")).unwrap();
+    }
+    for index in 0..MAX_GAME_ENTRIES {
+      cache.insert(index.to_string().into(), Arc::new(vec![1]));
+    }
+    assert!(cache.get(Path::new("hot")).is_none());
   }
 
   #[test]

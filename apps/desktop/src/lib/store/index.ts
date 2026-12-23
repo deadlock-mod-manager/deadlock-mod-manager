@@ -3,7 +3,9 @@ import {
   createJSONStorage,
   persist,
   type StateStorage,
+  type StorageValue,
 } from "zustand/middleware";
+import { shallow } from "zustand/shallow";
 import logger from "@/lib/logger";
 import { DEFAULT_PROFILE_ID } from "@/types/profiles";
 import { buildPersistMerge } from "./merge";
@@ -169,58 +171,33 @@ const partializeState = (state: State) => {
   };
 };
 
-type PersistedState = ReturnType<typeof partializeState>;
-
-const arePersistedFieldsUnchanged = (
-  prev: PersistedState,
-  next: PersistedState,
-): boolean => {
-  const prevEntries = Object.entries(prev);
-  const nextEntries = Object.entries(next);
-  if (prevEntries.length !== nextEntries.length) {
-    return false;
-  }
-  for (let i = 0; i < nextEntries.length; i++) {
-    const [prevKey, prevValue] = prevEntries[i];
-    const [nextKey, nextValue] = nextEntries[i];
-    if (prevKey !== nextKey) {
-      return false;
-    }
-    if (!Object.is(prevValue, nextValue)) {
-      return false;
-    }
-  }
-  return true;
-};
-
 const createPersistedStore = (storage: StateStorage) => {
   let merged = false;
-  let lastPersistedSnapshot: PersistedState | null = null;
-  let skipNextSetItem = false;
+  // Persist hands over the state after every change, unsaved ones such as
+  // download progress included, and turning all of it into JSON blocks the page.
+  let lastSaved: StorageValue<unknown> | null = null;
   const jsonStorage = createJSONStorage(() => storage);
-  const persistStorage: typeof jsonStorage = jsonStorage
-    ? {
-        getItem: (key) => {
-          merged = false;
-          lastPersistedSnapshot = null;
-          skipNextSetItem = false;
-          return jsonStorage.getItem(key);
-        },
-        setItem: (key, value) => {
-          if (!merged || skipNextSetItem) {
-            skipNextSetItem = false;
-            return;
-          }
-          return jsonStorage.setItem(key, value);
-        },
-        removeItem: (key) => {
-          if (!merged) return;
-          lastPersistedSnapshot = null;
-          skipNextSetItem = false;
-          return jsonStorage.removeItem(key);
-        },
-      }
-    : undefined;
+  const persistStorage: typeof jsonStorage = jsonStorage && {
+    getItem: (key) => {
+      merged = false;
+      lastSaved = null;
+      return jsonStorage.getItem(key);
+    },
+    setItem: (key, value) => {
+      if (!merged || (lastSaved && shallow(lastSaved.state, value.state)))
+        return;
+      lastSaved = value;
+      return Promise.resolve(jsonStorage.setItem(key, value)).then((saved) => {
+        // Lets the next change, saved or not, retry the write.
+        if (saved === false && lastSaved === value) lastSaved = null;
+      });
+    },
+    removeItem: (key) => {
+      if (!merged) return;
+      lastSaved = null;
+      return jsonStorage.removeItem(key);
+    },
+  };
   return create<State>()(
     persist(
       (...a) => ({
@@ -276,25 +253,7 @@ const createPersistedStore = (storage: StateStorage) => {
             })
             .debug("Persist rehydrate complete");
         },
-        partialize: (state) => {
-          const next = partializeState(state);
-          // Ephemeral updates (such as download progress ticks) re-enter persist
-          // with identical persisted slice references; skip JSON.stringify when
-          // nothing persisted changed.
-          if (
-            merged &&
-            lastPersistedSnapshot !== null &&
-            arePersistedFieldsUnchanged(lastPersistedSnapshot, next)
-          ) {
-            skipNextSetItem = true;
-          } else {
-            skipNextSetItem = false;
-            if (merged) {
-              lastPersistedSnapshot = next;
-            }
-          }
-          return next;
-        },
+        partialize: partializeState,
       },
     ),
   );

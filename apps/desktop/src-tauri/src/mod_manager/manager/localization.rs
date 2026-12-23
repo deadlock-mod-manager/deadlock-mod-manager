@@ -339,7 +339,7 @@ impl ModManager {
     expected_fingerprint: String,
     progress: &dyn Fn(RepairPlanProgress),
   ) -> Result<LocalizationOverlayApplyResult, Error> {
-    let (citadel_dir, inputs, mut key, cached_plan, health_context) = {
+    let (citadel_dir, inputs, mut key, cached_plan, health_context, search_paths_revision) = {
       let mut guard = manager()?;
       if !guard.mod_compatibility_enabled(profile_folder.as_deref())? {
         return Err(Error::InvalidInput("Mod compatibility is disabled".into()));
@@ -362,7 +362,15 @@ impl ModManager {
         .filter(|cached| cached.key == key)
         .map(|cached| cached.plan);
       let health_context = guard.mod_health_context(profile_folder.as_deref()).ok();
-      (citadel_dir, inputs, key, cached_plan, health_context)
+      let search_paths_revision = guard.config_manager.search_paths_revision();
+      (
+        citadel_dir,
+        inputs,
+        key,
+        cached_plan,
+        health_context,
+        search_paths_revision,
+      )
     };
     let plan = match cached_plan {
       Some(plan) => {
@@ -430,7 +438,14 @@ impl ModManager {
           "Mods or game files changed while writing compatibility fixes. Reopen the review before applying changes".into(),
         ));
       }
-      guard.apply_profile_gameinfo(profile_folder.clone())?;
+      let current_revision = guard.config_manager.search_paths_revision();
+      if current_revision == search_paths_revision {
+        guard.apply_profile_gameinfo(profile_folder)?;
+      } else {
+        log::info!(
+          "Keeping newer search paths after applying the review for profile {profile_folder:?}: revision {search_paths_revision} changed to {current_revision}"
+        );
+      }
     }
     if let Some(context) = health_context
       && let Err(error) = context.record_launch(&resolved_analysis)
@@ -1003,9 +1018,8 @@ fn loose_resource_stamps(
         pending.push(entry.path());
       } else if kind.is_file()
         && entry.path().extension().is_some_and(|extension| {
-          let ext = extension.to_string_lossy();
-          ext.eq_ignore_ascii_case("txt")
-            || (ext.len() >= 2 && ext[ext.len() - 2..].eq_ignore_ascii_case("_c"))
+          let extension = extension.to_string_lossy().to_ascii_lowercase();
+          extension == "txt" || extension.ends_with("_c")
         })
       {
         let path = entry.path();
@@ -1148,6 +1162,7 @@ mod tests {
     assert_eq!(before[0].modified, after[0].modified);
     assert_ne!(before, after);
     fs::write(temp.path().join("scripts/added.vdata_c"), b"added").unwrap();
+    fs::write(temp.path().join("scripts/table.vdata_c.备份"), b"backup").unwrap();
     assert_eq!(
       loose_resource_stamps(temp.path(), &Default::default())
         .unwrap()

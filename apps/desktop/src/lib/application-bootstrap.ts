@@ -58,18 +58,21 @@ const bootstrapApplication = async (): Promise<ApplicationBootstrap> => {
     })
     .info("Persisted store hydration completed");
 
+  // Backend requests read both of these, so they come before anything that can
+  // send one.
+  await Promise.all([
+    initializeApiUrl(getRuntimeServiceOrigin(runtime, "dmmApi")),
+    syncProxyConfigToBackend(),
+  ]);
   void invoke("refresh_policy_manifest").catch((error) => {
     logger
       .withError(error)
       .warn("Policy refresh failed; keeping the last cached policy");
   });
-
   await Promise.all([
     setPluginRuntimeEnabled(
       storage.ok && isFeatureEnabled(usePersistedStore.getState(), "plugins"),
     ),
-    initializeApiUrl(getRuntimeServiceOrigin(runtime, "dmmApi")),
-    syncProxyConfigToBackend(),
     // The backend starts enforced, so a failed sync leaves the guard on.
     applyGameGuardSetting(blockActionsWhileGameRunning).catch((error) => {
       logger.withError(error).warn("Failed to sync the game guard setting");

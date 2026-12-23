@@ -1,5 +1,5 @@
 use super::asset_compatibility::{AssetRepair, RepairKind};
-use super::model_text::{array_items, assigned_value, field, root_fields};
+use super::model_text::{array_items, assigned_value, field, root_fields, text_or_empty_document};
 use super::{
   CompiledDataSource, Kv3Encoding, Kv3Value, Resource, compiled_resource, decode_compiled_data,
   kv3, normalize_path, object_set_case_insensitive, resources::ResourceSnapshot,
@@ -140,16 +140,9 @@ fn repair_with_controls(
   let decoded_source = compiled_resource::decode(source, "mod model camera").ok()?;
   let decoded_vanilla = compiled_resource::decode(base, "current model camera").ok()?;
   let vanilla = &decoded_vanilla.root;
-  let raw_old_text = model_text(&decoded_source.root)?;
   let current_text = model_text(vanilla)?;
-  let (old_text, closing, old_fields) = if raw_old_text.trim().is_empty() {
-    let empty = "{\n}";
-    let (closing, fields) = root_fields(empty)?;
-    (empty, closing, fields)
-  } else {
-    let (closing, fields) = root_fields(raw_old_text)?;
-    (raw_old_text, closing, fields)
-  };
+  let old_text = &*text_or_empty_document(model_text(&decoded_source.root)?, current_text);
+  let (closing, old_fields) = root_fields(old_text)?;
   let (_, current_fields) = root_fields(current_text)?;
   let missing: Vec<_> = CAMERA_FIELDS
     .iter()

@@ -29,6 +29,8 @@ export interface ProfileFormDialogProps {
   initialName?: string;
   initialDescription?: string;
   excludeProfileId?: ProfileId;
+  /** Locks the name field and says why. */
+  lockedNameNote?: string;
   resetOnSuccess?: boolean;
   onSubmit: (name: string, description: string | undefined) => Promise<boolean>;
   successMessage: (name: string) => string;
@@ -47,6 +49,7 @@ export const ProfileFormDialog = ({
   initialName = "",
   initialDescription = "",
   excludeProfileId,
+  lockedNameNote,
   resetOnSuccess = false,
   onSubmit,
   successMessage,
@@ -129,7 +132,7 @@ export const ProfileFormDialog = ({
               className='col-span-3'
               placeholder={t("profiles.namePlaceholder")}
               maxLength={50}
-              disabled={isSubmitting}
+              disabled={isSubmitting || lockedNameNote !== undefined}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && name.trim()) {
                   handleSubmit();
@@ -151,6 +154,12 @@ export const ProfileFormDialog = ({
               disabled={isSubmitting}
             />
           </div>
+
+          {lockedNameNote && (
+            <p className='text-sm text-muted-foreground text-center'>
+              {lockedNameNote}
+            </p>
+          )}
         </div>
 
         <DialogFooter>

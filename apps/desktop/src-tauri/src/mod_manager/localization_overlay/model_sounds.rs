@@ -2,7 +2,9 @@
 //! sounds. Models compiled before the game renamed the block keep their own
 //! bindings under the old name, which the game no longer reads.
 use super::asset_compatibility::{AssetRepair, RepairKind};
-use super::model_text::{array_items, assigned_value, field, resource_name, root_fields};
+use super::model_text::{
+  array_items, assigned_value, field, resource_name, root_fields, text_or_empty_document,
+};
 use super::{
   CompiledDataSource, Kv3Value, Resource, compiled_resource, decode_compiled_data, kv3,
   object_set_case_insensitive, resources::ResourceSnapshot, runtime_values_equal,
@@ -97,17 +99,9 @@ pub(super) fn repair(
   let Some(raw_text) = model_text(&decoded_source.root) else {
     return Ok(None);
   };
-  let (text, closing, fields) = if raw_text.trim().is_empty() {
-    let empty = "{\n}";
-    let Some((closing, fields)) = root_fields(empty) else {
-      return Ok(None);
-    };
-    (empty, closing, fields)
-  } else {
-    let Some((closing, fields)) = root_fields(raw_text) else {
-      return Ok(None);
-    };
-    (raw_text, closing, fields)
+  let text = &*text_or_empty_document(raw_text, current_text);
+  let Some((closing, fields)) = root_fields(text) else {
+    return Ok(None);
   };
   // An authored binding, even an empty one, may silence these sounds on purpose.
   if field(&fields, SETTINGS).is_some() {
