@@ -33,6 +33,7 @@ mod install_sources;
 mod live_bridge;
 mod live_match;
 mod logs;
+mod main_window;
 #[cfg(feature = "match-sync")]
 mod match_sync;
 #[cfg(not(feature = "match-sync"))]
@@ -165,7 +166,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .manage(game_presence::DiscordState::new())
     .manage(commands::remote_install::PendingPairing::default())
     .manage(sync::login::PendingSyncLogins::default())
-    .on_window_event(tray::handle_window_event)
+    .on_window_event(main_window::handle_window_event)
     .setup(|app| {
       #[cfg(feature = "e2e-harness")]
       {

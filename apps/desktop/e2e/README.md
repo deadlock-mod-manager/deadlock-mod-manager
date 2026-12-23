@@ -31,6 +31,8 @@ On Arch, set `SHARP_IGNORE_GLOBAL_LIBVIPS=1` before `pnpm install` if a system l
 
 ## Writing scenarios
 
+`window-pause` runs on Windows. It minimizes and restores the window with the messages the taskbar sends, closes and minimizes it to the tray, and returns with a click on the tray icon. The page must be hidden and draw no frames while the window is away, and must be visible again after every return.
+
 The `updater` family checks the real app's update controls against a loopback
 nightly manifest. `app-update-download` requires the backend-selected URL to
 reach the frontend, downloads exactly the advertised payload, and verifies an

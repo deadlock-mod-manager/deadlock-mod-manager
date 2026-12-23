@@ -900,6 +900,7 @@ export const scenarios = {
     phases: ["configure", "restart-keybinds"],
   },
   "about-smoke": smoke,
+  "window-pause": { ...smoke, spec: "window-pause", platforms: ["win32"] },
   "external-plugin": {
     ...smoke,
     spec: "external-plugin",

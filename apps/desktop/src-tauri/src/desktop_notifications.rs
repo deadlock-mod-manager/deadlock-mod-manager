@@ -3,16 +3,17 @@
 
 use tauri_plugin_notification::{NotificationExt, Result};
 
-use crate::app_runtime::{AppHandle, show_main_window};
+use crate::app_runtime::AppHandle;
+use crate::main_window;
 use crate::runtime_environment::owns_host_integrations;
 
 /// Opens the window when a notification is clicked. Windows only reports clicks
 /// while the notification is on screen, not from the notification center.
 pub fn init(app: &AppHandle) -> Result<()> {
   let handle = app.clone();
-  app
-    .notification()
-    .on_action(move |_| show_main_window(&handle))
+  app.notification().on_action(move |_| {
+    main_window::show(&handle);
+  })
 }
 
 #[tauri::command]

@@ -410,9 +410,7 @@ async fn read_and_dispatch(
   };
 
   if let Some(window) = app_handle.get_webview_window("main") {
-    let _ = window.set_focus();
-    let _ = window.show();
-    let _ = window.unminimize();
+    crate::main_window::show(&app_handle);
     if let Err(error) = window.emit(EVENT_FORGE_INSTALL_REQUESTED, payload) {
       log::error!("[ForgeBridge] Failed to notify the window: {error}");
       staged_files::forget(&path);

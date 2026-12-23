@@ -25,6 +25,8 @@ export const useSteamAccounts = () =>
     queryKey: STEAM_ACCOUNTS_QUERY_KEY,
     queryFn: () => invoke<SteamAccount[]>("get_steam_accounts"),
     staleTime: STALE_TIME_LOCAL,
+    // The user may have switched accounts in Steam meanwhile.
+    refetchOnWindowFocus: true,
     meta: { skipGlobalErrorHandler: true },
   });
 
