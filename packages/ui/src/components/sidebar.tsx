@@ -50,8 +50,6 @@ const SidebarProvider = React.forwardRef<
     defaultOpen?: boolean;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
-    cookieName?: string;
-    sidebarWidth?: string;
   }
 >(
   (
@@ -59,8 +57,6 @@ const SidebarProvider = React.forwardRef<
       defaultOpen = true,
       open: openProp,
       onOpenChange: setOpenProp,
-      cookieName = SIDEBAR_COOKIE_NAME,
-      sidebarWidth = SIDEBAR_WIDTH,
       className,
       style,
       children,
@@ -85,9 +81,9 @@ const SidebarProvider = React.forwardRef<
         }
 
         // This sets the cookie to keep the sidebar state.
-        document.cookie = `${cookieName}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+        document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
       },
-      [setOpenProp, open, cookieName],
+      [setOpenProp, open],
     );
 
     // Helper to toggle the sidebar.
@@ -142,7 +138,7 @@ const SidebarProvider = React.forwardRef<
             ref={ref}
             style={
               {
-                "--sidebar-width": sidebarWidth,
+                "--sidebar-width": SIDEBAR_WIDTH,
                 "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
                 ...style,
               } as React.CSSProperties
