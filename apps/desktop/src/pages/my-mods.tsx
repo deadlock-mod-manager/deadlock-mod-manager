@@ -307,6 +307,7 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
   const { results, query, setQuery } = useSearch({
     data: mods,
     keys: LIBRARY_SEARCH_KEYS,
+    settled: true,
     queryState: {
       query: librarySearchQuery,
       setQuery: setLibrarySearchQuery,

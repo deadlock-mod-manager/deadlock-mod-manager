@@ -9,11 +9,12 @@ import {
 } from "@deadlock-mods/ui/components/empty";
 import { Tabs, TabsList, TabsTrigger } from "@deadlock-mods/ui/components/tabs";
 import { DownloadSimple, Package } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import DownloadCard from "@/components/downloads/download-card";
 import ErrorBoundary from "@/components/shared/error-boundary";
 import PageTitle from "@/components/shared/page-title";
+import { VirtualGrid } from "@/components/shared/virtual-grid";
 import { downloadManager } from "@/lib/download/manager";
 import { usePersistedStore } from "@/lib/store";
 import { ModStatus } from "@/types/mods";
@@ -38,6 +39,7 @@ const getDownloadTimestamp = (
 
 const Downloads = () => {
   const { t } = useTranslation();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const downloads = usePersistedStore((state) => state.localMods);
   const [filter, setFilter] = useState<
     "all" | "active" | "completed" | "failed"
@@ -150,12 +152,18 @@ const Downloads = () => {
 
       <ErrorBoundary>
         {sortedDownloads.length > 0 ? (
-          <div className='min-h-0 flex-1 overflow-y-auto px-4 pr-2 pt-6'>
-            <div className='space-y-3 pb-6'>
-              {sortedDownloads.map((download) => (
-                <DownloadCard download={download} key={download.id} />
-              ))}
-            </div>
+          <div
+            className='min-h-0 flex-1 overflow-y-auto px-4 pr-2 pt-6'
+            ref={scrollRef}>
+            <VirtualGrid
+              className='grid grid-cols-1 gap-3 pb-6'
+              getItemKey={(download) => download.id}
+              items={sortedDownloads}
+              keepMounted={(download) => isDownloadInProgress(download.status)}
+              placeholderClassName='h-[var(--cell-height,6rem)]'
+              renderItem={(download) => <DownloadCard download={download} />}
+              scrollRef={scrollRef}
+            />
           </div>
         ) : (
           <Empty className='min-h-0 flex-1'>
