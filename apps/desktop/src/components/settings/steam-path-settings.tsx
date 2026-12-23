@@ -9,6 +9,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { MacBottlePathHint } from "@/components/settings/mac-bottle-path-hint";
 import { SettingToggleRow } from "@/components/settings/setting-row";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 
@@ -47,9 +48,12 @@ export const SteamPathSettings = () => {
 
       setUseCustomSteamPath(false);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.steamPathToggleFailed"));
+      toast.error(t("settings.steamPathToggleFailed"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
@@ -77,9 +81,12 @@ export const SteamPathSettings = () => {
       setSteamPath(path);
       toast.success(t("settings.steamPathSet"));
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.invalidSteamPath"));
+      toast.error(t("settings.invalidSteamPath"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

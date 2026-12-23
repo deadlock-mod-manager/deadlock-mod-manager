@@ -57,12 +57,9 @@ export const ModModelPreview = ({ mod, localMod, files }: Props) => {
         allFiles: files,
         profileFolder,
         onError: (error) =>
-          toast.error(
-            t("downloads.downloadError", {
-              name: mod.name,
-              message: error.message,
-            }),
-          ),
+          toast.error(t("downloads.downloadFailed", { name: mod.name }), {
+            description: error.message,
+          }),
       }),
     meta: { skipGlobalErrorHandler: true },
   });

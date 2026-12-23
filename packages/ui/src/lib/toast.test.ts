@@ -33,6 +33,20 @@ describe("toast", () => {
     expect(settled.duration).toBeLessThan(Number.POSITIVE_INFINITY);
   });
 
+  it("shows an id again after another toaster dropped it", () => {
+    const closed = { delete: true, id: "update" };
+    sonner("You have the latest version", closed);
+
+    toast.info("Update available", {
+      duration: Number.POSITIVE_INFINITY,
+      id: "update",
+    });
+
+    expect(active()).toMatchObject([
+      { delete: undefined, toasterId: QUESTION_TOASTER_ID },
+    ]);
+  });
+
   it("shows a repeated error once and keeps different errors apart", () => {
     toast.error("Failed", { description: "Offline" });
     toast.error("Failed", { description: "Offline" });

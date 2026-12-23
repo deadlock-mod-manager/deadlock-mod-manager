@@ -6,10 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@deadlock-mods/ui/components/card";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import {
@@ -37,6 +35,7 @@ import {
   ThemeSettingsPanel,
 } from "./custom";
 import { ThemeAccentPicker } from "./components/theme-accent-picker";
+import { startDraftGrace } from "./draft-grace";
 import ArcaneTheme from "./pre-defined/arcane/arcane.tsx";
 import BloodmoonTheme from "./pre-defined/bloodmoon/bloodmoon.tsx";
 import DeadlockApiTheme from "./pre-defined/deadlock-api/deadlock-api.tsx";
@@ -212,20 +211,6 @@ const PRE_DEFINED_THEMES = [
   },
 ] as const;
 
-const APPLY_DRAFT_GRACE_MS = 15_000;
-
-function revertDraftTheme() {
-  const state = usePersistedStore.getState();
-  const raw = state.pluginSettings[manifest.id] as ThemeSettings | undefined;
-  if (raw?.activeTheme === "custom") {
-    state.setPluginSettings(manifest.id, {
-      ...raw,
-      activeTheme: raw.previousActiveTheme,
-      previousActiveTheme: undefined,
-    });
-  }
-}
-
 const Settings = () => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -241,54 +226,6 @@ const Settings = () => {
       activeTheme: theme,
       releaseThemeDismissed: theme === undefined,
     });
-
-  const graceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const graceToastIdRef = useRef<string | number | undefined>(undefined);
-
-  const clearGraceTimer = useCallback(() => {
-    if (graceTimerRef.current !== null) {
-      clearTimeout(graceTimerRef.current);
-      graceTimerRef.current = null;
-    }
-    const toastId = graceToastIdRef.current;
-    if (toastId !== undefined) {
-      toast.dismiss(toastId);
-      graceToastIdRef.current = undefined;
-    }
-  }, []);
-
-  const startGraceTimer = useCallback(() => {
-    clearGraceTimer();
-    const toastId = toast(t("plugins.themes.applyDraftGraceHint"), {
-      duration: APPLY_DRAFT_GRACE_MS,
-      action: {
-        label: t("plugins.themes.applyDraftConfirmKeep"),
-        onClick: () => {
-          clearGraceTimer();
-          const state = usePersistedStore.getState();
-          const raw = state.pluginSettings[manifest.id] as
-            | ThemeSettings
-            | undefined;
-          if (raw?.previousActiveTheme !== undefined) {
-            state.setPluginSettings(manifest.id, {
-              ...raw,
-              previousActiveTheme: undefined,
-            });
-          }
-        },
-      },
-    });
-    graceToastIdRef.current = toastId;
-    graceTimerRef.current = setTimeout(() => {
-      graceTimerRef.current = null;
-      const activeToastId = graceToastIdRef.current;
-      if (activeToastId !== undefined) {
-        toast.dismiss(activeToastId);
-        graceToastIdRef.current = undefined;
-      }
-      revertDraftTheme();
-    }, APPLY_DRAFT_GRACE_MS);
-  }, [t, clearGraceTimer]);
 
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-4 pb-20'>
@@ -679,14 +616,13 @@ const Settings = () => {
                         activeTheme: current.previousActiveTheme,
                         previousActiveTheme: undefined,
                       });
-                      clearGraceTimer();
                     } else {
                       setSettings(manifest.id, {
                         ...current,
                         previousActiveTheme: current.activeTheme,
                         activeTheme: "custom",
                       });
-                      startGraceTimer();
+                      startDraftGrace(t);
                     }
                   }}>
                   {current.activeTheme === "custom"

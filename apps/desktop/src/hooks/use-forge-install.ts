@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { ModCategory } from "@/lib/constants";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
+import { PROCESSING_TOAST_ID } from "@/lib/processing-toast-id";
 import { hasBuilderGrant } from "@/lib/builder-sites";
 import type { ForgeInstallRequest } from "@/types/generated/ForgeInstallRequest";
 import { usePersistedStore } from "@/lib/store";
@@ -85,7 +87,10 @@ export const useForgeInstall = () => {
           );
         } catch (error) {
           logger.withError(error).error("Failed to import builder mod");
-          toast.error(t("builders.installFailed", { site: site.name }));
+          toast.error(t("builders.installFailed", { site: site.name }), {
+            id: PROCESSING_TOAST_ID,
+            description: getErrorMessage(error),
+          });
         } finally {
           await finishInstall(request.path);
         }

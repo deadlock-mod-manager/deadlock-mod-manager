@@ -7,7 +7,6 @@ import { SquadOfferMenu } from "./squad-reception-offer-menu";
 
 const LAYOUT = {
   banner: { size: "banner", icon: true },
-  toast: { size: "offer", icon: true },
   line: { size: "line", icon: false },
 } as const;
 

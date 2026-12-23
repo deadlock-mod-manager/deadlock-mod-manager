@@ -30,8 +30,6 @@ import { clearTokens } from "./token";
 
 const logger = createLogger("account-link");
 
-const CONFLICT_TOAST_MS = 20_000;
-
 interface AccountLinkResultPayload {
   provider: string | null;
   result: string | null;
@@ -83,10 +81,12 @@ const showResult = (
   links: AccountLinksResponse | null,
 ) => {
   const options = { provider: ACCOUNT_PROVIDER_NAMES[provider] };
+  // Linking again answers an open conflict, so its result replaces it.
+  const id = `account-link:${provider}`;
   switch (result) {
     case "linked":
       if (links?.links.some((link) => link.provider === provider)) {
-        toast.success(i18n.t("accountLink.linked", options));
+        toast.success(i18n.t("accountLink.linked", options), { id });
       } else {
         logger
           .withMetadata({ provider })
@@ -95,8 +95,9 @@ const showResult = (
       return;
     case "conflict":
       toast.error(i18n.t("accountLink.conflict.title", options), {
+        id,
         description: i18n.t("accountLink.conflict.description", options),
-        duration: CONFLICT_TOAST_MS,
+        duration: Number.POSITIVE_INFINITY,
         action: {
           label: i18n.t("accountLink.conflict.switch"),
           onClick: () => void switchToOwningAccount(),
@@ -104,13 +105,13 @@ const showResult = (
       });
       return;
     case "alreadyLinked":
-      toast.info(i18n.t("accountLink.alreadyLinked", options));
+      toast.info(i18n.t("accountLink.alreadyLinked", options), { id });
       return;
     case "cancelled":
-      toast.info(i18n.t("accountLink.cancelled", options));
+      toast.info(i18n.t("accountLink.cancelled", options), { id });
       return;
     case "expired":
-      toast.error(i18n.t("accountLink.expired", options));
+      toast.error(i18n.t("accountLink.expired", options), { id });
       return;
     case "failed":
       toast.error(
@@ -120,6 +121,7 @@ const showResult = (
             : "accountLink.failed",
           options,
         ),
+        { id },
       );
       return;
   }

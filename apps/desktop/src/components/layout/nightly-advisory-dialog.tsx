@@ -27,6 +27,7 @@ import {
   useNightlyAdvisoryDialog,
   wasNightlyAdvisoryDismissed,
 } from "@/lib/nightly-advisory";
+import { APP_UPDATE_TOAST_ID } from "@/lib/constants";
 import { setUpdateChannel } from "@/lib/tauri-commands";
 
 export const NightlyAdvisoryDialog = () => {
@@ -44,6 +45,7 @@ export const NightlyAdvisoryDialog = () => {
     checkForUpdates,
     updateAndRelaunch,
     isDownloading,
+    isInstalling,
     downloadProgress,
   } = useUpdateManager();
 
@@ -62,7 +64,9 @@ export const NightlyAdvisoryDialog = () => {
       queryClient.setQueryData(UPDATE_CHANNEL_QUERY_KEY, "stable");
       const update = await checkForUpdates();
       if (!update) {
-        toast.info(t("nightlyAdvisory.noStableRelease"));
+        toast.info(t("nightlyAdvisory.noStableRelease"), {
+          id: APP_UPDATE_TOAST_ID,
+        });
         dismiss();
         return;
       }
@@ -165,7 +169,7 @@ export const NightlyAdvisoryDialog = () => {
           </Button>
           <Button
             className='min-w-44 tabular-nums'
-            disabled={isPending}
+            disabled={isPending || isInstalling}
             onClick={() => switchToStable()}>
             {switchLabel}
           </Button>

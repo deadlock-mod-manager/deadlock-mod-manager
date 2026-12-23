@@ -1,13 +1,10 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
-import type { ReactElement } from "react";
+import type { ModDto } from "@deadlock-mods/shared";
 import { create } from "zustand";
 import { usePersistedStore } from "@/lib/store";
 import type { ProfileId } from "@/types/profiles";
 import type { ProvenanceRecord } from "./provenance";
 import { requestReception } from "./reception";
 import { dismissedKey, friendSkinId } from "./reconcile";
-
-const PROPOSAL_TOAST_MS = 20_000;
 
 export type FriendSkin = {
   profileId: ProfileId;
@@ -30,6 +27,8 @@ export type SquadProposal = FriendSkin & {
   id: string;
   memberName: string;
   modName: string;
+  /** The offered mod, for its cover. */
+  mod?: ModDto;
   /** Taking the user's own skin off is its own question: a change asks again. */
   replacesOwnSkin: boolean;
   status: ProposalStatus;
@@ -168,12 +167,11 @@ export const settleProposal = (skin: FriendSkin): void => {
   update((proposals) => proposals.delete(known.id));
 };
 
-const settleWhere = (matches: (proposal: SquadProposal) => boolean) => {
+const settleWhere = (matches: (proposal: SquadProposal) => boolean): void => {
   const settled = [...useSquadProposals.getState().proposals.values()].filter(
     (proposal) => proposal.status !== "failed" && matches(proposal),
   );
   for (const proposal of settled) settleProposal(proposal);
-  return settled;
 };
 
 /** Answers about skins a friend still publishing no longer lists stop holding: listed again, they are asked again. */
@@ -188,9 +186,7 @@ export const settleWithdrawnProposals = (
 
 /** Questions about kept heroes close, and their answers stop holding, so allowing the hero again asks again. */
 export const settleKeptHeroProposals = (kept: ReadonlySet<string>): void => {
-  for (const proposal of settleWhere((entry) => kept.has(entry.heroKey))) {
-    toast.dismiss(proposal.id);
-  }
+  settleWhere((entry) => kept.has(entry.heroKey));
 };
 
 /** The user turned the friend's skin down or took it off: it stays off until the friend shares another one. */
@@ -200,7 +196,6 @@ export const dismissFriendSkin = (skin: FriendSkin): void => {
     .dismissFriendSkin(
       dismissedKey(skin.memberId, skin.heroKey, skin.remoteId),
     );
-  toast.dismiss(idOf(skin));
   settleProposal(skin);
 };
 
@@ -220,7 +215,6 @@ const setStatus = (proposal: SquadProposal, status: ProposalStatus) =>
 
 /** The next cycle plans afresh and puts the skin on only if the offer still stands. */
 export const acceptProposal = (proposal: SquadProposal): void => {
-  toast.dismiss(proposal.id);
   if (
     usePersistedStore.getState().keepOwnSkinHeroes.includes(proposal.heroKey)
   ) {
@@ -232,10 +226,8 @@ export const acceptProposal = (proposal: SquadProposal): void => {
 };
 
 /** Not now: hidden for this app session, so the next launch asks again. */
-export const snoozeProposal = (proposal: SquadProposal): void => {
+export const snoozeProposal = (proposal: SquadProposal): void =>
   setStatus(proposal, "snoozed");
-  toast.dismiss(proposal.id);
-};
 
 export const ignoreProposal = (proposal: SquadProposal): void =>
   dismissFriendSkin(proposal);
@@ -244,25 +236,4 @@ export const keepOwnSkin = (heroKey: string): void => {
   usePersistedStore.getState().setKeepOwnSkin(heroKey, true);
   settleKeptHeroProposals(new Set([heroKey]));
   void requestReception("change");
-};
-
-type ProposalToastRenderer = (proposal: SquadProposal) => ReactElement;
-
-let renderProposalToast: ProposalToastRenderer | null = null;
-
-/** Registered by the renderer, which owns the offer's layout; without it no offer toast shows. */
-export const setProposalToastRenderer = (
-  render: ProposalToastRenderer | null,
-): void => {
-  renderProposalToast = render;
-};
-
-export const showProposalToast = (proposal: SquadProposal): void => {
-  const render = renderProposalToast;
-  if (!render) return;
-  toast.custom(() => render(proposal), {
-    id: proposal.id,
-    duration: PROPOSAL_TOAST_MS,
-    style: { height: "auto" },
-  });
 };

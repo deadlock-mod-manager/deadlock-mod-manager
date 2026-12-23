@@ -78,6 +78,7 @@ export const RestoreBackupDialog = ({
       queryKey: ["mod", remoteId],
       queryFn: () => getMod(remoteId),
       retry: false,
+      meta: { skipGlobalErrorHandler: true },
     })),
   });
 

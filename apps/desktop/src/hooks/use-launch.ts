@@ -1,7 +1,6 @@
 import { analytics, captureMilestone } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
 import { isTauriError } from "@/types/tauri";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -21,7 +20,10 @@ import { releaseFoundryArchives } from "@/lib/foundry";
 import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
 import { flushFoundryModels } from "@/lib/model-assets";
-import { getLaunchErrorMessage } from "@/lib/launch-error";
+import {
+  dismissLaunchFailure,
+  showLaunchFailure,
+} from "@/lib/launch-failure-toast";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import logger from "@/lib/logger";
@@ -30,7 +32,7 @@ import { useSquadsLaunch } from "@/lib/squads/use-squads-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
 import { ModStatus } from "@/types/mods";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 
 // The game is already running when the last step finishes, so the finished
 // checklist only stays up long enough to read.
@@ -325,6 +327,10 @@ export const useLaunch = () => {
       attempt.finish(
         failureOutcome(isTauriError(error) ? error.kind : undefined),
       );
+      if (isGameRunningError(error)) {
+        logger.info("Launch cancelled at the running game prompt");
+        return;
+      }
       if (isTauriError(error) && error.kind === "launchCancelled") {
         logger.info("Launch cancelled while waiting for the game");
         return;
@@ -337,21 +343,7 @@ export const useLaunch = () => {
       }
       console.error(error);
       logger.errorOnly(error);
-      if (isTauriError(error) && error.kind === "modDataReviewRequired") {
-        toast.error(t("errors.modDataReviewRequired"));
-        return;
-      }
-      toast.error(
-        getLaunchErrorMessage(
-          error,
-          {
-            gameLaunchFailed: t("errors.gameLaunchFailed"),
-            launchFromWrapper: t("errors.launchFromWrapper"),
-            crossOverNotFound: t("errors.crossOverNotFound"),
-          },
-          t("errors.genericMessage"),
-        ),
-      );
+      showLaunchFailure(error, launchId, t);
     } finally {
       stopWatchingCancel();
       resumeAutoReset();
@@ -365,6 +357,7 @@ export const useLaunch = () => {
       logger.info("Launch ignored: another launch is in flight");
       return;
     }
+    dismissLaunchFailure();
     try {
       await runLaunch(vanilla, launchId);
     } finally {

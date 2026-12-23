@@ -30,6 +30,7 @@ import {
   normalizeAutoexecContent,
 } from "@/lib/autoexec/autoexec-content";
 import type { FlatAutoexecCommand } from "@/lib/autoexec/predefined-commands";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { STALE_TIME_LOCAL } from "@/lib/query-constants";
 import { AutoexecCommandLibrary } from "./autoexec/autoexec-command-library";
@@ -94,9 +95,12 @@ export const AutoexecSettings = () => {
 
       await queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.autoexecSaveError"));
+      toast.error(t("settings.autoexecSaveError"), {
+        description: getErrorMessage(error),
+      });
     },
     onSettled: () => {
       isSilentSaveRef.current = false;
@@ -125,17 +129,23 @@ export const AutoexecSettings = () => {
 
   const openFolderMutation = useMutation({
     mutationFn: () => invoke("open_autoexec_folder"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.autoexecOpenFolderError"));
+      toast.error(t("settings.autoexecOpenFolderError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
   const openEditorMutation = useMutation({
     mutationFn: () => invoke("open_autoexec_editor"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.autoexecOpenEditorError"));
+      toast.error(t("settings.autoexecOpenEditorError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
@@ -155,9 +165,12 @@ export const AutoexecSettings = () => {
       toast.success(t("settings.autoexecCleared"));
       await queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.autoexecSaveError"));
+      toast.error(t("settings.autoexecSaveError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

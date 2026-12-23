@@ -85,10 +85,12 @@ export const useRemoteInstallPairing = () => {
 
   const pair = useMutation({
     mutationFn: () => invoke<void>("confirm_remote_install_pair"),
+    meta: { skipGlobalErrorHandler: true },
     onSettled,
   });
   const unpair = useMutation({
     mutationFn: () => invoke<void>("unpair_remote_install"),
+    meta: { skipGlobalErrorHandler: true },
     onSettled,
   });
 

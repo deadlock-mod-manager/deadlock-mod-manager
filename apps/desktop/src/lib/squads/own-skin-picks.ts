@@ -13,6 +13,7 @@ import type { OwnSkinPick } from "@/lib/store/slices/next-match-skins";
 import { isGameRunning } from "@/lib/tauri-commands";
 import type { LocalMod } from "@/types/mods";
 import type { ProfileId } from "@/types/profiles";
+import { warnAboutOwnSkin } from "./own-skin-warning";
 import { type SquadSkinResolver, squadSkinResolver } from "./squad-skin-tree";
 import {
   dismissFriendSkin,
@@ -181,9 +182,11 @@ export const applyOwnSkinPicks = async (
         .withMetadata({ heroKey, remoteId })
         .warn("A skin picked in game cannot go on without asking");
       drop(pick);
-      toast.warning(i18n.t("wardrobe.pickFailed", { hero: heroKey }), {
-        id: pickToastId(heroKey),
-      });
+      warnAboutOwnSkin(
+        i18n.t("wardrobe.pickFailed", { hero: heroKey }),
+        pickToastId(heroKey),
+        target,
+      );
       continue;
     }
     let stopped = false;
@@ -202,6 +205,8 @@ export const applyOwnSkinPicks = async (
       });
       if (result !== "aborted") {
         drop(pick);
+        // An earlier pick for the hero can still say it couldn't go on.
+        toast.dismiss(pickToastId(heroKey));
         if (result === "applied" && remoteId !== null) {
           usePersistedStore.getState().keepSquadDownload(remoteId);
         }
@@ -221,9 +226,11 @@ export const applyOwnSkinPicks = async (
       logger
         .withMetadata({ heroKey, remoteId })
         .warn("Could not put on a skin picked in game");
-      toast.warning(i18n.t("wardrobe.pickFailed", { hero: heroKey }), {
-        id: pickToastId(heroKey),
-      });
+      warnAboutOwnSkin(
+        i18n.t("wardrobe.pickFailed", { hero: heroKey }),
+        pickToastId(heroKey),
+        target,
+      );
     });
     if (stopped) return;
   }

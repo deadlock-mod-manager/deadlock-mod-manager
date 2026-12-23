@@ -29,7 +29,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { useProgress } from "@/components/downloads/progress-indicator";
+import { PROCESSING_TOAST_ID } from "@/lib/processing-toast-id";
 import ModMetadataForm, {
   type ModMetadata,
   type ModMetadataFormHandle,
@@ -46,6 +46,7 @@ import {
   MOD_CATEGORY_ORDER,
   ModCategory,
 } from "@/lib/constants";
+import { getErrorMessage } from "@/lib/errors";
 import { ALL_SUPPORTED_PATTERN } from "@/lib/file-patterns";
 import {
   type DetectedSource,
@@ -101,7 +102,6 @@ export const AddModDetails = ({
 }: AddModDetailsProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { setProcessing } = useProgress();
   const { processMod } = useModProcessor();
   // Files with nothing in common are likely unrelated mods.
   const [mode, setMode] = useState<ImportMode>(() =>
@@ -230,14 +230,16 @@ export const AddModDetails = ({
         modIds.length === 1
           ? t("addMods.addedSuccess", { name: metadata.name })
           : t("addMods.addedMods", { count: modIds.length }),
+        { id: PROCESSING_TOAST_ID },
       );
       navigate("/my-mods");
     },
     onError: (error) => {
-      // Some processMod steps throw without clearing its progress indicator.
-      setProcessing(false);
       logger.withError(error).error("Failed to process mod");
-      toast.error(t("addMods.processingError"));
+      toast.error(t("addMods.processingError"), {
+        id: PROCESSING_TOAST_ID,
+        description: getErrorMessage(error),
+      });
     },
     onSettled: () => {
       submitting.current = false;

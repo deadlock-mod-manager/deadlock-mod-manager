@@ -83,7 +83,6 @@ export const AddAddonDialog = ({
       setIsProcessing(true);
       // Use a custom processMod for already-installed local addons
       await processLocalAddon(metadata, category, addon);
-      toast.success(t("addons.addToLibrarySuccess", { name: metadata.name }));
       onOpenChange(false);
     } catch (error) {
       console.error("Failed to add mod:", error);

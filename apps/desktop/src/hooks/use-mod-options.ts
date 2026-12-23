@@ -32,7 +32,7 @@ import {
   type ModFileTree,
   ModStatus,
 } from "@/types/mods";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 
 const logger = createLogger("use-mod-options");
 
@@ -524,8 +524,11 @@ export const useModOptions = (mod: LocalMod | null) => {
         setIsOpen(false);
         return;
       }
+      if (isGameRunningError(error)) return;
       logger.withError(error).error("Failed to apply file selection change");
-      toast.error(getErrorMessage(error));
+      toast.error(t("modOptions.applyError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
@@ -602,8 +605,11 @@ export const useModOptions = (mod: LocalMod | null) => {
       setIsOpen(false);
     },
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger.withError(error).error("Failed to apply per-file selection");
-      toast.error(getErrorMessage(error));
+      toast.error(t("modOptions.applyError"), {
+        description: getErrorMessage(error),
+      });
     },
     onSettled: () => {
       isSubmittingRef.current = false;

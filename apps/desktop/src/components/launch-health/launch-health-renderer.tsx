@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useCrashCheck } from "@/hooks/use-crash-check";
 import { openFindBrokenMod } from "@/lib/bisect/dialogs";
+import { changedLibraryMods } from "@/lib/launch-health/changed-mods";
+import { usePersistedStore } from "@/lib/store";
+import { ChangedModCovers } from "./changed-mod-covers";
 import { CrashCheckDialog } from "./crash-check-dialog";
 import { formatUptime, summarizeChange } from "./format";
-
-const TOAST_DURATION_MS = 20_000;
 
 const toastIdFor = (sessionId: string) => `crash-check-${sessionId}`;
 
@@ -35,33 +36,49 @@ export const LaunchHealthRenderer = () => {
     ) {
       return;
     }
-    toastShownFor.current = prompt.report.sessionId;
+    const { report, decision } = prompt;
+    toastShownFor.current = report.sessionId;
+    // Closing a toast that a newer session replaced must not end that session's
+    // prompt.
+    const acknowledge = () => {
+      if (toastShownFor.current !== report.sessionId) return;
+      toastShownFor.current = null;
+      dismiss();
+    };
+    const likelyChange = decision.changes.at(0);
+    const mods = changedLibraryMods(
+      decision.changes,
+      usePersistedStore.getState().localMods,
+    );
     toast(
       t("launchHealth.toast.title", {
-        duration: formatUptime(t, prompt.report.uptimeSecs ?? 0),
+        duration: formatUptime(t, report.uptimeSecs ?? 0),
       }),
       {
-        id: toastIdFor(prompt.report.sessionId),
-        icon: (
-          <LightningSlashIcon
-            className='size-4 text-destructive'
-            weight='duotone'
-          />
-        ),
-        description: summarizeChange(t, prompt.decision.changes[0]),
-        duration: TOAST_DURATION_MS,
+        id: toastIdFor(report.sessionId),
+        icon:
+          mods.length > 0 ? (
+            <ChangedModCovers mods={mods} />
+          ) : (
+            <LightningSlashIcon
+              className='size-4 text-destructive'
+              weight='duotone'
+            />
+          ),
+        description: likelyChange && summarizeChange(t, likelyChange),
+        duration: Number.POSITIVE_INFINITY,
         action: { label: t("launchHealth.toast.review"), onClick: openDialog },
-        cancel: prompt.decision.modsLoaded
+        cancel: decision.modsLoaded
           ? {
               label: t("launchHealth.toast.findMod"),
               onClick: () => {
-                dismiss();
+                acknowledge();
                 openFindBrokenMod();
               },
             }
           : undefined,
-        onDismiss: dismiss,
-        onAutoClose: dismiss,
+        onDismiss: acknowledge,
+        onAutoClose: acknowledge,
       },
     );
   }, [prompt, dismiss, openDialog, t]);

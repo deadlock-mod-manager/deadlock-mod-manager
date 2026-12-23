@@ -17,8 +17,11 @@ const install = mock(
 
 mock.module("@/lib/analytics", () => ({ analytics: {} }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
+const errorToast = mock(
+  (_title: string, _options: { description?: string }) => undefined,
+);
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: { success: () => {}, error: () => {}, info: () => {} },
+  toast: { success: () => {}, error: errorToast, info: () => {} },
 }));
 mock.module("@/components/providers/alert-dialog", () => ({
   useConfirm: () => async () => true,
@@ -64,5 +67,24 @@ describe("useInstallAction", () => {
       refuseIfGameRunning: true,
     });
     expect(install.mock.calls[0]?.[1].refuseIfGameRunning).toBe(true);
+  });
+
+  it("reports a running game only when nothing asked the user about it", async () => {
+    const blockInstall = () =>
+      install.mockImplementationOnce(async (mod, options) => {
+        options.onError(mod, {
+          kind: "gameRunning",
+          message: "Game is running",
+        });
+        return null;
+      });
+
+    blockInstall();
+    await renderAction()(squadDownload);
+    expect(errorToast).not.toHaveBeenCalled();
+
+    blockInstall();
+    await renderAction()(squadDownload, { refuseIfGameRunning: true });
+    expect(errorToast).toHaveBeenCalledTimes(1);
   });
 });

@@ -9,11 +9,13 @@ import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { downloadManager } from "@/lib/download/manager";
 import { getErrorMessage } from "@/lib/errors";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { clearProfileMods } from "@/lib/mods/recovery";
 import { usePersistedStore } from "@/lib/store";
 import { PROFILE_VPKS_QUERY_KEY } from "./use-vpk-scan";
+
+const RECOVERY_TOAST_ID = "mod-recovery";
 
 export const useModRecovery = () => {
   const { t } = useTranslation();
@@ -50,20 +52,52 @@ export const useModRecovery = () => {
         return null;
       if (usePersistedStore.getState().activeProfileId !== profile.id)
         throw new RuntimeError(t("settings.recoveryProfileChanged"));
-      return clearProfileMods({
+      let started = 0;
+      let declined = false;
+      const report = await clearProfileMods({
         profile,
         mods,
-        discardDownload: (remoteId) =>
-          downloadManager.discardDownload(remoteId),
-        purgeMod: (args) => invokeGuarded<void>("purge_mod", args),
+        discardDownload: (remoteId) => {
+          toast.loading(t("settings.clearingMods"), {
+            id: RECOVERY_TOAST_ID,
+            description: t("settings.clearingModsProgress", {
+              current: started + 1,
+              total: mods.length,
+            }),
+            progress: started / mods.length,
+          });
+          started += 1;
+          return downloadManager.discardDownload(remoteId);
+        },
+        purgeMod: async (args) => {
+          try {
+            await invokeGuarded<void>("purge_mod", args);
+          } catch (error) {
+            declined = isGameRunningError(error);
+            throw error;
+          }
+        },
         removeMod: (remoteId, profileId) =>
           usePersistedStore.getState().removeMod(remoteId, profileId),
         bumpProfileSyncRevision: (profileId) =>
           usePersistedStore.getState().bumpProfileSyncRevision(profileId),
       });
+      return { ...report, declined };
     },
     onSuccess: (report) => {
       if (!report) return;
+      if (report.declined) {
+        if (report.removed === 0) toast.dismiss(RECOVERY_TOAST_ID);
+        else
+          toast.info(
+            t("settings.clearModsStopped", {
+              removed: report.removed,
+              kept: report.failures.length,
+            }),
+            { id: RECOVERY_TOAST_ID },
+          );
+        return;
+      }
       if (report.failures.length > 0) {
         logger.withMetadata({ report }).warn("Some mods could not be cleared");
         toast.error(
@@ -71,12 +105,15 @@ export const useModRecovery = () => {
             removed: report.removed,
             failed: report.failures.length,
           }),
+          { id: RECOVERY_TOAST_ID },
         );
-      } else toast.success(t("settings.allModsCleared"));
+      } else
+        toast.success(t("settings.allModsCleared"), { id: RECOVERY_TOAST_ID });
     },
     onError: (error) => {
       logger.withError(error).error("Failed to clear mods");
       toast.error(t("settings.failedToClearMods"), {
+        id: RECOVERY_TOAST_ID,
         description: getErrorMessage(error),
       });
     },
@@ -110,11 +147,15 @@ export const useModRecovery = () => {
       return true;
     },
     onSuccess: (completed) => {
-      if (completed) toast.success(t("settings.modsStateCleared"));
+      if (completed)
+        toast.success(t("settings.modsStateCleared"), {
+          id: RECOVERY_TOAST_ID,
+        });
     },
     onError: (error) => {
       logger.withError(error).error("Failed to reset mods state");
       toast.error(t("settings.failedToResetModsState"), {
+        id: RECOVERY_TOAST_ID,
         description: getErrorMessage(error),
       });
     },

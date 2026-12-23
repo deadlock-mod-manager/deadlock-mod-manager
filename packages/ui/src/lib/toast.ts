@@ -26,10 +26,12 @@ const toasterFor = (duration: number | undefined): string | undefined =>
   duration === Number.POSITIVE_INFINITY ? QUESTION_TOASTER_ID : undefined;
 
 /** Sonner merges an update into the toast it replaces, so what the caller left out is cleared here. */
-const CLEARED: ToastOptions = {
+const CLEARED: ToastOptions & { delete: undefined } = {
   action: undefined,
   cancel: undefined,
   className: undefined,
+  // The toaster that isn't showing a closed toast keeps a copy marked for deletion.
+  delete: undefined,
   description: undefined,
   icon: undefined,
   onAutoClose: undefined,

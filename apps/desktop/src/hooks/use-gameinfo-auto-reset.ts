@@ -17,6 +17,8 @@ import {
   removeModSearchPaths,
 } from "@/lib/tauri-commands";
 
+const FAILED_TOAST_ID = "gameinfo-cleanup-failed";
+
 /**
  * Removes DMM's mounts when Deadlock closes. Other tools' mounts and custom
  * game configuration remain in place. Opt-in through settings.
@@ -59,13 +61,18 @@ export const useGameinfoAutoReset = () => {
       // "mods detached" banner stays quiet until the next modded launch.
       await refreshGameinfoState(queryClient, setLastLaunchVanilla);
       logger.info("Removed DMM search paths after the game closed");
+      toast.dismiss(FAILED_TOAST_ID);
       toast.info(t("settings.dmmPathsRemovedOnExit"));
     },
     onError: (error) => {
       logger
         .withError(error)
         .error("Failed to remove DMM search paths after the game closed");
-      toast.error(t("settings.dmmPathsRemovalFailed"));
+      toast.error(t("settings.dmmPathsRemovalFailed"), {
+        id: FAILED_TOAST_ID,
+        description: t("settings.dmmPathsRemovalFailedDescription"),
+        duration: Number.POSITIVE_INFINITY,
+      });
     },
   });
 

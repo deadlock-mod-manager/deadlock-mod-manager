@@ -1,7 +1,9 @@
+import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import type { ServerBrowserEntry } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import {
@@ -15,6 +17,13 @@ import { restoreProfileGameinfo } from "@/lib/gameinfo";
 import { pauseGameinfoAutoReset } from "@/lib/gameinfo-auto-reset";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
+import {
+  isJoinWatched,
+  showConnectStep,
+  showJoinHandedOff,
+  showPasswordStep,
+  startJoinToast,
+} from "@/lib/server-join-toast";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { getAdditionalArgs } from "@/lib/launch-options";
@@ -27,11 +36,17 @@ const GAME_EXIT_TIMEOUT_MS = 20_000;
 type JoinResult = JoinOutcome | { kind: "cancelled" };
 
 interface JoinVariables {
+  server: ServerBrowserEntry;
   password: string;
   keepActiveProfile: boolean;
   requirements: ResolvedRequirementStatus[];
   /** Server content or required mods have to be staged before launching. */
   needsMods: boolean;
+}
+
+interface JoinServerOptions {
+  /** True while the caller shows the join's error itself, or nobody needs it. */
+  hidesErrorToast: () => boolean;
 }
 
 const waitForGameExit = async (): Promise<boolean> => {
@@ -48,8 +63,8 @@ const waitForGameExit = async (): Promise<boolean> => {
  * changed anything, then hand off to `joinServer`.
  */
 export const useJoinServer = (
-  server: ServerBrowserEntry | null,
   stager: ReturnType<typeof useServerStage>,
+  { hidesErrorToast }: JoinServerOptions,
 ) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -58,6 +73,7 @@ export const useJoinServer = (
   const clearLastJoin = usePersistedStore((s) => s.clearLastJoin);
   const consoleLog = usePersistedStore((s) => s.gamePresenceEnabled);
   const squadsLaunch = useSquadsLaunch();
+  const [closingGame, setClosingGame] = useState(false);
 
   /** gameinfo.gi is only read at startup, so our changes need a restart. */
   const ensureGameClosed = async (): Promise<boolean> => {
@@ -70,20 +86,22 @@ export const useJoinServer = (
     });
     if (!shouldRestart) return false;
 
-    toast.info(t("servers.join.stopping"));
+    setClosingGame(true);
     try {
-      await invoke("stop_game");
-    } catch (error) {
-      logger.withError(error).warn("Failed to stop the game before joining");
+      await invoke("stop_game").catch((error) => {
+        logger.withError(error).warn("Failed to stop the game before joining");
+      });
+      if (await waitForGameExit()) return true;
+    } finally {
+      setClosingGame(false);
     }
-
-    if (await waitForGameExit()) return true;
-
-    toast.error(t("servers.join.gameStillRunning"));
-    return false;
+    throw new RuntimeError(t("servers.join.gameStillRunning"));
   };
 
-  const reportOutcome = (outcome: JoinResult, name: string): void => {
+  const reportOutcome = (
+    outcome: JoinResult,
+    { server, password }: JoinVariables,
+  ): void => {
     switch (outcome.kind) {
       case "cancelled":
         return;
@@ -91,24 +109,20 @@ export const useJoinServer = (
         toast.info(t("servers.detail.openExternal"));
         return;
       case "launched":
-        toast.success(
-          outcome.watched
-            ? t("servers.join.launchedWatched", { name })
-            : t("servers.join.launched", { name }),
-        );
-        if (outcome.passwordSkipped) {
-          toast.warning(t("servers.join.passwordSkipped"), {
-            duration: 15_000,
-          });
-        }
+        if (outcome.passwordSkipped) showPasswordStep(t);
+        else if (!outcome.watched) showJoinHandedOff(t);
         return;
       case "steam-url":
-        toast.success(t("servers.join.launched", { name }));
+        if (!isJoinWatched()) showJoinHandedOff(t);
         return;
       case "manual":
-        toast.warning(t("servers.join.manual", { code: outcome.code }), {
-          duration: 20_000,
-        });
+        showConnectStep(
+          {
+            address: outcome.code,
+            password: server.password_protected ? password : undefined,
+          },
+          t,
+        );
         return;
       case "no-connect-method":
         toast.error(t("servers.join.noConnectMethod"));
@@ -122,18 +136,17 @@ export const useJoinServer = (
     }
   };
 
-  return useMutation({
+  const mutation = useMutation({
     meta: { skipGlobalErrorHandler: true },
     // A restart here is ours, so it must not trigger the vanilla auto-reset.
     onMutate: () => pauseGameinfoAutoReset(),
     mutationFn: async ({
+      server,
       password,
       keepActiveProfile,
       requirements,
       needsMods,
     }: JoinVariables): Promise<JoinResult> => {
-      if (!server) return { kind: "cancelled" };
-
       const additionalArgs = await getAdditionalArgs();
 
       // The gateway path just opens a URL; nothing touches the game install.
@@ -184,6 +197,7 @@ export const useJoinServer = (
         );
       }
 
+      startJoinToast(server.name);
       return await joinServer({
         server,
         password,
@@ -192,16 +206,19 @@ export const useJoinServer = (
         consoleLog,
       });
     },
-    onSuccess: (outcome) => {
-      reportOutcome(outcome, server?.name ?? "");
-    },
-    onError: (error) => {
+    onSuccess: reportOutcome,
+    onError: (error, { server }) => {
       logger.withError(error).error("Server join failed");
-      toast.error(getErrorMessage(error));
+      if (hidesErrorToast()) return;
+      toast.error(t("servers.join.failed", { name: server.name }), {
+        description: getErrorMessage(error),
+      });
     },
     onSettled: (_data, _error, _variables, resumeAutoReset) => {
       resumeAutoReset?.();
       queryClient.invalidateQueries({ queryKey: ["is-game-running"] });
     },
   });
+
+  return { join: mutation, closingGame };
 };

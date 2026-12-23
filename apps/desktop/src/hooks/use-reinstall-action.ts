@@ -3,13 +3,20 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { type ReinstallStep, useReinstallMod } from "@/hooks/use-reinstall-mod";
+import { showDownloadInToast } from "@/lib/download/download-toast";
 import { downloadManager } from "@/lib/download/manager";
+import { DownloadCancelledError } from "@/lib/download/queue";
 import { isDownloadInProgress } from "@/lib/download/status";
 import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
 import { createLogger } from "@/lib/logger";
 import { isLocalMod } from "@/lib/mods/installed-helpers";
+import { createModToast } from "@/lib/mods/mod-toast";
+import { showPickFilesToast } from "@/lib/mods/pick-files-toast";
 import { isNativeSourceMod } from "@/lib/mod-sources";
+import { requiresFileSelection } from "@/lib/mods/mod-variants";
 import { usePersistedStore } from "@/lib/store";
+import { findLocalMod } from "@/lib/store/selectors";
 import { type LocalMod, ModStatus } from "@/types/mods";
 
 const logger = createLogger("reinstall-action");
@@ -22,6 +29,20 @@ const BUSY_STATUSES = new Set<ModStatus>([
   ModStatus.Installing,
   ModStatus.Removing,
 ]);
+
+/**
+ * A "manual" outcome also covers a declined prompt, which leaves no files to
+ * pick: the earlier selection was restored, or there was only one.
+ */
+const needsFilePick = (before: LocalMod): boolean => {
+  const { localMods } = usePersistedStore.getState();
+  const tree = findLocalMod(localMods, before.remoteId)?.installedFileTree;
+  if (!tree) return true;
+  const hadSelection = before.installedFileTree?.files.some(
+    (file) => file.is_selected,
+  );
+  return requiresFileSelection(tree) && !hadSelection;
+};
 
 /**
  * Confirmation, progress and result reporting around {@link useReinstallMod},
@@ -60,7 +81,37 @@ export const useReinstallAction = (mod: LocalMod) => {
       return;
     }
 
+    const { name: modName, remoteId } = mod;
+    const wasOn =
+      mod.status === ModStatus.Installed || (mod.missingVpks?.length ?? 0) > 0;
+    const modToast = createModToast(
+      `reinstall:${remoteId}`,
+      mod,
+      wasOn ? "turnsOn" : "off",
+    );
+    const title = t("reinstall.inProgress", { modName });
+    let download: ReturnType<typeof showDownloadInToast> | undefined;
+
+    const showStep = (next: ReinstallStep) => {
+      download?.stop();
+      if (next === "downloading") {
+        download = showDownloadInToast({
+          modToast,
+          modId: remoteId,
+          title,
+          t,
+          onDiscard: () => setStep(null),
+        });
+        return;
+      }
+      modToast.working(title, {
+        description: t(`reinstall.step.${next}`),
+        progress: next === "installing" ? 1 : undefined,
+      });
+    };
+
     setStep("purging");
+    showStep("purging");
     try {
       const result = await reinstallMod(mod, {
         onStep: (next) => {
@@ -78,39 +129,54 @@ export const useReinstallAction = (mod: LocalMod) => {
               .setModStatus(mod.remoteId, ModStatus.FailedToDownload);
           }
           setStep(next);
+          showStep(next);
         },
+        onDownloadProgress: (fraction) => download?.onProgress(fraction),
       });
+      download?.stop();
 
       switch (result.outcome) {
         case "restored":
         case "downloadedOnly":
-          toast.success(t("reinstall.success", { modName: mod.name }));
+          modToast.succeeded(t("reinstall.success", { modName }));
           break;
         case "manual":
-          toast.info(t("reinstall.needsFileSelection", { modName: mod.name }));
+          if (needsFilePick(mod)) {
+            modToast.dismiss();
+            showPickFilesToast(mod, t);
+            break;
+          }
+          modToast.notice(
+            t("mods.installToast.notInstalled", { name: modName }),
+            { description: t("mods.installToast.notInstalledBody") },
+          );
           break;
         case "failed":
-          toast.error(
-            result.error
-              ? t("reinstall.failedWithReason", {
-                  modName: mod.name,
-                  reason: result.error,
-                })
-              : t("reinstall.failed", { modName: mod.name }),
-          );
+          if (result.error === DownloadCancelledError.MESSAGE) {
+            modToast.notice(t("reinstall.cancelled", { modName }), {
+              description: t("reinstall.cancelledBody"),
+            });
+            break;
+          }
+          modToast.failed(t("reinstall.failed", { modName }), {
+            description: result.error,
+          });
           break;
       }
     } catch (error) {
       // The old files couldn't be removed, usually because the game guard
       // blocked it or a file is read-only. The mod is left as it was.
       logger.withError(error).warn("Reinstall aborted");
-      toast.error(
-        t("reinstall.failedWithReason", {
-          modName: mod.name,
-          reason: getErrorMessage(error),
-        }),
-      );
+      if (isGameRunningError(error)) {
+        modToast.dismiss();
+        return;
+      }
+      modToast.failed(t("reinstall.failed", { modName }), {
+        description: getErrorMessage(error),
+        isOn: wasOn,
+      });
     } finally {
+      download?.stop();
       setStep(null);
     }
   }, [canReinstall, confirm, isBusy, mod, reinstallMod, t]);

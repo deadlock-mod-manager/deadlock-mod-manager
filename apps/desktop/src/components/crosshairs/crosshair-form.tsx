@@ -48,6 +48,7 @@ import { HeroIcon } from "@/components/heroes/hero-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import { publishCrosshair } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { isTauriError } from "@/types/tauri";
 import { usePersistedStore } from "@/lib/store";
@@ -212,11 +213,9 @@ export const CrosshairForm = () => {
     },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : t("crosshairs.form.publishError"),
-      );
+      toast.error(t("crosshairs.form.publishError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

@@ -122,7 +122,7 @@ import {
   useCatalogSyncMutation,
   useWipeLocalCatalog,
 } from "@/hooks/use-gamebanana-catalog-sync";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import { useModRecovery } from "@/hooks/use-mod-recovery";
 import { useVpkScanDismissal } from "@/lib/vpk-scan-dismissal";
@@ -236,7 +236,7 @@ const CreditCard = ({
 
 const CustomSettingsData = () => {
   const { t } = useTranslation();
-  const { data, error } = useSuspenseQuery({
+  const { data } = useSuspenseQuery({
     queryKey: ["custom-settings"],
     queryFn: getCustomSettings,
   });
@@ -246,12 +246,6 @@ const CustomSettingsData = () => {
     autoCondebugEnabled,
     setAutoCondebugEnabled,
   } = usePersistedStore();
-
-  useEffect(() => {
-    if (error) {
-      toast.error((error as Error)?.message ?? t("common.failedToFetchMods"));
-    }
-  }, [error, t]);
 
   const settingByType = data?.reduce(
     (acc, setting) => {
@@ -474,6 +468,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
       const freedMB = (freedBytes / 1024 / 1024).toFixed(1);
       toast.success(`${t("settings.clearAllModsData")}: ${freedMB} MB freed`);
     } catch (error) {
+      if (isGameRunningError(error)) return;
       logger.errorOnly(error);
       toast.error(t("common.error"));
     }

@@ -71,7 +71,12 @@ mock.module("@/lib/tauri-commands", () => ({
 mock.module("@/lib/analytics", () => ({ analytics: { track: noop } }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: { success: noop, error: toastError, warning: noop },
+  toast: {
+    success: noop,
+    error: toastError,
+    warning: noop,
+    dismiss: noop,
+  },
 }));
 mock.module("@/hooks/use-install-with-collection", () => ({
   default: () => ({ install }),

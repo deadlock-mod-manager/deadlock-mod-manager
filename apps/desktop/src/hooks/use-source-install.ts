@@ -8,6 +8,7 @@ import { useConfirm } from "@/components/providers/alert-dialog";
 import { ModCategory } from "@/lib/constants";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
+import { PROCESSING_TOAST_ID } from "@/lib/processing-toast-id";
 import { usePersistedStore } from "@/lib/store";
 import { formatSize } from "@/lib/utils";
 import type { InstallLink } from "@/types/generated/InstallLink";
@@ -134,6 +135,7 @@ export const useSourceInstall = () => {
           .error("Failed to install mod from source");
         setProcessingRef.current(false);
         toast.error(t("sourceInstall.installFailed", { source: sourceName }), {
+          id: PROCESSING_TOAST_ID,
           description: getErrorMessage(error),
         });
       } finally {

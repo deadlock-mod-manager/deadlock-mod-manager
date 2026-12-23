@@ -7,7 +7,6 @@ import {
   EmptyTitle,
 } from "@deadlock-mods/ui/components/empty";
 import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import {
   useIsMutating,
@@ -279,7 +278,6 @@ export const GetModsData = memo(function GetModsData({
   // further pages as the virtualized list nears its end.
   const {
     data: catalogPages,
-    error,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -299,6 +297,7 @@ export const GetModsData = memo(function GetModsData({
         : undefined,
     staleTime: STALE_TIME_API,
     retry: 3,
+    meta: { errorTitleKey: "common.failedToFetchMods" },
   });
   const catalogPage = catalogPages.pages[0];
   const trackedQuery = useRef<CatalogQuery | null>(null);
@@ -504,12 +503,6 @@ export const GetModsData = memo(function GetModsData({
       parentRef.current.scrollTo({ top: 0, behavior: "auto" });
     }
   }, [filterSignature, pageKey, setPersistedPage]);
-
-  useEffect(() => {
-    if (error) {
-      toast.error((error as Error)?.message ?? t("common.failedToFetchMods"));
-    }
-  }, [error, t]);
 
   const handlePageChange = useCallback(
     (newPage: number) => {

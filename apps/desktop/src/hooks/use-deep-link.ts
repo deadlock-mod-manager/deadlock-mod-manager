@@ -1,4 +1,3 @@
-import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
@@ -6,28 +5,26 @@ import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { modDownloadsQueryOptions } from "@/hooks/use-mod-downloads";
-import {
-  applyArchiveSelection,
-  mergeFileTreeAfterSwap,
-  saveArchiveSelection,
-} from "@/hooks/use-mod-options";
+import { useLinkedModInstall } from "@/hooks/use-linked-mod-install";
+import { addLinkedFile } from "@/lib/mods/add-linked-file";
 import type { ModEntryPoint } from "@/lib/analytics/schema";
 import { getMod } from "@/lib/api-client";
-import { downloadManager } from "@/lib/download/manager";
-import { DownloadAlreadyQueuedError } from "@/lib/download/queue";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { fileIdFromDownloadUrl } from "@/lib/mod-interchange";
+import { createModToast } from "@/lib/mods/mod-toast";
 import { deriveActiveArchiveNames } from "@/lib/mods/mod-variants";
 import { serializeSubmissionRef } from "@/lib/mods/submission-ref";
 import {
   finishOneClickInstall,
+  oneClickToastId,
   startOneClickInstall,
   takeStartupDeepLink,
 } from "@/lib/one-click-installs";
 import { usePersistedStore } from "@/lib/store";
+import { findLocalMod } from "@/lib/store/selectors";
+import { toastRetryAction } from "@/lib/toast-retry-action";
 import { ModStatus } from "@/types/mods";
-import useInstall from "./use-install";
 
 export type DeepLinkData = {
   download_url: string;
@@ -51,12 +48,7 @@ export type OneClickInstall = (
 export const useOneClickInstall = (): OneClickInstall => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const addMod = usePersistedStore((s) => s.addLocalMod);
-  const setModStatus = usePersistedStore((s) => s.setModStatus);
-  const setModProgress = usePersistedStore((s) => s.setModProgress);
-  const setInstalledVpks = usePersistedStore((s) => s.setInstalledVpks);
-  const getActiveProfile = usePersistedStore((s) => s.getActiveProfile);
-  const { install } = useInstall();
+  const downloadAndInstall = useLinkedModInstall();
 
   const handle: OneClickInstall = async (link, entryPoint, onAccepted) => {
     const { download_url, mod_id, mod_type } = link;
@@ -87,209 +79,100 @@ export const useOneClickInstall = (): OneClickInstall => {
 
     logger.withMetadata({ remoteId: slug, fileId }).info("Deep link received");
 
+    const toastId = oneClickToastId(slug);
+    const retryAction = toastRetryAction(
+      t("mods.installToast.retry"),
+      () => void handleRef.current(link, entryPoint),
+    );
+    let failLink = (description: string) =>
+      toast.error(t("mods.installToast.linkFailed"), {
+        id: toastId,
+        description,
+        action: retryAction,
+      });
+
+    toast.loading(t("mods.deepLinkPreparing"), { id: toastId });
     try {
       onAccepted?.(slug);
 
-      // Fetch mod details from the API
       const modData = await getMod(slug);
+      const { name, remoteId } = modData;
+      failLink = (description) =>
+        createModToast(toastId, modData).failed(
+          t("mods.installToast.failed", { name }),
+          { description, action: retryAction },
+        );
 
       // Record the file as the download dialog would, under the name the
       // mod's file list and Manage files know it by.
       const { downloads } = await queryClient.fetchQuery({
-        ...modDownloadsQueryOptions(modData.remoteId),
+        ...modDownloadsQueryOptions(remoteId),
         staleTime: 0,
       });
       const requested = downloads.find(
         (download) => fileIdFromDownloadUrl(download.url) === Number(fileId),
       );
-      if (!requested) {
-        throw new RuntimeError("The linked file is not offered by this mod");
-      }
-      const archiveNames = downloads.map((download) => download.name);
 
-      // Check if mod is already installed BEFORE downloading
-      const currentMods = usePersistedStore.getState().localMods;
-      const existingMod = currentMods.find(
-        (m) => m.remoteId === modData.remoteId,
+      const existingMod = findLocalMod(
+        usePersistedStore.getState().localMods,
+        remoteId,
       );
-      if (existingMod?.status === ModStatus.Installed) {
-        const activeArchiveNames = deriveActiveArchiveNames(existingMod);
-        if (activeArchiveNames.has(requested.name)) {
-          logger
-            .withMetadata({ remoteId: modData.remoteId })
-            .info("Mod already installed, skipping download and installation");
-          toast.success(
-            t("mods.deepLinkAlreadyInstalled", { name: modData.name }),
-          );
-          // Remove from processing set since we're done
-          finishOneClickInstall(slug);
-          return;
-        }
+      const installedMod =
+        existingMod?.status === ModStatus.Installed ? existingMod : undefined;
+      const modToast = createModToast(
+        toastId,
+        modData,
+        installedMod ? "on" : "turnsOn",
+      );
 
-        // Another file of an installed mod is added, as Manage files would.
-        const names = { file: requested.name, name: modData.name };
-        toast.success(t("mods.deepLinkAddingFile", names));
-        const selection = {
-          selectedArchives: [requested],
-          deselectedArchives: [],
-          allCheckedArchiveNames: [...activeArchiveNames, requested.name],
-        };
-        try {
-          const applied = await applyArchiveSelection(existingMod, selection, {
-            profileFolder: getActiveProfile()?.folderName ?? null,
-            archiveNames,
-            setProgress: () => {},
-            t,
-          });
-          saveArchiveSelection(existingMod, applied, selection, archiveNames);
-          toast.success(t("mods.deepLinkFileAdded", names));
-        } catch (error) {
-          logger
-            .withMetadata({ remoteId: modData.remoteId, fileId })
-            .withError(error)
-            .error("Failed to add linked file to installed mod");
-          toast.error(
-            t("mods.deepLinkAddFileError", {
-              ...names,
-              message: getErrorMessage(error),
-            }),
-          );
-        } finally {
-          finishOneClickInstall(slug);
-        }
+      if (!requested) {
+        logger
+          .withMetadata({ remoteId, fileId })
+          .warn("The linked file is not offered by this mod");
+        finishOneClickInstall(slug);
+        modToast.failed(t("mods.installToast.failed", { name }), {
+          description: t("mods.installToast.linkedFileMissing"),
+        });
         return;
       }
 
-      toast.success(t("mods.deepLinkPreparing"));
+      if (!installedMod) {
+        downloadAndInstall({
+          slug,
+          mod: modData,
+          selectedFiles: [requested],
+          allFiles: downloads,
+          entryPoint,
+          keepArchiveNames: true,
+        });
+        return;
+      }
 
-      const downloadFiles = [requested];
+      if (deriveActiveArchiveNames(installedMod).has(requested.name)) {
+        logger
+          .withMetadata({ remoteId })
+          .info("Mod already installed, skipping download and installation");
+        finishOneClickInstall(slug);
+        modToast.notice(t("mods.deepLinkAlreadyInstalled", { name }));
+        return;
+      }
 
-      // Add mod to local store with download info
-      addMod(modData, { downloads, selectedDownloads: downloadFiles });
-
-      // Start direct download and installation using the provided URL
-      toast.success(t("mods.deepLinkStarting"));
-
-      const activeProfile = getActiveProfile();
-      const profileFolder = activeProfile?.folderName ?? null;
-
-      downloadManager.addToQueue({
-        ...modData,
-        downloads: downloadFiles,
-        profileFolder,
-        analyticsEntryPoint: entryPoint,
-        onStart: () => {
-          setModStatus(modData.remoteId, ModStatus.Downloading);
-          logger
-            .withMetadata({ remoteId: modData.remoteId })
-            .info("Started direct download for mod");
-        },
-        onProgress: (progress) => {
-          setModProgress(modData.remoteId, progress);
-        },
-        onComplete: async (path) => {
-          setModStatus(modData.remoteId, ModStatus.Downloaded);
-
-          logger
-            .withMetadata({ remoteId: modData.remoteId })
-            .info("Download completed, starting auto-installation for mod");
-          toast.success(t("mods.deepLinkDownloaded", { name: modData.name }));
-
-          // Create a local mod object for installation
-          const localMod = {
-            ...modData,
-            path,
-            status: ModStatus.Downloaded,
-          };
-
-          // Automatically start installation
-          try {
-            await install(localMod, {
-              analyticsEntryPoint: entryPoint,
-              onStart: (mod) => {
-                setModStatus(mod.remoteId, ModStatus.Installing);
-                logger
-                  .withMetadata({ remoteId: mod.remoteId })
-                  .info("Started auto-installation for mod");
-              },
-              onComplete: (mod, result) => {
-                setModStatus(mod.remoteId, ModStatus.Installed);
-                // The install lists its files without their archives; keep
-                // the ones the download recorded, which Manage files reads.
-                const downloaded = usePersistedStore
-                  .getState()
-                  .localMods.find(
-                    (m) => m.remoteId === mod.remoteId,
-                  )?.installedFileTree;
-                setInstalledVpks(
-                  mod.remoteId,
-                  result.installed_vpks,
-                  result.file_tree &&
-                    mergeFileTreeAfterSwap(
-                      downloaded,
-                      result.file_tree,
-                      archiveNames,
-                    ),
-                );
-                toast.success(t("mods.deepLinkInstalled", { name: mod.name }));
-                logger
-                  .withMetadata({ remoteId: mod.remoteId })
-                  .info("Auto-installation completed for mod");
-                // Remove from processing set when fully complete
-                finishOneClickInstall(slug);
-              },
-              onCancel: (mod) => {
-                setModStatus(mod.remoteId, ModStatus.Downloaded);
-                finishOneClickInstall(slug);
-              },
-              onError: (mod, error) => {
-                setModStatus(mod.remoteId, ModStatus.Downloaded);
-                toast.error(
-                  t("mods.deepLinkInstallError", {
-                    name: mod.name,
-                    message: error.message,
-                  }),
-                );
-                logger
-                  .withMetadata({ remoteId: mod.remoteId })
-                  .withError(error)
-                  .error("Auto-installation failed for mod");
-                // Remove from processing set on error
-                finishOneClickInstall(slug);
-              },
-            });
-          } catch (error) {
-            logger.withError(error).error("Failed to start auto-installation");
-            toast.error(
-              t("mods.deepLinkInstallStartError", { name: modData.name }),
-            );
-            // Remove from processing set on error
-            finishOneClickInstall(slug);
-          }
-        },
-        onError: (error) => {
-          if (!(error instanceof DownloadAlreadyQueuedError)) {
-            setModStatus(modData.remoteId, ModStatus.FailedToDownload);
-          }
-          toast.error(
-            t("downloads.downloadError", {
-              name: modData.name,
-              message: error.message,
-            }),
-          );
-          logger
-            .withMetadata({ remoteId: modData.remoteId })
-            .withError(error)
-            .error("Direct download failed for mod");
-          // Remove from processing set on error
-          finishOneClickInstall(slug);
-        },
-      });
+      try {
+        await addLinkedFile({
+          mod: installedMod,
+          file: requested,
+          archiveNames: downloads.map((download) => download.name),
+          modToast,
+          retryAction,
+          t,
+        });
+      } finally {
+        finishOneClickInstall(slug);
+      }
     } catch (error) {
       logger.withError(error).error("Failed to process deep link");
-      toast.error(t("mods.deepLinkError"));
-      // Remove from processing set on error
       finishOneClickInstall(slug);
+      failLink(getErrorMessage(error));
     }
   };
 

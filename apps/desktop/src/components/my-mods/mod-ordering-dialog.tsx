@@ -46,6 +46,8 @@ import {
   SortableModRow,
 } from "@/components/my-mods/mod-order-row";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { restrictToVerticalAxis } from "@/lib/mods/load-order-drag";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -314,11 +316,12 @@ export const ModOrderingDialog = ({
       toast.success(t("modOrdering.orderSaved"));
       setOpen(false);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
+      logger.withError(error).error("Failed to save mod order");
       toast.error(t("modOrdering.orderSaveFailed"), {
-        description: error.message,
+        description: getErrorMessage(error),
       });
-      console.error("Failed to save mod order:", error);
     },
   });
 

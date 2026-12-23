@@ -156,9 +156,6 @@ export const ModHealthDialog = ({
         toast.info(t("modHealth.dialog.noUpdate", { name: mod.name }));
       }
     },
-    onError: () => {
-      toast.error(t("myMods.checkForUpdatesError"));
-    },
   });
 
   const isFixing = (modId: string) =>

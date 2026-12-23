@@ -1,6 +1,7 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { formatUserError } from "@/lib/format-error";
+import i18n from "@/lib/i18n";
 import logger from "@/lib/logger";
 import { isTauriError } from "@/types/tauri";
 
@@ -19,7 +20,10 @@ export const queryClient = new QueryClient({
         .withMetadata({ queryKey: query.queryKey })
         .error("Query failed");
       const { title, description } = formatUserError(error);
-      toast.error(title, { description });
+      const titleKey = query.meta?.errorTitleKey;
+      toast.error(titleKey ? i18n.t(titleKey) : title, {
+        description,
+      });
     },
   }),
   mutationCache: new MutationCache({

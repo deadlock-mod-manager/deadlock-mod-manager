@@ -13,7 +13,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getErrorMessage } from "@/lib/errors";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { repairModFolder } from "@/lib/mod-folder-repair";
 import { usePersistedStore } from "@/lib/store";
@@ -35,10 +35,11 @@ export const RepairModFolder = () => {
     },
     onSuccess: setReport,
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger.withError(error).error("Mod folder repair failed");
-      toast.error(
-        t("repairModFolder.failed", { reason: getErrorMessage(error) }),
-      );
+      toast.error(t("repairModFolder.error"), {
+        description: getErrorMessage(error),
+      });
     },
     meta: { skipGlobalErrorHandler: true },
   });

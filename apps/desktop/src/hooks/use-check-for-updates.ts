@@ -1,22 +1,15 @@
-import { analytics } from "@/lib/analytics";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { relaunch } from "@tauri-apps/plugin-process";
-import { ValidationError } from "@deadlock-mods/common/client-errors";
-import {
-  type AppUpdate,
-  checkForAppUpdates,
-  installAppUpdate,
-} from "@/lib/app-updates";
-import { showAppUpdateError } from "@/lib/app-update-notifications";
-import { APP_UPDATE_TOAST_ID } from "@/lib/constants";
-import { useTranslation } from "react-i18next";
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { isFlatpak } from "@/lib/tauri-commands";
-import { createLogger } from "@/lib/logger";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import {
+  showAppUpdateAvailable,
+  showAppUpdateError,
+} from "@/lib/app-update-notifications";
+import { type AppUpdate, checkForAppUpdates } from "@/lib/app-updates";
+import { APP_UPDATE_TOAST_ID } from "@/lib/constants";
 import { GC_TIME_UPDATER, STALE_TIME_UPDATER } from "@/lib/query-constants";
-import { useFlatpakUpdate } from "./use-flatpak-update";
-
-const logger = createLogger("check-for-updates");
+import { isFlatpak } from "@/lib/tauri-commands";
+import useUpdateManager from "./use-update-manager";
 
 const NATIVE_UPDATES_QUERY_KEY = ["app-updates", "native"] as const;
 const IS_FLATPAK_QUERY_KEY = ["app-env", "is-flatpak"] as const;
@@ -24,9 +17,8 @@ const IS_FLATPAK_QUERY_KEY = ["app-env", "is-flatpak"] as const;
 export const useCheckForUpdates = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-
-  const { installFlatpakUpdate, isInstallingFlatpakUpdate } =
-    useFlatpakUpdate();
+  const { startUpdate, isInstalling, isInstallRunning } =
+    useUpdateManager("toast");
 
   const { data: isRunningAsFlatpak = false } = useQuery({
     queryKey: IS_FLATPAK_QUERY_KEY,
@@ -58,49 +50,9 @@ export const useCheckForUpdates = () => {
 
   const updateAvailable = !!nativeUpdate && !isError;
 
-  const { mutate: installUpdate, isPending: isInstallingUpdate } = useMutation({
-    mutationFn: async () => {
-      const native = queryClient.getQueryData<AppUpdate | null>(
-        NATIVE_UPDATES_QUERY_KEY,
-      );
-      if (!native) {
-        throw new ValidationError("No update available");
-      }
-
-      const attempt = analytics.start("app_update", {
-        target_version: native.version,
-        entry_point: "update_button",
-      });
-      try {
-        if (isRunningAsFlatpak) {
-          logger
-            .withMetadata({ version: native.version })
-            .info("Installing Flatpak update");
-          await installAppUpdate(native, undefined, () =>
-            installFlatpakUpdate(native.downloadUrl),
-          );
-          attempt.finish("completed");
-          return;
-        }
-
-        logger
-          .withMetadata({ version: native.version })
-          .info("Installing native update");
-        toast.loading(t("about.downloadingUpdate"), {
-          id: APP_UPDATE_TOAST_ID,
-        });
-        await installAppUpdate(native);
-        logger.info("Native update installed, relaunching");
-        attempt.finish("completed");
-        await relaunch();
-      } catch (error) {
-        attempt.finish("failed");
-        throw error;
-      }
-    },
-    meta: { skipGlobalErrorHandler: true },
-    onError: showAppUpdateError,
-  });
+  const installUpdate = () => {
+    if (nativeUpdate) startUpdate(nativeUpdate);
+  };
 
   const { mutate: checkForUpdates, isPending: isCheckForUpdatesPending } =
     useMutation({
@@ -113,12 +65,18 @@ export const useCheckForUpdates = () => {
         });
       },
       onSuccess: (result) => {
-        if (!result) {
-          toast.info(t("about.latestVersion"));
+        // The toast already belongs to the running install.
+        if (isInstallRunning()) return;
+        if (result) {
+          showAppUpdateAvailable(result, () => startUpdate(result));
+        } else {
+          toast.info(t("about.latestVersion"), { id: APP_UPDATE_TOAST_ID });
         }
       },
       meta: { skipGlobalErrorHandler: true },
-      onError: showAppUpdateError,
+      onError: (checkError) => {
+        if (!isInstallRunning()) showAppUpdateError(checkError);
+      },
     });
 
   return {
@@ -129,7 +87,7 @@ export const useCheckForUpdates = () => {
     error,
     refetch,
     installUpdate,
-    isInstallingUpdate: isInstallingUpdate || isInstallingFlatpakUpdate,
+    isInstallingUpdate: isInstalling,
     checkForUpdates,
   };
 };

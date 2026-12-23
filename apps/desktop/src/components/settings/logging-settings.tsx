@@ -21,6 +21,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { STALE_TIME_LOCAL } from "@/lib/query-constants";
 
@@ -138,17 +139,23 @@ export const LoggingSettings = () => {
 
   const openLogsFolderMutation = useMutation({
     mutationFn: () => invoke("open_logs_folder"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.openLogsFolderError"));
+      toast.error(t("settings.openLogsFolderError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
   const openLogFileMutation = useMutation({
     mutationFn: () => invoke("open_log_file"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.openLogFileError"));
+      toast.error(t("settings.openLogFileError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
@@ -160,17 +167,23 @@ export const LoggingSettings = () => {
 
   const openCrashDumpsFolderMutation = useMutation({
     mutationFn: () => invoke("open_crash_dumps_folder"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.openCrashDumpsFolderError"));
+      toast.error(t("settings.openCrashDumpsFolderError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
   const openLatestCrashDumpMutation = useMutation({
     mutationFn: () => invoke("open_latest_crash_dump_parsed"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.openCrashDumpError"));
+      toast.error(t("settings.openCrashDumpError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
@@ -194,9 +207,12 @@ export const LoggingSettings = () => {
         t("settings.logsCopiedAndAiOpened", { provider: providerName }),
       );
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.askAiError"));
+      toast.error(t("settings.askAiError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

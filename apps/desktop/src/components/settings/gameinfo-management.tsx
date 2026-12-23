@@ -24,7 +24,7 @@ import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { getErrorMessage } from "@/lib/errors";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import { refreshGameinfoState } from "@/lib/gameinfo-reset";
 import { usePersistedStore } from "@/lib/store";
 import { resetToVanilla } from "@/lib/tauri-commands";
@@ -120,10 +120,12 @@ const GameInfoManagement = () => {
         ),
       );
     },
-    onError: (error) =>
+    onError: (error) => {
+      if (isGameRunningError(error)) return;
       toast.error(t("game.resetFailed"), {
         description: getErrorMessage(error),
-      }),
+      });
+    },
   });
   const operating = isOperating || reset.isPending;
 
@@ -161,7 +163,9 @@ const GameInfoManagement = () => {
       await refetch();
       toast.success(t("game.backupCreatedSuccess"));
     } catch (error) {
-      toast.error(`Failed to create backup: ${getErrorMessage(error)}`);
+      toast.error(t("game.backupFailed"), {
+        description: getErrorMessage(error),
+      });
     } finally {
       setIsOperating(false);
     }
@@ -178,7 +182,10 @@ const GameInfoManagement = () => {
       await refetch();
       toast.success(t("game.restoreSuccess"));
     } catch (error) {
-      toast.error(`Failed to restore backup: ${getErrorMessage(error)}`);
+      if (isGameRunningError(error)) return;
+      toast.error(t("game.restoreFailed"), {
+        description: getErrorMessage(error),
+      });
     } finally {
       setIsOperating(false);
     }
@@ -200,7 +207,9 @@ const GameInfoManagement = () => {
       await refetch();
       toast.success(t("game.validationPassed"));
     } catch (error) {
-      toast.error(`Validation failed: ${getErrorMessage(error)}`);
+      toast.error(t("game.validationFailed"), {
+        description: getErrorMessage(error),
+      });
     } finally {
       setIsOperating(false);
     }
@@ -212,7 +221,9 @@ const GameInfoManagement = () => {
       await invoke("open_gameinfo_editor");
       toast.success(t("game.openedInEditor"));
     } catch (error) {
-      toast.error(`Failed to open editor: ${getErrorMessage(error)}`);
+      toast.error(t("game.openEditorFailed"), {
+        description: getErrorMessage(error),
+      });
     } finally {
       setIsOperating(false);
     }

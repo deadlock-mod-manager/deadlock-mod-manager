@@ -37,6 +37,7 @@ export const isBisectCandidate = (mod: LocalMod) =>
   !mod.isMap && !mod.usesCriticalPaths;
 
 const BISECT_MUTATION_KEY = ["bisect"];
+const RESTORE_FAILED_TOAST_ID = "bisect-restore-failed";
 
 class ModSwitchError extends RuntimeError {
   constructor(readonly modName: string) {
@@ -387,7 +388,16 @@ export const useBisect = () => {
           return;
       }
     },
+    onSuccess: () => {
+      toast.dismiss(RESTORE_FAILED_TOAST_ID);
+    },
     onError: (error) => {
+      const showRestoreFailed = (description: string) =>
+        toast.error(t("bisect.toasts.restoreFailedTitle"), {
+          id: RESTORE_FAILED_TOAST_ID,
+          description,
+          duration: Number.POSITIVE_INFINITY,
+        });
       if (error instanceof GameRunningError || isGameRunningError(error)) {
         toast.error(t("bisect.toasts.gameRunning"));
         return;
@@ -402,7 +412,7 @@ export const useBisect = () => {
       }
       logger.withError(error).error("Mod bisect step failed");
       if (error instanceof RestoreIncompleteError) {
-        toast.error(
+        showRestoreFailed(
           t("bisect.toasts.restoreIncomplete", {
             names: error.modNames.join(", "),
           }),
@@ -410,7 +420,7 @@ export const useBisect = () => {
         return;
       }
       if (usePersistedStore.getState().bisectSession?.stage === "restoring") {
-        toast.error(
+        showRestoreFailed(
           error instanceof ModSwitchError
             ? t("bisect.toasts.restoreSwitchFailed", { name: error.modName })
             : t("bisect.toasts.restoreFailed"),

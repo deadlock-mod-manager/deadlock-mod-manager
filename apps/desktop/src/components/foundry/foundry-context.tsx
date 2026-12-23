@@ -1,4 +1,5 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
+import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { analytics } from "@/lib/analytics";
 import {
@@ -11,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import {
   adjustFoundrySound,
   analyzeDefaultFoundryHero,
@@ -223,7 +225,6 @@ interface FoundryContextValue {
   workspace: FoundryWorkspace | null;
   workspacePreparationFailed: boolean;
   retryWorkspacePreparation: () => void;
-  error: string | null;
   activeTab: FoundryTab;
   selectedEntryPath: string | null;
   texturePreview: TexturePreview;
@@ -330,12 +331,12 @@ const manifestEntryPaths = (manifest: FoundryManifest): string[] =>
   ].flatMap((entries) => entries.map((entry) => entry.path));
 
 export const FoundryProvider = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<FoundryStatus>("idle");
   const [manifest, setManifest] = useState<FoundryManifest | null>(null);
   const [skinOrigin, setSkinOrigin] = useState<FoundrySkinOrigin | null>(null);
   const [workspace, setWorkspace] = useState<FoundryWorkspace | null>(null);
   const workspaceSessionRef = useRef(0);
-  const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<FoundryTab>("assets");
   const [selectedEntryPath, setSelectedEntryPath] = useState<string | null>(
     null,
@@ -494,7 +495,6 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
     setManifest(null);
     setSkinOrigin(null);
     setWorkspace(null);
-    setError(null);
     setActiveTab("assets");
     setSelectedEntryPath(null);
     setSelectedTextureSource("manifest");
@@ -743,13 +743,14 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       setSoundSettings(new Map());
       setRemovedParts({});
       setStatus("analyzing");
-      setError(null);
       try {
         const result = await load();
         if (requireHeroSkin && !result.isHeroSkin) {
           setStatus("error");
-          setError("notHeroSkin");
           setManifest(null);
+          toast.error(t("foundry.errors.notHeroSkinTitle"), {
+            description: t("foundry.errors.notHeroSkinDescription"),
+          });
           return null;
         }
         setManifest(result);
@@ -764,13 +765,15 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       } catch (err) {
         logger.withError(err).error("[Foundry] Failed to load skin");
         setStatus("error");
-        setError("analyzeFailed");
         setManifest(null);
         selectEntryPath(null);
+        toast.error(t("foundry.errors.analyzeFailedTitle"), {
+          description: t("foundry.errors.analyzeFailedDescription"),
+        });
         return null;
       }
     },
-    [clearCaches, openWorkspace, resetWorkspacePreparation, selectEntryPath],
+    [clearCaches, openWorkspace, resetWorkspacePreparation, selectEntryPath, t],
   );
 
   const importVpk = useCallback(
@@ -1147,7 +1150,6 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       workspace,
       workspacePreparationFailed,
       retryWorkspacePreparation,
-      error,
       activeTab,
       selectedEntryPath,
       texturePreview,
@@ -1205,7 +1207,6 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       workspace,
       workspacePreparationFailed,
       retryWorkspacePreparation,
-      error,
       activeTab,
       selectedEntryPath,
       texturePreview,

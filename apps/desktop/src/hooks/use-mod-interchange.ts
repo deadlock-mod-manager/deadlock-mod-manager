@@ -1,11 +1,14 @@
 import { ValidationError } from "@deadlock-mods/common/client-errors";
 import type { HeroDetectionResult } from "@deadlock-mods/hero-parser";
 import type { ModDto } from "@deadlock-mods/shared";
+import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getMod } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/errors";
+import i18n from "@/lib/i18n";
 import logger from "@/lib/logger";
 import {
   buildImportedLocalMod,
@@ -160,6 +163,17 @@ const readInterchangeSource = (source: InterchangeSource) =>
 export const useReadInterchangeSource = () =>
   useMutation({ mutationFn: readInterchangeSource });
 
+const failureToast = (titleKey: string) => ({
+  meta: { skipGlobalErrorHandler: true },
+  onError: (error: Error) => {
+    logger
+      .withMetadata({ titleKey })
+      .withError(error)
+      .error("Mod interchange action failed");
+    toast.error(i18n.t(titleKey), { description: getErrorMessage(error) });
+  },
+});
+
 /** Import `keys` of `document` into one profile and register the results in
  *  the library store. */
 const importIntoProfile = async (
@@ -244,6 +258,7 @@ const count = (reports: InterchangeImportReport[], status: string) =>
 
 export const useRunInterchangeImport = () =>
   useMutation({
+    ...failureToast("interchange.importError"),
     mutationFn: async ({
       document,
       selection,
@@ -474,6 +489,7 @@ export const useRunInterchangeImport = () =>
 
 export const useIdentifyMods = () =>
   useMutation({
+    ...failureToast("interchange.analyzeFailed"),
     mutationFn: (modIds: string[]) =>
       invoke<IdentifyResult[]>("identify_interchange_mods", { modIds }),
   });
@@ -504,6 +520,7 @@ export const isRemoteIdInLibrary = (remoteId: string) =>
 
 export const useLinkMod = () =>
   useMutation({
+    ...failureToast("interchange.linkFailed"),
     mutationFn: async ({ from, to }: { from: string; to: string }) => {
       // The wizard checks this first to show a translated message.
       if (isRemoteIdInLibrary(to)) {
@@ -553,6 +570,7 @@ export type ExportSelection = {
 
 export const useExportInterchangeBundle = () =>
   useMutation({
+    ...failureToast("interchange.exportError"),
     mutationFn: async ({
       destinationDir,
       selection,

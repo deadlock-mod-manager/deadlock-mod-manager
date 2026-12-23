@@ -138,7 +138,9 @@ const DownloadCard = ({ download }: DownloadCardProps) => {
     e.stopPropagation();
     e.preventDefault();
     downloadManager.pauseDownload(download.remoteId).catch((err: unknown) => {
-      toast.error(t("downloads.pauseError", { message: getErrorMessage(err) }));
+      toast.error(t("downloads.pauseFailed"), {
+        description: getErrorMessage(err),
+      });
     });
   };
 
@@ -146,9 +148,9 @@ const DownloadCard = ({ download }: DownloadCardProps) => {
     e.stopPropagation();
     e.preventDefault();
     downloadManager.resumeDownload(download.remoteId).catch((err: unknown) => {
-      toast.error(
-        t("downloads.resumeError", { message: getErrorMessage(err) }),
-      );
+      toast.error(t("downloads.resumeFailed"), {
+        description: getErrorMessage(err),
+      });
     });
   };
 
@@ -156,9 +158,9 @@ const DownloadCard = ({ download }: DownloadCardProps) => {
     e.stopPropagation();
     e.preventDefault();
     downloadManager.cancelDownload(download.remoteId).catch((err: unknown) => {
-      toast.error(
-        t("downloads.cancelError", { message: getErrorMessage(err) }),
-      );
+      toast.error(t("downloads.cancelFailed"), {
+        description: getErrorMessage(err),
+      });
     });
   };
 

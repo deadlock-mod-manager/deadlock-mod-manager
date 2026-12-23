@@ -17,7 +17,8 @@ import { useConfirm } from "@/components/providers/alert-dialog";
 import { getErrorMessage } from "@/lib/errors";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
+import logger from "@/lib/logger";
 
 type ShardInfo = {
   index: number;
@@ -82,14 +83,23 @@ const ShardDiagnostics = () => {
     onSettled: async (done, failure) => {
       if (done || failure) await refetch();
     },
-    onError: (reason) => toast.error(getErrorMessage(reason)),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (reason) => {
+      if (isGameRunningError(reason)) return;
+      logger.withError(reason).error("Failed to resync profile shards");
+      toast.error(t("developer.shards.resyncFailed"), {
+        description: getErrorMessage(reason),
+      });
+    },
   });
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
       toast.success(t("developer.shards.copied"));
     } catch (reason) {
-      toast.error(getErrorMessage(reason));
+      toast.error(t("developer.shards.copyFailed"), {
+        description: getErrorMessage(reason),
+      });
     }
   };
 

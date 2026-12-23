@@ -22,6 +22,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useProfileImport } from "@/hooks/use-profile-import";
 import { getMod, getProfile } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
 import {
   getProfileModCandidateIds,
   rewriteProfileIdentities,
@@ -49,11 +51,11 @@ export const ProfileImportDialog = ({
   const { createProfileFromImport, importProgress } = useProfileImport();
 
   const fetchProfileMutation = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: (profileId: string) => getProfile(profileId.trim()),
     onSuccess: (data) => {
       setImportedProfile(data);
       setLegacySelections({});
-      toast.success(t("profiles.importSuccess"));
     },
     onError: () => {
       toast.error(t("profiles.importError"));
@@ -62,6 +64,7 @@ export const ProfileImportDialog = ({
   });
 
   const createProfileMutation = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: ({
       profile,
       availableMods,
@@ -74,8 +77,16 @@ export const ProfileImportDialog = ({
       createProfileFromImport(profile, availableMods, {
         sourceProfileId,
       }),
-    onSuccess: (outcome) => {
-      if (outcome.failures.length === 0) handleCancel();
+    onSuccess: ({ failures, profileName }) => {
+      if (failures.length > 0) return;
+      toast.success(t("profiles.createSuccess", { profileName }));
+      handleCancel();
+    },
+    onError: (error) => {
+      if (isGameRunningError(error)) return;
+      toast.error(t("profiles.createError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
   const outcome = createProfileMutation.data;
@@ -97,6 +108,8 @@ export const ProfileImportDialog = ({
     queries: candidateEntries.map(({ remoteId }) => ({
       queryKey: ["mod", remoteId],
       queryFn: () => getMod(remoteId),
+      // The preview marks the mods it could not find.
+      meta: { skipGlobalErrorHandler: true },
     })),
   });
 
@@ -144,7 +157,7 @@ export const ProfileImportDialog = ({
       return;
     }
 
-    await fetchProfileMutation.mutateAsync(profileId);
+    fetchProfileMutation.mutate(profileId);
   };
 
   const handleCancel = () => {

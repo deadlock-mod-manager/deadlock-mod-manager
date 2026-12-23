@@ -81,7 +81,9 @@ export const GridModCard = memo(function GridModCard({
       setDeleting(true);
       await uninstall(mod, true);
     } catch (error) {
-      toast.error(`Failed to remove mod: ${getErrorMessage(error)}`);
+      toast.error(t("mods.deleteError"), {
+        description: getErrorMessage(error),
+      });
     } finally {
       setDeleting(false);
     }

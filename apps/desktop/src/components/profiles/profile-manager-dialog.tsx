@@ -47,6 +47,7 @@ import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useCloudBackups } from "@/hooks/use-profile-backups";
 import type { RestoreDestination } from "@/hooks/use-restore-profile-backup";
 import { useSyncProfiles } from "@/hooks/use-sync-profiles";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { canDownloadAgain } from "@/lib/mods/installed-helpers";
 import { usePersistedStore } from "@/lib/store";
@@ -180,11 +181,9 @@ export const ProfileManagerDialog = ({
       const targetProfile = profiles.find((p) => p.id === profileId);
 
       if (result.errors.length > 0) {
-        toast.error(
-          t("profiles.switchError", {
-            errors: result.errors.join(", "),
-          }),
-        );
+        toast.error(t("profiles.switchFailed"), {
+          description: result.errors.join("\n"),
+        });
         return;
       }
 
@@ -205,7 +204,9 @@ export const ProfileManagerDialog = ({
       );
     } catch (error) {
       logger.withError(error).error("Failed to switch profile");
-      toast.error(t("profiles.switchUnexpectedError"));
+      toast.error(t("profiles.switchFailed"), {
+        description: getErrorMessage(error),
+      });
     }
   };
 

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getErrorMessage } from "@/lib/errors";
 import { invokeGuarded } from "@/lib/game-guard";
+import logger from "@/lib/logger";
 import { validBuild } from "@/lib/modding";
 import { REFETCH_INTERVAL_GAME_RUNNING } from "@/lib/query-constants";
 import { useSkinBench } from "@/lib/squads/skin-bench";
@@ -37,7 +38,11 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
       setReview(null);
       setPaths(files);
     },
-    onError: () => toast.error(t("modding.pickFailed")),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to open the file picker");
+      toast.error(t("modding.pickFailed"));
+    },
   });
   const { data: running } = useQuery({
     queryKey: ["is-game-running"],
@@ -73,10 +78,13 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
         toast.success(t("modDetail.vpkReplacement.success"));
       }
     },
-    onError: (error) =>
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to replace a mod's VPKs");
       toast.error(t("modDetail.vpkReplacement.error"), {
         description: getErrorMessage(error),
-      }),
+      });
+    },
   });
   if (!eligible) return <p role='status'>{t("modding.install")}</p>;
   const busy = picker.isPending || replace.isPending;

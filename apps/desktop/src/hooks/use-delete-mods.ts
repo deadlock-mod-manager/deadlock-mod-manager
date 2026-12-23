@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { downloadManager } from "@/lib/download/manager";
+import { getErrorMessage } from "@/lib/errors";
 import { invokeGuarded } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { noteSquadsHudTurnedOff } from "@/lib/squads/squads-hud-library";
@@ -84,9 +85,12 @@ export const useDeleteMods = () => {
         t("myMods.selection.deleted", { count: result.completed.length }),
       );
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withMetadata({ error }).error("Failed to delete selected mods");
-      toast.error(t("mods.deleteError"));
+      toast.error(t("mods.deleteError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

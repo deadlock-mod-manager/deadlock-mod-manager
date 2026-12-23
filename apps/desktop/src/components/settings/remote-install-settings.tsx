@@ -18,6 +18,7 @@ import {
   useRemoteInstallSummary,
 } from "@/hooks/use-remote-install";
 import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -118,7 +119,10 @@ export const RemoteInstallSettings = () => {
       await unpair.mutateAsync();
       toast.success(t("remoteInstall.unpaired"));
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      logger.withError(error).error("Failed to unlink Remote Install");
+      toast.error(t("remoteInstall.unpairFailed"), {
+        description: getErrorMessage(error),
+      });
     }
   };
 

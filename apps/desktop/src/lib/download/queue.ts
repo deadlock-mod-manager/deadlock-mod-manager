@@ -2,6 +2,7 @@ import {
   BaseError,
   GenericErrorCode,
 } from "@deadlock-mods/common/client-errors";
+import { notifyDownloadDiscarded } from "@/lib/download/discarded-downloads";
 import { getErrorMessage } from "@/lib/errors";
 import {
   modContentType,
@@ -26,6 +27,25 @@ export class DownloadAlreadyQueuedError extends Error {}
 export class DownloadInstallingError extends BaseError {
   readonly code = GenericErrorCode.RUNTIME_ERROR;
 }
+
+/**
+ * The user stopped the download. The mod still counts as not downloaded, but
+ * nothing went wrong, so a caller must not report an error.
+ */
+export class DownloadCancelledError extends BaseError {
+  static readonly MESSAGE = "Download cancelled";
+  readonly code = GenericErrorCode.RUNTIME_ERROR;
+
+  constructor() {
+    super(DownloadCancelledError.MESSAGE);
+  }
+}
+
+/** The backend reports a running download it cancelled with the prefix. */
+const CANCELLED_REPORTS = new Set([
+  DownloadCancelledError.MESSAGE,
+  `Download failed: ${DownloadCancelledError.MESSAGE}`,
+]);
 
 interface PendingDownload {
   mod: DownloadableMod;
@@ -140,14 +160,16 @@ export class DownloadQueue {
   fail(modId: string, attemptId: string | null, error: string) {
     const entry = this.attempt(modId, attemptId);
     if (!entry) return;
-    this.settle(
-      modId,
-      error === "Download cancelled" ? "cancelled" : "failed",
-      entry,
-    )?.onError(new Error(error));
+    const cancelled = CANCELLED_REPORTS.has(error);
+    this.settle(modId, cancelled ? "cancelled" : "failed", entry)?.onError(
+      cancelled ? new DownloadCancelledError() : new Error(error),
+    );
   }
 
-  /** Quiet cancels skip completion/error callbacks. Returns false if untracked. */
+  /**
+   * Quiet cancels skip completion/error callbacks and only reach
+   * `onDownloadDiscarded`. Returns false if untracked.
+   */
   async cancel(modId: string, notify = true) {
     const entry = this.pending.get(modId);
     if (entry && !notify) entry.quietCancels++;
@@ -160,7 +182,7 @@ export class DownloadQueue {
     if (!entry) return false;
     // Completion may enqueue another request while the cancellation IPC is pending.
     this.settle(modId, "cancelled", entry)?.onError(
-      new Error("Download cancelled"),
+      new DownloadCancelledError(),
     );
     return true;
   }
@@ -178,6 +200,10 @@ export class DownloadQueue {
     if (this.pending.get(modId) !== expected) return;
     this.pending.delete(modId);
     expected.attempt.finish(outcome);
-    return expected.quietCancels > 0 ? undefined : expected.mod;
+    if (expected.quietCancels > 0) {
+      notifyDownloadDiscarded(modId);
+      return;
+    }
+    return expected.mod;
   }
 }

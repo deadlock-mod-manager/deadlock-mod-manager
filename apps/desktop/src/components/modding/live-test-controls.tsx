@@ -48,6 +48,7 @@ export const LiveTestControls = ({ path }: { path: string }) => {
       recordBuild(started);
       void requestReception("change");
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).warn("Could not start the skin test bench");
       toast.error(t("skinBench.startFailed"), {
@@ -61,6 +62,7 @@ export const LiveTestControls = ({ path }: { path: string }) => {
     onSuccess: () => {
       void requestReception("change");
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).warn("Could not stop the skin test bench");
       toast.error(t("skinBench.stopFailed"), {

@@ -2,10 +2,8 @@ import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Progress } from "@deadlock-mods/ui/components/progress";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import { TriangleAlert } from "@deadlock-mods/ui/icons";
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   SettingRow,
@@ -13,14 +11,12 @@ import {
 } from "@/components/settings/setting-row";
 import { useMatchSync } from "@/hooks/use-match-sync";
 import {
-  matchSyncErrorMessage,
   rawErrorMessage,
   useMatchSyncToggle,
 } from "@/hooks/use-match-sync-toggle";
+import { DEFAULT_QUOTA_LIMIT } from "@/lib/match-sync/constants";
 import { cn } from "@/lib/utils";
 
-// Mirrors the backend's FETCH_QUOTA_LIMIT; used only until `status.accounts` loads.
-const DEFAULT_QUOTA_LIMIT = 40;
 const FULL_SYNC_DESCRIPTION_ID = "match-sync-full-sync-description";
 
 export const MatchSyncSettings = () => {
@@ -43,36 +39,6 @@ export const MatchSyncSettings = () => {
     setConsent,
     setEnabled,
   });
-
-  // Announce the outcome once a full sync finishes (esp. hitting the daily limit).
-  const wasRunning = useRef(false);
-  useEffect(() => {
-    if (!progress) {
-      return;
-    }
-    const justFinished = wasRunning.current && !progress.progress.running;
-    wasRunning.current = progress.progress.running;
-    if (!justFinished) {
-      return;
-    }
-    const limit =
-      status?.accounts.find((a) => a.accountName === progress.accountName)
-        ?.quotaLimit ?? DEFAULT_QUOTA_LIMIT;
-    if (progress.progress.rateLimited && progress.progress.fetched === 0) {
-      toast.warning(t("matchSync.fullSync.rateLimited"));
-    } else if (progress.progress.quotaReached) {
-      toast.info(
-        t("matchSync.fullSync.doneQuota", {
-          fetched: progress.progress.fetched,
-          limit,
-        }),
-      );
-    } else if (progress.progress.fetched > 0) {
-      toast.success(
-        t("matchSync.fullSync.done", { fetched: progress.progress.fetched }),
-      );
-    }
-  }, [progress, status, t]);
 
   if (isError) {
     return (
@@ -112,15 +78,6 @@ export const MatchSyncSettings = () => {
   const activeRemaining = progress?.progress.quotaRemaining ?? 0;
   const quotaUsedPct =
     activeLimit > 0 ? ((activeLimit - activeRemaining) / activeLimit) * 100 : 0;
-
-  const handleStartFullSync = async () => {
-    try {
-      await startFullSync.mutateAsync();
-      toast.success(t("matchSync.fullSync.started"));
-    } catch (error) {
-      toast.error(matchSyncErrorMessage(error, t));
-    }
-  };
 
   return (
     <div className='flex flex-col gap-4'>
@@ -166,13 +123,10 @@ export const MatchSyncSettings = () => {
                       checked={!account.excluded}
                       disabled={running || setAccountExcluded.isPending}
                       onCheckedChange={(checked) =>
-                        setAccountExcluded.mutate(
-                          { accountId: account.accountId, excluded: !checked },
-                          {
-                            onError: (error) =>
-                              toast.error(matchSyncErrorMessage(error, t)),
-                          },
-                        )
+                        setAccountExcluded.mutate({
+                          accountId: account.accountId,
+                          excluded: !checked,
+                        })
                       }
                     />
                     <span
@@ -221,8 +175,8 @@ export const MatchSyncSettings = () => {
               ) : (
                 <Button
                   aria-describedby={FULL_SYNC_DESCRIPTION_ID}
-                  disabled={allQuotaExhausted}
-                  onClick={handleStartFullSync}
+                  disabled={allQuotaExhausted || startFullSync.isPending}
+                  onClick={() => startFullSync.mutate()}
                   size='sm'>
                   {t("matchSync.fullSync.button")}
                 </Button>

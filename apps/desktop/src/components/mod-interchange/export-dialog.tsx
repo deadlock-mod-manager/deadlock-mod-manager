@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
 import { Progress } from "@deadlock-mods/ui/components/progress";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { CheckCircle, FolderOpen, Upload } from "@deadlock-mods/ui/icons";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -19,7 +18,6 @@ import {
   type ExportSelection,
   useExportInterchangeBundle,
 } from "@/hooks/use-mod-interchange";
-import { getErrorMessage } from "@/lib/errors";
 import type {
   InterchangeExportReport,
   InterchangeProgress,
@@ -66,13 +64,7 @@ export const ExportDialog = ({ open, onOpenChange }: ExportDialogProps) => {
     if (typeof destination !== "string") return;
     exportBundle.mutate(
       { destinationDir: destination, selection, onProgress: setProgress },
-      {
-        onSuccess: setReport,
-        onError: (error) =>
-          toast.error(
-            t("interchange.exportFailed", { error: getErrorMessage(error) }),
-          ),
-      },
+      { onSuccess: setReport },
     );
   };
 

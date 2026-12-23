@@ -2,6 +2,7 @@
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/sora";
 @import "@deadlock-mods/ui/styles/sonner";
+@import "./components/toasts/mod-toast-cover.css";
 @import "./plugins/themes/pre-defined/remlock/remlock.css";
 @import "./plugins/themes/pre-defined/oled/oled.css";
 @import "./plugins/themes/pre-defined/gridline/gridline.css";

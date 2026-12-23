@@ -22,6 +22,7 @@ export const GameGuardToggle = () => {
     onSuccess: (_, enabled) => {
       setBlockActionsWhileGameRunning(enabled);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).error("Failed to sync the game guard setting");
       toast.error(t("settings.gameGuardSyncFailed"));

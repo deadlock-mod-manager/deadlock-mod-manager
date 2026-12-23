@@ -22,6 +22,7 @@ export const SegmentedDownloadsToggle = () => {
     onSuccess: (_, enabled) => {
       setSegmentedDownloads(enabled);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger
         .withError(error)

@@ -23,6 +23,8 @@ import { useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { syncProxyConfigToBackend } from "@/lib/proxy";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -92,10 +94,12 @@ export const ProxySettings = () => {
     onSuccess: () => {
       toast.success(t("settings.proxySaved"));
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
-      toast.error(
-        t("settings.proxySaveFailed", { error: (error as Error).message }),
-      );
+      logger.withError(error).error("Failed to save proxy settings");
+      toast.error(t("settings.proxySaveError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
@@ -113,10 +117,12 @@ export const ProxySettings = () => {
     onSuccess: (latency) => {
       toast.success(t("settings.proxyTestSuccess", { latency }));
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
-      toast.error(
-        t("settings.proxyTestFailed", { error: (error as Error).message }),
-      );
+      logger.withError(error).warn("Proxy connection test failed");
+      toast.error(t("settings.proxyTestError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

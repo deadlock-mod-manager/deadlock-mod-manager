@@ -4,30 +4,40 @@ import {
   nativeManualFileTree,
   nativeComponentDownloads,
 } from "@/lib/mods/native-update-selection";
+import type { ModDto } from "@deadlock-mods/shared";
 import { analytics } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
 import { isTauriError } from "@/types/tauri";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DownloadProgressEvent } from "@/lib/download/manager";
 import logger from "@/lib/logger";
+import { getErrorMessage } from "@/lib/errors";
+import { getBatchUpdateFailure } from "@/lib/mods/batch-update-failures";
 import { applyDownloadProgress } from "@/lib/mods/batch-update-progress";
+import {
+  followBatchUpdate,
+  showBatchUpdateComplete,
+  showBatchUpdateReview,
+} from "@/lib/mods/batch-update-toast";
 import { usePersistedStore } from "@/lib/store";
 import { BatchUpdateResultSchema } from "@/lib/validation/batch-update";
 import type { BackupMode } from "@/types/backup";
 import type {
+  BatchUpdateOutcome,
+  PendingUpdateSelection,
+} from "@/types/batch-update";
+import type {
   BatchUpdateProgressEvent,
-  BatchUpdateResult,
   ModDownloadItem,
   ModUpdateCandidate,
-  PendingSelection,
   ProfileImportMod,
   UpdatableMod,
 } from "@/types/mods";
 import { ModStatus } from "@/types/mods";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 
 export const backsUpUpdate = (mode: BackupMode, modCount: number) =>
   mode === "always" || (mode === "batch" && modCount > 1);
@@ -79,11 +89,21 @@ const listenForUpdateProgress = async () => {
   };
 };
 
-export const useBatchUpdate = () => {
+/**
+ * `dialogOpen` says whether the user can see the run. A run whose dialog is
+ * closed reports in a toast instead.
+ */
+export const useBatchUpdate = (
+  dialogOpen: boolean,
+  initialSelections: PendingUpdateSelection[] = [],
+) => {
   const [updatableMods, setUpdatableMods] = useState<UpdatableMod[]>([]);
-  const [pendingSelections, setPendingSelections] = useState<
-    (PendingSelection & { target: UpdatableMod })[]
-  >([]);
+  const [pendingSelections, setPendingSelections] = useState(initialSelections);
+  const isDialogOpen = useRef(dialogOpen);
+  const isMounted = useRef(false);
+  const progressToast = useRef<ReturnType<typeof followBatchUpdate> | null>(
+    null,
+  );
   const { t } = useTranslation();
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
   const setInstalledVpks = usePersistedStore((state) => state.setInstalledVpks);
@@ -101,6 +121,22 @@ export const useBatchUpdate = () => {
   const setUpdateProgress = usePersistedStore(
     (state) => state.setBatchUpdateProgress,
   );
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    isDialogOpen.current = dialogOpen;
+    progressToast.current?.sync();
+    return () => {
+      isDialogOpen.current = false;
+      progressToast.current?.sync();
+    };
+  }, [dialogOpen]);
 
   const prepareUpdates = useCallback((updates: ModUpdateCandidate[]) => {
     const localMods = usePersistedStore.getState().localMods;
@@ -216,11 +252,14 @@ export const useBatchUpdate = () => {
    * VPK choice, including ones from earlier runs. */
   const executeBatchUpdate = async (
     targets: UpdatableMod[],
-  ): Promise<BatchUpdateResult> => {
+  ): Promise<BatchUpdateOutcome> => {
     const originalMods = usePersistedStore.getState().localMods;
     const previousStatuses = new Map(
       originalMods.map((mod) => [mod.remoteId, mod.status]),
     );
+    // An update leaves each mod on or off as it was, whether it worked or not.
+    const isOn = (mod: ModDto) =>
+      previousStatuses.get(mod.remoteId) === ModStatus.Installed;
     const activeProfile = getActiveProfile();
     const profileFolder = activeProfile?.folderName ?? "";
 
@@ -235,6 +274,13 @@ export const useBatchUpdate = () => {
     const attempt = analytics.start("mod_update", {
       mod_count: targets.length,
     });
+    const targetMods = targets.map((target) => target.mod);
+    const follower = followBatchUpdate(
+      targetMods,
+      () => isDialogOpen.current,
+      t,
+    );
+    progressToast.current = follower;
 
     try {
       setUpdateProgress({
@@ -362,6 +408,9 @@ export const useBatchUpdate = () => {
         }),
       ];
       setPendingSelections(selectionRequired);
+      const outcome = { ...result, selectionRequired };
+      // A page that is still there asks for the VPKs itself, open dialog or not.
+      const unasked = isMounted.current ? [] : selectionRequired;
       if (result.failed.length > 0) {
         logger
           .withMetadata({
@@ -369,18 +418,51 @@ export const useBatchUpdate = () => {
             succeeded: result.succeeded.length,
           })
           .warn("Some mods failed to update");
-      } else if (selectionRequired.length === 0) {
-        toast.success(t("myMods.batchUpdate.complete"));
       }
-      return { ...result, selectionRequired };
+      if (
+        !isDialogOpen.current &&
+        (result.failed.length > 0 || unasked.length > 0)
+      ) {
+        const review = {
+          targets,
+          result: { ...outcome, selectionRequired: unasked },
+        };
+        follower.finish(() =>
+          showBatchUpdateReview(review, undefined, isOn, t),
+        );
+      } else if (result.failed.length === 0 && selectionRequired.length === 0) {
+        follower.finish(() => showBatchUpdateComplete(targetMods, isOn, t));
+      } else {
+        follower.finish();
+      }
+      return outcome;
     } catch (error) {
       attempt.finish(
         failureOutcome(isTauriError(error) ? error.kind : undefined),
       );
       logger.withError(error).error("Batch mod update failed");
+      if (isDialogOpen.current || isGameRunningError(error)) {
+        follower.finish();
+      } else {
+        const { localMods, profiles } = usePersistedStore.getState();
+        const failure = getBatchUpdateFailure(
+          error,
+          localMods,
+          Object.values(profiles),
+        );
+        follower.finish(() =>
+          showBatchUpdateReview(
+            { targets, failure },
+            getErrorMessage(error),
+            isOn,
+            t,
+          ),
+        );
+      }
       throw error;
     } finally {
       stopListening();
+      progressToast.current = null;
       setUpdateProgress(null);
       // A failed update leaves the previous install in place, but the download
       // events already moved these mods to Downloading/Extracting.

@@ -1,8 +1,7 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
 import { getMod, getModDownloads } from "@/lib/api-client";
@@ -15,11 +14,14 @@ import {
 } from "@/lib/mods/analyzed-files";
 import { notifyRemovedMods } from "@/lib/mods/missing-vpks";
 import { invalidateModHealth } from "@/lib/mods/mod-health-queries";
-import { analyzeLocalAddons } from "@/lib/tauri-commands";
+import {
+  ANALYSIS_TOAST_ID,
+  analyzeWithProgressToast,
+} from "@/lib/mods/addon-analysis-toast";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import type { AnalysisTarget } from "@/lib/store/slices/mods";
-import type { AddonAnalysisProgress, ModDownloadItem } from "@/types/mods";
+import type { ModDownloadItem } from "@/types/mods";
 import { getErrorMessage } from "@/lib/errors";
 import type { ProfileId } from "@/types/profiles";
 
@@ -28,8 +30,6 @@ export const useAddonAnalysis = () => {
   const queryClient = useQueryClient();
   const { analytics } = useAnalyticsContext();
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
-  const [progress, setProgress] = useState<AddonAnalysisProgress | null>(null);
-  const [showProgressToast, setShowProgressToast] = useState(false);
   const [analysisStartTime, setAnalysisStartTime] = useState<number | null>(
     null,
   );
@@ -56,38 +56,8 @@ export const useAddonAnalysis = () => {
   );
   const setInstalledVpks = usePersistedStore((state) => state.setInstalledVpks);
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-
-    const setupListener = async () => {
-      unlisten = await listen<AddonAnalysisProgress>(
-        "addon-analysis-progress",
-        (event) => {
-          const progressData = event.payload;
-          setProgress(progressData);
-          setShowProgressToast(true);
-
-          if (progressData.step === "complete") {
-            // Hide progress toast after a longer delay when complete
-            setTimeout(() => {
-              setShowProgressToast(false);
-              setProgress(null);
-            }, 3000); // 3 seconds to let user see completion
-          }
-        },
-      );
-    };
-
-    setupListener();
-
-    return () => {
-      if (unlisten) {
-        unlisten();
-      }
-    };
-  }, []);
-
   const { mutate: analyzeAddons, isPending } = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: async ({
       profileFolder,
     }: {
@@ -108,12 +78,11 @@ export const useAddonAnalysis = () => {
           .info("Skipped addon analysis: the active profile changed");
         return null;
       }
-      return analyzeLocalAddons(profileFolder);
+      return analyzeWithProgressToast(profileFolder, t);
     },
     onSuccess: async (data, { profileFolder, profileId }) => {
       if (!data) {
-        setShowProgressToast(false);
-        setProgress(null);
+        toast.dismiss(ANALYSIS_TOAST_ID);
         return;
       }
       setAnalysisResult(data);
@@ -163,16 +132,12 @@ export const useAddonAnalysis = () => {
           }
           // Reconciliation drops its restore when the library changed meanwhile
           // (switching profiles and back, a download finishing).
-          const description = t("addons.restoreFromRecordsInterrupted");
           registrationErrors.push(
             t("addons.registrationErrorDetail", {
               modName: remoteId,
-              error: description,
+              error: t("addons.restoreFromRecordsInterrupted"),
             }),
           );
-          toast.error(t("addons.registrationError", { modName: remoteId }), {
-            description,
-          });
           continue;
         }
         // Only files the game loads become the mod's enabled files; its
@@ -269,16 +234,12 @@ export const useAddonAnalysis = () => {
           }
         } catch (error) {
           const modName = groupAddons[0].matchInfo?.modName ?? remoteId;
-          const description = getErrorMessage(error);
           registrationErrors.push(
             t("addons.registrationErrorDetail", {
               modName,
-              error: description,
+              error: getErrorMessage(error),
             }),
           );
-          toast.error(t("addons.registrationError", { modName }), {
-            description,
-          });
           logger
             .withMetadata({ remoteId })
             .withError(error)
@@ -316,6 +277,7 @@ export const useAddonAnalysis = () => {
             count: data.totalCount,
             errors: data.errors.length + registrationErrors.length,
           }),
+          { id: ANALYSIS_TOAST_ID },
         );
       } else {
         // Show different messages based on what happened
@@ -326,6 +288,7 @@ export const useAddonAnalysis = () => {
               count: data.totalCount,
               identified: processedIdentifiedCount,
             }),
+            { id: ANALYSIS_TOAST_ID },
           );
         } else if (processedIdentifiedCount > 0 && !shouldShowDialog) {
           // All identified successfully
@@ -334,11 +297,13 @@ export const useAddonAnalysis = () => {
               count: data.totalCount,
               identified: processedIdentifiedCount,
             }),
+            { id: ANALYSIS_TOAST_ID },
           );
         } else {
           // No identification, but no errors
           toast.success(
             t("addons.analysisSuccess", { count: data.totalCount }),
+            { id: ANALYSIS_TOAST_ID },
           );
         }
       }
@@ -352,18 +317,19 @@ export const useAddonAnalysis = () => {
     onError: (error) => {
       logger.withError(error).error("Failed to analyze addons");
       toast.error(t("addons.analysisError"), {
+        id: ANALYSIS_TOAST_ID,
         description: getErrorMessage(error),
       });
-      setShowProgressToast(false);
-      setProgress(null);
     },
   });
 
   const startAnalysis = () => {
-    setShowProgressToast(true);
-    setProgress(null);
     setAnalysisStartTime(Date.now());
 
+    toast.loading(t("addons.analyzingLocal"), {
+      id: ANALYSIS_TOAST_ID,
+      description: t("progress.pleaseWait"),
+    });
     clearAnalysisDialog();
 
     analytics.trackAddonAnalysisStarted(0);
@@ -372,11 +338,6 @@ export const useAddonAnalysis = () => {
     const profileFolder = activeProfile?.folderName ?? null;
 
     analyzeAddons({ profileFolder, profileId: activeProfile?.id });
-  };
-
-  const dismissProgressToast = () => {
-    setShowProgressToast(false);
-    setProgress(null);
   };
 
   // Create a safe setDialogOpen that clears analysis when closing
@@ -390,14 +351,11 @@ export const useAddonAnalysis = () => {
   };
 
   return {
-    progress,
-    showProgressToast,
     analysisResult,
     analysisTarget,
     dialogOpen,
     setDialogOpen: safeSetDialogOpen,
     isPending,
     startAnalysis,
-    dismissProgressToast,
   };
 };

@@ -213,12 +213,7 @@ export const ImportWizardDialog = ({
           setStep(result.unrecognized.length > 0 ? "unrecognized" : "done");
           ledger.refetch();
         },
-        onError: (error) => {
-          toast.error(
-            t("interchange.importFailed", { error: getErrorMessage(error) }),
-          );
-          setStep("contents");
-        },
+        onError: () => setStep("contents"),
       },
     );
   };
@@ -235,7 +230,6 @@ export const ImportWizardDialog = ({
           const found = results.filter((r) => r.remoteId).length;
           toast.info(t("interchange.analyzeResult", { count: found }));
         },
-        onError: (error) => toast.error(getErrorMessage(error)),
       },
     );
 
@@ -255,7 +249,6 @@ export const ImportWizardDialog = ({
           setLinked((current) => ({ ...current, [mod.modId]: linkedName }));
           toast.success(t("interchange.linked", { name: linkedName }));
         },
-        onError: (error) => toast.error(getErrorMessage(error)),
       },
     );
   };

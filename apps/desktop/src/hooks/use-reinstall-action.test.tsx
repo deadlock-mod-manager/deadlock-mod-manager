@@ -17,8 +17,20 @@ const reinstallMod =
 
 mock.module("@/lib/analytics", () => ({ analytics: {} }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
+// What each toast on screen shows last, by id.
+const toasts = new Map<string, string>();
+const showToast =
+  (kind: string) =>
+  (title: string, { id = title }: { id?: string } = {}) =>
+    toasts.set(id, `${kind}: ${title}`);
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: { success: () => {}, error: () => {}, info: () => {} },
+  toast: {
+    loading: showToast("loading"),
+    success: showToast("success"),
+    error: showToast("error"),
+    info: showToast("info"),
+    dismiss: (id: string) => toasts.delete(id),
+  },
 }));
 mock.module("@/components/providers/alert-dialog", () => ({
   useConfirm: () => async () => true,
@@ -86,6 +98,7 @@ const storedStatus = () =>
     .localMods.find((entry) => entry.remoteId === stale.remoteId)?.status;
 
 afterEach(() => {
+  toasts.clear();
   reinstallMod.mockReset();
   isQueued.mockReset();
   isQueued.mockImplementation(() => false);
@@ -103,6 +116,24 @@ describe("reinstalling a mod with a stale download status", () => {
     await reinstall();
 
     expect(storedStatus()).toBe(ModStatus.Downloading);
+    expect([...toasts.values()]).toEqual([
+      `error: Failed to reinstall ${stale.name}`,
+    ]);
+  });
+
+  it("does not report a cancelled download as an error", async () => {
+    seedMods([stale]);
+    reinstallMod.mockImplementation(async (_mod, options) => {
+      options.onStep?.("downloading");
+      return { outcome: "failed", error: "Download cancelled" };
+    });
+
+    const reinstall = await renderReinstall();
+    await reinstall();
+
+    expect([...toasts.values()]).toEqual([
+      `info: Reinstall of ${stale.name} cancelled`,
+    ]);
   });
 
   it("clears the stale status before downloading again", async () => {

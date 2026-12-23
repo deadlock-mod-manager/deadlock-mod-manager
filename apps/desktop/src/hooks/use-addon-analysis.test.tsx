@@ -74,11 +74,18 @@ mock.module("@tauri-apps/api/core", () => ({
     return { replacedModIds: [], installOrder: null };
   },
 }));
+const tauriEvent = await import("@tauri-apps/api/event");
+mock.module("@tauri-apps/api/event", () => ({
+  ...tauriEvent,
+  listen: async () => () => {},
+}));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
   toast: {
     success: () => {},
     error: () => {},
     warning: () => {},
+    loading: () => {},
+    dismiss: () => {},
   },
 }));
 

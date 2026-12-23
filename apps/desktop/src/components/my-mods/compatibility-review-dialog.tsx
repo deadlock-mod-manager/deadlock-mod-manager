@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import { RepairPlanProgressStatus } from "@/components/mod-health/repair-plan-progress";
 import { invokeRepairPlan } from "@/hooks/use-mod-health";
 import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import {
   compatibilityResolutions,
   compatibilityRepairSummary,
@@ -129,7 +130,9 @@ export function CompatibilityReviewDialog({
       onApplied?.();
       onOpenChange(false);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
+      logger.withError(error).error("Failed to apply the compatibility fix");
       toast.error(t("modOrdering.localization.applyFailed"), {
         description: getErrorMessage(error),
       });

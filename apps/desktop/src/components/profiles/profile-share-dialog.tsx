@@ -44,6 +44,7 @@ export const ProfileShareDialog = () => {
   );
 
   const { mutate, isPending } = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: async (params: {
       hardwareId: string;
       name: string;

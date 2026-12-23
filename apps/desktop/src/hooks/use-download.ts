@@ -7,15 +7,20 @@ import { modEntryPoint } from "@/lib/analytics/client";
 import type { ModEntryPoint } from "@/lib/analytics/schema";
 import { useTranslation } from "react-i18next";
 import { detectHeroForMod } from "@/hooks/use-hero-detection";
+import { clearFailedDownload } from "@/lib/download/clear-failed-download";
 import { downloadManager } from "@/lib/download/manager";
-import { DownloadAlreadyQueuedError } from "@/lib/download/queue";
+import {
+  DownloadAlreadyQueuedError,
+  DownloadCancelledError,
+} from "@/lib/download/queue";
 import { getErrorMessage } from "@/lib/errors";
+import { createModToast } from "@/lib/mods/mod-toast";
 import { getQueuedDownloads } from "@/lib/mods/mod-variants";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod, selectStoreFilters } from "@/lib/store/selectors";
-import { type ModDownloadItem, ModStatus } from "@/types/mods";
-import { invokeGuarded } from "@/lib/game-guard";
+import { type ModDownloadItem, ModStatus, type Progress } from "@/types/mods";
+import { isGameRunningError } from "@/lib/game-guard";
 import {
   getNativeSourceMod,
   getNativeSourceRecord,
@@ -37,7 +42,10 @@ type QueueModDownloadOptions = {
   analyticsOperationKind?: "download" | "retry";
   /** Marks the mod as a squad download nobody accepted yet. */
   forSquad?: boolean;
+  onProgress?: (progress: Progress) => void;
   onComplete?: () => void;
+  /** The user cancelled the download, which is not an error to report. */
+  onCancel?: () => void;
   onError?: (error: Error) => void;
 };
 
@@ -52,7 +60,9 @@ export const queueModDownload = (
   {
     allFiles,
     profileFolder,
+    onProgress,
     onComplete,
+    onCancel,
     onError,
     analyticsEntryPoint,
     analyticsOperationKind,
@@ -98,6 +108,7 @@ export const queueModDownload = (
     },
     onProgress: (progress) => {
       setModProgress(mod.remoteId, progress);
+      onProgress?.(progress);
     },
     onComplete: (path) => {
       logger
@@ -120,6 +131,10 @@ export const queueModDownload = (
     onError: (error) => {
       if (!(error instanceof DownloadAlreadyQueuedError)) {
         setModStatus(mod.remoteId, ModStatus.FailedToDownload);
+      }
+      if (error instanceof DownloadCancelledError) {
+        onCancel?.();
+        return;
       }
       onError?.(error);
     },
@@ -172,6 +187,11 @@ export const useDownload = (
       : localMod?.source
         ? { ...resolvedMod, source: localMod.source }
         : resolvedMod;
+    const modToast = createModToast(
+      `download:${mod.remoteId}`,
+      mod,
+      (localMod?.installedVpks?.length ?? 0) > 0 ? "on" : "off",
+    );
     return queueModDownload(downloadMod, selectedFiles, {
       allFiles,
       profileFolder,
@@ -187,16 +207,18 @@ export const useDownload = (
         ),
       onComplete: () => {
         setIsDialogOpen(false);
-        toast.success(t("downloads.downloadComplete", { name: mod.name }));
+        modToast.succeeded(t("downloads.downloadComplete", { name: mod.name }));
       },
+      onCancel: () => setIsDialogOpen(false),
       onError: (error) => {
-        toast.error(
-          t("downloads.downloadError", {
-            name: mod.name,
-            message: error.message,
-          }),
-        );
         setIsDialogOpen(false);
+        if (error instanceof DownloadAlreadyQueuedError) {
+          toast.info(error.message);
+          return;
+        }
+        modToast.failed(t("downloads.downloadFailed", { name: mod.name }), {
+          description: error.message,
+        });
       },
     });
   };
@@ -250,24 +272,6 @@ export const useDownload = (
     setNativeSelection(null);
   };
 
-  const pauseDownload = () => {
-    if (mod) {
-      downloadManager.pauseDownload(mod.remoteId).catch((err) => {
-        const message = err instanceof Error ? err.message : String(err);
-        toast.error(t("downloads.pauseError", { message }));
-      });
-    }
-  };
-
-  const resumeDownload = () => {
-    if (mod) {
-      downloadManager.resumeDownload(mod.remoteId).catch((err) => {
-        const message = err instanceof Error ? err.message : String(err);
-        toast.error(t("downloads.resumeError", { message }));
-      });
-    }
-  };
-
   /**
    * Starts the download over from nothing. What a failed attempt leaves on disk
    * - a truncated archive, a stale `.partial`, a half-extracted folder - is what
@@ -303,13 +307,7 @@ export const useDownload = (
     setModStatus(mod.remoteId, ModStatus.Downloading);
     const profileFolder = getActiveProfile()?.folderName ?? null;
     try {
-      if ((localMod?.installedVpks?.length ?? 0) === 0) {
-        await invokeGuarded("purge_mod", {
-          modId: mod.remoteId,
-          vpks: [],
-          profileFolder,
-        });
-      }
+      await clearFailedDownload(mod.remoteId, profileFolder);
       await downloadSelectedFiles(
         retryFiles,
         profileFolder,
@@ -317,13 +315,14 @@ export const useDownload = (
         "retry",
       );
     } catch (err) {
+      setModStatus(mod.remoteId, ModStatus.FailedToDownload);
+      if (isGameRunningError(err)) return;
       const message = getErrorMessage(err);
       logger
         .withMetadata({ mod: mod.remoteId })
         .withError(err instanceof Error ? err : new Error(message))
         .error("Failed to retry download");
-      setModStatus(mod.remoteId, ModStatus.FailedToDownload);
-      toast.error(t("downloads.retryError", { message }));
+      toast.error(t("downloads.retryFailed"), { description: message });
     }
   };
 
@@ -331,8 +330,6 @@ export const useDownload = (
     download: initiateDownload,
     retryDownload,
     downloadSelectedFiles,
-    pauseDownload,
-    resumeDownload,
     closeDialog: () => setIsDialogOpen(false),
     localMod,
     isDialogOpen,

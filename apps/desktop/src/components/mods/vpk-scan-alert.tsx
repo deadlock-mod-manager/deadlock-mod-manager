@@ -13,6 +13,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { deleteProfileVpk, showProfileVpkInFolder } from "@/lib/tauri-commands";
+import { isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import {
   getVpkScanFingerprint,
@@ -47,20 +48,25 @@ export const VpkScanAlert = ({
       const results = await Promise.allSettled(
         vpks.map((vpk) => deleteProfileVpk(vpk, activeProfileFolder)),
       );
-      const failed = results.filter((r) => r.status === "rejected");
-      return { total: vpks.length, failedCount: failed.length };
+      const deletedCount = results.filter(
+        (r) => r.status === "fulfilled",
+      ).length;
+      const failed = results.some(
+        (r) => r.status === "rejected" && !isGameRunningError(r.reason),
+      );
+      return { deletedCount, failed };
     },
-    onSuccess: async ({ total, failedCount }) => {
-      const deletedCount = total - failedCount;
-      if (failedCount === 0) {
+    onSuccess: async ({ deletedCount, failed }) => {
+      if (failed) {
+        toast.error(t("mods.vpkScanAlert.deleteAllError"));
+      } else if (deletedCount > 0) {
         toast.success(
           t("mods.vpkScanAlert.deleteAllSuccess", { count: deletedCount }),
         );
-      } else {
-        toast.error(t("mods.vpkScanAlert.deleteAllError"));
       }
       await refetch();
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).error("Failed to delete all rogue VPKs");
       toast.error(t("mods.vpkScanAlert.deleteAllError"));
@@ -119,6 +125,7 @@ export const VpkScanAlert = ({
       toast.success(t("mods.vpkScanAlert.deleteSuccess", { name: vpk }));
       await refetch();
     } catch (error) {
+      if (isGameRunningError(error)) return;
       logger.withError(error).error("Failed to delete VPK");
       toast.error(t("mods.vpkScanAlert.deleteError", { name: vpk }));
     } finally {

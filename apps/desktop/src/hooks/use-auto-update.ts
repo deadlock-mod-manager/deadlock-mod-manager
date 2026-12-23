@@ -4,7 +4,6 @@ import { isAutoUpdateDisabled, isFlatpak } from "@/lib/tauri-commands";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import useUpdateManager from "./use-update-manager";
-import { showAppUpdateError } from "@/lib/app-update-notifications";
 
 const logger = createLogger("auto-update");
 
@@ -74,13 +73,19 @@ export const useAutoUpdate = (integrationEnabled = true) => {
     try {
       await updateManager.updateAndRelaunch();
     } catch (error) {
-      showAppUpdateError(error instanceof Error ? error : null);
+      logger.withError(error).warn("Update from the launch dialog failed");
+    } finally {
       setShowUpdateDialog(false);
       updateManager.reset();
     }
   };
 
   const handleDismiss = () => {
+    if (updateManager.isDownloading) {
+      setShowUpdateDialog(false);
+      updateManager.continueInToast();
+      return;
+    }
     analytics.track("update_dismissed", {
       target_version: updateManager.update?.version,
       entry_point: "update_dialog",

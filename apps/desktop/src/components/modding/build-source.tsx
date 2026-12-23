@@ -8,6 +8,7 @@ import { useSearchParams } from "react-router";
 import { useFileDrop } from "@/hooks/use-file-drop";
 import { VPK_PATTERN } from "@/lib/file-patterns";
 import { getSourceFilePath } from "@/lib/file-utils";
+import logger from "@/lib/logger";
 import { selectBuild } from "@/lib/modding";
 import { useSkinBench } from "@/lib/squads/skin-bench";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,11 @@ export const BuildSource = ({
     onSuccess: (file) => {
       if (file) choose(file);
     },
-    onError: () => toast.error(t("modding.pickFailed")),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to open the file picker");
+      toast.error(t("modding.pickFailed"));
+    },
   });
   const { dragHandlers, isDragging } = useFileDrop(
     (source) => {

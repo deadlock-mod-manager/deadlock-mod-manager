@@ -1,5 +1,4 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { Progress } from "@deadlock-mods/ui/components/progress";
 import {
   Select,
   SelectContent,
@@ -25,22 +24,22 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { RestoreBackupDialog } from "@/components/settings/restore-backup-dialog";
 import { SettingRow } from "@/components/settings/setting-row";
+import { useAddonsBackups } from "@/hooks/use-addons-backups";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import {
-  type AddonsBackup,
   BACKUP_MODES,
   type BackupMode,
   type RestoredBackup,
   type RestoreStrategy,
 } from "@/types/backup";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import { unresolvedNativeProvenance } from "@/lib/mods/native-provenance";
 
 const formatFileSize = (bytes: number): string => {
@@ -55,14 +54,6 @@ const formatDate = (timestamp: number): string => {
   const date = new Date(timestamp * 1000);
   return date.toLocaleString();
 };
-
-interface BackupProgress {
-  stage: string;
-  progress: number;
-  message: string;
-  vpk_count?: number;
-  filename?: string;
-}
 
 const MAX_BACKUP_OPTIONS = [
   { value: "1", label: "1" },
@@ -86,14 +77,10 @@ const RESTORE_TOAST_ID = "restore-addons-backup";
 export const AddonsBackupManagement = () => {
   const { t } = useTranslation();
   const confirm = useConfirm();
-  const [backups, setBackups] = useState<AddonsBackup[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const { backups, isLoading, loadFailed, reload, createBackup, isCreating } =
+    useAddonsBackups();
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
   const [selectedBackup, setSelectedBackup] = useState<string | null>(null);
-  const [backupProgress, setBackupProgress] = useState<BackupProgress | null>(
-    null,
-  );
   const backupMode = usePersistedStore((state) => state.backupMode);
   const setBackupMode = usePersistedStore((state) => state.setBackupMode);
   const maxBackupCount = usePersistedStore((state) => state.maxBackupCount);
@@ -108,49 +95,6 @@ export const AddonsBackupManagement = () => {
   );
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
 
-  const loadBackups = useCallback(async () => {
-    try {
-      setLoading(true);
-      const backupList = await invoke<AddonsBackup[]>("list_addons_backups");
-      setBackups(backupList);
-      logger.withMetadata({ count: backupList.length }).info("Loaded backups");
-    } catch (error) {
-      logger.withError(error).error("Failed to load backups");
-      toast.error(t("settings.backupDeleteFailed"));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    loadBackups();
-  }, [loadBackups]);
-
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-
-    const setupProgressListener = async () => {
-      unlisten = await listen<BackupProgress>("backup-progress", (event) => {
-        setBackupProgress(event.payload);
-
-        if (event.payload.stage === "completed") {
-          setCreating(false);
-          setBackupProgress(null);
-          toast.success(t("settings.backupCreated"));
-          loadBackups();
-        }
-      });
-    };
-
-    setupProgressListener();
-
-    return () => {
-      if (unlisten) {
-        unlisten();
-      }
-    };
-  }, [t, loadBackups]);
-
   const handleCreateBackup = async () => {
     if (maxBackupCount > 0 && backups.length >= maxBackupCount) {
       const confirmed = await confirm({
@@ -163,19 +107,7 @@ export const AddonsBackupManagement = () => {
       if (!confirmed) return;
     }
 
-    try {
-      setCreating(true);
-      setBackupProgress(null);
-      const backup = await invoke<AddonsBackup>("create_addons_backup", {
-        maxBackups: maxBackupCount,
-      });
-      logger.withMetadata({ backup }).info("Backup created");
-    } catch (error) {
-      setCreating(false);
-      setBackupProgress(null);
-      logger.withError(error).error("Failed to create backup");
-      toast.error(t("settings.backupCreationFailed"));
-    }
+    createBackup(maxBackupCount);
   };
 
   const handleRestoreBackup = (fileName: string) => {
@@ -242,14 +174,14 @@ export const AddonsBackupManagement = () => {
         .withMetadata({ fileName: selectedBackup, strategy })
         .info("Backup restored");
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      logger
-        .withError(error instanceof Error ? error : new Error(errorMessage))
-        .error("Failed to restore backup");
+      logger.withError(error).error("Failed to restore backup");
+      if (isGameRunningError(error)) {
+        toast.dismiss(RESTORE_TOAST_ID);
+        return;
+      }
       toast.error(t("settings.backupRestoreFailed"), {
         id: RESTORE_TOAST_ID,
-        description: errorMessage,
+        description: getErrorMessage(error),
       });
     } finally {
       setSelectedBackup(null);
@@ -268,10 +200,12 @@ export const AddonsBackupManagement = () => {
       await invoke("delete_addons_backup", { fileName });
       toast.success(t("settings.backupDeleted"));
       logger.withMetadata({ fileName }).info("Backup deleted");
-      await loadBackups();
+      await reload();
     } catch (error) {
       logger.withError(error).error("Failed to delete backup");
-      toast.error(t("settings.backupDeleteFailed"));
+      toast.error(t("settings.backupDeleteFailed"), {
+        description: getErrorMessage(error),
+      });
     }
   };
 
@@ -295,7 +229,7 @@ export const AddonsBackupManagement = () => {
         });
         if (pruned > 0) {
           toast.success(t("settings.backupsPruned", { count: pruned }));
-          await loadBackups();
+          await reload();
         }
       } catch (error) {
         logger.withError(error).error("Failed to prune backups");
@@ -306,10 +240,23 @@ export const AddonsBackupManagement = () => {
   const totalSize = backups.reduce((sum, backup) => sum + backup.file_size, 0);
 
   const renderBackupList = () => {
-    if (loading) {
+    if (isLoading) {
       return (
         <div className='flex items-center justify-center py-8'>
           <div className='text-muted-foreground'>{t("common.loading")}...</div>
+        </div>
+      );
+    }
+
+    if (loadFailed) {
+      return (
+        <div className='flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-12'>
+          <p className='text-muted-foreground' role='alert'>
+            {t("settings.backupListFailed")}
+          </p>
+          <Button onClick={() => void reload()} size='sm' variant='outline'>
+            {t("common.retry")}
+          </Button>
         </div>
       );
     }
@@ -455,7 +402,7 @@ export const AddonsBackupManagement = () => {
       <div className='flex items-center justify-between'>
         <div className='flex items-center gap-4'>
           <Button
-            disabled={creating}
+            disabled={isCreating}
             onClick={handleCreateBackup}
             variant='default'>
             <PlusIcon className='h-4 w-4' />
@@ -474,25 +421,6 @@ export const AddonsBackupManagement = () => {
           </div>
         )}
       </div>
-
-      {backupProgress && (
-        <div className='space-y-2 rounded-lg border bg-card p-4'>
-          <div className='flex items-center justify-between'>
-            <span className='text-sm font-medium'>
-              {backupProgress.message.startsWith("settings.")
-                ? t(backupProgress.message.replace("settings.", ""))
-                : backupProgress.message}
-              {backupProgress.vpk_count &&
-                ` (${backupProgress.vpk_count} VPK files)`}
-              {backupProgress.filename && `: ${backupProgress.filename}`}
-            </span>
-            <span className='text-muted-foreground text-sm'>
-              {backupProgress.progress}%
-            </span>
-          </div>
-          <Progress value={backupProgress.progress} className='h-2' />
-        </div>
-      )}
 
       {renderBackupList()}
 

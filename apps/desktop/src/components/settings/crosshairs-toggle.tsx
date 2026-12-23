@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { isTauriError } from "@/types/tauri";
@@ -42,13 +43,16 @@ export const CrosshairsToggle = ({
       }
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
       if (isTauriError(error) && error.kind === "gameRunning") {
         toast.error(t("crosshairs.stopGameBeforeChange"));
         return;
       }
-      toast.error(t("crosshairs.toggleError"));
+      toast.error(t("crosshairs.toggleError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

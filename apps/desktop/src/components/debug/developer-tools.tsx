@@ -53,7 +53,6 @@ export const DeveloperTools = () => {
         usePersistedStore.setState({ matchSyncPromptDismissed: false });
       }
     },
-    onError: (error) => toast.error(String(error)),
   });
   // No status forces the consent dialog even if consent was already given.
   const triggerMatchSyncConsent = useMatchSyncToggle({

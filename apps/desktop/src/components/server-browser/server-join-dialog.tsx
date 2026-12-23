@@ -21,7 +21,7 @@ import {
   SignInIcon,
 } from "@phosphor-icons/react";
 import type { TFunction } from "i18next";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MultiFileDownloadDialog } from "@/components/downloads/multi-file-download-dialog";
 import {
@@ -32,6 +32,7 @@ import {
 import { useJoinServer } from "@/hooks/use-join-server";
 import { useServerJoin } from "@/hooks/use-server-join";
 import { isStagingActive, useServerStage } from "@/hooks/use-server-stage";
+import { getErrorMessage } from "@/lib/errors";
 import { formatSize } from "@/lib/utils";
 import RequirementRow from "./server-join/requirement-row";
 
@@ -98,7 +99,18 @@ const ServerJoinDialog = ({
   const { t } = useTranslation();
   const join = useServerJoin(server);
   const stager = useServerStage();
-  const joinMutation = useJoinServer(server, stager);
+  // An error shows in this dialog, unless it closed or its page is gone.
+  const visible = useRef(false);
+  useEffect(() => {
+    visible.current = open;
+    return () => {
+      visible.current = false;
+    };
+  }, [open]);
+  const cancelled = useRef(false);
+  const { join: joinMutation, closingGame } = useJoinServer(stager, {
+    hidesErrorToast: () => visible.current || cancelled.current,
+  });
   const [password, setPassword] = useState("");
   const [keepActiveProfile, setKeepActiveProfile] = useState(false);
   const downloadingContent =
@@ -158,8 +170,10 @@ const ServerJoinDialog = ({
   const needsMods = server.required_mods.length > 0 || server.managed_content;
 
   const handleJoin = () => {
+    cancelled.current = false;
     joinMutation.mutate(
       {
+        server,
         password,
         keepActiveProfile,
         requirements: join.requirements,
@@ -171,8 +185,22 @@ const ServerJoinDialog = ({
           onOpenChange(false);
           stager.reset();
         },
+        onError: () => {
+          if (cancelled.current) joinMutation.reset();
+        },
       },
     );
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next && !joinMutation.isPending) joinMutation.reset();
+    onOpenChange(next);
+  };
+
+  const handleCancel = () => {
+    cancelled.current = true;
+    handleOpenChange(false);
+    stager.reset();
   };
 
   const customDownloads = stager.state.pendingCustomDownloads;
@@ -186,7 +214,7 @@ const ServerJoinDialog = ({
     stager.state.phase !== "awaiting-mismatch-confirm";
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent className='max-w-xl'>
         <DialogHeader>
           <DialogTitle>{server.name}</DialogTitle>
@@ -387,20 +415,21 @@ const ServerJoinDialog = ({
         )}
         {busy && !downloadingContent && (
           <p className='text-xs text-muted-foreground'>
-            {stagingLabel ?? t("servers.join.launching")}
+            {closingGame
+              ? t("servers.join.stopping")
+              : (stagingLabel ?? t("servers.join.launching"))}
           </p>
         )}
-        {stager.state.phase === "error" && stager.state.error && (
-          <p className='text-xs text-red-400'>{stager.state.error}</p>
+        {joinMutation.isError && (
+          <p className='text-xs text-red-400' role='alert'>
+            {getErrorMessage(joinMutation.error)}
+          </p>
         )}
 
         <DialogFooter>
           <Button
             disabled={showCancelDisabled}
-            onClick={() => {
-              onOpenChange(false);
-              stager.reset();
-            }}
+            onClick={handleCancel}
             variant='ghost'>
             {t("common.cancel")}
           </Button>

@@ -143,6 +143,16 @@
   height: 18px;
 }
 
+/* An icon slot that holds artwork instead of an icon. */
+.dmm-toast:has([data-toast-cover]) [data-icon] {
+  width: 40px;
+  height: 40px;
+}
+
+.dmm-toast:has([data-toast-cover]):not(:has([data-description])) {
+  align-items: center;
+}
+
 .dmm-toast[data-type="success"] [data-icon] {
   color: var(--toast-good);
 }

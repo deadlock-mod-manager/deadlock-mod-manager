@@ -15,6 +15,8 @@ import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { SettingRow } from "@/components/settings/setting-row";
 import { UpdateChannelNotes } from "@/components/settings/update-channel-notes";
 import { UPDATE_CHANNEL_QUERY_KEY } from "@/lib/app-updates";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { setUpdateChannel } from "@/lib/tauri-commands";
 
@@ -39,8 +41,12 @@ export const UpdateChannelSelect = () => {
       queryClient.setQueryData(UPDATE_CHANNEL_QUERY_KEY, newChannel);
       toast.info(t("settings.updateChannelRestartRequired"));
     },
-    onError: () => {
-      toast.error(t("settings.updateChannelChangeFailed"));
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to change the update channel");
+      toast.error(t("settings.updateChannelChangeFailed"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

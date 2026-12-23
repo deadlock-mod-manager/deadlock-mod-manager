@@ -74,11 +74,10 @@ export const BrokenModDialog = ({
             setStep("submitted");
             toast.success(t("reports.reportSubmitted"));
           } else {
-            toast.error(response.error || t("reports.reportFailed"));
+            toast.error(t("reports.reportFailed"), {
+              description: response.error,
+            });
           }
-        },
-        onError: () => {
-          toast.error(t("reports.reportFailed"));
         },
       },
     );

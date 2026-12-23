@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { PROFILE_VPKS_QUERY_KEY } from "@/hooks/use-vpk-scan";
 import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { addLeftoverToLibrary } from "@/lib/mods/analysis-leftovers";
 import { usePersistedStore } from "@/lib/store";
@@ -50,7 +51,9 @@ export const AddonFileActions = ({
       fileRemoved();
       toast.success(t("addons.fileActions.deleted", { name }));
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger
         .withMetadata({ locator: addon.locator })
         .withError(error)
@@ -77,7 +80,9 @@ export const AddonFileActions = ({
         },
       });
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger
         .withMetadata({ locator: addon.locator })
         .withError(error)
@@ -94,6 +99,7 @@ export const AddonFileActions = ({
     onSuccess: (modName) => {
       toast.success(t("addons.fileActions.added", { name: modName }));
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger
         .withMetadata({ remoteId: leftoverOf })

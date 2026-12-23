@@ -2,6 +2,7 @@ import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { type BulkActionRecap, runBulkModAction } from "@/lib/mods/bulk-action";
 import { setBulkActionRecap } from "@/lib/mods/bulk-action-recaps";
@@ -101,9 +102,12 @@ export const useDisableAllMods = () => {
         ),
       );
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("mods.disableError"));
+      toast.error(t("mods.disableError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 

@@ -20,7 +20,7 @@ import {
 } from "@tanstack/react-query";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { invoke } from "@tauri-apps/api/core";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ErrorBoundary from "@/components/shared/error-boundary";
 import { useCrosshairSearch } from "@/hooks/use-crosshair-search";
@@ -47,10 +47,11 @@ const CrosshairLibraryData = () => {
     useState<PublishedCrosshairDto | null>(null);
   const queryClient = useQueryClient();
 
-  const { data, error } = useSuspenseQuery({
+  const { data } = useSuspenseQuery({
     queryKey: ["crosshairs"],
     queryFn: getCrosshairs,
     retry: 3,
+    meta: { errorTitleKey: "crosshairs.loadError" },
   });
 
   const applyCrosshairMutation = useMutation({
@@ -89,14 +90,6 @@ const CrosshairLibraryData = () => {
     if (!previewCrosshair?.config) return;
     applyCrosshairMutation.mutate(previewCrosshair.config);
   };
-
-  useEffect(() => {
-    if (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : t("crosshairs.loadError");
-      toast.error(errorMessage);
-    }
-  }, [error, t]);
 
   const { selectedHeroes, selectedTags, filterMode } = crosshairFilters;
 
