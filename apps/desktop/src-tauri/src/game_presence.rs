@@ -264,6 +264,7 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
       discord_presence,
       Some(status_callback),
       Arc::clone(&PRESENCE_CONFIG),
+      Arc::new(crate::game_watch::is_running),
     )
     .with_presence_enabled(presence_enabled)
     .with_game_exit_callback(exit_callback)

@@ -1,11 +1,11 @@
 import type { Squad } from "@deadlock-mods/shared";
-import { hashKey, useQuery } from "@tanstack/react-query";
+import { hashKey } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { queryClient } from "@/lib/client";
 import { downloadManager } from "@/lib/download/manager";
 import { didGameExit } from "@/lib/gameinfo-auto-reset";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
 import {
   activeSyncServerUrl,
   nextMatchFriendSkinsOn,
@@ -20,7 +20,6 @@ import {
 import { squadsKey } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
-import { isGameRunning } from "@/lib/tauri-commands";
 import { ModStatus } from "@/types/mods";
 import { MissingSkinsPrompt } from "./missing-skins-prompt";
 import { SquadOfferToast } from "./squad-reception-offer-toast";
@@ -30,12 +29,7 @@ const CHANGE_DEBOUNCE_MS = 2000;
 export const SquadReceptionRenderer = () => {
   const gamePath = usePersistedStore((state) => state.gamePath);
   const wasRunning = useRef<boolean | undefined>(undefined);
-  const { data: gameRunning } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    enabled: !!gamePath,
-  });
+  const { data: gameRunning } = useGameRunningQuery(!!gamePath);
 
   const navigate = useNavigate();
 

@@ -9,6 +9,7 @@ import { type InvokeArgs, invoke } from "@tauri-apps/api/core";
 import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
@@ -22,7 +23,6 @@ import {
   modHealthQueryKey,
 } from "@/lib/mods/mod-health-queries";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 import type { FixModsResult } from "@/types/generated/FixModsResult";
 import type { ModHealthCheck } from "@/types/generated/ModHealthCheck";
 import type { ModHealthProgress } from "@/types/generated/ModHealthProgress";
@@ -72,14 +72,7 @@ export const useModHealthReport = (profileFolder: string | null) => {
 
 export const useGameRunning = () => {
   const gamePath = usePersistedStore((state) => state.gamePath);
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would drift out of phase and double the process scans.
-  const game = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    enabled: !!gamePath,
-    staleTime: 5000,
-  });
+  const game = useGameRunningQuery(!!gamePath);
   return !!game.data;
 };
 

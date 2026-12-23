@@ -204,8 +204,8 @@ pub fn on_launch_confirmed() {
   });
 }
 
-/// Called with every process scan the app does anyway (the frontend polls
-/// `is_game_running`), so sessions started outside the app are tracked too.
+/// Called with every scan of the game watcher, so sessions started outside the
+/// app are tracked too.
 pub fn observe(processes: &[GameProcess]) {
   note_processes(processes);
   let Some(process) = processes

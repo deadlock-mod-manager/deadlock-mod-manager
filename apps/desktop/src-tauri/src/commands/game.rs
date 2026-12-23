@@ -263,24 +263,7 @@ pub async fn stop_game() -> Result<(), Error> {
 
 #[tauri::command]
 pub async fn is_game_running() -> Result<bool, Error> {
-  // The sandbox hides the game. This is polled every few seconds, so a failed
-  // host check is logged instead of raising an error toast on every poll, and
-  // reports the last known state so it isn't taken for the game closing.
-  #[cfg(target_os = "linux")]
-  if crate::flatpak::running_in_flatpak() {
-    let running = crate::flatpak::game_process::is_game_running()
-      .await
-      .unwrap_or_else(|error| {
-        log::warn!("Could not check for the game on the host: {error}");
-        crate::flatpak::game_process::last_known_running()
-      });
-    crate::game_session::note_running(running, None);
-    return Ok(running);
-  }
-  // In E2E builds the scan sees only the world's stand-in game.
-  let processes = MANAGER.lock().unwrap().game_processes()?;
-  crate::game_session::observe(&processes);
-  Ok(!processes.is_empty())
+  crate::game_watch::check().await
 }
 
 #[tauri::command]

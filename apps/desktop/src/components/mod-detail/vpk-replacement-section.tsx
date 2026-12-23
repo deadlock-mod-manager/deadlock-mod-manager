@@ -6,18 +6,17 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { getErrorMessage } from "@/lib/errors";
 import { invokeGuarded } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { validBuild } from "@/lib/modding";
-import { REFETCH_INTERVAL_GAME_RUNNING } from "@/lib/query-constants";
 import { useSkinBench } from "@/lib/squads/skin-bench";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 import { InlineMessage } from "@/components/shared/inline-message";
 import { VpkList } from "@/components/modding/vpk-list";
 import { ModStatus, type LocalMod } from "@/types/mods";
@@ -42,11 +41,7 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
       logger.withError(error).error("Failed to open the file picker");
     },
   });
-  const { data: running } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    refetchInterval: REFETCH_INTERVAL_GAME_RUNNING,
-  });
+  const { data: running } = useGameRunningQuery();
   const installed = mod.installedVpks ?? [];
   const eligible =
     profile && mod.status === ModStatus.Installed && installed.length > 0;

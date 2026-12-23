@@ -12,13 +12,19 @@ const DEADLOCK_PROCESS_NAME: &str = "deadlock.exe";
 /// Name, start time and command line are all we read. On Linux, sysinfo
 /// lists every thread as a process of its own unless tasks are left out, and
 /// the game's threads share its command line.
-/// Proton replaces its launcher's command line in place during startup.
+/// Proton replaces its launcher's command line in place during startup. On
+/// other systems a command line never changes, so each is read once.
 fn refresh_processes(system: &mut System) {
+  let command_lines = if cfg!(target_os = "linux") {
+    UpdateKind::Always
+  } else {
+    UpdateKind::OnlyIfNotSet
+  };
   system.refresh_processes_specifics(
     ProcessesToUpdate::All,
     true,
     ProcessRefreshKind::nothing()
-      .with_cmd(UpdateKind::Always)
+      .with_cmd(command_lines)
       .without_tasks(),
   );
 }

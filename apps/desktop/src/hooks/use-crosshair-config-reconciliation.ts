@@ -1,9 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 
 export const useCrosshairConfigReconciliation = () => {
   const queryClient = useQueryClient();
@@ -12,14 +11,9 @@ export const useCrosshairConfigReconciliation = () => {
     (state) => state.crosshairsEnabled,
   );
 
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would drift out of phase and double the process scans.
-  const { data: gameRunning } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    enabled: !!gamePath && !crosshairsEnabled,
-  });
+  const { data: gameRunning } = useGameRunningQuery(
+    !!gamePath && !crosshairsEnabled,
+  );
 
   useQuery({
     queryKey: ["disabled-crosshair-config-reconciliation", gamePath],

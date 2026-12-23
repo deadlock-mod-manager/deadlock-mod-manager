@@ -25,6 +25,7 @@ mod forge_bridge;
 mod game_guard;
 mod game_presence;
 mod game_session;
+mod game_watch;
 mod hero_detector;
 mod idle_release;
 mod ingest_tool;
@@ -251,6 +252,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         mod_manager.set_app_handle(app.handle().clone());
       }
       game_session::init(app.handle().clone(), app_data_dir);
+      game_watch::spawn(app.handle().clone());
 
       #[cfg(feature = "plugins")]
       {
