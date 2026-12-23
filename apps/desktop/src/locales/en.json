@@ -9463,28 +9463,96 @@
     "indicatorConnecting": "Connecting to Discord Game Presence",
     "indicatorConnected": "Discord Game Presence Connected",
     "indicatorError": "Discord Game Presence Connection Issue",
-    "previewTitle": "Preview",
-    "previewDescription": "See how your Discord status will look with example values.",
-    "previewNoDetails": "No details line",
-    "placeholdersTitle": "Placeholders",
-    "placeholdersDescription": "Click a placeholder to append it to the last template field you focused.",
     "templatesTitle": "What shows on Discord",
-    "templatesDescription": "Customize the text people see on your Discord profile. Leave a field empty to use the default.",
-    "detailsTemplate": "Top line",
-    "stateTemplate": "Bottom line",
-    "defaultValue": "If empty: {{value}}",
-    "fallbackValue": "If empty: {{value}}",
+    "templatesDescription": "Click any part of the card to change it. Parts you leave alone use the default.",
+    "defaultValue": "If empty or under 2 characters: {{value}}",
     "emptyLine": "nothing shown",
-    "phaseSelectorTitle": "Phase",
-    "insertIntoDetails": "Add to top line",
-    "insertIntoState": "Add to bottom line",
-    "preview": "Preview",
-    "previewing": "Previewing",
-    "resetRow": "Reset this tab",
+    "phaseSelectorTitle": "Part of the game",
+    "customizedPhase": "Customized",
+    "text": "Text",
+    "hoverText": "Text on hover",
+    "insert": "Insert",
+    "useDefault": "Use default",
     "resetAll": "Reset all",
     "discardChanges": "Discard",
     "saveTemplates": "Save changes",
     "templatesSaved": "Discord status saved",
+    "parts": {
+      "largeImage": "Large image",
+      "smallImage": "Small image",
+      "details": "Top line",
+      "state": "Bottom line",
+      "button": "Button {{number}}",
+      "memberList": "Member list text"
+    },
+    "card": {
+      "playing": "Playing",
+      "playingLine": "Playing {{value}}",
+      "partyAndTime": "{{size}} of {{max}}, {{time}}",
+      "addButton": "Add a button",
+      "you": "You",
+      "inMemberList": "In the member list",
+      "everyPhaseNote": "Buttons and member list text stay the same in every part of the game. Discord hides buttons on your own profile, but other people see them."
+    },
+    "image": {
+      "default": "Default",
+      "defaultDescription": "Changes with the part of the game",
+      "defaultHeroDescription": "Uses your image for all heroes",
+      "hero": "Hero portrait",
+      "heroDescription": "The hero you're playing",
+      "logo": "Deadlock logo",
+      "logoDescription": "Always the same",
+      "none": "None",
+      "noneDescription": "Leave the small image out",
+      "link": "Custom link",
+      "linkDescription": "Any image on the web",
+      "linkLabel": "Image link",
+      "linkHelp": "Must start with https://. Square images look best.",
+      "linkInvalid": "Enter a full link that starts with https://.",
+      "linkFailed": "This link didn't load as an image. Use a direct link to an image file, or Discord may not show it."
+    },
+    "button": {
+      "label": "Label",
+      "length": "{{used}} of {{max}} characters",
+      "link": "Link",
+      "linkInvalid": "Enter a full link that starts with https://.",
+      "remove": "Remove button"
+    },
+    "memberList": {
+      "description": "What people see under your name in a server or friends list."
+    },
+    "problems": {
+      "button": "Button {{number}} needs a label and a link that starts with https://.",
+      "image": "Fix the image link for {{phase}} before saving.",
+      "heroImage": "Fix the {{phase}} image link for {{hero}} before saving."
+    },
+    "presets": {
+      "label": "Preset",
+      "default": "Default",
+      "edited": "Edited",
+      "saveAsNew": "Save as new",
+      "rename": "Rename preset",
+      "delete": "Delete preset",
+      "import": "Import",
+      "export": "Export",
+      "exportNeedsPreset": "Save your changes as a preset to export them",
+      "exported": "Preset exported",
+      "exportFailed": "The preset couldn't be exported",
+      "nameTitle": "Name your preset",
+      "renameTitle": "Rename preset",
+      "discardTitle": "Discard your changes?",
+      "discardBody": "You have changes you haven't saved. Switching presets removes them.",
+      "discardAction": "Discard and switch",
+      "deleteTitle": "Delete \"{{name}}\"?",
+      "deleteBody": "This can't be undone. Your Discord status goes back to the default.",
+      "importTitle": "Import \"{{name}}\"?",
+      "importBody": "It's added to your presets. Your current status stays as it is until you switch.",
+      "importLinks": "Links in this preset",
+      "importLinksNote": "Images and buttons use these links. Only import presets from people you trust.",
+      "imported": "Added \"{{name}}\" to your presets",
+      "importFailed": "The preset couldn't be imported",
+      "importFailedBody": "The file isn't a Discord status preset, or something in it isn't valid."
+    },
     "phases": {
       "mainMenu": "Main Menu",
       "soloHideout": "Hideout (Solo)",
@@ -9505,39 +9573,21 @@
       "postMatch": "After a match ends during post-match stats screen",
       "spectating": "While watching someone else's match"
     },
-    "placeholderTooltips": {
-      "hero": {
-        "description": "The name of the hero you're currently playing",
-        "example": "Vindicta"
-      },
-      "heroPresence": {
-        "description": "The hero's hideout status line (set by Valve per hero)",
-        "example": "Sleep Walking in the Hideout"
-      },
-      "mode": {
-        "description": "The current match mode",
-        "example": "Playing Standard (6v6)"
-      },
-      "partySize": {
-        "description": "The number of players in your party",
-        "example": "3"
-      },
-      "partyMax": {
-        "description": "The maximum number of players allowed in this mode",
-        "example": "6"
-      }
+    "placeholders": {
+      "hero": "Your hero's name",
+      "heroPresence": "Your hero's hideout line",
+      "mode": "The match mode",
+      "partySize": "Players in your party",
+      "partyMax": "The most players a party can have",
+      "modCount": "How many mods you have enabled",
+      "profile": "Your mod profile's name",
+      "random": "One of your choices, picked for each part of the game"
     },
     "heroOverrides": {
-      "title": "Per-hero text",
-      "description": "This text only shows when you're playing this hero.",
-      "selectHero": "Choose a hero",
+      "title": "Per-hero status",
+      "description": "Use different images and text for a hero.",
       "scopeLabel": "Customize for",
-      "globalTemplates": "All heroes (default)",
-      "editingHero": "{{hero}}",
-      "overrideActive": "Custom text active",
-      "noOverride": "Using the default text. Type something to customize it for this hero.",
-      "removeOverride": "Reset to default",
-      "inheritPlaceholder": "Leave empty to use the default"
+      "globalTemplates": "All heroes (default)"
     }
   },
   "remoteInstall": {

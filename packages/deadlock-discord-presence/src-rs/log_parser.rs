@@ -869,4 +869,18 @@ mod tests {
 
         assert_eq!(state.phase, GamePhase::InQueue);
     }
+
+    #[test]
+    fn a_closed_session_in_the_log_keeps_the_running_games_start_time() {
+        let store = HeroDataStore::new(Path::new("."));
+        let mut parser = LogParser::new();
+        let mut state = GameState::new();
+        state.session_start_time = Some(100.0);
+        state.enter_main_menu();
+
+        parser.process_line("Source2Shutdown", &mut state, &store);
+
+        assert_eq!(state.phase, GamePhase::NotRunning);
+        assert_eq!(state.session_start_time, Some(100.0));
+    }
 }

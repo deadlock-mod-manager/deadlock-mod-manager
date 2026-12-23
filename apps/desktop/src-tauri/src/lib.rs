@@ -554,6 +554,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       game_presence::get_game_presence_status,
       game_presence::get_game_activity,
       game_presence::get_game_presence_heroes,
+      game_presence::preview_game_presence,
       game_presence::start_game_presence_watcher,
       game_presence::stop_game_presence_watcher,
       #[cfg(feature = "match-sync")]

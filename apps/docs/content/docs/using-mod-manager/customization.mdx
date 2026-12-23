@@ -203,11 +203,22 @@ To keep one config's video settings while using another config, open **Video set
 
 ## Discord game presence
 
-![Discord game presence templates and preview](/assets/v2-discord-presence.webp)
+![Discord status editor with a custom image, text and a button](/assets/v2-discord-presence.webp)
 
 Open **Settings → Discord** to enable Discord Game Presence and customize how your live Deadlock status appears on Discord. It can display hero, match mode, party size, and other game information.
 
-The manager adds `-condebug` when Game Presence is enabled so it can read your game status. If Steam already supplies the flag, turn off **Automatically add -condebug when needed** in Launch Options. Keep Discord and the manager running. Edit the top-line and bottom-line templates using placeholders, set per-hero overrides if needed, and check the preview before saving. Empty template fields fall back to defaults.
+The manager adds `-condebug` when Game Presence is enabled so it can read your game status. If Steam already supplies the flag, turn off **Automatically add -condebug when needed** in Launch Options. Keep Discord and the manager running.
+
+Pick a part of the game, then click any part of the Discord card to change it:
+
+- **Images**: use the hero portrait, the Deadlock logo or a link to any image on the web, including GIFs. Links must start with `https://`. You can also change the text people see when they hover over an image.
+- **Top and bottom line**: write your own text and add placeholders from **Insert**, such as your hero, match mode or how many mods you have enabled. `{random:A|B}` picks one of your choices each time the part of the game changes.
+- **Buttons**: add up to two links. Discord hides them on your own profile, but other people see them.
+- **Member list text**: choose what shows under your name in a server or friends list.
+
+Use **Customize for** to give a hero its own images and text. Anything you leave empty uses your **All heroes** settings, then the default.
+
+Select **Save changes** to keep your edits as a preset. You can keep several and switch between them, or use **Export** and **Import** to share one as a file. An imported preset is only used once you switch to it.
 
 ## Plugins and themes
 

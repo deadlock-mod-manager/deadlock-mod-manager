@@ -234,7 +234,6 @@
 ["types","apps/desktop/src/lib/store/slices/mods.ts",[["","HeroDetectionProgress"]]]
 ["types","apps/desktop/src/lib/store/slices/mods.ts",[["","IdentityMigration"]]]
 ["types","apps/desktop/src/lib/store/slices/server-profiles.ts",[["","LastServerJoin"]]]
-["types","apps/desktop/src/lib/store/slices/settings.ts",[["","GamePresenceHeroOverrides"]]]
 ["types","apps/desktop/src/lib/store/slices/settings.ts",[["","TelemetrySettings"]]]
 ["types","apps/desktop/src/lib/validation/stats-api.ts",[["","SeasonInterval"]]]
 ["types","apps/desktop/src/plugins/themes/custom/index.ts",[["","CustomThemePalette"]]]

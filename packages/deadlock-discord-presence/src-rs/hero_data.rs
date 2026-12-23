@@ -35,7 +35,6 @@ const MODEL_FOLDER_ALIASES: &[(&str, &str)] = &[
 pub struct HeroInfo {
     pub name: String,
     pub hideout_text: String,
-    pub asset_key: String,
     /// Square portrait from the assets API. Discord accepts an https URL as an
     /// image key, so heroes show up without an upload to the Discord app.
     #[serde(default)]
@@ -92,22 +91,6 @@ impl HeroDataStore {
         heroes
     }
 
-    pub fn heroes_detailed(&self) -> Vec<(String, String, String)> {
-        let mut heroes = self
-            .data
-            .iter()
-            .map(|(codename, info)| {
-                (
-                    codename.clone(),
-                    info.name.clone(),
-                    self.hideout_text(codename),
-                )
-            })
-            .collect::<Vec<_>>();
-        heroes.sort_by(|a, b| a.1.cmp(&b.1));
-        heroes
-    }
-
     pub fn display_name(&self, codename: &str) -> String {
         if let Some(info) = self.get(codename) {
             return info.name.clone();
@@ -115,15 +98,11 @@ impl HeroDataStore {
         codename.replace('_', " ")
     }
 
-    pub fn asset_key(&self, codename: &str) -> String {
-        if let Some(info) = self.get(codename) {
-            return info
-                .image_url
-                .clone()
-                .unwrap_or_else(|| info.asset_key.clone());
+    pub fn portrait_url(&self, codename: &str, is_transformed: bool) -> Option<String> {
+        if is_transformed && self.canonical_key(codename)? == "werewolf" {
+            return Some(format!("{IMAGE_BASE_URL}/werewolf_wolf_card.png"));
         }
-        let key = codename.to_lowercase();
-        format!("hero_{key}")
+        self.get(codename)?.image_url.clone()
     }
 
     pub fn hideout_text(&self, codename: &str) -> String {
@@ -256,7 +235,6 @@ impl HeroDataStore {
                 HeroInfo {
                     name: name.to_string(),
                     hideout_text: hideout_text.to_string(),
-                    asset_key: class_name.to_string(),
                     image_url,
                 },
             );
@@ -294,11 +272,10 @@ impl HeroDataStore {
     }
 }
 
-fn hero(name: &str, hideout_text: &str, asset_key: &str, image: Option<&str>) -> HeroInfo {
+fn hero(name: &str, hideout_text: &str, image: Option<&str>) -> HeroInfo {
     HeroInfo {
         name: name.to_string(),
         hideout_text: hideout_text.to_string(),
-        asset_key: asset_key.to_string(),
         image_url: image.map(|stem| format!("{IMAGE_BASE_URL}/{stem}_sm.png")),
     }
 }
@@ -308,231 +285,116 @@ fn fallback_heroes() -> Vec<(&'static str, HeroInfo)> {
     vec![
         (
             "inferno",
-            hero(
-                "Infernus",
-                "In the Hideout",
-                "hero_inferno",
-                Some("inferno"),
-            ),
+            hero("Infernus", "In the Hideout", Some("inferno")),
         ),
         (
             "gigawatt",
-            hero("Seven", "In the Hideout", "hero_gigawatt", Some("gigawatt")),
+            hero("Seven", "In the Hideout", Some("gigawatt")),
         ),
-        (
-            "hornet",
-            hero("Vindicta", "In the Hideout", "hero_hornet", Some("hornet")),
-        ),
+        ("hornet", hero("Vindicta", "In the Hideout", Some("hornet"))),
         (
             "ghost",
             hero(
                 "Lady Geist",
                 "Being Fabulous in the Hideout",
-                "hero_geist",
                 Some("spectre"),
             ),
         ),
         (
             "atlas",
-            hero(
-                "Abrams",
-                "Investigating the Hideout",
-                "hero_atlas",
-                Some("bull"),
-            ),
+            hero("Abrams", "Investigating the Hideout", Some("bull")),
         ),
-        (
-            "wraith",
-            hero("Wraith", "In the Hideout", "hero_wraith", Some("wraith")),
-        ),
+        ("wraith", hero("Wraith", "In the Hideout", Some("wraith"))),
         (
             "forge",
-            hero(
-                "McGinnis",
-                "Tinkering in the Hideout",
-                "hero_forge",
-                Some("engineer"),
-            ),
+            hero("McGinnis", "Tinkering in the Hideout", Some("engineer")),
         ),
-        (
-            "dynamo",
-            hero("Dynamo", "In the Hideout", "hero_dynamo", Some("sumo")),
-        ),
-        (
-            "haze",
-            hero("Haze", "In the Hideout", "hero_haze", Some("haze")),
-        ),
-        (
-            "kelvin",
-            hero("Kelvin", "In the Hideout", "hero_kelvin", Some("kelvin")),
-        ),
-        (
-            "lash",
-            hero("Lash", "In the Hideout", "hero_lash", Some("lash")),
-        ),
-        (
-            "bebop",
-            hero("Bebop", "In the Hideout", "hero_bebop", Some("bebop")),
-        ),
-        (
-            "shiv",
-            hero("Shiv", "In the Hideout", "hero_shiv", Some("shiv")),
-        ),
+        ("dynamo", hero("Dynamo", "In the Hideout", Some("sumo"))),
+        ("haze", hero("Haze", "In the Hideout", Some("haze"))),
+        ("kelvin", hero("Kelvin", "In the Hideout", Some("kelvin"))),
+        ("lash", hero("Lash", "In the Hideout", Some("lash"))),
+        ("bebop", hero("Bebop", "In the Hideout", Some("bebop"))),
+        ("shiv", hero("Shiv", "In the Hideout", Some("shiv"))),
         (
             "viscous",
-            hero("Viscous", "In the Hideout", "hero_viscous", Some("viscous")),
+            hero("Viscous", "In the Hideout", Some("viscous")),
         ),
-        (
-            "warden",
-            hero("Warden", "In the Hideout", "hero_warden", Some("warden")),
-        ),
-        (
-            "yamato",
-            hero("Yamato", "In the Hideout", "hero_yamato", Some("yamato")),
-        ),
+        ("warden", hero("Warden", "In the Hideout", Some("warden"))),
+        ("yamato", hero("Yamato", "In the Hideout", Some("yamato"))),
         (
             "orion",
-            hero(
-                "Grey Talon",
-                "Mourning in the Hideout",
-                "hero_orion",
-                Some("archer"),
-            ),
+            hero("Grey Talon", "Mourning in the Hideout", Some("archer")),
         ),
         (
             "krill",
-            hero(
-                "Mo & Krill",
-                "Relaxing in the Hideout",
-                "hero_krill",
-                Some("digger"),
-            ),
+            hero("Mo & Krill", "Relaxing in the Hideout", Some("digger")),
         ),
         (
             "synth",
-            hero(
-                "Pocket",
-                "Sulking in the Hideout",
-                "hero_synth",
-                Some("synth"),
-            ),
+            hero("Pocket", "Sulking in the Hideout", Some("synth")),
         ),
-        (
-            "chrono",
-            hero("Paradox", "In the Hideout", "hero_chrono", Some("chrono")),
-        ),
-        (
-            "astro",
-            hero("Holliday", "In the Hideout", "hero_astro", Some("astro")),
-        ),
-        (
-            "nano",
-            hero("Calico", "In the Hideout", "hero_nano", Some("nano")),
-        ),
+        ("chrono", hero("Paradox", "In the Hideout", Some("chrono"))),
+        ("astro", hero("Holliday", "In the Hideout", Some("astro"))),
+        ("nano", hero("Calico", "In the Hideout", Some("nano"))),
         (
             "werewolf",
-            hero(
-                "Silver",
-                "In the Hideout",
-                "hero_werewolf",
-                Some("werewolf"),
-            ),
+            hero("Silver", "In the Hideout", Some("werewolf")),
         ),
         (
             "magician",
-            hero(
-                "Sinclair",
-                "In the Hideout",
-                "hero_magician",
-                Some("magician"),
-            ),
+            hero("Sinclair", "In the Hideout", Some("magician")),
         ),
         (
             "tengu",
             hero(
                 "Ivy",
                 "Wishing the Arroyos were in the Hideout",
-                "hero_tengu",
                 Some("tengu"),
             ),
         ),
-        (
-            "mirage",
-            hero("Mirage", "In the Hideout", "hero_mirage", Some("mirage")),
-        ),
-        (
-            "viper",
-            hero("Vyper", "In the Hideout", "hero_viper", Some("kali")),
-        ),
+        ("mirage", hero("Mirage", "In the Hideout", Some("mirage"))),
+        ("viper", hero("Vyper", "In the Hideout", Some("kali"))),
         (
             "vampirebat",
-            hero(
-                "Mina",
-                "Grabbing A Bite In The Hideout",
-                "hero_vampirebat",
-                Some("vampirebat"),
-            ),
+            hero("Mina", "Grabbing A Bite In The Hideout", Some("vampirebat")),
         ),
         (
             "drifter",
-            hero(
-                "Drifter",
-                "Prowling In The Hideout",
-                "hero_drifter",
-                Some("drifter"),
-            ),
+            hero("Drifter", "Prowling In The Hideout", Some("drifter")),
         ),
         (
             "priest",
             hero(
                 "Venator",
                 "Blessing Ammunition In The Hideout",
-                "hero_priest",
                 Some("priest"),
             ),
         ),
         (
             "frank",
-            hero(
-                "Victor",
-                "Brooding In The Hideout",
-                "hero_frank",
-                Some("frank"),
-            ),
+            hero("Victor", "Brooding In The Hideout", Some("frank")),
         ),
         (
             "bookworm",
-            hero(
-                "Paige",
-                "Reading In The Hideout",
-                "hero_bookworm",
-                Some("bookworm"),
-            ),
+            hero("Paige", "Reading In The Hideout", Some("bookworm")),
         ),
         (
             "doorman",
             hero(
                 "The Doorman",
                 "At Your Service In The Hideout",
-                "hero_doorman",
                 Some("doorman"),
             ),
         ),
         (
             "punkgoat",
-            hero(
-                "Billy",
-                "Ranting In The Hideout",
-                "hero_punkgoat",
-                Some("punkgoat"),
-            ),
+            hero("Billy", "Ranting In The Hideout", Some("punkgoat")),
         ),
         (
             "necro",
             hero(
                 "Graves",
                 "Playing With The Dead In The Hideout",
-                "hero_necro",
                 Some("necro"),
             ),
         ),
@@ -541,7 +403,6 @@ fn fallback_heroes() -> Vec<(&'static str, HeroInfo)> {
             hero(
                 "Apollo",
                 "Striving Towards Perfection In The Hideout",
-                "hero_fencer",
                 Some("fencer"),
             ),
         ),
@@ -550,7 +411,6 @@ fn fallback_heroes() -> Vec<(&'static str, HeroInfo)> {
             hero(
                 "Rem",
                 "Having Sweet Dreams In The Hideout",
-                "hero_familiar",
                 Some("familiar"),
             ),
         ),
@@ -559,7 +419,6 @@ fn fallback_heroes() -> Vec<(&'static str, HeroInfo)> {
             hero(
                 "Celeste",
                 "Cleaning Up Glitter In The Hideout",
-                "hero_unicorn",
                 Some("unicorn"),
             ),
         ),
@@ -568,7 +427,6 @@ fn fallback_heroes() -> Vec<(&'static str, HeroInfo)> {
             hero(
                 "Deadman Danny",
                 "Testing Fine Fairfax Products In The Hideout",
-                "hero_deadpack",
                 Some("deadpack"),
             ),
         ),
@@ -577,7 +435,6 @@ fn fallback_heroes() -> Vec<(&'static str, HeroInfo)> {
             hero(
                 "Rat King",
                 "Wishing The Hideout Was On Long Island",
-                "hero_ratking",
                 Some("ratking"),
             ),
         ),
@@ -586,34 +443,22 @@ fn fallback_heroes() -> Vec<(&'static str, HeroInfo)> {
             hero(
                 "Solomon",
                 "Planning Moves In The Hideout",
-                "hero_chessmaster",
                 Some("chessmaster"),
             ),
         ),
         (
             "baba",
-            hero(
-                "Baba",
-                "Hating Mildred In The Hideout",
-                "hero_baba",
-                Some("baba"),
-            ),
+            hero("Baba", "Hating Mildred In The Hideout", Some("baba")),
         ),
         (
             "artist",
-            hero(
-                "Violet",
-                "Painting In The Hideout",
-                "hero_artist",
-                Some("artist"),
-            ),
+            hero("Violet", "Painting In The Hideout", Some("artist")),
         ),
         (
             "nurse",
             hero(
                 "Nurse Harrow",
                 "Conducting Rounds In The Hideout",
-                "hero_nurse",
                 Some("nurse"),
             ),
         ),
@@ -643,8 +488,10 @@ mod tests {
         assert_eq!(store.display_name("archer"), "Grey Talon");
         assert_eq!(store.normalize_codename("archer_v2"), "orion");
         assert_eq!(
-            store.asset_key("archer"),
-            "https://assets-bucket.deadlock-api.com/assets-api-res/images/heroes/archer_sm.png"
+            store.portrait_url("archer", false).as_deref(),
+            Some(
+                "https://assets-bucket.deadlock-api.com/assets-api-res/images/heroes/archer_sm.png"
+            )
         );
     }
 

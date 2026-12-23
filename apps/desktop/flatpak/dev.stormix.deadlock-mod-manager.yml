@@ -30,6 +30,10 @@ finish-args:
   - --filesystem=xdg-run/discord-ipc-8
   - --filesystem=xdg-run/discord-ipc-9
   - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:create
+  - --filesystem=xdg-run/.flatpak/com.discordapp.Discord/xdg-run
+  - --filesystem=xdg-run/.flatpak/com.discordapp.DiscordCanary/xdg-run
+  - --filesystem=xdg-run/.flatpak/dev.vencord.Vesktop/xdg-run
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.kde.StatusNotifierWatcher
   - --talk-name=org.freedesktop.Flatpak
