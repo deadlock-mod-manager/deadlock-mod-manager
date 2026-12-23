@@ -30,7 +30,7 @@ export const ApplyBar = ({
   }
 
   return (
-    <div className='sticky bottom-0 z-20 mt-4 pb-1'>
+    <div className='sticky bottom-0 z-20 mt-4 pb-1' data-floating-bar>
       <div
         aria-live='polite'
         className='flex items-center gap-3 rounded-lg border border-primary/40 bg-card px-4 py-3 shadow-lg'

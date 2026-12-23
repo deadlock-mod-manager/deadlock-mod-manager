@@ -3,11 +3,11 @@ import {
   SidebarInset,
   SidebarProvider,
 } from "@deadlock-mods/ui/components/sidebar";
-import { Toaster } from "@deadlock-mods/ui/components/sonner";
 import { BisectRenderer } from "./components/bisect/bisect-renderer";
 import { BulkActionRecapDialog } from "./components/my-mods/bulk-action-recap-dialog";
 import { FeatureHintsRenderer } from "./components/feature-hints/feature-hints-renderer";
 import { AppSidebar } from "./components/layout/app-sidebar";
+import { AppToaster } from "./components/layout/app-toaster";
 import { BottomBar } from "./components/layout/bottom-bar";
 import { CatalogSyncProgress } from "./components/layout/catalog-sync-progress";
 import { GameConfigBanner } from "./components/layout/game-config-banner";
@@ -39,7 +39,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
           <Titlebar />
           <GameConfigBanner />
           <BisectRenderer />
-          <div className='relative flex min-h-0 flex-1 overflow-hidden'>
+          <div className='relative flex min-h-0 flex-1 overflow-hidden [--toast-bottom:14px] has-[[data-floating-bar]]:[--toast-bottom:94px]'>
             <AppSidebar />
             <SidebarInset className='flex min-h-0 flex-1 flex-col'>
               <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
@@ -48,15 +48,11 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
               </div>
             </SidebarInset>
             <LaunchOverlay />
+            <AppToaster />
           </div>
           <BottomBar />
         </SidebarProvider>
       </div>
-      <Toaster
-        offset={{ top: 52, right: 16, bottom: 44 }}
-        position='top-right'
-        visibleToasts={3}
-      />
       <GlobalAudioPlayer />
       <FeatureHintsRenderer />
       <GlobalFileDrop />

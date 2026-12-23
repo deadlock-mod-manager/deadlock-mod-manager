@@ -1146,7 +1146,9 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
       </div>
 
       {selecting && (
-        <div className='pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center'>
+        <div
+          className='pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center'
+          data-floating-bar>
           <LibrarySelectionBar
             count={selectedIds.size}
             selectedIds={[...selectedIds]}

@@ -11,7 +11,7 @@ import {
   isStaleChoice,
   withTriedSelection,
 } from "./file-choice";
-import { clearFailures, SQUAD_TOAST_POSITION } from "./proposals";
+import { clearFailures } from "./proposals";
 import { requestReception } from "./reception";
 import type { Offer } from "./reconcile.types";
 import { rememberChosenTree } from "./squad-skin-tree";
@@ -122,7 +122,6 @@ export const markNeedsFileChoice = (
     i18n.t("squads.reception.needsFileChoice", { count: pending.length }),
     {
       id: NEEDS_FILE_CHOICE_TOAST_ID,
-      position: SQUAD_TOAST_POSITION,
       description: i18n.t("squads.reception.needsFileChoiceBody", {
         count: pending.length,
         mod: pending.map(([, choice]) => choice.name).join(", "),

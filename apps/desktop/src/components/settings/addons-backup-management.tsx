@@ -81,6 +81,8 @@ const BACKUP_MODE_LABELS = {
   always: "settings.backupModeAlways",
 } as const satisfies Record<BackupMode, string>;
 
+const RESTORE_TOAST_ID = "restore-addons-backup";
+
 export const AddonsBackupManagement = () => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -185,7 +187,7 @@ export const AddonsBackupManagement = () => {
     if (!selectedBackup) return;
 
     try {
-      toast.loading(t("settings.restoringBackup"));
+      toast.loading(t("settings.restoringBackup"), { id: RESTORE_TOAST_ID });
       const restored = await invokeGuarded<RestoredBackup>(
         "restore_addons_backup",
         { fileName: selectedBackup, strategy },
@@ -235,19 +237,20 @@ export const AddonsBackupManagement = () => {
           }
         }
       }
-      toast.dismiss();
-      toast.success(t("settings.backupRestored"));
+      toast.success(t("settings.backupRestored"), { id: RESTORE_TOAST_ID });
       logger
         .withMetadata({ fileName: selectedBackup, strategy })
         .info("Backup restored");
     } catch (error) {
-      toast.dismiss();
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       logger
         .withError(error instanceof Error ? error : new Error(errorMessage))
         .error("Failed to restore backup");
-      toast.error(`${t("settings.backupRestoreFailed")}: ${errorMessage}`);
+      toast.error(t("settings.backupRestoreFailed"), {
+        id: RESTORE_TOAST_ID,
+        description: errorMessage,
+      });
     } finally {
       setSelectedBackup(null);
     }

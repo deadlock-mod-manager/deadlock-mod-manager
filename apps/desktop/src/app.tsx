@@ -141,7 +141,6 @@ const App = ({ runtime, storage }: AppProps) => {
           { reason: storage.reason ?? "unknown" },
         ),
         duration: Infinity,
-        closeButton: true,
         action: openFolder,
       });
     } else if (recovery?.backupPath) {
@@ -152,7 +151,6 @@ const App = ({ runtime, storage }: AppProps) => {
           fileName: recovery.backupPath.split(/[\\/]/).pop(),
         }),
         duration: Infinity,
-        closeButton: true,
         action: openFolder,
       });
     }

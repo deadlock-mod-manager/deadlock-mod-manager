@@ -7,6 +7,8 @@ import type { StateCreator } from "zustand";
 import type { CreateSettingSchema } from "@/lib/validation/create-setting";
 import type { TrayBehavior } from "@/lib/tray";
 import type { BackupMode } from "@/types/backup";
+import type { ToastPosition } from "@/types/toast";
+import { DEFAULT_TOAST_POSITION } from "@/lib/toast-positions";
 import type { GamePresencePreset } from "@/types/game-presence";
 import type { BuilderGrant } from "@/types/generated/BuilderGrant";
 import type { LocalSetting, SystemSetting } from "@/types/settings";
@@ -64,6 +66,8 @@ export type SettingsState = {
   minimizeToTray: boolean;
   /** Whether closing the window hides it to the system tray instead of quitting. */
   closeToTray: boolean;
+  /** Where toasts appear in the window. */
+  toastPosition: ToastPosition;
   gamePresencePresets: GamePresencePreset[];
   /** null while the built-in default status is used. */
   activeGamePresencePresetId: string | null;
@@ -115,6 +119,7 @@ export type SettingsState = {
   setAutoResetGameinfoOnExit: (enabled: boolean) => void;
   setBlockActionsWhileGameRunning: (enabled: boolean) => void;
   setTrayBehavior: (behavior: TrayBehavior) => void;
+  setToastPosition: (position: ToastPosition) => void;
   /** Adds a preset and returns its id. The active preset doesn't change. */
   addGamePresencePreset: (name: string, setup: PresenceSetup) => string;
   updateGamePresencePreset: (
@@ -164,6 +169,7 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   blockActionsWhileGameRunning: true,
   minimizeToTray: false,
   closeToTray: false,
+  toastPosition: DEFAULT_TOAST_POSITION,
   gamePresencePresets: [],
   activeGamePresencePresetId: null,
   backupMode: "always",
@@ -334,6 +340,8 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
     })),
 
   setTrayBehavior: (behavior: TrayBehavior) => set(() => behavior),
+
+  setToastPosition: (toastPosition) => set({ toastPosition }),
 
   addGamePresencePreset: (name, setup) => {
     const id = uuidv4();

@@ -6167,6 +6167,17 @@
     "minimizeToTrayDescription": "Minimizing hides the window from the taskbar. Click the tray icon to bring it back.",
     "closeToTray": "Close to system tray",
     "closeToTrayDescription": "Closing the window keeps the mod manager running in the tray. Use Quit from the tray icon's menu to exit.",
+    "toastPosition": "Toast position",
+    "toastPositionDescription": "Where messages appear in the window. Now: {{position}}.",
+    "toastPositionSample": "Toasts show here now",
+    "toastPositions": {
+      "top-left": "top left",
+      "top-center": "top middle",
+      "top-right": "top right",
+      "bottom-left": "bottom left",
+      "bottom-center": "bottom middle",
+      "bottom-right": "bottom right"
+    },
     "traySyncFailed": "Could not change the tray setting. Try again.",
     "removeDmmPathsOnExit": "Remove DMM mod paths when Deadlock closes",
     "removeDmmPathsOnExitDescription": "Removes DMM's paths from gameinfo.gi after you quit. Custom settings and other tools' mod paths are kept. Launching modded from here adds DMM's paths back. Only works while the mod manager is open.",
@@ -10452,6 +10463,11 @@
     "rowDescription": "Change the keys for navigation, launching the game and window actions.",
     "customize": "Customize",
     "done": "Done"
+  },
+  "toasts": {
+    "region": "Notifications",
+    "questions": "Notifications waiting for an answer",
+    "close": "Dismiss"
   },
   "menuBar": {
     "file": "File",

@@ -1,6 +1,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/sora";
+@import "@deadlock-mods/ui/styles/sonner";
 @import "./plugins/themes/pre-defined/remlock/remlock.css";
 @import "./plugins/themes/pre-defined/oled/oled.css";
 @import "./plugins/themes/pre-defined/gridline/gridline.css";
@@ -422,7 +423,6 @@
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
 
-    --toast-background: 15 10% 13%;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 15 10% 16%;
     --sidebar-primary: 42 60% 84%;
@@ -459,7 +459,6 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --toast-background: 15 10% 13%;
 
     --sidebar-background: 20 9% 6%;
     --sidebar-foreground: 38 65% 97%;

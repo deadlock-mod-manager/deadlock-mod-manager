@@ -25,7 +25,6 @@ const cssVars = `
       --card: 190 39% 9% / 0.88;
       --card-foreground: 175 45% 94%;
       --popover: 190 39% 9% / 0.95;
-      --toast-background: 190 39% 9%;
       --popover-foreground: 175 45% 94%;
       --secondary: 177 29% 14% / 0.85;
       --secondary-foreground: 175 30% 88%;

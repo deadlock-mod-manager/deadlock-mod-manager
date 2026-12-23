@@ -1,4 +1,3 @@
-import { Progress } from "@deadlock-mods/ui/components/progress";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   createContext,
@@ -32,28 +31,8 @@ const ProgressContext = createContext<ProgressContextType | undefined>(
   undefined,
 );
 
-const ByteProgress = ({ done, total }: ProcessingBytes) => {
-  const { t } = useTranslation();
-  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-
-  return (
-    <div className='mt-1.5 flex w-full flex-col gap-1.5'>
-      <Progress
-        className='h-1 rounded-full [&>div]:duration-200 [&>div]:ease-out'
-        value={percent}
-      />
-      <div className='flex justify-between text-xs tabular-nums'>
-        <span>
-          {t("progress.bytes", {
-            done: formatSize(done),
-            total: formatSize(total),
-          })}
-        </span>
-        <span>{percent}%</span>
-      </div>
-    </div>
-  );
-};
+const finishedShare = ({ done, total }: ProcessingBytes) =>
+  total > 0 ? done / total : 0;
 
 export const ProgressProvider = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
@@ -81,11 +60,13 @@ export const ProgressProvider = ({ children }: { children: ReactNode }) => {
     }
     toast.loading(processingStatus, {
       id: PROGRESS_TOAST_ID,
-      description: processingBytes ? (
-        <ByteProgress {...processingBytes} />
-      ) : (
-        t("progress.pleaseWait")
-      ),
+      description: processingBytes
+        ? t("progress.bytes", {
+            done: formatSize(processingBytes.done),
+            total: formatSize(processingBytes.total),
+          })
+        : t("progress.pleaseWait"),
+      progress: processingBytes ? finishedShare(processingBytes) : undefined,
     });
   }, [isProcessing, processingStatus, processingBytes, t]);
 

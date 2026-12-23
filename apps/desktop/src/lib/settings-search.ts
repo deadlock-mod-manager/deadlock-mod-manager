@@ -258,6 +258,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
         descriptionKey: "settings.closeToTrayDescription",
         platforms: ["windows", "macos"],
       },
+      { titleKey: "settings.toastPosition" },
       {
         titleKey: "settings.autoUpdate",
         descriptionKey: "settings.autoUpdateDescription",

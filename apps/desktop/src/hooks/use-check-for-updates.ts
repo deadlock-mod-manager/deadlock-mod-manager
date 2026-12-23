@@ -8,6 +8,7 @@ import {
   installAppUpdate,
 } from "@/lib/app-updates";
 import { showAppUpdateError } from "@/lib/app-update-notifications";
+import { APP_UPDATE_TOAST_ID } from "@/lib/constants";
 import { useTranslation } from "react-i18next";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { isFlatpak } from "@/lib/tauri-commands";
@@ -85,7 +86,9 @@ export const useCheckForUpdates = () => {
         logger
           .withMetadata({ version: native.version })
           .info("Installing native update");
-        toast.loading(t("about.downloadingUpdate"));
+        toast.loading(t("about.downloadingUpdate"), {
+          id: APP_UPDATE_TOAST_ID,
+        });
         await installAppUpdate(native);
         logger.info("Native update installed, relaunching");
         attempt.finish("completed");

@@ -27,9 +27,6 @@ export default {
           dark: 'hsl(var(--background-dark))',
         },
         foreground: 'hsl(var(--foreground))',
-        toast: {
-          background: 'hsl(var(--toast-background))',
-        },
         card: {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',

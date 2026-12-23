@@ -8,8 +8,6 @@ import { requestReception } from "./reception";
 import { dismissedKey, friendSkinId } from "./reconcile";
 
 const PROPOSAL_TOAST_MS = 20_000;
-/** Clear of the page bar, where the Squads page keeps its controls. */
-export const SQUAD_TOAST_POSITION = "bottom-right";
 
 export type FriendSkin = {
   profileId: ProfileId;
@@ -264,7 +262,6 @@ export const showProposalToast = (proposal: SquadProposal): void => {
   if (!render) return;
   toast.custom(() => render(proposal), {
     id: proposal.id,
-    position: SQUAD_TOAST_POSITION,
     duration: PROPOSAL_TOAST_MS,
     style: { height: "auto" },
   });
