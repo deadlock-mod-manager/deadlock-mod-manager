@@ -9463,28 +9463,96 @@
     "indicatorConnecting": "Łączenie z Discord Rich Presence",
     "indicatorConnected": "Discord Rich Presence połączone",
     "indicatorError": "Problem z połączeniem Discord Rich Presence",
-    "previewTitle": "Podgląd",
-    "previewDescription": "Zobacz, jak twój status Discorda będzie wyglądał z przykładowymi wartościami.",
-    "previewNoDetails": "Brak linii szczegółowej",
-    "placeholdersTitle": "Wypełniacz",
-    "placeholdersDescription": "Kliknij wypełniacz, aby dołączyć go do ostatniego pola szablonu, na którym się \"skupiłeś\".",
     "templatesTitle": "Co pokazuje się na Discordzie",
-    "templatesDescription": "Dostosuj tekst wyświetlany na twoim profilu Discorda. Pozostaw pole puste, aby użyć domyślnego.",
-    "detailsTemplate": "Górna linia",
-    "stateTemplate": "Dolna linia",
-    "defaultValue": "Jeśli puste: {{value}}",
-    "fallbackValue": "Jeśli puste: {{value}}",
+    "templatesDescription": "",
+    "defaultValue": "",
     "emptyLine": "nic nie pokazano",
-    "phaseSelectorTitle": "Faza",
-    "insertIntoDetails": "Dodaj do górnej linii",
-    "insertIntoState": "Dodaj do dolnej linii",
-    "preview": "Podgląd",
-    "previewing": "Podglądanie",
-    "resetRow": "Zresetuj tę kartę",
+    "phaseSelectorTitle": "",
+    "customizedPhase": "",
+    "text": "",
+    "hoverText": "",
+    "insert": "",
+    "useDefault": "",
     "resetAll": "Wyczyść wszystko",
     "discardChanges": "Odrzuć",
     "saveTemplates": "Zapisz zmiany",
     "templatesSaved": "Status Discorda zapisany",
+    "parts": {
+      "largeImage": "",
+      "smallImage": "",
+      "details": "",
+      "state": "",
+      "button": "",
+      "memberList": ""
+    },
+    "card": {
+      "playing": "",
+      "playingLine": "",
+      "partyAndTime": "",
+      "addButton": "",
+      "you": "",
+      "inMemberList": "",
+      "everyPhaseNote": ""
+    },
+    "image": {
+      "default": "",
+      "defaultDescription": "",
+      "defaultHeroDescription": "",
+      "hero": "",
+      "heroDescription": "",
+      "logo": "",
+      "logoDescription": "",
+      "none": "",
+      "noneDescription": "",
+      "link": "",
+      "linkDescription": "",
+      "linkLabel": "",
+      "linkHelp": "",
+      "linkInvalid": "",
+      "linkFailed": ""
+    },
+    "button": {
+      "label": "",
+      "length": "",
+      "link": "",
+      "linkInvalid": "",
+      "remove": ""
+    },
+    "memberList": {
+      "description": ""
+    },
+    "problems": {
+      "button": "",
+      "image": "",
+      "heroImage": ""
+    },
+    "presets": {
+      "label": "",
+      "default": "",
+      "edited": "",
+      "saveAsNew": "",
+      "rename": "",
+      "delete": "",
+      "import": "",
+      "export": "",
+      "exportNeedsPreset": "",
+      "exported": "",
+      "exportFailed": "",
+      "nameTitle": "",
+      "renameTitle": "",
+      "discardTitle": "",
+      "discardBody": "",
+      "discardAction": "",
+      "deleteTitle": "",
+      "deleteBody": "",
+      "importTitle": "",
+      "importBody": "",
+      "importLinks": "",
+      "importLinksNote": "",
+      "imported": "",
+      "importFailed": "",
+      "importFailedBody": ""
+    },
     "phases": {
       "mainMenu": "Główne menu",
       "soloHideout": "Kryjówka (Solo)",
@@ -9505,39 +9573,21 @@
       "postMatch": "Po zakończeniu meczu podczas ekranu statystyk z meczu",
       "spectating": "Obserwując kogoś innego meczu"
     },
-    "placeholderTooltips": {
-      "hero": {
-        "description": "Nazwa bohatera, którym aktualnie grasz",
-        "example": "Vindicta"
-      },
-      "heroPresence": {
-        "description": "Linia statusu ukrycia bohatera (ustawiona przez Valve na bohatera)",
-        "example": "Lunatykuje w kryjówce"
-      },
-      "mode": {
-        "description": "Bieżący tryb meczu",
-        "example": "Rozgrywka standardowa (6v6)"
-      },
-      "partySize": {
-        "description": "Liczba graczy w twoim party",
-        "example": "3"
-      },
-      "partyMax": {
-        "description": "Maksymalna liczba graczy dozwolona w tym trybie",
-        "example": "6"
-      }
+    "placeholders": {
+      "hero": "",
+      "heroPresence": "",
+      "mode": "",
+      "partySize": "",
+      "partyMax": "",
+      "modCount": "",
+      "profile": "",
+      "random": ""
     },
     "heroOverrides": {
-      "title": "Tekst bohatera",
-      "description": "Ten tekst pokazuje się tylko wtedy, gdy grasz tym bohatera.",
-      "selectHero": "Wybierz bohatera",
+      "title": "",
+      "description": "",
       "scopeLabel": "Dostosuj dla",
-      "globalTemplates": "Wszyscy bohaterowie (domyślnie)",
-      "editingHero": "{{hero}}",
-      "overrideActive": "Własny tekst aktywny",
-      "noOverride": "Używanie domyślnego tekstu. Wpisz coś, aby dostosować go dla tego bohatera.",
-      "removeOverride": "Przywróć domyślne",
-      "inheritPlaceholder": "Pozostaw puste, aby użyć domyślnego"
+      "globalTemplates": "Wszyscy bohaterowie (domyślnie)"
     }
   },
   "remoteInstall": {

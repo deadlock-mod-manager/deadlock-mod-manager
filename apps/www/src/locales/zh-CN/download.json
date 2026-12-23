@@ -2,7 +2,7 @@
   "meta": {
     "title": "下载 Deadlock Mod Manager（Windows 与 Linux 版）",
     "latest": "最新版 Deadlock Mod Manager",
-    "latestVersion": "最新版 Deadlock Mod Manager（v{{version}}）",
+    "latestVersion": "最新版 Deadlock Mod Manager,v{{version}}",
     "description": "获取{{latest}}：提供 Windows 安装程序及 Linux 安装包（Flatpak、.deb 或 .rpm）。免费开源，基于 GitHub 公开代码构建。"
   },
   "redirect": {
@@ -63,14 +63,14 @@
     },
     "linux": {
       "requirements": "64 位，支持大多数发行版",
-      "runtimeNote": "",
-      "alternative": "",
-      "alternativeDescription": ""
+      "runtimeNote": "Chromium 使用的是 X11，在 Wayland 环境下，你需要借助 XWayland。",
+      "alternative": "旧版Linux构建",
+      "alternativeDescription": "较旧的Linux发行版包含了系统WebView软件包"
     },
     "detected": "检测到的系统",
     "noBuilds": "此版本暂无 {{platform}} 构建包。",
-    "experimental": "",
-    "experimentalDescription": ""
+    "experimental": "早期版本的Chromium构建",
+    "experimentalDescription": "早期版本曾将Chromium作为单独的下载项提供。"
   },
   "installer": {
     "recommended": "推荐",
@@ -94,7 +94,7 @@
       "portable": {
         "label": "便携版",
         "description": "无需安装，直接运行（.exe）",
-        "extract": ""
+        "extract": "解压整个压缩包，然后从该文件夹中运行程序。"
       },
       "dmg": {
         "label": "磁盘映像",
