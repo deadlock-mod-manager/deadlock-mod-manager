@@ -6,6 +6,7 @@
 )]
 
 mod addons_watcher;
+mod app_background;
 pub mod app_runtime;
 mod app_updates;
 mod builder_sites;
@@ -215,6 +216,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         .asset_protocol_scope()
         .allow_directory(model_assets.directory(), false)?;
       app.manage(std::sync::Arc::new(model_assets));
+      app_background::allow_access(app.handle())?;
 
       state_file::inspect(&app.path().resolve(
         runtime_environment::state_store_path(),
@@ -690,6 +692,8 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       updater_channel::get_update_channel,
       app_updates::check_app_update,
       updater_channel::set_update_channel,
+      app_background::store_app_background,
+      app_background::remove_unused_app_backgrounds,
       tray::set_tray_behavior,
       tray::hide_to_tray_on_close,
       desktop_notifications::show_desktop_notification,

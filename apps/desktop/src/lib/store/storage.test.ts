@@ -392,8 +392,6 @@ describe("storage write gate", () => {
     getStoreImpl = async () => {
       throw new Error("write rejected");
     };
-    await expect(
-      storage.setItem("local-config", "data"),
-    ).resolves.toBeUndefined();
+    await expect(storage.setItem("local-config", "data")).resolves.toBe(false);
   });
 });

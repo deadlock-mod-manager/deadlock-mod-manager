@@ -1,6 +1,7 @@
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
+import { backgroundImageUrl } from "@/lib/app-background";
 import { usePersistedStore } from "@/lib/store";
 
 export const BackgroundCoverageSettings = () => {
@@ -9,7 +10,8 @@ export const BackgroundCoverageSettings = () => {
   const updateAppBackground = usePersistedStore(
     (state) => state.updateAppBackground,
   );
-  const hasImage = background.image !== "";
+  const imageUrl = backgroundImageUrl(background);
+  const hasImage = imageUrl !== "";
   const surfaceClass =
     "border-border/60 transition-colors duration-150 motion-reduce:transition-none";
 
@@ -24,7 +26,7 @@ export const BackgroundCoverageSettings = () => {
             <img
               alt=''
               className='pointer-events-none absolute inset-0 h-full w-full object-cover'
-              src={background.image}
+              src={imageUrl}
               style={{
                 opacity: background.opacity / 100,
                 filter: `blur(${background.blur}px)`,

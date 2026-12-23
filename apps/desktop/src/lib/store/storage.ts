@@ -8,10 +8,9 @@ let stateStorePath = STORE_NAME;
 // Persist supplies whole-state snapshots; overlapping IPC lookups can otherwise
 // let an older snapshot overwrite a newer one.
 let pendingWrite: Promise<void> = Promise.resolve();
-// Persist also hands over a snapshot when only unpersisted fields change, such
-// as download progress, so most snapshots repeat the previous one. Writing each
-// repeat backs up the queue, and closing the window then saves whatever reached
-// the store, which can be several state changes old.
+// A snapshot can repeat the previous one. Writing each repeat backs up the
+// queue, and closing the window then saves whatever reached the store, which can
+// be several state changes old.
 const lastQueued = new Map<string, string>();
 // A newer snapshot of the same key replaces a write that is still waiting at the
 // end of the queue instead of queuing another whole-state write.
@@ -111,18 +110,19 @@ const storage: StateStorage = {
     }
   },
 
-  setItem: async (key: string, value: string): Promise<void> => {
+  // Resolves to whether the newest write reached the state file.
+  setItem: async (key: string, value: string): Promise<boolean> => {
     if (!firstReadDone) {
       logger
         .withMetadata({ key })
         .warn(
           "Dropping persist setItem: write gate closed (first read not complete)",
         );
-      return;
+      return false;
     }
     if (lastQueued.get(key) === value) {
       await pendingWrite;
-      return;
+      return lastWriteSaved;
     }
     lastQueued.set(key, value);
     if (waitingWrite?.key === key) {
@@ -150,6 +150,7 @@ const storage: StateStorage = {
       });
     }
     await pendingWrite;
+    return lastWriteSaved;
   },
 
   removeItem: async (key: string): Promise<void> => {

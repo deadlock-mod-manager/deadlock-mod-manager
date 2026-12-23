@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { load } from "@tauri-apps/plugin-store";
+import { migrateBackground, removeUnusedBackgrounds } from "./app-background";
 import { downloadManager } from "./download/manager";
 import { applySegmentedDownloadsSetting } from "./download/segmented-downloads";
 import { setPluginRuntimeEnabled } from "./external-plugins";
@@ -79,7 +80,13 @@ const bootstrapApplication = async (): Promise<ApplicationBootstrap> => {
     applyTrayBehavior({ minimizeToTray, closeToTray }).catch((error) => {
       logger.withError(error).warn("Failed to sync the tray settings");
     }),
+    // Settings that were recovered or could not be read may have lost the
+    // reference to an image still in use.
+    storage.ok && !recovery && usePersistedStore.persist.hasHydrated()
+      ? removeUnusedBackgrounds()
+      : undefined,
   ]);
+  if (storage.ok) void migrateBackground();
   void invoke("refresh_policy_manifest").catch((error) => {
     logger
       .withError(error)
