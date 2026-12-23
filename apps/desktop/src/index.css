@@ -616,7 +616,8 @@
 [data-feature-hint] {
   outline: 2px solid hsl(var(--primary) / 0.8);
   outline-offset: -2px;
-  animation: feature-hint-pulse 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  /* Finite because box-shadow repaints on every frame while it animates. */
+  animation: feature-hint-pulse 1.8s cubic-bezier(0.4, 0, 0.2, 1) 3;
 }
 
 .feature-hint-arrow {
