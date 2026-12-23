@@ -108,7 +108,7 @@
     "@types/node": "^20.19.37",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^5.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "@wdio/cli": "9.31.5",
     "@wdio/globals": "9.31.3",
     "@wdio/local-runner": "9.31.5",

@@ -18,11 +18,12 @@ if (!("output" in result)) {
 
 const chunks = new Map<string, Rollup.OutputChunk>();
 const cssBytes = new Map<string, number>();
+let html = "";
 for (const file of result.output) {
   if (file.type === "chunk") chunks.set(file.fileName, file);
   else if (file.fileName.endsWith(".css")) {
     cssBytes.set(file.fileName, Buffer.byteLength(file.source));
-  }
+  } else if (file.fileName === "index.html") html = file.source.toString();
 }
 
 const loaded = new Set<string>();
@@ -34,7 +35,10 @@ const visit = (fileName: string): void => {
   for (const style of chunk.viteMetadata?.importedCss ?? []) styles.add(style);
   chunk.imports.forEach(visit);
 };
-for (const chunk of chunks.values()) if (chunk.isEntry) visit(chunk.fileName);
+for (const [, fileName = ""] of html.matchAll(/(?:src|href)="\/([^"]+)"/g)) {
+  if (fileName.endsWith(".css")) styles.add(fileName);
+  else visit(fileName);
+}
 
 const js = [...loaded].reduce(
   (total, name) => total + Buffer.byteLength(chunks.get(name)?.code ?? ""),
