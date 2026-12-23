@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "69d341fef80f6d4254d228a6c66cdf4be63f6258",
-    "sha256": "76575ab9f77baffcd3a0acb36029e021334c7c03f9dcc0d571b0117656199b9f",
-    "revision": 11365052,
-    "versionDate": "Dec 22 2026"
+    "commit": "4c18b52d4a9fb90870328317e99bb7e1bb0fe0a8",
+    "sha256": "5dfd139b99245e34d8572b6accd2d2dfdcf823aa3f0a624c6b30f157a02a2690",
+    "revision": 11365336,
+    "versionDate": "Dec 23 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
