@@ -1,5 +1,5 @@
 //! Windows Steam inside a Wine prefix (a "bottle"). Deadlock ships no macOS
-//! depot, so on a Mac the game only exists in a bottle where Windows Steam
+//! depot, so on a Mac the game usually lives in a bottle where Windows Steam
 //! installed the Windows build. Steam's files there record Windows paths, which
 //! only make sense through the bottle's `dosdevices/` drive links.
 

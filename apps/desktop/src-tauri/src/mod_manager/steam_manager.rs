@@ -187,6 +187,35 @@ fn macos_bottle_steam_dirs() -> Vec<steamlocate::SteamDir> {
   steam_dirs
 }
 
+#[cfg(target_os = "macos")]
+const MAC_STEAM_BUNDLE_ID: &str = "com.valvesoftware.steam";
+
+/// Whether native Mac Steam installed the game at `game_path`. It can run the
+/// Windows build through a compatibility tool such as NotProton.
+#[cfg(target_os = "macos")]
+fn native_steam_has_game(
+  steam_dirs: &[steamlocate::SteamDir],
+  game_path: &std::path::Path,
+) -> bool {
+  let resolved = |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or(path.to_path_buf());
+  let game_path = resolved(game_path);
+  steam_dirs
+    .iter()
+    .filter(|steam_dir| crate::mod_manager::wine_bottle::prefix_of(steam_dir.path()).is_none())
+    .filter_map(|steam_dir| find_game_in(steam_dir).ok().flatten())
+    .any(|installed| resolved(&installed) == game_path)
+}
+
+/// `steam://` may be claimed by a wrapper's Windows Steam, so name the app.
+#[cfg(target_os = "macos")]
+fn native_steam_launch_request(steam_uri: &str) -> SteamUriLaunchRequest {
+  SteamUriLaunchRequest::wrapped(
+    PathBuf::from("open"),
+    vec!["-b".into(), MAC_STEAM_BUNDLE_ID.into()],
+    steam_uri.to_string(),
+  )
+}
+
 /// steamlocate only reads `InstallPath` under HKLM, which a moved or restored
 /// Steam can leave missing or pointing at an old folder. Steam rewrites the
 /// per-user `SteamPath` on every start, and most installs use the default folder.
@@ -223,7 +252,7 @@ fn steam_executable(steam_dir: &steamlocate::SteamDir) -> PathBuf {
   #[cfg(target_os = "linux")]
   let steam_exe = steam_dir.path().join("steam.sh");
 
-  // Native Mac Steam can't install Deadlock; only Windows Steam in a bottle can.
+  // Windows Steam in a bottle. Native Mac Steam is opened by bundle id instead.
   #[cfg(target_os = "macos")]
   let steam_exe = steam_dir.path().join("steam.exe");
 
@@ -451,8 +480,8 @@ impl SteamManager {
     }
   }
 
-  /// Hands the URI to the Steam in the bottle that holds the game, through the
-  /// wrapper that manages that bottle.
+  /// Hands the URI to the Steam that holds the game: the one in a bottle,
+  /// through the wrapper that manages that bottle, or else native Mac Steam.
   #[cfg(target_os = "macos")]
   fn macos_uri_launch_request(&self, steam_uri: &str) -> Result<SteamUriLaunchRequest, Error> {
     use crate::mod_manager::wine_bottle::{self, BottleLaunch};
@@ -471,7 +500,13 @@ impl SteamManager {
       .as_deref()
       .and_then(|game_path| wine_bottle::bottle_for_game(&bottles, game_path, DEADLOCK_APP_ID));
     let Some(bottle) = bottle else {
-      log::warn!("Deadlock is not in a bottle we can launch; asking the user to start it");
+      if let Some(game_path) = game_path.as_deref()
+        && native_steam_has_game(&self.candidate_steam_dirs(), game_path)
+      {
+        log::info!("Launching through native Mac Steam");
+        return Ok(native_steam_launch_request(steam_uri));
+      }
+      log::warn!("Deadlock is not in a Steam install we can launch; asking the user to start it");
       return Err(Error::LaunchFromWrapper);
     };
     log::info!(
@@ -524,7 +559,6 @@ impl SteamManager {
       Ok(self.linux_uri_launch_request(steam_uri, LinuxHost::detect()))
     }
 
-    // `open steam://` would reach native Mac Steam, which never has the game.
     #[cfg(target_os = "macos")]
     {
       self.macos_uri_launch_request(steam_uri)
@@ -543,7 +577,7 @@ impl SteamManager {
       push_unique_steam_dir(&mut steam_dirs, steam_dir);
     }
 
-    // Ahead of steamlocate's pick, native Mac Steam, which never has the game.
+    // Ahead of steamlocate's pick, native Mac Steam, which rarely has the game.
     #[cfg(target_os = "macos")]
     for steam_dir in macos_bottle_steam_dirs() {
       push_unique_steam_dir(&mut steam_dirs, steam_dir);
@@ -628,6 +662,70 @@ mod manifest_tests {
       ),
       None
     );
+  }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod macos_tests {
+  use super::*;
+  use std::fs;
+  use std::path::Path;
+
+  /// A Steam install at `steam` with Deadlock in the separate `library`.
+  fn install(steam: &Path, library: &Path) -> (steamlocate::SteamDir, PathBuf) {
+    let game = library.join("steamapps/common/Deadlock");
+    fs::create_dir_all(&game).unwrap();
+    fs::create_dir_all(steam.join("steamapps")).unwrap();
+    fs::write(
+      steam.join("steamapps/libraryfolders.vdf"),
+      format!(
+        "\"libraryfolders\" {{ \"0\" {{ \"path\" \"{}\" \"apps\" {{ \"{DEADLOCK_APP_ID}\" \"0\" }} }} }}",
+        library.display()
+      ),
+    )
+    .unwrap();
+    fs::write(
+      library.join(format!("steamapps/appmanifest_{DEADLOCK_APP_ID}.acf")),
+      format!(
+        "\"AppState\" {{ \"appid\" \"{DEADLOCK_APP_ID}\" \"name\" \"Deadlock\" \"installdir\" \"Deadlock\" }}"
+      ),
+    )
+    .unwrap();
+    (steamlocate::SteamDir::from_dir(steam).unwrap(), game)
+  }
+
+  #[test]
+  fn native_steam_owns_only_the_game_in_its_own_library() {
+    let temp = tempfile::tempdir().unwrap();
+    let (steam, game) = install(&temp.path().join("Steam"), &temp.path().join("drive"));
+    let other_copy = temp.path().join("copy/Deadlock");
+    fs::create_dir_all(&other_copy).unwrap();
+
+    let steam_dirs = [steam];
+    assert!(native_steam_has_game(&steam_dirs, &game));
+    assert!(!native_steam_has_game(&steam_dirs, &other_copy));
+  }
+
+  #[test]
+  fn steam_in_a_bottle_is_not_native() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("bottle/drive_c/Steam");
+    let (steam, game) = install(&root, &root);
+
+    assert_eq!(
+      find_game_in(&steam).unwrap().as_deref(),
+      Some(game.as_path())
+    );
+    assert!(!native_steam_has_game(&[steam], &game));
+  }
+
+  #[test]
+  fn native_launch_names_the_steam_app_and_keeps_the_uri() {
+    let request = native_steam_launch_request("steam://run/1422450//-console");
+
+    assert_eq!(request.program(), Path::new("open"));
+    assert_eq!(request.launcher_args(), ["-b", "com.valvesoftware.steam"]);
+    assert_eq!(request.uri(), "steam://run/1422450//-console");
   }
 }
 
