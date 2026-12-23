@@ -190,8 +190,8 @@ fn macos_bottle_steam_dirs() -> Vec<steamlocate::SteamDir> {
 #[cfg(target_os = "macos")]
 const MAC_STEAM_BUNDLE_ID: &str = "com.valvesoftware.steam";
 
-/// Whether native Mac Steam installed the game at `game_path`. It can run the
-/// Windows build through a compatibility tool such as NotProton.
+/// Whether the game at `game_path` is in a native Mac Steam library. Mac
+/// Steam can run the Windows build through a compatibility tool such as NotProton.
 #[cfg(target_os = "macos")]
 fn native_steam_has_game(
   steam_dirs: &[steamlocate::SteamDir],
@@ -206,7 +206,8 @@ fn native_steam_has_game(
     .any(|installed| resolved(&installed) == game_path)
 }
 
-/// `steam://` may be claimed by a wrapper's Windows Steam, so name the app.
+/// Opens the URI in native Mac Steam by bundle id, because a wrapper's Windows
+/// Steam may be registered as the handler for `steam://`.
 #[cfg(target_os = "macos")]
 fn native_steam_launch_request(steam_uri: &str) -> SteamUriLaunchRequest {
   SteamUriLaunchRequest::wrapped(
@@ -503,10 +504,10 @@ impl SteamManager {
       if let Some(game_path) = game_path.as_deref()
         && native_steam_has_game(&self.candidate_steam_dirs(), game_path)
       {
-        log::info!("Launching through native Mac Steam");
+        log::info!("Launching Deadlock through native Mac Steam");
         return Ok(native_steam_launch_request(steam_uri));
       }
-      log::warn!("Deadlock is not in a Steam install we can launch; asking the user to start it");
+      log::warn!("No known bottle or Mac Steam library has Deadlock; asking the user to start it");
       return Err(Error::LaunchFromWrapper);
     };
     log::info!(
@@ -577,7 +578,8 @@ impl SteamManager {
       push_unique_steam_dir(&mut steam_dirs, steam_dir);
     }
 
-    // Ahead of steamlocate's pick, native Mac Steam, which rarely has the game.
+    // Ahead of steamlocate's pick, native Mac Steam, so a bottle wins when both
+    // have the game.
     #[cfg(target_os = "macos")]
     for steam_dir in macos_bottle_steam_dirs() {
       push_unique_steam_dir(&mut steam_dirs, steam_dir);
