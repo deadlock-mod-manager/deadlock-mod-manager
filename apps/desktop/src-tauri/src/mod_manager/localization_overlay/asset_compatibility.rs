@@ -555,6 +555,10 @@ fn valid_remapping(model: &Kv3Value, rig: &Kv3Value) -> bool {
   let Some(names) = rig.get("m_boneName").and_then(Kv3Value::as_array) else {
     return false;
   };
+  // Compiled models without bones, the game's own included, keep a leftover table.
+  if names.is_empty() {
+    return true;
+  }
   if table.iter().any(|value| {
     value
       .as_int()
@@ -916,6 +920,12 @@ mod tests {
     assert!(valid_remapping(&model(0, vec![Kv3Value::Int(0)]), &rig));
     assert!(!valid_remapping(&model(1, vec![Kv3Value::Int(0)]), &rig));
     assert!(!valid_remapping(&model(0, vec![Kv3Value::Int(2)]), &rig));
+
+    let no_bones = Kv3Value::Object(vec![("m_boneName".into(), Kv3Value::Array(vec![]))]);
+    for leftover in [-1, 0, 1] {
+      let model = model(leftover, vec![Kv3Value::Int(0)]);
+      assert!(valid_remapping(&model, &no_bones));
+    }
   }
 
   #[test]
