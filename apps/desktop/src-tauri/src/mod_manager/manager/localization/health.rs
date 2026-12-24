@@ -341,26 +341,33 @@ impl ModHealthContext {
       HealthKey::stamp(&installed.vpks, game_build, REPAIR_REVISION)
         .is_ok_and(|key| key == installed.key)
     });
-    let installed_ids: BTreeSet<String> = installed.iter().map(|m| m.id.clone()).collect();
     // Persist the batch once instead of reading and rewriting the whole cache
     // for each mod. Progress events still describe every completed analysis.
     // A forced standalone check may replace a stale Launch entry only when the
-    // mod is no longer opted into combined repairs (an opted-in mod's Launch
-    // result reflects rival/overlap interactions standalone checks cannot see).
+    // mod is no longer opted into combined repairs and no newer Launch entry
+    // was recorded while this check ran.
     if !entries.is_empty() {
+      let current_choices: std::collections::HashMap<String, CompatibilityChoice> = self
+        .installed()
+        .map(|current| current.into_iter().map(|m| (m.id, m.choice)).collect())
+        .unwrap_or_default();
       mod_health::record_with_options(
         &self.app_data,
         &profile,
         game_build,
         entries.into_iter().map(|(installed, findings)| {
-          let overwrite_launch = force && installed.choice != CompatibilityChoice::Enabled;
+          let current_choice = current_choices
+            .get(&installed.id)
+            .copied()
+            .unwrap_or(installed.choice);
+          let overwrite_launch = force && current_choice != CompatibilityChoice::Enabled;
           (
             installed.id.clone(),
             CachedModHealth::new(installed.key.clone(), findings, ModHealthSource::Standalone),
             overwrite_launch,
           )
         }),
-        Some(&installed_ids),
+        Some(&cached),
       )?;
     }
     if !moved.is_empty() {

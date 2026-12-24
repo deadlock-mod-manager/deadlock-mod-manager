@@ -391,7 +391,7 @@ impl ModManager {
       }
     };
     let reviewed = review::ReviewedInputs::new(&plan.analysis, &key)?;
-    {
+    let result = {
       let mut guard = manager()?;
       if guard.is_game_running()? {
         if let Ok(mut cache) = guard.localization_overlay_plan_cache.lock() {
@@ -406,37 +406,28 @@ impl ModManager {
         ));
       }
       guard.report_plan_stage(RepairPlanStage::WritingPackage);
-    }
-    // Remove any earlier package for these same inputs before saving the new
-    // review and package, so a failed write can never leave an older choice
-    // looking current.
-    receipt::remove(&key.output_path)?;
-    if let Err(error) = review::save(&key.output_path, reviewed, &resolutions) {
-      if let Ok(guard) = manager()
-        && let Ok(mut cache) = guard.localization_overlay_plan_cache.lock()
-      {
-        cache.replace(CachedLocalizationOverlayPlan { key, plan });
+      // Remove any earlier package for these same inputs before saving the new
+      // review and package, so a failed write can never leave an older choice
+      // looking current. Keep `guard` held through package commit and gameinfo
+      // update so concurrent launch or profile-deletion operations cannot race
+      // with staging files or `gameinfo.gi`.
+      receipt::remove(&key.output_path)?;
+      if let Err(error) = review::save(&key.output_path, reviewed, &resolutions) {
+        if let Ok(mut cache) = guard.localization_overlay_plan_cache.lock() {
+          cache.replace(CachedLocalizationOverlayPlan { key, plan });
+        }
+        return Err(error);
       }
-      return Err(error);
-    }
-    let write_result = receipt::write(&plan, key.clone(), &resolutions);
-    if let Ok(guard) = manager()
-      && let Ok(mut cache) = guard.localization_overlay_plan_cache.lock()
-    {
-      cache.replace(CachedLocalizationOverlayPlan {
-        key: key.clone(),
-        plan,
-      });
-    }
-    let result = write_result?;
-    {
-      let mut guard = manager()?;
-      let (_, _, current_key) = guard.localization_overlay_inputs(profile_folder.as_deref())?;
-      if current_key != key {
-        let _ = receipt::remove(&key.output_path);
-        return Err(Error::InvalidInput(
-          "Mods or game files changed while writing compatibility fixes. Reopen the review before applying changes".into(),
-        ));
+      let write_result = receipt::write(&plan, key.clone(), &resolutions);
+      if let Ok(mut cache) = guard.localization_overlay_plan_cache.lock() {
+        cache.replace(CachedLocalizationOverlayPlan {
+          key: key.clone(),
+          plan,
+        });
+      }
+      let result = write_result?;
+      if guard.is_game_running()? {
+        return Err(Error::GameRunning);
       }
       let current_revision = guard.config_manager.search_paths_revision();
       if current_revision == search_paths_revision {
@@ -446,7 +437,8 @@ impl ModManager {
           "Keeping newer search paths after applying the review for profile {profile_folder:?}: revision {search_paths_revision} changed to {current_revision}"
         );
       }
-    }
+      result
+    };
     if let Some(context) = health_context
       && let Err(error) = context.record_launch(&resolved_analysis)
     {

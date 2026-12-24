@@ -434,16 +434,18 @@ impl ProfileHealth {
     game_build: Option<u32>,
     mod_id: String,
     entry: CachedModHealth,
-    force: bool,
+    seen: Option<&CachedModHealth>,
+    allow_overwrite_launch: bool,
   ) {
     if self.checked_build != game_build {
       self.previous_build = self.checked_build;
       self.checked_build = game_build;
     }
-    let replaces_launch_result = !force
-      && entry.source == ModHealthSource::Standalone
+    let replaces_launch_result = entry.source == ModHealthSource::Standalone
       && self.mods.get(&mod_id).is_some_and(|current| {
-        current.source == ModHealthSource::Launch && current.key == entry.key
+        current.source == ModHealthSource::Launch
+          && current.key == entry.key
+          && !(allow_overwrite_launch && seen == Some(current))
       });
     if !replaces_launch_result {
       self.mods.insert(mod_id, entry);
@@ -452,7 +454,7 @@ impl ProfileHealth {
 
   #[cfg(test)]
   fn record(&mut self, game_build: Option<u32>, mod_id: String, entry: CachedModHealth) {
-    self.record_entry(game_build, mod_id, entry, false);
+    self.record_entry(game_build, mod_id, entry, None, false);
   }
 
   /// `installed` lists each mod with its current key and the player's
@@ -559,14 +561,18 @@ pub(crate) fn record_with_options(
   profile: &str,
   game_build: Option<u32>,
   entries: impl IntoIterator<Item = (String, CachedModHealth, bool)>,
-  installed_ids: Option<&BTreeSet<String>>,
+  seen: Option<&ProfileHealth>,
 ) -> Result<(), Error> {
   update(app_data, profile, |health| {
-    if let Some(keep) = installed_ids {
-      health.mods.retain(|mod_id, _| keep.contains(mod_id));
-    }
     for (mod_id, entry, allow_overwrite_launch) in entries {
-      health.record_entry(game_build, mod_id, entry, allow_overwrite_launch);
+      let seen_entry = seen.and_then(|profile| profile.mods.get(&mod_id));
+      health.record_entry(
+        game_build,
+        mod_id,
+        entry,
+        seen_entry,
+        allow_overwrite_launch,
+      );
     }
   })
 }
@@ -1156,5 +1162,72 @@ mod tests {
     assert!(!load(temp.path(), "profile-b").is_current("mod", &current));
     std::fs::write(cache_path(temp.path()), b"{ partial").unwrap();
     assert!(!load(temp.path(), "profile-a").is_current("mod", &current));
+  }
+
+  #[test]
+  fn forced_standalone_replaces_only_previously_seen_launch_entry() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = key(1, Some(100));
+    let old_standalone = CachedModHealth::new(
+      current.clone(),
+      findings(0, true, true),
+      ModHealthSource::Standalone,
+    );
+    record(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), old_standalone)],
+    )
+    .unwrap();
+    let seen_before_launch = load(temp.path(), "profile");
+
+    // Concurrent launch writes a fresher Launch entry while standalone check runs.
+    let fresh_launch = CachedModHealth::new(
+      current.clone(),
+      findings(1, false, true),
+      ModHealthSource::Launch,
+    );
+    record(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), fresh_launch.clone())],
+    )
+    .unwrap();
+
+    // Finishing forced standalone check must not clobber the newer Launch entry.
+    let replacement = CachedModHealth::new(
+      current.clone(),
+      findings(0, true, true),
+      ModHealthSource::Standalone,
+    );
+    record_with_options(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), replacement.clone(), true)],
+      Some(&seen_before_launch),
+    )
+    .unwrap();
+    assert_eq!(
+      load(temp.path(), "profile").mods.get("mod"),
+      Some(&fresh_launch)
+    );
+
+    // When the Launch entry was already seen before the forced check, replacing it is allowed.
+    let seen_after_launch = load(temp.path(), "profile");
+    record_with_options(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), replacement.clone(), true)],
+      Some(&seen_after_launch),
+    )
+    .unwrap();
+    assert_eq!(
+      load(temp.path(), "profile").mods.get("mod"),
+      Some(&replacement)
+    );
   }
 }

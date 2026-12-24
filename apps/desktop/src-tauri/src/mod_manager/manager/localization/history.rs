@@ -92,7 +92,14 @@ pub(super) fn save_merged(path: &Path, history: &VdataHistoryIndex) -> Result<St
     .unwrap_or_else(|error| error.into_inner());
   let mut merged = match read_bytes(path) {
     Ok(bytes) => VdataHistoryIndex::from_bytes(&bytes).unwrap_or_default(),
-    Err(_) => VdataHistoryIndex::default(),
+    Err(error) if error.kind() == std::io::ErrorKind::NotFound => VdataHistoryIndex::default(),
+    Err(error) => {
+      return Err(Error::io_context(
+        "read observed compatibility history",
+        path,
+        error,
+      ));
+    }
   };
   merged.merge_from(history);
   let bytes = merged.to_bytes().map_err(Error::ModInvalid)?;

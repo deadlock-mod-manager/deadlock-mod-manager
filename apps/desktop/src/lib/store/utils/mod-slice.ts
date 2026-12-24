@@ -60,16 +60,24 @@ export const applyToModsAndAllProfiles = (
   state: ModSliceState,
   updateMods: (mods: LocalMod[]) => LocalMod[],
 ) => {
+  const localMods = updateMods(state.localMods);
+  let profilesChanged = false;
+  const nextEntries: [string, State["profiles"][ProfileId]][] = [];
+
+  for (const [profileId, profile] of Object.entries(state.profiles)) {
+    const nextMods = updateMods(profile.mods);
+    if (nextMods !== profile.mods) {
+      profilesChanged = true;
+      nextEntries.push([profileId, { ...profile, mods: nextMods }]);
+    } else {
+      nextEntries.push([profileId, profile]);
+    }
+  }
+
   return {
-    localMods: updateMods(state.localMods),
-    profiles: Object.fromEntries(
-      Object.entries(state.profiles).map(([profileId, profile]) => [
-        profileId,
-        {
-          ...profile,
-          mods: updateMods(profile.mods),
-        },
-      ]),
-    ),
+    localMods,
+    profiles: profilesChanged
+      ? Object.fromEntries(nextEntries)
+      : state.profiles,
   };
 };

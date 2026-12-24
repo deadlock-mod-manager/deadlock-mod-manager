@@ -322,6 +322,7 @@ impl DiffApplicator {
             || change.old_comment.is_some()
             || change.new_comment.is_some()
             || matches!(change.new_value, Some(KeyValuesValue::Array(_)))
+            || change.path.starts_with('.')
         {
             return None;
         }
@@ -347,10 +348,26 @@ impl DiffApplicator {
             )?
         };
 
-        let mut key_positions: HashMap<String, usize> = HashMap::new();
+        let mut key_positions: HashMap<&str, Option<usize>> = HashMap::with_capacity(batch.len());
+        for change in batch {
+            let leaf = match change.path.rsplit_once('.') {
+                Some((_, key)) => key,
+                None => change.path.as_str(),
+            };
+            key_positions.entry(leaf).or_insert(None);
+        }
+
+        let mut remaining = key_positions.len();
         for (pos, child) in children.iter().enumerate() {
-            if let AstNode::KeyValue(kv) = child {
-                key_positions.entry(kv.key.value.clone()).or_insert(pos);
+            if remaining == 0 {
+                break;
+            }
+            if let AstNode::KeyValue(kv) = child
+                && let Some(slot) = key_positions.get_mut(kv.key.value.as_str())
+                && slot.is_none()
+            {
+                *slot = Some(pos);
+                remaining -= 1;
             }
         }
 
@@ -359,9 +376,13 @@ impl DiffApplicator {
                 Some((_, key)) => key,
                 None => change.path.as_str(),
             };
-            let &pos = key_positions.get(leaf).ok_or_else(|| KvError::PathNotFound {
-                path: leaf.to_string(),
-            })?;
+            let pos = key_positions
+                .get(leaf)
+                .copied()
+                .flatten()
+                .ok_or_else(|| KvError::PathNotFound {
+                    path: leaf.to_string(),
+                })?;
             if let Some(value) = &change.new_value
                 && let AstNode::KeyValue(kv) = &mut children[pos]
             {
@@ -2106,5 +2127,61 @@ mod tests {
                 .contains("old_comment/new_comment"),
             "Error message should mention old_comment/new_comment fields"
         );
+    }
+
+    #[test]
+    fn test_batch_replace_ignores_leading_dot_and_preserves_order() {
+        let input = "\"a\" \"root_a\"\n\"b\" \"root_b\"\n\"\" {\n\t\"a\" \"nested_a\"\n\t\"b\" \"nested_b\"\n}\n";
+        let ast = Parser::parse(input, ParseOptions::default()).unwrap().ast;
+        let diff = DocumentDiff {
+            changes: vec![
+                DiffEntry {
+                    op: DiffOp::Replace,
+                    path: ".a".to_string(),
+                    old_value: None,
+                    new_value: Some(KeyValuesValue::String("updated_nested_a".to_string())),
+                    comment: None,
+                    old_comment: None,
+                    new_comment: None,
+                    comment_position: None,
+                },
+                DiffEntry {
+                    op: DiffOp::Replace,
+                    path: ".b".to_string(),
+                    old_value: None,
+                    new_value: Some(KeyValuesValue::String("updated_nested_b".to_string())),
+                    comment: None,
+                    old_comment: None,
+                    new_comment: None,
+                    comment_position: None,
+                },
+                DiffEntry {
+                    op: DiffOp::Replace,
+                    path: "a".to_string(),
+                    old_value: None,
+                    new_value: Some(KeyValuesValue::String("first_a".to_string())),
+                    comment: None,
+                    old_comment: None,
+                    new_comment: None,
+                    comment_position: None,
+                },
+                DiffEntry {
+                    op: DiffOp::Replace,
+                    path: "a".to_string(),
+                    old_value: None,
+                    new_value: Some(KeyValuesValue::String("second_a".to_string())),
+                    comment: None,
+                    old_comment: None,
+                    new_comment: None,
+                    comment_position: None,
+                },
+            ],
+        };
+        let patched = DiffApplicator::apply_to_ast(&ast, &diff).unwrap();
+        let serialized = Serializer::serialize_ast(&patched);
+        assert!(serialized.contains("\"a\" \"second_a\""));
+        assert!(serialized.contains("\"b\" \"root_b\""));
+        assert!(serialized.contains("\"a\" \"updated_nested_a\""));
+        assert!(serialized.contains("\"b\" \"updated_nested_b\""));
     }
 }

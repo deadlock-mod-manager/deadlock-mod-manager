@@ -9,11 +9,9 @@ use std::{
   path::Path,
 };
 
-/// Atomically replace `dest` with a synced staged file, clearing any Windows
-/// read-only attribute and retrying transient antivirus/sharing locks.
+/// Atomically replace `dest` with a synced staged file, retrying transient
+/// antivirus/sharing locks.
 pub fn replace_staged(staged: tempfile::TempPath, dest: &Path) -> Result<(), Error> {
-  #[cfg(windows)]
-  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
   crate::mod_manager::fs_retry::retry_file_operation(
     "replace",
     &dest.display().to_string(),
@@ -40,6 +38,9 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
   let directory = dest
     .parent()
     .ok_or_else(|| Error::InvalidInput(format!("{} has no parent", dest.display())))?;
+  // Unix replaces a read-only target, Windows refuses to.
+  #[cfg(windows)]
+  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
   let file = fs::File::open(source)?;
   // A device would copy as an empty or endless file.
   if !file.metadata()?.is_file() {

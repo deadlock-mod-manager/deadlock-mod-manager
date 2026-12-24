@@ -375,32 +375,31 @@ impl VdataHistoryIndex {
 
     for (build_index, build) in table.builds.iter().enumerate() {
       for change in &build.rows {
-        let candidate = candidate_rows.get(&change.key);
+        let Some(&cand) = candidate_rows.get(&change.key) else {
+          continue;
+        };
         match change.value {
           Some(new_val) => {
             let old_val = rows.insert(change.key, new_val);
-            if let Some(&cand) = candidate {
-              match old_val {
-                None => {
-                  comparable += 1;
-                  if new_val != cand {
-                    changed += 1;
-                  }
+            match old_val {
+              None => {
+                comparable += 1;
+                if new_val != cand {
+                  changed += 1;
                 }
-                Some(old) => {
-                  if old != cand {
-                    changed -= 1;
-                  }
-                  if new_val != cand {
-                    changed += 1;
-                  }
+              }
+              Some(old) => {
+                if old != cand {
+                  changed -= 1;
+                }
+                if new_val != cand {
+                  changed += 1;
                 }
               }
             }
           }
           None => {
-            let old_val = rows.remove(&change.key);
-            if let (Some(old), Some(&cand)) = (old_val, candidate) {
+            if let Some(old) = rows.remove(&change.key) {
               comparable -= 1;
               if old != cand {
                 changed -= 1;
@@ -539,31 +538,22 @@ impl VdataHistoryIndex {
     if &previous_exact == exact && &previous_fields == fields {
       return Ok(bindings_changed);
     }
-    table.builds.push(BuildDelta {
+    push_build_delta(
+      table,
       version,
-      rows: map_changes(&previous_rows, discovery),
-      exact_rows: map_changes(&previous_exact, exact),
-      fields: map_changes(&previous_fields, fields),
-    });
-    // Compact the retained prefix into one complete snapshot, keeping the latest 64 changes.
-    if table.builds.len() > 64 {
-      let oldest = table.builds.remove(0);
-      let next = &mut table.builds[0];
-      fn combine(old: &[FingerprintChange], next: &mut Vec<FingerprintChange>) {
-        let mut values = BTreeMap::new();
-        apply_changes(&mut values, old);
-        apply_changes(&mut values, next);
-        *next = map_changes(&BTreeMap::new(), &values);
-      }
-      combine(&oldest.rows, &mut next.rows);
-      combine(&oldest.exact_rows, &mut next.exact_rows);
-      combine(&oldest.fields, &mut next.fields);
-    }
+      &previous_rows,
+      &previous_exact,
+      &previous_fields,
+      discovery,
+      exact,
+      fields,
+    );
     Ok(true)
   }
 
-  /// Merge another observed history index into `self`, preserving tables and
-  /// newer builds recorded concurrently by another task.
+  /// Merge another observed history index into `self`, replaying unseen complete
+  /// snapshots through the delta chain so concurrent learners, rollbacks, and
+  /// compacted 64-build histories preserve valid deltas without data loss.
   pub fn merge_from(&mut self, other: &Self) {
     for (key, values) in &other.observed_strings {
       self
@@ -578,15 +568,39 @@ impl VdataHistoryIndex {
           self.tables.insert(path.clone(), other_table.clone());
         }
         Some(existing) if existing.exact && other_table.exact => {
-          // Only adopt tables with strictly more builds or a higher latest version;
-          // replay-based snapshots are monotonic per game installation.
-          let other_latest = other_table.builds.last().map(|b| b.version).unwrap_or(0);
-          let existing_latest = existing.builds.last().map(|b| b.version).unwrap_or(0);
-          if other_latest > existing_latest
-            || (other_latest == existing_latest
-              && other_table.builds.len() > existing.builds.len())
-          {
-            *existing = other_table.clone();
+          let mut cur_rows = BTreeMap::new();
+          let mut cur_exact = BTreeMap::new();
+          let mut cur_fields = BTreeMap::new();
+          let mut seen_states = BTreeSet::new();
+          for build in &existing.builds {
+            apply_changes(&mut cur_rows, &build.rows);
+            apply_changes(&mut cur_exact, &build.exact_rows);
+            apply_changes(&mut cur_fields, &build.fields);
+            seen_states.insert(snapshot_state_digest(&cur_exact, &cur_fields));
+          }
+          let mut other_rows = BTreeMap::new();
+          let mut other_exact = BTreeMap::new();
+          let mut other_fields = BTreeMap::new();
+          for build in &other_table.builds {
+            apply_changes(&mut other_rows, &build.rows);
+            apply_changes(&mut other_exact, &build.exact_rows);
+            apply_changes(&mut other_fields, &build.fields);
+            let state = snapshot_state_digest(&other_exact, &other_fields);
+            if seen_states.insert(state) {
+              push_build_delta(
+                existing,
+                build.version,
+                &cur_rows,
+                &cur_exact,
+                &cur_fields,
+                &other_rows,
+                &other_exact,
+                &other_fields,
+              );
+              cur_rows = other_rows.clone();
+              cur_exact = other_exact.clone();
+              cur_fields = other_fields.clone();
+            }
           }
         }
         Some(_) => {}
@@ -612,6 +626,57 @@ impl VdataHistoryIndex {
     }
     write_string_bindings(&mut output, &self.observed_strings)?;
     Ok(output)
+  }
+}
+
+fn snapshot_state_digest(
+  exact: &BTreeMap<Fingerprint, Fingerprint>,
+  fields: &BTreeMap<Fingerprint, Fingerprint>,
+) -> Fingerprint {
+  let mut hasher = Sha256::new();
+  hasher.update((exact.len() as u64).to_le_bytes());
+  for (key, value) in exact {
+    hasher.update(key);
+    hasher.update(value);
+  }
+  hasher.update((fields.len() as u64).to_le_bytes());
+  for (key, value) in fields {
+    hasher.update(key);
+    hasher.update(value);
+  }
+  hasher.finalize().into()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_build_delta(
+  table: &mut TableHistory,
+  version: u32,
+  previous_rows: &BTreeMap<Fingerprint, Fingerprint>,
+  previous_exact: &BTreeMap<Fingerprint, Fingerprint>,
+  previous_fields: &BTreeMap<Fingerprint, Fingerprint>,
+  discovery: &BTreeMap<Fingerprint, Fingerprint>,
+  exact: &BTreeMap<Fingerprint, Fingerprint>,
+  fields: &BTreeMap<Fingerprint, Fingerprint>,
+) {
+  table.builds.push(BuildDelta {
+    version,
+    rows: map_changes(previous_rows, discovery),
+    exact_rows: map_changes(previous_exact, exact),
+    fields: map_changes(previous_fields, fields),
+  });
+  // Compact the retained prefix into one complete snapshot, keeping the latest 64 changes.
+  if table.builds.len() > 64 {
+    let oldest = table.builds.remove(0);
+    let next = &mut table.builds[0];
+    fn combine(old: &[FingerprintChange], next: &mut Vec<FingerprintChange>) {
+      let mut values = BTreeMap::new();
+      apply_changes(&mut values, old);
+      apply_changes(&mut values, next);
+      *next = map_changes(&BTreeMap::new(), &values);
+    }
+    combine(&oldest.rows, &mut next.rows);
+    combine(&oldest.exact_rows, &mut next.exact_rows);
+    combine(&oldest.fields, &mut next.fields);
   }
 }
 
@@ -1419,5 +1484,53 @@ mod tests {
     assert!(baseline.is_none());
     assert_eq!(evidence.status, BaselineStatus::Ambiguous);
     assert_eq!(evidence.build_versions, vec![1, 2]);
+  }
+
+  #[test]
+  fn merge_from_preserves_compacted_64_build_and_divergent_snapshots() {
+    let path = "scripts/example.vdata_c";
+    let mut base = VdataHistoryIndex::default();
+    for i in 0..64u32 {
+      base
+        .record(path, 0, &with_padding(f64::from(i) + 1.0))
+        .unwrap();
+    }
+    assert_eq!(base.tables[path].builds.len(), 64);
+
+    // Same-version 65th snapshot compacts back to 64 builds; merge must retain it.
+    let mut compacted = base.clone();
+    compacted.record(path, 0, &with_padding(200.0)).unwrap();
+    assert_eq!(compacted.tables[path].builds.len(), 64);
+
+    let mut disk = base.clone();
+    disk.merge_from(&compacted);
+    assert_eq!(disk.tables[path].builds.len(), 64);
+    assert!(
+      disk
+        .match_with_evidence(path, &with_padding(200.0))
+        .0
+        .is_some()
+    );
+
+    // Divergent concurrent learners (including a lower version / rollback) keep both snapshots.
+    let mut learner_a = VdataHistoryIndex::default();
+    learner_a.record(path, 100, &with_padding(1.0)).unwrap();
+    let mut learner_b = learner_a.clone();
+    learner_a.record(path, 101, &with_padding(10.0)).unwrap();
+    learner_b.record(path, 100, &with_padding(20.0)).unwrap();
+
+    learner_a.merge_from(&learner_b);
+    assert!(
+      learner_a
+        .match_with_evidence(path, &with_padding(10.0))
+        .0
+        .is_some()
+    );
+    assert!(
+      learner_a
+        .match_with_evidence(path, &with_padding(20.0))
+        .0
+        .is_some()
+    );
   }
 }

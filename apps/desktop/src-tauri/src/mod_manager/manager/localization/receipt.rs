@@ -106,6 +106,7 @@ impl OverlayReceipt {
       overlay_metadata(&key.output_path)?,
     ) {
       (None, _, _, None) => Ok(true),
+      (None, _, _, Some(_)) | (Some(_), _, _, None) => Ok(false),
       (Some(_), Some(len), Some(modified), Some((actual_len, Some(actual_modified))))
         if len == actual_len && modified == actual_modified =>
       {

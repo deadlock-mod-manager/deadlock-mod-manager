@@ -218,14 +218,14 @@ fn append_default_hero_sounds(
   let mut existing = manifest_paths(manifest);
 
   for (full_path, size) in archive.entry_paths_with_sizes() {
-    if !is_default_hero_asset(full_path, &prefixes, &terms) {
-      continue;
-    }
     let ext = Path::new(full_path)
       .extension()
       .and_then(|e| e.to_str())
       .unwrap_or_default();
-    if classify(ext, full_path, &prefixes) != FoundryCategory::Sound {
+    if !matches!(ext, "vsnd_c" | "vsndevts_c" | "vsndstck_c") {
+      continue;
+    }
+    if !is_default_hero_asset(full_path, &prefixes, &terms) {
       continue;
     }
     if !existing.insert(full_path.to_ascii_lowercase()) {

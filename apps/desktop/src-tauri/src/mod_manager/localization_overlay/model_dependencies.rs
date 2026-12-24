@@ -105,28 +105,28 @@ pub(super) fn mixed_animation_dependencies(
       continue;
     }
     // Graphs and clips reuse the lightweight cached animation node metadata.
-    if path.ends_with(".vnmgraph_c") || path.ends_with(".vnmclip_c") {
-      if let Ok(node) = animation_node_cache::decode(&bytes, &path) {
-        match node {
-          Node::Graph { skeleton, children } => {
-            if let Some(skeleton) = skeleton
-              && animation_path(&skeleton)
-            {
-              pending.push(skeleton);
-            }
-            for child in children {
-              if animation_path(&child) {
-                pending.push(child);
-              }
+    if (path.ends_with(".vnmgraph_c") || path.ends_with(".vnmclip_c"))
+      && let Ok(node) = animation_node_cache::decode(&bytes, &path)
+    {
+      match node {
+        Node::Graph { skeleton, children } => {
+          if let Some(skeleton) = skeleton
+            && animation_path(&skeleton)
+          {
+            pending.push(skeleton);
+          }
+          for child in children {
+            if animation_path(&child) {
+              pending.push(child);
             }
           }
-          Node::Clip { skeleton, .. } => {
-            if animation_path(&skeleton) {
-              pending.push(skeleton);
-            }
-          }
-          Node::Skeleton(_) => {}
         }
+        Node::Clip { skeleton, .. } => {
+          if animation_path(&skeleton) {
+            pending.push(skeleton);
+          }
+        }
+        Node::Skeleton(_) => {}
       }
       continue;
     }

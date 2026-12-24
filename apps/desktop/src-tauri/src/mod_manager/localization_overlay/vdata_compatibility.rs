@@ -348,6 +348,9 @@ pub(super) fn prepare(
       .expect("merged root is an object")
     {
       let lower_name = name.to_ascii_lowercase();
+      if !merged[index].origins.contains_key(&lower_name) {
+        continue;
+      }
       let base_row = base_row_indices[index].get(base_rows, name);
       let row_references = references(value, &table.file_path);
       if table.file_path != HEROES_VDATA_PATH

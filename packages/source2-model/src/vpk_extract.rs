@@ -176,7 +176,7 @@ impl VpkArchive {
         crate::preview_report::snapshot(&self.evidence)
     }
 
-    /// Return the actual byte source without reading it. A present corrupt override still wins.
+    /// Return the archive's stored path for an entry (preserving case), without reading its bytes.
     pub fn entry_path(&self, entry_path: &str) -> Option<&str> {
         let key = entry_key(entry_path);
         self.entry_index
@@ -438,7 +438,15 @@ impl VpkArchive {
             }
             let start = self.data_section_start as u64 + u64::from(entry.entry_offset);
             let file = fs::File::open(&self.path)?;
-            if start + u64::from(entry.entry_length) > file.metadata()?.len() {
+            let meta = file.metadata()?;
+            if meta.is_dir() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::IsADirectory,
+                    "VPK path is a directory",
+                )
+                .into());
+            }
+            if start + u64::from(entry.entry_length) > meta.len() {
                 return Err(Source2Error::Vpk(
                     "inline entry exceeds the VPK file".into(),
                 ));
@@ -450,9 +458,15 @@ impl VpkArchive {
         let base = stem.strip_suffix("_dir").unwrap_or(stem);
         let archive_name = format!("{base}_{:03}.vpk", entry.archive_index);
         let archive_file = fs::File::open(self.companion_dir.join(&archive_name))?;
-        if u64::from(entry.entry_offset) + u64::from(entry.entry_length)
-            > archive_file.metadata()?.len()
-        {
+        let meta = archive_file.metadata()?;
+        if meta.is_dir() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::IsADirectory,
+                "companion archive path is a directory",
+            )
+            .into());
+        }
+        if u64::from(entry.entry_offset) + u64::from(entry.entry_length) > meta.len() {
             return Err(Source2Error::Vpk(
                 "entry exceeds its companion archive".into(),
             ));
@@ -492,6 +506,8 @@ impl VpkArchive {
         entry: &EntryInfo,
         open_files: &'a mut HashMap<u16, (fs::File, u64)>,
     ) -> Result<(&'a mut fs::File, u64, u64)> {
+        const MAX_OPEN_ARCHIVE_FILES: usize = 32;
+
         if entry.archive_index == 0x7fff {
             if self.inline_data_length.is_some_and(|length| {
                 u64::from(entry.entry_offset) + u64::from(entry.entry_length) > u64::from(length)
@@ -501,29 +517,47 @@ impl VpkArchive {
                 ));
             }
             let start = self.data_section_start as u64 + u64::from(entry.entry_offset);
-            let (file, len) = match open_files.entry(0x7fff) {
-                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
-                std::collections::hash_map::Entry::Vacant(e) => {
-                    let file = fs::File::open(&self.path)?;
-                    let len = file.metadata()?.len();
-                    e.insert((file, len))
+            if !open_files.contains_key(&0x7fff) {
+                if open_files.len() >= MAX_OPEN_ARCHIVE_FILES {
+                    open_files.clear();
                 }
-            };
+                let file = fs::File::open(&self.path)?;
+                let meta = file.metadata()?;
+                if meta.is_dir() {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::IsADirectory,
+                        "VPK path is a directory",
+                    )
+                    .into());
+                }
+                open_files.insert(0x7fff, (file, meta.len()));
+            }
+            let (file, len) = open_files.get_mut(&0x7fff).expect("inserted above");
             return Ok((file, *len, start));
         }
 
         let start = u64::from(entry.entry_offset);
-        let (file, len) = match open_files.entry(entry.archive_index) {
-            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
-            std::collections::hash_map::Entry::Vacant(e) => {
-                let stem = self.path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-                let base = stem.strip_suffix("_dir").unwrap_or(stem);
-                let archive_name = format!("{base}_{:03}.vpk", entry.archive_index);
-                let file = fs::File::open(self.companion_dir.join(&archive_name))?;
-                let len = file.metadata()?.len();
-                e.insert((file, len))
+        if !open_files.contains_key(&entry.archive_index) {
+            if open_files.len() >= MAX_OPEN_ARCHIVE_FILES {
+                open_files.clear();
             }
-        };
+            let stem = self.path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            let base = stem.strip_suffix("_dir").unwrap_or(stem);
+            let archive_name = format!("{base}_{:03}.vpk", entry.archive_index);
+            let file = fs::File::open(self.companion_dir.join(&archive_name))?;
+            let meta = file.metadata()?;
+            if meta.is_dir() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::IsADirectory,
+                    "companion archive path is a directory",
+                )
+                .into());
+            }
+            open_files.insert(entry.archive_index, (file, meta.len()));
+        }
+        let (file, len) = open_files
+            .get_mut(&entry.archive_index)
+            .expect("inserted above");
         Ok((file, *len, start))
     }
 
@@ -576,9 +610,10 @@ impl VpkArchive {
         let out_path = dest_dir.join(&rel);
         let data = self.read_entry_cached(entry, open_files)?;
         if let Some(parent) = out_path.parent()
-            && created_dirs.insert(parent.to_path_buf())
+            && !created_dirs.contains(parent)
         {
             fs::create_dir_all(parent)?;
+            created_dirs.insert(parent.to_path_buf());
         }
         fs::write(&out_path, &data)?;
         Ok(1)

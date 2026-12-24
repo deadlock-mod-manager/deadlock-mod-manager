@@ -124,9 +124,15 @@ export function CompatibilityReviewDialog({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const matchingResolvedAnalysis =
+    resolvedAnalysis.data &&
+    analysis.data &&
+    resolvedAnalysis.data.reviewFingerprint === analysis.data.reviewFingerprint
+      ? resolvedAnalysis.data
+      : undefined;
   const activeAnalysis =
     dataResolutions.length > 0
-      ? (resolvedAnalysis.data ?? analysis.data)
+      ? (matchingResolvedAnalysis ?? analysis.data)
       : analysis.data;
   const apply = useMutation({
     mutationFn: async () => {
@@ -302,7 +308,9 @@ export function CompatibilityReviewDialog({
                 analysis.isFetching ||
                 analysis.isError ||
                 (dataResolutions.length > 0 &&
-                  (resolvedAnalysis.isFetching || resolvedAnalysis.isError)) ||
+                  (resolvedAnalysis.isFetching ||
+                    resolvedAnalysis.isError ||
+                    !matchingResolvedAnalysis)) ||
                 gameRunning
               }
               isLoading={apply.isPending}

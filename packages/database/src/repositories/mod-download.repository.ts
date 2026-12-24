@@ -1,5 +1,5 @@
 import { EntityNotFoundError, mapDrizzleError } from "@deadlock-mods/common";
-import { and, eq, inArray } from "@deadlock-mods/database";
+import { and, asc, eq, inArray } from "@deadlock-mods/database";
 import { err, ok } from "neverthrow";
 import type { Database } from "../client";
 import type { ModDownload, NewModDownload } from "../schema/mods";
@@ -40,7 +40,8 @@ export class ModDownloadRepository {
     return await this.db
       .select()
       .from(modDownloads)
-      .where(eq(modDownloads.modId, modId));
+      .where(eq(modDownloads.modId, modId))
+      .orderBy(asc(modDownloads.position));
   }
 
   async findByModIds(modIds: string[]): Promise<ModDownload[]> {

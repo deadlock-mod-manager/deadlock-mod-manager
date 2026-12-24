@@ -984,11 +984,12 @@ impl LocalizationOverlayPlan {
                 tokens: BTreeMap::new(),
               }
             };
-            let index: HashMap<String, String> = parsed
-              .tokens
-              .iter()
-              .map(|(k, v)| (k.to_ascii_lowercase(), v.clone()))
-              .collect();
+            let mut index = HashMap::with_capacity(parsed.tokens.len());
+            for (k, v) in &parsed.tokens {
+              index
+                .entry(k.to_ascii_lowercase())
+                .or_insert_with(|| v.clone());
+            }
             base_token_indices.insert(normalized_file.clone(), index);
             bases.insert(normalized_file.clone(), parsed);
           }

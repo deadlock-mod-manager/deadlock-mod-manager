@@ -36,12 +36,16 @@ const MAGIC_LEGACY: u32 = 0x0356_4B56;
 const MAGIC_BASE: u32 = 0x4B56_3300;
 const TRAILER: u32 = 0xFFEE_DD00;
 const LZ4_FRAME_SIZE: u16 = 16384;
+const MAX_NESTING_DEPTH: usize = 64;
+const MAX_INITIAL_CAPACITY: usize = 4096;
+const MAX_DECODED_VALUES: usize = 16_000_000;
 
 /// Decode a binary KV3 DATA payload into a [`Value`] tree.
 pub(super) fn decode(data: &[u8]) -> Result<Value, DecodeError> {
     decode_with(data, true, |ctx| {
+        ctx.consume_value_budget(1)?;
         let (root_type, _) = read_type(ctx)?;
-        read_value_only(ctx, root_type)
+        read_value_only(ctx, root_type, 0)
     })
 }
 
@@ -49,22 +53,24 @@ pub(super) fn decode(data: &[u8]) -> Result<Value, DecodeError> {
 /// `BINARY_BLOB` payloads (emitting empty `Value::Binary` entries instead).
 pub(super) fn decode_without_blobs(data: &[u8]) -> Result<Value, DecodeError> {
     decode_with(data, false, |ctx| {
+        ctx.consume_value_budget(1)?;
         let (root_type, _) = read_type(ctx)?;
-        read_value_only(ctx, root_type)
+        read_value_only(ctx, root_type, 0)
     })
 }
 
 pub(super) fn decode_preserving(data: &[u8]) -> Result<(Value, Encoding), DecodeError> {
     decode_with(data, true, |ctx| {
+        ctx.consume_value_budget(1)?;
         let (root_type, root_flag) = read_type(ctx)?;
-        read_value(ctx, root_type, root_flag)
+        read_value(ctx, root_type, root_flag, 0)
     })
 }
 
 pub(super) fn encoding_stats(data: &[u8]) -> Result<EncodingStats, DecodeError> {
     decode_with(data, false, |ctx| {
         let (root_type, _) = read_type(ctx)?;
-        walk_value_stats(ctx, root_type)?;
+        walk_value_stats(ctx, root_type, 0)?;
         Ok(ctx.stats)
     })
 }
@@ -234,6 +240,7 @@ fn decode_with<T>(
             blobs,
             blob_count,
             next_blob: 0,
+            decoded_values: 0,
         }
     } else {
         // v1/v4: a single buffer. Binary blobs (v4 `.vpost_c`, and morphic's own
@@ -306,6 +313,40 @@ struct Ctx<'a> {
     blobs: Vec<Vec<u8>>,
     blob_count: usize,
     next_blob: usize,
+    decoded_values: usize,
+}
+
+impl Ctx<'_> {
+    fn consume_value_budget(&mut self, count: usize) -> Result<(), DecodeError> {
+        self.decoded_values = self
+            .decoded_values
+            .checked_add(count)
+            .filter(|&total| total <= MAX_DECODED_VALUES)
+            .ok_or(DecodeError::Kv3("decoded value limit exceeded"))?;
+        Ok(())
+    }
+}
+
+fn check_depth(depth: usize) -> Result<usize, DecodeError> {
+    if depth >= MAX_NESTING_DEPTH {
+        return Err(DecodeError::Kv3("nesting depth exceeded"));
+    }
+    Ok(depth + 1)
+}
+
+fn is_zero_payload_node(datatype: u8) -> bool {
+    use node::*;
+    matches!(
+        datatype,
+        NULL | BOOLEAN_TRUE
+            | BOOLEAN_FALSE
+            | INT64_ZERO
+            | INT64_ONE
+            | DOUBLE_ZERO
+            | DOUBLE_ONE
+            | UINT32_ZERO
+            | UINT32_ONE
+    )
 }
 
 fn read_buffer(
@@ -482,9 +523,9 @@ fn layout_aux_v5<'a>(
     let (b8_start, b8_len) = lane(&mut off, counts.b8, 8)?;
 
     // String count is the first int of b4.
-    let count = read_i32_at(buf, b4_start)? as usize;
+    let count = usize_of(i64::from(read_i32_at(buf, b4_start)?))?;
     let mut sp = b1_start;
-    let mut strings = Vec::with_capacity(count);
+    let mut strings = Vec::with_capacity(count.min(MAX_INITIAL_CAPACITY));
     for _ in 0..count {
         strings.push(read_cstr(buf, &mut sp)?);
     }
@@ -569,10 +610,10 @@ fn layout_single(
         (off, 0)
     };
 
-    let count = read_i32_at(buf, b4_start)? as usize;
+    let count = usize_of(i64::from(read_i32_at(buf, b4_start)?))?;
     let strings_start = off;
     let mut sp = off;
-    let mut strings = Vec::with_capacity(count);
+    let mut strings = Vec::with_capacity(count.min(MAX_INITIAL_CAPACITY));
     for _ in 0..count {
         strings.push(read_cstr(buf, &mut sp)?);
     }
@@ -623,6 +664,7 @@ fn layout_single(
         blobs: Vec::new(),
         blob_count: 0,
         next_blob: 0,
+        decoded_values: 0,
     };
     Ok((ctx, after_types))
 }
@@ -652,7 +694,12 @@ fn read_type(ctx: &mut Ctx) -> Result<(u8, u8), DecodeError> {
 }
 
 #[allow(clippy::wildcard_imports)]
-fn read_value(ctx: &mut Ctx, datatype: u8, flag: u8) -> Result<(Value, Encoding), DecodeError> {
+fn read_value(
+    ctx: &mut Ctx,
+    datatype: u8,
+    flag: u8,
+    depth: usize,
+) -> Result<(Value, Encoding), DecodeError> {
     use node::*;
     let leaf = |value| {
         Ok((
@@ -693,12 +740,15 @@ fn read_value(ctx: &mut Ctx, datatype: u8, flag: u8) -> Result<(Value, Encoding)
             leaf(Value::String(lookup_string(ctx, id)?))
         }
         ARRAY => {
-            let n = ctx.main.b4.u32()?;
-            let mut items = Vec::with_capacity(n as usize);
-            let mut encodings = Vec::with_capacity(n as usize);
+            let next_depth = check_depth(depth)?;
+            let n = ctx.main.b4.u32()? as usize;
+            ctx.consume_value_budget(n)?;
+            let cap = n.min(MAX_INITIAL_CAPACITY);
+            let mut items = Vec::with_capacity(cap);
+            let mut encodings = Vec::with_capacity(cap);
             for _ in 0..n {
                 let (item_type, item_flag) = read_type(ctx)?;
-                let (value, encoding) = read_value(ctx, item_type, item_flag)?;
+                let (value, encoding) = read_value(ctx, item_type, item_flag, next_depth)?;
                 items.push(value);
                 encodings.push(encoding);
             }
@@ -712,16 +762,19 @@ fn read_value(ctx: &mut Ctx, datatype: u8, flag: u8) -> Result<(Value, Encoding)
             ))
         }
         ARRAY_TYPED | ARRAY_TYPE_BYTE_LENGTH => {
+            let next_depth = check_depth(depth)?;
             let n = if datatype == ARRAY_TYPE_BYTE_LENGTH {
-                u32::from(ctx.main.b1.u8()?)
+                usize::from(ctx.main.b1.u8()?)
             } else {
-                ctx.main.b4.u32()?
+                ctx.main.b4.u32()? as usize
             };
+            ctx.consume_value_budget(n)?;
             let (sub, sub_flag) = read_type(ctx)?;
-            let mut items = Vec::with_capacity(n as usize);
-            let mut encodings = Vec::with_capacity(n as usize);
+            let cap = n.min(MAX_INITIAL_CAPACITY);
+            let mut items = Vec::with_capacity(cap);
+            let mut encodings = Vec::with_capacity(cap);
             for _ in 0..n {
-                let (value, encoding) = read_value(ctx, sub, sub_flag)?;
+                let (value, encoding) = read_value(ctx, sub, sub_flag, next_depth)?;
                 items.push(value);
                 encodings.push(encoding);
             }
@@ -735,14 +788,17 @@ fn read_value(ctx: &mut Ctx, datatype: u8, flag: u8) -> Result<(Value, Encoding)
             ))
         }
         ARRAY_TYPE_AUXILIARY_BUFFER => {
-            let n = u32::from(ctx.main.b1.u8()?);
+            let next_depth = check_depth(depth)?;
+            let n = usize::from(ctx.main.b1.u8()?);
+            ctx.consume_value_budget(n)?;
             let (sub, sub_flag) = read_type(ctx)?;
             std::mem::swap(&mut ctx.main, &mut ctx.aux);
-            let mut items = Vec::with_capacity(n as usize);
-            let mut encodings = Vec::with_capacity(n as usize);
+            let cap = n.min(MAX_INITIAL_CAPACITY);
+            let mut items = Vec::with_capacity(cap);
+            let mut encodings = Vec::with_capacity(cap);
             let mut err = None;
             for _ in 0..n {
-                match read_value(ctx, sub, sub_flag) {
+                match read_value(ctx, sub, sub_flag, next_depth) {
                     Ok((value, encoding)) => {
                         items.push(value);
                         encodings.push(encoding);
@@ -767,18 +823,21 @@ fn read_value(ctx: &mut Ctx, datatype: u8, flag: u8) -> Result<(Value, Encoding)
             ))
         }
         OBJECT => {
+            let next_depth = check_depth(depth)?;
             let n = if ctx.version >= 5 {
-                ctx.object_lengths.u32()?
+                ctx.object_lengths.u32()? as usize
             } else {
-                ctx.main.b4.u32()?
+                ctx.main.b4.u32()? as usize
             };
-            let mut pairs = Vec::with_capacity(n as usize);
-            let mut encodings = Vec::with_capacity(n as usize);
+            ctx.consume_value_budget(n)?;
+            let cap = n.min(MAX_INITIAL_CAPACITY);
+            let mut pairs = Vec::with_capacity(cap);
+            let mut encodings = Vec::with_capacity(cap);
             for _ in 0..n {
                 let (value_type, value_flag) = read_type(ctx)?;
                 let id = ctx.main.b4.u32()? as i32;
                 let name = lookup_string(ctx, id)?;
-                let (value, encoding) = read_value(ctx, value_type, value_flag)?;
+                let (value, encoding) = read_value(ctx, value_type, value_flag, next_depth)?;
                 encodings.push((name.clone(), encoding));
                 pairs.push((name, value));
             }
@@ -805,7 +864,7 @@ fn read_value(ctx: &mut Ctx, datatype: u8, flag: u8) -> Result<(Value, Encoding)
 }
 
 #[allow(clippy::wildcard_imports)]
-fn read_value_only(ctx: &mut Ctx, datatype: u8) -> Result<Value, DecodeError> {
+fn read_value_only(ctx: &mut Ctx, datatype: u8, depth: usize) -> Result<Value, DecodeError> {
     use node::*;
     match datatype {
         NULL => Ok(Value::Null),
@@ -836,35 +895,41 @@ fn read_value_only(ctx: &mut Ctx, datatype: u8) -> Result<Value, DecodeError> {
             Ok(Value::String(lookup_string(ctx, id)?))
         }
         ARRAY => {
-            let n = ctx.main.b4.u32()?;
-            let mut items = Vec::with_capacity(n as usize);
+            let next_depth = check_depth(depth)?;
+            let n = ctx.main.b4.u32()? as usize;
+            ctx.consume_value_budget(n)?;
+            let mut items = Vec::with_capacity(n.min(MAX_INITIAL_CAPACITY));
             for _ in 0..n {
                 let (item_type, _) = read_type(ctx)?;
-                items.push(read_value_only(ctx, item_type)?);
+                items.push(read_value_only(ctx, item_type, next_depth)?);
             }
             Ok(Value::Array(items))
         }
         ARRAY_TYPED | ARRAY_TYPE_BYTE_LENGTH => {
+            let next_depth = check_depth(depth)?;
             let n = if datatype == ARRAY_TYPE_BYTE_LENGTH {
-                u32::from(ctx.main.b1.u8()?)
+                usize::from(ctx.main.b1.u8()?)
             } else {
-                ctx.main.b4.u32()?
+                ctx.main.b4.u32()? as usize
             };
+            ctx.consume_value_budget(n)?;
             let (sub, _) = read_type(ctx)?;
-            let mut items = Vec::with_capacity(n as usize);
+            let mut items = Vec::with_capacity(n.min(MAX_INITIAL_CAPACITY));
             for _ in 0..n {
-                items.push(read_value_only(ctx, sub)?);
+                items.push(read_value_only(ctx, sub, next_depth)?);
             }
             Ok(Value::Array(items))
         }
         ARRAY_TYPE_AUXILIARY_BUFFER => {
-            let n = u32::from(ctx.main.b1.u8()?);
+            let next_depth = check_depth(depth)?;
+            let n = usize::from(ctx.main.b1.u8()?);
+            ctx.consume_value_budget(n)?;
             let (sub, _) = read_type(ctx)?;
             std::mem::swap(&mut ctx.main, &mut ctx.aux);
-            let mut items = Vec::with_capacity(n as usize);
+            let mut items = Vec::with_capacity(n.min(MAX_INITIAL_CAPACITY));
             let mut err = None;
             for _ in 0..n {
-                match read_value_only(ctx, sub) {
+                match read_value_only(ctx, sub, next_depth) {
                     Ok(value) => items.push(value),
                     Err(e) => {
                         err = Some(e);
@@ -879,17 +944,19 @@ fn read_value_only(ctx: &mut Ctx, datatype: u8) -> Result<Value, DecodeError> {
             Ok(Value::Array(items))
         }
         OBJECT => {
+            let next_depth = check_depth(depth)?;
             let n = if ctx.version >= 5 {
-                ctx.object_lengths.u32()?
+                ctx.object_lengths.u32()? as usize
             } else {
-                ctx.main.b4.u32()?
+                ctx.main.b4.u32()? as usize
             };
-            let mut pairs = Vec::with_capacity(n as usize);
+            ctx.consume_value_budget(n)?;
+            let mut pairs = Vec::with_capacity(n.min(MAX_INITIAL_CAPACITY));
             for _ in 0..n {
                 let (value_type, _) = read_type(ctx)?;
                 let id = ctx.main.b4.u32()? as i32;
                 let name = lookup_string(ctx, id)?;
-                let value = read_value_only(ctx, value_type)?;
+                let value = read_value_only(ctx, value_type, next_depth)?;
                 pairs.push((name, value));
             }
             Ok(Value::Object(pairs))
@@ -911,7 +978,7 @@ fn read_value_only(ctx: &mut Ctx, datatype: u8) -> Result<Value, DecodeError> {
 }
 
 #[allow(clippy::wildcard_imports)]
-fn walk_value_stats(ctx: &mut Ctx, datatype: u8) -> Result<(), DecodeError> {
+fn walk_value_stats(ctx: &mut Ctx, datatype: u8, depth: usize) -> Result<(), DecodeError> {
     use node::*;
     match datatype {
         NULL | BOOLEAN_TRUE | BOOLEAN_FALSE | INT64_ZERO | INT64_ONE | DOUBLE_ZERO
@@ -937,32 +1004,41 @@ fn walk_value_stats(ctx: &mut Ctx, datatype: u8) -> Result<(), DecodeError> {
             validate_string_id(ctx, id)
         }
         ARRAY => {
+            let next_depth = check_depth(depth)?;
             let n = ctx.main.b4.u32()?;
             for _ in 0..n {
                 let (item_type, _) = read_type(ctx)?;
-                walk_value_stats(ctx, item_type)?;
+                walk_value_stats(ctx, item_type, next_depth)?;
             }
             Ok(())
         }
         ARRAY_TYPED | ARRAY_TYPE_BYTE_LENGTH => {
+            let next_depth = check_depth(depth)?;
             let n = if datatype == ARRAY_TYPE_BYTE_LENGTH {
                 u32::from(ctx.main.b1.u8()?)
             } else {
                 ctx.main.b4.u32()?
             };
             let (sub, _) = read_type(ctx)?;
+            if is_zero_payload_node(sub) {
+                return Ok(());
+            }
             for _ in 0..n {
-                walk_value_stats(ctx, sub)?;
+                walk_value_stats(ctx, sub, next_depth)?;
             }
             Ok(())
         }
         ARRAY_TYPE_AUXILIARY_BUFFER => {
+            let next_depth = check_depth(depth)?;
             let n = u32::from(ctx.main.b1.u8()?);
             let (sub, _) = read_type(ctx)?;
+            if is_zero_payload_node(sub) {
+                return Ok(());
+            }
             std::mem::swap(&mut ctx.main, &mut ctx.aux);
             let mut err = None;
             for _ in 0..n {
-                if let Err(e) = walk_value_stats(ctx, sub) {
+                if let Err(e) = walk_value_stats(ctx, sub, next_depth) {
                     err = Some(e);
                     break;
                 }
@@ -974,6 +1050,7 @@ fn walk_value_stats(ctx: &mut Ctx, datatype: u8) -> Result<(), DecodeError> {
             Ok(())
         }
         OBJECT => {
+            let next_depth = check_depth(depth)?;
             let n = if ctx.version >= 5 {
                 ctx.object_lengths.u32()?
             } else {
@@ -983,7 +1060,7 @@ fn walk_value_stats(ctx: &mut Ctx, datatype: u8) -> Result<(), DecodeError> {
                 let (value_type, _) = read_type(ctx)?;
                 let id = ctx.main.b4.u32()? as i32;
                 validate_string_id(ctx, id)?;
-                walk_value_stats(ctx, value_type)?;
+                walk_value_stats(ctx, value_type, next_depth)?;
             }
             Ok(())
         }
@@ -1163,5 +1240,61 @@ mod tests {
         let mut wrong_trailer = data;
         wrong_trailer[trailer] ^= 0xFF;
         assert!(decode_without_blobs(&wrong_trailer).is_err());
+    }
+
+    fn build_uncompressed_v4(b1: &[u8], b4: &[u32], types: &[u8]) -> Vec<u8> {
+        let mut body = Vec::new();
+        body.extend_from_slice(b1);
+        while body.len() % 4 != 0 {
+            body.push(0);
+        }
+        // Leading string count = 0 in b4, followed by caller's u32s.
+        body.extend_from_slice(&0i32.to_le_bytes());
+        for &v in b4 {
+            body.extend_from_slice(&v.to_le_bytes());
+        }
+        body.extend_from_slice(types);
+        body.extend_from_slice(&TRAILER.to_le_bytes());
+
+        let mut out = Vec::new();
+        out.extend_from_slice(&(MAGIC_BASE | 4).to_le_bytes());
+        out.extend_from_slice(&[0u8; 16]); // format guid
+        out.extend_from_slice(&0u32.to_le_bytes()); // compression = none
+        out.extend_from_slice(&0u16.to_le_bytes()); // dict
+        out.extend_from_slice(&0u16.to_le_bytes()); // frame
+        out.extend_from_slice(&(b1.len() as i32).to_le_bytes()); // count_b1
+        out.extend_from_slice(&((1 + b4.len()) as i32).to_le_bytes()); // count_b4
+        out.extend_from_slice(&0i32.to_le_bytes()); // count_b8
+        out.extend_from_slice(&(types.len() as i32).to_le_bytes()); // count_types
+        out.extend_from_slice(&0u16.to_le_bytes()); // count_objects
+        out.extend_from_slice(&0u16.to_le_bytes()); // count_arrays
+        out.extend_from_slice(&(body.len() as i32).to_le_bytes()); // size_unc_total
+        out.extend_from_slice(&(body.len() as i32).to_le_bytes()); // size_comp_total
+        out.extend_from_slice(&0i32.to_le_bytes()); // count_blocks
+        out.extend_from_slice(&0i32.to_le_bytes()); // size_blobs
+        out.extend_from_slice(&0i32.to_le_bytes()); // count_b2
+        out.extend_from_slice(&0i32.to_le_bytes()); // size_block_compressed
+        out.extend_from_slice(&body);
+        out
+    }
+
+    #[test]
+    fn rejects_excessive_typed_array_and_short_circuits_zero_payload_stats() {
+        let data = build_uncompressed_v4(&[], &[u32::MAX], &[node::ARRAY_TYPED, node::NULL]);
+        assert!(decode(&data).is_err());
+        assert!(decode_preserving(&data).is_err());
+        assert!(encoding_stats(&data).is_ok());
+    }
+
+    #[test]
+    fn rejects_excessive_nesting_depth_across_all_readers() {
+        let depth = MAX_NESTING_DEPTH + 4;
+        let b1 = vec![1u8; depth];
+        let mut types = vec![node::ARRAY_TYPE_BYTE_LENGTH; depth];
+        types.push(node::NULL);
+        let data = build_uncompressed_v4(&b1, &[], &types);
+        assert!(decode(&data).is_err());
+        assert!(decode_preserving(&data).is_err());
+        assert!(encoding_stats(&data).is_err());
     }
 }
