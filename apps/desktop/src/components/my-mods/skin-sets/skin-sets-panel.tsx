@@ -1,13 +1,20 @@
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useConfirm } from "@/components/providers/alert-dialog";
 import { useModelConflictInstall } from "@/hooks/use-model-conflict-install";
 import { getErrorMessage } from "@/lib/errors";
 import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
+import { skinSetBuildKey, skinSetModId } from "@/lib/mods/skin-set";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 import type { SkinSetBuildResult } from "@/types/generated/SkinSetBuildResult";
@@ -22,8 +29,6 @@ import {
 } from "./skin-set-install";
 
 type SetInstallState = "installed" | "disabled" | "notInstalled";
-
-const skinSetModId = (id: string) => `local-skinset-${id}`;
 
 const getSetInstallState = (
   localMods: LocalMod[],
@@ -46,6 +51,7 @@ const emptySet = (defaultLabel: string): SkinSetConfig => ({
 
 export const SkinSetsPanel = () => {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const client = useQueryClient();
   const { mutateAsync: enableMod } = useModelConflictInstall();
   const localMods = usePersistedStore((state) => state.localMods);
@@ -78,7 +84,7 @@ export const SkinSetsPanel = () => {
   };
 
   const build = useMutation({
-    mutationKey: ["skin-set-build"],
+    mutationKey: skinSetBuildKey(skinSetModId(draft.id)),
     mutationFn: async () => {
       setResult(null);
       const target = captureActiveProfileTarget();
@@ -109,12 +115,24 @@ export const SkinSetsPanel = () => {
   });
 
   const removeSet = useMutation({
-    mutationKey: ["skin-set-delete"],
-    mutationFn: async (id: string) => {
-      await uninstallSkinSet(skinSetModId(id));
-      await invoke("delete_skin_set", { id });
-    },
-    onSuccess: async () => {
+    mutationKey: ["skin-set", "delete"],
+    mutationFn: (id: string) =>
+      uninstallSkinSet(id, async (count) =>
+        Boolean(
+          await confirm({
+            title: t("skinSets.deleteTitle", {
+              name: sets.data?.find((set) => set.id === id)?.name ?? draft.name,
+            }),
+            body: t("skinSets.deleteBody", { count }),
+            tone: "destructive",
+            icon: TrashIcon,
+            actionButton: t("skinSets.deleteSet"),
+            cancelButton: t("mods.deleteConfirmCancel"),
+          }),
+        ),
+      ),
+    onSuccess: async (removed) => {
+      if (!removed) return;
       setDraft(emptySet(t("skinSets.defaultSkin")));
       setResult(null);
       setOverriding([]);
@@ -122,7 +140,7 @@ export const SkinSetsPanel = () => {
     },
   });
 
-  const busy = build.isPending || removeSet.isPending;
+  const busy = useIsMutating({ mutationKey: ["skin-set"] }) > 0;
   const loadError = candidates.error ?? sets.error ?? removeSet.error;
   const heroCandidates = candidates.data ?? [];
   const canBuild =

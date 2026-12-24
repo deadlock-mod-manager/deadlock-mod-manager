@@ -4,11 +4,13 @@
 //! holding the self-contained VPK (model, skeleton, clips, graphs, isolated
 //! materials, and mip-capped textures), `metadata.json`, and `skinset.json`
 //! (editable configuration).
+mod publication;
+
 use std::{
-  collections::{BTreeMap, BTreeSet},
+  collections::BTreeMap,
   io::Read as _,
   path::{Component, Path, PathBuf},
-  sync::Arc,
+  sync::{Arc, Mutex},
 };
 
 use serde::{Deserialize, Serialize};
@@ -21,11 +23,16 @@ use crate::{
   app_runtime::AppHandle,
   commands::foundry::write_workspace_entry,
   errors::Error,
-  mod_manager::{mods_store, shard::ProfileBase, vpk_manifest::ProfileVpkManifest},
+  mod_manager::{
+    filesystem_helper::FileSystemHelper,
+    mods_store::{self, SKIN_SET_PREFIX as MOD_PREFIX},
+    shard::ProfileBase,
+    vpk_manifest::ProfileVpkManifest,
+  },
   vpk_archive_cache::open_archive,
 };
 
-const MOD_PREFIX: &str = "local-skinset-";
+static STORE_WRITE: Mutex<()> = Mutex::new(());
 const CONFIG_FILE: &str = "skinset.json";
 const OUTPUT_FILE: &str = "skin_set_dir.vpk";
 
@@ -271,14 +278,15 @@ fn collect_candidates(
   profile: Option<&ProfileBase>,
 ) -> Result<Vec<SkinSetCandidate>, Error> {
   let mut out = Vec::new();
-  let mut store_models: BTreeSet<(String, String)> = BTreeSet::new();
-  // Prefer stable mods-store VPK paths over ephemeral profile pakXX_dir.vpk paths
-  // so disabling or reordering a donor mod does not invalidate or swap a saved slot.
+  let mut store_variants = BTreeMap::new();
   if store.is_dir() {
     for dir in std::fs::read_dir(store)? {
       let dir = dir?;
       let mod_id = dir.file_name().to_string_lossy().into_owned();
-      if mod_id.starts_with(MOD_PREFIX) || !dir.file_type()?.is_dir() {
+      if mod_id.starts_with(MOD_PREFIX)
+        || mod_id.starts_with("local-skinsets-")
+        || !dir.file_type()?.is_dir()
+      {
         continue;
       }
       let start = out.len();
@@ -286,7 +294,10 @@ fn collect_candidates(
         scan_vpk(&mod_id, &path, &mut out);
       }
       for candidate in &out[start..] {
-        store_models.insert((candidate.mod_id.clone(), candidate.model.clone()));
+        store_variants.insert(
+          (mod_id.clone(), candidate.vpk_label.clone()),
+          PathBuf::from(&candidate.vpk_path),
+        );
       }
     }
   }
@@ -296,15 +307,17 @@ fn collect_candidates(
       if mod_id.starts_with(MOD_PREFIX) {
         continue;
       }
-      let mut profile_candidates = Vec::new();
-      for path in entry.file_paths(base) {
-        scan_vpk(mod_id, &path, &mut profile_candidates);
+      for (index, path) in entry.file_paths(base).into_iter().enumerate() {
+        if let Some(name) = entry.original_vpk_names.get(index)
+          && let Some(stored) = store_variants.get(&(mod_id.clone(), name.clone()))
+          && FileSystemHelper::new()
+            .files_have_same_contents(&path, stored)
+            .unwrap_or(false)
+        {
+          continue;
+        }
+        scan_vpk(mod_id, &path, &mut out);
       }
-      out.extend(
-        profile_candidates
-          .into_iter()
-          .filter(|c| !store_models.contains(&(c.mod_id.clone(), c.model.clone()))),
-      );
     }
   }
   out.sort_by(|a, b| (&a.hero, &a.mod_id, &a.vpk_path).cmp(&(&b.hero, &b.mod_id, &b.vpk_path)));
@@ -332,7 +345,9 @@ pub async fn list_skin_set_candidates(
 /// Every saved skin set, so its order and skins can be edited and rebuilt.
 #[tauri::command]
 pub async fn list_skin_sets(app: AppHandle) -> Result<Vec<SkinSetConfig>, Error> {
+  let _write = lock_skin_set_store()?;
   let store = mods_store::dir(&app)?;
+  publication::recover(&store)?;
   let mut sets = Vec::new();
   if store.is_dir() {
     for dir in std::fs::read_dir(&store)? {
@@ -497,29 +512,40 @@ fn resolve_donor_vpk(
         slot.label
       )));
     }
-    let store_dir = store.join(mod_id);
-    if store_dir.is_dir() {
-      let matches: Vec<PathBuf> = walk_files(&store_dir)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|path| vpk_replaces_model(path, model))
-        .collect();
-      if let Some(found) = pick_matching_vpk(matches, saved, &slot.label)? {
-        return Ok(found);
-      }
-    }
-    if let Some(base) = profile
-      && let Ok(manifest) = ProfileVpkManifest::load(base)
-      && let Some(entry) = manifest.mods.get(mod_id)
+    let profile_paths = match profile {
+      Some(base) => ProfileVpkManifest::load(base)?
+        .mods
+        .get(mod_id)
+        .map(|entry| entry.file_paths(base))
+        .unwrap_or_default(),
+      None => Vec::new(),
+    };
+    let mut profile_matches = profile_paths
+      .into_iter()
+      .filter(|path| vpk_replaces_model(path, model))
+      .collect::<Vec<_>>();
+    // Follow the manifest when disabling or reordering renames a profile choice.
+    if let (Some(base), Some(directory)) = (profile, saved.and_then(Path::parent))
+      && base.shard_of_dir(directory).is_some()
+      && let Some(found) =
+        pick_matching_vpk(std::mem::take(&mut profile_matches), saved, &slot.label)?
     {
-      let matches: Vec<PathBuf> = entry
-        .file_paths(base)
+      return Ok(found);
+    }
+    let store_dir = store.join(mod_id);
+    let mut matches = if store_dir.is_dir() {
+      walk_files(&store_dir)?
         .into_iter()
         .filter(|path| vpk_replaces_model(path, model))
-        .collect();
-      if let Some(found) = pick_matching_vpk(matches, saved, &slot.label)? {
-        return Ok(found);
-      }
+        .collect::<Vec<_>>()
+    } else {
+      Vec::new()
+    };
+    if matches.is_empty() {
+      matches.extend(profile_matches);
+    }
+    if let Some(found) = pick_matching_vpk(matches, saved, &slot.label)? {
+      return Ok(found);
     }
     return Err(Error::InvalidInput(format!(
       "{} is no longer installed.",
@@ -540,13 +566,6 @@ fn resolve_donor_vpk(
   Ok(path)
 }
 
-fn write_atomic(dir: &Path, file_name: &str, bytes: &[u8]) -> Result<(), Error> {
-  let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-  std::io::Write::write_all(&mut tmp, bytes)?;
-  tmp.persist(dir.join(file_name)).map_err(|e| e.error)?;
-  Ok(())
-}
-
 fn build(
   store: &Path,
   profile: Option<&ProfileBase>,
@@ -554,8 +573,17 @@ fn build(
   mut config: SkinSetConfig,
 ) -> Result<SkinSetBuildResult, Error> {
   validate(&config)?;
+  publication::recover(store)?;
   if config.id.is_empty() {
     config.id = new_id(&config.name);
+  } else if !store
+    .join(format!("{MOD_PREFIX}{}", config.id))
+    .join(CONFIG_FILE)
+    .try_exists()?
+  {
+    return Err(Error::InvalidInput(
+      "This skin set no longer exists.".into(),
+    ));
   }
   let mut skins = Vec::with_capacity(config.skins.len());
   for slot in &mut config.skins {
@@ -590,10 +618,14 @@ fn build(
   .map_err(|e| Error::InvalidInput(format!("Could not build the skin set: {e}")))?;
 
   let mod_id = format!("{MOD_PREFIX}{}", config.id);
-  let mod_dir = store.join(&mod_id);
-  let files_dir = mod_dir.join("files");
+  std::fs::create_dir_all(store)?;
+  let workspace = tempfile::Builder::new()
+    .prefix("local-skinsets-build-")
+    .tempdir_in(store)?;
+  let prepared = workspace.path().join("prepared");
+  let files_dir = prepared.join("files");
   std::fs::create_dir_all(&files_dir)?;
-  let staging = tempfile::tempdir_in(&mod_dir)?;
+  let staging = tempfile::tempdir_in(workspace.path())?;
   for (path, bytes) in &built.files {
     write_workspace_entry(staging.path(), path, bytes)?;
   }
@@ -604,11 +636,8 @@ fn build(
   }
 
   let output = files_dir.join(OUTPUT_FILE);
-  // Close the handle before packing so Windows can replace the temp path.
-  let temporary = tempfile::NamedTempFile::new_in(&files_dir)?.into_temp_path();
-  let file_count = vpkmanager::pack::pack_directory(staging.path(), &temporary)
+  let file_count = vpkmanager::pack::pack_directory(staging.path(), &output)
     .map_err(|e| Error::InvalidInput(e.to_string()))?;
-  temporary.persist(&output).map_err(|e| e.error)?;
   let size_bytes = std::fs::metadata(&output)?.len();
 
   let labels: Vec<&str> = config.skins.iter().map(|s| s.label.as_str()).collect();
@@ -625,10 +654,12 @@ fn build(
   let to_json = |value: &serde_json::Value| {
     serde_json::to_vec_pretty(value).map_err(|e| Error::InvalidInput(e.to_string()))
   };
-  write_atomic(&mod_dir, "metadata.json", &to_json(&metadata)?)?;
+  publication::write(&prepared.join("metadata.json"), &to_json(&metadata)?)?;
   let config_bytes =
     serde_json::to_vec_pretty(&config).map_err(|e| Error::InvalidInput(e.to_string()))?;
-  write_atomic(&mod_dir, CONFIG_FILE, &config_bytes)?;
+  publication::write(&prepared.join(CONFIG_FILE), &config_bytes)?;
+  publication::publish(store, &config.id, &prepared)?;
+  let output = store.join(&mod_id).join("files").join(OUTPUT_FILE);
 
   log::info!(
     "[SkinSets] Built {mod_id} ({} skins, {file_count} VPK files, {size_bytes} B VPK, {texture_count} bundled textures) in {} ms",
@@ -665,30 +696,64 @@ pub async fn build_skin_set(
   config: SkinSetConfig,
   profile_folder: Option<String>,
 ) -> Result<SkinSetBuildResult, Error> {
-  let store = mods_store::dir(&app)?;
   let game = base_archive()?;
   let profile = super::state::MANAGER
     .lock()
     .map_err(|error| Error::BackgroundTaskFailed(error.to_string()))?
     .get_addons_path(profile_folder.as_deref())
     .ok();
-  tauri::async_runtime::spawn_blocking(move || build(&store, profile.as_ref(), game, config))
-    .await
-    .map_err(|error| Error::BackgroundTaskFailed(error.to_string()))?
+  tauri::async_runtime::spawn_blocking(move || {
+    let _write = lock_skin_set_store()?;
+    let store = mods_store::dir(&app)?;
+    build(&store, profile.as_ref(), game, config)
+  })
+  .await
+  .map_err(|error| Error::BackgroundTaskFailed(error.to_string()))?
 }
 
-/// Delete a saved skin set from the mods store.
-#[tauri::command]
-pub async fn delete_skin_set(app: AppHandle, id: String) -> Result<(), Error> {
+pub(super) fn lock_skin_set_store() -> Result<std::sync::MutexGuard<'static, ()>, Error> {
+  STORE_WRITE.try_lock().map_err(|_| {
+    Error::BackgroundTaskFailed(
+      "Another skin set operation is in progress. Try again when it finishes.".into(),
+    )
+  })
+}
+
+pub(super) fn lock_if_skin_set(
+  mod_id: &str,
+) -> Result<Option<std::sync::MutexGuard<'static, ()>>, Error> {
+  mod_id
+    .starts_with(MOD_PREFIX)
+    .then(lock_skin_set_store)
+    .transpose()
+}
+
+fn skin_set_mod_id(id: &str) -> Result<String, Error> {
   if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
     return Err(Error::InvalidInput("Invalid skin set id.".into()));
   }
+  Ok(format!("{MOD_PREFIX}{id}"))
+}
+
+#[tauri::command]
+pub async fn list_skin_set_profiles(id: String) -> Result<Vec<Option<String>>, Error> {
+  let mod_id = skin_set_mod_id(&id)?;
+  super::state::MANAGER
+    .lock()
+    .map_err(|error| Error::BackgroundTaskFailed(error.to_string()))?
+    .skin_set_profiles(&mod_id)
+}
+
+#[tauri::command]
+pub async fn delete_skin_set(app: AppHandle, id: String) -> Result<(), Error> {
+  let mod_id = skin_set_mod_id(&id)?;
+  let _write = lock_skin_set_store()?;
   let store = mods_store::dir(&app)?;
-  let mod_dir = store.join(format!("{MOD_PREFIX}{id}"));
-  if mod_dir.is_dir() {
-    std::fs::remove_dir_all(&mod_dir)?;
-  }
-  Ok(())
+  publication::recover(&store)?;
+  super::state::MANAGER
+    .lock()
+    .map_err(|error| Error::BackgroundTaskFailed(error.to_string()))?
+    .delete_saved_skin_set(&store, &mod_id)
 }
 
 #[cfg(test)]
@@ -716,7 +781,7 @@ mod tests {
     assert_eq!(hero_of("models/props/crate/crate.vmdl_c"), None);
   }
 
-  fn config() -> SkinSetConfig {
+  pub(super) fn config() -> SkinSetConfig {
     SkinSetConfig {
       id: String::new(),
       name: "Drifter outfits".into(),
@@ -825,6 +890,32 @@ mod tests {
     assert_eq!(
       resolve_donor_vpk(&store, Some(&base), model, &stale_a).unwrap(),
       store_a
+    );
+
+    // A store variant for the same hero must not hide or replace the selected profile VPK.
+    pack_donor_vpk(&store.join("mod-b/files/alternative.vpk"), model);
+    let candidates = collect_candidates(&store, Some(&base)).unwrap();
+    assert_eq!(candidates.iter().filter(|c| c.mod_id == "mod-b").count(), 2);
+    let selected = SkinSetSlot {
+      mod_id: Some("mod-b".into()),
+      ..stale_a.clone()
+    };
+    assert_eq!(
+      resolve_donor_vpk(&store, Some(&base), model, &selected).unwrap(),
+      pak01
+    );
+
+    let renamed = addons.join("mod-b_installed.vpk");
+    std::fs::rename(&pak01, &renamed).unwrap();
+    manifest.mark_disabled(
+      "mod-b",
+      vec!["mod-b_installed.vpk".into()],
+      vec!["installed.vpk".into()],
+    );
+    manifest.save(&addons).unwrap();
+    assert_eq!(
+      resolve_donor_vpk(&store, Some(&base), model, &selected).unwrap(),
+      renamed
     );
 
     // A disabled profile-only mod resolves via its manifest entry even when saved with old pak name.

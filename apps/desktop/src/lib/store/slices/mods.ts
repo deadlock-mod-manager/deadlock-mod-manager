@@ -106,6 +106,7 @@ export type ModsState = {
       images?: string[];
       isNSFW?: boolean;
     },
+    profileId: ProfileId,
   ) => void;
   setModStatus: (
     remoteId: string,
@@ -298,9 +299,10 @@ export const createModsSlice: StateCreator<
     );
   },
 
-  updateLocalModMetadata: (remoteId, patch) => {
+  updateLocalModMetadata: (remoteId, patch, profileId) => {
+    get().bumpProfileSyncRevision(profileId);
     set((state) =>
-      applyToModsAndAllProfiles(state, (mods) =>
+      applyToModsInProfile(state, profileId, (mods) =>
         mods.map((mod) =>
           mod.remoteId === remoteId
             ? { ...mod, ...patch, updatedAt: new Date() }

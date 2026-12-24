@@ -22,7 +22,12 @@ import {
   preparePaginatedGroupsWorld,
   prepareGroupedIdentificationWorld,
 } from "./library-groups-fixtures";
-import { prepareProfileWorld } from "./profile-fixtures";
+import {
+  ALPHA,
+  BETA,
+  prepareInstalledProfiles,
+  prepareProfileWorld,
+} from "./profile-fixtures";
 import { prepareGameinfoPreservationWorld } from "./gameinfo-preservation-fixtures";
 import {
   hashRequests,
@@ -1169,6 +1174,36 @@ export const scenarios = {
     },
     prepare: async (world) =>
       prepareFixedStatusWorld(world, [STATUS_FIXED_MOD, STATUS_RIVAL_MOD]),
+  },
+  "skin-set-delete": {
+    ...defaults,
+    family: "profiles",
+    spec: "skin-set-delete",
+    phases: ["delete"],
+    routes: profileRoutes,
+    prepare: async (world: CreatedWorld) => {
+      const modId = "local-skinset-sample";
+      await prepareInstalledProfiles(
+        world,
+        [
+          { profile: ALPHA, modIds: [modId] },
+          { profile: BETA, modIds: [modId] },
+        ],
+        ALPHA.id,
+      );
+      const dir = path.join(world.configuration.roots.appData, "mods", modId);
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        path.join(dir, "skinset.json"),
+        JSON.stringify({
+          id: "sample",
+          name: "Sample set",
+          model: "models/heroes_wip/bebop/bebop.vmdl_c",
+          skins: [{ kind: "stock", label: "Default" }],
+          trigger: { kind: "crouch", pitch: 40 },
+        }),
+      );
+    },
   },
   "library-selection": {
     ...defaults,

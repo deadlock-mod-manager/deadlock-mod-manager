@@ -10,6 +10,7 @@ import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { modStateToastId } from "@/lib/mods/mod-state-toast-id";
 import { createModToast } from "@/lib/mods/mod-toast";
+import { checkSkinSetRemoval } from "@/lib/mods/skin-set";
 import { noteSquadsHudTurnedOff } from "@/lib/squads/squads-hud-library";
 import { usePersistedStore } from "@/lib/store";
 import type { ModChangeOptions, ModChangeOutcome } from "@/types/mod-change";
@@ -84,7 +85,10 @@ const useUninstall = () => {
       const activeProfile = getActiveProfile();
       const profileFolder = activeProfile?.folderName ?? null;
 
-      if (remove) await downloadManager.discardDownload(mod.remoteId);
+      if (remove) {
+        checkSkinSetRemoval(queryClient, mod.remoteId);
+        await downloadManager.discardDownload(mod.remoteId);
+      }
 
       if (mod.status === ModStatus.Installed) {
         logger

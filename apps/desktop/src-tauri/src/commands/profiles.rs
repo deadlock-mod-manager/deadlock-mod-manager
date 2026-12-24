@@ -825,11 +825,14 @@ pub async fn import_profile_batch(
 #[tauri::command]
 pub async fn get_profile_vpk_manifest(
   profile_folder: Option<String>,
+  read_only: Option<bool>,
 ) -> Result<ProfileVpkManifest, Error> {
   log::info!("Getting VPK manifest for profile: {profile_folder:?}");
 
   let mut mod_manager = MANAGER.lock().unwrap();
-  mod_manager.hydrate_mods_from_manifest(profile_folder.clone())?;
+  if !read_only.unwrap_or(false) {
+    mod_manager.hydrate_mods_from_manifest(profile_folder.clone())?;
+  }
   mod_manager.get_profile_vpk_manifest(profile_folder)
 }
 

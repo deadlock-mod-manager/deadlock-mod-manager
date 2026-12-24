@@ -246,7 +246,7 @@ impl ProfileVpkManifest {
     let manifest_path = addons_path.join(MANIFEST_FILENAME);
     let temp_path = addons_path.join(format!("{MANIFEST_FILENAME}.tmp"));
 
-    let manifest: Self = if manifest_path.exists() {
+    let manifest: Self = if manifest_path.try_exists()? {
       let manifest_json = fs::read_to_string(&manifest_path)?;
       serde_json::from_str(&manifest_json).map_err(|error| {
         Error::InvalidInput(format!(
@@ -254,7 +254,7 @@ impl ProfileVpkManifest {
           manifest_path.display()
         ))
       })?
-    } else if temp_path.exists() {
+    } else if temp_path.try_exists()? {
       let manifest_bytes = fs::read(&temp_path)?;
       serde_json::from_slice(&manifest_bytes).unwrap_or_else(|error| {
         log::debug!(

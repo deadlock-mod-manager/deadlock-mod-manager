@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { MutationObserver, QueryClient } from "@tanstack/react-query";
 import * as tauriCore from "@tauri-apps/api/core";
 import type { SkinSetBuildResult } from "@/types/generated/SkinSetBuildResult";
 import { type LocalMod, ModStatus } from "@/types/mods";
@@ -10,6 +11,7 @@ import {
 } from "@/types/profiles";
 
 interface InvokeArgs {
+  id?: string;
   profileFolder?: string | null;
   modId?: string;
   vpks?: string[];
@@ -39,12 +41,22 @@ const handleInvoke = async (command: string, args?: InvokeArgs) => {
     const folder = args?.profileFolder ?? "default";
     return manifestsByFolder.get(folder) ?? emptyManifest();
   }
+  if (command === "list_skin_set_profiles") {
+    return [...manifestsByFolder.entries()].flatMap(([folder, manifest]) =>
+      manifest.mods[`local-skinset-${args?.id}`]
+        ? [folder === "default" ? null : folder]
+        : [],
+    );
+  }
+  if (command === "delete_skin_set") return null;
   if (command === "purge_mod") {
     const folder = args?.profileFolder ?? null;
     if (failNextPurge) {
       failNextPurge = false;
       throw new Error("Game is running");
     }
+    const manifest = manifestsByFolder.get(folder ?? "default");
+    if (manifest && args?.modId) delete manifest.mods[args.modId];
     onPurge?.(folder);
     return null;
   }
@@ -74,6 +86,10 @@ mock.module("@/lib/game-guard", () => ({
   invokeGuarded: handleInvoke,
 }));
 
+const { checkSkinSetRemoval, skinSetBuildKey } =
+  await import("@/lib/mods/skin-set");
+const { placeholderModFromManifest } =
+  await import("@/lib/store/utils/manifest-install-state");
 const { usePersistedStore } = await import("@/lib/store");
 const { deriveSkinSetDonorMetadata, installSkinSet, uninstallSkinSet } =
   await import("./skin-set-install");
@@ -180,6 +196,44 @@ describe("skin-set-install", () => {
     failNextPurge = false;
   });
 
+  it("protects the set during a rebuild even after its panel unmounts", async () => {
+    const client = new QueryClient();
+    const id = "local-skinset-abc";
+    const pending = Promise.withResolvers<void>();
+    const observer = new MutationObserver(client, {
+      mutationKey: skinSetBuildKey(id),
+      mutationFn: () => pending.promise,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    const done = observer.mutate();
+    unsubscribe();
+    expect(() => checkSkinSetRemoval(client, id)).toThrow();
+    expect(() =>
+      checkSkinSetRemoval(client, "local-skinset-other"),
+    ).not.toThrow();
+    pending.resolve();
+    await done;
+    expect(() => checkSkinSetRemoval(client, id)).not.toThrow();
+    client.clear();
+  });
+
+  it("keeps recovered sets hidden until their donors have been classified", () => {
+    const entry = {
+      enabled: false,
+      shard: 1,
+      currentVpks: [],
+      disabledVpks: ["skin.vpk"],
+      originalVpkNames: [],
+      order: null,
+    };
+    expect(
+      placeholderModFromManifest("local-skinset-abc", entry, []).isNSFW,
+    ).toBe(true);
+    expect(placeholderModFromManifest("local-other", entry, []).isNSFW).toBe(
+      false,
+    );
+  });
+
   it("derives NSFW classification and covers from donor mods", () => {
     const build = sampleBuild();
     const safeDonor = makeMod({
@@ -265,7 +319,7 @@ describe("skin-set-install", () => {
       localMods: [setMod],
       profiles: {
         [PROFILE_A]: makeProfile(PROFILE_A, null, [setMod]),
-        [PROFILE_B]: makeProfile(PROFILE_B, "profile_b", [nsfwDonor]),
+        [PROFILE_B]: makeProfile(PROFILE_B, "profile_b", [nsfwDonor, setMod]),
       },
       restoreModsFromManifest: restoreSpy,
     });
@@ -282,6 +336,11 @@ describe("skin-set-install", () => {
       .getState()
       .localMods.find((m) => m.remoteId === "local-skinset-abc");
     expect(updated?.isNSFW).toBe(true);
+    const other = usePersistedStore
+      .getState()
+      .profiles[PROFILE_B].mods.find((mod) => mod.remoteId === setMod.remoteId);
+    expect(other?.isNSFW).toBe(false);
+    expect(other?.images).toEqual(setMod.images);
     expect(updated?.images).toEqual(["https://cdn.example/nsfw.png"]);
   });
 
@@ -338,7 +397,18 @@ describe("skin-set-install", () => {
       }
     };
 
-    await uninstallSkinSet("local-skinset-abc");
+    const decline = mock(async (_count: number) => false);
+    expect(await uninstallSkinSet("abc", decline)).toBe(false);
+    expect(decline).toHaveBeenCalledWith(2);
+    expect(invokeCalls.map((call) => call.command)).toEqual([
+      "list_skin_set_profiles",
+    ]);
+    expect(removedCalls).toHaveLength(0);
+    expect(await uninstallSkinSet("abc", async () => true)).toBe(true);
+    expect(invokeCalls.at(-1)).toEqual({
+      command: "delete_skin_set",
+      args: { id: "abc" },
+    });
 
     const purges = invokeCalls.filter((call) => call.command === "purge_mod");
     expect(purges).toHaveLength(2);
@@ -388,15 +458,46 @@ describe("skin-set-install", () => {
       removeMod: (remoteId: string) => {
         removedCalls.push(remoteId);
       },
+      restoreModsFromManifest: async () => [],
     });
 
+    const approve = mock(async (_count: number) => true);
     failNextPurge = true;
-    await expect(uninstallSkinSet("local-skinset-abc")).rejects.toThrow(
+    await expect(uninstallSkinSet("abc", approve)).rejects.toThrow(
       "Game is running",
     );
     expect(
       invokeCalls.filter((call) => call.command === "purge_mod"),
     ).toHaveLength(1);
     expect(removedCalls).toHaveLength(0);
+    onPurge = (folder) => {
+      if (folder === null) failNextPurge = true;
+    };
+    await expect(uninstallSkinSet("abc", approve)).rejects.toThrow(
+      "Game is running",
+    );
+    expect(removedCalls).toEqual(["local-skinset-abc"]);
+    expect(invokeCalls.some((call) => call.command === "delete_skin_set")).toBe(
+      false,
+    );
+
+    invokeCalls.length = 0;
+    expect(await uninstallSkinSet("abc", approve)).toBe(true);
+    expect(approve.mock.calls).toEqual([[2], [2], [1]]);
+    expect(
+      invokeCalls
+        .filter((call) => call.command === "purge_mod")
+        .map((call) => call.args.profileFolder),
+    ).toEqual(["profile_b"]);
+    expect(invokeCalls.at(-1)?.command).toBe("delete_skin_set");
+  });
+
+  it("asks before deleting a saved set with no installations", async () => {
+    const decline = mock(async (_count: number) => false);
+    expect(await uninstallSkinSet("abc", decline)).toBe(false);
+    expect(decline).toHaveBeenCalledWith(0);
+    expect(invokeCalls.map((call) => call.command)).toEqual([
+      "list_skin_set_profiles",
+    ]);
   });
 });

@@ -561,6 +561,7 @@ pub async fn set_download_cache_location(
 
   tokio::task::spawn_blocking(move || {
     let _bench = crate::squads::bench::lock_stopped("moving the download cache")?;
+    let _sets = super::skin_sets::lock_skin_set_store()?;
     // Held for the whole move so installs never read a half-moved store.
     let manager = MANAGER
       .lock()

@@ -501,6 +501,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::foundry::foundry_save_thumbnail,
       commands::skin_sets::list_skin_set_candidates,
       commands::skin_sets::list_skin_sets,
+      commands::skin_sets::list_skin_set_profiles,
       commands::skin_sets::build_skin_set,
       commands::skin_sets::delete_skin_set,
       commands::foundry::foundry_cancel_model_decode,
