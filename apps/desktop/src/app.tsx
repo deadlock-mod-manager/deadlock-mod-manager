@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
+import { DownloadsToastRenderer } from "./components/downloads/downloads-toast-renderer";
 import { FontInstallDialog } from "./components/downloads/font-install-dialog";
 import { ProgressProvider } from "./components/downloads/progress-indicator";
 import { ForgeInstallRenderer } from "./components/forge-install-renderer";
@@ -271,6 +272,7 @@ const App = ({ runtime, storage }: AppProps) => {
                           />
                           <OnboardingWizard />
                           <TelemetryConsentDialog />
+                          <DownloadsToastRenderer />
                           <FontInstallDialog
                             error={fontActionError}
                             fonts={activePendingFontInstall?.fonts ?? []}

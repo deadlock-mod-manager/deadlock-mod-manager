@@ -4380,6 +4380,10 @@
     "resume": "Resume",
     "paused": "Paused",
     "retry": "Retry",
+    "downloadingMod": "Downloading {{name}}",
+    "downloadedMods_one": "{{count}} mod downloaded",
+    "downloadedMods_other": "{{count}} mods downloaded",
+    "someFailed": "{{downloaded}} downloaded, {{failed}} failed",
     "downloadComplete": "{{name}} downloaded!",
     "downloadFailed": "Failed to download {{name}}",
     "pauseFailed": "Could not pause download",
@@ -9802,8 +9806,6 @@
       "failed_other": "Could not load the files of {{count}} mods: {{mods}}",
       "downloadFailed_one": "{{count}} mod failed to download",
       "downloadFailed_other": "{{count}} mods failed to download",
-      "downloadFailedMods_one": "{{count}} mod failed to download: {{mods}}",
-      "downloadFailedMods_other": "{{count}} mods failed to download: {{mods}}",
       "nothingQueued": "No mods were queued for download",
       "more_one": "and {{count}} more",
       "more_other": "and {{count}} more"
@@ -10501,7 +10503,8 @@
   "toasts": {
     "region": "Notifications",
     "questions": "Notifications waiting for an answer",
-    "close": "Dismiss"
+    "close": "Dismiss",
+    "hide": "Hide"
   },
   "menuBar": {
     "file": "File",

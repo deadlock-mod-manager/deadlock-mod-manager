@@ -1,15 +1,21 @@
 import type { ModDto } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
+import { hideToastAction } from "@/lib/hide-toast-action";
 import { ModToastCover } from "@/components/toasts/mod-toast-cover";
 import type { ToastOutcome } from "@/components/toasts/toast-outcome-badge";
 
 /** How far the cover fills while working. The outcome fills or drains the rest. */
 const WORKING_SHARE = 0.85;
 
+/** Toasts the user hid while their work goes on. The outcome shows again. */
+const hiddenToasts = new Set<string>();
+
 interface WorkingOptions {
   description?: string;
   /** Finished share of the work, 0 to 1. */
   progress?: number;
+  /** Offers to hide the progress. The outcome still shows. */
+  canHide?: boolean;
 }
 
 interface OutcomeOptions {
@@ -49,8 +55,15 @@ export const createModToast = (
   );
 
   return {
-    working: (title: string, { description, progress }: WorkingOptions = {}) =>
+    working: (
+      title: string,
+      { description, progress, canHide }: WorkingOptions = {},
+    ) => {
+      if (hiddenToasts.has(id)) return;
       toast.loading(title, {
+        cancel: canHide
+          ? hideToastAction(() => hiddenToasts.add(id))
+          : undefined,
         id,
         description,
         progress,
@@ -64,33 +77,46 @@ export const createModToast = (
             }
           />
         ),
-      }),
+      });
+    },
     succeeded: (
       title: string,
       { description, isOn = cover !== "off" }: OutcomeOptions = {},
-    ) =>
+    ) => {
+      hiddenToasts.delete(id);
       toast.success(title, {
         id,
         description,
         icon: settledCover(isOn, "success"),
-      }),
+      });
+    },
     failed: (
       title: string,
       { description, isOn = wasOn, action }: FailureOptions = {},
-    ) =>
+    ) => {
+      hiddenToasts.delete(id);
       toast.error(title, {
         id,
         description,
         action,
         icon: settledCover(isOn, "error"),
-      }),
+      });
+    },
     /** An ending that is neither a success nor a failure, such as a cancel. */
-    notice: (title: string, { isOn = wasOn, ...options }: NoticeOptions = {}) =>
+    notice: (
+      title: string,
+      { isOn = wasOn, ...options }: NoticeOptions = {},
+    ) => {
+      hiddenToasts.delete(id);
       toast.info(title, {
         ...options,
         id,
         icon: <ModToastCover mod={mod} on={Number(isOn)} />,
-      }),
-    dismiss: () => toast.dismiss(id),
+      });
+    },
+    dismiss: () => {
+      hiddenToasts.delete(id);
+      toast.dismiss(id);
+    },
   };
 };

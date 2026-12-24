@@ -8,16 +8,15 @@ import type { ModEntryPoint } from "@/lib/analytics/schema";
 import { useTranslation } from "react-i18next";
 import { detectHeroForMod } from "@/hooks/use-hero-detection";
 import { clearFailedDownload } from "@/lib/download/clear-failed-download";
+import { downloadsToast } from "@/lib/download/downloads-toast";
 import { downloadManager } from "@/lib/download/manager";
 import {
   DownloadAlreadyQueuedError,
   DownloadCancelledError,
 } from "@/lib/download/queue";
 import { getErrorMessage } from "@/lib/errors";
-import { createModToast } from "@/lib/mods/mod-toast";
 import { getQueuedDownloads } from "@/lib/mods/mod-variants";
 import logger from "@/lib/logger";
-import { reportModResult } from "@/lib/report-result";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod, selectStoreFilters } from "@/lib/store/selectors";
 import { type ModDownloadItem, ModStatus, type Progress } from "@/types/mods";
@@ -188,10 +187,14 @@ export const useDownload = (
       : localMod?.source
         ? { ...resolvedMod, source: localMod.source }
         : resolvedMod;
-    const modToast = createModToast(
-      `download:${mod.remoteId}`,
+    if (downloadManager.isQueued(mod.remoteId)) {
+      setIsDialogOpen(false);
+      toast.info(t("downloads.alreadyQueued"));
+      return;
+    }
+    const download = downloadsToast.follow(
       mod,
-      (localMod?.installedVpks?.length ?? 0) > 0 ? "on" : "off",
+      (localMod?.installedVpks?.length ?? 0) > 0,
     );
     return queueModDownload(downloadMod, selectedFiles, {
       allFiles,
@@ -208,25 +211,15 @@ export const useDownload = (
         ),
       onComplete: () => {
         setIsDialogOpen(false);
-        reportModResult(
-          modToast,
-          "succeeded",
-          t("downloads.downloadComplete", { name: mod.name }),
-        );
+        download.downloaded();
       },
-      onCancel: () => setIsDialogOpen(false),
+      onCancel: () => {
+        setIsDialogOpen(false);
+        download.cancelled();
+      },
       onError: (error) => {
         setIsDialogOpen(false);
-        if (error instanceof DownloadAlreadyQueuedError) {
-          toast.info(error.message);
-          return;
-        }
-        reportModResult(
-          modToast,
-          "failed",
-          t("downloads.downloadFailed", { name: mod.name }),
-          { description: error.message },
-        );
+        download.failed(error.message);
       },
     });
   };

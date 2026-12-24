@@ -4,9 +4,9 @@ import type { TFunction } from "i18next";
 import { ModToastCover } from "@/components/toasts/mod-toast-cover";
 import { ModToastCovers } from "@/components/toasts/mod-toast-covers";
 import type { ToastOutcome } from "@/components/toasts/toast-outcome-badge";
+import { listModNames } from "@/lib/mods/list-mod-names";
 
 const COVERS = 3;
-const NAMED_MODS = 5;
 
 /** Downloaded mods stay off until the user enables them, so their covers stay grey. */
 const covers = (mods: ModDto[], outcome?: ToastOutcome) =>
@@ -28,30 +28,18 @@ export const createCollectionDownloadToast = (
 ) => {
   const needsFileChoice: ModDto[] = [];
   const unavailable: ModDto[] = [];
-  const failed: ModDto[] = [];
   let queued = 0;
-  let isPrepared = false;
-  let waitsForAnswer = false;
 
-  const names = (listed: ModDto[]) => {
-    const named = listed.slice(0, NAMED_MODS).map((mod) => mod.name);
-    const more = listed.length - named.length;
-    if (more > 0) named.push(t("collections.download.more", { count: more }));
-    return named.join(", ");
-  };
-
-  const showSummary = () => {
+  const finish = () => {
     const params = (listed: ModDto[]) => ({
       count: listed.length,
-      mods: names(listed),
+      mods: listModNames(listed, t),
     });
     const problems = [
       needsFileChoice.length > 0 &&
         t("collections.download.needsFileChoice", params(needsFileChoice)),
       unavailable.length > 0 &&
         t("collections.download.failed", params(unavailable)),
-      failed.length > 0 &&
-        t("collections.download.downloadFailedMods", params(failed)),
     ].filter((line) => line !== false);
     const title =
       queued > 0
@@ -59,7 +47,9 @@ export const createCollectionDownloadToast = (
         : t("collections.download.nothingQueued");
 
     if (problems.length === 0) {
-      toast.success(title, { id, icon: covers(mods, "success") });
+      // The toast that follows the downloads takes over.
+      if (queued > 0) toast.dismiss(id);
+      else toast.info(title, { id, icon: covers(mods) });
       return;
     }
     if (queued === 0 && needsFileChoice.length === 0) {
@@ -70,7 +60,6 @@ export const createCollectionDownloadToast = (
       });
       return;
     }
-    waitsForAnswer = needsFileChoice.length > 0;
     toast.warning(title, {
       id,
       description: problems.map((line) => (
@@ -78,11 +67,9 @@ export const createCollectionDownloadToast = (
           {line}
         </span>
       )),
-      icon: covers([...needsFileChoice, ...unavailable, ...failed], "warning"),
-      duration: waitsForAnswer ? Number.POSITIVE_INFINITY : undefined,
-      onDismiss: () => {
-        waitsForAnswer = false;
-      },
+      icon: covers([...needsFileChoice, ...unavailable], "warning"),
+      duration:
+        needsFileChoice.length > 0 ? Number.POSITIVE_INFINITY : undefined,
     });
   };
 
@@ -101,27 +88,6 @@ export const createCollectionDownloadToast = (
     },
     needsFileChoice: (mod: ModDto) => needsFileChoice.push(mod),
     unavailable: (mod: ModDto) => unavailable.push(mod),
-    finish: () => {
-      isPrepared = true;
-      showSummary();
-    },
-    /** A queued download failed, possibly long after the summary closed. */
-    downloadFailed: (mod: ModDto, reason: string) => {
-      failed.push(mod);
-      if (!isPrepared) return;
-      if (waitsForAnswer) {
-        showSummary();
-        return;
-      }
-      toast.error(
-        t("collections.download.downloadFailed", { count: failed.length }),
-        {
-          id,
-          description:
-            failed.length === 1 ? `${mod.name}: ${reason}` : names(failed),
-          icon: covers(failed, "error"),
-        },
-      );
-    },
+    finish,
   };
 };

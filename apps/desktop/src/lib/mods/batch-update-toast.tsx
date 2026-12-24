@@ -5,6 +5,7 @@ import { ModToastCover } from "@/components/toasts/mod-toast-cover";
 import { ModToastCovers } from "@/components/toasts/mod-toast-covers";
 import type { ToastOutcome } from "@/components/toasts/toast-outcome-badge";
 import { notifyDesktop } from "@/lib/desktop-notifications";
+import { hideToastAction } from "@/lib/hide-toast-action";
 import { resolveUpdateFailures } from "@/lib/mods/batch-update-failures";
 import { useBatchUpdateReview } from "@/lib/mods/batch-update-review";
 import { usePersistedStore } from "@/lib/store";
@@ -96,6 +97,7 @@ export const followBatchUpdate = (
   // The previous run's result can still be on screen.
   let shown = true;
   let lastShown = "";
+  let hiddenByUser = false;
 
   const hide = () => {
     if (shown) toast.dismiss(TOAST_ID);
@@ -107,9 +109,11 @@ export const followBatchUpdate = (
     const progress = usePersistedStore.getState().batchUpdateProgress;
     if (!progress) return;
     if (isDialogOpen()) {
+      hiddenByUser = false;
       hide();
       return;
     }
+    if (hiddenByUser) return;
     const title = progressTitle(progress, t);
     const description = describeProgress(mods, progress, t);
     const percent = Math.round(progress.overallProgress);
@@ -122,6 +126,10 @@ export const followBatchUpdate = (
       description,
       icon: workingCover(mods, progress),
       progress: percent / 100,
+      cancel: hideToastAction(() => {
+        hiddenByUser = true;
+        shown = false;
+      }),
     });
   };
 

@@ -84,12 +84,13 @@ export const useOneClickInstall = (): OneClickInstall => {
       t("mods.installToast.retry"),
       () => void handleRef.current(link, entryPoint),
     );
-    let failLink = (description: string) =>
+    let failLink = (description: string) => {
       toast.error(t("mods.installToast.linkFailed"), {
         id: toastId,
         description,
         action: retryAction,
       });
+    };
 
     toast.loading(t("mods.deepLinkPreparing"), { id: toastId });
     try {

@@ -31,7 +31,7 @@ export const showDownloadInToast = ({
   let progress = 0;
 
   const show = (description: string) =>
-    modToast.working(title, { description, progress });
+    modToast.working(title, { description, progress, canHide: true });
 
   const onStatusChange = () => {
     const next = statusOf();

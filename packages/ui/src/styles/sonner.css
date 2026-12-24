@@ -260,6 +260,21 @@
   background: color-mix(in srgb, var(--toast-text) 8%, transparent);
 }
 
+/* Hiding a progress toast sits where other toasts have their close button. */
+.dmm-toast-progress [data-cancel] {
+  grid-row: 1;
+  grid-column: 6;
+  height: 24px;
+  margin: -3px -4px -3px 12px;
+  padding: 0 8px;
+  border-color: transparent;
+  color: var(--toast-muted);
+}
+
+.dmm-toast-progress [data-cancel]:hover {
+  color: var(--toast-text);
+}
+
 /* A lone action on a one-line toast sits on that line. */
 .dmm-toast:not(:has([data-description], [data-cancel])) [data-action] {
   grid-row: 1;
