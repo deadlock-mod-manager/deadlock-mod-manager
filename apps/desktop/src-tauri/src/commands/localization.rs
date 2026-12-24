@@ -90,7 +90,7 @@ pub async fn refresh_mod_fixes(profile_folder: Option<String>) -> Result<(), Err
         .lock()
         .map_err(|_| Error::BackgroundTaskFailed("Mod manager is unavailable".into()))
     };
-    let Some(refresh) = manager()?.begin_mod_fix_refresh(profile_folder.as_deref())? else {
+    let Some(refresh) = manager()?.begin_background_refresh(profile_folder.as_deref())? else {
       return Ok(());
     };
     let (refresh, plan) = refresh.build(&|_| {})?;

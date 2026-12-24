@@ -7,7 +7,6 @@ import {
   useGameRunning,
   useModHealthProgress,
   useModHealthReport,
-  useRefreshModFixes,
   useRepairPlanProgress,
 } from "@/hooks/use-mod-health";
 import { didGameExit } from "@/lib/gameinfo-auto-reset";
@@ -35,7 +34,6 @@ export const ModHealthRenderer = () => {
   const profileFolder = useActiveProfileFolder();
   const report = useModHealthReport(profileFolder);
   const check = useCheckModHealth();
-  const { mutate: refreshFixes } = useRefreshModFixes();
   const setProgress = useModHealthProgress((state) => state.setProgress);
   const localMods = usePersistedStore((state) => state.localMods);
   const gamePath = usePersistedStore((state) => state.gamePath);
@@ -50,10 +48,10 @@ export const ModHealthRenderer = () => {
   const refreshQueue = useMemo(
     () =>
       createModHealthRefreshQueue({
-        refreshFixes,
-        checkHealth: (folder) => check({ profileFolder: folder }),
+        checkHealth: (folder) =>
+          check({ profileFolder: folder, refreshFixes: true }),
       }),
-    [refreshFixes, check],
+    [check],
   );
 
   useEffect(() => () => refreshQueue.cancelAll(), [refreshQueue]);
@@ -94,7 +92,7 @@ export const ModHealthRenderer = () => {
   }, [queryClient, refreshQueue]);
 
   // Rebuilds skipped while the game ran are applied once it exits; the backend
-  // returns early when the package is already current.
+  // returns early when the package is current or already waits for a review.
   useEffect(() => {
     const previous = previousGameRunning.current;
     previousGameRunning.current = gameRunning;
@@ -113,7 +111,7 @@ export const ModHealthRenderer = () => {
   }, [report.data, profileFolder, check]);
 
   // The game or app may have changed while DMM was closed or this profile was
-  // inactive. A current package costs only a stamp comparison.
+  // inactive. Unchanged inputs cost only a stamp comparison.
   const hasReport = report.data !== undefined;
   useEffect(() => {
     if (gamePath && hasReport && !isSwitching)
