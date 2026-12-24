@@ -7,13 +7,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { PowerOff, RefreshCw, Undo2, Wrench } from "@deadlock-mods/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { BatchUpdateDialog } from "@/components/my-mods/batch-update-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useCheckUpdates } from "@/hooks/use-check-updates";
 import {
   useFixMods,
@@ -149,17 +149,11 @@ export const ModHealthDialog = ({
       );
     },
     meta: { skipGlobalErrorHandler: true },
-    onSuccess: (found, mod) => {
-      if (found.length > 0) {
-        setUpdates(found);
-      } else {
-        toast.info(t("modHealth.dialog.noUpdate", { name: mod.name }));
-      }
-    },
-    onError: () => {
-      toast.error(t("myMods.checkForUpdatesError"));
-    },
+    onSuccess: setUpdates,
   });
+  const hasNoUpdate = (modId: string) =>
+    checkForUpdate.data?.length === 0 &&
+    checkForUpdate.variables?.remoteId === modId;
 
   const isFixing = (modId: string) =>
     fix.isPending && fix.variables?.modIds.includes(modId) === true;
@@ -168,8 +162,14 @@ export const ModHealthDialog = ({
   const changesBlocked =
     gameRunning || fix.isPending || restoreOriginal.isPending;
 
+  const changeOpen = (next: boolean) => {
+    // A check still running keeps its result for the next time this opens.
+    if (!next && !checkForUpdate.isPending) checkForUpdate.reset();
+    onOpenChange(next);
+  };
+
   const openMod = (mod: LocalMod) => {
-    onOpenChange(false);
+    changeOpen(false);
     navigate(`/mods/${mod.remoteId}`, { state: { collection: "library" } });
   };
 
@@ -242,7 +242,7 @@ export const ModHealthDialog = ({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent className='flex max-h-[82vh] max-w-2xl flex-col overflow-hidden'>
           <DialogHeader className='shrink-0 pr-8'>
             <DialogTitle>{t("modHealth.dialog.title")}</DialogTitle>
@@ -309,6 +309,15 @@ export const ModHealthDialog = ({
                         }
                       />
                     )}
+                    {hasNoUpdate(row.mod.remoteId) ? (
+                      <InlineMessage
+                        className='text-xs'
+                        title={t("modHealth.dialog.noUpdate", {
+                          name: row.mod.name,
+                        })}
+                        tone='note'
+                      />
+                    ) : null}
                   </div>
                 </div>
                 <div className='flex shrink-0 flex-wrap items-center gap-2 pl-13 sm:pl-0'>
@@ -318,7 +327,7 @@ export const ModHealthDialog = ({
             ))}
           </ul>
           <DialogFooter className='shrink-0 border-t pt-4'>
-            <Button variant='outline' onClick={() => onOpenChange(false)}>
+            <Button variant='outline' onClick={() => changeOpen(false)}>
               {t("common.close")}
             </Button>
             {fixableIds.length > 0 ? (

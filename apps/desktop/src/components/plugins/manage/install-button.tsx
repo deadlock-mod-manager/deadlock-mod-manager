@@ -7,21 +7,22 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RowButton } from "@/components/plugins/manage/row-button";
-import { useInstallFromCatalog } from "@/components/plugins/manage/use-install-plugin";
+import type { useInstallFromCatalog } from "@/components/plugins/manage/use-install-plugin";
 import { type CatalogEntry } from "@/lib/plugins/catalog";
 
 /** Install for published entries; a disabled button that says why otherwise. */
 export const InstallButton = ({
   entry,
+  install,
   className,
   children,
 }: {
   entry: CatalogEntry;
+  install: ReturnType<typeof useInstallFromCatalog>;
   className?: string;
   children?: ReactNode;
 }) => {
   const { t } = useTranslation();
-  const install = useInstallFromCatalog();
   const { archive } = entry;
   if (!archive) {
     return (

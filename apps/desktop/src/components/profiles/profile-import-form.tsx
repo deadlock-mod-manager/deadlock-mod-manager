@@ -12,33 +12,46 @@ import {
 import { Input } from "@deadlock-mods/ui/components/input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 const formSchema = z.object({
-  profileId: z.string().min(1),
+  profileId: z.string().trim().min(1),
 });
 
 export type ProfileImportFormData = z.infer<typeof formSchema>;
 
 interface ProfileImportFormProps {
-  onSubmit: (values: ProfileImportFormData) => Promise<void>;
+  onSubmit: (values: ProfileImportFormData) => void;
   onCancel: () => void;
   isLoading: boolean;
+  /** No profile could be fetched for the last ID. */
+  failed: boolean;
 }
 
 export const ProfileImportForm = ({
   onSubmit,
   onCancel,
   isLoading,
+  failed,
 }: ProfileImportFormProps) => {
   const { t } = useTranslation();
+  // The form applies `errors` again whenever the object changes.
+  const errors = useMemo(
+    () =>
+      failed
+        ? { profileId: { type: "fetch", message: t("profiles.importError") } }
+        : undefined,
+    [failed, t],
+  );
   const form = useForm<ProfileImportFormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       profileId: "",
     },
+    errors,
   });
 
   const profileId = form.watch("profileId");
@@ -67,7 +80,7 @@ export const ProfileImportForm = ({
                 <FormDescription>
                   {t("profiles.importDescription")}
                 </FormDescription>
-                <FormMessage />
+                <FormMessage role='alert' />
               </FormItem>
             )}
           />

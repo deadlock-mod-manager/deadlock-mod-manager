@@ -14,14 +14,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { CheckIcon } from "@deadlock-mods/ui/icons";
 import { ClipboardTextIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
-import { usePersistedStore } from "@/lib/store";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { CrosshairCanvas } from "./crosshair/crosshair-canvas";
+import { CrosshairApplyError } from "./crosshair-apply-error";
+import { useCrosshairApplyBlocker } from "./use-crosshair-apply-blocker";
 
 interface CrosshairPreviewDialogProps {
   open: boolean;
@@ -30,6 +32,7 @@ interface CrosshairPreviewDialogProps {
   config?: CrosshairConfig;
   onApply?: () => void;
   isApplying?: boolean;
+  applyError?: Error | null;
 }
 
 export const CrosshairPreviewDialog = ({
@@ -39,11 +42,11 @@ export const CrosshairPreviewDialog = ({
   config,
   onApply,
   isApplying = false,
+  applyError = null,
 }: CrosshairPreviewDialogProps) => {
   const { t } = useTranslation();
-  const crosshairsEnabled = usePersistedStore(
-    (state) => state.crosshairsEnabled,
-  );
+  const applyBlocker = useCrosshairApplyBlocker();
+  const { copy, copied, failed: copyFailed } = useCopyToClipboard();
   const [background, setBackground] = useState<BackgroundKey>("bg1");
 
   const crosshairConfig = crosshair?.config ?? config;
@@ -63,17 +66,6 @@ export const CrosshairPreviewDialog = ({
 
   const formatColor = (color: { r: number; g: number; b: number }) => {
     return `rgb(${color.r}, ${color.g}, ${color.b})`;
-  };
-
-  const handleCopyCommand = async () => {
-    try {
-      const commandString = generateConfigString(crosshairConfig);
-      await navigator.clipboard.writeText(commandString);
-      toast.success(t("crosshairs.previewDialog.commandCopied"));
-    } catch (error) {
-      console.error("Failed to copy crosshair command:", error);
-      toast.error(t("crosshairs.previewDialog.commandCopyFailed"));
-    }
   };
 
   return (
@@ -221,16 +213,35 @@ export const CrosshairPreviewDialog = ({
             </div>
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className='gap-y-2 sm:items-center'>
+          <div className='min-w-0 space-y-1 sm:flex-1 sm:text-right'>
+            {onApply &&
+              (applyBlocker ? (
+                <InlineMessage title={applyBlocker} tone='note' />
+              ) : (
+                applyError && <CrosshairApplyError error={applyError} />
+              ))}
+            {copyFailed && (
+              <InlineMessage
+                title={t("crosshairs.previewDialog.commandCopyFailed")}
+              />
+            )}
+          </div>
           <Button
             variant='outline'
-            icon={<ClipboardTextIcon className='h-4 w-4' />}
-            onClick={handleCopyCommand}>
-            {t("ui.copyToClipboard")}
+            icon={
+              copied ? (
+                <CheckIcon className='h-4 w-4' />
+              ) : (
+                <ClipboardTextIcon className='h-4 w-4' />
+              )
+            }
+            onClick={() => copy(generateConfigString(crosshairConfig))}>
+            {t(copied ? "common.copied" : "ui.copyToClipboard")}
           </Button>
           {onApply && (
             <Button
-              disabled={isApplying || !crosshairsEnabled}
+              disabled={isApplying || applyBlocker !== null}
               icon={<CheckIcon className='h-4 w-4' />}
               isLoading={isApplying}
               onClick={onApply}>

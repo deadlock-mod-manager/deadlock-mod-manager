@@ -29,6 +29,7 @@ import {
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { InlineMessage } from "@/components/shared/inline-message";
 import type { ConflictGroup } from "@/lib/mods/conflicts";
 import { getModCoverImage } from "@/lib/mods/mod-images";
 import type { ConflictIgnoreAction } from "@/types/generated/ConflictIgnoreAction";
@@ -143,6 +144,8 @@ interface ConflictGroupRowProps {
   group: ConflictGroup;
   modsById: ReadonlyMap<string, LocalMod>;
   onIgnore: (actions: ConflictIgnoreAction[]) => void;
+  /** Why ignoring something in this group failed. */
+  ignoreError?: string;
   onLoadFirst: (modId: string, currentFirst: string) => void;
   isBusy: boolean;
 }
@@ -151,6 +154,7 @@ export const ConflictGroupRow = ({
   group,
   modsById,
   onIgnore,
+  ignoreError,
   onLoadFirst,
   isBusy,
 }: ConflictGroupRowProps) => {
@@ -237,6 +241,13 @@ export const ConflictGroupRow = ({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {ignoreError && (
+        <InlineMessage
+          className='px-4 pt-2'
+          description={ignoreError}
+          title={t("conflicts.ignoreFailed")}
+        />
+      )}
 
       <ol className='px-4 pt-2 pb-1'>
         {group.providers.map((modId, position) => (

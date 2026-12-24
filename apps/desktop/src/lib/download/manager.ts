@@ -291,6 +291,7 @@ class DownloadManager {
         logger
           .withMetadata({ mod: event.payload.modId })
           .info("Download paused");
+        this.downloads.pause(event.payload.modId);
         usePersistedStore
           .getState()
           .setModStatus(event.payload.modId, ModStatus.Paused);
@@ -451,6 +452,10 @@ class DownloadManager {
     return (
       status === ModStatus.Downloading && !this.downloads.isStarted(remoteId)
     );
+  }
+
+  hasRunningDownloads() {
+    return this.downloads.hasRunning();
   }
 
   addToQueue(mod: DownloadableMod) {

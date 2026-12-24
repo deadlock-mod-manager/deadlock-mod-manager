@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { createAnalyticsClient } from "../analytics/client";
 import type { AnalyticsProperties } from "../analytics/schema";
 import type { DownloadableMod } from "@/types/mods";
-import { DownloadQueue } from "./queue";
+import { onDownloadDiscarded } from "./discarded-downloads";
+import { DownloadCancelledError, DownloadQueue } from "./queue";
 interface PendingCommand {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -123,6 +124,21 @@ beforeEach(() => {
   });
 });
 
+describe("running downloads", () => {
+  it("leaves out a paused one until it resumes", () => {
+    queue.add(request([], "first"));
+    expect(queue.hasRunning()).toBe(true);
+
+    queue.pause(modData.remoteId);
+    // The backend reports progress once more after the pause.
+    started();
+    expect(queue.hasRunning()).toBe(false);
+
+    queue.requeue(modData.remoteId);
+    expect(queue.hasRunning()).toBe(true);
+  });
+});
+
 describe("download ownership", () => {
   it("rejects a duplicate without replacing the active callbacks or attempt", () => {
     const callbacks: string[] = [];
@@ -182,18 +198,29 @@ describe("download ownership", () => {
     expect(callbacks).toEqual(["first:completed", "second:completed"]);
     expect(outcomes()).toEqual(["completed", "completed"]);
   });
-  it("settles cancellation once when the backend error arrives before acknowledgement", async () => {
-    const callbacks: string[] = [];
-    queue.add(request(callbacks, "first"));
-    const cancelling = queue.cancel(modData.remoteId);
-    failed("Download cancelled");
-    cancellations[0]?.resolve();
-    await cancelling;
-    expect(callbacks).toEqual(["first:failed"]);
-    expect(outcomes()).toEqual(["cancelled"]);
-  });
+  it.each(["Download cancelled", "Download failed: Download cancelled"])(
+    "settles cancellation once when the backend reports '%s' before acknowledgement",
+    async (report) => {
+      const errors: Error[] = [];
+      queue.add({
+        ...request([], "first"),
+        onError: (error) => errors.push(error),
+      });
+      const cancelling = queue.cancel(modData.remoteId);
+      failed(report);
+      cancellations[0]?.resolve();
+      await cancelling;
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toBeInstanceOf(DownloadCancelledError);
+      expect(outcomes()).toEqual(["cancelled"]);
+    },
+  );
   it("settles a cancellation without notify quietly, whichever arrives first", async () => {
     const callbacks: string[] = [];
+    let discarded = 0;
+    const stopListening = onDownloadDiscarded(modData.remoteId, () => {
+      discarded += 1;
+    });
     queue.add(request(callbacks, "first"));
     const acknowledged = queue.cancel(modData.remoteId, false);
     cancellations[0]?.resolve();
@@ -203,7 +230,9 @@ describe("download ownership", () => {
     failed("Download cancelled");
     cancellations[1]?.resolve();
     await cancelling;
+    stopListening();
     expect(callbacks).toEqual([]);
+    expect(discarded).toBe(2);
     expect(outcomes()).toEqual(["cancelled", "cancelled"]);
   });
   it("keeps a quiet cancellation quiet when the download completes or fails first", async () => {

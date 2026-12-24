@@ -1,3 +1,5 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Dialog,
@@ -7,13 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { WrenchIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { getErrorMessage } from "@/lib/errors";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { repairModFolder } from "@/lib/mod-folder-repair";
 import { usePersistedStore } from "@/lib/store";
@@ -22,6 +24,7 @@ import type { ModFolderRepairReport } from "@/types/generated/ModFolderRepairRep
 export const RepairModFolder = () => {
   const { t } = useTranslation();
   const [report, setReport] = useState<ModFolderRepairReport | null>(null);
+  const shownRef = useShownRef();
   const repair = useMutation({
     mutationFn: (dryRun: boolean) => {
       const store = usePersistedStore.getState();
@@ -35,13 +38,22 @@ export const RepairModFolder = () => {
     },
     onSuccess: setReport,
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger.withError(error).error("Mod folder repair failed");
-      toast.error(
-        t("repairModFolder.failed", { reason: getErrorMessage(error) }),
-      );
+      if (!shownRef.current) {
+        toast.error(t("repairModFolder.error"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
     meta: { skipGlobalErrorHandler: true },
   });
+  const failure = repair.isError && !isGameRunningError(repair.error) && (
+    <InlineMessage
+      description={getErrorMessage(repair.error)}
+      title={t("repairModFolder.error")}
+    />
+  );
 
   return (
     <>
@@ -57,6 +69,7 @@ export const RepairModFolder = () => {
             : "repairModFolder.action",
         )}
       </Button>
+      {repair.variables && failure}
       <Dialog
         open={report !== null}
         onOpenChange={(open) => {
@@ -137,6 +150,7 @@ export const RepairModFolder = () => {
               )}
             </div>
           )}
+          {failure}
           <DialogFooter>
             <Button
               variant='outline'

@@ -30,7 +30,7 @@ const checkUpdates = async (count: 0 | 1) => {
   await check.waitForEnabled({ timeout: 30_000 });
   await check.click();
   await expect(
-    toast(count ? "1 update available" : "All mods are up to date"),
+    count ? $("button=1 update available") : toast("All mods are up to date"),
   ).toBeDisplayed({ wait: 30_000 });
 };
 

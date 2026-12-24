@@ -3,7 +3,6 @@ import { failureOutcome } from "@/lib/analytics/client";
 import type { AnalyticsAttempt } from "@/lib/analytics/schema";
 import { isTauriError } from "@/types/tauri";
 import type { ModDto, SharedProfile } from "@deadlock-mods/shared";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import type { TFunction } from "i18next";
 import logger from "@/lib/logger";
 import {
@@ -47,6 +46,7 @@ const downloadsByRemoteId = (
     ]),
   );
 
+/** Shows no toasts: whoever starts an import reports how it ended, once. */
 export const createProfileImportFlow = (deps: ProfileImportFlowDeps) => {
   const {
     setImportProgress,
@@ -65,7 +65,7 @@ export const createProfileImportFlow = (deps: ProfileImportFlowDeps) => {
     attempt: AnalyticsAttempt<"profile_import">,
     preparationFailed: [string, string][],
     result: ProfileImportResult,
-    messages: { failure: string; success: string },
+    failureMessage: string,
   ) => {
     const totalCount = context.importedMods.length;
     const importedCount = result.installedMods.length;
@@ -98,9 +98,7 @@ export const createProfileImportFlow = (deps: ProfileImportFlowDeps) => {
           unavailable: context.unavailableModsCount,
           preparationFailed: preparationFailed.length,
         })
-        .warn(`${messages.failure}: ${summarizeImportFailures(failures)}`);
-    } else {
-      toast.success(messages.success);
+        .warn(`${failureMessage}: ${summarizeImportFailures(failures)}`);
     }
     return { importedCount, totalCount, failures };
   };
@@ -208,10 +206,13 @@ export const createProfileImportFlow = (deps: ProfileImportFlowDeps) => {
       return {
         profileId: createdProfileId,
         profileName,
-        ...finishImport(context, attempt, preparationFailed, result, {
-          failure: "Some mods failed to import",
-          success: t("profiles.createSuccess", { profileName }),
-        }),
+        ...finishImport(
+          context,
+          attempt,
+          preparationFailed,
+          result,
+          "Some mods failed to import",
+        ),
       };
     } catch (error) {
       attempt.finish(
@@ -219,7 +220,6 @@ export const createProfileImportFlow = (deps: ProfileImportFlowDeps) => {
       );
       logger.withError(error).error("Profile import failed");
       setImportProgress(null);
-      toast.error(t("profiles.createError"));
       throw error;
     }
   };
@@ -299,10 +299,13 @@ export const createProfileImportFlow = (deps: ProfileImportFlowDeps) => {
       return {
         profileId: activeProfile.id,
         profileName: activeProfile.name,
-        ...finishImport(context, attempt, preparationFailed, result, {
-          failure: "Some mods failed to import to current profile",
-          success: t("profiles.overrideSuccess"),
-        }),
+        ...finishImport(
+          context,
+          attempt,
+          preparationFailed,
+          result,
+          "Some mods failed to import to current profile",
+        ),
       };
     } catch (error) {
       attempt.finish(
@@ -310,7 +313,6 @@ export const createProfileImportFlow = (deps: ProfileImportFlowDeps) => {
       );
       logger.withError(error).error("Profile import failed");
       setImportProgress(null);
-      toast.error(t("profiles.updateError"));
       throw error;
     }
   };

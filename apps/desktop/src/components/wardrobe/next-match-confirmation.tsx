@@ -8,7 +8,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@deadlock-mods/ui/components/alert-dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ArrowsClockwiseIcon,
   FlaskIcon,
@@ -38,13 +37,6 @@ export const NextMatchConfirmation = ({
 }: NextMatchConfirmationProps) => {
   const { t } = useTranslation();
   const setEnabled = usePersistedStore((state) => state.setHotSwapEnabled);
-
-  const confirm = () => {
-    setEnabled(true);
-    toast.success(t("squads.advanced.hotSwapEnabledToast"), {
-      description: t("squads.advanced.hotSwapEnabledToastBody"),
-    });
-  };
 
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
@@ -108,7 +100,7 @@ export const NextMatchConfirmation = ({
 
         <AlertDialogFooter>
           <AlertDialogCancel>{t("squads.confirm.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={confirm}>
+          <AlertDialogAction onClick={() => setEnabled(true)}>
             {t("squads.advanced.hotSwapConfirmAction")}
           </AlertDialogAction>
         </AlertDialogFooter>

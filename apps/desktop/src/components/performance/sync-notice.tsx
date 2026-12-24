@@ -1,3 +1,6 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { analytics } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
 import { getErrorMessage } from "@/lib/errors";
@@ -12,7 +15,6 @@ import type { DesiredOverlay } from "@/types/generated/DesiredOverlay";
 import type { PerfStatus } from "@/types/generated/PerfStatus";
 import { isTauriError } from "@/types/tauri";
 import { AlertAction } from "@deadlock-mods/ui/components/alert";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -20,6 +22,7 @@ import { Notice } from "./notice";
 
 const useReapplyPerfConfig = ({ request }: DesiredOverlay) => {
   const { t } = useTranslation();
+  const shownRef = useShownRef();
   const queryClient = useQueryClient();
   const userConfigs = usePersistedStore((state) => state.perfUserConfigs);
 
@@ -48,14 +51,15 @@ const useReapplyPerfConfig = ({ request }: DesiredOverlay) => {
     onSuccess: (status) => {
       queryClient.setQueryData(perfQueryKeys.status(), status);
       queryClient.invalidateQueries({ queryKey: perfQueryKeys.all });
-      toast.success(t("performance.activeStatus.reapplied"));
     },
     onError: (error) => {
       if (isGameRunningError(error)) return;
       logger.withError(error).error("Re-applying performance config failed");
-      toast.error(t("performance.activeStatus.reapplyFailed"), {
-        description: getErrorMessage(error),
-      });
+      if (!shownRef.current) {
+        toast.error(t("performance.activeStatus.reapplyFailed"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
   });
 };
@@ -72,34 +76,42 @@ export const SyncNotice = ({
   const handEdited = status.applied?.handEdited ?? [];
   if (status.inSync && handEdited.length === 0) return null;
 
-  const reapplyButton = (
-    <AlertAction
-      icon={ArrowsClockwiseIcon}
-      isLoading={reapplyMutation.isPending}
-      onClick={() => reapplyMutation.mutate()}>
-      {t("performance.activeStatus.reapply")}
-    </AlertAction>
-  );
-
-  if (handEdited.length > 0) {
-    return (
-      <Notice action={reapplyButton}>
-        {t("performance.activeStatus.handEdited", {
-          count: handEdited.length,
-          keys: handEdited
-            .slice(0, 3)
-            .map((path) => path[path.length - 1])
-            .join(", "),
-        })}
-      </Notice>
-    );
-  }
+  const message = () => {
+    if (handEdited.length > 0) {
+      return t("performance.activeStatus.handEdited", {
+        count: handEdited.length,
+        keys: handEdited
+          .slice(0, 3)
+          .map((path) => path[path.length - 1])
+          .join(", "),
+      });
+    }
+    return status.applied === null
+      ? t("performance.activeStatus.notInFile")
+      : t("performance.activeStatus.outOfDate");
+  };
 
   return (
-    <Notice action={reapplyButton}>
-      {status.applied === null
-        ? t("performance.activeStatus.notInFile")
-        : t("performance.activeStatus.outOfDate")}
-    </Notice>
+    <div className='flex flex-col gap-1.5'>
+      <Notice
+        action={
+          <AlertAction
+            icon={ArrowsClockwiseIcon}
+            isLoading={reapplyMutation.isPending}
+            onClick={() => reapplyMutation.mutate()}>
+            {t("performance.activeStatus.reapply")}
+          </AlertAction>
+        }>
+        {message()}
+      </Notice>
+      {reapplyMutation.isError &&
+        !isGameRunningError(reapplyMutation.error) && (
+          <InlineMessage
+            className='px-1'
+            description={getErrorMessage(reapplyMutation.error)}
+            title={t("performance.activeStatus.reapplyFailed")}
+          />
+        )}
+    </div>
   );
 };

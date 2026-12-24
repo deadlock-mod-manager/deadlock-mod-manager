@@ -12,6 +12,7 @@ mod builder_sites;
 pub mod cli;
 mod commands;
 mod deep_link;
+mod desktop_notifications;
 mod download_manager;
 mod dropped_mod_file;
 #[cfg(feature = "e2e-harness")]
@@ -85,9 +86,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   #[cfg(desktop)]
   {
     if runtime_environment::owns_host_integrations() {
-      builder = builder.plugin(tauri_plugin_single_instance::init(
-        deep_link::on_second_instance,
-      ));
+      builder = builder
+        .plugin(tauri_plugin_single_instance::init(
+          deep_link::on_second_instance,
+        ))
+        .plugin(tauri_plugin_notification::init());
     }
   }
   runtime_environment::apply_to_context(&mut context);
@@ -217,6 +220,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       }
       if runtime_environment::owns_host_integrations() {
         deep_link::setup(app)?;
+        desktop_notifications::init(app.handle())?;
       }
 
       let catalog_path =
@@ -681,6 +685,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       updater_channel::set_update_channel,
       tray::set_tray_behavior,
       tray::hide_to_tray_on_close,
+      desktop_notifications::show_desktop_notification,
       #[cfg(feature = "e2e-harness")]
       commands::e2e::e2e_status
     ])

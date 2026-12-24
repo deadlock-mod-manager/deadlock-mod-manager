@@ -8,11 +8,11 @@ import {
   DialogTrigger,
 } from "@deadlock-mods/ui/components/dialog";
 import { Skeleton } from "@deadlock-mods/ui/components/skeleton";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { ArrowsClockwiseIcon, LinkBreakIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { GameBananaMemberIdentity } from "@/components/shared/gamebanana-member";
+import { InlineMessage } from "@/components/shared/inline-message";
 import {
   useRemoteInstallPairing,
   useRemoteInstallSummary,
@@ -113,15 +113,6 @@ export const RemoteInstallSettings = () => {
     return <Skeleton className='h-24 w-full' />;
   }
 
-  const handleUnpair = async () => {
-    try {
-      await unpair.mutateAsync();
-      toast.success(t("remoteInstall.unpaired"));
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    }
-  };
-
   return (
     <div className='space-y-4'>
       <div className='flex items-start justify-between gap-4'>
@@ -179,7 +170,7 @@ export const RemoteInstallSettings = () => {
               </Button>
               <Button
                 disabled={unpair.isPending}
-                onClick={handleUnpair}
+                onClick={() => unpair.mutate()}
                 size='sm'
                 variant='ghost'>
                 <LinkBreakIcon aria-hidden />
@@ -187,6 +178,12 @@ export const RemoteInstallSettings = () => {
               </Button>
             </div>
           </div>
+          {unpair.isError && (
+            <InlineMessage
+              description={getErrorMessage(unpair.error)}
+              title={t("remoteInstall.unpairFailed")}
+            />
+          )}
           <p className='text-muted-foreground text-xs'>
             {t("remoteInstall.pairedHint")}{" "}
             <GuideDialog>

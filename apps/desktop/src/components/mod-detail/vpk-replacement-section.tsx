@@ -1,3 +1,4 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
 import {
   FolderOpenIcon,
   WarningIcon,
@@ -11,11 +12,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getErrorMessage } from "@/lib/errors";
 import { invokeGuarded } from "@/lib/game-guard";
+import logger from "@/lib/logger";
 import { validBuild } from "@/lib/modding";
 import { REFETCH_INTERVAL_GAME_RUNNING } from "@/lib/query-constants";
 import { useSkinBench } from "@/lib/squads/skin-bench";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { VpkList } from "@/components/modding/vpk-list";
 import { ModStatus, type LocalMod } from "@/types/mods";
 
@@ -29,15 +32,15 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
     mutationFn: () =>
       open({ multiple: true, filters: [{ name: "VPK", extensions: ["vpk"] }] }),
     onSuccess: (files) => {
-      if (!files) return;
-      if (!validBuild(files)) {
-        toast.error(t("modding.invalid"));
-        return;
-      }
+      if (!files || !validBuild(files)) return;
+      replace.reset();
       setReview(null);
       setPaths(files);
     },
-    onError: () => toast.error(t("modding.pickFailed")),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to open the file picker");
+    },
   });
   const { data: running } = useQuery({
     queryKey: ["is-game-running"],
@@ -51,6 +54,7 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
   const watching = bench && paths.includes(bench.source) ? bench : null;
   const revision = JSON.stringify([paths, watching?.revision, watching?.error]);
   const reviewing = review === revision && !watching?.error;
+  const shownRef = useShownRef();
   const replace = useMutation({
     mutationFn: async () => {
       if (!eligible || !matches || !reviewing || running !== false) return;
@@ -73,10 +77,15 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
         toast.success(t("modDetail.vpkReplacement.success"));
       }
     },
-    onError: (error) =>
-      toast.error(t("modDetail.vpkReplacement.error"), {
-        description: getErrorMessage(error),
-      }),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to replace a mod's VPKs");
+      if (!shownRef.current) {
+        toast.error(t("modDetail.vpkReplacement.error"), {
+          description: getErrorMessage(error),
+        });
+      }
+    },
   });
   if (!eligible) return <p role='status'>{t("modding.install")}</p>;
   const busy = picker.isPending || replace.isPending;
@@ -120,6 +129,16 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
         </p>
       )}
       {watching?.error && <p role='alert'>{t("modding.failed")}</p>}
+      {picker.isError && <InlineMessage title={t("modding.pickFailed")} />}
+      {picker.data && !validBuild(picker.data) && (
+        <InlineMessage title={t("modding.invalid")} />
+      )}
+      {replace.error && (
+        <InlineMessage
+          description={getErrorMessage(replace.error)}
+          title={t("modDetail.vpkReplacement.error")}
+        />
+      )}
       {running && <p role='status'>{t("modding.close")}</p>}
       <div className='flex flex-wrap gap-2'>
         {reviewing ? (

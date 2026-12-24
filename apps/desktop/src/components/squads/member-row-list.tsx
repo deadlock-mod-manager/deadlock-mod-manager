@@ -28,7 +28,7 @@ export const MemberRowList = ({ squad }: MemberRowListProps) => {
       title: t("friends.removeConfirm.title", { name }),
       description: t("friends.removeConfirm.description"),
       action: t("friends.removeConfirm.action"),
-      onConfirm: () => unfriend.mutate({ userId, name }),
+      onConfirm: () => unfriend.mutate(userId),
     };
   };
 

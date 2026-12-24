@@ -1,5 +1,4 @@
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { PlayIcon, WaveformIcon } from "@phosphor-icons/react";
 import { useCallback, useMemo, useState } from "react";
@@ -8,7 +7,7 @@ import logger from "@/lib/logger";
 import type { FoundryEntry, FoundrySoundGroup } from "@/types/foundry";
 import { chunkEntries } from "./foundry-chunks";
 import { useFoundry } from "./foundry-context";
-import { extensionOf, stageDroppedFile } from "./foundry-drop-zone";
+import { extensionOf } from "./foundry-drop-zone";
 import { useSoundPlayer } from "./use-foundry-sound-player";
 import {
   sharedPrefix,
@@ -44,6 +43,7 @@ export const FoundrySoundsWorkspace = ({
   const player = useSoundPlayer();
   const groups = useMemo(() => manifest?.soundGroups ?? [], [manifest]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [wrongFilePath, setWrongFilePath] = useState<string | null>(null);
 
   const groupOfPath = useMemo(() => {
     const map = new Map<string, FoundrySoundGroup>();
@@ -79,7 +79,10 @@ export const FoundrySoundsWorkspace = ({
     : 0;
 
   const onSelect = useCallback(
-    (entry: FoundryEntry) => setSelectedEntryPath(entry.path),
+    (entry: FoundryEntry) => {
+      setWrongFilePath(null);
+      setSelectedEntryPath(entry.path);
+    },
     [setSelectedEntryPath],
   );
   const onToggle = useCallback(
@@ -93,19 +96,18 @@ export const FoundrySoundsWorkspace = ({
     async (entry: FoundryEntry, file: File) => {
       if (!workspace || busy) return;
       if (!SOUND_EXTENSIONS.includes(extensionOf(file.name))) {
-        toast.error(t("foundry.sounds.wrongFile"));
+        setWrongFilePath(entry.path);
         return;
       }
+      setWrongFilePath(null);
       setSelectedEntryPath(entry.path);
       try {
-        await replaceEntry(entry.path, await stageDroppedFile(file));
-        toast.success(t("foundry.editor.replaced", { file: entry.filename }));
+        await replaceEntry(entry.path, file);
       } catch (err) {
         logger.withError(err).error("[Foundry] Replace failed");
-        toast.error(t("foundry.editor.replaceFailed"));
       }
     },
-    [busy, replaceEntry, setSelectedEntryPath, t, workspace],
+    [busy, replaceEntry, setSelectedEntryPath, workspace],
   );
 
   if (!active) {
@@ -177,6 +179,7 @@ export const FoundrySoundsWorkspace = ({
                   prefix={prefix}
                   revision={revision}
                   selectedPath={selectedEntryPath}
+                  wrongFilePath={wrongFilePath}
                 />
               ))}
             </div>

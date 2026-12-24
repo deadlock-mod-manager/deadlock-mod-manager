@@ -11,7 +11,6 @@ import {
   nextMatchFriendSkinsOn,
 } from "@/lib/squads/active-sync-server";
 import { setModPageOpener } from "@/lib/squads/file-choice-store";
-import { setProposalToastRenderer } from "@/lib/squads/proposals";
 import { receptionSignature } from "@/lib/squads/reception-input";
 import { requestReception, resetSkinSession } from "@/lib/squads/reception";
 import {
@@ -43,13 +42,6 @@ export const SquadReceptionRenderer = () => {
   useEffect(() => {
     setModPageOpener((remoteId) => navigate(`/mods/${remoteId}`));
   }, [navigate]);
-
-  useEffect(() => {
-    setProposalToastRenderer((proposal) => (
-      <SquadOfferToast proposal={proposal} />
-    ));
-    return () => setProposalToastRenderer(null);
-  }, []);
 
   useEffect(() => {
     let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -122,5 +114,10 @@ export const SquadReceptionRenderer = () => {
     }
   }, [gameRunning]);
 
-  return <MissingSkinsPrompt />;
+  return (
+    <>
+      <SquadOfferToast />
+      <MissingSkinsPrompt />
+    </>
+  );
 };

@@ -7,7 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { RotateCcw } from "@deadlock-mods/ui/icons";
 import { platform } from "@tauri-apps/plugin-os";
 import { useState } from "react";
@@ -27,6 +26,8 @@ import {
 import { useKeybindsDialog } from "@/lib/keybinds-dialog";
 import { usePersistedStore } from "@/lib/store";
 
+type Reassignment = { from: KeybindAction; to: KeybindAction };
+
 export const KeybindsDialog = () => {
   const { t } = useTranslation();
   const open = useKeybindsDialog((s) => s.open);
@@ -36,22 +37,20 @@ export const KeybindsDialog = () => {
   const overrides = usePersistedStore((s) => s.keybindOverrides);
   const setKeybindOverrides = usePersistedStore((s) => s.setKeybindOverrides);
   const [recording, setRecording] = useState<KeybindAction | null>(null);
+  const [reassignment, setReassignment] = useState<Reassignment | null>(null);
   const hasOverrides = Object.keys(overrides).length > 0;
 
   const assign = (action: KeybindAction, combo: Combo | null) => {
     const result = assignKeybind(overrides, action, combo, platform());
     setKeybindOverrides(result.overrides);
-    if (result.displaced) {
-      toast.info(
-        t("keybinds.reassigned", {
-          action: t(`keybinds.actions.${result.displaced}`),
-        }),
-      );
-    }
+    setReassignment(
+      result.displaced ? { from: result.displaced, to: action } : null,
+    );
   };
 
   const handleOpenChange = (next: boolean) => {
     setRecording(null);
+    setReassignment(null);
     if (!next) hide();
   };
 
@@ -89,10 +88,18 @@ export const KeybindsDialog = () => {
                     combo={keybinds.get(action) ?? null}
                     isCustomized={overrides[action] !== undefined}
                     key={action}
-                    onChange={(combo) => assign(action, combo)}
-                    onRecordingChange={(active) =>
-                      setRecording(active ? action : null)
+                    note={
+                      reassignment?.to === action
+                        ? t("keybinds.reassigned", {
+                            action: t(`keybinds.actions.${reassignment.from}`),
+                          })
+                        : undefined
                     }
+                    onChange={(combo) => assign(action, combo)}
+                    onRecordingChange={(active) => {
+                      setRecording(active ? action : null);
+                      if (active) setReassignment(null);
+                    }}
                     onReset={() =>
                       assign(action, defaultComboFor(action, platform()))
                     }
@@ -112,7 +119,10 @@ export const KeybindsDialog = () => {
           <div className='flex gap-2'>
             <Button
               disabled={!hasOverrides}
-              onClick={() => setKeybindOverrides({})}
+              onClick={() => {
+                setKeybindOverrides({});
+                setReassignment(null);
+              }}
               size='sm'
               variant='outline'>
               <RotateCcw className='size-3.5' />

@@ -1,3 +1,4 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   DialogDescription,
@@ -29,7 +30,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { useProgress } from "@/components/downloads/progress-indicator";
+import { PROCESSING_TOAST_ID } from "@/lib/processing-toast-id";
 import ModMetadataForm, {
   type ModMetadata,
   type ModMetadataFormHandle,
@@ -38,6 +39,7 @@ import {
   type ImportMode,
   ModPartsList,
 } from "@/components/mod-creation/mod-parts-list";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { pickModFiles } from "@/hooks/use-file-drop";
 import { useModProcessor } from "@/hooks/use-mod-processor";
 import { IMPORT_MODS_KEY } from "@/lib/add-mod-dialog";
@@ -46,6 +48,7 @@ import {
   MOD_CATEGORY_ORDER,
   ModCategory,
 } from "@/lib/constants";
+import { getErrorMessage } from "@/lib/errors";
 import { ALL_SUPPORTED_PATTERN } from "@/lib/file-patterns";
 import {
   type DetectedSource,
@@ -101,7 +104,6 @@ export const AddModDetails = ({
 }: AddModDetailsProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { setProcessing } = useProgress();
   const { processMod } = useModProcessor();
   // Files with nothing in common are likely unrelated mods.
   const [mode, setMode] = useState<ImportMode>(() =>
@@ -206,6 +208,7 @@ export const AddModDetails = ({
     return modIds;
   };
 
+  const shownRef = useShownRef();
   const importMods = useMutation({
     mutationKey: IMPORT_MODS_KEY,
     mutationFn: async (metadata: ModMetadata): Promise<string[]> => {
@@ -230,14 +233,17 @@ export const AddModDetails = ({
         modIds.length === 1
           ? t("addMods.addedSuccess", { name: metadata.name })
           : t("addMods.addedMods", { count: modIds.length }),
+        { id: PROCESSING_TOAST_ID },
       );
       navigate("/my-mods");
     },
     onError: (error) => {
-      // Some processMod steps throw without clearing its progress indicator.
-      setProcessing(false);
       logger.withError(error).error("Failed to process mod");
-      toast.error(t("addMods.processingError"));
+      if (!shownRef.current) {
+        toast.error(t("addMods.processingError"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
     onSettled: () => {
       submitting.current = false;
@@ -248,6 +254,7 @@ export const AddModDetails = ({
   const handleFinalize = async () => {
     if (submitting.current) return;
     submitting.current = true;
+    importMods.reset();
     const metadata = await metaRef.current?.validateAndGet();
     const valid = await form.trigger(
       askMapName ? ["category", "mapName"] : "category",
@@ -393,6 +400,13 @@ export const AddModDetails = ({
           />
         )}
       </div>
+
+      {importMods.isError && (
+        <InlineMessage
+          description={getErrorMessage(importMods.error)}
+          title={t("addMods.processingError")}
+        />
+      )}
 
       <DialogFooter className='mt-2'>
         <Button

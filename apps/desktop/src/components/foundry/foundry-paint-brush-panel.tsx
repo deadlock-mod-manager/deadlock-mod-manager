@@ -12,6 +12,7 @@ import {
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import logger from "@/lib/logger";
 import { useFoundry } from "./foundry-context";
 import { FoundryPatternPicker } from "./foundry-pattern-picker";
@@ -242,6 +243,12 @@ export const BrushPanel = ({ brush }: { brush: PaintBrush }) => {
             ? t("foundry.paint.rewrites", { count: mapCount })
             : t("foundry.editor.workspacePending")}
         </p>
+        {brush.applyFailed && (
+          <InlineMessage
+            className='text-xs'
+            title={t("foundry.paint.failed")}
+          />
+        )}
         <Button
           className='h-9 w-full font-semibold'
           disabled={brush.disabled}

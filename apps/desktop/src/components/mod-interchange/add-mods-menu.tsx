@@ -7,7 +7,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@deadlock-mods/ui/components/dropdown-menu";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ChevronDown,
   FileInput,
@@ -112,9 +111,6 @@ export const AddModsMenu = () => {
                 if (info.found) {
                   setSource({ kind: "manager", id: info.id, name: info.name });
                 } else {
-                  toast.info(
-                    t("interchange.notFoundPick", { source: info.name }),
-                  );
                   void pickLocation(info.id, info.name);
                 }
               }}>

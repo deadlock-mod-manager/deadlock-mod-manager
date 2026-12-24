@@ -1,3 +1,5 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
+import { describeApplyError } from "./describe-apply-error";
 import type { PublishedCrosshairDto } from "@deadlock-mods/shared";
 import {
   Empty,
@@ -23,10 +25,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ErrorBoundary from "@/components/shared/error-boundary";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useCrosshairSearch } from "@/hooks/use-crosshair-search";
 import { getCrosshairs } from "@/lib/api-client";
+import { formatUserError } from "@/lib/format-error";
 import logger from "@/lib/logger";
-import { isTauriError } from "@/types/tauri";
 import { usePersistedStore } from "@/lib/store";
 import { CrosshairCard } from "./crosshair-card";
 import { CrosshairPreviewDialog } from "./crosshair-preview-dialog";
@@ -49,12 +52,19 @@ const CrosshairLibraryData = () => {
     useState<PublishedCrosshairDto | null>(null);
   const queryClient = useQueryClient();
 
-  const { data, error } = useSuspenseQuery({
+  const { data, error: loadError } = useSuspenseQuery({
     queryKey: ["crosshairs"],
     queryFn: getCrosshairs,
     retry: 3,
+    meta: { skipGlobalErrorHandler: true },
   });
+  useEffect(() => {
+    if (loadError) {
+      logger.withError(loadError).error("Failed to refresh the crosshairs");
+    }
+  }, [loadError]);
 
+  const shownRef = useShownRef();
   const applyCrosshairMutation = useMutation({
     mutationFn: (crosshairConfig: PublishedCrosshairDto["config"]) => {
       if (!crosshairsEnabled) {
@@ -72,33 +82,21 @@ const CrosshairLibraryData = () => {
     },
     onError: (error) => {
       logger.errorOnly(error);
-      if (isTauriError(error) && error.kind === "gameRunning") {
-        toast.error(t("crosshairs.stopGameBeforeChange"));
-        return;
-      }
-      if (
-        error instanceof Error &&
-        error.message === "Custom crosshairs are disabled"
-      ) {
-        toast.error(t("crosshairs.disabledError"));
-      } else {
-        toast.error(t("crosshairs.form.applyError"));
-      }
+      if (shownRef.current) return;
+      const { title, description } = describeApplyError(error, t);
+      toast.error(title, { description });
     },
   });
+
+  const openPreview = (crosshair: PublishedCrosshairDto) => {
+    applyCrosshairMutation.reset();
+    setPreviewCrosshair(crosshair);
+  };
 
   const handleApply = () => {
     if (!previewCrosshair?.config) return;
     applyCrosshairMutation.mutate(previewCrosshair.config);
   };
-
-  useEffect(() => {
-    if (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : t("crosshairs.loadError");
-      toast.error(errorMessage);
-    }
-  }, [error, t]);
 
   const { selectedHeroes, selectedTags, filterMode } = crosshairFilters;
 
@@ -139,6 +137,12 @@ const CrosshairLibraryData = () => {
           {t("crosshairs.communityDescription")}
         </p>
       </div>
+      {loadError && (
+        <InlineMessage
+          description={formatUserError(loadError).description}
+          title={t("crosshairs.loadError")}
+        />
+      )}
       <CrosshairSearchBar
         crosshairs={data ?? []}
         filterMode={filterMode}
@@ -199,17 +203,20 @@ const CrosshairLibraryData = () => {
           ])}
           crosshairs={filteredResults}
           activeCrosshair={activeCrosshair}
-          onPreview={setPreviewCrosshair}
+          onPreview={openPreview}
         />
       )}
       {previewCrosshair && (
         <CrosshairPreviewDialog
           open={!!previewCrosshair}
           onOpenChange={(open) => {
-            if (!open) setPreviewCrosshair(null);
+            if (!open && !applyCrosshairMutation.isPending) {
+              setPreviewCrosshair(null);
+            }
           }}
           crosshair={previewCrosshair}
           onApply={handleApply}
+          applyError={applyCrosshairMutation.error}
           isApplying={applyCrosshairMutation.isPending}
         />
       )}

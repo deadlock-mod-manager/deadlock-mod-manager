@@ -14,6 +14,7 @@ import { PageTab } from "@/components/plugins/manage/page-tab";
 import { INSET_OUTLINE } from "@/components/plugins/manage/plugin-styles";
 import { UpdatesTab } from "@/components/plugins/manage/updates-tab";
 import { useInstallFromFile } from "@/components/plugins/manage/use-install-plugin";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useExternalPlugins } from "@/hooks/use-external-plugins";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -121,6 +122,13 @@ const ManagePlugins = () => {
         </div>
       </div>
 
+      {installFromFile.isError && (
+        <InlineMessage
+          className='shrink-0 text-right'
+          description={getErrorMessage(installFromFile.error)}
+          title={t("plugins.manage.installFailed")}
+        />
+      )}
       {pluginsQuery.isError && (
         <p
           className='shrink-0 text-[#F87171] text-[12px] leading-[normal]'

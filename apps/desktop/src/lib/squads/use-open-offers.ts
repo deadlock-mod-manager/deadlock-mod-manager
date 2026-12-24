@@ -11,7 +11,7 @@ export type OpenOffer = SquadProposal & {
 };
 
 /** The one rule for naming the skin an offer replaces: the hero's active skin in the library, other than the offered one. */
-export const offerOwnSkin = (
+const offerOwnSkin = (
   offer: Pick<SquadProposal, "heroKey" | "remoteId" | "replacesOwnSkin">,
   localMods: HeroSelectableMod[],
 ): string | null =>

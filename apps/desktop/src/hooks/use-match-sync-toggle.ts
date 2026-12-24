@@ -70,7 +70,9 @@ export const useMatchSyncToggle = ({
       }
       await setEnabled.mutateAsync(true);
     } catch (error) {
-      toast.error(matchSyncErrorMessage(error, t));
+      toast.error(t("matchSync.changeFailed"), {
+        description: matchSyncErrorMessage(error, t),
+      });
     }
   };
 };

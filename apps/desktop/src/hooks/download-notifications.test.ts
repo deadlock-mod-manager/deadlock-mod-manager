@@ -12,7 +12,7 @@ await i18n.init({
 const SOURCES = [
   "hooks/use-download.ts",
   "hooks/use-deep-link.ts",
-  "hooks/use-collection-download.ts",
+  "lib/mods/collection-download-toast.tsx",
   "lib/download/manager.ts",
 ];
 

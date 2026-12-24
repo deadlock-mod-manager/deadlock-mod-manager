@@ -1,12 +1,15 @@
 import { useStartGame } from "@/components/providers/launch-repair";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
-import { getLaunchErrorMessage } from "@/lib/launch-error";
+import { isGameRunningError } from "@/lib/game-guard";
+import {
+  dismissLaunchFailure,
+  showLaunchFailure,
+} from "@/lib/launch-failure-toast";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { removeSquadsHud } from "@/lib/squads/squads-hud-library";
@@ -32,6 +35,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
         logger.info("Map launch ignored: another launch is in flight");
         return false;
       }
+      dismissLaunchFailure();
       let cleanUpHud = false;
       try {
         await invoke("add_map_command_to_autoexec", { mapName });
@@ -70,6 +74,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
         if (isTauriError(error) && error.kind === "launchFromWrapper") {
           cleanUpHud = false;
         }
+        if (!isGameRunningError(error)) showLaunchFailure(error, launchId, t);
         throw error;
       } finally {
         try {
@@ -91,17 +96,6 @@ export const useLaunchMap = (onSuccess?: () => void) => {
       if (isTauriError(error) && error.kind === "launchFromWrapper") {
         onSuccess?.();
       }
-      toast.error(
-        getLaunchErrorMessage(
-          error,
-          {
-            gameLaunchFailed: t("errors.gameLaunchFailed"),
-            launchFromWrapper: t("errors.launchFromWrapper"),
-            crossOverNotFound: t("errors.crossOverNotFound"),
-          },
-          t("errors.genericMessage"),
-        ),
-      );
     },
   });
 

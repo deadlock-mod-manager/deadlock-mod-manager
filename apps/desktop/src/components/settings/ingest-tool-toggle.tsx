@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
@@ -27,7 +26,6 @@ export const IngestToolToggle = () => {
         .withMetadata({ enabled })
         .withError(error)
         .error("Failed to update cache watcher");
-      toast.error(t("settings.ingestTool.syncFailed"));
     },
   });
 
@@ -36,6 +34,9 @@ export const IngestToolToggle = () => {
       checked={ingestToolEnabled}
       description={t("settings.ingestTool.description")}
       disabled={toggleMutation.isPending}
+      error={
+        toggleMutation.isError ? t("settings.ingestTool.syncFailed") : undefined
+      }
       extra={SettingsIngestExtra ? <SettingsIngestExtra /> : null}
       id='toggle-setting-ingest-tool'
       onCheckedChange={(enabled) => toggleMutation.mutate(enabled)}

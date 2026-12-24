@@ -39,9 +39,9 @@ export const ConflictsPanel = ({
   );
   const activeMods = usePersistedStore(useShallow(getEnabledMods));
   const { data, groups, isLoading, error } = useProfileConflicts();
-  const ignore = useConflictIgnore();
+  const { ignore, isPending: isIgnoring, errorFor } = useConflictIgnore();
   const makeWinner = useMakeConflictWinner();
-  const isBusy = ignore.isPending || makeWinner.isPending;
+  const isBusy = isIgnoring || makeWinner.isPending;
 
   const visibleGroups = useMemo(
     () =>
@@ -98,10 +98,11 @@ export const ConflictsPanel = ({
           {visibleGroups.map((group) => (
             <ConflictGroupRow
               group={group}
+              ignoreError={errorFor(group.key)}
               isBusy={isBusy}
               key={group.key}
               modsById={modsById}
-              onIgnore={(actions) => ignore.mutate(actions)}
+              onIgnore={(actions) => ignore({ actions, source: group.key })}
               onLoadFirst={(newWinner, currentWinner) =>
                 makeWinner.mutate({ newWinner, currentWinner })
               }

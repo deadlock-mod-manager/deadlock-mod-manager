@@ -6,12 +6,13 @@ import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-s
 import type { MissingSquadSkin } from "@/lib/squads/reception";
 
 const toastSuccess = mock((_message: string) => undefined);
+const toastWarning = mock((_message: string) => undefined);
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
   toast: Object.assign(() => undefined, {
     success: toastSuccess,
     error: () => undefined,
     info: () => undefined,
-    warning: () => undefined,
+    warning: toastWarning,
     dismiss: () => undefined,
   }),
 }));
@@ -197,6 +198,7 @@ describe("useLaunch cancel", () => {
       stopHeroDetection,
       startGame,
       toastSuccess,
+      toastWarning,
     ]) {
       fn.mockClear();
     }
@@ -236,6 +238,22 @@ describe("useLaunch cancel", () => {
 
     expectNothingChangedAfterCancel();
     expect(toastSuccess).not.toHaveBeenCalled();
+    expect(toastWarning).not.toHaveBeenCalled();
+  });
+
+  it("says once, as the game starts, that friends' skins were left out", async () => {
+    budgets.push(
+      budget(async () => ({ kind: "placed", count: 1 }), [missingSkin]),
+      budget(async () => ({ kind: "placed", count: 1 })),
+    );
+
+    await renderLaunch()();
+
+    expect(startGame).toHaveBeenCalledTimes(1);
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(toastWarning.mock.calls.map(([title]) => title)).toEqual([
+      "squadStatus.launch.notReady",
+    ]);
   });
 });
 

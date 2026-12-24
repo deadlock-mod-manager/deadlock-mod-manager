@@ -44,9 +44,6 @@ export const usePluginActions = (plugin: ExternalPluginSummary) => {
         ...change,
       }),
     meta: { skipGlobalErrorHandler: true },
-    onSuccess: () => {
-      toast.success(t("plugins.access.actions.grantSaved", { name }));
-    },
     onError: reportError(t("plugins.access.actions.grantFailed")),
     onSettled: refresh,
   });
@@ -54,9 +51,6 @@ export const usePluginActions = (plugin: ExternalPluginSummary) => {
   const clearData = useMutation({
     mutationFn: () => clearExternalPluginData(plugin.id),
     meta: { skipGlobalErrorHandler: true },
-    onSuccess: () => {
-      toast.success(t("plugins.access.actions.cleared", { name }));
-    },
     onError: reportError(t("plugins.access.actions.clearFailed")),
     onSettled: refresh,
   });
@@ -74,9 +68,6 @@ export const usePluginActions = (plugin: ExternalPluginSummary) => {
   const remove = useMutation({
     mutationFn: () => removeExternalPlugin(plugin.id),
     meta: { skipGlobalErrorHandler: true },
-    onSuccess: () => {
-      toast.success(t("plugins.manage.panel.removed", { name }));
-    },
     onError: reportError(t("plugins.manage.panel.removeFailed")),
     onSettled: refresh,
   });

@@ -17,7 +17,7 @@ interface AnalyzeAddonsButtonProps {
   showTooltip?: boolean;
 }
 
-/** My Mods renders the analysis progress toast and results dialog. */
+/** My Mods renders the results dialog. */
 export const AnalyzeAddonsButton = ({
   className,
   label,

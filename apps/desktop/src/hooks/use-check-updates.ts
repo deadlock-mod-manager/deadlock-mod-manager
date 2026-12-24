@@ -98,6 +98,7 @@ const useModUpdatesQuery = () => {
     refetchInterval: REFETCH_INTERVAL_MOD_UPDATES,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    meta: { errorTitleKey: "myMods.checkForUpdatesError" },
   });
 };
 
@@ -113,7 +114,6 @@ export const useModHasUpdate = (localMod: LocalMod | undefined) => {
 
 export const useCheckUpdates = (options?: {
   onSuccess?: (data: CheckUpdatesData) => void;
-  onError?: (error: Error) => void;
 }) => {
   const localMods = usePersistedStore((state) => state.localMods);
   const query = useModUpdatesQuery();
@@ -125,9 +125,7 @@ export const useCheckUpdates = (options?: {
 
   const refetch = useCallback(async () => {
     const result = await query.refetch();
-    if (result.isError && result.error && options?.onError) {
-      options.onError(result.error);
-    } else if (!result.isError && result.data && options?.onSuccess) {
+    if (!result.isError && result.data && options?.onSuccess) {
       options.onSuccess({
         ...result.data,
         updates: availableModUpdates(
@@ -137,7 +135,7 @@ export const useCheckUpdates = (options?: {
       });
     }
     return result;
-  }, [query.refetch, options?.onSuccess, options?.onError]);
+  }, [query.refetch, options?.onSuccess]);
 
   return {
     updatableMods,

@@ -33,6 +33,9 @@ export const startOneClickInstall = (
   return true;
 };
 
+/** The toast that follows a mod's install from link arrival to its end. */
+export const oneClickToastId = (slug: string) => `one-click-install:${slug}`;
+
 export const finishOneClickInstall = (slug: string) =>
   useOneClickInstalls.setState((state) => {
     const { [slug]: _finished, ...active } = state.active;

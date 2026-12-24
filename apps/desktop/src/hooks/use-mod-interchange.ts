@@ -147,6 +147,16 @@ export const useInterchangeLedger = (enabled = true) =>
     enabled,
   });
 
+const failureShownInDialog = (action: string) => ({
+  meta: { skipGlobalErrorHandler: true },
+  onError: (error: Error) => {
+    logger
+      .withMetadata({ action })
+      .withError(error)
+      .error("Mod interchange action failed");
+  },
+});
+
 const readInterchangeSource = (source: InterchangeSource) =>
   source.kind === "manager"
     ? invoke<InterchangeDocument>("read_interchange_source", {
@@ -158,7 +168,10 @@ const readInterchangeSource = (source: InterchangeSource) =>
       });
 
 export const useReadInterchangeSource = () =>
-  useMutation({ mutationFn: readInterchangeSource });
+  useMutation({
+    ...failureShownInDialog("read"),
+    mutationFn: readInterchangeSource,
+  });
 
 /** Import `keys` of `document` into one profile and register the results in
  *  the library store. */
@@ -244,6 +257,7 @@ const count = (reports: InterchangeImportReport[], status: string) =>
 
 export const useRunInterchangeImport = () =>
   useMutation({
+    ...failureShownInDialog("import"),
     mutationFn: async ({
       document,
       selection,
@@ -474,6 +488,7 @@ export const useRunInterchangeImport = () =>
 
 export const useIdentifyMods = () =>
   useMutation({
+    ...failureShownInDialog("identify"),
     mutationFn: (modIds: string[]) =>
       invoke<IdentifyResult[]>("identify_interchange_mods", { modIds }),
   });
@@ -504,6 +519,7 @@ export const isRemoteIdInLibrary = (remoteId: string) =>
 
 export const useLinkMod = () =>
   useMutation({
+    ...failureShownInDialog("link"),
     mutationFn: async ({ from, to }: { from: string; to: string }) => {
       // The wizard checks this first to show a translated message.
       if (isRemoteIdInLibrary(to)) {
@@ -553,6 +569,7 @@ export type ExportSelection = {
 
 export const useExportInterchangeBundle = () =>
   useMutation({
+    ...failureShownInDialog("export"),
     mutationFn: async ({
       destinationDir,
       selection,

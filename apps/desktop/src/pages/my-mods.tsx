@@ -72,7 +72,6 @@ import { useCompatibilityReview } from "@/components/providers/compatibility-rev
 import SearchBar from "@/components/mod-browsing/search-bar";
 import { SortSelect } from "@/components/mod-browsing/sort-select";
 import { VpkScanAlert } from "@/components/mods/vpk-scan-alert";
-import { AnalysisProgressToast } from "@/components/my-mods/analysis-progress-toast";
 import { AnalysisResultsDialog } from "@/components/my-mods/analysis-results-dialog";
 import { BatchUpdateDialog } from "@/components/my-mods/batch-update-dialog";
 import type { LibraryBatchUpdate } from "@/components/my-mods/library/library-types";
@@ -221,27 +220,17 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
     isFetching: isCheckingUpdates,
   } = useCheckUpdates({
     onSuccess: (data) => {
-      const count = data.updates?.length ?? 0;
-      if (count > 0) {
-        toast.success(t("myMods.updateAvailableCount", { count }));
-      } else {
-        toast.success(t("myMods.allModsUpToDate"));
-      }
-    },
-    onError: () => {
-      toast.error(t("myMods.checkForUpdatesError"));
+      // The update button shows how many there are.
+      if (!data.updates?.length) toast.success(t("myMods.allModsUpToDate"));
     },
   });
   const {
-    progress: analysisProgress,
-    showProgressToast,
     analysisResult,
     analysisTarget,
     dialogOpen: analysisDialogOpen,
     setDialogOpen: setAnalysisDialogOpen,
     isPending: isAnalysisPending,
     startAnalysis,
-    dismissProgressToast,
   } = useAddonAnalysis();
   const { disableAll, isPending: isDisablingAll } = useDisableAllMods();
   const bisectActive = usePersistedStore((state) => !!state.bisectSession);
@@ -1084,13 +1073,6 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
             open={showExportDialog}
             onOpenChange={setShowExportDialog}
           />
-          {analysisProgress && (
-            <AnalysisProgressToast
-              progress={analysisProgress}
-              isVisible={showProgressToast}
-              onDismiss={dismissProgressToast}
-            />
-          )}
           <AnalysisResultsDialog
             open={analysisDialogOpen}
             onOpenChange={setAnalysisDialogOpen}

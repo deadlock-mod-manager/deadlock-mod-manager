@@ -16,6 +16,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import { GameBananaMemberIdentity } from "@/components/shared/gamebanana-member";
+import { InlineMessage } from "@/components/shared/inline-message";
 import {
   useRemoteInstallPairing,
   useRemoteInstallPairRequest,
@@ -25,8 +26,8 @@ import { usePersistedStore } from "@/lib/store";
 
 export const RemoteInstallPairDialog = () => {
   const { t } = useTranslation();
-  const { memberId, dismiss } = useRemoteInstallPairRequest();
   const { pair } = useRemoteInstallPairing();
+  const { memberId, dismiss } = useRemoteInstallPairRequest(pair.reset);
 
   const handleLink = async () => {
     try {
@@ -36,7 +37,6 @@ export const RemoteInstallPairDialog = () => {
       dismiss();
     } catch (error) {
       logger.withError(error).error("Failed to pair Remote Install");
-      toast.error(t("remoteInstall.pairFailed"));
     }
   };
 
@@ -76,6 +76,10 @@ export const RemoteInstallPairDialog = () => {
             />
             {t("remoteInstall.pairWarning")}
           </p>
+
+          {pair.isError && (
+            <InlineMessage title={t("remoteInstall.pairFailed")} />
+          )}
         </div>
         <AlertDialogFooter className='gap-2 border-t bg-muted/30 px-6 py-3 sm:space-x-0'>
           <Button

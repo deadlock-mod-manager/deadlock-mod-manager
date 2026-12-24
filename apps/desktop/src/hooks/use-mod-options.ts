@@ -1,3 +1,4 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
 import {
   RuntimeError,
   ValidationError,
@@ -32,9 +33,18 @@ import {
   type ModFileTree,
   ModStatus,
 } from "@/types/mods";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 
 const logger = createLogger("use-mod-options");
+
+const isDownloadCancelled = (error: Error) =>
+  isTauriError(error) && error.kind === "downloadCancelled";
+
+// Cancelling and keeping the game running are the user's choice, not failures.
+const failureReason = (error: Error | null) =>
+  error && !isDownloadCancelled(error) && !isGameRunningError(error)
+    ? getErrorMessage(error)
+    : undefined;
 
 type StageArchiveProgress =
   | { phase: "downloading"; downloaded: number; total: number | null }
@@ -491,6 +501,8 @@ export const useModOptions = (mod: LocalMod | null) => {
   // isPending lags a render; anything sent before then would use stale VPKs.
   const isSubmittingRef = useRef(false);
 
+  const shownRef = useShownRef(isOpen);
+
   const applyMutation = useMutation<
     AppliedArchiveSelection,
     Error,
@@ -519,13 +531,18 @@ export const useModOptions = (mod: LocalMod | null) => {
       setIsOpen(false);
     },
     onError: (error) => {
-      if (isTauriError(error) && error.kind === "downloadCancelled") {
+      if (isDownloadCancelled(error)) {
         logger.info("Variant download cancelled");
         setIsOpen(false);
         return;
       }
+      if (isGameRunningError(error)) return;
       logger.withError(error).error("Failed to apply file selection change");
-      toast.error(getErrorMessage(error));
+      if (!shownRef.current) {
+        toast.error(t("modOptions.applyError"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
   });
 
@@ -602,8 +619,13 @@ export const useModOptions = (mod: LocalMod | null) => {
       setIsOpen(false);
     },
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger.withError(error).error("Failed to apply per-file selection");
-      toast.error(getErrorMessage(error));
+      if (!shownRef.current) {
+        toast.error(t("modOptions.applyError"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
     onSettled: () => {
       isSubmittingRef.current = false;
@@ -632,7 +654,14 @@ export const useModOptions = (mod: LocalMod | null) => {
     ? disableMutation.variables
     : undefined;
 
-  const open = () => setIsOpen(true);
+  const clearErrors = () => {
+    applyMutation.reset();
+    fileSelectionMutation.reset();
+  };
+  const open = () => {
+    clearErrors();
+    setIsOpen(true);
+  };
   const close = () => setIsOpen(false);
 
   // Only the download can be stopped; extracting and applying run to the end.
@@ -648,6 +677,7 @@ export const useModOptions = (mod: LocalMod | null) => {
   ) => {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
+    clearErrors();
     if (allCheckedArchiveNames.length === 0) {
       disableMutation.mutate("variants");
       return;
@@ -662,6 +692,7 @@ export const useModOptions = (mod: LocalMod | null) => {
   const applyFileSelection = (selectedNames: string[]) => {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
+    clearErrors();
     if (selectedNames.length === 0) {
       disableMutation.mutate("files");
       return;
@@ -674,10 +705,12 @@ export const useModOptions = (mod: LocalMod | null) => {
     open,
     close,
     apply,
+    applyError: failureReason(applyMutation.error),
     isSaving: applyMutation.isPending || disablingFrom === "variants",
     progress,
     cancelApply,
     applyFileSelection,
+    filesError: failureReason(fileSelectionMutation.error),
     isSavingFiles: fileSelectionMutation.isPending || disablingFrom === "files",
     showButton,
     fileTree,

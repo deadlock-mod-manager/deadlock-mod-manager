@@ -6,9 +6,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@deadlock-mods/ui/components/empty";
-import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
-import { toast } from "@deadlock-mods/ui/components/sonner";
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from "@deadlock-mods/ui/components/alert";
+import { ArrowClockwiseIcon, MagnifyingGlass } from "@phosphor-icons/react";
 import {
   useIsMutating,
   useQuery,
@@ -50,6 +53,7 @@ import {
   queryGameBananaCatalog,
 } from "@/lib/gamebanana-catalog";
 import { MOD_OUTDATED_CUTOFF_SECONDS, SortType } from "@/lib/constants";
+import logger from "@/lib/logger";
 import { parseGameBananaReference } from "@/lib/mod-interchange";
 import { MODS_LIST_QUERY_KEY } from "@/lib/mods/mod-query-cache";
 import { catalogFacetQueryOptions } from "@/lib/mods/catalog-facet-query";
@@ -279,11 +283,13 @@ export const GetModsData = memo(function GetModsData({
   // further pages as the virtualized list nears its end.
   const {
     data: catalogPages,
-    error,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
+    error: fetchError,
+    isFetching,
+    refetch,
   } = useSuspenseInfiniteQuery({
     queryKey: [
       ...MODS_LIST_QUERY_KEY,
@@ -299,7 +305,13 @@ export const GetModsData = memo(function GetModsData({
         : undefined,
     staleTime: STALE_TIME_API,
     retry: 3,
+    meta: { skipGlobalErrorHandler: true },
   });
+  useEffect(() => {
+    if (fetchError) {
+      logger.withError(fetchError).error("Failed to fetch mods");
+    }
+  }, [fetchError]);
   const catalogPage = catalogPages.pages[0];
   const trackedQuery = useRef<CatalogQuery | null>(null);
   useEffect(() => {
@@ -505,12 +517,6 @@ export const GetModsData = memo(function GetModsData({
     }
   }, [filterSignature, pageKey, setPersistedPage]);
 
-  useEffect(() => {
-    if (error) {
-      toast.error((error as Error)?.message ?? t("common.failedToFetchMods"));
-    }
-  }, [error, t]);
-
   const handlePageChange = useCallback(
     (newPage: number) => {
       setPage(newPage);
@@ -658,6 +664,23 @@ export const GetModsData = memo(function GetModsData({
           </AlertDescription>
         </Alert>
       ) : null}
+      {fetchError && (
+        <Alert
+          action={
+            <AlertAction
+              icon={ArrowClockwiseIcon}
+              isLoading={isFetching}
+              onClick={() =>
+                void (isFetchNextPageError ? fetchNextPage() : refetch())
+              }>
+              {t("common.retry")}
+            </AlertAction>
+          }
+          className='justify-between'
+          variant='destructive'>
+          <AlertDescription>{t("common.failedToFetchMods")}</AlertDescription>
+        </Alert>
+      )}
       <div
         aria-busy={isUpdatingResults || isLookingUpId}
         className='relative flex min-h-0 flex-1 flex-col'>

@@ -81,6 +81,8 @@ import { FeatureTipsToggle } from "@/components/settings/feature-tips-toggle";
 import { ModUpdateBadgesToggle } from "@/components/settings/mod-update-badges-toggle";
 import { ModSourcesSettings } from "@/components/settings/mod-sources-settings";
 import { ModelPreviewToggle } from "@/components/settings/model-preview-toggle";
+import { ResetFeatureTipsCard } from "@/components/settings/reset-feature-tips-card";
+import { WipeCatalogResult } from "@/components/debug/wipe-catalog-result";
 import { RepairModFolder } from "@/components/settings/repair-mod-folder";
 import { ModRecoveryReportView } from "@/components/settings/mod-recovery-report";
 import PrivacySettings from "@/components/settings/privacy-settings";
@@ -88,6 +90,7 @@ import { ProxySettings } from "@/components/settings/proxy-settings";
 import { RemoteInstallSettings } from "@/components/settings/remote-install-settings";
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import BackgroundSettings from "@/components/settings/background-settings";
+import { DesktopNotificationsToggle } from "@/components/settings/desktop-notifications-toggle";
 import Section, { SectionSkeleton } from "@/components/settings/section";
 import { SkinSyncSettings } from "@/components/settings/skin-sync-settings";
 import SettingCard, {
@@ -97,6 +100,7 @@ import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import SystemSettings from "@/components/settings/system-settings";
 import ThemeSwitcher from "@/components/settings/theme-switcher";
+import { ToastPositionSetting } from "@/components/settings/toast-position-setting";
 import { TrayToggles } from "@/components/settings/tray-toggles";
 import { UpdateChannelSelect } from "@/components/settings/update-channel-select";
 import VolumeControl from "@/components/settings/volume-control";
@@ -121,7 +125,7 @@ import {
   useCatalogSyncMutation,
   useWipeLocalCatalog,
 } from "@/hooks/use-gamebanana-catalog-sync";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 import { useModRecovery } from "@/hooks/use-mod-recovery";
 import { useVpkScanDismissal } from "@/lib/vpk-scan-dismissal";
@@ -131,6 +135,8 @@ type DangerActionProps = {
   label: string;
   description: string;
   onClick: () => void;
+  /** How the last run ended. */
+  children?: React.ReactNode;
 };
 
 const DangerAction = ({
@@ -138,6 +144,7 @@ const DangerAction = ({
   description,
   onClick,
   disabled,
+  children,
 }: DangerActionProps) => (
   <div className='group flex items-center gap-4 py-3'>
     <div className='min-w-0 flex-1'>
@@ -145,6 +152,7 @@ const DangerAction = ({
       <p className='text-xs text-muted-foreground leading-relaxed'>
         {description}
       </p>
+      {children}
     </div>
     <Button
       className='shrink-0 gap-1.5 shadow-sm transition-all hover:shadow-destructive/20'
@@ -235,7 +243,7 @@ const CreditCard = ({
 
 const CustomSettingsData = () => {
   const { t } = useTranslation();
-  const { data, error } = useSuspenseQuery({
+  const { data } = useSuspenseQuery({
     queryKey: ["custom-settings"],
     queryFn: getCustomSettings,
   });
@@ -247,12 +255,6 @@ const CustomSettingsData = () => {
   const setAutoCondebugEnabled = usePersistedStore(
     (state) => state.setAutoCondebugEnabled,
   );
-
-  useEffect(() => {
-    if (error) {
-      toast.error((error as Error)?.message ?? t("common.failedToFetchMods"));
-    }
-  }, [error, t]);
 
   const settingByType = data?.reduce(
     (acc, setting) => {
@@ -475,6 +477,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
       const freedMB = (freedBytes / 1024 / 1024).toFixed(1);
       toast.success(`${t("settings.clearAllModsData")}: ${freedMB} MB freed`);
     } catch (error) {
+      if (isGameRunningError(error)) return;
       logger.errorOnly(error);
       toast.error(t("common.error"));
     }
@@ -793,6 +796,8 @@ const CustomSettings = ({ value }: { value?: string }) => {
               <div className='grid grid-cols-1 gap-4'>
                 <SystemSettings ids={["launch-vanilla-no-args"]} />
                 <TrayToggles />
+                <ToastPositionSetting />
+                <DesktopNotificationsToggle />
                 <AutoUpdateToggle />
                 <UpdateChannelSelect />
                 <BuilderSites />
@@ -958,8 +963,9 @@ const CustomSettings = ({ value }: { value?: string }) => {
                         description={t("debug.wipeCatalogDescription")}
                         label={t("debug.wipeCatalog")}
                         disabled={wipeCatalog.pending}
-                        onClick={() => void wipeCatalog.requestWipe()}
-                      />
+                        onClick={() => void wipeCatalog.requestWipe()}>
+                        <WipeCatalogResult status={wipeCatalog.status} />
+                      </DangerAction>
                       <DangerAction
                         description={t(
                           "settings.clearDownloadCacheDescription",
@@ -1171,7 +1177,6 @@ const CustomSettings = ({ value }: { value?: string }) => {
                         usePersistedStore
                           .getState()
                           .setHasCompletedOnboarding(false);
-                        toast.success(t("about.resetOnboardingSuccess"));
                       }}
                       size='sm'
                       variant='outline'>
@@ -1180,26 +1185,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   </div>
                 </div>
 
-                <div className='rounded-lg border border-border/50 bg-card/50 p-4 sm:col-span-2'>
-                  <div className='flex flex-col gap-2'>
-                    <h3 className='font-semibold text-primary'>
-                      {t("about.resetFeatureTips")}
-                    </h3>
-                    <p className='text-muted-foreground text-sm'>
-                      {t("about.resetFeatureTipsDescription")}
-                    </p>
-                    <Button
-                      className='mt-2 w-fit'
-                      onClick={() => {
-                        usePersistedStore.getState().resetFeatureHints();
-                        toast.success(t("about.resetFeatureTipsSuccess"));
-                      }}
-                      size='sm'
-                      variant='outline'>
-                      {t("about.resetFeatureTips")}
-                    </Button>
-                  </div>
-                </div>
+                <ResetFeatureTipsCard />
               </div>
             </Section>
           </TabsContent>

@@ -10,6 +10,7 @@ export const ClipChunk = memo(function ClipChunk({
   prefix,
   player,
   selectedPath,
+  wrongFilePath,
   editedPaths,
   eager,
   revision,
@@ -21,6 +22,8 @@ export const ClipChunk = memo(function ClipChunk({
   prefix: string;
   player: SoundPlayer;
   selectedPath: string | null;
+  /** The clip whose last dropped file was not a sound. */
+  wrongFilePath: string | null;
   editedPaths: ReadonlySet<string>;
   eager: boolean;
   revision: number;
@@ -54,6 +57,7 @@ export const ClipChunk = memo(function ClipChunk({
             revision={revision}
             selected={entry.path === selectedPath}
             unplayable={mine && state.status === "unplayable"}
+            wrongFile={entry.path === wrongFilePath}
           />
         );
       })}

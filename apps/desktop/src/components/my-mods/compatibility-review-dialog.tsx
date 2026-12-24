@@ -25,8 +25,10 @@ import {
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RepairPlanProgressStatus } from "@/components/mod-health/repair-plan-progress";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { invokeRepairPlan } from "@/hooks/use-mod-health";
 import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import {
   compatibilityRepairSummary,
   compatibilityResolutions,
@@ -162,11 +164,10 @@ export function CompatibilityReviewDialog({
       onApplied?.();
       onOpenChange(false);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
+      logger.withError(error).error("Failed to apply the compatibility fix");
       const message = getErrorMessage(error);
-      toast.error(t("modOrdering.localization.applyFailed"), {
-        description: message,
-      });
       if (
         message.includes("changed since compatibility review") ||
         message.includes("changed while preparing") ||
@@ -189,7 +190,10 @@ export function CompatibilityReviewDialog({
   const showApply = launchAfterApply || !!repairSummary?.hasChanges;
   const changeOpen = (next: boolean) => {
     if (apply.isPending) return;
-    if (!next) setSelection(null);
+    if (!next) {
+      setSelection(null);
+      apply.reset();
+    }
     onOpenChange(next);
   };
   const updateChoices = (nextChoices: Record<string, LocalizationChoice>) => {
@@ -292,6 +296,13 @@ export function CompatibilityReviewDialog({
           <p className='text-muted-foreground text-xs'>
             {t("myMods.compatibility.repairDestination")}
           </p>
+        ) : null}
+        {apply.isError ? (
+          <InlineMessage
+            className='shrink-0'
+            description={getErrorMessage(apply.error)}
+            title={t("modOrdering.localization.applyFailed")}
+          />
         ) : null}
         <DialogFooter className='shrink-0 border-t pt-4'>
           <Button

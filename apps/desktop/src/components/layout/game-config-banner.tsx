@@ -6,11 +6,14 @@ import {
   PlugsIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { PatchNotesDialog } from "@/components/patch-notes/patch-notes-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useGameConfigAlert } from "@/hooks/use-game-config-alert";
 import { usePatchNotes } from "@/hooks/use-patch-notes";
+import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
 import { cn } from "@/lib/utils";
 
 const COPY = {
@@ -40,6 +43,10 @@ export const GameConfigBanner = () => {
 
   const broken = !!alert?.modsDetached && !detachedDismissed;
   const updated = !!alert?.gameUpdated;
+  const { reset: resetReapply } = reapply;
+  useEffect(() => {
+    if (!broken) resetReapply();
+  }, [broken, resetReapply]);
   const { data: patchNotes } = usePatchNotes({ enabled: updated || notesOpen });
   const latestNote = patchNotes?.[0] ?? null;
 
@@ -84,17 +91,28 @@ export const GameConfigBanner = () => {
           weight={broken ? "fill" : "regular"}
         />
 
-        <p className='min-w-0 flex-1 truncate text-[13px] leading-7'>
-          <span className='font-semibold text-foreground'>{t(copy.title)}</span>{" "}
-          <span className='text-foreground/60'>
-            <Trans
-              components={{ file: <FileName /> }}
-              count={enabledModsCount}
-              i18nKey={copy.body}
-              values={{ count: enabledModsCount }}
+        <div className='min-w-0 flex-1'>
+          <p className='truncate text-[13px] leading-7'>
+            <span className='font-semibold text-foreground'>
+              {t(copy.title)}
+            </span>{" "}
+            <span className='text-foreground/60'>
+              <Trans
+                components={{ file: <FileName /> }}
+                count={enabledModsCount}
+                i18nKey={copy.body}
+                values={{ count: enabledModsCount }}
+              />
+            </span>
+          </p>
+          {broken && reapply.isError && !isGameRunningError(reapply.error) && (
+            <InlineMessage
+              className='pb-1 text-[13px]'
+              description={getErrorMessage(reapply.error)}
+              title={t("gameConfig.reapplyFailed")}
             />
-          </span>
-        </p>
+          )}
+        </div>
 
         <div className='flex shrink-0 items-center gap-1'>
           {updated && latestNote && (

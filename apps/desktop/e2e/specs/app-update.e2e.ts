@@ -11,9 +11,9 @@ describe("application updater", () => {
       const check = await $("button=Check for Updates");
       await check.waitForClickable();
       await check.click();
-      await expect($("p=Could not check for updates")).toBeDisplayed();
+      await expect($("div=Could not check for updates")).toBeDisplayed();
       await expect($("button=Install update")).not.toExist();
-      await expect($("div=You have the latest version.")).not.toExist();
+      await expect($("button=You have the latest version.")).not.toExist();
     } else {
       const install = await $("button=Install update");
       await install.waitForClickable();
@@ -35,7 +35,7 @@ describe("application updater", () => {
       );
       await install.click();
       // An unsigned fixture must download but never install onto the test host.
-      await expect($("p=Could not install the update")).toBeDisplayed();
+      await expect($("div=Could not install the update")).toBeDisplayed();
       await expect(install).toBeEnabled();
     }
     await closeApplication(application.roots.world, application.processId);

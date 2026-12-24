@@ -45,9 +45,7 @@ const rejectVariant = (world: string, name: string, reason: string) =>
     const installed = await chooseInstalledFiles([BASE_FILE, name]);
     await installed.$("button=Apply").click();
     await expect(
-      $(
-        `//*[@data-sonner-toast and @data-type="error" and contains(., "${reason}")]`,
-      ),
+      dialog.$(`.//*[@role="alert" and contains(., "${reason}")]`),
     ).toBeDisplayed();
     await expect(dialog).toBeDisplayed();
     await expect(installed.$("button=Apply")).toBeEnabled();

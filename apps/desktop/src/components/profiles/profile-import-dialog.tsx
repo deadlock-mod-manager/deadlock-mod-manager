@@ -8,7 +8,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   Select,
   SelectContent,
@@ -20,12 +19,20 @@ import { ImportIcon } from "@deadlock-mods/ui/icons";
 import { useMutation, useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useProfileImport } from "@/hooks/use-profile-import";
 import { getMod, getProfile } from "@/lib/api-client";
+import { notifyDesktop } from "@/lib/desktop-notifications";
+import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
+import logger from "@/lib/logger";
+import { describeImportResult } from "@/lib/profiles/import-failures";
+import { reportResult } from "@/lib/report-result";
 import {
   getProfileModCandidateIds,
   rewriteProfileIdentities,
 } from "@/lib/profiles/import-profile-shared";
+import { cn } from "@/lib/utils";
 import { ImportResultView } from "./import-result-view";
 import {
   ProfileImportForm,
@@ -45,23 +52,27 @@ export const ProfileImportDialog = ({
   const [legacySelections, setLegacySelections] = useState<
     Record<number, string>
   >({});
+  // Set by a try to create the profile while some items are still ambiguous.
+  const [showMissing, setShowMissing] = useState(false);
   const { t } = useTranslation();
   const { createProfileFromImport, importProgress } = useProfileImport();
 
   const fetchProfileMutation = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: (profileId: string) => getProfile(profileId.trim()),
     onSuccess: (data) => {
       setImportedProfile(data);
       setLegacySelections({});
-      toast.success(t("profiles.importSuccess"));
+      setShowMissing(false);
     },
-    onError: () => {
-      toast.error(t("profiles.importError"));
+    onError: (error) => {
+      logger.withError(error).error("Failed to fetch a shared profile");
       setImportedProfile(null);
     },
   });
 
   const createProfileMutation = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: ({
       profile,
       availableMods,
@@ -75,7 +86,22 @@ export const ProfileImportDialog = ({
         sourceProfileId,
       }),
     onSuccess: (outcome) => {
-      if (outcome.failures.length === 0) handleCancel();
+      if (outcome.failures.length > 0) {
+        const { title, summary } = describeImportResult(outcome, t);
+        notifyDesktop({ title, body: summary });
+        return;
+      }
+      reportResult(
+        "success",
+        t("profiles.createSuccess", { profileName: outcome.profileName }),
+      );
+      handleCancel();
+    },
+    onError: (error) => {
+      if (isGameRunningError(error)) return;
+      reportResult("error", t("profiles.createError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
   const outcome = createProfileMutation.data;
@@ -97,6 +123,8 @@ export const ProfileImportDialog = ({
     queries: candidateEntries.map(({ remoteId }) => ({
       queryKey: ["mod", remoteId],
       queryFn: () => getMod(remoteId),
+      // The preview marks the mods it could not find.
+      meta: { skipGlobalErrorHandler: true },
     })),
   });
 
@@ -112,6 +140,9 @@ export const ProfileImportDialog = ({
   const ambiguousMods = availableCandidates
     .map((candidates, modIndex) => ({ candidates, modIndex }))
     .filter(({ candidates }) => candidates.length > 1);
+  const hasUnresolvedMods = ambiguousMods.some(
+    ({ modIndex }) => legacySelections[modIndex] === undefined,
+  );
   const resolvedIds = importedProfile
     ? orderedImportedMods.map((mod, modIndex) => {
         const candidates = availableCandidates[modIndex] ?? [];
@@ -136,20 +167,14 @@ export const ProfileImportDialog = ({
     return selected ? [selected.mod] : [];
   }) satisfies ModDto[];
 
-  const onSubmit = async (values: ProfileImportFormData) => {
-    const profileId = values.profileId?.trim();
-
-    if (!profileId) {
-      toast.error(t("profiles.profileIdRequired"));
-      return;
-    }
-
-    await fetchProfileMutation.mutateAsync(profileId);
-  };
+  const onSubmit = ({ profileId }: ProfileImportFormData) =>
+    fetchProfileMutation.mutate(profileId);
 
   const handleCancel = () => {
     setImportedProfile(null);
     setLegacySelections({});
+    setShowMissing(false);
+    fetchProfileMutation.reset();
     createProfileMutation.reset();
     setOpen(false);
   };
@@ -158,22 +183,19 @@ export const ProfileImportDialog = ({
     if (next) return setOpen(true);
     // Closing mid-import would lose the result while the install carries on.
     if (createProfileMutation.isPending) return;
-    if (result) handleCancel();
-    else setOpen(false);
+    if (
+      result ||
+      fetchProfileMutation.isPending ||
+      fetchProfileMutation.isError
+    ) {
+      handleCancel();
+    } else setOpen(false);
   };
 
   const handleCreateNewProfile = () => {
     if (!resolvedProfile) return;
-    if (
-      ambiguousMods.some(
-        ({ modIndex }) => legacySelections[modIndex] === undefined,
-      )
-    ) {
-      toast.error(
-        t("profiles.legacyIdentityRequired", {
-          defaultValue: "Choose whether each ambiguous item is a mod or sound.",
-        }),
-      );
+    if (hasUnresolvedMods) {
+      setShowMissing(true);
       return;
     }
 
@@ -226,40 +248,55 @@ export const ProfileImportDialog = ({
                           "This older profile ID exists as both a mod and a sound.",
                       })}
                     </p>
-                    {ambiguousMods.map(({ candidates, modIndex }) => (
-                      <Select
-                        key={candidates
-                          .map((candidate) => candidate.remoteId)
-                          .join("-")}
-                        value={legacySelections[modIndex]}
-                        onValueChange={(remoteId) =>
-                          setLegacySelections((current) => ({
-                            ...current,
-                            [modIndex]: remoteId,
-                          }))
-                        }>
-                        <SelectTrigger>
-                          <SelectValue
-                            placeholder={t(
-                              "profiles.legacyIdentityPlaceholder",
-                              {
-                                defaultValue: "Select mod or sound",
-                              },
-                            )}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {candidates.map(({ mod, remoteId }) => (
-                            <SelectItem key={remoteId} value={remoteId}>
-                              {remoteId.startsWith("snd-")
-                                ? t("profiles.submissionTypeSound")
-                                : t("profiles.submissionTypeMod")}
-                              : {mod.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ))}
+                    {ambiguousMods.map(({ candidates, modIndex }) => {
+                      const missing =
+                        showMissing && legacySelections[modIndex] === undefined;
+                      return (
+                        <Select
+                          key={candidates
+                            .map((candidate) => candidate.remoteId)
+                            .join("-")}
+                          value={legacySelections[modIndex]}
+                          onValueChange={(remoteId) =>
+                            setLegacySelections((current) => ({
+                              ...current,
+                              [modIndex]: remoteId,
+                            }))
+                          }>
+                          <SelectTrigger
+                            aria-describedby={
+                              missing ? "legacy-identity-error" : undefined
+                            }
+                            aria-invalid={missing}
+                            className={cn(missing && "border-destructive")}>
+                            <SelectValue
+                              placeholder={t(
+                                "profiles.legacyIdentityPlaceholder",
+                                {
+                                  defaultValue: "Select mod or sound",
+                                },
+                              )}
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {candidates.map(({ mod, remoteId }) => (
+                              <SelectItem key={remoteId} value={remoteId}>
+                                {remoteId.startsWith("snd-")
+                                  ? t("profiles.submissionTypeSound")
+                                  : t("profiles.submissionTypeMod")}
+                                : {mod.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      );
+                    })}
+                    {showMissing && hasUnresolvedMods && (
+                      <InlineMessage
+                        id='legacy-identity-error'
+                        title={t("profiles.legacyIdentityRequired")}
+                      />
+                    )}
                   </div>
                 )}
                 <ProfilePreview
@@ -277,6 +314,7 @@ export const ProfileImportDialog = ({
                 onSubmit={onSubmit}
                 onCancel={handleCancel}
                 isLoading={fetchProfileMutation.isPending}
+                failed={fetchProfileMutation.isError}
               />
             )}
           </>

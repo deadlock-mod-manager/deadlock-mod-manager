@@ -1,8 +1,8 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { SparkleIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import {
   addSuggestedHeroes,
   type MainRoster,
@@ -26,24 +26,30 @@ export const MainHeroesSuggestButton = ({
   const suggest = useMutation({
     mutationFn: suggestion.suggest,
     onSuccess: (heroes) => {
-      if (heroes.length === 0) {
-        toast.info(t("squads.advanced.mainHeroesNoHistory"));
-        return;
-      }
+      if (heroes.length === 0) return;
       onChange(addSuggestedHeroes(value, heroes));
     },
   });
 
   return (
-    <Button
-      className='h-[33px] px-[13px] text-[13px] leading-[17px]'
-      disabled={suggest.isPending}
-      icon={<SparkleIcon />}
-      onClick={() => suggest.mutate()}
-      variant='outline'>
-      {suggest.isPending
-        ? t("squads.advanced.mainHeroesSuggesting")
-        : t("squads.advanced.mainHeroesSuggest")}
-    </Button>
+    <div className='flex shrink-0 items-center gap-3'>
+      {suggest.data?.length === 0 && (
+        <InlineMessage
+          className='text-xs'
+          title={t("squads.advanced.mainHeroesNoHistory")}
+          tone='note'
+        />
+      )}
+      <Button
+        className='h-[33px] px-[13px] text-[13px] leading-[17px]'
+        disabled={suggest.isPending}
+        icon={<SparkleIcon />}
+        onClick={() => suggest.mutate()}
+        variant='outline'>
+        {suggest.isPending
+          ? t("squads.advanced.mainHeroesSuggesting")
+          : t("squads.advanced.mainHeroesSuggest")}
+      </Button>
+    </div>
   );
 };

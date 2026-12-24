@@ -118,7 +118,7 @@ export const AddonSummaryCard = ({
           )}
         </div>
       </div>
-      <div className='flex items-start gap-2 shrink-0 mt-0.5'>
+      <div className='flex flex-wrap items-start gap-2 shrink-0 mt-0.5'>
         <AddonActions
           addon={addon}
           isIdentified={isIdentified}

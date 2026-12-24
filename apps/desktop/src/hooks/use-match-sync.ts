@@ -1,9 +1,14 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
+import {
+  cancelFullMatchSync,
+  startFullMatchSync,
+} from "@/lib/match-sync/full-match-sync";
+import logger from "@/lib/logger";
 import { isMatchSyncBuilt } from "@/lib/runtime-bootstrap";
 
 export type AccountStatus = {
@@ -44,6 +49,7 @@ export type MatchSyncProgress = {
 export const MATCH_SYNC_STATUS_KEY = ["match-sync-status"] as const;
 
 export const useMatchSync = () => {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [progress, setProgress] = useState<MatchSyncProgress | null>(null);
 
@@ -70,40 +76,43 @@ export const useMatchSync = () => {
         }
       },
     );
-    const unlistenError = listen<{ message: string }>(
-      "match-sync-error",
-      (event) => {
-        toast.error(event.payload.message);
-        invalidate();
-      },
-    );
     return () => {
       unlistenProgress.then((fn) => fn());
-      unlistenError.then((fn) => fn());
     };
   }, []);
 
+  // useMatchSyncToggle reports failures of these two.
   const setConsent = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: (accepted: boolean) =>
       invoke("set_match_sync_consent", { accepted }),
     onSuccess: invalidate,
   });
   const setEnabled = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: (enabled: boolean) =>
       invoke("set_match_sync_enabled", { enabled }),
     onSuccess: invalidate,
   });
   const setAccountExcluded = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: (vars: { accountId: number; excluded: boolean }) =>
       invoke("set_match_sync_account_excluded", vars),
     onSuccess: invalidate,
+    onError: (error) => {
+      logger.withError(error).error("Failed to change a match sync account");
+    },
   });
   const startFullSync = useMutation({
-    mutationFn: () => invoke("start_full_match_sync"),
+    meta: { skipGlobalErrorHandler: true },
+    mutationFn: () => startFullMatchSync(t),
     onSuccess: invalidate,
+    onError: (error) => {
+      logger.withError(error).error("Failed to start the full match sync");
+    },
   });
   const cancelFullSync = useMutation({
-    mutationFn: () => invoke("cancel_full_match_sync"),
+    mutationFn: cancelFullMatchSync,
     onSuccess: invalidate,
   });
 

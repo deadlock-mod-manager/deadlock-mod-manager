@@ -1,5 +1,4 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { FloppyDiskIcon, TrashIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { usePresetNames } from "@/components/settings/game-presence/use-preset-names";
@@ -16,7 +15,6 @@ export const SaveActions = ({ draft }: { draft: PresenceDraft }) => {
   const save = () => {
     if (draft.activeId === null) return saveAsNew();
     draft.saveTo(draft.activeId);
-    toast.success(t("gamePresence.templatesSaved"));
   };
 
   const problemText = () => {

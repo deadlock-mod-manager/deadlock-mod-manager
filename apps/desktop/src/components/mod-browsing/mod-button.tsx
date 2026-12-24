@@ -41,8 +41,12 @@ import {
   useModDownloads,
 } from "@/hooks/use-mod-downloads";
 import useUninstall from "@/hooks/use-uninstall";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
+import { changeModsInToast } from "@/lib/mods/change-mods-in-toast";
 import { resolveLocalModHero } from "@/lib/mods/hero-resolution";
+import { createModToast } from "@/lib/mods/mod-toast";
+import { pickToastId } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { nativeModDownloads } from "@/lib/mod-sources";
 import { findLocalMod } from "@/lib/store/selectors";
@@ -241,6 +245,35 @@ const InstallModButton = ({
     return result.downloads;
   }, [queryClient, remoteMod?.remoteId, remoteMod?.downloadable]);
 
+  const swapMods = useCallback(
+    async (hero: string, current: LocalMod, replacement: LocalMod) => {
+      const modToast = createModToast(pickToastId(hero), replacement);
+      const result = await changeModsInToast({
+        modToast,
+        mod: replacement,
+        active: [current],
+        next: [replacement],
+        uninstall: (mod, options) => uninstall(mod, false, options),
+        install: (mod, options) =>
+          performInstall(mod, {
+            entryPoint: analyticsEntryPoint,
+            refuseIfGameRunning,
+            ...options,
+          }),
+        titles: {
+          working: t("skins.changing", { hero }),
+          failed: t("skins.swapFailed", { hero }),
+        },
+        t,
+      });
+      if (result !== "applied") return;
+      modToast.succeeded(t("mods.turnedOn", { mod: replacement.name }), {
+        description: t("mods.turnedOff", { mod: current.name }),
+      });
+    },
+    [uninstall, performInstall, analyticsEntryPoint, refuseIfGameRunning, t],
+  );
+
   const performAction = useCallback(async () => {
     if (isActionInProgress) {
       return;
@@ -282,10 +315,10 @@ const InstallModButton = ({
                 break;
               }
               if (resolution === "swap") {
-                await uninstall(conflictingMod, false);
-              } else {
-                keepBothWith = [conflictingMod.remoteId];
+                await swapMods(resolvedHero, conflictingMod, localMod);
+                break;
               }
+              keepBothWith = [conflictingMod.remoteId];
             }
           }
           await performInstall(localMod, {
@@ -321,13 +354,12 @@ const InstallModButton = ({
     fetchAvailableFiles,
     retryDownload,
     uninstall,
+    swapMods,
     removeMod,
     askHeroConflict,
     performInstall,
     analyticsEntryPoint,
     refuseIfGameRunning,
-    t,
-    remoteMod?.remoteId,
   ]);
 
   const action = useGridAction(performAction);
@@ -342,7 +374,9 @@ const InstallModButton = ({
         await action();
       } catch (error) {
         logger.withError(error).error("Failed to perform action");
-        toast.error(t("notifications.failedToPerformAction"));
+        toast.error(t("notifications.failedToPerformAction"), {
+          description: getErrorMessage(error),
+        });
         setIsActionInProgress(false);
       }
     },

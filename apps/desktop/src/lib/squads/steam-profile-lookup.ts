@@ -4,7 +4,6 @@ import {
   type SteamPersona,
   steamPersonaResponseSchema,
 } from "@deadlock-mods/shared";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { hasTokens, onTokenChange } from "@/lib/auth/token";
@@ -62,14 +61,13 @@ const resolveSteamProfileReference = async (
     : { kind: "found", steamId: resolved };
 };
 
-/** Resolves pasted profile references; a failed lookup is logged and shown as `failureMessage`. */
-export const useResolveSteamProfile = (failureMessage: string) =>
+/** Resolves pasted profile references; the form that asked shows a failed lookup. */
+export const useResolveSteamProfile = () =>
   useMutation({
     mutationFn: resolveSteamProfileReference,
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).warn("Failed to resolve a Steam profile link");
-      toast.error(failureMessage);
     },
   });
 

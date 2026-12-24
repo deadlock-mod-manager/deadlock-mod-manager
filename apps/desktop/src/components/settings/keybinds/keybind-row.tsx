@@ -8,6 +8,7 @@ import { RotateCcw, X } from "@deadlock-mods/ui/icons";
 import { platform } from "@tauri-apps/plugin-os";
 import { type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { KeyCombo } from "@/components/shared/key-combo";
 import {
   comboFromEvent,
@@ -23,6 +24,8 @@ type KeybindRowProps = {
   combo: Combo | null;
   isCustomized: boolean;
   recording: boolean;
+  /** What the last change to this shortcut did to another one. */
+  note?: string;
   onRecordingChange: (recording: boolean) => void;
   onChange: (combo: Combo | null) => void;
   onReset: () => void;
@@ -38,6 +41,7 @@ export const KeybindRow = ({
   combo,
   isCustomized,
   recording,
+  note,
   onRecordingChange,
   onChange,
   onReset,
@@ -154,6 +158,13 @@ export const KeybindRow = ({
           role='alert'>
           {t(`keybinds.errors.${shownError}`)}
         </p>
+      )}
+      {note && (
+        <InlineMessage
+          className='mt-1 pr-1.5 text-xs'
+          title={note}
+          tone='note'
+        />
       )}
     </div>
   );

@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-
-const isWindowFocused = (): boolean =>
-  document.visibilityState === "visible" && document.hasFocus();
+import { isWindowFocused } from "@/lib/window-focus";
 
 export const useWindowFocused = (): boolean => {
   const [focused, setFocused] = useState<boolean>(isWindowFocused);

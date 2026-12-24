@@ -1,13 +1,15 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { UploadSimpleIcon, BroadcastIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useFileDrop } from "@/hooks/use-file-drop";
 import { VPK_PATTERN } from "@/lib/file-patterns";
 import { getSourceFilePath } from "@/lib/file-utils";
+import logger from "@/lib/logger";
 import { selectBuild } from "@/lib/modding";
 import { useSkinBench } from "@/lib/squads/skin-bench";
 import { cn } from "@/lib/utils";
@@ -25,11 +27,15 @@ export const BuildSource = ({
 }) => {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
+  const [problem, setProblem] = useState<
+    "single" | "original" | "pickFailed" | null
+  >(null);
   const choose = (file: string) => {
     if (!VPK_PATTERN.test(file)) {
-      toast.error(t("modding.single"));
+      setProblem("single");
       return;
     }
+    setProblem(null);
     selectBuild(file);
     if (params.has("active")) {
       const next = new URLSearchParams(params);
@@ -43,22 +49,27 @@ export const BuildSource = ({
         multiple: false,
         filters: [{ name: "VPK", extensions: ["vpk"] }],
       }),
+    onMutate: () => setProblem(null),
     onSuccess: (file) => {
       if (file) choose(file);
     },
-    onError: () => toast.error(t("modding.pickFailed")),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to open the file picker");
+      setProblem("pickFailed");
+    },
   });
   const { dragHandlers, isDragging } = useFileDrop(
     (source) => {
       if (source.kind !== "vpk") {
-        toast.error(t("modding.single"));
+        setProblem("single");
         return;
       }
       const original = getSourceFilePath(source.file);
       if (original) choose(original);
-      else toast.error(t("modding.original"));
+      else setProblem("original");
     },
-    () => toast.error(t("modding.single")),
+    () => setProblem("single"),
     "original",
   );
   const lastCopiedAt = useSkinBench((s) => s.lastCopiedAt);
@@ -141,6 +152,7 @@ export const BuildSource = ({
             <LiveTestControls path={path} />
           </>
         )}
+        {problem && <InlineMessage title={t(`modding.${problem}`)} />}
       </div>
     </section>
   );

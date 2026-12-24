@@ -1,3 +1,4 @@
+import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Dialog,
@@ -9,11 +10,14 @@ import {
 } from "@deadlock-mods/ui/components/dialog";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Textarea } from "@deadlock-mods/ui/components/textarea";
+import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
+import logger from "@/lib/logger";
+import { isProfileNameTaken } from "@/lib/profiles/profile-name";
 import { usePersistedStore } from "@/lib/store";
 import type { ProfileId } from "@/types/profiles";
 
@@ -33,7 +37,6 @@ export interface ProfileFormDialogProps {
   lockedNameNote?: string;
   resetOnSuccess?: boolean;
   onSubmit: (name: string, description: string | undefined) => Promise<boolean>;
-  successMessage: (name: string) => string;
   errorMessage: string;
 }
 
@@ -52,71 +55,62 @@ export const ProfileFormDialog = ({
   lockedNameNote,
   resetOnSuccess = false,
   onSubmit,
-  successMessage,
   errorMessage,
 }: ProfileFormDialogProps) => {
   const { t } = useTranslation();
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const getAllProfiles = usePersistedStore((state) => state.getAllProfiles);
+  const nameExists = usePersistedStore((state) =>
+    isProfileNameTaken(state.profiles, name, excludeProfileId),
+  );
 
   useEffect(() => {
     setName(initialName);
     setDescription(initialDescription);
   }, [initialName, initialDescription]);
 
-  const handleSubmit = async () => {
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      toast.error(t("profiles.nameRequired"));
-      return;
-    }
-
-    const existingProfiles = getAllProfiles();
-    if (
-      existingProfiles.some(
-        (p) =>
-          p.id !== excludeProfileId &&
-          p.name.toLowerCase() === trimmedName.toLowerCase(),
-      )
-    ) {
-      toast.error(t("profiles.nameAlreadyExists"));
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const ok = await onSubmit(trimmedName, description.trim() || undefined);
-      if (ok) {
-        toast.success(successMessage(trimmedName));
-        if (resetOnSuccess) {
-          setName("");
-          setDescription("");
-        }
-        onOpenChange(false);
-      } else {
-        toast.error(errorMessage);
+  const submit = useMutation({
+    mutationFn: async () => {
+      const ok = await onSubmit(name.trim(), description.trim() || undefined);
+      if (!ok) throw new RuntimeError(errorMessage);
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: () => {
+      if (resetOnSuccess) {
+        setName("");
+        setDescription("");
       }
-    } catch {
-      toast.error(errorMessage);
-    } finally {
-      setIsSubmitting(false);
-    }
+      onOpenChange(false);
+    },
+    onError: (error) => {
+      logger.withError(error).error("Failed to save profile");
+    },
+  });
+
+  const isSubmitting = submit.isPending;
+  // The new profile is in the list before the dialog closes.
+  const nameTaken = nameExists && !isSubmitting;
+  const canSubmit = !!name.trim() && !nameTaken && !isSubmitting;
+
+  const changeOpen = (next: boolean) => {
+    if (isSubmitting) return;
+    submit.reset();
+    onOpenChange(next);
   };
 
   const handleCancel = () => {
     setName(initialName);
     setDescription(initialDescription);
-    onOpenChange(false);
+    changeOpen(false);
   };
 
   const nameId = `${idPrefix}-name`;
+  const nameErrorId = `${idPrefix}-name-error`;
   const descId = `${idPrefix}-description`;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className='sm:max-w-[425px]'>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -127,6 +121,8 @@ export const ProfileFormDialog = ({
             <Label htmlFor={nameId}>{t("profiles.name")}</Label>
             <Input
               id={nameId}
+              aria-describedby={nameTaken ? nameErrorId : undefined}
+              aria-invalid={nameTaken}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className='col-span-3'
@@ -134,11 +130,17 @@ export const ProfileFormDialog = ({
               maxLength={50}
               disabled={isSubmitting || lockedNameNote !== undefined}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && name.trim()) {
-                  handleSubmit();
+                if (e.key === "Enter" && canSubmit) {
+                  submit.mutate();
                 }
               }}
             />
+            {nameTaken && (
+              <InlineMessage
+                id={nameErrorId}
+                title={t("profiles.nameAlreadyExists")}
+              />
+            )}
           </div>
 
           <div className='flex flex-col gap-4'>
@@ -162,6 +164,8 @@ export const ProfileFormDialog = ({
           )}
         </div>
 
+        {submit.isError && <InlineMessage title={errorMessage} />}
+
         <DialogFooter>
           <Button
             variant='outline'
@@ -170,8 +174,8 @@ export const ProfileFormDialog = ({
             {t("common.cancel")}
           </Button>
           <Button
-            onClick={handleSubmit}
-            disabled={!name.trim() || isSubmitting}
+            onClick={() => submit.mutate()}
+            disabled={!canSubmit}
             icon={submitIcon}
             isLoading={isSubmitting}>
             {isSubmitting ? submittingLabel : submitLabel}

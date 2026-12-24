@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { getErrorMessage } from "@/lib/errors";
 import {
   EXTERNAL_PLUGINS_QUERY_KEY,
@@ -18,15 +19,10 @@ const useInstalled = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const shown = useShownRef();
   return {
     onSuccess: (plugin: ExternalPluginSummary | null) => {
       if (!plugin) return;
-      toast.success(
-        t("plugins.manage.installed", {
-          name: plugin.name,
-          version: plugin.version,
-        }),
-      );
       void queryClient.invalidateQueries({
         queryKey: EXTERNAL_PLUGINS_QUERY_KEY,
       });
@@ -37,6 +33,7 @@ const useInstalled = () => {
     },
     onError: (error: Error) => {
       logger.errorOnly(error);
+      if (shown.current) return;
       toast.error(t("plugins.manage.installFailed"), {
         description: getErrorMessage(error),
       });

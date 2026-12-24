@@ -15,10 +15,13 @@ import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useBisect } from "@/hooks/use-bisect";
+import { useBisectFeedback } from "@/hooks/use-bisect-feedback";
 import { useLaunch } from "@/hooks/use-launch";
 import { useBisectDialog } from "@/lib/bisect/dialogs";
 import { suspectCount } from "@/lib/bisect/search";
+import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import type { BisectSession } from "@/lib/store/slices/bisect";
 import { cn } from "@/lib/utils";
@@ -67,6 +70,7 @@ export const BisectBanner = ({ session, onShowResult }: BannerProps) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const { run, isPending } = useBisect();
+  const feedback = useBisectFeedback(session);
   const updateSession = usePersistedStore((state) => state.updateBisectSession);
   const activeProfileId = usePersistedStore((state) => state.activeProfileId);
   const sessionProfileName = usePersistedStore(
@@ -79,12 +83,22 @@ export const BisectBanner = ({ session, onShowResult }: BannerProps) => {
     meta: { skipGlobalErrorHandler: true },
     mutationFn: () => switchToProfile(session.profileId),
     onSuccess: (result) => {
-      if (result.errors.length > 0) {
+      // The switch can go through and still report errors, and then the banner
+      // no longer shows the button that would carry the message.
+      if (
+        result.errors.length > 0 &&
+        usePersistedStore.getState().activeProfileId === session.profileId
+      ) {
         toast.error(t("bisect.toasts.switchBackFailed"));
       }
     },
-    onError: () => toast.error(t("bisect.toasts.switchBackFailed")),
+    onError: (error) =>
+      logger
+        .withError(error)
+        .error("Failed to switch back to the search's profile"),
   });
+  const switchBackFailed =
+    switchBack.isError || (switchBack.data?.errors.length ?? 0) > 0;
 
   const total = session.candidates.length;
   const canUndo =
@@ -274,77 +288,89 @@ export const BisectBanner = ({ session, onShowResult }: BannerProps) => {
     }
   }
 
+  const notice = wrongProfile
+    ? switchBackFailed
+      ? { title: t("bisect.toasts.switchBackFailed") }
+      : null
+    : feedback;
   const canStop = !wrongProfile && !isPending && session.stage !== "restoring";
 
   return (
-    <div
-      className='relative z-20 flex h-11 shrink-0 items-center gap-4 border-primary/15 border-b bg-secondary pr-2 pl-3 motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:animate-in motion-safe:duration-500 motion-safe:ease-[var(--ease-dmm-smooth)]'
-      role='status'>
-      <div className='flex shrink-0 items-center gap-2.5'>
-        <span className='flex size-7 items-center justify-center rounded-md bg-primary/15 text-primary'>
-          {busy ? (
-            <CircleNotchIcon aria-hidden className='size-4 animate-spin' />
-          ) : (
-            <BugBeetleIcon aria-hidden className='size-4' weight='fill' />
-          )}
-        </span>
-        <span className='font-semibold text-[13px] text-foreground'>
-          {t("bisect.banner.title")}
-        </span>
-        {!session.culprits && (
-          <span className='inline-flex h-5 items-center rounded-full border border-primary/25 bg-primary/10 px-2 font-medium text-[11px] text-primary tabular-nums'>
-            {t("bisect.banner.round", { round: session.round })}
+    <div className='relative z-20 shrink-0 border-primary/15 border-b bg-secondary motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:animate-in motion-safe:duration-500 motion-safe:ease-[var(--ease-dmm-smooth)]'>
+      <div className='flex h-11 items-center gap-4 pr-2 pl-3' role='status'>
+        <div className='flex shrink-0 items-center gap-2.5'>
+          <span className='flex size-7 items-center justify-center rounded-md bg-primary/15 text-primary'>
+            {busy ? (
+              <CircleNotchIcon aria-hidden className='size-4 animate-spin' />
+            ) : (
+              <BugBeetleIcon aria-hidden className='size-4' weight='fill' />
+            )}
           </span>
-        )}
-      </div>
-
-      <span aria-hidden className='h-5 w-px shrink-0 bg-foreground/10' />
-
-      <p
-        className='min-w-0 flex-1 truncate text-[13px] text-foreground/70'
-        title={message}>
-        {message}
-      </p>
-
-      <div className='flex shrink-0 items-center gap-2'>
-        {actions && <div className='flex items-center gap-1.5'>{actions}</div>}
-        {actions && <span aria-hidden className='h-5 w-px bg-foreground/10' />}
-        <div className='flex items-center gap-0.5'>
-          {canUndo && (
-            <Button
-              aria-label={t("bisect.banner.undo")}
-              className='size-7 text-foreground/60 hover:bg-primary/10 hover:text-foreground'
-              onClick={() => run({ type: "undo" })}
-              size='icon'
-              title={t("bisect.banner.undo")}
-              variant='ghost'>
-              <ArrowCounterClockwiseIcon className='size-3.5' weight='bold' />
-            </Button>
-          )}
-          <Button
-            aria-label={t("bisect.banner.howItWorks")}
-            className='size-7 text-foreground/60 hover:bg-primary/10 hover:text-foreground'
-            onClick={() => showExplainer(null)}
-            size='icon'
-            title={t("bisect.banner.howItWorks")}
-            variant='ghost'>
-            <QuestionIcon className='size-3.5' weight='bold' />
-          </Button>
-          {canStop && (
-            <Button
-              className={cn(
-                ACTION_CLASS,
-                "gap-1.5 text-foreground/60 hover:bg-primary/10 hover:text-foreground",
-              )}
-              onClick={stop}
-              size='sm'
-              variant='ghost'>
-              <XIcon className='size-3.5' weight='bold' />
-              {t("bisect.banner.stop")}
-            </Button>
+          <span className='font-semibold text-[13px] text-foreground'>
+            {t("bisect.banner.title")}
+          </span>
+          {!session.culprits && (
+            <span className='inline-flex h-5 items-center rounded-full border border-primary/25 bg-primary/10 px-2 font-medium text-[11px] text-primary tabular-nums'>
+              {t("bisect.banner.round", { round: session.round })}
+            </span>
           )}
         </div>
+
+        <span aria-hidden className='h-5 w-px shrink-0 bg-foreground/10' />
+
+        <p
+          className='min-w-0 flex-1 truncate text-[13px] text-foreground/70'
+          title={message}>
+          {message}
+        </p>
+
+        <div className='flex shrink-0 items-center gap-2'>
+          {actions && (
+            <div className='flex items-center gap-1.5'>{actions}</div>
+          )}
+          {actions && (
+            <span aria-hidden className='h-5 w-px bg-foreground/10' />
+          )}
+          <div className='flex items-center gap-0.5'>
+            {canUndo && (
+              <Button
+                aria-label={t("bisect.banner.undo")}
+                className='size-7 text-foreground/60 hover:bg-primary/10 hover:text-foreground'
+                onClick={() => run({ type: "undo" })}
+                size='icon'
+                title={t("bisect.banner.undo")}
+                variant='ghost'>
+                <ArrowCounterClockwiseIcon className='size-3.5' weight='bold' />
+              </Button>
+            )}
+            <Button
+              aria-label={t("bisect.banner.howItWorks")}
+              className='size-7 text-foreground/60 hover:bg-primary/10 hover:text-foreground'
+              onClick={() => showExplainer(null)}
+              size='icon'
+              title={t("bisect.banner.howItWorks")}
+              variant='ghost'>
+              <QuestionIcon className='size-3.5' weight='bold' />
+            </Button>
+            {canStop && (
+              <Button
+                className={cn(
+                  ACTION_CLASS,
+                  "gap-1.5 text-foreground/60 hover:bg-primary/10 hover:text-foreground",
+                )}
+                onClick={stop}
+                size='sm'
+                variant='ghost'>
+                <XIcon className='size-3.5' weight='bold' />
+                {t("bisect.banner.stop")}
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
+      {notice && (
+        <InlineMessage {...notice} className='px-3 pb-2.5 text-[13px]' />
+      )}
 
       <div
         aria-hidden

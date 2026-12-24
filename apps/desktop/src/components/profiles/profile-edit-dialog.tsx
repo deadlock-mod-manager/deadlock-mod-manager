@@ -46,9 +46,6 @@ export const ProfileEditDialog = ({
       onSubmit={async (name, description) =>
         updateProfile(profileId, { name, description })
       }
-      successMessage={(profileName) =>
-        t("profiles.updateSuccess", { profileName })
-      }
       errorMessage={t("profiles.updateError")}
     />
   );

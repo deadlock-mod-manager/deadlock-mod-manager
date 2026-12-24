@@ -7,10 +7,13 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { InstallButton } from "@/components/plugins/manage/install-button";
 import { INSET_OUTLINE } from "@/components/plugins/manage/plugin-styles";
+import { useInstallFromCatalog } from "@/components/plugins/manage/use-install-plugin";
 import { formatRelativeTime } from "@/components/plugins/plugin-format";
 import { PluginTile } from "@/components/plugins/plugin-identity";
 import { describeAccess } from "@/components/plugins/plugin-permissions";
 import { TONE_COLOR } from "@/components/plugins/plugin-status";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { getErrorMessage } from "@/lib/errors";
 import { type CatalogEntry } from "@/lib/plugins/catalog";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +34,7 @@ export const CatalogCard = ({
   now: number;
 }) => {
   const { t, i18n } = useTranslation();
+  const install = useInstallFromCatalog();
   return (
     <article
       className={cn(
@@ -99,9 +103,15 @@ export const CatalogCard = ({
             </span>
           </span>
         ) : (
-          <InstallButton entry={entry} />
+          <InstallButton entry={entry} install={install} />
         )}
       </div>
+      {install.isError && (
+        <InlineMessage
+          description={getErrorMessage(install.error)}
+          title={t("plugins.manage.installFailed")}
+        />
+      )}
     </article>
   );
 };

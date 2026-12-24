@@ -2,11 +2,14 @@ import { Label } from "@deadlock-mods/ui/components/label";
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 
 type SettingRowProps = {
   title: string;
   description?: string;
   descriptionId?: string;
+  /** Why the last change to this setting failed. */
+  error?: string;
   notes?: ReactNode;
   badge?: ReactNode;
   extra?: ReactNode;
@@ -17,6 +20,7 @@ export const SettingRow = ({
   title,
   description,
   descriptionId,
+  error,
   notes,
   badge,
   extra,
@@ -34,6 +38,7 @@ export const SettingRow = ({
             {description}
           </p>
         )}
+        {error && <InlineMessage title={error} />}
         {notes}
       </div>
       {extra}
@@ -79,6 +84,8 @@ type SettingToggleRowProps = {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
+  /** Why the last change to this setting failed. */
+  error?: string;
   badge?: ReactNode;
   extra?: ReactNode;
   notes?: ReactNode;
@@ -92,6 +99,7 @@ export const SettingToggleRow = ({
   checked,
   onCheckedChange,
   disabled,
+  error,
   badge,
   extra,
   notes,
@@ -127,6 +135,7 @@ export const SettingToggleRow = ({
             {description}
           </p>
         )}
+        {error && <InlineMessage title={error} />}
         {notes}
       </div>
     );
@@ -137,6 +146,7 @@ export const SettingToggleRow = ({
       badge={badge}
       description={description}
       descriptionId={descriptionId}
+      error={error}
       extra={extra}
       notes={notes}
       title={title}>

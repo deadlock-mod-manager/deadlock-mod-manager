@@ -52,9 +52,7 @@ export const InviteSteamFriendsDialog = ({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [pasted, setPasted] = useState("");
-  const resolve = useResolveSteamProfile(
-    t("squads.ownServer.inviteFriends.lookupFailed"),
-  );
+  const resolve = useResolveSteamProfile();
 
   const taken = new Set([
     ...squad.members.map((member) => member.steamId),
@@ -100,6 +98,15 @@ export const InviteSteamFriendsDialog = ({
           : resolve.data?.kind === "unknown" && resolve.variables === pasted
             ? t("squads.ownServer.inviteFriends.unknownName")
             : null;
+  // Kept out of pasteError, which turns off the Add button a retry needs.
+  const lookupError = resolve.isError
+    ? t("squads.ownServer.inviteFriends.lookupFailed")
+    : null;
+
+  const changeOpen = (next: boolean) => {
+    if (!next && resolve.isError) resolve.reset();
+    onOpenChange(next);
+  };
 
   const toggle = (friendId: string, checked: boolean) =>
     setSelected((current) => {
@@ -134,11 +141,11 @@ export const InviteSteamFriendsDialog = ({
           })}
           cancelLabel={t("squads.inviteFriends.close")}
           form={FORM_ID}
-          onCancel={() => onOpenChange(false)}
+          onCancel={() => changeOpen(false)}
         />
       }
       icon={<UserPlusIcon />}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       open={open}
       title={t("squads.inviteFriends.title", { name: squad.name })}>
       <form
@@ -214,7 +221,7 @@ export const InviteSteamFriendsDialog = ({
         </p>
         <InvitePasteField
           canAdd={canAdd && pasteError === null}
-          error={pasteError}
+          error={pasteError ?? lookupError}
           onAdd={addPasted}
           onChange={(value) => {
             setPasted(value);

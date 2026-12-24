@@ -14,6 +14,7 @@ import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import useAbout from "@/hooks/use-about";
 import { useRecommendedStableVersion } from "@/hooks/use-nightly-advisory";
 import useUpdateManager from "@/hooks/use-update-manager";
@@ -27,6 +28,9 @@ import {
   useNightlyAdvisoryDialog,
   wasNightlyAdvisoryDismissed,
 } from "@/lib/nightly-advisory";
+import { APP_UPDATE_TOAST_ID } from "@/lib/constants";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { setUpdateChannel } from "@/lib/tauri-commands";
 
 export const NightlyAdvisoryDialog = () => {
@@ -44,6 +48,7 @@ export const NightlyAdvisoryDialog = () => {
     checkForUpdates,
     updateAndRelaunch,
     isDownloading,
+    isInstalling,
     downloadProgress,
   } = useUpdateManager();
 
@@ -56,13 +61,20 @@ export const NightlyAdvisoryDialog = () => {
     }
   }, [recommendedStableVersion, show]);
 
-  const { mutate: switchToStable, isPending } = useMutation({
+  const {
+    mutate: switchToStable,
+    isPending,
+    error: switchError,
+    reset: resetSwitch,
+  } = useMutation({
     mutationFn: async () => {
       await setUpdateChannel("stable");
       queryClient.setQueryData(UPDATE_CHANNEL_QUERY_KEY, "stable");
       const update = await checkForUpdates();
       if (!update) {
-        toast.info(t("nightlyAdvisory.noStableRelease"));
+        toast.info(t("nightlyAdvisory.noStableRelease"), {
+          id: APP_UPDATE_TOAST_ID,
+        });
         dismiss();
         return;
       }
@@ -73,7 +85,7 @@ export const NightlyAdvisoryDialog = () => {
       if (error instanceof AppUpdateError) {
         showAppUpdateError(error);
       } else {
-        toast.error(t("settings.updateChannelChangeFailed"));
+        logger.withError(error).error("Failed to switch to the stable channel");
       }
     },
   });
@@ -138,6 +150,12 @@ export const NightlyAdvisoryDialog = () => {
               {t("nightlyAdvisory.switchNote", { version: stableVersion })}
             </p>
           )}
+          {switchError && !(switchError instanceof AppUpdateError) && (
+            <InlineMessage
+              description={getErrorMessage(switchError)}
+              title={t("settings.updateChannelChangeFailed")}
+            />
+          )}
         </div>
         <div className='flex items-start gap-2.5'>
           <Checkbox
@@ -158,6 +176,7 @@ export const NightlyAdvisoryDialog = () => {
             disabled={isPending || !acknowledged}
             onClick={() => {
               setAcknowledged(false);
+              resetSwitch();
               dismiss();
             }}
             variant='ghost'>
@@ -165,7 +184,7 @@ export const NightlyAdvisoryDialog = () => {
           </Button>
           <Button
             className='min-w-44 tabular-nums'
-            disabled={isPending}
+            disabled={isPending || isInstalling}
             onClick={() => switchToStable()}>
             {switchLabel}
           </Button>

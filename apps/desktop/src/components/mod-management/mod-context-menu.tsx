@@ -84,16 +84,13 @@ export const ModContextMenu = ({
   const openSuggestDialog = useSuggestToSquadDialog((state) => state.open);
 
   const handleShareMod = async () => {
-    if (mod.remoteUrl) {
-      try {
-        await navigator.clipboard.writeText(mod.remoteUrl);
-        toast.success(t("contextMenu.urlCopied"));
-      } catch (error) {
-        console.error("Failed to copy URL to clipboard:", error);
-        toast.error(t("contextMenu.failedToCopyUrl"));
-      }
-    } else {
-      toast.error(t("contextMenu.noUrlAvailable"));
+    if (!mod.remoteUrl) return;
+    try {
+      await navigator.clipboard.writeText(mod.remoteUrl);
+      toast.success(t("contextMenu.urlCopied"));
+    } catch (error) {
+      console.error("Failed to copy URL to clipboard:", error);
+      toast.error(t("contextMenu.failedToCopyUrl"));
     }
   };
 
@@ -109,10 +106,8 @@ export const ModContextMenu = ({
           profileFolder,
           isMap: mod.isMap ?? false,
         });
-        toast.success(t("contextMenu.openedModInGame"));
       } else {
         await invoke("open_game_folder");
-        toast.success(t("contextMenu.openedGameFolder"));
       }
     } catch (error) {
       console.error("Failed to open game folder:", error);

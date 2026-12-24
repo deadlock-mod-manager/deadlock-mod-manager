@@ -1,6 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { RotateCcw } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import type { LocalMod } from "@/types/mods";
 import { ModCover } from "./mod-cover";
 
@@ -22,12 +23,15 @@ export const IgnoredRow = ({
   mods,
   onRestore,
   disabled,
+  error,
   testId,
 }: {
   label: string;
   mods: (LocalMod | undefined)[];
   onRestore?: () => void;
   disabled: boolean;
+  /** Why restoring it failed. */
+  error?: string;
   testId?: string;
 }) => {
   const { t } = useTranslation();
@@ -36,10 +40,16 @@ export const IgnoredRow = ({
       className='flex min-h-11 items-center gap-3 px-3 py-1.5'
       data-testid={testId}>
       <CoverStack mods={mods} />
-      <div
-        className='min-w-0 flex-1 truncate text-muted-foreground text-sm'
-        title={label}>
-        {label}
+      <div className='min-w-0 flex-1'>
+        <div className='truncate text-muted-foreground text-sm' title={label}>
+          {label}
+        </div>
+        {error && (
+          <InlineMessage
+            description={error}
+            title={t("conflicts.ignoreFailed")}
+          />
+        )}
       </div>
       {onRestore && (
         <Button

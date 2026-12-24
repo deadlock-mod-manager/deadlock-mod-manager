@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useCrashCheck } from "@/hooks/use-crash-check";
 import { openFindBrokenMod } from "@/lib/bisect/dialogs";
+import { changedLibraryMods } from "@/lib/launch-health/changed-mods";
+import { usePersistedStore } from "@/lib/store";
+import { ChangedModCovers } from "./changed-mod-covers";
 import { CrashCheckDialog } from "./crash-check-dialog";
-import { formatUptime, summarizeChange } from "./format";
-
-const TOAST_DURATION_MS = 20_000;
+import { describeCrash } from "./format";
 
 const toastIdFor = (sessionId: string) => `crash-check-${sessionId}`;
 
@@ -35,35 +36,46 @@ export const LaunchHealthRenderer = () => {
     ) {
       return;
     }
-    toastShownFor.current = prompt.report.sessionId;
-    toast(
-      t("launchHealth.toast.title", {
-        duration: formatUptime(t, prompt.report.uptimeSecs ?? 0),
-      }),
-      {
-        id: toastIdFor(prompt.report.sessionId),
-        icon: (
+    const { report, decision } = prompt;
+    toastShownFor.current = report.sessionId;
+    // Closing a toast that a newer session replaced must not end that session's
+    // prompt.
+    const acknowledge = () => {
+      if (toastShownFor.current !== report.sessionId) return;
+      toastShownFor.current = null;
+      dismiss();
+    };
+    const mods = changedLibraryMods(
+      decision.changes,
+      usePersistedStore.getState().localMods,
+    );
+    const { title, description } = describeCrash(t, prompt);
+    toast(title, {
+      id: toastIdFor(report.sessionId),
+      icon:
+        mods.length > 0 ? (
+          <ChangedModCovers mods={mods} />
+        ) : (
           <LightningSlashIcon
             className='size-4 text-destructive'
             weight='duotone'
           />
         ),
-        description: summarizeChange(t, prompt.decision.changes[0]),
-        duration: TOAST_DURATION_MS,
-        action: { label: t("launchHealth.toast.review"), onClick: openDialog },
-        cancel: prompt.decision.modsLoaded
-          ? {
-              label: t("launchHealth.toast.findMod"),
-              onClick: () => {
-                dismiss();
-                openFindBrokenMod();
-              },
-            }
-          : undefined,
-        onDismiss: dismiss,
-        onAutoClose: dismiss,
-      },
-    );
+      description,
+      duration: Number.POSITIVE_INFINITY,
+      action: { label: t("launchHealth.toast.review"), onClick: openDialog },
+      cancel: decision.modsLoaded
+        ? {
+            label: t("launchHealth.toast.findMod"),
+            onClick: () => {
+              acknowledge();
+              openFindBrokenMod();
+            },
+          }
+        : undefined,
+      onDismiss: acknowledge,
+      onAutoClose: acknowledge,
+    });
   }, [prompt, dismiss, openDialog, t]);
 
   if (!prompt) return null;

@@ -9,18 +9,20 @@ import {
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Textarea } from "@deadlock-mods/ui/components/textarea";
 import {
+  CheckIcon,
   CircleNotchIcon,
   CopyIcon,
   FloppyDiskIcon,
   ShareNetworkIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { usePerfStatus } from "@/hooks/performance/use-perf-queries";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { exportPerfConfig } from "@/lib/performance/api";
@@ -37,36 +39,27 @@ const snippetFileName = (name: string) => {
 
 const CopyButton = ({ text }: { text: string }) => {
   const { t } = useTranslation();
-  const copy = useMutation({
-    mutationFn: () => writeText(text),
-    onSuccess: () => toast.success(t("performance.export.copied")),
-    onError: (error) => {
-      logger.withError(error).warn("Copying performance export failed");
-      toast.error(t("performance.export.copyFailed"));
-    },
-    meta: { skipGlobalErrorHandler: true },
-  });
+  const { copy, copied, failed, isPending } = useCopyToClipboard();
   return (
-    <Button
-      icon={<CopyIcon aria-hidden />}
-      isLoading={copy.isPending}
-      onClick={() => copy.mutate()}
-      size='sm'
-      variant='outline'>
-      {t("performance.export.copy")}
-    </Button>
+    <div className='flex min-w-0 items-center gap-2'>
+      {failed && (
+        <InlineMessage className='text-xs' title={t("common.copyFailed")} />
+      )}
+      <Button
+        icon={copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+        isLoading={isPending}
+        onClick={() => copy(text)}
+        size='sm'
+        variant='outline'>
+        {copied ? t("common.copied") : t("performance.export.copy")}
+      </Button>
+    </div>
   );
 };
 
-const SaveSnippetButton = ({
-  name,
-  snippet,
-}: {
-  name: string;
-  snippet: string;
-}) => {
+const useSaveSnippet = (name: string, snippet: string) => {
   const { t } = useTranslation();
-  const saveFile = useMutation({
+  return useMutation({
     mutationFn: async () => {
       const path = await saveDialog({
         title: t("performance.export.snippet.saveTitle"),
@@ -82,21 +75,55 @@ const SaveSnippetButton = ({
     },
     onError: (error) => {
       logger.withError(error).error("Saving ConVars snippet failed");
-      toast.error(t("performance.export.snippet.saveFailed"), {
-        description: getErrorMessage(error),
-      });
     },
     meta: { skipGlobalErrorHandler: true },
   });
+};
+
+const SnippetSection = ({
+  name,
+  snippet,
+}: {
+  name: string;
+  snippet: string;
+}) => {
+  const { t } = useTranslation();
+  const saveFile = useSaveSnippet(name, snippet);
   return (
-    <Button
-      icon={<FloppyDiskIcon aria-hidden />}
-      isLoading={saveFile.isPending}
-      onClick={() => saveFile.mutate()}
-      size='sm'
-      variant='outline'>
-      {t("performance.export.snippet.saveFile")}
-    </Button>
+    <section className='flex flex-col gap-2'>
+      <div className='flex items-center justify-between gap-3'>
+        <h3 className='font-medium text-sm'>
+          {t("performance.export.snippet.label")}
+        </h3>
+        <div className='flex gap-2'>
+          <CopyButton text={snippet} />
+          <Button
+            icon={<FloppyDiskIcon aria-hidden />}
+            isLoading={saveFile.isPending}
+            onClick={() => saveFile.mutate()}
+            size='sm'
+            variant='outline'>
+            {t("performance.export.snippet.saveFile")}
+          </Button>
+        </div>
+      </div>
+      {saveFile.isError && (
+        <InlineMessage
+          description={getErrorMessage(saveFile.error)}
+          title={t("performance.export.snippet.saveFailed")}
+        />
+      )}
+      <Textarea
+        aria-label={t("performance.export.snippet.label")}
+        className='h-48 resize-none font-mono text-xs md:text-xs'
+        readOnly
+        spellCheck={false}
+        value={snippet}
+      />
+      <p className='text-muted-foreground text-xs'>
+        {t("performance.export.snippet.help")}
+      </p>
+    </section>
   );
 };
 
@@ -147,27 +174,7 @@ const ExportContent = ({ request }: { request: PerfApplyRequest }) => {
           {t("performance.export.shareCode.help")}
         </p>
       </section>
-      <section className='flex flex-col gap-2'>
-        <div className='flex items-center justify-between gap-3'>
-          <h3 className='font-medium text-sm'>
-            {t("performance.export.snippet.label")}
-          </h3>
-          <div className='flex gap-2'>
-            <CopyButton text={snippet} />
-            <SaveSnippetButton name={request.name} snippet={snippet} />
-          </div>
-        </div>
-        <Textarea
-          aria-label={t("performance.export.snippet.label")}
-          className='h-48 resize-none font-mono text-xs md:text-xs'
-          readOnly
-          spellCheck={false}
-          value={snippet}
-        />
-        <p className='text-muted-foreground text-xs'>
-          {t("performance.export.snippet.help")}
-        </p>
-      </section>
+      <SnippetSection name={request.name} snippet={snippet} />
     </div>
   );
 };

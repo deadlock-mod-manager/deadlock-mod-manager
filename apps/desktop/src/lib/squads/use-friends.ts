@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { hasTokens, onTokenChange } from "@/lib/auth/token";
 import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
@@ -107,11 +108,13 @@ export const useFriendSearch = (query: string | null) =>
 
 export const useSetSearchable = () => {
   const queryClient = useQueryClient();
+  const shownRef = useShownRef();
   return useMutation({
     mutationFn: setSearchable,
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).warn("Changing name search failed");
+      if (shownRef.current) return;
       toast.error(i18n.t(`friends.errors.${classifyFriendError(error)}`));
     },
     onSuccess: (me) => queryClient.setQueryData(friendsMeKey, me),
@@ -121,20 +124,16 @@ export const useSetSearchable = () => {
 /** Refreshes everything a friend change shows up in, including the friends squad. */
 const useFriendMutation = <TVariables, TData>(
   mutationFn: (variables: TVariables) => Promise<TData>,
-  options: {
-    shownInline?: (kind: FriendErrorKind) => boolean;
-    onSuccess?: (data: TData, variables: TVariables) => void;
-  } = {},
+  shownInline?: (kind: FriendErrorKind) => boolean,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     meta: { skipGlobalErrorHandler: true },
-    onSuccess: options.onSuccess,
     onError: (error) => {
       logger.withError(error).warn("Friend request failed");
       const kind = classifyFriendError(error);
-      if (!options.shownInline?.(kind)) {
+      if (!shownInline?.(kind)) {
         toast.error(i18n.t(`friends.errors.${kind}`));
       }
     },
@@ -150,19 +149,12 @@ const useFriendMutation = <TVariables, TData>(
 };
 
 export const useSendFriendRequest = () =>
-  useFriendMutation(sendFriendRequest, { shownInline: isSendFeedbackError });
+  useFriendMutation(sendFriendRequest, isSendFeedbackError);
 export const useAcceptFriendRequest = () =>
   useFriendMutation(acceptFriendRequest);
 export const useDeleteFriendRequest = () =>
   useFriendMutation(deleteFriendRequest);
-export const useRemoveFriend = () =>
-  useFriendMutation(
-    ({ userId }: { userId: string; name: string }) => removeFriend(userId),
-    {
-      onSuccess: (_, { name }) =>
-        toast.success(i18n.t("friends.removed", { name })),
-    },
-  );
+export const useRemoveFriend = () => useFriendMutation(removeFriend);
 
 /** Signing in or out of DMM changes whether the DMM Squads backend counts as signed in; token refreshes do not. */
 export const useDmmSquadsLoginSync = () => {

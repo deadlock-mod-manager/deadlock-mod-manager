@@ -55,21 +55,7 @@ export const ActiveCrosshairs = () => {
       toast.success(t("crosshairs.appliedRestart"));
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => {
-      logger.errorOnly(error);
-      if (isTauriError(error) && error.kind === "gameRunning") {
-        toast.error(t("crosshairs.stopGameBeforeChange"));
-        return;
-      }
-      if (
-        error instanceof Error &&
-        error.message === "Custom crosshairs are disabled"
-      ) {
-        toast.error(t("crosshairs.disabledError"));
-      } else {
-        toast.error(t("crosshairs.form.applyError"));
-      }
-    },
+    onError: (error) => logger.errorOnly(error),
   });
 
   const removeCrosshairMutation = useMutation({
@@ -82,7 +68,6 @@ export const ActiveCrosshairs = () => {
     onSuccess: (_, config) => {
       removeFromActiveCrosshairHistory(config);
       clearActiveCrosshair();
-      toast.success(t("crosshairs.removedRestart"));
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
     onError: (error) => {
@@ -95,6 +80,11 @@ export const ActiveCrosshairs = () => {
     },
   });
 
+  const openPreview = (config: CrosshairConfig) => {
+    applyCrosshairMutation.reset();
+    setPreviewConfig(config);
+  };
+
   const handleApply = () => {
     if (!previewConfig) return;
     applyCrosshairMutation.mutate(previewConfig);
@@ -105,7 +95,6 @@ export const ActiveCrosshairs = () => {
       removeCrosshairMutation.mutate(config);
     } else {
       removeFromActiveCrosshairHistory(config);
-      toast.success(t("crosshairs.removedFromHistory"));
     }
   };
 
@@ -145,7 +134,7 @@ export const ActiveCrosshairs = () => {
                 variant='outline'
                 size='sm'
                 icon={<EyeIcon aria-hidden weight='duotone' />}
-                onClick={() => setPreviewConfig(activeCrosshair)}>
+                onClick={() => openPreview(activeCrosshair)}>
                 {t("crosshairs.preview")}
               </Button>
               <Button
@@ -175,7 +164,7 @@ export const ActiveCrosshairs = () => {
                   <CrosshairCard
                     config={config}
                     isActive={isActive}
-                    onPreviewOpen={() => setPreviewConfig(config)}
+                    onPreviewOpen={() => openPreview(config)}
                     onRemove={() => handleRemove(config, isActive)}
                   />
                 </div>
@@ -188,10 +177,13 @@ export const ActiveCrosshairs = () => {
         <CrosshairPreviewDialog
           open={!!previewConfig}
           onOpenChange={(open) => {
-            if (!open) setPreviewConfig(null);
+            if (!open && !applyCrosshairMutation.isPending) {
+              setPreviewConfig(null);
+            }
           }}
           config={previewConfig}
           onApply={handleApply}
+          applyError={applyCrosshairMutation.error}
           isApplying={applyCrosshairMutation.isPending}
         />
       )}

@@ -1,10 +1,16 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { formatUserError } from "@/lib/format-error";
+import i18n from "@/lib/i18n";
 import logger from "@/lib/logger";
 import { isTauriError } from "@/types/tauri";
 
 export const queryClient = new QueryClient({
+  defaultOptions: {
+    // Most mutations only touch local files. Offline, the default would hold
+    // them back until the connection returns.
+    mutations: { networkMode: "always" },
+  },
   queryCache: new QueryCache({
     onError: (error, query) => {
       const skipGlobalError = query.meta?.skipGlobalErrorHandler;
@@ -19,7 +25,10 @@ export const queryClient = new QueryClient({
         .withMetadata({ queryKey: query.queryKey })
         .error("Query failed");
       const { title, description } = formatUserError(error);
-      toast.error(title, { description });
+      const titleKey = query.meta?.errorTitleKey;
+      toast.error(titleKey ? i18n.t(titleKey) : title, {
+        description,
+      });
     },
   }),
   mutationCache: new MutationCache({

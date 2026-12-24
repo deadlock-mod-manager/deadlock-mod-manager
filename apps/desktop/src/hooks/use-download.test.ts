@@ -49,14 +49,17 @@ const REFUSED_MOD = "2";
 // downloading it.
 mock.module("@tauri-apps/api/core", () => ({
   ...tauriCore,
-  invoke: (_command: string, args?: { modId?: string }) =>
-    args?.modId === REFUSED_MOD
+  invoke: (command: string, args?: { modId?: string }) => {
+    if (command === "cancel_download") return Promise.resolve();
+    return args?.modId === REFUSED_MOD
       ? Promise.reject(new Error("GameBanana file was not found"))
-      : new Promise(() => {}),
+      : new Promise(() => {});
+  },
 }));
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => noop }));
 
 const { queueModDownload } = await import("./use-download");
+const { downloadManager } = await import("@/lib/download/manager");
 const { usePersistedStore } = await import("@/lib/store");
 const { ModStatus } = await import("@/types/mods");
 
@@ -94,6 +97,24 @@ describe("queueModDownload", () => {
       status,
       "the duplicate's rejection marked the first download failed while it kept writing",
     ).toBe(ModStatus.Downloading);
+  });
+
+  it("does not report a download the user cancelled as an error", async () => {
+    const cancelled = { ...mod, id: "mod-3", remoteId: "3" };
+    const reported: string[] = [];
+    queueModDownload(cancelled, [file], {
+      allFiles: [file],
+      profileFolder: null,
+      onCancel: () => reported.push("cancelled"),
+      onError: () => reported.push("error"),
+    });
+    await downloadManager.cancelDownload(cancelled.remoteId);
+
+    expect(reported).toEqual(["cancelled"]);
+    const status = usePersistedStore
+      .getState()
+      .localMods.find((m) => m.remoteId === cancelled.remoteId)?.status;
+    expect(status).toBe(ModStatus.FailedToDownload);
   });
 
   it("leaves telling the user about a refused download to the caller", async () => {

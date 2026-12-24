@@ -4,7 +4,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WebviewWindow, Window, WindowEvent};
 
-use crate::app_runtime::{AppHandle, AppRuntime};
+use crate::app_runtime::{AppHandle, AppRuntime, show_main_window};
 use crate::errors::Error;
 
 const TRAY_ID: &str = "main";
@@ -16,14 +16,6 @@ static MINIMIZE_TO_TRAY: AtomicBool = AtomicBool::new(false);
 static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
 /// Set by the tray's Quit item so the close that follows really exits.
 static QUITTING: AtomicBool = AtomicBool::new(false);
-
-pub fn show_main_window(app: &AppHandle) {
-  if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-    let _ = window.show();
-    let _ = window.unminimize();
-    let _ = window.set_focus();
-  }
-}
 
 fn quit(app: &AppHandle) {
   QUITTING.store(true, Ordering::Relaxed);

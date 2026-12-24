@@ -1,8 +1,6 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { Link, Zap } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
-import type { FileserverPreference } from "@/types/generated/FileserverPreference";
 import { MetaCard } from "./meta-card";
 
 export const FileserverSettings = () => {
@@ -11,11 +9,6 @@ export const FileserverSettings = () => {
   const setFileserverPreference = usePersistedStore(
     (s) => s.setFileserverPreference,
   );
-
-  const select = (value: FileserverPreference) => {
-    setFileserverPreference(value);
-    toast.success(t("settings.fileserverPreferenceSaved"));
-  };
 
   return (
     <div
@@ -27,14 +20,14 @@ export const FileserverSettings = () => {
         description={t("settings.fileserverDefault")}
         icon={Link}
         label={t("settings.fileserverDefaultTitle")}
-        onClick={() => select("default")}
+        onClick={() => setFileserverPreference("default")}
         selected={fileserverPreference === "default"}
       />
       <MetaCard
         description={t("settings.fileserverAuto")}
         icon={Zap}
         label={t("settings.fileserverAutoTitle")}
-        onClick={() => select("auto")}
+        onClick={() => setFileserverPreference("auto")}
         selected={fileserverPreference === "auto"}
       />
     </div>

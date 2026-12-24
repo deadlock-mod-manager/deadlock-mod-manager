@@ -42,6 +42,7 @@
     },
     "clipboard-manager:allow-write-text",
     "deep-link:default",
+    "notification:allow-is-permission-granted",
     {
       "identifier": "http:default",
       "allow": [

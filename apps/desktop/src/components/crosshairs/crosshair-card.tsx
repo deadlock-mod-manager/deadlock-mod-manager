@@ -1,3 +1,6 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
+import { describeApplyError } from "./describe-apply-error";
 import { analytics } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
 import type { CrosshairConfig } from "@deadlock-mods/crosshair/types";
@@ -5,7 +8,6 @@ import type { PublishedCrosshairDto } from "@deadlock-mods/shared";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Card, CardContent } from "@deadlock-mods/ui/components/card";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { CheckCircleIcon, EyeIcon, TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
@@ -16,6 +18,7 @@ import { isTauriError } from "@/types/tauri";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { CrosshairCanvas } from "./crosshair/crosshair-canvas";
+import { CrosshairApplyError } from "./crosshair-apply-error";
 
 export interface CrosshairCardProps {
   crosshair?: PublishedCrosshairDto;
@@ -41,6 +44,7 @@ export const CrosshairCard = ({
     (state) => state.crosshairsEnabled,
   );
 
+  const shownRef = useShownRef();
   const applyCrosshairMutation = useMutation({
     mutationFn: async (crosshairConfig: CrosshairConfig) => {
       const attempt = analytics.start("crosshair_apply", {
@@ -67,23 +71,13 @@ export const CrosshairCard = ({
     },
     onSuccess: (_, crosshairConfig) => {
       setActiveCrosshair(crosshairConfig);
-      toast.success(t("crosshairs.appliedRestart"));
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
     onError: (error) => {
       logger.errorOnly(error);
-      if (isTauriError(error) && error.kind === "gameRunning") {
-        toast.error(t("crosshairs.stopGameBeforeChange"));
-        return;
-      }
-      if (
-        error instanceof Error &&
-        error.message === "Custom crosshairs are disabled"
-      ) {
-        toast.error(t("crosshairs.disabledError"));
-      } else {
-        toast.error(t("crosshairs.form.applyError"));
-      }
+      if (shownRef.current) return;
+      const { title, description } = describeApplyError(error, t);
+      toast.error(title, { description });
     },
   });
 
@@ -199,6 +193,12 @@ export const CrosshairCard = ({
             </Button>
           )}
         </div>
+        {applyCrosshairMutation.error && (
+          <CrosshairApplyError
+            className='px-3 pb-3 text-xs'
+            error={applyCrosshairMutation.error}
+          />
+        )}
       </CardContent>
     </Card>
   );

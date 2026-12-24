@@ -1,5 +1,4 @@
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { CardsIcon } from "@phosphor-icons/react";
 import { useCallback, useMemo, useState } from "react";
@@ -7,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import logger from "@/lib/logger";
 import type { FoundryCardPreview } from "@/types/foundry";
 import { useFoundry } from "./foundry-context";
-import { extensionOf, stageDroppedFile } from "./foundry-drop-zone";
+import { extensionOf } from "./foundry-drop-zone";
 import { slotCards, GROUP_ORDER, groupOf, cardKey } from "./foundry-card-utils";
 import { IMAGE_EXTENSIONS, CardInspector } from "./foundry-card-inspector";
 import { LoadingBoard } from "./foundry-card-loading-board";
@@ -30,6 +29,7 @@ export const FoundryCardsWorkspace = ({
     replaceEntry,
   } = useFoundry();
   const [dragDepth, setDragDepth] = useState(0);
+  const [wrongFileKey, setWrongFileKey] = useState<string | null>(null);
 
   const cards = useMemo(
     () => slotCards(cardPreviews.modCards, cardPreviews.defaultCards),
@@ -50,19 +50,18 @@ export const FoundryCardsWorkspace = ({
     async (card: FoundryCardPreview, file: File) => {
       if (!workspace || busy) return;
       if (!IMAGE_EXTENSIONS.includes(extensionOf(file.name))) {
-        toast.error(t("foundry.cards.wrongFile"));
+        setWrongFileKey(cardKey(card));
         return;
       }
+      setWrongFileKey(null);
       previewCard(card);
       try {
-        await replaceEntry(card.path, await stageDroppedFile(file));
-        toast.success(t("foundry.editor.replaced", { file: card.filename }));
+        await replaceEntry(card.path, file);
       } catch (err) {
         logger.withError(err).error("[Foundry] Replace failed");
-        toast.error(t("foundry.editor.replaceFailed"));
       }
     },
-    [busy, previewCard, replaceEntry, t, workspace],
+    [busy, previewCard, replaceEntry, workspace],
   );
 
   const firstLoad = cardPreviews.status === "loading" && cards.length === 0;
@@ -104,8 +103,12 @@ export const FoundryCardsWorkspace = ({
                         edited={editedPaths.has(card.path)}
                         key={cardKey(card)}
                         onDropFile={(file) => dropOn(card, file)}
-                        onSelect={() => previewCard(card)}
+                        onSelect={() => {
+                          setWrongFileKey(null);
+                          previewCard(card);
+                        }}
                         selected={cardKey(card) === selectedCardKey}
+                        wrongFile={cardKey(card) === wrongFileKey}
                       />
                     ))}
                   </div>

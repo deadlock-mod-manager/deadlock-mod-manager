@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   useMutation,
   useMutationState,
@@ -118,7 +117,6 @@ export const useGameBananaCatalogSync = (): void => {
 };
 
 const useWipeCatalogMutation = () => {
-  const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: CATALOG_WIPE_KEY,
@@ -127,12 +125,8 @@ const useWipeCatalogMutation = () => {
       await dropCachedCatalog(queryClient);
     },
     meta: { skipGlobalErrorHandler: true },
-    onSuccess: () => {
-      toast.success(t("debug.catalogWiped"));
-    },
     onError: (error) => {
       logger.withError(error).warn("GameBanana catalog wipe failed");
-      toast.error(t("debug.wipeCatalogFailed"));
     },
   });
 };
@@ -159,5 +153,6 @@ export const useWipeLocalCatalog = () => {
   return {
     requestWipe,
     pending: wipe.isPending,
+    status: wipe.status,
   };
 };

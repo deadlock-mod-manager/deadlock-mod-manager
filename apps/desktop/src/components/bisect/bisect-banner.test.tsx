@@ -71,7 +71,12 @@ mock.module("@/lib/tauri-commands", () => ({
 mock.module("@/lib/analytics", () => ({ analytics: { track: noop } }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: { success: noop, error: toastError, warning: noop },
+  toast: {
+    success: noop,
+    error: toastError,
+    warning: noop,
+    dismiss: noop,
+  },
 }));
 mock.module("@/hooks/use-install-with-collection", () => ({
   default: () => ({ install }),
@@ -230,6 +235,7 @@ describe("broken mod search recovery", () => {
     await waitForActions(client);
     expect(install).toHaveBeenCalledTimes(1);
     expect(usePersistedStore.getState().bisectSession?.stage).toBe("restoring");
+    renderBanner(client);
     expect(translate).toHaveBeenCalledWith("bisect.toasts.restoreIncomplete", {
       names: "McGinnis' Old Minigun!",
     });
@@ -334,6 +340,7 @@ describe("broken mod search recovery", () => {
       ],
       profileFolder: null,
     });
+    renderBanner(client);
     expect(translate).toHaveBeenCalledWith("bisect.toasts.restoreIncomplete", {
       names: "McGinnis' Old Minigun!",
     });
@@ -390,6 +397,7 @@ describe("broken mod search recovery", () => {
       expect(usePersistedStore.getState().bisectSession?.stage).toBe(
         "restoring",
       );
+      renderBanner(client);
       expect(translate).toHaveBeenCalledWith(
         "bisect.toasts.restoreIncomplete",
         { names: keepHealthy ? "snd-82623" : "snd-82623, healthy" },
@@ -413,6 +421,7 @@ describe("broken mod search recovery", () => {
     await waitForActions(client);
     expect(install).not.toHaveBeenCalled();
     expect(usePersistedStore.getState().bisectSession?.stage).toBe("applying");
+    renderBanner(client);
     expect(translate).toHaveBeenCalledWith("bisect.toasts.switchFailed", {
       name: "snd-82623",
     });
@@ -426,6 +435,7 @@ describe("broken mod search recovery", () => {
     buttons.get("bisect.banner.finishRestoring")?.click();
     await waitForActions(client);
     expect(install).toHaveBeenCalledTimes(2);
+    renderBanner(client);
     expect(translate).toHaveBeenCalledWith("bisect.toasts.restoreIncomplete", {
       names: "McGinnis' Old Minigun!, another-missing-mod",
     });
@@ -469,6 +479,7 @@ describe("broken mod search recovery", () => {
     expect(
       usePersistedStore.getState().isModEnabledInCurrentProfile("healthy"),
     ).toBe(true);
+    renderBanner(client);
     expect(translate).toHaveBeenCalledWith("bisect.toasts.restoreIncomplete", {
       names: broken.name,
     });
@@ -489,6 +500,7 @@ describe("broken mod search recovery", () => {
     expect(install).toHaveBeenCalledTimes(1);
     expect(getSnapshot).not.toHaveBeenCalled();
     expect(usePersistedStore.getState().bisectSession?.stage).toBe("applying");
+    renderBanner(client);
     expect(translate).toHaveBeenCalledWith("bisect.toasts.switchFailed", {
       name: "McGinnis' Old Minigun!",
     });
@@ -521,6 +533,7 @@ describe("broken mod search recovery", () => {
         "restoring",
       );
       if (kind !== "gameRunning") {
+        renderBanner(client);
         expect(translate).toHaveBeenCalledWith(
           "bisect.toasts.restoreSwitchFailed",
           { name: "McGinnis' Old Minigun!" },

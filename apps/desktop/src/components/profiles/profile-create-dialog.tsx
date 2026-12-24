@@ -36,9 +36,6 @@ export const ProfileCreateDialog = ({
         }
         return false;
       }}
-      successMessage={(profileName) =>
-        t("profiles.createSuccess", { profileName })
-      }
       errorMessage={t("profiles.createError")}
     />
   );

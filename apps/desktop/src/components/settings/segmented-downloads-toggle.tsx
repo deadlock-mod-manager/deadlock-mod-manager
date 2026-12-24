@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
@@ -22,11 +21,11 @@ export const SegmentedDownloadsToggle = () => {
     onSuccess: (_, enabled) => {
       setSegmentedDownloads(enabled);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger
         .withError(error)
         .error("Failed to sync the segmented downloads setting");
-      toast.error(t("settings.segmentedDownloadsSyncFailed"));
     },
   });
 
@@ -35,6 +34,11 @@ export const SegmentedDownloadsToggle = () => {
       checked={segmentedDownloads}
       description={t("settings.segmentedDownloadsDescription")}
       disabled={toggleMutation.isPending}
+      error={
+        toggleMutation.isError
+          ? t("settings.segmentedDownloadsSyncFailed")
+          : undefined
+      }
       id='toggle-setting-segmented-downloads'
       onCheckedChange={(enabled) => toggleMutation.mutate(enabled)}
       title={t("settings.segmentedDownloads")}

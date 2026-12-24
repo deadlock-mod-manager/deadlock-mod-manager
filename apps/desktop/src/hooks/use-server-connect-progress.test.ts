@@ -5,6 +5,7 @@ type ProgressEvent = {
   payload: {
     status:
       | "retrying"
+      | "connected"
       | "waiting-for-game"
       | "waiting-for-client"
       | "monitoring-stopped"
@@ -15,11 +16,12 @@ type ProgressEvent = {
 };
 
 let dispatch = (_event: ProgressEvent) => {};
+const show = () => mock((_title: string, _options: { id: string }) => {});
 const toast = {
-  loading: mock(() => {}),
-  dismiss: mock(() => {}),
-  warning: mock(() => {}),
-  success: mock(() => {}),
+  loading: show(),
+  dismiss: mock((_id: string) => {}),
+  warning: show(),
+  success: show(),
 };
 mock.module("@deadlock-mods/ui/components/sonner", () => ({ toast }));
 mock.module("@tauri-apps/api/event", () => ({
@@ -40,6 +42,7 @@ mock.module("react-i18next", () => ({
 
 const { useServerConnectProgress } =
   await import("./use-server-connect-progress");
+const { startJoinToast } = await import("@/lib/server-join-toast");
 const send = (status: ProgressEvent["payload"]["status"]) =>
   dispatch({
     payload: { status, address: "203.0.113.10:27015", attempt: 1 },
@@ -51,27 +54,57 @@ describe("server connect progress", () => {
     useServerConnectProgress();
   });
 
-  it("clears a previous retry toast when a new watch starts or monitoring stops", () => {
+  it("follows one join in one toast, from the start to the connection", () => {
+    startJoinToast("Alpha");
     for (const status of [
       "waiting-for-game",
       "waiting-for-client",
-      "monitoring-stopped",
+      "retrying",
+      "connected",
     ] as const) {
-      send("retrying");
       send(status);
-      expect(toast.dismiss).toHaveBeenLastCalledWith("server-connect-progress");
     }
-    expect(toast.loading).toHaveBeenCalledTimes(3);
-    expect(toast.dismiss).toHaveBeenCalledTimes(3);
-    expect(toast.success).not.toHaveBeenCalled();
+    const ids = [...toast.loading.mock.calls, ...toast.success.mock.calls].map(
+      ([, options]) => options.id,
+    );
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(1);
   });
 
-  it("replaces retry progress with the manual-connect warning on failure", () => {
+  it("clears the progress when monitoring stops", () => {
+    startJoinToast("Alpha");
+    send("waiting-for-client");
     send("retrying");
+    toast.dismiss.mockClear();
+    send("monitoring-stopped");
+    expect(toast.dismiss).toHaveBeenCalledWith(
+      toast.loading.mock.calls[0]?.[1].id,
+    );
+  });
+
+  it("keeps the manual-connect step until the player closes it", () => {
+    startJoinToast("Alpha");
+    send("waiting-for-client");
     send("timed-out");
-    expect(toast.warning).toHaveBeenCalledWith("servers.connect.timedOut", {
-      id: "server-connect-progress",
-      duration: 15_000,
-    });
+    expect(toast.warning).toHaveBeenCalledWith(
+      "servers.connect.failed",
+      expect.objectContaining({
+        id: toast.loading.mock.calls[0]?.[1].id,
+        duration: Number.POSITIVE_INFINITY,
+      }),
+    );
+  });
+
+  it("ignores the watchdog of the join a new one replaced", () => {
+    startJoinToast("Alpha");
+    send("waiting-for-client");
+    startJoinToast("Beta");
+    toast.dismiss.mockClear();
+    send("connected");
+    send("timed-out");
+    send("monitoring-stopped");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 });

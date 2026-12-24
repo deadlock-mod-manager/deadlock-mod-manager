@@ -42,12 +42,16 @@ interface ModOptionsDialogProps {
     deselectedArchives: ModDownloadItem[],
     allCheckedArchiveNames: string[],
   ) => void;
+  /** Why the last apply of these files failed. */
+  applyError?: string;
   modName?: string;
   downloads?: ModDownloadItem[];
   onDiskArchiveNames?: Set<string>;
   activeArchiveNames?: Set<string>;
   fileTree?: ModFileTree;
   onApplyFiles: (selectedNames: string[]) => void;
+  /** Why the last file selection failed to apply. */
+  filesError?: string;
   isSavingFiles?: boolean;
 }
 
@@ -58,12 +62,14 @@ export const ModOptionsDialog = ({
   progress = null,
   onCancelApply,
   onApply,
+  applyError,
   modName = "Mod",
   downloads = [],
   onDiskArchiveNames = new Set<string>(),
   activeArchiveNames = new Set<string>(),
   fileTree,
   onApplyFiles,
+  filesError,
   isSavingFiles = false,
 }: ModOptionsDialogProps) => {
   const { t } = useTranslation();
@@ -164,6 +170,7 @@ export const ModOptionsDialog = ({
                 }
                 canReset={hasChanges && !isBusy}
                 canApply={canApply}
+                error={applyError}
                 isSaving={isSaving}
                 onReset={() => setCheckedNames(new Set(activeArchiveNames))}
                 onApply={handleApply}>
@@ -226,6 +233,7 @@ export const ModOptionsDialog = ({
             {fileTree && hasFiles && (
               <InstalledFilesDisplay
                 disabled={isSaving}
+                error={filesError}
                 fileTree={fileTree}
                 isSaving={isSavingFiles}
                 onApplySelection={onApplyFiles}

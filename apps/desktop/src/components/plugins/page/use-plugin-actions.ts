@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { getErrorMessage } from "@/lib/errors";
 import {
   EXTERNAL_PLUGINS_QUERY_KEY,
@@ -15,18 +16,26 @@ import type { ExternalPluginSummary } from "@/types/generated/ExternalPluginSumm
 
 export const MANAGE_PLUGINS_PATH = "/plugins/manage";
 
-/** Turn on/off (turning on also restarts a plugin stopped after errors) and remove. */
-export const usePluginActions = (plugin: ExternalPluginSummary) => {
+/**
+ * Turn on/off (turning on also restarts a plugin stopped after errors) and
+ * remove. With `showsFailure`, the caller shows `failure` while it is mounted.
+ */
+export const usePluginActions = (
+  plugin: ExternalPluginSummary,
+  { showsFailure = false } = {},
+) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
+  const shownRef = useShownRef(showsFailure);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: EXTERNAL_PLUGINS_QUERY_KEY });
 
   const reportFailure = (titleKey: string) => (error: Error) => {
     logger.errorOnly(error);
+    if (shownRef.current) return;
     toast.error(t(titleKey), { description: getErrorMessage(error) });
   };
 
@@ -42,7 +51,6 @@ export const usePluginActions = (plugin: ExternalPluginSummary) => {
     mutationFn: () => removeExternalPlugin(plugin.id),
     meta: { skipGlobalErrorHandler: true },
     onSuccess: () => {
-      toast.success(t("plugins.page.remove.done", { name: plugin.name }));
       navigate(MANAGE_PLUGINS_PATH);
       void refresh();
     },
@@ -61,7 +69,13 @@ export const usePluginActions = (plugin: ExternalPluginSummary) => {
     if (confirmed) remove.mutate();
   };
 
+  const failureOf = (titleKey: string, error: Error | null) =>
+    error && { title: t(titleKey), description: getErrorMessage(error) };
+
   return {
+    failure:
+      failureOf("plugins.page.toggleFailed", setEnabled.error) ??
+      failureOf("plugins.page.remove.failed", remove.error),
     setEnabled,
     remove,
     confirmRemove,

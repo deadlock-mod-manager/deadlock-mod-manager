@@ -31,6 +31,7 @@ export const LibraryModAuthor = ({
         queryFn: () => getMod(mod.remoteId),
         staleTime: STALE_TIME_API,
         retry: 1,
+        networkMode: "always",
         meta: { skipGlobalErrorHandler: true },
       });
       return details.modAuthorId;

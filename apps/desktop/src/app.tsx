@@ -1,10 +1,11 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { TooltipProvider } from "@deadlock-mods/ui/components/tooltip";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
+import { DownloadsToastRenderer } from "./components/downloads/downloads-toast-renderer";
 import { FontInstallDialog } from "./components/downloads/font-install-dialog";
 import { ProgressProvider } from "./components/downloads/progress-indicator";
 import { ForgeInstallRenderer } from "./components/forge-install-renderer";
@@ -68,6 +69,16 @@ interface PendingFontInstall {
   modId: string;
   fonts: FontInfo[];
 }
+
+const FONT_ACTION_FAILURES = {
+  install_mod_fonts: "fontInstall.installFailed",
+  discard_mod_fonts: "fontInstall.discardFailed",
+} as const;
+
+type FontAction = {
+  command: keyof typeof FONT_ACTION_FAILURES;
+  modId: string;
+};
 
 type AppProps = {
   runtime: RuntimeBootstrap;
@@ -141,7 +152,6 @@ const App = ({ runtime, storage }: AppProps) => {
           { reason: storage.reason ?? "unknown" },
         ),
         duration: Infinity,
-        closeButton: true,
         action: openFolder,
       });
     } else if (recovery?.backupPath) {
@@ -152,7 +162,6 @@ const App = ({ runtime, storage }: AppProps) => {
           fileName: recovery.backupPath.split(/[\\/]/).pop(),
         }),
         duration: Infinity,
-        closeButton: true,
         action: openFolder,
       });
     }
@@ -180,33 +189,33 @@ const App = ({ runtime, storage }: AppProps) => {
     });
   }, []);
 
-  const handleFontDialogAction = useCallback(
-    async (
-      command: "install_mod_fonts" | "discard_mod_fonts",
-      failureToastKey: string,
-      failureLogMessage: string,
-    ) => {
-      if (!activePendingFontInstall) return;
-      const { modId } = activePendingFontInstall;
-      try {
-        // Discarding only clears the stash in app data, so it is not guarded.
-        await (command === "install_mod_fonts"
-          ? invokeGuarded(command, { modId })
-          : invoke(command, { modId }));
-        dequeuePendingFontInstall();
-      } catch (error) {
-        // The user declined the override: a choice, not a failure. The dialog
-        // stays up so they can install once the game is closed.
-        if (isGameRunningError(error)) return;
-        logger
-          .withMetadata({ modId })
-          .withError(error)
-          .error(failureLogMessage);
-        toast.error(t(failureToastKey));
-      }
+  const fontAction = useMutation({
+    // Discarding only clears the stash in app data, so it is not guarded.
+    mutationFn: ({ command, modId }: FontAction) =>
+      command === "install_mod_fonts"
+        ? invokeGuarded<void>(command, { modId })
+        : invoke<void>(command, { modId }),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: dequeuePendingFontInstall,
+    onError: (error, { command, modId }) => {
+      if (isGameRunningError(error)) return;
+      logger
+        .withMetadata({ modId, command })
+        .withError(error)
+        .error("Mod font action failed");
     },
-    [activePendingFontInstall, dequeuePendingFontInstall, t],
-  );
+  });
+  // Declining the game-running override is a choice, not a failure. The dialog
+  // stays up so they can install once the game is closed.
+  const fontActionError =
+    fontAction.isError && !isGameRunningError(fontAction.error)
+      ? t(FONT_ACTION_FAILURES[fontAction.variables.command])
+      : undefined;
+
+  const runFontAction = (command: FontAction["command"]) => {
+    if (!activePendingFontInstall) return;
+    fontAction.mutate({ command, modId: activePendingFontInstall.modId });
+  };
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -263,23 +272,13 @@ const App = ({ runtime, storage }: AppProps) => {
                           />
                           <OnboardingWizard />
                           <TelemetryConsentDialog />
+                          <DownloadsToastRenderer />
                           <FontInstallDialog
+                            error={fontActionError}
                             fonts={activePendingFontInstall?.fonts ?? []}
                             isOpen={activePendingFontInstall !== null}
-                            onInstall={() =>
-                              handleFontDialogAction(
-                                "install_mod_fonts",
-                                "fontInstall.installFailed",
-                                "Failed to install mod fonts",
-                              )
-                            }
-                            onSkip={() =>
-                              handleFontDialogAction(
-                                "discard_mod_fonts",
-                                "fontInstall.discardFailed",
-                                "Failed to discard mod fonts",
-                              )
-                            }
+                            onInstall={() => runFontAction("install_mod_fonts")}
+                            onSkip={() => runFontAction("discard_mod_fonts")}
                           />
                         </TauriAppWindowProvider>
                       </LaunchRepairProvider>

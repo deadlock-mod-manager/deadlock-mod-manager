@@ -1,5 +1,10 @@
 import type { ModDto, SharedProfile } from "@deadlock-mods/shared";
-import type { ImportFailure, ImportFailureStep } from "@/lib/profiles/types";
+import type { TFunction } from "i18next";
+import type {
+  ImportFailure,
+  ImportFailureStep,
+  ProfileImportOutcome,
+} from "@/lib/profiles/types";
 
 export const IMPORT_FAILURE_REASON_KEYS = {
   lookup: "profiles.importFailures.lookup",
@@ -38,3 +43,15 @@ export const summarizeImportFailures = (failures: ImportFailure[]): string =>
       error ? `${remoteId} (${step}: ${error})` : `${remoteId} (${step})`,
     )
     .join(", ");
+
+export const describeImportResult = (
+  { importedCount, totalCount, profileName }: ProfileImportOutcome,
+  t: TFunction,
+) => ({
+  title: t("profiles.importResult.title"),
+  summary: t("profiles.importResult.summary", {
+    imported: importedCount,
+    total: totalCount,
+    profileName,
+  }),
+});

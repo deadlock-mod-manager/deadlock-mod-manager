@@ -33,7 +33,7 @@ const isOwnAccount = (input: SendFriendRequestV3Input, me: FriendsMeV3) =>
 export const AddFriendForm = ({ me }: { me: FriendsMeV3 }) => {
   const { t } = useTranslation();
   const send = useSendFriendRequest();
-  const resolve = useResolveSteamProfile(t("friends.add.lookupFailed"));
+  const resolve = useResolveSteamProfile();
   const [draft, setDraft] = useState("");
   const [feedback, setFeedback] = useState<AddFriendFeedback | null>(null);
   const busy = resolve.isPending || send.isPending;
@@ -62,7 +62,9 @@ export const AddFriendForm = ({ me }: { me: FriendsMeV3 }) => {
       sendTo(target);
       return;
     }
+    setFeedback(null);
     resolve.mutate(draft, {
+      onError: () => setFeedback("lookupFailed"),
       onSuccess: (lookup) => {
         if (lookup.kind === "found") {
           sendTo({ kind: "steam", steamId: lookup.steamId });

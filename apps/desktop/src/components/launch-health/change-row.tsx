@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import type { CrashCheck } from "@/hooks/use-crash-check";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import type { SessionChange } from "@/lib/launch-health/types";
@@ -27,9 +28,10 @@ type RowProps = {
   title: string;
   meta?: string | null;
   action?: ReactNode;
+  error?: string;
 };
 
-const Row = ({ icon: RowIcon, title, meta, action }: RowProps) => (
+const Row = ({ icon: RowIcon, title, meta, action, error }: RowProps) => (
   <li className='flex items-center gap-3 rounded-md border bg-card/40 px-3 py-2.5'>
     <RowIcon className='size-4 shrink-0 text-primary' weight='duotone' />
     <div className='min-w-0 flex-1'>
@@ -37,6 +39,7 @@ const Row = ({ icon: RowIcon, title, meta, action }: RowProps) => (
       {meta && (
         <p className='break-all text-muted-foreground text-xs'>{meta}</p>
       )}
+      {error && <InlineMessage className='mt-1 text-xs' title={error} />}
     </div>
     {action}
   </li>
@@ -121,6 +124,11 @@ export const ChangeRow = ({
                   : t("launchHealth.actions.disable", { count })}
               </Button>
             )
+          }
+          error={
+            crashCheck.disableModsFailed
+              ? t("launchHealth.toasts.disableFailed")
+              : undefined
           }
           icon={PackageIcon}
           meta={formatRelative(
