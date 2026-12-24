@@ -7,6 +7,7 @@ import { downloadManager } from "@/lib/download/manager";
 import { getErrorMessage } from "@/lib/errors";
 import { invokeGuarded } from "@/lib/game-guard";
 import logger from "@/lib/logger";
+import { checkSkinSetRemoval } from "@/lib/mods/skin-set";
 import { noteSquadsHudTurnedOff } from "@/lib/squads/squads-hud-library";
 import { type BulkActionRecap, runBulkModAction } from "@/lib/mods/bulk-action";
 import { setBulkActionRecap } from "@/lib/mods/bulk-action-recaps";
@@ -48,6 +49,7 @@ export const useDeleteMods = () => {
         isCurrent: () =>
           usePersistedStore.getState().activeProfileId === profileId,
         apply: async (mod) => {
+          checkSkinSetRemoval(queryClient, mod.remoteId);
           await downloadManager.discardDownload(mod.remoteId);
           await invokeGuarded("purge_mod", {
             modId: mod.remoteId,

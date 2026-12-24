@@ -2,7 +2,7 @@ use super::*;
 use crate::error::{Result, Source2Error};
 use crate::kv3::KvValue;
 use crate::resource::Resource;
-use crate::skeleton::{Skeleton, parse_model_skeleton};
+use crate::skeleton::{Skeleton, parse_model_skeleton, skin_gate_slot};
 use std::collections::HashMap;
 
 pub(crate) fn read_vertex_set(
@@ -474,10 +474,14 @@ pub fn decode_embedded_model_render_model_from_resource(
         .as_ref()
         .map_or(u64::MAX, |(mask, _)| *mask);
     let lod_masks = lod_group_masks(res);
+    let hidden_skins = skin_set_hidden_meshes(res, meshes.len());
     let mut selected_meshes = meshes
         .iter()
         .enumerate()
         .filter_map(|(mesh_index, mesh)| {
+            if hidden_skins[mesh_index] {
+                return None;
+            }
             let name = kv_string(mesh, "m_Name")
                 .or_else(|| kv_string(mesh, "name"))
                 .unwrap_or_else(|| "mesh".into());
@@ -557,6 +561,73 @@ fn embedded_mesh_is_lod0(lod_masks: Option<&[u64]>, source_index: usize, name: &
     }
 }
 
+/// Static previews don't run the animgraph, so use the skin visible in the reference pose.
+fn skin_set_hidden_meshes(res: &Resource, mesh_count: usize) -> Vec<bool> {
+    let Some(data) = res
+        .block_bytes("DATA")
+        .and_then(|bytes| crate::kv3::parse(bytes).ok())
+    else {
+        return vec![false; mesh_count];
+    };
+    skin_set_mesh_mask(&data, mesh_count)
+}
+
+pub(super) fn skin_set_mesh_mask(data: &KvValue, mesh_count: usize) -> Vec<bool> {
+    let mut hidden = vec![false; mesh_count];
+    let Some(skeleton) = data.get("m_modelSkeleton") else {
+        return hidden;
+    };
+    let Some(bone_names) = skeleton.get("m_boneName").and_then(KvValue::as_array) else {
+        return hidden;
+    };
+    let is_skin_set = bone_names.iter().any(|name| {
+        matches!(
+            kv_value_string(name).as_deref(),
+            Some("dmm_gate0" | "dmm_holder0")
+        )
+    });
+    if !is_skin_set {
+        return hidden;
+    }
+    let names: Vec<Option<String>> = bone_names.iter().map(kv_value_string).collect();
+    // Legacy sets leave every gate open, with stock first in skeleton order.
+    let scales = skeleton
+        .get("m_boneScaleParent")
+        .and_then(KvValue::as_array)
+        .unwrap_or_default();
+    let visible_slot = names
+        .iter()
+        .zip(scales)
+        .find_map(|(name, scale)| {
+            let slot = skin_gate_slot(name.as_deref()?)?;
+            (scale.as_f32()? > 0.0).then_some(slot)
+        })
+        .unwrap_or(0);
+    for (mesh_index, slot_hidden) in hidden.iter_mut().enumerate() {
+        let Ok(Some(remap)) = mesh_bone_remap_from_data(data, mesh_index) else {
+            continue;
+        };
+        let mut saw_visible_slot = false;
+        let mut saw_other_slot = false;
+        for bone in remap {
+            if let Some(Some(name)) = names.get(bone as usize)
+                && let Some((_, suffix)) = name.rsplit_once("_dmm")
+                && let Ok(slot) = suffix.parse::<usize>()
+            {
+                if slot == visible_slot {
+                    saw_visible_slot = true;
+                } else {
+                    saw_other_slot = true;
+                }
+            }
+        }
+        if saw_other_slot && !saw_visible_slot {
+            *slot_hidden = true;
+        }
+    }
+    hidden
+}
+
 /// The embedded meshes the game draws by default: LOD0 and the default body
 /// groups, as `(index, name, mesh)`. Falls back to every mesh when the tables
 /// select none, so a model never decodes to nothing.
@@ -566,6 +637,7 @@ pub(crate) fn default_embedded_meshes<'a>(
 ) -> Vec<(usize, String, &'a KvValue)> {
     let mesh_group_masks = default_mesh_group_masks(res);
     let lod_masks = lod_group_masks(res);
+    let hidden_skins = skin_set_hidden_meshes(res, meshes.len());
     let name_of = |mesh: &KvValue| {
         kv_string(mesh, "m_Name")
             .or_else(|| kv_string(mesh, "name"))
@@ -575,6 +647,9 @@ pub(crate) fn default_embedded_meshes<'a>(
         .iter()
         .enumerate()
         .filter_map(|(mesh_index, mesh)| {
+            if hidden_skins[mesh_index] {
+                return None;
+            }
             let name = name_of(mesh);
             let source_index = kv_usize(mesh, "m_nMeshIndex")
                 .or_else(|| kv_usize(mesh, "mesh_index"))
@@ -645,6 +720,7 @@ pub fn decode_embedded_model_glb_from_resource(
             .or_else(|| kv_usize(mesh, "mesh_index"))
             .unwrap_or(mesh_index)
     };
+    let hidden_skins = skin_set_hidden_meshes(res, meshes.len());
     let selected_meshes = match &mesh_groups {
         Some(_) => {
             let lod_masks = lod_group_masks(res);
@@ -652,6 +728,9 @@ pub fn decode_embedded_model_glb_from_resource(
                 .iter()
                 .enumerate()
                 .filter_map(|(mesh_index, mesh)| {
+                    if hidden_skins[mesh_index] {
+                        return None;
+                    }
                     let name = kv_string(mesh, "m_Name")
                         .or_else(|| kv_string(mesh, "name"))
                         .unwrap_or_else(|| "mesh".into());
@@ -789,6 +868,10 @@ pub fn model_mesh_bone_remap(res: &Resource, mesh_index: usize) -> Result<Option
     let Some(data) = res.block_bytes("DATA").map(crate::kv3::parse).transpose()? else {
         return Ok(None);
     };
+    mesh_bone_remap_from_data(&data, mesh_index)
+}
+
+fn mesh_bone_remap_from_data(data: &KvValue, mesh_index: usize) -> Result<Option<Vec<u16>>> {
     let starts = data
         .get("m_remappingTableStarts")
         .and_then(KvValue::as_array)
@@ -844,14 +927,20 @@ pub fn referenced_materials(res: &Resource) -> Vec<String> {
         return materials;
     };
 
+    let hidden_skins = skin_set_hidden_meshes(res, meshes.len());
     let mut selected_meshes = meshes
         .iter()
-        .filter(|mesh| {
+        .enumerate()
+        .filter(|(mesh_index, mesh)| {
+            if hidden_skins[*mesh_index] {
+                return false;
+            }
             let name = kv_string(mesh, "m_Name")
                 .or_else(|| kv_string(mesh, "name"))
                 .unwrap_or_else(|| "mesh".into());
             !is_lod_mesh(&name)
         })
+        .map(|(_, mesh)| mesh)
         .collect::<Vec<_>>();
     if selected_meshes.is_empty() {
         selected_meshes = meshes.iter().collect();

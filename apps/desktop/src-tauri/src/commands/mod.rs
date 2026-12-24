@@ -49,6 +49,7 @@ pub mod server_picker;
 pub mod server_profiles;
 pub mod shards;
 pub mod skin_bench;
+pub mod skin_sets;
 pub mod source_install;
 pub mod squads_hud;
 pub mod squads_overlay;

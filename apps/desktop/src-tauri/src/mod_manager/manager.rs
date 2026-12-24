@@ -1745,6 +1745,115 @@ mod tests {
     );
   }
 
+  #[test]
+  fn skin_set_purge_keeps_the_editable_set_for_other_profiles_and_retries() {
+    let game = game_dir();
+    let mut manager = test_manager(game.path());
+    let store = tempfile::tempdir().unwrap();
+    let id = "local-skinset-abc";
+    let saved = downloaded_mod(store.path(), id).join("skinset.json");
+    fs::write(&saved, b"editable").unwrap();
+
+    let default = manager.get_addons_path(None).unwrap();
+    let folder = "profiles/other";
+    let other = manager.get_addons_path(Some(folder)).unwrap();
+    fs::create_dir_all(other.path()).unwrap();
+    let mut enabled = ProfileVpkManifest::default();
+    write_owned_mod(
+      &default,
+      &mut enabled,
+      id,
+      ShardIndex::FIRST,
+      "pak01_dir.vpk",
+      b"enabled",
+    );
+    enabled.save(&default).unwrap();
+    let mut disabled = ProfileVpkManifest::default();
+    let filename = format!("{id}_skin.vpk");
+    fs::write(other.join(&filename), b"disabled").unwrap();
+    disabled.mark_disabled(id, vec![filename.clone()], vec!["skin.vpk".into()]);
+    disabled.save(&other).unwrap();
+
+    assert_eq!(
+      manager.skin_set_profiles(id).unwrap(),
+      vec![None, Some(folder.into())]
+    );
+    manager
+      .purge_mod_from(id.into(), vec![], None, store.path())
+      .unwrap();
+    assert!(!default.join("pak01_dir.vpk").exists());
+    assert!(
+      !ProfileVpkManifest::load(&default)
+        .unwrap()
+        .mods
+        .contains_key(id)
+    );
+    assert_eq!(fs::read(&saved).unwrap(), b"editable");
+    assert!(manager.delete_saved_skin_set(store.path(), id).is_err());
+    assert_eq!(fs::read(other.join(&filename)).unwrap(), b"disabled");
+    let manifest = other.join(".dmm.json");
+    let original = fs::read(&manifest).unwrap();
+    fs::write(&manifest, b"incomplete").unwrap();
+    assert!(
+      manager
+        .purge_mod_from(id.into(), vec![], Some(folder.into()), store.path())
+        .is_err()
+    );
+    assert!(manager.delete_saved_skin_set(store.path(), id).is_err());
+    assert_eq!(fs::read(&saved).unwrap(), b"editable");
+    assert_eq!(fs::read(other.join(&filename)).unwrap(), b"disabled");
+    fs::write(&manifest, original).unwrap();
+    assert_eq!(
+      manager.skin_set_profiles(id).unwrap(),
+      vec![Some(folder.into())]
+    );
+    manager
+      .purge_mod_from(id.into(), vec![], Some(folder.into()), store.path())
+      .unwrap();
+    assert!(!other.join(&filename).exists());
+    assert_eq!(fs::read(&saved).unwrap(), b"editable");
+    manager.delete_saved_skin_set(store.path(), id).unwrap();
+    assert!(!store.path().join(id).exists());
+  }
+
+  #[test]
+  fn skin_set_deletion_requires_readable_metadata_and_no_parked_files() {
+    let game = game_dir();
+    let manager = test_manager(game.path());
+    let store = tempfile::tempdir().unwrap();
+    let id = "local-skinset-abc";
+    let saved = downloaded_mod(store.path(), id);
+    let base = manager.get_addons_path(None).unwrap();
+    let manifest = base.join(".dmm.json");
+    fs::create_dir_all(&manifest).unwrap();
+    assert!(manager.delete_saved_skin_set(store.path(), id).is_err());
+    fs::remove_dir(&manifest).unwrap();
+    fs::write(base.join(format!("{id}_skin_set_dir.vpk")), b"parked").unwrap();
+    assert_eq!(manager.skin_set_profiles(id).unwrap(), vec![None]);
+    assert!(manager.delete_saved_skin_set(store.path(), id).is_err());
+    assert!(saved.is_dir());
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn skin_set_profiles_checks_linked_profiles_without_following_a_cycle() {
+    let game = game_dir();
+    let manager = test_manager(game.path());
+    let id = "local-skinset-abc";
+    let base = manager.get_addons_path(None).unwrap();
+    let linked = tempfile::tempdir().unwrap();
+    fs::create_dir_all(base.path()).unwrap();
+    std::os::unix::fs::symlink(linked.path(), base.join("profile_link")).unwrap();
+    std::os::unix::fs::symlink(base.path(), linked.path().join("cycle")).unwrap();
+    let mut manifest = ProfileVpkManifest::default();
+    manifest.mark_disabled(id, vec![format!("{id}_skin.vpk")], vec![]);
+    manifest.save(linked.path()).unwrap();
+    assert_eq!(
+      manager.skin_set_profiles(id).unwrap(),
+      vec![Some("profile_link".into())]
+    );
+  }
+
   /// A stale frontend `pak01_dir.vpk` used to resolve to shard 1 even when the
   /// target lived in shard 2, deleting another mod's file.
   #[test]

@@ -42,6 +42,10 @@ pub struct Skeleton {
     pub inverse_bind_matrices: Vec<[f32; 16]>,
 }
 
+pub(crate) fn skin_gate_slot(name: &str) -> Option<usize> {
+    name.strip_prefix("dmm_gate")?.parse().ok()
+}
+
 impl Skeleton {
     fn from_model_skeleton(value: &KvValue) -> Result<Self> {
         let names = required_array(value, "m_boneName")?;
@@ -64,9 +68,18 @@ impl Skeleton {
         let mut bones = Vec::with_capacity(bone_count);
         let mut model_bind_matrices = Vec::with_capacity(bone_count);
         for i in 0..bone_count {
+            let name = parse_string(&names[i])?;
             let bind_pos = source_vec3_to_gltf(parse_vec3(&positions[i])?);
             let bind_rot = source_quat_to_gltf(parse_quat(&rotations[i])?);
             let bind_scale = parse_scale(&scales[i])?;
+            // Mesh selection already hides inactive skins. Their zero-scale gates
+            // need an invertible transform only in the preview skeleton.
+            let (bind_pos, bind_scale) = if bind_scale == [0.; 3] && skin_gate_slot(&name).is_some()
+            {
+                ([0.; 3], [1.; 3])
+            } else {
+                (bind_pos, bind_scale)
+            };
             let parent = parse_i32(&parents[i])?;
             let local_bind_matrix = mat4_from_trs(bind_pos, bind_rot, bind_scale);
             let model_bind_matrix = if parent >= 0 {
@@ -82,7 +95,7 @@ impl Skeleton {
             };
             model_bind_matrices.push(model_bind_matrix);
             bones.push(Bone {
-                name: parse_string(&names[i])?,
+                name,
                 parent,
                 flags: flags
                     .and_then(|values| values.get(i))
@@ -454,4 +467,28 @@ pub(crate) fn invert_affine(matrix: &[f32; 16]) -> Result<[f32; 16]> {
         -((inv20 * tx) + (inv21 * ty) + (inv22 * tz)),
         1.0,
     ])
+}
+
+#[test]
+fn only_hidden_skin_gates_can_have_a_collapsed_bind_pose() {
+    use KvValue::{Array, Float, Int, Object, String};
+
+    let parse = |name: &str| {
+        let position = Array(vec![Float(0.), Float(0.), Float(-50_000.)]);
+        let rotation = Array(vec![Float(0.), Float(0.), Float(0.), Float(1.)]);
+        Skeleton::from_model_skeleton(&Object(
+            [
+                ("m_boneName".into(), Array(vec![String(name.into())])),
+                ("m_nParent".into(), Array(vec![Int(-1)])),
+                ("m_bonePosParent".into(), Array(vec![position])),
+                ("m_boneRotParent".into(), Array(vec![rotation])),
+                ("m_boneScaleParent".into(), Array(vec![Float(0.)])),
+            ]
+            .into(),
+        ))
+    };
+    let preview = parse("dmm_gate1").unwrap();
+    assert_eq!(preview.bones[0].bind_scale, [1.; 3]);
+    assert_eq!(preview.bones[0].bind_pos, [0.; 3]);
+    assert!(parse("root_motion").is_err());
 }

@@ -98,6 +98,7 @@ pub async fn purge_mod(
   guard_permit: Option<String>,
 ) -> Result<Option<KeptChoices>, Error> {
   crate::game_guard::ensure_game_idle_locked("purge_mod", guard_permit.as_deref())?;
+  let _set = super::skin_sets::lock_if_skin_set(&mod_id)?;
   let game_path = {
     let mod_manager = MANAGER.lock().unwrap();
     mod_manager.get_steam_manager().get_game_path().cloned()

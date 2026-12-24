@@ -80,6 +80,7 @@ import { BatchUpdateButton } from "@/components/my-mods/batch-update-button";
 import { ExportDialog } from "@/components/mod-interchange/export-dialog";
 import { AddModsMenu } from "@/components/mod-interchange/add-mods-menu";
 import { ConflictsPanel } from "@/components/my-mods/conflicts/conflicts-panel";
+import { SkinSetsPanel } from "@/components/my-mods/skin-sets/skin-sets-panel";
 import { MyModsEmptyState } from "@/components/my-mods/empty-state";
 import { ModOrderingDialog } from "@/components/my-mods/mod-ordering-dialog";
 import { ModHealthBanner } from "@/components/mod-health/mod-health-banner";
@@ -139,6 +140,7 @@ const PAGE_SIZE = 20;
 const LIBRARY_SEARCH_KEYS = ["name", "description", "author"];
 
 const CONFLICTS_TAB = "conflicts";
+const SKIN_SETS_TAB = "skin-sets";
 
 const MENU_HINT_MIN_MODS = 8;
 
@@ -149,7 +151,7 @@ const FIND_BROKEN_MOD_HINT_MIN_MODS = 6;
 
 const MODS_FOLDER_HINT_MIN_OPENS = 3;
 
-type LibraryTab = ModFilter | typeof CONFLICTS_TAB;
+type LibraryTab = ModFilter | typeof CONFLICTS_TAB | typeof SKIN_SETS_TAB;
 
 const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 
@@ -253,6 +255,8 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.GRID);
   const [activeTab, setActiveTab] = useState<LibraryTab>(ModFilter.All);
   const isConflictsTab = activeTab === CONFLICTS_TAB;
+  const isSkinSetsTab = activeTab === SKIN_SETS_TAB;
+  const isSpecialTab = isConflictsTab || isSkinSetsTab;
   const { groups: conflictGroups, statusByMod: conflictStatusByMod } =
     useProfileConflicts();
   const conflictCount = conflictGroups.length;
@@ -298,12 +302,7 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const toolbarAnchorRef = useRef<HTMLDivElement>(null);
-  useStuckAttribute(
-    scrollContainerRef,
-    toolbarAnchorRef,
-    toolbarRef,
-    mods.length > 0,
-  );
+  useStuckAttribute(scrollContainerRef, toolbarAnchorRef, toolbarRef, true);
   const toolbarSurfaceStyle = useThemeBackdropSurfaceStyle();
 
   const libraryQueryState = useMemo(
@@ -374,7 +373,9 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
 
     const statusFilteredMods = filterLibraryModsByStatus(
       filteredMods,
-      isConflictsTab ? ModFilter.All : activeTab,
+      activeTab === CONFLICTS_TAB || activeTab === SKIN_SETS_TAB
+        ? ModFilter.All
+        : activeTab,
     );
 
     // Search results keep relevance order unless the user picked a sort.
@@ -550,7 +551,7 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
   };
 
   useEffect(() => {
-    if (isConflictsTab || selectionBusy) return;
+    if (isSpecialTab || selectionBusy) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (
@@ -582,13 +583,7 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    activeProfileId,
-    isConflictsTab,
-    selecting,
-    selectionBusy,
-    visibleModIds,
-  ]);
+  }, [activeProfileId, isSpecialTab, selecting, selectionBusy, visibleModIds]);
 
   return (
     <div className='relative flex min-h-0 w-full flex-1 flex-col px-4'>
@@ -729,7 +724,7 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
                 disabled={
                   selecting ||
                   selectionBusy ||
-                  isConflictsTab ||
+                  isSpecialTab ||
                   displayMods.length === 0
                 }>
                 <SquareCheck className='h-4 w-4' />
@@ -851,31 +846,23 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
                 case ModFilter.Enabled:
                 case ModFilter.Disabled:
                 case CONFLICTS_TAB:
+                case SKIN_SETS_TAB:
                   setActiveTab(value);
-                  if (value === CONFLICTS_TAB) setSelection(null);
+                  if (value === CONFLICTS_TAB || value === SKIN_SETS_TAB)
+                    setSelection(null);
                   break;
               }
             }}>
-            {mods.length === 0 && (
-              <>
-                <VpkScanAlert
-                  unmatchedVpkCount={unmatchedVpkCount}
-                  unmatchedVpks={unmatchedVpks}
-                  isRefetching={isVpkScanRefetching}
-                  refetch={refetchVpkScan}
-                  activeProfileFolder={activeProfileFolder}
-                />
-                <MyModsEmptyState />
-              </>
-            )}
-            {mods.length > 0 && (
-              <div className='flex w-full flex-col gap-4'>
+            <div className='flex w-full flex-col gap-4'>
+              {mods.length > 0 && (
                 <ModHealthBanner profileFolder={activeProfileFolder} />
-                <div ref={toolbarAnchorRef} aria-hidden className='-mb-4' />
-                <div
-                  ref={toolbarRef}
-                  style={toolbarSurfaceStyle}
-                  className='sticky top-0 z-30 -my-3 flex w-full flex-col gap-3 border-b border-transparent px-px py-3 transition-colors duration-200 data-[stuck]:border-border/60 data-[stuck]:bg-background'>
+              )}
+              <div ref={toolbarAnchorRef} aria-hidden className='-mb-4' />
+              <div
+                ref={toolbarRef}
+                style={toolbarSurfaceStyle}
+                className='sticky top-0 z-30 -my-3 flex w-full flex-col gap-3 border-b border-transparent px-px py-3 transition-colors duration-200 data-[stuck]:border-border/60 data-[stuck]:bg-background'>
+                {mods.length > 0 && !isSkinSetsTab && (
                   <div className='min-w-0 overflow-visible [&_input]:border-border/70 [&_input]:bg-background/70 [&_input]:shadow-sm [&_input]:placeholder:text-muted-foreground/90 [&_input]:hover:border-border [&_input]:focus-visible:bg-background'>
                     <SearchBar
                       searchId='search'
@@ -906,38 +893,43 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
                       searchInputClassName='w-full'
                     />
                   </div>
-                  <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                    <TabsList className='h-auto min-h-9 max-w-full flex-wrap justify-start'>
-                      <TabsTrigger value={ModFilter.All}>
-                        {t("myMods.tabs.all")}
-                        <span className='ml-2 text-muted-foreground text-xs'>
-                          ({mods.length})
-                        </span>
-                      </TabsTrigger>
-                      <TabsTrigger value={ModFilter.Enabled}>
-                        {t("myMods.tabs.installed")}
-                        <span className='ml-2 text-muted-foreground text-xs'>
-                          ({enabledModsCount})
-                        </span>
-                      </TabsTrigger>
-                      <TabsTrigger value={ModFilter.Disabled}>
-                        {t("myMods.tabs.downloaded")}
-                        <span className='ml-2 text-muted-foreground text-xs'>
-                          ({disabledModsCount})
-                        </span>
-                      </TabsTrigger>
-                      <TabsTrigger value={CONFLICTS_TAB}>
-                        {hiddenModelCount > 0 ? (
-                          <TriangleAlert className='mr-2 h-4 w-4 text-amber-400' />
-                        ) : (
-                          <Layers className='mr-2 h-4 w-4' />
-                        )}
-                        {t("myMods.tabs.conflicts")}
-                        <span className='ml-2 text-muted-foreground text-xs'>
-                          ({conflictCount})
-                        </span>
-                      </TabsTrigger>
-                    </TabsList>
+                )}
+                <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                  <TabsList className='h-auto min-h-9 max-w-full flex-wrap justify-start'>
+                    <TabsTrigger value={ModFilter.All}>
+                      {t("myMods.tabs.all")}
+                      <span className='ml-2 text-muted-foreground text-xs'>
+                        ({mods.length})
+                      </span>
+                    </TabsTrigger>
+                    <TabsTrigger value={ModFilter.Enabled}>
+                      {t("myMods.tabs.installed")}
+                      <span className='ml-2 text-muted-foreground text-xs'>
+                        ({enabledModsCount})
+                      </span>
+                    </TabsTrigger>
+                    <TabsTrigger value={ModFilter.Disabled}>
+                      {t("myMods.tabs.downloaded")}
+                      <span className='ml-2 text-muted-foreground text-xs'>
+                        ({disabledModsCount})
+                      </span>
+                    </TabsTrigger>
+                    <TabsTrigger value={CONFLICTS_TAB}>
+                      {hiddenModelCount > 0 ? (
+                        <TriangleAlert className='mr-2 h-4 w-4 text-amber-400' />
+                      ) : (
+                        <Layers className='mr-2 h-4 w-4' />
+                      )}
+                      {t("myMods.tabs.conflicts")}
+                      <span className='ml-2 text-muted-foreground text-xs'>
+                        ({conflictCount})
+                      </span>
+                    </TabsTrigger>
+                    <TabsTrigger value={SKIN_SETS_TAB}>
+                      {t("myMods.tabs.skinSets")}
+                    </TabsTrigger>
+                  </TabsList>
+                  {mods.length > 0 && !isSkinSetsTab && (
                     <ToolbarGroup className='ml-auto'>
                       <SortSelect
                         onChange={setSortType}
@@ -959,95 +951,99 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
                         </>
                       )}
                     </ToolbarGroup>
-                  </div>
-                </div>
-
-                <div className='w-full'>
-                  <VpkScanAlert
-                    unmatchedVpkCount={unmatchedVpkCount}
-                    unmatchedVpks={unmatchedVpks}
-                    isRefetching={isVpkScanRefetching}
-                    refetch={refetchVpkScan}
-                    activeProfileFolder={activeProfileFolder}
-                  />
-                </div>
-
-                {!isConflictsTab && totalPages > 1 && (
-                  <ModsPagination
-                    className='mb-4'
-                    onPageChange={handlePageChange}
-                    page={page}
-                    totalPages={totalPages}
-                  />
-                )}
-
-                {!isConflictsTab && displayMods.length === 0 && (
-                  <Empty className='py-12'>
-                    <EmptyHeader>
-                      <EmptyMedia variant='default'>
-                        <MagnifyingGlass className='h-16 w-16' />
-                      </EmptyMedia>
-                      <EmptyTitle>{t("mods.noModsFound")}</EmptyTitle>
-                      <EmptyDescription>
-                        {t("mods.noModsMatchFilters")}
-                      </EmptyDescription>
-                      <EmptyDescription className='text-xs'>
-                        {t("mods.emptyClearFilters")}
-                      </EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                )}
-
-                {displayMods.length > 0 &&
-                  [ModFilter.All, ModFilter.Enabled, ModFilter.Disabled].map(
-                    (filterValue) => (
-                      <TabsContent
-                        key={filterValue}
-                        className='mt-0'
-                        value={filterValue}>
-                        <ModsList
-                          scrollRef={
-                            paginationEnabled ? undefined : scrollContainerRef
-                          }
-                          onSelectMod={toggleSelection}
-                          selection={modsListSelection}
-                          groupActions={{
-                            busy: selectionBusy,
-                            enable: enableAll,
-                            disable: disableAll,
-                          }}
-                          mods={visibleMods}
-                          allMods={displayMods}
-                          revealMatches={query.trim().length > 0}
-                          showEmptyGroups={page === 0 && !query.trim()}
-                          conflictStatusByMod={conflictStatusByMod}
-                          onShowConflicts={showConflicts}
-                          viewMode={viewMode}
-                          healthById={healthById}
-                          contextMenuHint={
-                            mods.length >= CONTEXT_MENU_HINT_MIN_MODS
-                          }
-                        />
-                      </TabsContent>
-                    ),
                   )}
-
-                <TabsContent className='mt-0' value={CONFLICTS_TAB}>
-                  <ConflictsPanel visibleModIds={visibleModIds} />
-                </TabsContent>
-
-                {!isConflictsTab &&
-                  displayMods.length > 0 &&
-                  totalPages > 1 && (
-                    <ModsPagination
-                      className='mt-6 pb-4'
-                      onPageChange={handlePageChange}
-                      page={page}
-                      totalPages={totalPages}
-                    />
-                  )}
+                </div>
               </div>
-            )}
+
+              <div className='w-full'>
+                <VpkScanAlert
+                  unmatchedVpkCount={unmatchedVpkCount}
+                  unmatchedVpks={unmatchedVpks}
+                  isRefetching={isVpkScanRefetching}
+                  refetch={refetchVpkScan}
+                  activeProfileFolder={activeProfileFolder}
+                />
+              </div>
+
+              {mods.length === 0 && !isSpecialTab && <MyModsEmptyState />}
+
+              {mods.length > 0 && !isSpecialTab && totalPages > 1 && (
+                <ModsPagination
+                  className='mb-4'
+                  onPageChange={handlePageChange}
+                  page={page}
+                  totalPages={totalPages}
+                />
+              )}
+
+              {mods.length > 0 && !isSpecialTab && displayMods.length === 0 && (
+                <Empty className='py-12'>
+                  <EmptyHeader>
+                    <EmptyMedia variant='default'>
+                      <MagnifyingGlass className='h-16 w-16' />
+                    </EmptyMedia>
+                    <EmptyTitle>{t("mods.noModsFound")}</EmptyTitle>
+                    <EmptyDescription>
+                      {t("mods.noModsMatchFilters")}
+                    </EmptyDescription>
+                    <EmptyDescription className='text-xs'>
+                      {t("mods.emptyClearFilters")}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+
+              {displayMods.length > 0 &&
+                [ModFilter.All, ModFilter.Enabled, ModFilter.Disabled].map(
+                  (filterValue) => (
+                    <TabsContent
+                      key={filterValue}
+                      className='mt-0'
+                      value={filterValue}>
+                      <ModsList
+                        scrollRef={
+                          paginationEnabled ? undefined : scrollContainerRef
+                        }
+                        onSelectMod={toggleSelection}
+                        selection={modsListSelection}
+                        groupActions={{
+                          busy: selectionBusy,
+                          enable: enableAll,
+                          disable: disableAll,
+                        }}
+                        mods={visibleMods}
+                        allMods={displayMods}
+                        revealMatches={query.trim().length > 0}
+                        showEmptyGroups={page === 0 && !query.trim()}
+                        conflictStatusByMod={conflictStatusByMod}
+                        onShowConflicts={showConflicts}
+                        viewMode={viewMode}
+                        healthById={healthById}
+                        contextMenuHint={
+                          mods.length >= CONTEXT_MENU_HINT_MIN_MODS
+                        }
+                      />
+                    </TabsContent>
+                  ),
+                )}
+
+              <TabsContent className='mt-0' value={CONFLICTS_TAB}>
+                <ConflictsPanel visibleModIds={visibleModIds} />
+              </TabsContent>
+
+              <TabsContent className='mt-0' value={SKIN_SETS_TAB}>
+                <SkinSetsPanel />
+              </TabsContent>
+
+              {!isSpecialTab && displayMods.length > 0 && totalPages > 1 && (
+                <ModsPagination
+                  className='mt-6 pb-4'
+                  onPageChange={handlePageChange}
+                  page={page}
+                  totalPages={totalPages}
+                />
+              )}
+            </div>
           </Tabs>
           {batchUpdate && (
             <BatchUpdateDialog

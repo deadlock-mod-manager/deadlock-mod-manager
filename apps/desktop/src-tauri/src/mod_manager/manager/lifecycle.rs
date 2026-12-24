@@ -1,5 +1,6 @@
 use super::model_conflict_switch::ConflictPolicy;
 use super::*;
+use crate::mod_manager::mods_store::SKIN_SET_PREFIX;
 
 impl ModManager {
   pub fn install_mod(
@@ -413,6 +414,79 @@ impl ModManager {
     Ok(())
   }
 
+  /// Inspect manifests without hydrating or repairing any profile before confirmation.
+  pub(crate) fn skin_set_profiles(&self, mod_id: &str) -> Result<Vec<Option<String>>, Error> {
+    let root = self.get_addons_path(None)?;
+    let mut profiles = Vec::new();
+    if !root.path().try_exists()? {
+      return Ok(profiles);
+    }
+    let prefix = format!("{mod_id}_");
+    let mut pending = vec![(root.path().to_owned(), true)];
+    while let Some((path, descend)) = pending.pop() {
+      let mut has_prefixed_file = false;
+      for entry in std::fs::read_dir(&path)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if descend && kind.is_dir() {
+          pending.push((entry.path(), true));
+        } else if descend && kind.is_symlink() && std::fs::metadata(entry.path())?.is_dir() {
+          // A linked profile can own a manifest, but following its children can loop.
+          pending.push((entry.path(), false));
+        } else if entry
+          .file_name()
+          .to_str()
+          .is_some_and(|name| name.starts_with(&prefix) && name.ends_with(".vpk"))
+        {
+          has_prefixed_file = true;
+        }
+      }
+      let manifest = ProfileVpkManifest::load(&path)?;
+      if !manifest.mods.contains_key(mod_id) {
+        if !has_prefixed_file {
+          continue;
+        }
+        // An interrupted install can leave a disabled VPK before the manifest is saved.
+        let base = ProfileBase::new(&path)?;
+        let claimed = Self::vpk_paths_claimed_by_others(mod_id, &manifest, &base);
+        if self
+          .unclaimed_prefixed_vpks(mod_id, &base, &claimed)?
+          .is_empty()
+        {
+          continue;
+        }
+      }
+      let folder = path
+        .strip_prefix(root.path())
+        .map_err(|e| Error::InvalidInput(e.to_string()))?;
+      profiles.push(if folder.as_os_str().is_empty() {
+        None
+      } else {
+        let folder = folder
+          .to_str()
+          .ok_or_else(|| Error::InvalidInput("Invalid skin set profile path.".into()))?;
+        Some(folder.replace(std::path::MAIN_SEPARATOR, "/"))
+      });
+    }
+    profiles.sort();
+    Ok(profiles)
+  }
+
+  // Recheck under the manager lock in case an installation appeared after confirmation.
+  pub(crate) fn delete_saved_skin_set(&self, store: &Path, mod_id: &str) -> Result<(), Error> {
+    Self::ensure_safe_mod_id(mod_id)?;
+    if !self.skin_set_profiles(mod_id)?.is_empty() {
+      return Err(Error::InvalidInput(
+        "This skin set is still installed in a profile. Try deleting it again.".into(),
+      ));
+    }
+    let dir = store.join(mod_id);
+    if dir.try_exists()? {
+      self.filesystem.remove_directory_recursive(&dir)?;
+    }
+    Ok(())
+  }
+
   /// Returns the choices the player made for the mod in this profile, for a
   /// reinstall to give back, or `None` when the profile had no entry for it.
   pub fn purge_mod(
@@ -464,13 +538,15 @@ impl ModManager {
 
     self.mod_repository.remove_mod(&mod_id);
 
-    let user_mod_dir = mods_path.join(&mod_id);
-
-    if user_mod_dir.exists() {
-      log::info!("Removing user-mod folder: {user_mod_dir:?}");
-      self.filesystem.remove_directory_recursive(&user_mod_dir)?;
-    } else {
-      log::warn!("User-mod folder not found, skipping: {user_mod_dir:?}");
+    // Only Delete set owns the shared configuration, even after the last profile detaches.
+    if !mod_id.starts_with(SKIN_SET_PREFIX) {
+      let user_mod_dir = mods_path.join(&mod_id);
+      if user_mod_dir.exists() {
+        log::info!("Removing user-mod folder: {user_mod_dir:?}");
+        self.filesystem.remove_directory_recursive(&user_mod_dir)?;
+      } else {
+        log::warn!("User-mod folder not found, skipping: {user_mod_dir:?}");
+      }
     }
 
     #[cfg(feature = "plugins")]
