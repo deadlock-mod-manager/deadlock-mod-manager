@@ -13,6 +13,7 @@ use crate::app_runtime::AppHandle;
 use crate::errors::Error;
 use crate::mod_manager::ModFileTree;
 use crate::mod_manager::filesystem_helper::FileSystemHelper;
+use crate::mod_manager::paks;
 use crate::mod_manager::perf_config::staging as perf_staging;
 use crate::mod_manager::perf_config::types::{ConfigFoundEvent, ImportVariant};
 use downloader::{
@@ -992,6 +993,7 @@ impl DownloadManager {
               .and_then(|name| name.to_str())
               .ok_or_else(|| Error::InvalidInput("VPK filename is invalid".into()))?;
             if is_selected {
+              paks::ensure_complete(&[downloaded_file])?;
               slots.push(Slot::Loose(downloaded_file.clone(), prepared_files.len()));
             }
             prepared_files.push(crate::mod_manager::file_tree::ModFile {
@@ -1101,6 +1103,7 @@ impl DownloadManager {
           }
         };
 
+        paks::ensure_complete(&selected_paths)?;
         // Each archive's temp dir is gone before the names are known, so
         // selected files wait under their index in the tree.
         for mut file in extracted_tree.files {
@@ -1234,8 +1237,20 @@ impl DownloadManager {
   ) -> Result<tempfile::TempDir, Error> {
     let directory = tempfile::Builder::new().prefix(prefix).tempdir_in(target)?;
     crate::mod_manager::archive_extractor::ArchiveExtractor::new()
-      .extract_archive(archive, directory.path())?;
+      .extract_mod(archive, directory.path())?;
     Ok(directory)
+  }
+
+  /// The selection without the entries `paks::tidy` took out of this
+  /// extraction, which would otherwise count as missing files.
+  fn tidied_selection(selection: &ModFileTree, extracted: &ModFileTree) -> ModFileTree {
+    paks::tidy_selection(selection, |listed| {
+      let file = extracted
+        .files
+        .iter()
+        .find(|file| Self::lists_by_path(listed, file))?;
+      Some(file.size)
+    })
   }
 
   fn apply_component_plan(
@@ -1244,6 +1259,7 @@ impl DownloadManager {
   ) -> Result<(), Error> {
     let selection =
       selection.ok_or_else(|| Error::InvalidInput("Missing native component selection".into()))?;
+    let selection = Self::tidied_selection(selection, tree);
     for requested in selection.files.iter().filter(|file| file.is_selected) {
       if tree
         .files
@@ -1274,7 +1290,7 @@ impl DownloadManager {
   ) -> Result<(), Error> {
     let selection =
       selection.ok_or_else(|| Error::InvalidInput("Missing native component selection".into()))?;
-    if selection
+    if Self::tidied_selection(selection, tree)
       .files
       .iter()
       .filter(|file| file.is_selected)
@@ -1298,6 +1314,7 @@ impl DownloadManager {
     archive: &str,
   ) -> bool {
     selection.is_some_and(|selection| {
+      let selection = Self::tidied_selection(selection, tree);
       let selected: Vec<_> = selection
         .files
         .iter()
@@ -1810,7 +1827,7 @@ impl DownloadManager {
       let extraction_result = tokio::time::timeout(
         EXTRACTION_TIMEOUT,
         tokio::task::spawn_blocking(move || {
-          ArchiveExtractor::new().extract_archive(&archive_path, &extract_target)
+          ArchiveExtractor::new().extract_mod(&archive_path, &extract_target)
         }),
       )
       .await;
@@ -1943,7 +1960,9 @@ impl DownloadManager {
     )
     .await?;
     for (extracted_dir, file_path) in &unanalyzed_archives {
-      vpk_manager.copy_vpks_with_prefix(extracted_dir, &destination_path, &task.mod_id)?;
+      vpk_manager
+        .copy_vpks_with_prefix(extracted_dir, &destination_path, &task.mod_id, None)
+        .inspect_err(|_| remove_scratch_paths(&written))?;
       persist_prefixed_import(
         &destination_path,
         &task.mod_id,
@@ -1971,11 +1990,12 @@ impl DownloadManager {
         if let Some(shared) = &task.file_tree {
           Self::adopt_names_by_path(&mut aggregated_tree, shared);
         }
-        vpk_manager.place_selected_vpks_with_prefix(
+        Self::place_extracted(
           &extraction_root,
           &destination_path,
           &task.mod_id,
           &aggregated_tree,
+          &written,
         )?;
         // Rescanned: the entry is replaced whole, and archives whose analysis
         // failed were copied separately.
@@ -1986,11 +2006,12 @@ impl DownloadManager {
         )?;
       } else {
         if !needs_selection {
-          let placed = vpk_manager.place_selected_vpks_with_prefix(
+          let placed = Self::place_extracted(
             &extraction_root,
             &destination_path,
             &task.mod_id,
             &aggregated_tree,
+            &written,
           )?;
           persist_prefixed_import(&destination_path, &task.mod_id, placed)?;
           for file_path in downloaded_files {
@@ -2035,6 +2056,21 @@ impl DownloadManager {
       task.mod_id
     );
     Ok(())
+  }
+
+  /// Places the selected files of an extraction, or removes the `written`
+  /// scratch paths if it can't. Profiles share the mod's folder, and a leftover
+  /// extraction there takes the place of files another profile already has.
+  fn place_extracted(
+    extraction_root: &std::path::Path,
+    destination_path: &std::path::Path,
+    mod_id: &str,
+    tree: &ModFileTree,
+    written: &[PathBuf],
+  ) -> Result<Vec<String>, Error> {
+    crate::mod_manager::vpk_manager::VpkManager::new()
+      .place_selected_vpks_with_prefix(extraction_root, destination_path, mod_id, tree)
+      .inspect_err(|_| remove_scratch_paths(written))
   }
 
   /// Copies performance configs (gameinfo.gi, autoexec, video.txt) out of the
@@ -2743,6 +2779,37 @@ mod tests {
   }
 
   #[test]
+  fn a_refused_download_does_not_block_a_profile_that_has_the_mod() {
+    let store = tempfile::tempdir().unwrap();
+    let extracted = store.path().join("42/extracted");
+    let archive = store.path().join("42/pack.zip");
+    std::fs::create_dir_all(extracted.join("pack.zip")).unwrap();
+    std::fs::write(extracted.join("pack.zip/skin_dir.vpk"), b"no pak").unwrap();
+    std::fs::write(&archive, b"archive").unwrap();
+    let selection = tree(vec![file("pack.zip", "pack.zip/skin_dir.vpk", true)]);
+    let importing = tempfile::tempdir().unwrap();
+    let refused = DownloadManager::place_extracted(
+      &extracted,
+      importing.path(),
+      "42",
+      &selection,
+      &[extracted.clone(), archive],
+    );
+    assert!(matches!(refused, Err(Error::ModInvalid(_))));
+
+    let installed = tempfile::tempdir().unwrap();
+    std::fs::write(installed.path().join("42_skin_dir.vpk"), b"1").unwrap();
+    crate::mod_manager::ModManager::copy_selected_vpks_from(
+      store.path(),
+      installed.path(),
+      "42",
+      &selection,
+      &|_, _, _| Ok(()),
+    )
+    .unwrap();
+  }
+
+  #[test]
   fn a_cancel_stays_refused_until_the_caller_installs_the_prepared_update() {
     let installing = InstallingUpdates::default();
     let update = QueuedDownload {
@@ -3059,6 +3126,26 @@ mod tests {
       Some(&saved),
       "pack.zip"
     ));
+  }
+
+  #[test]
+  fn native_updates_accept_choices_an_extraction_no_longer_holds() {
+    let saved = tree(vec![
+      file("pack.zip", "pack.zip/__MACOSX/red/._skin_dir.vpk", true),
+      file("pack.zip", "pack.zip/red/skin_000.vpk", true),
+      file("pack.zip", "pack.zip/red/skin_dir.vpk", true),
+    ]);
+    let mut extracted = tree(vec![file("pack.zip", "red/skin_dir.vpk", true)]);
+    assert!(!DownloadManager::native_manual_choice_missing(
+      &extracted,
+      Some(&saved),
+      "pack.zip"
+    ));
+    DownloadManager::apply_component_plan(&mut extracted, Some(&saved)).unwrap();
+    DownloadManager::validate_component_plan_complete(&extracted, Some(&saved)).unwrap();
+
+    let mut without_the_pak = tree(vec![file("pack.zip", "blue/skin_dir.vpk", true)]);
+    assert!(DownloadManager::apply_component_plan(&mut without_the_pak, Some(&saved)).is_err());
   }
 
   #[test]

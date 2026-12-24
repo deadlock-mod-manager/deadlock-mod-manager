@@ -80,6 +80,12 @@ impl ArchiveExtractor {
     self.validate_extracted_files(output_dir)
   }
 
+  /// Extract a mod's archive and tidy its VPKs (see `paks::tidy`).
+  pub fn extract_mod(&self, archive_path: &Path, output_dir: &Path) -> Result<(), Error> {
+    self.extract_archive(archive_path, output_dir)?;
+    crate::mod_manager::paks::tidy(output_dir)
+  }
+
   /// Resolve an archive entry name into a path inside `output_dir`.
   fn sanitize_path(&self, entry_name: &str, output_dir: &Path) -> Result<PathBuf, Error> {
     let resolved = output_dir.join(relative_entry_path(entry_name)?);

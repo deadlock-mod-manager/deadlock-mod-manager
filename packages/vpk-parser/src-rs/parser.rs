@@ -24,6 +24,15 @@ pub struct VpkParser {
     cursor: usize,
 }
 
+/// A VPK's directory together with the bytes it was read from.
+pub(crate) struct StoredDirectory {
+    /// The header and directory tree.
+    pub bytes: Vec<u8>,
+    pub header: VpkHeader,
+    /// Each entry with the offset of its record in `bytes`.
+    pub entries: Vec<(usize, VpkEntry)>,
+}
+
 impl VpkParser {
     pub fn new(buffer: Vec<u8>) -> Self {
         Self { buffer, cursor: 0 }
@@ -84,6 +93,23 @@ impl VpkParser {
             ..options
         };
         parser.build_parsed(header, entries, hashes, options)
+    }
+
+    pub(crate) fn parse_stored_directory(file: &mut File) -> Result<StoredDirectory> {
+        let mut parser = Self::new(Self::read_directory_bytes(file, None)?);
+        let header = parser.parse_header()?;
+        let tree_start = parser.cursor;
+        let tree_length = header.tree_length as usize;
+        let mut entries = Vec::new();
+        parser.walk_directory_tree(tree_start, tree_length, false, |record, entry, _| {
+            entries.push((record, entry));
+        })?;
+        parser.buffer.truncate(tree_start + tree_length);
+        Ok(StoredDirectory {
+            bytes: parser.buffer,
+            header,
+            entries,
+        })
     }
 
     fn parse_directory_of(
@@ -231,7 +257,7 @@ impl VpkParser {
         tree_length: usize,
     ) -> Result<Vec<VpkEntry>> {
         let mut entries = Vec::new();
-        self.walk_directory_tree(tree_start, tree_length, false, |entry, _| {
+        self.walk_directory_tree(tree_start, tree_length, false, |_, entry, _| {
             entries.push(entry);
         })?;
         Ok(entries)
@@ -243,7 +269,7 @@ impl VpkParser {
         tree_length: usize,
     ) -> Result<Vec<(VpkEntry, Vec<u8>)>> {
         let mut entries = Vec::new();
-        self.walk_directory_tree(tree_start, tree_length, true, |entry, preload| {
+        self.walk_directory_tree(tree_start, tree_length, true, |_, entry, preload| {
             entries.push((entry, preload));
         })?;
         Ok(entries)
@@ -254,7 +280,7 @@ impl VpkParser {
         tree_start: usize,
         tree_length: usize,
         read_preload: bool,
-        mut on_entry: impl FnMut(VpkEntry, Vec<u8>),
+        mut on_entry: impl FnMut(usize, VpkEntry, Vec<u8>),
     ) -> Result<()> {
         let tree_end = tree_start
             .checked_add(tree_length)
@@ -299,6 +325,7 @@ impl VpkParser {
                                 MAX_ENTRY_METADATA_BYTES >> 20
                             ),
                         })?;
+                    let record = self.cursor;
                     let entry = self.parse_entry(&ext, &path, &filename)?;
                     let preload_len = usize::from(entry.preload_bytes);
                     let end = self.cursor + preload_len;
@@ -317,7 +344,7 @@ impl VpkParser {
                         Vec::new()
                     };
                     self.cursor = end;
-                    on_entry(entry, preload);
+                    on_entry(record, entry, preload);
                 }
             }
         }

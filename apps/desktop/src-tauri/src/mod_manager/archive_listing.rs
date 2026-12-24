@@ -2,6 +2,7 @@ use crate::errors::Error;
 use crate::mod_manager::archive_extractor::{
   extraction_budget, is_zip_directory, relative_entry_path, too_large,
 };
+use crate::mod_manager::paks::is_mac_file;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -11,13 +12,14 @@ use std::path::{Path, PathBuf};
 /// anything near that to an extraction.
 const MAX_LISTED_PATH_BYTES: usize = 512;
 
-/// The files an archive would extract and their sizes, read from its index
-/// without writing anything. Refuses what extraction refuses: unsafe names,
-/// and declared sizes past the extraction budget.
+/// The files `extract_mod` would leave of an archive and their sizes, read
+/// from its index without writing anything. Refuses what extraction refuses:
+/// unsafe names, and declared sizes past the extraction budget.
 ///
 /// `None` means only an extraction can tell which files land on disk: RAR,
-/// whose links `unrar` can't tell apart from files, and names a filesystem
-/// may merge or rewrite (see `is_plain_listing`).
+/// whose links `unrar` can't tell apart from files, names a filesystem may
+/// merge or rewrite (see `is_plain_listing`), and split VPKs, whose parts get
+/// joined.
 pub fn list_files(archive_path: &Path) -> Result<Option<Vec<(PathBuf, u64)>>, Error> {
   let entries = match archive_path.extension().and_then(|e| e.to_str()) {
     Some("zip") => list_zip(archive_path)?,
@@ -38,7 +40,11 @@ pub fn list_files(archive_path: &Path) -> Result<Option<Vec<(PathBuf, u64)>>, Er
       files.push((path, entry.size));
     }
   }
-  if !is_plain_listing(&files, &folders) {
+  if !is_plain_listing(&files, &folders)
+    || files
+      .iter()
+      .any(|(path, _)| vpk_parser::part_index(path).is_some())
+  {
     return Ok(None);
   }
 
@@ -50,6 +56,7 @@ pub fn list_files(archive_path: &Path) -> Result<Option<Vec<(PathBuf, u64)>>, Er
     return Err(too_large().into());
   }
 
+  files.retain(|(path, _)| !is_mac_file(path));
   Ok(Some(files))
 }
 

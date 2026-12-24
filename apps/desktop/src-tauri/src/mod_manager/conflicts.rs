@@ -457,7 +457,10 @@ pub(crate) fn activation_model_conflicts(
         Ok(tree) => tree,
         // Missing archives cannot load; launch validation reports them separately.
         Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => continue,
-        Err(error) => return Err(error),
+        Err(error) => {
+          log::warn!("Skipping unreadable VPK {}: {error}", vpk.display());
+          continue;
+        }
       };
       if tree.iter().any(|(path, crc)| {
         models

@@ -13,7 +13,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { syncInstalledVpksFromManifest } from "@/lib/mods/sync-installed-vpks";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import type { KeptChoices } from "@/types/generated/KeptChoices";
-import { isTauriError } from "@/types/tauri";
+import { type ErrorKind, isTauriError } from "@/types/tauri";
 import { usePersistedStore } from "@/lib/store";
 import type {
   InstallableMod,
@@ -30,6 +30,11 @@ export type InstallWithCollectionOptions = InstallAnalyticsOptions & {
   onFileTreeAnalyzed?: (mod: LocalMod, fileTree: ModFileTree) => void;
   /** Cancel instead of opening the file selector, for batch installs. */
   skipFileSelection?: boolean;
+  /**
+   * Called when a selection the user wasn't asked about can't be used, just
+   * before the file selector opens on it. Without it, the install fails.
+   */
+  onSelectionRefused?: (mod: LocalMod, error: ErrorKind) => void;
   /** Restore only combinations from the diagnostic session's original setup. */
   bisectOriginalEnabled?: string[];
   /** Mods the user already chose to keep alongside this one. */
@@ -81,10 +86,23 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
   const [currentOptions, setCurrentOptions] =
     useState<InstallWithCollectionOptions | null>(null);
 
+  const openFileSelector = (
+    mod: LocalMod,
+    options: InstallWithCollectionOptions,
+    fileTree: ModFileTree,
+  ) => {
+    setCurrentMod(mod);
+    setCurrentOptions(options);
+    setCurrentFileTree(fileTree);
+    setShowFileSelector(true);
+    setIsAnalyzing(false);
+  };
+
   const performInstallation = async (
     mod: LocalMod,
     options: InstallWithCollectionOptions,
     fileTree?: ModFileTree,
+    selectedAutomatically = false,
   ): Promise<InstallableMod | null> => {
     try {
       logger
@@ -153,6 +171,18 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
         .withMetadata({ modId: mod.remoteId })
         .withError(error)
         .error("Installation failed");
+
+      if (
+        selectedAutomatically &&
+        fileTree &&
+        options.onSelectionRefused &&
+        isTauriError(error) &&
+        error.kind === "modInvalid"
+      ) {
+        options.onSelectionRefused(mod, error);
+        openFileSelector(mod, options, fileTree);
+        return null;
+      }
 
       options.onError(
         mod,
@@ -228,7 +258,12 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
 
             // Installed VPKs have pakXX names. The stored tree retains the
             // original names and selection; renumbered paths cannot recover it.
-            return await performInstallation(mod, options, previousSelection);
+            return await performInstallation(
+              mod,
+              options,
+              previousSelection,
+              true,
+            );
           }
 
           // The variant picked in the download dialog already answers this
@@ -252,6 +287,7 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
               mod,
               options,
               downloadTimeSelection,
+              true,
             );
           }
 
@@ -268,12 +304,7 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
             })
             .info("Mod has multiple files, showing file selector dialog");
 
-          // Store mod and options for dialog callbacks
-          setCurrentMod(mod);
-          setCurrentOptions(options);
-          setCurrentFileTree(mod.installedFileTree);
-          setShowFileSelector(true);
-          setIsAnalyzing(false);
+          openFileSelector(mod, options, mod.installedFileTree);
 
           // Return null - installation will proceed after user confirms selection
           return null;
@@ -338,6 +369,7 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
               mod,
               options,
               downloadTimeSelection,
+              true,
             );
           }
 
@@ -354,12 +386,7 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
             })
             .info("Mod has multiple files, showing file selector dialog");
 
-          // Store mod and options for dialog callbacks
-          setCurrentMod(mod);
-          setCurrentOptions(options);
-          setCurrentFileTree(fileTree);
-          setShowFileSelector(true);
-          setIsAnalyzing(false);
+          openFileSelector(mod, options, fileTree);
 
           // Return null - installation will proceed after user confirms selection
           return null;

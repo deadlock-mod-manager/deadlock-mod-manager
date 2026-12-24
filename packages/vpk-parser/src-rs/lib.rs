@@ -1,4 +1,5 @@
 mod error;
+mod layout;
 mod parser;
 mod types;
 
@@ -8,6 +9,7 @@ use std::path::Path;
 use std::slice;
 
 pub use error::{Result, VpkError};
+pub use layout::{VpkLayout, is_part_of, part_index};
 pub use parser::VpkParser;
 pub use types::*;
 

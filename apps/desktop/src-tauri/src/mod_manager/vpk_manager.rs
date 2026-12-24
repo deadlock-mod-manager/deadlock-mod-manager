@@ -88,11 +88,18 @@ impl Default for VpkManager {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::mod_manager::paks::test_paks::pak;
   use crate::mod_manager::vpk_manager::MissingVpkPolicy;
   use std::fs;
 
   fn write_vpk(addons_path: &std::path::Path, name: &str) {
     fs::write(addons_path.join(name), b"test vpk").unwrap();
+  }
+
+  fn cut_short(contents: &[u8]) -> Vec<u8> {
+    let mut vpk = pak(contents);
+    vpk.pop();
+    vpk
   }
 
   /// `ProfileBase` only accepts `citadel/addons`-rooted paths, so tests that
@@ -127,7 +134,7 @@ mod tests {
       let archive_name = format!("{variant}.zip");
       let extracted = extraction_root.join(&archive_name);
       fs::create_dir_all(&extracted).unwrap();
-      fs::write(extracted.join("pak01_dir.vpk"), variant).unwrap();
+      fs::write(extracted.join("pak01_dir.vpk"), pak(variant.as_bytes())).unwrap();
       for mut file in FileTreeAnalyzer::new()
         .get_file_tree_from_extracted(&extracted, &archive_name)
         .unwrap()
@@ -165,8 +172,8 @@ mod tests {
       ]
     );
     assert_eq!(
-      fs::read_to_string(addons_path.join("123_pak01-gold_dir.vpk")).unwrap(),
-      "Gold"
+      fs::read(addons_path.join("123_pak01-gold_dir.vpk")).unwrap(),
+      pak(b"Gold")
     );
     assert!(!extraction_root.join("Gold.zip/pak01_dir.vpk").exists());
   }
@@ -188,6 +195,48 @@ mod tests {
     placed.sort();
 
     assert_eq!(placed, ["123_pak01-blue_dir.vpk", "123_pak01-red_dir.vpk"]);
+  }
+
+  #[test]
+  fn a_damaged_variant_only_blocks_an_install_that_picks_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let (extraction_root, addons_path, mut tree) = extract_variants(&temp, &["Red", "Blue"]);
+    let blue = extraction_root.join("Blue.zip/pak01_dir.vpk");
+    fs::write(blue, cut_short(b"Blue")).unwrap();
+    let place = |tree: &crate::mod_manager::file_tree::ModFileTree| {
+      VpkManager::new().place_selected_vpks_with_prefix(&extraction_root, &addons_path, "123", tree)
+    };
+
+    assert!(matches!(place(&tree), Err(Error::ModInvalid(_))));
+    assert_eq!(fs::read_dir(&addons_path).unwrap().count(), 0);
+
+    tree.files[1].is_selected = false;
+    assert_eq!(place(&tree).unwrap(), ["123_pak01-red_dir.vpk"]);
+  }
+
+  /// Files kept by an older version, or imported from another mod manager,
+  /// can hold damaged variants the player never picked.
+  #[test]
+  fn restoring_a_mod_leaves_out_damaged_variants_it_does_not_use() {
+    let kept = tempfile::tempdir().unwrap();
+    let addons = tempfile::tempdir().unwrap();
+    fs::write(kept.path().join("blue_dir.vpk"), cut_short(b"Blue")).unwrap();
+    fs::write(kept.path().join("green_dir.vpk"), pak(b"Green")).unwrap();
+    fs::write(kept.path().join("red_dir.vpk"), pak(b"Red")).unwrap();
+    let restore = |selected: &str| {
+      let tree = crate::mod_manager::file_tree::ModFileTree::from_options(
+        &["blue_dir.vpk", "green_dir.vpk", "red_dir.vpk"].map(String::from),
+        &std::collections::HashSet::from([selected.to_string()]),
+      );
+      VpkManager::new().copy_vpks_with_prefix(kept.path(), addons.path(), "123", Some(&tree))
+    };
+
+    // Manage files can only switch to Green if it is parked here too.
+    assert_eq!(
+      restore("red_dir.vpk").unwrap(),
+      ["123_green_dir.vpk", "123_red_dir.vpk"]
+    );
+    assert!(matches!(restore("blue_dir.vpk"), Err(Error::ModInvalid(_))));
   }
 
   #[test]
@@ -250,7 +299,7 @@ mod tests {
     fs::create_dir_all(&source).unwrap();
     fs::create_dir_all(&addons_path).unwrap();
     for name in extracted {
-      fs::write(source.join(name), name).unwrap();
+      fs::write(source.join(name), pak(name.as_bytes())).unwrap();
     }
     let files: Vec<ModFile> = listed
       .iter()

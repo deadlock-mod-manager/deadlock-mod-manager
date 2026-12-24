@@ -117,6 +117,8 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setModStatus(m.remoteId, ModStatus.Downloaded);
           onOutcome({ kind: "cancelled" });
         },
+        onSelectionRefused: (m, error) =>
+          showOutcome(m, { kind: "failed", reason: error.message }),
       });
     },
     [

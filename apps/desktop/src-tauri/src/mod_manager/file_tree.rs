@@ -330,7 +330,7 @@ impl FileTreeAnalyzer {
 
     self
       .archive_extractor
-      .extract_archive(archive_path, temp_dir.path())?;
+      .extract_mod(archive_path, temp_dir.path())?;
 
     let vpk_files = self
       .filesystem
@@ -359,6 +359,7 @@ impl Default for FileTreeAnalyzer {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::mod_manager::paks::test_paks::{pak, split_pak};
   use std::io::Write;
 
   fn file(archive_name: &str, path: &str) -> ModFile {
@@ -516,7 +517,7 @@ mod tests {
     let tree = mod_file_tree(mod_dir).unwrap();
     let extracted = tempfile::tempdir().unwrap();
     ArchiveExtractor::new()
-      .extract_archive(&mod_dir.join(archive_name), extracted.path())
+      .extract_mod(&mod_dir.join(archive_name), extracted.path())
       .unwrap();
     let expected = FileTreeAnalyzer::new()
       .get_file_tree_from_extracted(extracted.path(), archive_name)
@@ -560,6 +561,48 @@ mod tests {
 
     assert!(is_listed(&mod_dir.path().join("mod.7z")));
     assert_tree_matches_extraction(mod_dir.path(), "mod.7z");
+  }
+
+  #[test]
+  fn mac_files_and_split_parts_are_not_listed_as_paks() {
+    let whole = pak(b"whole");
+    let split = split_pak(b"data");
+    let mac_zip: &[Entry] = &[
+      ("Skin/pak09_dir.vpk", Some(&whole)),
+      ("__MACOSX/Skin/._pak09_dir.vpk", Some(b"mac")),
+      ("Skin/._pak09_dir.vpk", Some(b"mac")),
+    ];
+    let split_zip: &[Entry] = &[
+      ("Skin/pak09_dir.vpk", Some(&split)),
+      ("Skin/pak09_000.vpk", Some(b"data")),
+      // Complete on its own and not used by the pak above, so it's another pak.
+      ("Skin/pak09_001.vpk", Some(&whole)),
+      // Works without the part next to it.
+      ("Skin/pak10_dir.vpk", Some(&whole)),
+      ("Skin/pak10_000.vpk", Some(b"stale")),
+      // Refused once it is picked, not while the others are.
+      ("Skin/pak11_dir.vpk", Some(&split)),
+    ];
+    for (entries, listed, expected) in [
+      (mac_zip, true, &["pak09_dir.vpk"][..]),
+      (
+        split_zip,
+        false,
+        &[
+          "pak09_001.vpk",
+          "pak09_dir.vpk",
+          "pak10_dir.vpk",
+          "pak11_dir.vpk",
+        ][..],
+      ),
+    ] {
+      let mod_dir = tempfile::tempdir().unwrap();
+      write_zip(&mod_dir.path().join("mod.zip"), entries);
+
+      assert_eq!(names(&mod_file_tree(mod_dir.path()).unwrap()), expected);
+      assert_eq!(is_listed(&mod_dir.path().join("mod.zip")), listed);
+      assert_tree_matches_extraction(mod_dir.path(), "mod.zip");
+    }
   }
 
   /// Names a filesystem may merge or rewrite on disk, a repeated entry whose

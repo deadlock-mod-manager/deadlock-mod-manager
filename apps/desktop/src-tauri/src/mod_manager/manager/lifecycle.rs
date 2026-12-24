@@ -1,5 +1,6 @@
 use super::model_conflict_switch::ConflictPolicy;
 use super::*;
+use crate::mod_manager::paks;
 
 impl ModManager {
   pub fn install_mod(
@@ -110,11 +111,16 @@ impl ModManager {
           &local_files_dir,
           &addons_path,
           &deadlock_mod.id,
+          deadlock_mod.file_tree.as_ref(),
         )?;
       }
     }
 
-    if let Some(tree) = deadlock_mod.file_tree.as_ref() {
+    if let Some(tree) = deadlock_mod.file_tree.as_mut() {
+      *tree = paks::tidy_selection(tree, |file| {
+        let placed = addons_path.join(format!("{}_{}", deadlock_mod.id, file.name));
+        Some(std::fs::metadata(placed).ok()?.len())
+      });
       let selected: HashSet<&str> = tree
         .files
         .iter()
@@ -717,6 +723,7 @@ impl ModManager {
   ) -> Result<(), Error> {
     log::info!("Replacing VPK files for mod: {mod_id} (profile: {profile_folder:?})");
     log::info!("Installed VPKs from frontend: {installed_vpks_from_frontend:?}");
+    paks::ensure_complete(&source_vpk_paths)?;
 
     let addons_path = self.get_addons_path(profile_folder.as_deref())?;
 

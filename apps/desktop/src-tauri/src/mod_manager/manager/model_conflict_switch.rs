@@ -264,19 +264,6 @@ mod tests {
   }
 
   #[test]
-  fn unreadable_existing_archive_still_blocks_activation() {
-    let (_game, mut manager, base) = world();
-    let manifest = ProfileVpkManifest::load(&base).unwrap();
-    fs::write(&manifest.mods["other"].file_paths(&base)[0], b"invalid vpk").unwrap();
-    pack(&base.join("fresh_skin.vpk"), "models/lash.vmdl_c", b"lash");
-    assert!(matches!(
-      manager.install_mod(skin("fresh"), None),
-      Err(Error::InvalidInput(_))
-    ));
-    assert!(base.join("fresh_skin.vpk").is_file());
-  }
-
-  #[test]
   fn bisect_restores_original_conflicting_skins_without_replacing_them() {
     let (_game, mut manager, base) = world();
     // Seed a legacy combination that was enabled before conflict prevention.

@@ -1,5 +1,6 @@
 use super::*;
 use crate::mod_manager::file_tree::is_plain_vpk_name;
+use crate::mod_manager::paks;
 
 impl VpkManager {
   pub(crate) fn stage_clear_all_vpks(
@@ -68,6 +69,14 @@ impl VpkManager {
       file_tree.files.iter().filter(|f| f.is_selected).count()
     );
 
+    let selected: Vec<_> = file_tree
+      .files
+      .iter()
+      .filter(|file| file.is_selected)
+      .filter_map(|file| vpk_map.get(&file.path.replace('\\', "/")))
+      .collect();
+    paks::ensure_complete(&selected)?;
+
     // Place only selected files
     for file in &file_tree.files {
       log::debug!(
@@ -133,19 +142,39 @@ impl VpkManager {
     Ok(prefixed_vpks)
   }
 
-  /// Copy VPK files from source directory to addons with mod ID prefix
+  /// Copy VPK files from source directory to addons with mod ID prefix. The
+  /// source is DMM's own copy of the mod, and gets tidied first.
+  ///
+  /// Without a `selection` every file has to be complete. With one, only the
+  /// files it picks do: the others are parked for Manage files, which can't get
+  /// them from anywhere else, and damaged ones are left out.
   pub fn copy_vpks_with_prefix(
     &self,
     source_dir: &Path,
     destination_dir: &Path,
     mod_id: &str,
+    selection: Option<&crate::mod_manager::file_tree::ModFileTree>,
   ) -> Result<Vec<String>, Error> {
     let mut prefixed_vpks = Vec::new();
     let mut vpk_files = Vec::new();
 
+    paks::tidy(source_dir)?;
     // Recursively collect all VPK files
     self.collect_vpks_from_dir(source_dir, &mut vpk_files)?;
     vpk_files.sort();
+    if let Some(tree) = selection {
+      vpk_files.retain(|path| {
+        tree.files.iter().any(|file| {
+          file.is_selected
+            && path
+              .file_name()
+              .is_some_and(|name| name == file.name.as_str())
+        }) || paks::ensure_complete(&[path])
+          .inspect_err(|error| log::warn!("Not copying {}: {error}", path.display()))
+          .is_ok()
+      });
+    }
+    paks::ensure_complete(&vpk_files)?;
 
     for vpk_path in vpk_files {
       if let Some(file_name) = vpk_path.file_name().and_then(|n| n.to_str()) {

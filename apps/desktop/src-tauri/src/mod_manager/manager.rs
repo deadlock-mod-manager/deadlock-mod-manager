@@ -603,6 +603,7 @@ fn dir_size(path: &std::path::Path) -> u64 {
 
 #[cfg(test)]
 mod tests {
+  use crate::mod_manager::paks::test_paks::pak;
   use crate::mod_manager::shard::ShardIndex;
   use crate::mod_manager::vpk_manifest::{ProfileVpkManifest, ProfileVpkManifestEntry};
 
@@ -961,6 +962,53 @@ mod tests {
     let manifest = ProfileVpkManifest::load(&ProfileBase::new(addons).unwrap()).unwrap();
     assert_eq!(manifest.mods["42"].original_vpk_names, vec!["blue.vpk"]);
     assert_eq!(manifest.mods["42"].current_vpks, installed.installed_vpks);
+  }
+
+  /// Older versions listed a Mac zip's `._` files and a split pak's parts as
+  /// paks of their own, and shared profiles still carry such trees.
+  #[test]
+  fn installing_ignores_saved_entries_an_import_no_longer_places() {
+    let game = game_dir();
+    let citadel = game.path().join("game/citadel");
+    fs::write(
+      citadel.join("gameinfo.gi"),
+      "\"GameInfo\"\n{\n\"FileSystem\"\n{\nSearchPaths\n{\nGame citadel\n}\n}\n}\n",
+    )
+    .unwrap();
+    let mut manager = ModManager::for_test_game(game.path());
+    fs::write(citadel.join("addons/42_skin_dir.vpk"), b"joined").unwrap();
+    let saved = ["._skin_dir.vpk", "skin_000.vpk", "skin_dir.vpk"].map(String::from);
+    let mut install = |saved: &[String]| {
+      manager.install_mod(
+        Mod {
+          id: "42".into(),
+          name: "Split fixture".into(),
+          is_map: false,
+          installed_vpks: Vec::new(),
+          file_tree: Some(ModFileTree::from_options(
+            saved,
+            &saved.iter().cloned().collect(),
+          )),
+          install_order: None,
+          original_vpk_names: Vec::new(),
+        },
+        None,
+      )
+    };
+
+    let other_part = "other_000.vpk".to_string();
+    assert!(matches!(
+      install(&[other_part, saved[2].clone()]),
+      Err(Error::ModFileNotFound)
+    ));
+
+    let installed = install(&saved).unwrap();
+    assert_eq!(installed.installed_vpks, ["pak01_dir.vpk"]);
+    let healed = installed.file_tree.unwrap();
+    assert_eq!(healed.total_files, 1);
+    assert!(!healed.has_multiple_files);
+    assert_eq!(healed.files[0].name, "skin_dir.vpk");
+    assert_eq!(healed.files[0].size, b"joined".len() as u64);
   }
 
   #[test]
@@ -2081,7 +2129,7 @@ mod tests {
     let prepared_dir = game.path().join("prepared");
     fs::create_dir_all(&prepared_dir).unwrap();
     let prepared = prepared_dir.join("replacement.vpk");
-    fs::write(&prepared, b"new-target").unwrap();
+    fs::write(&prepared, pak(b"new-target")).unwrap();
 
     let mut manager = test_manager(game.path());
     let preserved_tree = crate::mod_manager::file_tree::ModFileTree {
@@ -2128,7 +2176,10 @@ mod tests {
     assert_eq!(updated.name, "Target");
 
     assert_eq!(updated.installed_vpks, vec!["pak01_dir.vpk".to_string()]);
-    assert_eq!(fs::read(base.join("pak01_dir.vpk")).unwrap(), b"new-target");
+    assert_eq!(
+      fs::read(base.join("pak01_dir.vpk")).unwrap(),
+      pak(b"new-target")
+    );
     assert_eq!(fs::read(base.join("pak02_dir.vpk")).unwrap(), b"other");
     let after = ProfileVpkManifest::load(&base).unwrap();
     assert_eq!(

@@ -335,6 +335,35 @@ mod on_disk {
   }
 
   #[test]
+  fn only_the_selected_mods_own_unreadable_pak_blocks_enabling_it() {
+    let root = tempfile::tempdir().unwrap();
+    let base_dir = root.path().join("citadel").join("addons");
+    fs::create_dir_all(&base_dir).unwrap();
+    let base = ProfileBase::new(&base_dir).unwrap();
+    let hat = |contents| [("models/hat.vmdl_c", contents)];
+    fs::write(base_dir.join("pak01_dir.vpk"), b"no pak").unwrap();
+    write_vpk(&base_dir, "pak02_dir.vpk", &hat("other hat"));
+    write_vpk(&base_dir, "new_hat.vpk", &hat("new hat"));
+    let mut manifest = ProfileVpkManifest::default();
+    for (id, vpk) in [("damaged", "pak01_dir.vpk"), ("skin", "pak02_dir.vpk")] {
+      manifest.mark_enabled(
+        id,
+        vec![vpk.to_string()],
+        Vec::new(),
+        None,
+        ShardIndex::FIRST,
+      );
+    }
+
+    let conflicts =
+      activation_model_conflicts(&base, &manifest, "new", &["new_hat.vpk".to_string()]).unwrap();
+    assert_eq!(conflicts, ["skin"]);
+
+    fs::write(base_dir.join("new_hat.vpk"), b"no pak").unwrap();
+    activation_model_conflicts(&base, &manifest, "new", &["new_hat.vpk".to_string()]).unwrap_err();
+  }
+
+  #[test]
   fn detects_conflicts_from_the_profile_manifest() {
     let root = tempfile::tempdir().unwrap();
     let base_dir = root.path().join("citadel").join("addons").join("profile");

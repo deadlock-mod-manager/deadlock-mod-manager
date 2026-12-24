@@ -32,6 +32,19 @@ pub fn prepare_profile_for_write(addons_path: &Path) -> Result<(), Error> {
   Ok(())
 }
 
+pub(crate) fn clear_read_only(path: &Path) -> std::io::Result<()> {
+  let mut permissions = fs::metadata(path)?.permissions();
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::PermissionsExt;
+    permissions.set_mode(permissions.mode() | 0o200);
+  }
+  #[cfg(windows)]
+  #[allow(clippy::permissions_set_readonly_false)]
+  permissions.set_readonly(false);
+  fs::set_permissions(path, permissions)
+}
+
 pub fn make_file_writable(game_path: &Path, path: &Path) -> Result<(), Error> {
   let change = || -> Result<(), Error> {
     let citadel = game_path.join("game/citadel").canonicalize()?;
@@ -47,16 +60,7 @@ pub fn make_file_writable(game_path: &Path, path: &Path) -> Result<(), Error> {
     if !(gameinfo || in_addons) || !metadata.is_file() {
       return Err(Error::UnauthorizedPath(path.display().to_string()));
     }
-    let mut permissions = metadata.permissions();
-    #[cfg(unix)]
-    {
-      use std::os::unix::fs::PermissionsExt;
-      permissions.set_mode(permissions.mode() | 0o200);
-    }
-    #[cfg(windows)]
-    #[allow(clippy::permissions_set_readonly_false)]
-    permissions.set_readonly(false);
-    fs::set_permissions(&resolved, permissions)?;
+    clear_read_only(&resolved)?;
     Ok(())
   };
   change().map_err(|error| match error {
