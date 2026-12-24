@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isWindowFocused, subscribeWindowFocus } from "@/lib/window-focus";
 
 interface AnimatedHexeIconProps {
   className?: string;
@@ -25,7 +26,7 @@ export function AnimatedHexeIcon({
     canvas.style.height = `${size}px`;
     ctx.scale(dpr, dpr);
 
-    let animationId: number;
+    let animationId = 0;
     let time = 0;
 
     const drawHexagon = (
@@ -138,10 +139,18 @@ export function AnimatedHexeIcon({
       animationId = requestAnimationFrame(animate);
     };
 
-    animate();
+    const onFocusChange = () => {
+      cancelAnimationFrame(animationId);
+      if (isWindowFocused()) animationId = requestAnimationFrame(animate);
+    };
+
+    draw();
+    onFocusChange();
+    const unsubscribeFocus = subscribeWindowFocus(onFocusChange);
 
     return () => {
       cancelAnimationFrame(animationId);
+      unsubscribeFocus();
     };
   }, [size]);
 

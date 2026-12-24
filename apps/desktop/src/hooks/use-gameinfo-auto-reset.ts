@@ -1,5 +1,5 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -7,13 +7,12 @@ import {
   gameinfoAutoResetPauseCount,
   isGameinfoAutoResetPaused,
 } from "@/lib/gameinfo-auto-reset";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import logger from "@/lib/logger";
 import { refreshGameinfoState } from "@/lib/gameinfo-reset";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import {
   gameinfoCleanupRevision,
-  isGameRunning,
   removeModSearchPaths,
 } from "@/lib/tauri-commands";
 
@@ -36,14 +35,9 @@ export const useGameinfoAutoReset = () => {
   const previousRunning = useRef<boolean | undefined>(undefined);
   const lastPauseCount = useRef(gameinfoAutoResetPauseCount());
 
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would drift out of phase and double the process scans.
-  const { data: gameRunning } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    enabled: !!gamePath && autoResetEnabled,
-  });
+  const { data: gameRunning } = useGameRunningQuery(
+    !!gamePath && autoResetEnabled,
+  );
 
   const { mutate: resetGameinfo } = useMutation({
     meta: { skipGlobalErrorHandler: true },

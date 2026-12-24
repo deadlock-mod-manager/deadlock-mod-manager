@@ -2,9 +2,6 @@
 //! frontend can call them, but the window is never hidden, since nothing
 //! could bring it back.
 
-use tauri::{Window, WindowEvent};
-
-use crate::app_runtime::AppRuntime;
 use crate::errors::Error;
 
 #[tauri::command]
@@ -17,4 +14,6 @@ pub fn hide_to_tray_on_close() -> bool {
   false
 }
 
-pub fn handle_window_event(_window: &Window<AppRuntime>, _event: &WindowEvent) {}
+pub fn minimizes_to_tray() -> bool {
+  false
+}

@@ -494,6 +494,19 @@
   .seasonal-hearth {
     animation: seasonal-firelight 3.2s ease-in-out infinite;
   }
+
+  :root[data-window-inactive]
+    :is(
+      .seasonal-fog,
+      .seasonal-pumpkin-glow,
+      .seasonal-tree-light,
+      .seasonal-lanterns,
+      .seasonal-hidden-egg,
+      .seasonal-hideout,
+      .seasonal-hearth
+    ) {
+    animation-play-state: paused;
+  }
 }
 
 /* Festive logo: the app mark in theme colours, wearing a hat */

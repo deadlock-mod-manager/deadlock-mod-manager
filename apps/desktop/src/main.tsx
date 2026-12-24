@@ -9,35 +9,37 @@ import { useExperimentalFeature } from "./hooks/use-experimental-feature";
 import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
 import type { OptionalFeature } from "./lib/features";
-import Author from "./pages/author";
-import Collection from "./pages/collection";
-import Crosshairs from "./pages/crosshairs";
+import {
+  Author,
+  Collection,
+  Contributors,
+  Crosshairs,
+  CustomSettings,
+  Debug,
+  DebugViewer,
+  Downloads,
+  Experimental,
+  ExternalPluginPage,
+  GetMaps,
+  ManagePlugins,
+  Mod,
+  ModPages,
+  ModSources,
+  Modding,
+  Performance,
+  PluginEntry,
+  ServerPicker,
+  Servers,
+  Skins,
+  SourcePage,
+  Squads,
+  Stats,
+  StatsMatch,
+  preloadCommonPages,
+} from "./lazy-pages";
 import Dashboard from "./pages/dashboard";
-import Debug from "./pages/debug";
-import Experimental from "./pages/experimental";
-import { DebugViewer } from "./pages/debug-viewer";
-import Contributors from "./pages/contributors";
-import Downloads from "./pages/downloads";
-import Modding from "./pages/modding";
 
-import Mod from "./pages/mod";
-import Performance from "./pages/performance";
-import { ModPages } from "./pages/mod-pages";
-import { GetMaps } from "./pages/mods";
-import ExternalPluginPage from "./pages/external-plugin";
-import PluginEntry from "./pages/plugin";
-import ManagePlugins from "./pages/plugins-manage";
-import Servers from "./pages/servers";
-import ServerPicker from "./pages/server-picker";
-import CustomSettings from "./pages/settings";
-import Skins from "./pages/skins";
-import SourcePage from "./pages/source";
-import ModSources from "./pages/sources";
 import Splash from "./pages/splash";
-import Squads from "./pages/squads";
-import Stats from "./pages/stats";
-import StatsMatch from "./pages/stats-match";
-import "flag-icons/css/flag-icons.min.css";
 import "./index.css";
 import "./lib/i18n";
 import { initializeApplication } from "./lib/application-bootstrap";
@@ -198,3 +200,5 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+
+preloadCommonPages();

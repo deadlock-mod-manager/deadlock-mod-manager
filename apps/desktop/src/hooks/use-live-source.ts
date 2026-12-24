@@ -1,7 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useLiveBridge } from "@/hooks/use-live-bridge";
 import { useLiveHeroBenchmark, useLiveLobby } from "@/hooks/use-live-lobby";
-import { useLiveMatchDetection, useSoulsTrail } from "@/hooks/use-live-match";
+import { liveMatchOptions, useSoulsTrail } from "@/hooks/use-live-match";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import type {
@@ -68,7 +69,12 @@ export const useRealLiveSource = ({
   scope: StatsScope;
   heroFor: (player: LiveScoreboardPlayer) => DeadlockHero | undefined;
 }): LiveSource => {
-  const status = useLiveMatchDetection(true).data;
+  // The souls trail and final grade only exist as they are polled, and the app
+  // is usually minimized while the user plays.
+  const status = useQuery({
+    ...liveMatchOptions(true),
+    refetchIntervalInBackground: true,
+  }).data;
   const bridge = useLiveBridge();
   const gameRunning = useGameRunning();
   const { phase, board, matchId } = liveBoard(status, gameRunning, Date.now());

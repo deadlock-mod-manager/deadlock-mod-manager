@@ -545,7 +545,7 @@ impl StandaloneMod {
     LocalizationOverlayPlan::build_snapshot(
       &self.mods,
       HistoricalLocalizationIndex::embedded(),
-      VdataHistoryIndex::embedded().with_observed(observed),
+      self.resources.shipped_history().with_observed(observed),
       &self.resources,
       &self.enabled_mod_ids,
       &|_| {},
@@ -572,7 +572,7 @@ impl LocalizationOverlayPlan {
       citadel_dir,
       mods,
       historical_localization,
-      VdataHistoryIndex::embedded(),
+      &VdataHistoryIndex::embedded(),
     )
   }
 
@@ -586,7 +586,7 @@ impl LocalizationOverlayPlan {
     Self::build_snapshot(
       mods,
       HistoricalLocalizationIndex::embedded(),
-      VdataHistoryIndex::embedded().into(),
+      resources.shipped_history().into(),
       &resources,
       enabled_mod_ids,
       &|_| {},
@@ -650,7 +650,7 @@ impl LocalizationOverlayPlan {
       enabled_mod_ids,
       recorded,
     )?;
-    let history = VdataHistoryIndex::embedded().with_observed(observed);
+    let history = resources.shipped_history().with_observed(observed);
     let plan = Self::build_snapshot(
       mods,
       HistoricalLocalizationIndex::embedded(),
@@ -4905,7 +4905,8 @@ pub(crate) mod tests {
     let resources = resources::ResourceSnapshot::open(&citadel, &mods).unwrap();
     println!("resource index in {:?}", started.elapsed());
     let started = std::time::Instant::now();
-    let history = VdataHistory::from(VdataHistoryIndex::embedded());
+    let shipped = VdataHistoryIndex::embedded();
+    let history = VdataHistory::from(&*shipped);
     let localization = HistoricalLocalizationIndex::embedded();
     println!("history index in {:?}", started.elapsed());
     let started = std::time::Instant::now();

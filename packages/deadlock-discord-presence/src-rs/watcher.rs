@@ -28,6 +28,8 @@ pub enum PresencePhase {
 }
 
 pub type PresenceStatusCallback = Arc<dyn Fn(PresencePhase) + Send + Sync>;
+/// Whether the game runs, by the host's own process scan.
+pub type GameRunningProbe = Arc<dyn Fn() -> bool + Send + Sync>;
 pub type GameExitCallback = Arc<dyn Fn() + Send + Sync>;
 /// Called with the match id when a match's lobby closes while the watcher is following the log.
 pub type MatchEndCallback = Arc<dyn Fn(u64) + Send + Sync>;
@@ -44,6 +46,7 @@ pub struct GamePresenceWatcher {
     discord_presence: DiscordPresenceState,
     status_callback: Option<PresenceStatusCallback>,
     presence_config: SharedPresenceConfig,
+    game_running: GameRunningProbe,
     // When false, poll game state only (no Discord activity) — lets match-sync reuse
     // this watcher for game-exit detection without turning on Rich Presence.
     presence_enabled: bool,
@@ -59,6 +62,7 @@ impl GamePresenceWatcher {
         discord_presence: DiscordPresenceState,
         status_callback: Option<PresenceStatusCallback>,
         presence_config: SharedPresenceConfig,
+        game_running: GameRunningProbe,
     ) -> Self {
         let console_log_path = game_path.join("game").join("citadel").join("console.log");
         Self {
@@ -68,6 +72,7 @@ impl GamePresenceWatcher {
             discord_presence,
             status_callback,
             presence_config,
+            game_running,
             presence_enabled: true,
             on_game_exit: None,
             on_game_state: None,
@@ -121,12 +126,12 @@ impl GamePresenceWatcher {
         let mut last_offset: u64 = 0;
         let mut game_was_running = false;
         let mut publisher = PresencePublisher::default();
-        let mut sys = sysinfo::System::new();
 
         log::debug!("Watcher started discord_enabled={}", self.presence_enabled);
 
         while self.running.load(Ordering::Relaxed) {
-            let game_running = is_game_running(&mut sys, &self.console_log_path);
+            let game_running =
+                (self.game_running)() || is_recent_log_active(&self.console_log_path);
 
             if game_running && !game_was_running {
                 game_was_running = true;

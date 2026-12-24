@@ -97,10 +97,12 @@ export type CrosshairFilters = {
   searchQuery: string;
 };
 
-/** A user image painted behind the app; an empty `image` shows none. */
-type AppBackground = {
-  /** An image URL, or a data URL for a file picked from disk. */
+/** A user image painted behind the app; none when both sources are empty. */
+export type AppBackground = {
+  /** An image URL, or a data URL for an upload that has no file yet. */
   image: string;
+  /** Path of the file an uploaded image is stored in. */
+  file: string;
   opacity: number;
   /** Blur radius in px. */
   blur: number;
@@ -111,6 +113,7 @@ type AppBackground = {
 
 const DEFAULT_APP_BACKGROUND: AppBackground = {
   image: "",
+  file: "",
   opacity: 25,
   blur: 0,
   includeSidebar: false,

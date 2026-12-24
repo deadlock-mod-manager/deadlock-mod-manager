@@ -54,13 +54,14 @@ export default defineConfig(async () => ({
     include: ['react', 'react-dom', 'react/jsx-runtime'],
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id: string) {
-          const normalizedId = id.replaceAll(path.sep, '/');
-          if (normalizedId.includes('/node_modules/three/')) {
-            return 'vendor-three';
-          }
+        // V8 stores a script as two bytes a character once one falls outside Latin-1.
+        charset: 'ascii',
+        codeSplitting: {
+          // Splitting by shared module alone spreads startup over some 300
+          // files, each a separate request through the app's own protocol.
+          groups: [{ name: 'startup', tags: ['$initial'] }],
         },
       },
     },

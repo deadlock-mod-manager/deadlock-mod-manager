@@ -1,9 +1,11 @@
 use super::{Kv3Encoding, Kv3Value, Resource, kv3};
 use crate::errors::Error;
+use crate::idle_release::IdleRelease;
 use sha2::{Digest, Sha256};
 use std::{
   collections::VecDeque,
-  sync::{Arc, Mutex, OnceLock},
+  sync::{Arc, Mutex},
+  time::Duration,
 };
 
 pub(super) struct Decoded {
@@ -24,6 +26,16 @@ struct ParseCache {
   entries: VecDeque<([u8; 32], Arc<Decoded>, usize)>,
   bytes: usize,
 }
+
+static CACHE: Mutex<ParseCache> = Mutex::new(ParseCache {
+  entries: VecDeque::new(),
+  bytes: 0,
+});
+static IDLE: IdleRelease = IdleRelease::new(Duration::from_secs(120), || {
+  if let Ok(mut cache) = CACHE.lock() {
+    *cache = ParseCache::default();
+  }
+});
 
 impl ParseCache {
   fn get(&mut self, key: &[u8; 32]) -> Option<Arc<Decoded>> {
@@ -84,15 +96,14 @@ fn charge(value: &Kv3Value) -> usize {
 }
 
 pub(super) fn decode(bytes: &[u8], source: &str) -> Result<Arc<Decoded>, Error> {
-  static CACHE: OnceLock<Mutex<ParseCache>> = OnceLock::new();
   let resource = Resource::parse(bytes)
     .map_err(|error| Error::ModInvalid(format!("Failed to parse {source}: {error}")))?;
   let data = resource
     .data_block()
     .map_err(|error| Error::ModInvalid(format!("Failed to read {source} DATA block: {error}")))?;
   let key: [u8; 32] = Sha256::digest(data).into();
-  let cache = CACHE.get_or_init(|| Mutex::new(ParseCache::default()));
-  if let Some(decoded) = cache.lock().ok().and_then(|mut cache| cache.get(&key)) {
+  IDLE.touch();
+  if let Some(decoded) = CACHE.lock().ok().and_then(|mut cache| cache.get(&key)) {
     return Ok(decoded);
   }
   let format = kv3::Format::from_payload(data)
@@ -104,9 +115,10 @@ pub(super) fn decode(bytes: &[u8], source: &str) -> Result<Arc<Decoded>, Error> 
     root,
     encoding,
   });
-  if let Ok(mut cache) = cache.lock() {
+  if let Ok(mut cache) = CACHE.lock() {
     cache.insert(key, Arc::clone(&decoded));
   }
+  IDLE.touch();
   Ok(decoded)
 }
 

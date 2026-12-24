@@ -38,7 +38,9 @@ overrides:
   undici@<6.23.0: ">=6.23.0"
   undici@>=7.0.0 <7.18.2: ">=7.18.2"
   vite@>=7.1.0 <=7.1.10: ">=7.1.11"
-  rolldown: 1.0.1
+  # tsdown 0.14 does not run on the rolldown that Vite 8 uses
+  tsdown>rolldown: 1.0.1
+  rolldown-plugin-dts>rolldown: 1.0.1
 
 allowBuilds:
   "@sentry/cli": true
@@ -90,7 +92,7 @@ peerDependencyRules:
     "tailwindcss-animate>tailwindcss": "3"
 
 catalog:
-  vite: ^7.3.8
+  vite: ^8.4.4
   "@isaacs/ttlcache": ^1.4.1
   "@keyv/redis": ^5.1.6
   # Sentry shares the active client only across matching SDK versions.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import ReactGA from "react-ga4";
+import { ReactGAImplementation } from "react-ga4";
 import type {
   DownloadProperties,
   ErrorProperties,
@@ -7,6 +7,9 @@ import type {
   PageViewProperties,
   UserProperties,
 } from "@/types/analytics";
+
+// Vite resolves this CommonJS package's default export to the whole module.
+const ReactGA = new ReactGAImplementation();
 
 export interface AnalyticsProperties {
   [key: string]: string | number | boolean | null | undefined;

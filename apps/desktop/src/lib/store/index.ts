@@ -1,9 +1,5 @@
 import { create } from "zustand";
-import {
-  createJSONStorage,
-  persist,
-  type StateStorage,
-} from "zustand/middleware";
+import { persist, type StateStorage } from "zustand/middleware";
 import logger from "@/lib/logger";
 import { DEFAULT_PROFILE_ID } from "@/types/profiles";
 import { buildPersistMerge } from "./merge";
@@ -100,6 +96,7 @@ import {
   type SquadsState,
 } from "./slices/squads";
 import { createUISlice, uiDeepMergeKeys, type UIState } from "./slices/ui";
+import { createSnapshotStorage } from "./snapshot-storage";
 import stateStorage from "./storage";
 
 export type State = ModsState &
@@ -172,18 +169,17 @@ const createPersistedStore = (storage: StateStorage) => {
       {
         name: "local-config",
         version: LATEST_VERSION,
-        storage: createJSONStorage(() => ({
+        storage: createSnapshotStorage({
           getItem: (key) => {
             merged = false;
             return storage.getItem(key);
           },
-          setItem: (key, value) => {
-            if (merged) return storage.setItem(key, value);
-          },
+          setItem: (key, value) =>
+            merged ? storage.setItem(key, value) : false,
           removeItem: (key) => {
             if (merged) return storage.removeItem(key);
           },
-        })),
+        }),
         skipHydration: true,
         migrate: safeMigrate,
         // Runs on every hydration, before the download manager scans for stale

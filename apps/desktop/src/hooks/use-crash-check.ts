@@ -1,6 +1,7 @@
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { setRecentCrashReport } from "@/lib/launch-health/crash-suspect";
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,9 +34,7 @@ import type {
 } from "@/lib/launch-health/types";
 import logger from "@/lib/logger";
 import { ADDONS_CHANGED_EVENT } from "@/lib/mods/missing-vpks";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 import { ModStatus } from "@/types/mods";
 
 const NOTIFICATION_KEY = "crash-check";
@@ -81,14 +80,9 @@ export const useCrashCheck = () => {
     isPending: turningOffConfig,
   } = useRemovePerfConfig();
 
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would double the process scans.
-  const { data: gameRunning = false } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    enabled: active && !!gamePath,
-  });
+  const { data: gameRunning = false } = useGameRunningQuery(
+    active && !!gamePath,
+  );
 
   const [prompt, setPrompt] = useState<CrashCheckPrompt | null>(null);
   const [presented, setPresented] = useState(false);

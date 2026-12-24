@@ -689,7 +689,7 @@ mod tests {
       let resources = ResourceSnapshot::open(&citadel, &mods).unwrap();
       unloaded_models(
         &resources,
-        VdataHistoryIndex::embedded().into(),
+        (&*VdataHistoryIndex::embedded()).into(),
         warnings.iter().map(|warning| warning.file_path.as_str()),
       )
       .unwrap()

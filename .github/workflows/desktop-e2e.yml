@@ -162,6 +162,17 @@ jobs:
           E2E_SUITE: ${{ matrix.suite }}
           DMM_E2E_SEED: ${{ matrix.seed }}
         run: pnpm --filter @deadlock-mods/desktop e2e:test -- --suite $env:E2E_SUITE --keep --allow-native-input --report ../../.e2e/reports/scenarios.json
+      - name: Summarize idle CPU and memory
+        if: always() && matrix.suite == 'smoke'
+        run: |
+          $file = Get-ChildItem .e2e/worlds -Recurse -Force -Filter idle-usage.json -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $file) { exit 0 }
+          $usage = Get-Content $file.FullName -Raw | ConvertFrom-Json
+          $rows = foreach ($state in "open", "minimized") {
+            foreach ($process in $usage.$state) { "| $state | $($process.type) | $($process.cpuPercent) | $($process.memoryMb) |" }
+          }
+          "### Idle app", "", "| Window | Process | CPU, % of one core | Memory, MB |", "| --- | --- | --- | --- |", $rows |
+            Out-File $env:GITHUB_STEP_SUMMARY -Append
       - name: Retain scenario evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

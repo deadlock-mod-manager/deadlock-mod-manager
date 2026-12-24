@@ -132,7 +132,7 @@ class DownloadManager {
   private onConfigFoundHandler?: (event: ConfigFoundEvent) => void;
 
   async init() {
-    const unlistenStarted = await listen<DownloadStartedEvent>(
+    const unlistenStarted = listen<DownloadStartedEvent>(
       "download-started",
       (event) => {
         // Marked before the progress patch below, which runs the selectors
@@ -160,7 +160,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenProgress = await listen<DownloadProgressEvent>(
+    const unlistenProgress = listen<DownloadProgressEvent>(
       "download-progress",
       (event) => {
         // Progress means it is running: one resumed before its pause stopped it
@@ -183,7 +183,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenCompleted = await listen<DownloadCompletedEvent>(
+    const unlistenCompleted = listen<DownloadCompletedEvent>(
       "download-completed",
       (event) => {
         const { modId, attemptId, path } = event.payload;
@@ -194,7 +194,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenError = await listen<DownloadErrorEvent>(
+    const unlistenError = listen<DownloadErrorEvent>(
       "download-error",
       (event) => {
         const { modId, attemptId, error, reason, retryAfterSecs } =
@@ -215,7 +215,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenExtracting = await listen<DownloadExtractingEvent>(
+    const unlistenExtracting = listen<DownloadExtractingEvent>(
       "download-extracting",
       (event) => {
         const { modId, attemptId } = event.payload;
@@ -225,7 +225,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenFileTree = await listen<DownloadFileTreeEvent>(
+    const unlistenFileTree = listen<DownloadFileTreeEvent>(
       "download-file-tree",
       (event) => {
         const mod = this.downloads.getAttempt(
@@ -268,7 +268,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenFontsFound = await listen<DownloadFontsFoundEvent>(
+    const unlistenFontsFound = listen<DownloadFontsFoundEvent>(
       "download-fonts-found",
       (event) => {
         if (this.onFontsFoundHandler) {
@@ -289,7 +289,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenConfigFound = await listen<ConfigFoundEvent>(
+    const unlistenConfigFound = listen<ConfigFoundEvent>(
       "download-config-found",
       (event) => {
         if (!this.onConfigFoundHandler) return;
@@ -307,7 +307,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenPaused = await listen<DownloadPausedEvent>(
+    const unlistenPaused = listen<DownloadPausedEvent>(
       "download-paused",
       (event) => {
         logger
@@ -320,7 +320,7 @@ class DownloadManager {
       },
     );
 
-    const unlistenResumed = await listen<DownloadResumedEvent>(
+    const unlistenResumed = listen<DownloadResumedEvent>(
       "download-resumed",
       (event) => {
         logger
@@ -337,16 +337,18 @@ class DownloadManager {
     );
 
     this.unlistenFns.push(
-      unlistenStarted,
-      unlistenProgress,
-      unlistenCompleted,
-      unlistenExtracting,
-      unlistenFileTree,
-      unlistenFontsFound,
-      unlistenConfigFound,
-      unlistenPaused,
-      unlistenResumed,
-      unlistenError,
+      ...(await Promise.all([
+        unlistenStarted,
+        unlistenProgress,
+        unlistenCompleted,
+        unlistenExtracting,
+        unlistenFileTree,
+        unlistenFontsFound,
+        unlistenConfigFound,
+        unlistenPaused,
+        unlistenResumed,
+        unlistenError,
+      ])),
     );
 
     await this.reconcileStaleDownloads();

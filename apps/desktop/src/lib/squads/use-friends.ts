@@ -92,6 +92,7 @@ export const useIncomingRequests = () =>
     queryFn: listFriendRequests,
     staleTime: STALE_TIME_FRIEND_REQUESTS,
     refetchInterval: REFETCH_INTERVAL_FRIEND_REQUESTS,
+    refetchOnWindowFocus: true,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
     select: (requests) => requests.incoming,

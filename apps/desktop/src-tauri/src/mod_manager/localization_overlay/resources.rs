@@ -1,12 +1,13 @@
 use super::{LocalizationModInput, normalize_path};
 use crate::errors::Error;
+use crate::mod_manager::vdata_history::VdataHistoryIndex;
 use source2_model::vpk_extract::{VpkArchive, normalize_resource_path};
 use std::{
   cell::RefCell,
   collections::{BTreeMap, VecDeque},
   fs,
   path::{Path, PathBuf},
-  sync::{Arc, Mutex},
+  sync::{Arc, Mutex, OnceLock},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +28,8 @@ pub(crate) struct GameIndex {
   archives: BTreeMap<PathBuf, VpkArchive>,
   resources: BTreeMap<String, Provider>,
   bytes: Mutex<GameBytes>,
+  /// Kept here so a pass over many mods unpacks the shipped history once.
+  shipped_history: OnceLock<Arc<VdataHistoryIndex>>,
 }
 
 impl GameIndex {
@@ -36,6 +39,7 @@ impl GameIndex {
       archives: BTreeMap::new(),
       resources: BTreeMap::new(),
       bytes: Mutex::new(GameBytes::default()),
+      shipped_history: OnceLock::new(),
     }
   }
 
@@ -127,13 +131,37 @@ impl GameBytes {
   }
 }
 
+/// Resources one check already read. A library can hold gigabytes of models, so
+/// it starts over at the limit; a dropped file is read from its archive again.
+#[derive(Default)]
+struct SnapshotBytes {
+  entries: BTreeMap<PathBuf, Arc<Vec<u8>>>,
+  bytes: usize,
+}
+
+const MAX_SNAPSHOT_BYTES: usize = 128 * 1024 * 1024;
+
+impl SnapshotBytes {
+  fn insert(&mut self, key: PathBuf, bytes: Arc<Vec<u8>>) {
+    let size = bytes.capacity();
+    if self.bytes + size > MAX_SNAPSHOT_BYTES {
+      self.entries.clear();
+      self.bytes = 0;
+    }
+    if size <= MAX_SNAPSHOT_BYTES {
+      self.bytes += size;
+      self.entries.insert(key, bytes);
+    }
+  }
+}
+
 /// One ordered view of enabled addons and the installed citadel/core resources.
 /// It deliberately excludes inactive profiles and unrelated workshop/map packages.
 pub(super) struct ResourceSnapshot {
   game: Arc<GameIndex>,
   archives: BTreeMap<PathBuf, VpkArchive>,
   mods: BTreeMap<String, Provider>,
-  bytes: RefCell<BTreeMap<PathBuf, Arc<Vec<u8>>>>,
+  bytes: RefCell<SnapshotBytes>,
 }
 
 impl ResourceSnapshot {
@@ -151,7 +179,7 @@ impl ResourceSnapshot {
       game: Arc::new(game),
       archives,
       mods: providers,
-      bytes: RefCell::new(BTreeMap::new()),
+      bytes: RefCell::new(SnapshotBytes::default()),
     })
   }
 
@@ -164,8 +192,15 @@ impl ResourceSnapshot {
       game,
       archives,
       mods: providers,
-      bytes: RefCell::new(BTreeMap::new()),
+      bytes: RefCell::new(SnapshotBytes::default()),
     })
+  }
+
+  pub(super) fn shipped_history(&self) -> &VdataHistoryIndex {
+    self
+      .game
+      .shipped_history
+      .get_or_init(VdataHistoryIndex::embedded)
   }
 
   pub(super) fn archive(&self, path: &Path) -> &VpkArchive {
@@ -255,7 +290,7 @@ impl ResourceSnapshot {
 
   fn read(&self, provider: &Provider) -> Result<Arc<Vec<u8>>, Error> {
     let key = provider.archive.join(&provider.entry);
-    if let Some(bytes) = self.bytes.borrow().get(&key) {
+    if let Some(bytes) = self.bytes.borrow().entries.get(&key) {
       return Ok(Arc::clone(bytes));
     }
     if provider.mod_id.is_none()
@@ -471,6 +506,25 @@ pub(super) mod tests {
     assert!(cache.get(Path::new("large-0")).is_none());
     assert_eq!(cache.entries.len(), 2);
     assert_eq!(cache.bytes, MAX_GAME_BYTES);
+  }
+
+  #[test]
+  fn a_snapshot_never_holds_more_than_its_limit() {
+    let mut read = SnapshotBytes::default();
+    let held = |read: &SnapshotBytes| -> usize { read.entries.values().map(|b| b.capacity()).sum() };
+    for index in 0..5 {
+      read.insert(
+        index.to_string().into(),
+        Arc::new(vec![0; MAX_SNAPSHOT_BYTES / 2]),
+      );
+      assert!(held(&read) <= MAX_SNAPSHOT_BYTES);
+    }
+    assert!(read.entries.contains_key(Path::new("4")));
+    read.insert(
+      "oversized".into(),
+      Arc::new(vec![0; MAX_SNAPSHOT_BYTES + 1]),
+    );
+    assert_eq!(held(&read), 0);
   }
 
   #[test]

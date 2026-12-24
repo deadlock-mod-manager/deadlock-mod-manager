@@ -35,6 +35,7 @@ export const useGameConfigAlert = () => {
     queryFn: getInstalledBuildId,
     enabled: !!gamePath,
     refetchInterval: BUILD_POLL_MS,
+    refetchOnWindowFocus: true,
     meta: { skipGlobalErrorHandler: true },
   });
 
@@ -43,6 +44,7 @@ export const useGameConfigAlert = () => {
     queryFn: gameinfoHasModPaths,
     enabled: !!gamePath,
     refetchInterval: MOD_PATHS_POLL_MS,
+    refetchOnWindowFocus: true,
     meta: { skipGlobalErrorHandler: true },
   });
 

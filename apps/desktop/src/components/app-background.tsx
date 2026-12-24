@@ -1,17 +1,14 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { backgroundImageUrl } from "@/lib/app-background";
 import { usePersistedStore } from "@/lib/store";
 
 /** Paints the user's background image behind the app, above any theme backdrop. */
 const AppBackground = () => {
-  const {
-    image,
-    opacity,
-    blur,
-    includeSidebar,
-    includeTopBar,
-    includeBottomBar,
-  } = usePersistedStore((state) => state.appBackground);
+  const background = usePersistedStore((state) => state.appBackground);
+  const { opacity, blur, includeSidebar, includeTopBar, includeBottomBar } =
+    background;
+  const image = backgroundImageUrl(background);
 
   useEffect(() => {
     const root = document.documentElement;

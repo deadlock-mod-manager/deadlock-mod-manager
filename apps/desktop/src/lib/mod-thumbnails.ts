@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { queryOptions } from "@tanstack/react-query";
-import { renderModelThumbnail } from "@/components/foundry/model-thumbnail";
 import { resolveModVpk } from "./foundry";
 import { decodeFoundryModel, releaseFoundryModel } from "./model-assets";
 import { previewCaptureQueue } from "./preview-work-queue";
@@ -99,6 +98,9 @@ const renderCover = async (
   try {
     // Partial previews need viewer diagnostics, rather than an accurate-looking cover.
     if (model.report?.issues.length) return null;
+    // Loaded on demand, so three.js is not part of startup.
+    const { renderModelThumbnail } =
+      await import("@/components/foundry/model-thumbnail");
     const image = await renderModelThumbnail(model, signal);
     if (!image) return null;
     const bytes = new Uint8Array(await image.arrayBuffer());

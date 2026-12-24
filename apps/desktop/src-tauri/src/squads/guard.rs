@@ -83,23 +83,17 @@ pub fn spawn() {
 }
 
 /// Feeds the running game's start to the log reader without waiting for the
-/// frontend's poll. Skipped while a mod operation holds the manager; the
-/// next scan catches up.
+/// game watcher's next scan.
 fn note_running_game() {
   // shortcut: the Flatpak sandbox hides the game from this scan, so there the
-  // guard follows the frontend's host check; scan the host here if that lags.
+  // guard follows the watcher's host check; scan the host here if that lags.
   #[cfg(target_os = "linux")]
   if crate::flatpak::running_in_flatpak() {
     return;
   }
-  let Ok(mut manager) = crate::commands::state::MANAGER.try_lock() else {
-    return;
-  };
-  let Ok(processes) = manager.game_processes() else {
-    return;
-  };
-  drop(manager);
-  crate::game_session::note_processes(&processes);
+  if let Err(error) = crate::game_watch::scan() {
+    log::debug!("Could not check whether the game runs: {error}");
+  }
 }
 
 #[cfg(test)]

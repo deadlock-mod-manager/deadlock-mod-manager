@@ -46,7 +46,8 @@ export const useCheckForUpdates = ({ showsLatestVersion = false } = {}) => {
     gcTime: GC_TIME_UPDATER,
     refetchInterval:
       isRunningAsFlatpak || import.meta.env.DEV ? false : STALE_TIME_UPDATER,
-    refetchOnWindowFocus: false,
+    // The check pauses while the app is minimized or in the tray.
+    refetchOnWindowFocus: true,
     refetchOnReconnect: false,
     retry: 2,
     retryDelay: 5000,

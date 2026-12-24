@@ -2,18 +2,16 @@ import type { GameActivity } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useSyncExternalStore } from "react";
 import { useLiveTeammates } from "./use-live-teammates";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { hasTokens, onTokenChange } from "@/lib/auth/token";
 import logger from "@/lib/logger";
-import {
-  REFETCH_INTERVAL_GAME_RUNNING,
-  STALE_TIME_POLL,
-} from "@/lib/query-constants";
+import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import {
   dmmSquadsOrigin,
   isDmmSquadsOrigin,
 } from "@/lib/sync/dmm-squads-backend";
-import { getGameActivity, isGameRunning } from "@/lib/tauri-commands";
+import { getGameActivity } from "@/lib/tauri-commands";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { updateGameStatus } from "./squads-api";
 import {
@@ -69,15 +67,7 @@ export const usePublishGameStatus = () => {
     syncServerUrl ?? (dmmSignedIn ? dmmSquadsOrigin() : null);
   const showWhenInGame = usePersistedStore((state) => state.showWhenInGame);
   const publishing = statusOrigin !== null && showWhenInGame;
-  // The app is usually minimized while the user plays.
-  const { data: gameRunning = false } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    refetchInterval: publishing ? REFETCH_INTERVAL_GAME_RUNNING : false,
-    refetchIntervalInBackground: true,
-    enabled: !!gamePath,
-  });
+  const { data: gameRunning = false } = useGameRunningQuery(!!gamePath);
   const { data: snapshot } = useQuery({
     queryKey: ["game-activity"],
     queryFn: getGameActivity,

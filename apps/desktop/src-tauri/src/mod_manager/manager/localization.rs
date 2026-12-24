@@ -1,4 +1,6 @@
 use super::*;
+use crate::commands::state::MANAGER;
+use crate::idle_release::IdleRelease;
 use crate::mod_manager::localization_overlay::{
   LocalizationInputWarning, LocalizationModInput, LocalizationOverlayAnalysis,
   LocalizationOverlayApplyResult, LocalizationOverlayPlan, LocalizationResolution,
@@ -18,7 +20,20 @@ mod preference;
 mod receipt;
 mod review;
 use std::fs;
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
+
+/// A plan stays for the review dialog, which may open some time after the check
+/// that built it. Applying after it was dropped builds it again.
+static PLAN_IDLE: IdleRelease = IdleRelease::new(Duration::from_secs(300), || {
+  let Ok(manager) = MANAGER.lock() else { return };
+  // An analysis held the manager and left a new plan.
+  if PLAN_IDLE.in_use() {
+    return;
+  }
+  if let Ok(mut cache) = manager.localization_overlay_plan_cache.lock() {
+    *cache = None;
+  }
+});
 
 const OVERLAY_DIRECTORY_PREFIX: &str = "dmm_localization_";
 
@@ -272,6 +287,7 @@ impl ModManager {
       .lock()
       .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".to_string()))?
       .replace(CachedLocalizationOverlayPlan { key, plan });
+    PLAN_IDLE.touch();
     analysis
   }
 
@@ -461,6 +477,7 @@ impl ModManager {
           .lock()
           .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".into()))?
           .replace(CachedLocalizationOverlayPlan { key, plan });
+        PLAN_IDLE.touch();
         return Err(Error::ModDataReviewRequired);
       };
       resolutions

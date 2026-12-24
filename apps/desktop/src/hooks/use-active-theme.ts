@@ -52,7 +52,7 @@ export function useSeason() {
 export function useActiveTheme() {
   const settings = usePersistedStore(selectThemeSettings);
   const backgroundEnabled = usePersistedStore(
-    (state) => state.appBackground.image !== "",
+    ({ appBackground: { image, file } }) => image !== "" || file !== "",
   );
   const remlockEnabled = useRemlockReleaseEnabled();
   const season = useSeason();
