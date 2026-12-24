@@ -22,7 +22,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RepairPlanProgressStatus } from "@/components/mod-health/repair-plan-progress";
 import { InlineMessage } from "@/components/shared/inline-message";
@@ -132,6 +132,14 @@ export function CompatibilityReviewDialog({
     resolvedAnalysis.data.reviewFingerprint === analysis.data.reviewFingerprint
       ? resolvedAnalysis.data
       : undefined;
+  const inputsChanged =
+    resolvedAnalysis.isSuccess &&
+    !resolvedAnalysis.isPlaceholderData &&
+    !matchingResolvedAnalysis;
+  const { refetch: refetchAnalysis } = analysis;
+  useEffect(() => {
+    if (inputsChanged) void refetchAnalysis();
+  }, [inputsChanged, refetchAnalysis]);
   const activeAnalysis =
     dataResolutions.length > 0
       ? (matchingResolvedAnalysis ?? analysis.data)

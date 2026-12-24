@@ -125,7 +125,13 @@ const FallbackComponent = ({ error, resetErrorBoundary }: FallbackProps) => {
   );
 };
 
-const ErrorBoundary = ({ children }: { children: React.ReactNode }) => {
+interface ErrorBoundaryProps {
+  children: ReactNode;
+  /** A shown error clears when one of these changes. */
+  resetKeys?: string[];
+}
+
+const ErrorBoundary = ({ children, resetKeys }: ErrorBoundaryProps) => {
   const { reset } = useQueryErrorResetBoundary();
 
   return (
@@ -137,6 +143,7 @@ const ErrorBoundary = ({ children }: { children: React.ReactNode }) => {
           .error("A page failed to render")
       }
       onReset={reset}
+      resetKeys={resetKeys}
       FallbackComponent={FallbackComponent}>
       {children}
     </ReactErrorBoundary>
