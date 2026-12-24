@@ -305,6 +305,10 @@ fn merge_skins(fe: &mut Node, live_skins: &[usize]) -> Result<()> {
     };
 
     // Snapshot original array lengths needed for secondary index shifts.
+    let orig_fit_weights = kv::val_get(&fe.val, "m_FitWeights").map_or(0, kv::len);
+    if orig_fit_weights > SENTINEL_U16 / m {
+        return Err(invalid("Merged cloth fit weight count exceeds u16 limit"));
+    }
     let orig_world_nodes = kv::val_get(&fe.val, "m_WorldCollisionNodes").map_or(0, kv::len);
     let orig_capsules = kv::val_get(&fe.val, "m_TaperedCapsuleRigids").map_or(0, kv::len);
     let orig_spheres = kv::val_get(&fe.val, "m_SphereRigids").map_or(0, kv::len);
@@ -408,7 +412,6 @@ fn merge_skins(fe: &mut Node, live_skins: &[usize]) -> Result<()> {
         "m_WorldCollisionNodes",
         "m_FreeNodes",
         "m_LockToGoal",
-        "m_SourceElems",
     ] {
         if let Some(arr) = kv::val_get_mut(&mut fe.val, key)
             && kv::len(arr) > 0
@@ -423,6 +426,12 @@ fn merge_skins(fe: &mut Node, live_skins: &[usize]) -> Result<()> {
             }
             replace_ints(arr, out)?;
         }
+    }
+
+    if let Some(elements) = kv::val_get_mut(&mut fe.val, "m_SourceElems")
+        && kv::len(elements) > 0
+    {
+        merge_source_elements(elements, &layout)?;
     }
 
     // 5. Partitioned triangle/quad constraint arrays (`Count1` + `Count2` + rest).
@@ -486,6 +495,17 @@ fn merge_skins(fe: &mut Node, live_skins: &[usize]) -> Result<()> {
                 for src in &orig {
                     let mut item = src.clone();
                     remap_node_fields(&mut item, &layout, copy)?;
+                    if key == "m_FitMatrices" {
+                        // Both boundaries are absolute offsets into the shared weight table.
+                        for field in ["nBeginDynamic", "nEnd"] {
+                            let offset = kv::get_mut(&mut item, field)?;
+                            let value = usize::try_from(kv::as_int(offset)?)
+                                .ok()
+                                .filter(|&v| v <= orig_fit_weights)
+                                .ok_or_else(|| invalid("Invalid cloth fit weight offset"))?;
+                            kv::set_int(offset, (value + copy * orig_fit_weights) as i64);
+                        }
+                    }
                     out.push(item);
                 }
             }
@@ -549,6 +569,41 @@ fn merge_skins(fe: &mut Node, live_skins: &[usize]) -> Result<()> {
     Ok(())
 }
 
+// Four counts precede the node lists, grouped by the number of nodes per element.
+fn merge_source_elements(elements: &mut Node, layout: &MergeLayout) -> Result<()> {
+    let source = kv::ints(elements)?;
+    let (counts, mut payload) = source
+        .split_at_checked(4)
+        .ok_or_else(|| invalid("Truncated cloth source element header"))?;
+    let mut merged = Vec::with_capacity(4 + payload.len() * layout.copies);
+    for &count in counts {
+        let scaled = count
+            .checked_mul(layout.copies as i64)
+            .and_then(|v| u16::try_from(v).ok())
+            .ok_or_else(|| invalid("Invalid cloth source element count"))?;
+        merged.push(i64::from(scaled));
+    }
+    for (index, &count) in counts.iter().enumerate() {
+        let (group, rest) = payload
+            .split_at_checked((index + 1) * count as usize)
+            .ok_or_else(|| invalid("Truncated cloth source element list"))?;
+        for copy in 0..layout.copies {
+            for &node in group {
+                let node = usize::try_from(node)
+                    .ok()
+                    .filter(|&v| v < layout.n)
+                    .ok_or_else(|| invalid("Invalid cloth source element node"))?;
+                merged.push(layout.remap(copy, node) as i64);
+            }
+        }
+        payload = rest;
+    }
+    if !payload.is_empty() {
+        return Err(invalid("Unexpected trailing cloth source elements"));
+    }
+    replace_ints(elements, merged)
+}
+
 fn merge_partitioned_constraints(
     fe: &mut Node,
     array_key: &str,
@@ -599,7 +654,7 @@ fn merge_bvh_tree(fe: &mut Node, layout: &MergeLayout) -> Result<()> {
         return Ok(());
     };
     let orig_internal = kv::len(children_node);
-    if orig_internal == 0 || layout.d == 0 {
+    if layout.d == 0 || (orig_internal == 0 && layout.d != 1) {
         return Ok(());
     }
     let orig_children = clone_array_items(children_node);
@@ -656,7 +711,21 @@ fn merge_bvh_tree(fe: &mut Node, layout: &MergeLayout) -> Result<()> {
     }
 
     // Join the `M` subtree roots pairwise into a single balanced root.
-    let template = orig_children[0].clone();
+    // A one-leaf tree has no internal node to use as a template.
+    let template = orig_children.first().cloned().unwrap_or_else(|| {
+        kv::object(vec![(
+            "nChild",
+            Node {
+                tag: node::ARRAY_TYPE_AUXILIARY_BUFFER,
+                flag: None,
+                val: Val::Typed {
+                    sub: node::UINT32,
+                    sub_flag: None,
+                    items: vec![Val::UInt(0), Val::UInt(0)],
+                },
+            },
+        )])
+    });
     let mut level = subtree_roots;
     let mut extra_depth = 0usize;
     while level.len() > 1 {

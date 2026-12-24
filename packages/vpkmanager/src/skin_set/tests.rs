@@ -1068,3 +1068,94 @@ fn live_cloth_rebinds_single_skin_and_merges_two_skins() {
     assert_eq!(*tree_parents.last().unwrap(), 65535);
     assert_eq!(kv::len(kv::get(merged_fe, "m_TreeChildren").unwrap()), 3);
 }
+
+fn merge_cloth_fixture(names: &[&str], mut fields: Vec<(&str, Node)>) -> Node {
+    fields.extend([
+        ("m_nNodeCount", kv::int(names.len() as i64)),
+        ("m_nStaticNodes", kv::int(1)),
+        ("m_CtrlName", typed_strings(names)),
+    ]);
+    let doc = Document {
+        format: Format([0; 16]),
+        strings: Vec::new(),
+        root: kv::object(vec![("m_pFeModel", kv::object(fields))]),
+    };
+    let merged = super::cloth::build_phys(&kv::encode(&doc).unwrap(), &[], &[0, 1]).unwrap();
+    let decoded = kv::decode(&merged).unwrap();
+    kv::get(&decoded.root, "m_pFeModel").unwrap().clone()
+}
+
+#[test]
+fn cloth_source_elements_group_edges_and_triangles_across_copies() {
+    let fe = merge_cloth_fixture(
+        &["pin", "a", "b"],
+        vec![("m_SourceElems", kv::int32s(&[0, 1, 1, 0, 0, 1, 0, 1, 2]))],
+    );
+    assert_eq!(
+        kv::ints(kv::get(&fe, "m_SourceElems").unwrap()).unwrap(),
+        [0, 2, 2, 0, 0, 2, 1, 4, 0, 2, 3, 1, 4, 5]
+    );
+}
+
+#[test]
+fn cloth_fit_matrices_address_their_own_static_and_dynamic_weights() {
+    let fe = merge_cloth_fixture(
+        &["pin", "a", "b"],
+        vec![
+            (
+                "m_FitMatrices",
+                kv::objects(vec![kv::object(vec![
+                    ("nNode", kv::int(2)),
+                    ("nBeginDynamic", kv::int(1)),
+                    ("nEnd", kv::int(2)),
+                ])]),
+            ),
+            (
+                "m_FitWeights",
+                kv::objects(vec![
+                    kv::object(vec![("nNode", kv::int(0))]),
+                    kv::object(vec![("nNode", kv::int(1))]),
+                ]),
+            ),
+        ],
+    );
+    let column = |table, field| {
+        kv::elements(kv::get(&fe, table).unwrap())
+            .into_iter()
+            .map(|(_, row)| kv::as_int(kv::val_get(row, field).unwrap()).unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(column("m_FitMatrices", "nEnd"), [2, 4]);
+    assert_eq!(column("m_FitMatrices", "nBeginDynamic"), [1, 3]);
+    assert_eq!(column("m_FitMatrices", "nNode"), [3, 5]);
+    assert_eq!(column("m_FitWeights", "nNode"), [0, 2, 1, 4]);
+}
+
+#[test]
+fn cloth_single_leaf_copies_share_a_new_collision_root() {
+    let fe = merge_cloth_fixture(
+        &["pin", "a"],
+        vec![
+            ("m_TreeChildren", kv::empty_array()),
+            ("m_TreeParents", kv::int32s(&[65535])),
+            ("m_TreeCollisionMasks", kv::int32s(&[15])),
+            ("m_nTreeDepth", kv::int(0)),
+        ],
+    );
+    let children = kv::get(&fe, "m_TreeChildren").unwrap();
+    assert_eq!(kv::len(children), 1);
+    let root = kv::element(children, 0).unwrap();
+    assert_eq!(kv::ints(kv::get(&root, "nChild").unwrap()).unwrap(), [0, 1]);
+    assert_eq!(
+        kv::ints(kv::get(&fe, "m_TreeParents").unwrap()).unwrap(),
+        [2, 2, 65535]
+    );
+    assert_eq!(
+        kv::ints(kv::get(&fe, "m_TreeCollisionMasks").unwrap()).unwrap(),
+        [15, 15, 15]
+    );
+    assert_eq!(
+        kv::as_int(kv::get(&fe, "m_nTreeDepth").unwrap()).unwrap(),
+        1
+    );
+}
