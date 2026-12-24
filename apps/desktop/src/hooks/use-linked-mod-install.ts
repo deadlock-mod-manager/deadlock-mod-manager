@@ -24,6 +24,7 @@ import { toastRetryAction } from "@/lib/toast-retry-action";
 import { formatSize } from "@/lib/utils";
 import type { NativeSourceProvenance } from "@/types/generated/NativeSourceProvenance";
 import { type ModDownloadItem, ModStatus } from "@/types/mods";
+import type { ProfileId } from "@/types/profiles";
 
 const logger = createLogger("linked-mod-install");
 
@@ -41,11 +42,19 @@ interface LinkedModRequest {
   keepArchiveNames?: boolean;
 }
 
-const libraryMod = (remoteId: string) =>
-  findLocalMod(usePersistedStore.getState().localMods, remoteId);
+/** The profile an install started in, which it never leaves. */
+interface ProfiledRequest extends LinkedModRequest {
+  profileId: ProfileId;
+  profileFolder: string | null;
+}
 
-const activeProfileFolder = () =>
-  usePersistedStore.getState().getActiveProfile()?.folderName ?? null;
+/** Missing once the user switches to another profile. */
+const libraryMod = ({ mod, profileId }: ProfiledRequest) => {
+  const { activeProfileId, localMods } = usePersistedStore.getState();
+  return activeProfileId === profileId
+    ? findLocalMod(localMods, mod.remoteId)
+    : undefined;
+};
 
 const toastFor = ({ slug, mod }: LinkedModRequest) =>
   createModToast(oneClickToastId(slug), mod);
@@ -58,7 +67,7 @@ export const useLinkedModInstall = () => {
   const { t } = useTranslation();
   const { install } = useInstall();
 
-  const installDownloaded = async (request: LinkedModRequest) => {
+  const installDownloaded = async (request: ProfiledRequest) => {
     const { slug, mod, allFiles, entryPoint, keepArchiveNames } = request;
     const { remoteId, name } = mod;
     const { setModStatus, setInstalledVpks } = usePersistedStore.getState();
@@ -80,7 +89,7 @@ export const useLinkedModInstall = () => {
           description,
           action: toastRetryAction(t("mods.installToast.retry"), () => {
             if (!startOneClickInstall(slug, entryPoint)) return;
-            if (libraryMod(remoteId)?.status === ModStatus.Downloaded) {
+            if (libraryMod(request)?.status === ModStatus.Downloaded) {
               void installDownloaded(request);
               return;
             }
@@ -91,8 +100,7 @@ export const useLinkedModInstall = () => {
       );
     };
 
-    const localMod = libraryMod(remoteId);
-    // Gone once the user switches to another profile during the download.
+    const localMod = libraryMod(request);
     if (!localMod) {
       endWithoutInstall();
       return;
@@ -115,7 +123,7 @@ export const useLinkedModInstall = () => {
               result.installed_vpks,
               keepArchiveNames && result.file_tree
                 ? mergeFileTreeAfterSwap(
-                    libraryMod(remoteId)?.installedFileTree,
+                    libraryMod(request)?.installedFileTree,
                     result.file_tree,
                     allFiles.map((file) => file.name),
                   )
@@ -156,10 +164,11 @@ export const useLinkedModInstall = () => {
   };
 
   const downloadAndInstall = (
-    request: LinkedModRequest,
+    request: ProfiledRequest,
     operationKind: "download" | "retry" = "download",
   ) => {
-    const { slug, mod, selectedFiles, allFiles, entryPoint } = request;
+    const { slug, mod, selectedFiles, allFiles, entryPoint, profileFolder } =
+      request;
     const { remoteId, name } = mod;
     const modToast = toastFor(request);
     const download = showDownloadInToast({
@@ -172,7 +181,7 @@ export const useLinkedModInstall = () => {
 
     queueModDownload(mod, selectedFiles, {
       allFiles,
-      profileFolder: activeProfileFolder(),
+      profileFolder,
       analyticsEntryPoint: entryPoint,
       analyticsOperationKind: operationKind,
       onProgress: ({ percentage, progressTotal, total }) =>
@@ -210,7 +219,7 @@ export const useLinkedModInstall = () => {
     });
   };
 
-  const failDownload = (request: LinkedModRequest, description: string) =>
+  const failDownload = (request: ProfiledRequest, description: string) =>
     reportModResult(
       toastFor(request),
       "failed",
@@ -224,14 +233,15 @@ export const useLinkedModInstall = () => {
       },
     );
 
-  const retryDownload = async (request: LinkedModRequest) => {
-    const { slug, mod, entryPoint } = request;
+  const retryDownload = async (request: ProfiledRequest) => {
+    const { slug, mod, entryPoint, profileId, profileFolder } = request;
     const { remoteId, name } = mod;
     if (!startOneClickInstall(slug, entryPoint)) return;
     const modToast = toastFor(request);
-    // Retried from the Downloads page or deleted since the toast appeared.
+    // Retried from the Downloads page, deleted, or left in another profile since
+    // the toast appeared.
     if (
-      libraryMod(remoteId)?.status !== ModStatus.FailedToDownload ||
+      libraryMod(request)?.status !== ModStatus.FailedToDownload ||
       downloadManager.isQueued(remoteId)
     ) {
       finishOneClickInstall(slug);
@@ -245,9 +255,9 @@ export const useLinkedModInstall = () => {
       description: t("mods.installToast.waiting"),
     });
     try {
-      await clearFailedDownload(remoteId, activeProfileFolder());
+      await clearFailedDownload(remoteId, profileFolder);
     } catch (error) {
-      setModStatus(remoteId, ModStatus.FailedToDownload);
+      setModStatus(remoteId, ModStatus.FailedToDownload, profileId);
       finishOneClickInstall(slug);
       if (isGameRunningError(error)) {
         modToast.notice(t("mods.installToast.cancelled", { name }));
@@ -260,8 +270,22 @@ export const useLinkedModInstall = () => {
       failDownload(request, getErrorMessage(error));
       return;
     }
+    // Queueing adds the mod to the active profile.
+    if (!libraryMod(request)) {
+      setModStatus(remoteId, ModStatus.FailedToDownload, profileId);
+      finishOneClickInstall(slug);
+      modToast.dismiss();
+      return;
+    }
     downloadAndInstall(request, "retry");
   };
 
-  return (request: LinkedModRequest) => downloadAndInstall(request);
+  return (request: LinkedModRequest) => {
+    const { activeProfileId, getActiveProfile } = usePersistedStore.getState();
+    downloadAndInstall({
+      ...request,
+      profileId: activeProfileId,
+      profileFolder: getActiveProfile()?.folderName ?? null,
+    });
+  };
 };

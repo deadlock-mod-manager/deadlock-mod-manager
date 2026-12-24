@@ -1,3 +1,4 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
 import {
   RuntimeError,
   ValidationError,
@@ -500,6 +501,8 @@ export const useModOptions = (mod: LocalMod | null) => {
   // isPending lags a render; anything sent before then would use stale VPKs.
   const isSubmittingRef = useRef(false);
 
+  const shownRef = useShownRef(isOpen);
+
   const applyMutation = useMutation<
     AppliedArchiveSelection,
     Error,
@@ -535,6 +538,11 @@ export const useModOptions = (mod: LocalMod | null) => {
       }
       if (isGameRunningError(error)) return;
       logger.withError(error).error("Failed to apply file selection change");
+      if (!shownRef.current) {
+        toast.error(t("modOptions.applyError"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
   });
 
@@ -613,6 +621,11 @@ export const useModOptions = (mod: LocalMod | null) => {
     onError: (error) => {
       if (isGameRunningError(error)) return;
       logger.withError(error).error("Failed to apply per-file selection");
+      if (!shownRef.current) {
+        toast.error(t("modOptions.applyError"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
     onSettled: () => {
       isSubmittingRef.current = false;

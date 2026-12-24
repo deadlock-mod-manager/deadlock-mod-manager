@@ -63,6 +63,7 @@ export const useOpenConfigInPerformance = () => {
             remoteId,
           }),
         staleTime: 5 * 60 * 1000,
+        networkMode: "always",
         meta: { skipGlobalErrorHandler: true },
       });
       const fileId = defaultGameBananaFile(files.downloads, null);

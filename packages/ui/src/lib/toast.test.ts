@@ -8,8 +8,27 @@ const active = (): ToastT[] =>
 
 const retry = { label: "Retry", onClick: () => {} };
 
+const isClickable = <T>(button: T): button is T & { onClick: () => void } =>
+  typeof button === "object" && button !== null && "onClick" in button;
+
+const frames = new Map<number, FrameRequestCallback>();
+let nextFrame = 0;
+globalThis.requestAnimationFrame = (callback) => {
+  frames.set(++nextFrame, callback);
+  return nextFrame;
+};
+globalThis.cancelAnimationFrame = (frame) => {
+  frames.delete(frame);
+};
+const runFrame = () => {
+  const due = [...frames.values()];
+  frames.clear();
+  for (const callback of due) callback(0);
+};
+
 afterEach(() => {
   sonner.dismiss();
+  runFrame();
 });
 
 describe("toast", () => {
@@ -45,6 +64,40 @@ describe("toast", () => {
     expect(active()).toMatchObject([
       { delete: undefined, toasterId: QUESTION_TOASTER_ID },
     ]);
+  });
+
+  it("keeps the result apart from progress that was just hidden", () => {
+    let hidden = false;
+    toast.loading("Downloading", {
+      cancel: { label: "Hide", onClick: () => (hidden = true) },
+      id: "download",
+    });
+    const [progress] = active();
+    if (!isClickable(progress.cancel)) {
+      throw new Error("The progress toast has no Hide button");
+    }
+    progress.cancel.onClick();
+    toast.success("Downloaded", { id: "download" });
+
+    expect(hidden).toBe(true);
+    const result = active().find(({ title }) => title === "Downloaded");
+    expect(result?.id).toBeDefined();
+    expect(result?.id).not.toBe(progress.id);
+
+    toast.success("Downloaded again", { id: "download" });
+    expect(active().at(-1)?.id).toBe(result?.id);
+  });
+
+  it("gives a dismissed id a new toast once the old one is closing", () => {
+    toast.loading("Restoring", { id: "restore" });
+    toast.dismiss("restore");
+    toast.success("Restored", { id: "restore" });
+    expect(active()).toMatchObject([{ id: "restore", title: "Restored" }]);
+
+    toast.dismiss("restore");
+    runFrame();
+    toast.loading("Restoring", { id: "restore" });
+    expect(active().at(-1)?.id).not.toBe("restore");
   });
 
   it("shows a repeated error once and keeps different errors apart", () => {

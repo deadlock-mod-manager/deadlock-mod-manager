@@ -1,3 +1,6 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
+import { describeApplyError } from "./describe-apply-error";
 import { analytics } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
 import type { CrosshairConfig } from "@deadlock-mods/crosshair/types";
@@ -41,6 +44,7 @@ export const CrosshairCard = ({
     (state) => state.crosshairsEnabled,
   );
 
+  const shownRef = useShownRef();
   const applyCrosshairMutation = useMutation({
     mutationFn: async (crosshairConfig: CrosshairConfig) => {
       const attempt = analytics.start("crosshair_apply", {
@@ -69,7 +73,12 @@ export const CrosshairCard = ({
       setActiveCrosshair(crosshairConfig);
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => logger.errorOnly(error),
+    onError: (error) => {
+      logger.errorOnly(error);
+      if (shownRef.current) return;
+      const { title, description } = describeApplyError(error, t);
+      toast.error(title, { description });
+    },
   });
 
   const crosshairConfig = crosshair?.config ?? config;

@@ -203,6 +203,8 @@ const useBackupProfile = () => {
       queryKey: listKey,
       queryFn: listProfileBackups,
       staleTime: 0,
+      // Offline, a paused request would leave the progress on screen.
+      networkMode: "always",
       meta: { skipGlobalErrorHandler: true },
     });
     return new Map(backups.map((backup) => [backup.id, backup]));

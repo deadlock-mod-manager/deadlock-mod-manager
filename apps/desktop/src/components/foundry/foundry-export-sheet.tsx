@@ -1,3 +1,5 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
@@ -67,6 +69,7 @@ export const FoundryExportSheet = ({ onClose }: { onClose: () => void }) => {
   const [modName, setModName] = useState(() =>
     t("foundry.export.defaultModName", { hero: heroName }),
   );
+  const shownRef = useShownRef();
   const build = useMutation<FoundryExportResult | null>({
     // A local command, like the workspace edits: never pause while offline.
     networkMode: "always",
@@ -131,6 +134,7 @@ export const FoundryExportSheet = ({ onClose }: { onClose: () => void }) => {
     },
     onError: (error) => {
       logger.withError(error).error("[Foundry] Export failed");
+      if (!shownRef.current) toast.error(t("foundry.export.failed"));
     },
   });
   const result = build.data ?? null;

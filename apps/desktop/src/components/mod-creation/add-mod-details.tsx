@@ -1,3 +1,4 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   DialogDescription,
@@ -207,6 +208,7 @@ export const AddModDetails = ({
     return modIds;
   };
 
+  const shownRef = useShownRef();
   const importMods = useMutation({
     mutationKey: IMPORT_MODS_KEY,
     mutationFn: async (metadata: ModMetadata): Promise<string[]> => {
@@ -237,6 +239,11 @@ export const AddModDetails = ({
     },
     onError: (error) => {
       logger.withError(error).error("Failed to process mod");
+      if (!shownRef.current) {
+        toast.error(t("addMods.processingError"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
     onSettled: () => {
       submitting.current = false;

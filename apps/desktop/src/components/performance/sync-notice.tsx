@@ -1,3 +1,5 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { InlineMessage } from "@/components/shared/inline-message";
 import { analytics } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
@@ -19,6 +21,8 @@ import { useTranslation } from "react-i18next";
 import { Notice } from "./notice";
 
 const useReapplyPerfConfig = ({ request }: DesiredOverlay) => {
+  const { t } = useTranslation();
+  const shownRef = useShownRef();
   const queryClient = useQueryClient();
   const userConfigs = usePersistedStore((state) => state.perfUserConfigs);
 
@@ -51,6 +55,11 @@ const useReapplyPerfConfig = ({ request }: DesiredOverlay) => {
     onError: (error) => {
       if (isGameRunningError(error)) return;
       logger.withError(error).error("Re-applying performance config failed");
+      if (!shownRef.current) {
+        toast.error(t("performance.activeStatus.reapplyFailed"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
   });
 };

@@ -1,3 +1,5 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
+import { describeApplyError } from "./describe-apply-error";
 import { analytics } from "@/lib/analytics";
 import { failureOutcome } from "@/lib/analytics/client";
 import type { CrosshairConfig } from "@deadlock-mods/crosshair/types";
@@ -151,6 +153,7 @@ export const CrosshairForm = () => {
   };
 
   const applyBlocker = useCrosshairApplyBlocker();
+  const shownRef = useShownRef();
   const applyCrosshairMutation = useMutation({
     mutationKey: CROSSHAIR_FORM_KEY,
     mutationFn: async (crosshairConfig: CrosshairConfig) => {
@@ -177,7 +180,12 @@ export const CrosshairForm = () => {
       toast.success(t("crosshairs.appliedRestart"));
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => logger.errorOnly(error),
+    onError: (error) => {
+      logger.errorOnly(error);
+      if (shownRef.current) return;
+      const { title, description } = describeApplyError(error, t);
+      toast.error(title, { description });
+    },
   });
 
   const publishCrosshairMutation = useMutation({
@@ -197,7 +205,14 @@ export const CrosshairForm = () => {
         config: DEFAULT_CROSSHAIR_CONFIG,
       });
     },
-    onError: (error) => logger.errorOnly(error),
+    onError: (error) => {
+      logger.errorOnly(error);
+      if (!shownRef.current) {
+        toast.error(t("crosshairs.form.publishError"), {
+          description: getErrorMessage(error),
+        });
+      }
+    },
   });
 
   const handleApply = () => {

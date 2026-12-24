@@ -1,3 +1,5 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Dialog,
@@ -22,6 +24,7 @@ import type { ModFolderRepairReport } from "@/types/generated/ModFolderRepairRep
 export const RepairModFolder = () => {
   const { t } = useTranslation();
   const [report, setReport] = useState<ModFolderRepairReport | null>(null);
+  const shownRef = useShownRef();
   const repair = useMutation({
     mutationFn: (dryRun: boolean) => {
       const store = usePersistedStore.getState();
@@ -37,6 +40,11 @@ export const RepairModFolder = () => {
     onError: (error) => {
       if (isGameRunningError(error)) return;
       logger.withError(error).error("Mod folder repair failed");
+      if (!shownRef.current) {
+        toast.error(t("repairModFolder.error"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
     meta: { skipGlobalErrorHandler: true },
   });

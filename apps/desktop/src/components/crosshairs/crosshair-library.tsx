@@ -1,3 +1,5 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
+import { describeApplyError } from "./describe-apply-error";
 import type { PublishedCrosshairDto } from "@deadlock-mods/shared";
 import {
   Empty,
@@ -60,6 +62,7 @@ const CrosshairLibraryData = () => {
     }
   }, [loadError]);
 
+  const shownRef = useShownRef();
   const applyCrosshairMutation = useMutation({
     mutationFn: (crosshairConfig: PublishedCrosshairDto["config"]) => {
       if (!crosshairsEnabled) {
@@ -75,7 +78,12 @@ const CrosshairLibraryData = () => {
       toast.success(t("crosshairs.appliedRestart"));
       queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => logger.errorOnly(error),
+    onError: (error) => {
+      logger.errorOnly(error);
+      if (shownRef.current) return;
+      const { title, description } = describeApplyError(error, t);
+      toast.error(title, { description });
+    },
   });
 
   const openPreview = (crosshair: PublishedCrosshairDto) => {

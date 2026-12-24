@@ -1,5 +1,10 @@
-import type { CSSProperties, ReactElement } from "react";
-import { type ExternalToast, toast as sonner } from "sonner";
+import type { CSSProperties, MouseEvent, ReactElement } from "react";
+import {
+  type Action,
+  type ExternalToast,
+  type ToastT,
+  toast as sonner,
+} from "sonner";
 import { QUESTION_TOASTER_ID } from "./toast-constants";
 
 type ToastTitle = Parameters<typeof sonner.success>[0];
@@ -21,6 +26,9 @@ const lifetime = (kind: ToastKind, options: ToastOptions): number => {
   return options.description ? 6_000 : 4_000;
 };
 
+const isButton = (cancel: ToastOptions["cancel"]): cancel is Action =>
+  typeof cancel === "object" && cancel !== null && "label" in cancel;
+
 /** A toast that never times out waits for an answer, so newer toasts must not cover it. */
 const toasterFor = (duration: number | undefined): string | undefined =>
   duration === Number.POSITIVE_INFINITY ? QUESTION_TOASTER_ID : undefined;
@@ -39,11 +47,70 @@ const CLEARED: ToastOptions & { delete: undefined } = {
   style: undefined,
 };
 
+type ToastId = number | string;
+
+/**
+ * Sonner removes a closed toast by its id 200 ms later, and with it anything
+ * shown under that id meanwhile. So once a toast closes, its id gets a new one.
+ */
+const generations = new Map<ToastId, number>();
+const closing = new Map<ToastId, number>();
+
+const liveId = (id: ToastId): ToastId => {
+  const generation = generations.get(id);
+  return generation === undefined ? id : `${id}:${generation}`;
+};
+
+const retire = (id: ToastId, closedId: ToastId) => {
+  if (liveId(id) !== closedId) return;
+  generations.set(id, (generations.get(id) ?? 0) + 1);
+};
+
+const cancelRetirement = (id: ToastId) => {
+  const pending = closing.get(id);
+  if (pending === undefined) return;
+  cancelAnimationFrame(pending);
+  closing.delete(id);
+};
+
+/** The id to show a toast under. Until Sonner acts on a dismissal, showing it again undoes it. */
+const claimId = (id: ToastId): ToastId => {
+  cancelRetirement(id);
+  return liveId(id);
+};
+
+const withLiveId = <T extends ToastOptions>(options: T): T => {
+  const { id, onDismiss, onAutoClose, cancel } = options;
+  if (id === undefined) return options;
+  const shownId = claimId(id);
+  return {
+    ...options,
+    id: shownId,
+    cancel: isButton(cancel)
+      ? {
+          ...cancel,
+          onClick: (event: MouseEvent<HTMLButtonElement>) => {
+            cancel.onClick?.(event);
+            retire(id, shownId);
+          },
+        }
+      : cancel,
+    onDismiss: (closed: ToastT) => {
+      retire(id, shownId);
+      onDismiss?.(closed);
+    },
+    onAutoClose: (closed: ToastT) => {
+      retire(id, shownId);
+      onAutoClose?.(closed);
+    },
+  };
+};
+
 const settle = (kind: ToastKind, options: ToastOptions): ExternalToast => {
   const duration = options.duration ?? lifetime(kind, options);
   return {
     ...CLEARED,
-    ...options,
+    ...withLiveId(options),
     duration,
     toasterId: toasterFor(duration),
   };
@@ -78,7 +145,7 @@ export const toast = Object.assign(show, {
     };
     return sonner.loading(title, {
       ...CLEARED,
-      ...options,
+      ...withLiveId(options),
       className: progress === undefined ? undefined : "dmm-toast-progress",
       duration: undefined,
       style: fill,
@@ -92,9 +159,21 @@ export const toast = Object.assign(show, {
   ) =>
     sonner.custom(render, {
       ...CLEARED,
-      ...options,
+      ...withLiveId(options),
       className: "dmm-toast-custom",
       toasterId: toasterFor(options.duration),
     }),
-  dismiss: (id: number | string) => sonner.dismiss(id),
+  dismiss: (id: ToastId) => {
+    cancelRetirement(id);
+    const shownId = liveId(id);
+    sonner.dismiss(shownId);
+    // Runs right after Sonner's own frame, which starts the removal.
+    closing.set(
+      id,
+      requestAnimationFrame(() => {
+        closing.delete(id);
+        retire(id, shownId);
+      }),
+    );
+  },
 });

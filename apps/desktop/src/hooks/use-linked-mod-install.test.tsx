@@ -6,6 +6,7 @@ import type { InstallFunction } from "@/hooks/use-install";
 import en from "@/locales/en.json";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import { type DownloadableMod, ModStatus } from "@/types/mods";
+import { createProfileId } from "@/types/profiles";
 
 const SLUG = "42";
 
@@ -13,10 +14,15 @@ mock.module("@/lib/analytics", () => ({ analytics: {} }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 
 let shown = "";
+let retry: ((event: { preventDefault: () => void }) => void) | undefined;
 const showToast =
   (kind: string) =>
-  (title: string, { id }: { id: string }) => {
+  (
+    title: string,
+    { id, action }: { id: string; action?: { onClick: typeof retry } },
+  ) => {
     expect(id).toBe(`one-click-install:${SLUG}`);
+    retry = action?.onClick;
     shown = `${kind}: ${title}`;
   };
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
@@ -150,6 +156,34 @@ describe("installing a linked mod", () => {
       expect(useOneClickInstalls.getState().active).toEqual({});
     },
   );
+
+  it("does not retry in a profile the user switched to", async () => {
+    const download = await startInstall();
+    download.onError(new Error("Network error"));
+    queued = undefined;
+
+    const { activeProfileId, profiles, localMods } =
+      usePersistedStore.getState();
+    const otherId = createProfileId("other");
+    usePersistedStore.setState({
+      activeProfileId: otherId,
+      localMods,
+      profiles: {
+        ...profiles,
+        [otherId]: {
+          ...profiles[activeProfileId],
+          id: otherId,
+          folderName: "other",
+        },
+      },
+    });
+    retry?.({ preventDefault: () => {} });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(queued).toBeUndefined();
+    expect(shown).toBe("");
+    expect(useOneClickInstalls.getState().active).toEqual({});
+  });
 
   it.each([
     {

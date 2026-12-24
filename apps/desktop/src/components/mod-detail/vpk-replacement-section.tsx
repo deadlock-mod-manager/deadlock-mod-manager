@@ -1,3 +1,4 @@
+import { useShownRef } from "@/hooks/use-shown-ref";
 import {
   FolderOpenIcon,
   WarningIcon,
@@ -53,6 +54,7 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
   const watching = bench && paths.includes(bench.source) ? bench : null;
   const revision = JSON.stringify([paths, watching?.revision, watching?.error]);
   const reviewing = review === revision && !watching?.error;
+  const shownRef = useShownRef();
   const replace = useMutation({
     mutationFn: async () => {
       if (!eligible || !matches || !reviewing || running !== false) return;
@@ -78,6 +80,11 @@ export const VpkReplacementSection = ({ mod }: { mod: LocalMod }) => {
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).error("Failed to replace a mod's VPKs");
+      if (!shownRef.current) {
+        toast.error(t("modDetail.vpkReplacement.error"), {
+          description: getErrorMessage(error),
+        });
+      }
     },
   });
   if (!eligible) return <p role='status'>{t("modding.install")}</p>;

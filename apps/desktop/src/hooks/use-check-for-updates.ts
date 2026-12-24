@@ -69,6 +69,7 @@ export const useCheckForUpdates = ({ showsLatestVersion = false } = {}) => {
         queryKey: NATIVE_UPDATES_QUERY_KEY,
         queryFn: () => checkForAppUpdates(),
         staleTime: 0,
+        networkMode: "always",
         meta: { skipGlobalErrorHandler: true },
       });
     },

@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { InlineMessage } from "@/components/shared/inline-message";
-import { getErrorMessage } from "@/lib/errors";
-import { isGameRunningError } from "@/lib/game-guard";
+import { describeApplyError } from "./describe-apply-error";
 
 export const CrosshairApplyError = ({
   error,
@@ -11,16 +10,7 @@ export const CrosshairApplyError = ({
   className?: string;
 }) => {
   const { t } = useTranslation();
-  return isGameRunningError(error) ? (
-    <InlineMessage
-      className={className}
-      title={t("crosshairs.stopGameBeforeChange")}
-    />
-  ) : (
-    <InlineMessage
-      className={className}
-      description={getErrorMessage(error)}
-      title={t("crosshairs.form.applyError")}
-    />
+  return (
+    <InlineMessage className={className} {...describeApplyError(error, t)} />
   );
 };

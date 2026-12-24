@@ -109,6 +109,8 @@ export const useOneClickInstall = (): OneClickInstall => {
       const { downloads } = await queryClient.fetchQuery({
         ...modDownloadsQueryOptions(remoteId),
         staleTime: 0,
+        // Offline, a paused request would leave the toast loading.
+        networkMode: "always",
       });
       const requested = downloads.find(
         (download) => fileIdFromDownloadUrl(download.url) === Number(fileId),
