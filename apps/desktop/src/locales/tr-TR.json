@@ -4467,6 +4467,7 @@
       "randomizingSkins": "Kahraman kostümleri rastgele seçiliyor",
       "randomizingMods": "",
       "disablingMods": "Modlar devre dışı bırakılıyor",
+      "fixingMods": "",
       "verifyingMods_one": "{{count}} mod doğrulanıyor",
       "verifyingMods_other": "{{count}} mod doğrulanıyor",
       "checkingCompatibility": "Kaydedilmiş mod düzeltmeleri kontrol ediliyor",

@@ -4467,6 +4467,7 @@
       "randomizingSkins": "正在随机选择英雄皮肤",
       "randomizingMods": "正在随机选择模组",
       "disablingMods": "正在禁用模组",
+      "fixingMods": "",
       "verifyingMods_one": "正在验证 {{count}} 个模组",
       "verifyingMods_other": "正在验证 {{count}} 个模组",
       "checkingCompatibility": "正在检查已保存的模组修复",
