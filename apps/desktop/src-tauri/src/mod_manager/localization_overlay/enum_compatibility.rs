@@ -21,9 +21,11 @@ impl EnumCompatibility {
     let mut compatibility = Self {
       aliases: BTreeMap::new(),
     };
+    let current_index = RowIndex::new(current_rows);
+    let encoding_index = RowIndex::new(current_encodings);
     for (name, source) in source_rows {
-      if let Some(current) = object_get_case_insensitive(current_rows, name)
-        && let Some(encoding) = encoding_get_case_insensitive(current_encodings, name)
+      if let Some(current) = current_index.get(current_rows, name)
+        && let Some(encoding) = encoding_index.get(current_encodings, name)
       {
         compatibility.compare(current, encoding, source, "");
       }
@@ -43,12 +45,21 @@ impl EnumCompatibility {
         let Some(encodings) = encoding.as_object() else {
           return;
         };
-        for (name, source) in source_fields {
+        for (idx, (name, source)) in source_fields.iter().enumerate() {
           if name.eq_ignore_ascii_case("_editor") {
             continue;
           }
-          if let Some(current) = object_get_case_insensitive(current_fields, name)
-            && let Some(encoding) = encoding_get_case_insensitive(encodings, name)
+          let current_match = current_fields
+            .get(idx)
+            .filter(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v)
+            .or_else(|| object_get_case_insensitive(current_fields, name));
+          if let Some(current) = current_match
+            && let Some(encoding) = encodings
+              .get(idx)
+              .filter(|(k, _)| k.eq_ignore_ascii_case(name))
+              .map(|(_, enc)| enc)
+              .or_else(|| encoding_get_case_insensitive(encodings, name))
           {
             self.compare(current, encoding, source, name);
           }
@@ -116,14 +127,20 @@ impl EnumCompatibility {
           Error::ModInvalid("Object lacks enum migration encoding metadata".into())
         })?;
         let mut count = 0;
-        for (name, child) in fields {
+        for (idx, (name, child)) in fields.iter_mut().enumerate() {
           if name.eq_ignore_ascii_case("_editor") {
             continue;
           }
-          let child_encoding =
+          let child_encoding = if encodings
+            .get(idx)
+            .is_some_and(|(k, _)| k.eq_ignore_ascii_case(name))
+          {
+            &mut encodings[idx].1
+          } else {
             encoding_get_case_insensitive_mut(encodings, name).ok_or_else(|| {
               Error::ModInvalid(format!("Missing enum migration encoding for {name}"))
-            })?;
+            })?
+          };
           count += self.normalize_field(child, child_encoding, name)?;
         }
         Ok(count)

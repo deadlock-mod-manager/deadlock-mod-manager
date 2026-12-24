@@ -90,7 +90,7 @@ fn channel(value: f64) -> u8 {
 }
 
 /// One pixel: set its hue, scale its saturation and brightness.
-fn set_color(rgb: [u8; 3], recolor: Recolor) -> [u8; 3] {
+pub(crate) fn set_color(rgb: [u8; 3], recolor: Recolor) -> [u8; 3] {
     let (_, saturation, value) = rgb_to_hsv(
         f64::from(rgb[0]) / 255.0,
         f64::from(rgb[1]) / 255.0,

@@ -22,19 +22,33 @@ const PrivacySettings = () => {
   const { t } = useTranslation();
   const { analytics } = useAnalyticsContext();
   const confirm = useConfirm();
-  const {
-    nsfwSettings,
-    updateNSFWSettings,
-    perItemNSFWOverrides,
-    clearPerItemNSFWOverrides,
-    telemetrySettings,
-    updateTelemetrySettings,
-    linuxCanvasNSFWBlur,
-    setLinuxCanvasNSFWBlur,
-    features,
-    minimalMode,
-    setFeatureEnabled,
-  } = usePersistedStore();
+  const nsfwSettings = usePersistedStore((state) => state.nsfwSettings);
+  const updateNSFWSettings = usePersistedStore(
+    (state) => state.updateNSFWSettings,
+  );
+  const perItemNSFWOverrides = usePersistedStore(
+    (state) => state.perItemNSFWOverrides,
+  );
+  const clearPerItemNSFWOverrides = usePersistedStore(
+    (state) => state.clearPerItemNSFWOverrides,
+  );
+  const telemetrySettings = usePersistedStore(
+    (state) => state.telemetrySettings,
+  );
+  const updateTelemetrySettings = usePersistedStore(
+    (state) => state.updateTelemetrySettings,
+  );
+  const linuxCanvasNSFWBlur = usePersistedStore(
+    (state) => state.linuxCanvasNSFWBlur,
+  );
+  const setLinuxCanvasNSFWBlur = usePersistedStore(
+    (state) => state.setLinuxCanvasNSFWBlur,
+  );
+  const features = usePersistedStore((state) => state.features);
+  const minimalMode = usePersistedStore((state) => state.minimalMode);
+  const setFeatureEnabled = usePersistedStore(
+    (state) => state.setFeatureEnabled,
+  );
   const isLinux = platform() === "linux";
 
   const overrideCount = Object.keys(perItemNSFWOverrides).length;

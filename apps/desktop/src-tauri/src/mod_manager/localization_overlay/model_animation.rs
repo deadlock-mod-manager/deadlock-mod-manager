@@ -1,5 +1,6 @@
 //! Restore absent NM bindings after proving the sampled hierarchy and pose layout.
 //! Extra authored deformation bones and original geometry remain intact.
+use super::compiled_resource;
 use super::{
   CompiledDataSource, Kv3Value, Resource,
   animation_model_evidence::{self, AnimationInputs, ModelRig},
@@ -38,17 +39,21 @@ pub(super) fn prepare(
     let Some(base) = resources.game_bytes(path)? else {
       continue;
     };
-    let Ok((_, old, old_encoding)) = decode_compiled_data(&source.bytes, path) else {
+    let Ok(decoded_old) = compiled_resource::decode(&source.bytes, path) else {
       continue;
     };
-    let Ok((_, current, current_encoding)) = decode_compiled_data(&base, path) else {
+    let Ok(decoded_current) = compiled_resource::decode(&base, path) else {
       continue;
     };
-    if !eligible(&old, &current) {
+    let old = &decoded_old.root;
+    let old_encoding = &decoded_old.encoding;
+    let current = &decoded_current.root;
+    let current_encoding = &decoded_current.encoding;
+    if !eligible(old, current) {
       continue;
     }
     let result = (|| {
-      if inputs.blocks_model_bindings(resources, &current, &source.mod_id) {
+      if inputs.blocks_model_bindings(resources, current, &source.mod_id) {
         return Err(
           "Enabled animation overrides require dependency proof before restoring bindings"
             .to_owned(),
@@ -67,9 +72,10 @@ pub(super) fn prepare(
         .map_err(|error| error.to_string())?
         .filter(|(provider, _)| provider.mod_id.is_none())
         .ok_or("Current animation skeleton is unavailable or overridden")?;
-      let (_, skeleton, _) =
-        decode_compiled_data(&bytes, name).map_err(|error| error.to_string())?;
-      for graph in animation_model_evidence::graphs(&current)
+      let decoded_skeleton =
+        compiled_resource::decode(&bytes, name).map_err(|error| error.to_string())?;
+      let skeleton = &decoded_skeleton.root;
+      for graph in animation_model_evidence::graphs(current)
         .ok_or("Invalid current animation graphs")?
         .values()
       {
@@ -83,9 +89,9 @@ pub(super) fn prepare(
         }
       }
       let preserving =
-        sampled_controls::prepare(&old, &old_encoding, &current, &current_encoding, &skeleton)
+        sampled_controls::prepare(old, old_encoding, current, current_encoding, skeleton)
           .and_then(|(prepared, encoding)| {
-            prove_sampled_rig(&prepared, &current, &skeleton).ok()?;
+            prove_sampled_rig(&prepared, current, skeleton).ok()?;
             restore_bindings_from(&source.bytes, &base, prepared, encoding, |name| {
               resources.provider(name).is_some()
             })
@@ -93,7 +99,7 @@ pub(super) fn prepare(
       if let Some(bytes) = preserving {
         return Ok((bytes, RepairKind::AnimationInterface));
       }
-      let rebase = rig_rebase::prepare(&source.bytes, &base, &skeleton);
+      let rebase = rig_rebase::prepare(&source.bytes, &base, skeleton);
       if let Ok(ref rebased) = rebase {
         let (_, prepared, encoding) =
           decode_compiled_data(rebased, path).map_err(|error| error.to_string())?;
@@ -103,13 +109,13 @@ pub(super) fn prepare(
           return Ok((bytes, RepairKind::AnimationRigRebase));
         }
       }
-      let detail = match sampled_controls::missing_samples(&old, &skeleton) {
+      let detail = match sampled_controls::missing_samples(old, skeleton) {
         Some(missing) if !missing.is_empty() => format!(
           "{} required sampled bones are absent; coordinated deformation-rig repair could not be proven: {}",
           missing.len(),
           missing.join(", ")
         ),
-        _ => prove_sampled_rig(&old, &current, &skeleton)
+        _ => prove_sampled_rig(old, current, skeleton)
           .err()
           .unwrap_or_else(|| "Animation binding rebuild failed preservation checks".into()),
       };
@@ -372,10 +378,12 @@ fn restore_bindings_from(
   mut encoding: kv3::Encoding,
   available: impl Fn(&str) -> bool,
 ) -> Option<Vec<u8>> {
-  let (format, _, _) = decode_compiled_data(source, "legacy animation model").ok()?;
-  let (_, current, current_encoding) =
-    decode_compiled_data(base, "current animation model").ok()?;
-  if !eligible(&value, &current) {
+  let decoded_source = compiled_resource::decode(source, "legacy animation model").ok()?;
+  let format = decoded_source.format;
+  let decoded_current = compiled_resource::decode(base, "current animation model").ok()?;
+  let current = &decoded_current.root;
+  let current_encoding = &decoded_current.encoding;
+  if !eligible(&value, current) {
     return None;
   }
   if let Some(old_text) = value
@@ -390,7 +398,7 @@ fn restore_bindings_from(
     let text = metadata::restore(
       old_text,
       current_text,
-      &animation_model_evidence::graphs(&current)?,
+      &animation_model_evidence::graphs(current)?,
       available,
     )?;
     *value.get_mut("m_modelInfo")?.get_mut("m_keyValueText")? = Kv3Value::String(text);
@@ -411,7 +419,7 @@ fn restore_bindings_from(
       fields.push((key.into(), replacement_encoding));
     }
   }
-  let graphs = animation_model_evidence::graphs(&current)?;
+  let graphs = animation_model_evidence::graphs(current)?;
   let names = graphs.values().map(String::as_str).chain(
     current
       .get(FIELDS[1])?

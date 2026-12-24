@@ -1,7 +1,7 @@
 use super::*;
 
 mod semantics;
-use semantics::{Reference, known_class_and_enums, references};
+use semantics::{KnownTableSchema, Reference, references};
 mod inheritance;
 mod reference_fallback;
 pub(super) use inheritance::{InheritedRebase, rebase_inherited};
@@ -114,6 +114,8 @@ fn collect_needed<'a>(
   reference: &Reference,
   tables: &'a [CompiledDataTable],
   merged: &[MergedCompiledData],
+  merged_row_names: &[std::collections::HashSet<String>],
+  schemas: &mut [Option<KnownTableSchema>],
 ) -> Result<RetainedDefinitions<'a>, DependencyFailure> {
   let mut pending = vec![reference.clone()];
   let mut needed = RetainedDefinitions::new();
@@ -129,10 +131,11 @@ fn collect_needed<'a>(
         WarningReason::DefinitionUnavailable,
       ));
     };
-    if row(&merged[index].root, &reference.row).is_some() {
+    let lower_row = reference.row.to_ascii_lowercase();
+    if merged_row_names[index].contains(&lower_row) {
       continue;
     }
-    let key = (index, reference.row.to_ascii_lowercase());
+    let key = (index, lower_row);
     if needed.contains_key(&key) {
       continue;
     }
@@ -153,7 +156,9 @@ fn collect_needed<'a>(
         WarningReason::CompetingDefinitions,
       ));
     }
-    if !known_class_and_enums(&candidate.value, &tables[index].base_root) {
+    let schema = schemas[index]
+      .get_or_insert_with(|| KnownTableSchema::from_root(&tables[index].base.root));
+    if schema.unsupported_definition(&candidate.value).is_some() {
       return Err(DependencyFailure::new(
         &reference,
         WarningKind::UnverifiedDefinition,
@@ -229,11 +234,13 @@ pub(super) fn prepare(
   let mut missing = Vec::new();
   let mut skipped_rebases = BTreeSet::new();
   let mut omitted_heroes = BTreeSet::new();
+  let resolution_by_key: HashMap<&str, &LocalizationResolution> = resolutions
+    .iter()
+    .map(|resolution| (resolution.conflict_key.as_str(), resolution))
+    .collect();
   for (index, table) in tables.iter().enumerate() {
     for group in table.groups.values() {
-      let resolution = resolutions
-        .iter()
-        .find(|resolution| resolution.conflict_key == group.key);
+      let resolution = resolution_by_key.get(group.key.as_str()).copied();
       let Some(winner) = choose_compiled_winner(group, resolution)? else {
         continue;
       };
@@ -277,7 +284,35 @@ pub(super) fn prepare(
       }
     }
   }
+  let base_row_indices: Vec<RowIndex> = tables
+    .iter()
+    .map(|table| RowIndex::new(table.base.root.as_object().unwrap_or(&[])))
+    .collect();
+  let mut merged_row_names: Vec<std::collections::HashSet<String>> = merged
+    .iter()
+    .map(|entry| {
+      entry
+        .root
+        .as_object()
+        .unwrap_or(&[])
+        .iter()
+        .map(|(name, _)| name.to_ascii_lowercase())
+        .collect()
+    })
+    .collect();
+  let mut schemas: Vec<Option<KnownTableSchema>> = (0..tables.len()).map(|_| None).collect();
+  let table_by_path: std::collections::HashMap<&str, usize> = tables
+    .iter()
+    .enumerate()
+    .map(|(i, table)| (table.file_path.as_str(), i))
+    .collect();
+
   for (index, table) in tables.iter().enumerate() {
+    let base_rows = table.base.root.as_object().unwrap_or(&[]);
+    let base_has_dev_state = table.file_path == HEROES_VDATA_PATH
+      && base_rows
+        .iter()
+        .any(|(_, row)| row.get(DEVELOPMENT_STATE).is_some());
     for repair in &table.row_repairs {
       if matches!(repair.kind, RepairKind::InheritedDefinition)
         && skipped_rebases.contains(&(index, repair.row_name.to_ascii_lowercase()))
@@ -312,14 +347,20 @@ pub(super) fn prepare(
       .as_object()
       .expect("merged root is an object")
     {
+      let lower_name = name.to_ascii_lowercase();
+      if !merged[index].origins.contains_key(&lower_name) {
+        continue;
+      }
+      let base_row = base_row_indices[index].get(base_rows, name);
+      let row_references = references(value, &table.file_path);
       if table.file_path != HEROES_VDATA_PATH
-        && row(&table.base_root, name).is_none()
-        && !skipped_rebases.contains(&(index, name.to_ascii_lowercase()))
-        && references(value, &table.file_path)
-          .iter()
-          .any(|reference| reference.inheritance)
+        && base_row.is_none()
+        && !skipped_rebases.contains(&(index, lower_name.clone()))
+        && row_references.iter().any(|reference| reference.inheritance)
         && value.get("_class").and_then(Kv3Value::as_str).is_some()
-        && !semantics::known_native_class(value, &table.base_root)
+        && !schemas[index]
+          .get_or_insert_with(|| KnownTableSchema::from_root(&table.base.root))
+          .has_class(value)
         && let Some(owner) = owner(&merged[index], name, &[])
       {
         warnings.push(DataWarning {
@@ -342,16 +383,12 @@ pub(super) fn prepare(
         });
       }
       if table.file_path == HEROES_VDATA_PATH
+        && base_has_dev_state
+        && base_row.is_none()
         && value.get("_class").and_then(Kv3Value::as_str) == Some("CitadelHeroData_t")
         && value.get("m_bDisabled").and_then(Kv3Value::as_bool) == Some(false)
         && value.get("m_bInDevelopment").and_then(Kv3Value::as_bool) == Some(false)
         && value.get(DEVELOPMENT_STATE).is_none()
-        && row(&table.base_root, name).is_none()
-        && table.base_root.as_object().is_some_and(|rows| {
-          rows
-            .iter()
-            .any(|(_, row)| row.get(DEVELOPMENT_STATE).is_some())
-        })
         && let Some(owner) = owner(&merged[index], name, &[])
       {
         warnings.push(DataWarning {
@@ -367,22 +404,25 @@ pub(super) fn prepare(
           detail: String::new(),
         });
       }
-      for reference in references(value, &table.file_path) {
-        if tables.iter().enumerate().any(|(i, target)| {
-          target.file_path == reference.table && row(&merged[i].root, &reference.row).is_some()
-        }) {
+      let mut base_row_refs: Option<Vec<Reference>> = None;
+      for reference in row_references {
+        let ref_lower = reference.row.to_ascii_lowercase();
+        if let Some(&target_idx) = table_by_path.get(reference.table.as_str())
+          && merged_row_names[target_idx].contains(&ref_lower)
+        {
           continue;
         }
         // Existing unresolved vanilla references can be native engine fallbacks.
         // Report only references introduced by mods or lost during preparation.
-        let vanilla_reference = row(&table.base_root, name).is_some_and(|value| {
-          references(value, &table.file_path)
+        let vanilla_reference = base_row.is_some_and(|base_val| {
+          base_row_refs
+            .get_or_insert_with(|| references(base_val, &table.file_path))
             .iter()
             .any(|old| old.path == reference.path && old.row.eq_ignore_ascii_case(&reference.row))
         });
-        let vanilla_target = tables.iter().any(|target| {
-          target.file_path == reference.table && row(&target.base_root, &reference.row).is_some()
-        });
+        let vanilla_target = table_by_path
+          .get(reference.table.as_str())
+          .is_some_and(|&target_idx| base_row_indices[target_idx].contains_lower(&ref_lower));
         if vanilla_reference && !vanilla_target {
           continue;
         }
@@ -393,7 +433,13 @@ pub(super) fn prepare(
     }
   }
   for (index, name, reference, owner) in missing {
-    match collect_needed(&reference, tables, &merged) {
+    match collect_needed(
+      &reference,
+      tables,
+      &merged,
+      &merged_row_names,
+      &mut schemas,
+    ) {
       Ok(needed) => {
         for ((target, target_name), candidate) in needed {
           let Kv3Value::Object(rows) = &mut merged[target].root else {
@@ -408,6 +454,7 @@ pub(super) fn prepare(
             &target_name,
             candidate.encoding.clone(),
           );
+          merged_row_names[target].insert(target_name.to_ascii_lowercase());
           merged[target].applied_rows.insert(target_name.clone());
           repairs.push(DataRepair {
             mod_id: candidate.candidate.mod_id.clone(),
@@ -473,16 +520,16 @@ pub(super) fn prepare(
   }
   for (index, name) in omitted_heroes {
     reference_fallback::omit(&mut merged[index], &name);
+    merged_row_names[index].remove(&name.to_ascii_lowercase());
   }
   // A failed chain may subsequently be satisfied by another successful repair.
   warnings.retain(|warning| {
     matches!(
       warning.kind,
       WarningKind::MissingDevelopmentState | WarningKind::UnverifiedInheritance
-    ) || !tables.iter().enumerate().any(|(index, table)| {
-      table.file_path == warning.target_file
-        && row(&merged[index].root, &warning.target_row).is_some()
-    })
+    ) || !table_by_path
+      .get(warning.target_file.as_str())
+      .is_some_and(|&index| merged_row_names[index].contains(&warning.target_row.to_ascii_lowercase()))
   });
   Ok(PreparedData {
     merged,

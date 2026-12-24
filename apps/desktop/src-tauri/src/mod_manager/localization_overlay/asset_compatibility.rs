@@ -30,7 +30,7 @@ pub struct AssetRepair {
   pub kind: RepairKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WarningKind {
   UnverifiedSkeleton,
@@ -234,7 +234,11 @@ fn referenced_names(path: &str, bytes: &[u8]) -> Vec<String> {
 
 fn collect_strings(value: &Kv3Value, names: &mut Vec<String>) {
   match value {
-    Kv3Value::String(text) => names.push(text.clone()),
+    Kv3Value::String(text) => {
+      if (text.contains('/') || text.contains('\\')) && text.contains('.') {
+        names.push(text.clone());
+      }
+    }
     Kv3Value::Array(values) => {
       for value in values {
         collect_strings(value, names);
@@ -377,13 +381,35 @@ pub(super) fn analyze(
           }
         }
       }
+      let model_bones: BTreeSet<&str> = value
+        .get("m_modelSkeleton")
+        .and_then(|rig| rig.get("m_boneName"))
+        .and_then(Kv3Value::as_array)
+        .map(|names| names.iter().filter_map(Kv3Value::as_str).collect())
+        .unwrap_or_default();
+      let mut mesh_points: Option<BTreeSet<String>> = None;
+      if path.ends_with(".vmesh_c") {
+        for (kind, detail) in mesh_warnings(value, &model_bones) {
+          add(kind, detail);
+        }
+        if let Some(points) = value.get("m_attachments").and_then(Kv3Value::as_array) {
+          mesh_points.get_or_insert_default().extend(
+            points
+              .iter()
+              .filter_map(|point| point.get("key").and_then(Kv3Value::as_str))
+              .map(str::to_owned),
+          );
+        }
+      }
       let Ok(resource) = Resource::parse(bytes) else {
         continue;
       };
-      let mut mesh_points: Option<BTreeSet<String>> = None;
-      for (index, block) in resource.blocks().iter().enumerate().filter(|(_, block)| {
-        block.kind == *b"MDAT" || (path.ends_with(".vmesh_c") && block.kind == *b"DATA")
-      }) {
+      for (index, block) in resource
+        .blocks()
+        .iter()
+        .enumerate()
+        .filter(|(_, block)| block.kind == *b"MDAT")
+      {
         let Some(data) = resource.get_block_by_index(index) else {
           add(
             WarningKind::UnreadableResource,
@@ -395,12 +421,6 @@ pub(super) fn analyze(
           add(WarningKind::UnreadableResource, "MDAT".into());
           continue;
         };
-        let model_bones = value
-          .get("m_modelSkeleton")
-          .and_then(|rig| rig.get("m_boneName"))
-          .and_then(Kv3Value::as_array)
-          .map(|names| names.iter().filter_map(Kv3Value::as_str).collect())
-          .unwrap_or_default();
         for (kind, detail) in mesh_warnings(&mesh, &model_bones) {
           add(kind, detail);
         }

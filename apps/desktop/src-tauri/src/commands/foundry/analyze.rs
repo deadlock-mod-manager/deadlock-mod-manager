@@ -131,6 +131,28 @@ fn foundry_entry_from_vpk_entry(
   }
 }
 
+fn foundry_entry_from_path(
+  full_path: &str,
+  ext: &str,
+  size: u32,
+  category: FoundryCategory,
+  source: FoundryEntrySource,
+) -> FoundryEntry {
+  let filename = Path::new(full_path)
+    .file_stem()
+    .and_then(|stem| stem.to_str())
+    .unwrap_or(full_path)
+    .to_string();
+  FoundryEntry {
+    path: full_path.to_owned(),
+    filename,
+    ext: ext.to_owned(),
+    size,
+    category,
+    source,
+  }
+}
+
 fn push_manifest_entry(manifest: &mut FoundryManifest, entry: FoundryEntry) {
   match entry.category {
     FoundryCategory::Model => manifest.models.push(entry),
@@ -191,23 +213,33 @@ fn append_default_hero_sounds(
   let codenames = panorama_codenames(hero_display);
   let prefixes = card_prefixes(&art_names(hero_display, &codenames));
   let terms = hero_asset_terms(hero_display, &codenames);
-  let entries = VpkParser::parse_directory_from_file(&vpk_path)
+  let archive = crate::vpk_archive_cache::open_archive(&vpk_path, None)
     .map_err(|e| Error::InvalidInput(format!("Failed to parse base VPK: {e}")))?;
   let mut existing = manifest_paths(manifest);
 
-  for entry in &entries {
-    if !is_default_hero_asset(&entry.full_path, &prefixes, &terms) {
+  for (full_path, size) in archive.entry_paths_with_sizes() {
+    let ext = Path::new(full_path)
+      .extension()
+      .and_then(|e| e.to_str())
+      .unwrap_or_default();
+    if !matches!(ext, "vsnd_c" | "vsndevts_c" | "vsndstck_c") {
       continue;
     }
-    if classify(&entry.ext, &entry.full_path, &prefixes) != FoundryCategory::Sound {
+    if !is_default_hero_asset(full_path, &prefixes, &terms) {
       continue;
     }
-    if !existing.insert(entry.full_path.to_ascii_lowercase()) {
+    if !existing.insert(full_path.to_ascii_lowercase()) {
       continue;
     }
     push_manifest_entry(
       manifest,
-      foundry_entry_from_vpk_entry(entry, FoundryCategory::Sound, FoundryEntrySource::Default),
+      foundry_entry_from_path(
+        full_path,
+        ext,
+        size,
+        FoundryCategory::Sound,
+        FoundryEntrySource::Default,
+      ),
     );
     manifest.entry_count += 1;
   }
@@ -242,6 +274,17 @@ fn finalize(manifest: &mut FoundryManifest) {
 /// category. The manifest carries the staged path onward, so every later decode
 /// and workspace unpack reads that copy too.
 pub(crate) fn analyze_vpk_path(path: &Path) -> Result<FoundryManifest, Error> {
+  analyze_vpk_path_with_options(path, true)
+}
+
+pub(crate) fn analyze_vpk_path_for_preview(path: &Path) -> Result<FoundryManifest, Error> {
+  analyze_vpk_path_with_options(path, false)
+}
+
+fn analyze_vpk_path_with_options(
+  path: &Path,
+  include_default_sounds: bool,
+) -> Result<FoundryManifest, Error> {
   let staged = stage_source_vpk(path)?;
   let file_path = staged.to_string_lossy().to_string();
   log::debug!(
@@ -277,7 +320,8 @@ pub(crate) fn analyze_vpk_path(path: &Path) -> Result<FoundryManifest, Error> {
     );
   }
 
-  if manifest.sounds.is_empty()
+  if include_default_sounds
+    && manifest.sounds.is_empty()
     && let Some(hero_display) = manifest.hero_display.clone().or(manifest.hero.clone())
   {
     append_default_hero_sounds(&mut manifest, &hero_display)?;
@@ -298,7 +342,7 @@ pub(crate) fn analyze_default_hero(hero_display: String) -> Result<FoundryManife
   let prefixes = card_prefixes(&art_names(&hero_display, &codenames));
   let terms = hero_asset_terms(&hero_display, &codenames);
 
-  let entries = VpkParser::parse_directory_from_file(&vpk_path)
+  let archive = crate::vpk_archive_cache::open_archive(&vpk_path, None)
     .map_err(|e| Error::InvalidInput(format!("Failed to parse VPK {file_path}: {e}")))?;
 
   let mut manifest = empty_manifest(file_path);
@@ -306,15 +350,19 @@ pub(crate) fn analyze_default_hero(hero_display: String) -> Result<FoundryManife
   manifest.hero_display = Some(hero_display.clone());
   manifest.is_hero_skin = true;
 
-  for entry in &entries {
-    if !is_default_hero_asset(&entry.full_path, &prefixes, &terms) {
+  for (full_path, size) in archive.entry_paths_with_sizes() {
+    if !is_default_hero_asset(full_path, &prefixes, &terms) {
       continue;
     }
-    let category = classify(&entry.ext, &entry.full_path, &prefixes);
+    let ext = Path::new(full_path)
+      .extension()
+      .and_then(|e| e.to_str())
+      .unwrap_or_default();
+    let category = classify(ext, full_path, &prefixes);
     manifest.entry_count += 1;
     push_manifest_entry(
       &mut manifest,
-      foundry_entry_from_vpk_entry(entry, category, FoundryEntrySource::Default),
+      foundry_entry_from_path(full_path, ext, size, category, FoundryEntrySource::Default),
     );
   }
 
@@ -325,6 +373,7 @@ pub(crate) fn analyze_default_hero(hero_display: String) -> Result<FoundryManife
 struct CardDecodeJob {
   source: FoundryCardSource,
   vpk_path: PathBuf,
+  archive: Option<std::sync::Arc<source2_model::vpk_extract::VpkArchive>>,
   entry_path: String,
   filename: String,
   variant: String,
@@ -338,6 +387,8 @@ fn decode_card_preview(job: CardDecodeJob) -> Option<FoundryCardPreview> {
     .is_some_and(|ext| ext.eq_ignore_ascii_case("vtex_c"));
   let decoded = if edited {
     source2_model::decode_texture_file(&job.vpk_path)
+  } else if let Some(archive) = &job.archive {
+    source2_model::decode_texture_png_from_archive(archive, &job.entry_path)
   } else {
     source2_model::decode_texture_png(&job.vpk_path, &job.entry_path)
   }
@@ -360,21 +411,25 @@ fn collect_card_jobs(
   names: &[String],
 ) -> Result<Vec<CardDecodeJob>, Error> {
   let prefixes = card_prefixes(names);
-  let entries = source2_model::vpk_extract::list_entries(vpk_path)
+  let archive = crate::vpk_archive_cache::open_archive(vpk_path, None)
     .map_err(|e| Error::InvalidInput(format!("failed to list VPK entries: {e}")))?;
-  let mut jobs = entries
-    .into_iter()
+  let mut jobs = archive
+    .entry_paths()
     .filter(|entry_path| is_hero_card_path(entry_path, &prefixes))
-    .map(|entry_path| CardDecodeJob {
-      source,
-      filename: Path::new(&entry_path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or(&entry_path)
-        .to_string(),
-      variant: card_variant(&entry_path, names),
-      vpk_path: vpk_path.to_path_buf(),
-      entry_path,
+    .map(|entry_path| {
+      let entry_path = entry_path.to_owned();
+      CardDecodeJob {
+        source,
+        filename: Path::new(&entry_path)
+          .file_name()
+          .and_then(|name| name.to_str())
+          .unwrap_or(&entry_path)
+          .to_string(),
+        variant: card_variant(&entry_path, names),
+        vpk_path: vpk_path.to_path_buf(),
+        archive: Some(std::sync::Arc::clone(&archive)),
+        entry_path,
+      }
     })
     .collect::<Vec<_>>();
 

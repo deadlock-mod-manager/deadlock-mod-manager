@@ -82,10 +82,12 @@ export const lobbyRecords = (
   const byAccount = new Map<number, PlayerHeroStats[]>();
   for (const row of rows) {
     if (row.matches_played === 0) continue;
-    byAccount.set(row.account_id, [
-      ...(byAccount.get(row.account_id) ?? []),
-      row,
-    ]);
+    let list = byAccount.get(row.account_id);
+    if (!list) {
+      list = [];
+      byAccount.set(row.account_id, list);
+    }
+    list.push(row);
   }
 
   const records = new Map<number, LobbyRecord>();

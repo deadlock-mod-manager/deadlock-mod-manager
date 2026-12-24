@@ -18,6 +18,7 @@ const record =
   (kind: string) => (title: string, options?: { description?: string }) => {
     results.push([kind, title, options?.description].filter(Boolean).join(" "));
   };
+mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
   toast: {
     success: record("success"),

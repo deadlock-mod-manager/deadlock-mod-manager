@@ -49,7 +49,8 @@ pub(super) fn differences(source: &Value, current: &Value) -> Result<Vec<String>
     }
   }
   for (name, value) in source_features {
-    if value.as_int().is_some_and(|value| value != 0) && current_features.get(&name) != Some(&value)
+    if value.as_int().is_some_and(|value| value != 0)
+      && current_features.get(&name).and_then(|v| v.as_int()) != value.as_int()
     {
       details.push(format!(
         "Authored shader feature differs: m_intParams.{name}; current reference does not enable the same value. This may be intentional; its texture requirements are unverified"

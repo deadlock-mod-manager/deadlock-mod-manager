@@ -228,6 +228,58 @@ fn materials_without_a_recipe_still_report_unreadable_resources() {
 }
 
 #[test]
+fn a_texture_cut_off_in_its_archive_is_reported_once_for_the_mod_that_ships_it() {
+  use super::super::{Kv3Value, kv3, resources::tests, tests::resource_from_blocks};
+  let temp = tempfile::tempdir().unwrap();
+  let texture = "materials/shared.vtex_c";
+  let mut references = vec![8, 0, 0, 0, 1, 0, 0, 0];
+  references.extend(1u64.to_le_bytes());
+  references.extend(8i64.to_le_bytes());
+  references.extend(b"materials/shared.vtex\0");
+  let material = resource_from_blocks(&[
+    (
+      *b"DATA",
+      kv3::encode(&Kv3Value::Object(vec![]), &kv3::Format([0; 16])),
+    ),
+    (*b"RERL", references),
+  ]);
+  let mods = [
+    LocalizationModInput {
+      mod_id: "materials".into(),
+      vpks: vec![tests::pack(
+        temp.path(),
+        "materials",
+        &[
+          ("materials/a.vmat_c", &material),
+          ("materials/b.vmat_c", &material),
+        ],
+      )],
+    },
+    LocalizationModInput {
+      mod_id: "textures".into(),
+      vpks: vec![tests::pack(
+        temp.path(),
+        "textures",
+        &[(texture, b"texture")],
+      )],
+    },
+  ];
+  let warnings = || {
+    LocalizationOverlayPlan::build(temp.path(), &mods)
+      .unwrap()
+      .analysis
+      .asset_warnings
+  };
+  assert!(warnings().is_empty(), "{:?}", warnings());
+  tests::cut_last_byte(&mods[1].vpks[0]);
+  let warnings = warnings();
+  assert_eq!(warnings.len(), 1, "{warnings:?}");
+  assert_eq!(warnings[0].mod_id, "textures");
+  assert_eq!(warnings[0].file_path, texture);
+  assert_eq!(warnings[0].kind, WarningKind::UnreadableResource);
+}
+
+#[test]
 #[ignore = "requires DMM_REAL_CITADEL and DMM_NEON_SOURCE installed local fixtures"]
 fn original_neon_builds_private_materials_and_all_six_current_models() {
   let citadel = PathBuf::from(std::env::var("DMM_REAL_CITADEL").unwrap());

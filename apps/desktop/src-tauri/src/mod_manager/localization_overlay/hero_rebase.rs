@@ -39,12 +39,19 @@ impl<'a> HeroRebaser<'a> {
     if class != "CitadelHeroData_t" {
       return Ok(None);
     }
-    let Some(model) = hero.get("m_strModelName").and_then(Kv3Value::as_str) else {
+    let Some(model) = hero
+      .get("m_strModelName")
+      .and_then(Kv3Value::as_str)
+      .map(normalize_path)
+    else {
       return Ok(None);
     };
     let donors = self.source_rows.iter().filter(|(name, row)| {
       row.get("_class").and_then(Kv3Value::as_str) == Some(class)
-        && row.get("m_strModelName").and_then(Kv3Value::as_str) == Some(model)
+        && row
+          .get("m_strModelName")
+          .and_then(Kv3Value::as_str)
+          .is_some_and(|candidate| normalize_path(candidate) == model)
         && baseline.row_matches(name, row)
         && object_get_case_insensitive(self.current_rows, name).is_some()
     });
@@ -77,6 +84,7 @@ impl<'a> HeroRebaser<'a> {
       })?;
     let mut rebased = current_donor.clone();
     let mut rebased_encoding = current_encoding.clone();
+    let mut seen_paths = std::collections::HashSet::new();
     for patch in patches {
       let (path, value, encoding) = promote_patch_to_applicable_ancestor(
         current_donor,
@@ -85,6 +93,10 @@ impl<'a> HeroRebaser<'a> {
         encoding,
         patch,
       )?;
+      let path_key = compiled_conflict_key("", "", &path);
+      if !seen_paths.insert(path_key) {
+        continue;
+      }
       if path.is_empty() {
         rebased = value;
         rebased_encoding = encoding;

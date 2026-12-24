@@ -15,7 +15,8 @@ const ERROR_ID = "game-path-error";
 
 export const GamePathSettings = () => {
   const { t } = useTranslation();
-  const { gamePath, setGamePath } = usePersistedStore();
+  const gamePath = usePersistedStore((state) => state.gamePath);
+  const setGamePath = usePersistedStore((state) => state.setGamePath);
 
   const browse = useMutation({
     mutationFn: async () => {

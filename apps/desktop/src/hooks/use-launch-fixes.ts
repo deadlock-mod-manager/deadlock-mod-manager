@@ -1,5 +1,6 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import {
@@ -62,9 +63,21 @@ export const useLaunchFixes = () => {
     beforeDialog: () => void,
   ): Promise<boolean> => {
     const state = usePersistedStore.getState();
-    const report = queryClient.getQueryData<ModHealthReport>(
+    const cachedReport = queryClient.getQueryData<ModHealthReport>(
       modHealthQueryKey(profileFolder),
     );
+    const report =
+      cachedReport ??
+      (state.gamePath
+        ? await queryClient
+            .ensureQueryData({
+              queryKey: modHealthQueryKey(profileFolder),
+              queryFn: () =>
+                invoke<ModHealthReport>("get_mod_health", { profileFolder }),
+              staleTime: 30_000,
+            })
+            .catch(() => undefined)
+        : undefined);
     const isEnabled = (modId: string) =>
       state.localMods.some(
         (mod) => mod.remoteId === modId && mod.status === ModStatus.Installed,
@@ -91,6 +104,7 @@ export const useLaunchFixes = () => {
       if (choice === "launch") modIds = [];
     }
 
+    let pendingRememberHeldBack: readonly ModHealth[] = [];
     if (heldBack.length > 0) {
       beforeDialog();
       const choice = await askLaunchFix({
@@ -103,9 +117,11 @@ export const useLaunchFixes = () => {
         })),
       });
       if (choice === "cancel") return false;
-      rememberHeldBack(heldBack);
       if (choice === "fix") {
         modIds = [...modIds, ...heldBack.map((health) => health.modId)];
+        pendingRememberHeldBack = heldBack;
+      } else {
+        rememberHeldBack(heldBack);
       }
     }
     if (modIds.length === 0) return true;
@@ -115,6 +131,9 @@ export const useLaunchFixes = () => {
         beforeDialog();
         return review(folder, { launchAfterApply: true });
       });
+      if (outcome !== "cancelled" && pendingRememberHeldBack.length > 0) {
+        rememberHeldBack(pendingRememberHeldBack);
+      }
       return outcome !== "cancelled";
     } catch (error) {
       // The mods still load with their original files, so a failed fix

@@ -3,8 +3,11 @@ use crate::mod_manager::vdata_history::{BaselineEvidence, VdataHistory, VdataHis
 use keyvalues_parser::Value;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use source2_model::vpk_extract::{VpkArchive, normalize_resource_path};
-use std::collections::{BTreeMap, BTreeSet};
+use source2_model::{
+  Source2Error,
+  vpk_extract::{VpkArchive, normalize_resource_path},
+};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -265,6 +268,7 @@ pub struct LocalizationOverlayAnalysis {
   pub data_repairs: Vec<vdata_compatibility::DataRepair>,
   pub data_warnings: Vec<vdata_compatibility::DataWarning>,
   pub baselines: Vec<CompiledDataBaseline>,
+  pub saved_resolutions: Vec<LocalizationResolution>,
 }
 
 impl LocalizationOverlayAnalysis {
@@ -405,9 +409,7 @@ struct CompiledDataGroup {
 struct CompiledDataTable {
   file_path: String,
   base_bytes: Vec<u8>,
-  format: kv3::Format,
-  base_root: Kv3Value,
-  base_encoding: Kv3Encoding,
+  base: std::sync::Arc<compiled_resource::Decoded>,
   groups: BTreeMap<String, CompiledDataGroup>,
   files: usize,
   ignored_vanilla_rows: usize,
@@ -749,6 +751,7 @@ impl LocalizationOverlayPlan {
     };
     let repair_scope = repair_scope::RepairScope::new(mods, enabled_mod_ids, resources);
     let mut bases: BTreeMap<String, LocalizationFile> = BTreeMap::new();
+    let mut base_token_indices: HashMap<String, HashMap<String, String>> = HashMap::new();
     let mut groups: BTreeMap<String, CandidateGroup> = BTreeMap::new();
     let mut localization_files = 0usize;
     let mut ignored_vanilla_tokens = 0usize;
@@ -756,6 +759,7 @@ impl LocalizationOverlayPlan {
     let mut scanned_vpks = 0usize;
     let mut snapshot_warnings = Vec::new();
     let mut parse_warnings = Vec::new();
+    let mut extract_warnings: Vec<asset_compatibility::AssetWarning> = Vec::new();
     let mut file_findings = FileFindings::default();
     let mut game_text = BTreeSet::new();
     let mut seeded_text = BTreeSet::new();
@@ -779,14 +783,22 @@ impl LocalizationOverlayPlan {
           .and_then(|name| name.to_str())
           .unwrap_or("unknown.vpk")
           .to_string();
+        let unreadable =
+          |path: &str, what: &str, error: &Source2Error| asset_compatibility::AssetWarning {
+            mod_id: mod_input.mod_id.clone(),
+            source_vpk: source_name.clone(),
+            file_path: normalize_path(path),
+            kind: asset_compatibility::WarningKind::UnreadableResource,
+            detail: format!("Failed to extract {what} from VPK: {error}"),
+          };
         let mut localization_paths = Vec::new();
         let mut compiled_paths = Vec::new();
         let mut skeleton_paths = Vec::new();
         let mut model_paths = Vec::new();
         let mut mesh_paths = Vec::new();
-        for entry_path in archive.list_entries() {
-          if normalize_resource_path(&entry_path).is_none() {
-            if is_localization_path(&entry_path) && repair_scope.includes_mod(&mod_input.mod_id) {
+        for entry_path in archive.entry_paths() {
+          if normalize_resource_path(entry_path).is_none() {
+            if is_localization_path(entry_path) && repair_scope.includes_mod(&mod_input.mod_id) {
               parse_warnings.push(LocalizationParseWarning {
                 mod_id: mod_input.mod_id.clone(),
                 file_path: entry_path.replace('\\', "/"),
@@ -803,33 +815,33 @@ impl LocalizationOverlayPlan {
             }
             continue;
           }
-          let effective = resources.provider(&entry_path).is_some_and(|provider| {
+          let effective = resources.provider(entry_path).is_some_and(|provider| {
             provider.archive == *vpk_path
               && provider.mod_id.as_deref() == Some(mod_input.mod_id.as_str())
           });
           if effective {
-            animation_inputs.record(&entry_path, &mod_input.mod_id);
+            animation_inputs.record(entry_path, &mod_input.mod_id);
           }
           if !repair_scope.includes_mod(&mod_input.mod_id) {
             continue;
           }
-          let paths = if is_localization_path(&entry_path) {
+          let paths = if is_localization_path(entry_path) {
             &mut localization_paths
-          } else if is_mergeable_compiled_data_path(&entry_path) {
+          } else if is_mergeable_compiled_data_path(entry_path) {
             &mut compiled_paths
-          } else if effective && animation_skeleton::is_path(&entry_path) {
+          } else if effective && animation_skeleton::is_path(entry_path) {
             &mut skeleton_paths
-          } else if effective && model_camera::is_path(&entry_path) {
+          } else if effective && model_camera::is_path(entry_path) {
             &mut model_paths
-          } else if effective && asset_compatibility::is_mesh_path(&entry_path) {
+          } else if effective && asset_compatibility::is_mesh_path(entry_path) {
             &mut mesh_paths
           } else {
             continue;
           };
-          if repair_scope.protects(&entry_path) {
+          if repair_scope.protects(entry_path) {
             incomplete_mod_ids.insert(mod_input.mod_id.clone());
           } else {
-            paths.push(entry_path);
+            paths.push(entry_path.to_owned());
           }
         }
         localization_paths.sort();
@@ -837,13 +849,18 @@ impl LocalizationOverlayPlan {
         skeleton_paths.sort();
         model_paths.sort();
         for file_path in mesh_paths {
-          let bytes = archive.extract_entry(&file_path).map_err(|error| {
-            Error::ModInvalid(format!(
-              "Failed to extract mesh {file_path} from {} for mod {}: {error}",
-              vpk_path.display(),
-              mod_input.mod_id
-            ))
-          })?;
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
+            Ok(bytes) => bytes,
+            Err(error) => {
+              log::warn!(
+                "Failed to extract mesh {file_path} from {} for mod {}: {error}",
+                vpk_path.display(),
+                mod_input.mod_id
+              );
+              extract_warnings.push(unreadable(&file_path, "mesh", &error));
+              continue;
+            }
+          };
           mesh_sources
             .entry(normalize_path(&file_path))
             .or_default()
@@ -855,13 +872,18 @@ impl LocalizationOverlayPlan {
             });
         }
         for file_path in model_paths {
-          let bytes = archive.extract_entry(&file_path).map_err(|error| {
-            Error::ModInvalid(format!(
-              "Failed to extract model camera data {file_path} from {} for mod {}: {error}",
-              vpk_path.display(),
-              mod_input.mod_id
-            ))
-          })?;
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
+            Ok(bytes) => bytes,
+            Err(error) => {
+              log::warn!(
+                "Failed to extract model {file_path} from {} for mod {}: {error}",
+                vpk_path.display(),
+                mod_input.mod_id
+              );
+              extract_warnings.push(unreadable(&file_path, "model", &error));
+              continue;
+            }
+          };
           camera_sources
             .entry(normalize_path(&file_path))
             .or_default()
@@ -874,13 +896,18 @@ impl LocalizationOverlayPlan {
         }
 
         for file_path in skeleton_paths {
-          let bytes = archive.extract_entry(&file_path).map_err(|error| {
-            Error::ModInvalid(format!(
-              "Failed to extract animation skeleton {file_path} from {} for mod {}: {error}",
-              vpk_path.display(),
-              mod_input.mod_id
-            ))
-          })?;
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
+            Ok(bytes) => bytes,
+            Err(error) => {
+              log::warn!(
+                "Failed to extract animation skeleton {file_path} from {} for mod {}: {error}",
+                vpk_path.display(),
+                mod_input.mod_id
+              );
+              extract_warnings.push(unreadable(&file_path, "animation skeleton", &error));
+              continue;
+            }
+          };
           skeleton_sources
             .entry(normalize_path(&file_path))
             .or_default()
@@ -893,12 +920,23 @@ impl LocalizationOverlayPlan {
         }
 
         for file_path in compiled_paths {
-          let bytes = archive.extract_entry(&file_path).map_err(|error| {
-            Error::ModInvalid(format!(
-              "Failed to extract {file_path} from {}: {error}",
-              vpk_path.display()
-            ))
-          })?;
+          let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
+            Ok(bytes) => bytes,
+            Err(error) => {
+              log::warn!(
+                "Failed to extract {file_path} from {}: {error}",
+                vpk_path.display()
+              );
+              // Tables the game doesn't ship are never compiled, so report them here.
+              if !resources.has_game_resource(&file_path) {
+                extract_warnings.push(unreadable(&file_path, "game data", &error));
+                continue;
+              }
+              // Preserve priority order with empty bytes so compile_source marks this
+              // entry unreadable and shadows lower-priority mods if this copy wins.
+              Vec::new()
+            }
+          };
           compiled_sources
             .entry(normalize_path(&file_path))
             .or_default()
@@ -941,10 +979,17 @@ impl LocalizationOverlayPlan {
                 tokens: BTreeMap::new(),
               }
             };
+            let mut index = HashMap::with_capacity(parsed.tokens.len());
+            for (k, v) in &parsed.tokens {
+              index
+                .entry(k.to_ascii_lowercase())
+                .or_insert_with(|| v.clone());
+            }
+            base_token_indices.insert(normalized_file.clone(), index);
             bases.insert(normalized_file.clone(), parsed);
           }
           let base = &bases[&normalized_file];
-          let base_tokens = token_index(&base.tokens);
+          let base_tokens = &base_token_indices[&normalized_file];
 
           let parsed_mod_file = archive
             .extract_entry(&file_path)
@@ -987,7 +1032,7 @@ impl LocalizationOverlayPlan {
           let mut changed_in_file = 0usize;
           let mut stale_in_file = 0usize;
           // A copy of a game file hides every game token it lacks.
-          let mod_tokens: BTreeSet<_> = mod_file
+          let mod_tokens: HashSet<String> = mod_file
             .tokens
             .keys()
             .map(|token| token.to_ascii_lowercase())
@@ -996,10 +1041,7 @@ impl LocalizationOverlayPlan {
             && base_tokens.keys().any(|token| !mod_tokens.contains(token));
 
           for (token, value) in mod_file.tokens {
-            let vanilla_value = base_tokens
-              .get(&token.to_ascii_lowercase())
-              .copied()
-              .map(str::to_string);
+            let vanilla_value = base_tokens.get(&token.to_ascii_lowercase()).cloned();
             if vanilla_value.as_deref() == Some(value.as_str()) {
               ignored_vanilla_tokens += 1;
               continue;
@@ -1068,7 +1110,12 @@ impl LocalizationOverlayPlan {
       ..
     } = prepare_data(&compiled_data, &[], &file_findings)?;
     let mut asset_repairs = Vec::new();
-    let mut asset_warnings = asset_compatibility::model_overlaps(resources, mods, &repair_scope);
+    let mut asset_warnings = extract_warnings;
+    asset_warnings.extend(asset_compatibility::model_overlaps(
+      resources,
+      mods,
+      &repair_scope,
+    ));
     report(RepairPlanStage::CheckingAnimations, total);
     let animation_skeletons = animation_skeleton::prepare(
       resources,
@@ -1264,6 +1311,7 @@ impl LocalizationOverlayPlan {
         data_repairs,
         data_warnings,
         baselines,
+        saved_resolutions: Vec::new(),
       },
       repair_scope,
       bases,
@@ -1283,7 +1331,14 @@ impl LocalizationOverlayPlan {
     resolutions: &[LocalizationResolution],
   ) -> Result<LocalizationOverlayAnalysis, Error> {
     self.validate_resolutions(resolutions)?;
-    if resolutions.is_empty() {
+    if resolutions.is_empty()
+      || !resolutions.iter().any(|resolution| {
+        self
+          .compiled_data
+          .iter()
+          .any(|table| table.groups.contains_key(&resolution.conflict_key))
+      })
+    {
       return Ok(self.analysis.clone());
     }
     let vdata_compatibility::PreparedData {
@@ -1372,6 +1427,10 @@ impl LocalizationOverlayPlan {
       .iter()
       .filter_map(|file| Some((file.clone(), self.bases.get(file)?.clone())))
       .collect();
+    let mut token_key_indices: HashMap<String, TokenKeyIndex> = output_files
+      .iter()
+      .map(|(file, localization)| (file.clone(), TokenKeyIndex::new(&localization.tokens)))
+      .collect();
     let mut applied_tokens = 0usize;
 
     for (normalized_file, group) in self
@@ -1397,7 +1456,10 @@ impl LocalizationOverlayPlan {
               tokens: BTreeMap::new(),
             })
         });
-      set_case_insensitive(&mut output_file.tokens, &group.token, winner.value.clone());
+      let key_index = token_key_indices
+        .entry(normalized_file)
+        .or_insert_with(|| TokenKeyIndex::new(&output_file.tokens));
+      key_index.set(&mut output_file.tokens, &group.token, winner.value.clone());
       applied_tokens += 1;
     }
 
@@ -1525,6 +1587,36 @@ fn verify_packed_overlay(workspace: &Path, output_path: &Path) -> Result<(), Err
   Ok(())
 }
 
+/// Reads one mod file for the plan. The inner error is damage the plan can
+/// report and work around. A file that only could not be read right now fails
+/// the plan, because the package saved without it would keep looking current.
+fn extract_mod_entry(
+  archive: &VpkArchive,
+  vpk_path: &Path,
+  file_path: &str,
+) -> Result<Result<Vec<u8>, Source2Error>, Error> {
+  mod_file_damage(archive.extract_entry(file_path), vpk_path, file_path)
+}
+
+fn mod_file_damage<T>(
+  result: Result<T, Source2Error>,
+  vpk_path: &Path,
+  file_path: &str,
+) -> Result<Result<T, Source2Error>, Error> {
+  use std::io::ErrorKind;
+  match result {
+    Err(Source2Error::Io(error))
+      if !matches!(error.kind(), ErrorKind::NotFound | ErrorKind::UnexpectedEof) =>
+    {
+      Err(Error::ModInvalid(format!(
+        "Failed to extract {file_path} from {}: {error}",
+        vpk_path.display()
+      )))
+    }
+    result => Ok(result),
+  }
+}
+
 fn build_compiled_data(
   resources: &resources::ResourceSnapshot,
   sources_by_path: BTreeMap<String, Vec<CompiledDataSource>>,
@@ -1570,21 +1662,17 @@ fn build_compiled_table(
   sources: Vec<CompiledDataSource>,
   history: Option<VdataHistory<'_>>,
 ) -> Result<CompiledDataTable, Error> {
-  let (format, base_root, base_encoding) =
-    decode_compiled_data(&base_bytes, &format!("base game:{file_path}"))?;
-  let Kv3Value::Object(base_rows) = &base_root else {
+  let base = compiled_resource::decode(&base_bytes, &format!("base game:{file_path}"))?;
+  let Kv3Value::Object(base_rows) = &base.root else {
     return Err(Error::ModInvalid(format!(
       "Base {file_path} root is not an object"
     )));
   };
-  if base_encoding.as_object().is_none() {
+  let Some(base_row_encodings) = base.encoding.as_object() else {
     return Err(Error::ModInvalid(format!(
       "Base {file_path} encoding root is not an object"
     )));
-  }
-  let base_row_encodings = base_encoding
-    .as_object()
-    .expect("base encoding root was validated as an object");
+  };
 
   let mut table = TableSources::default();
   let mut unreadable = Vec::new();
@@ -1598,7 +1686,7 @@ fn build_compiled_table(
     );
     match compile_source(
       file_path,
-      &base_root,
+      &base.root,
       base_rows,
       base_row_encodings,
       &enum_maps,
@@ -1634,9 +1722,7 @@ fn build_compiled_table(
   Ok(CompiledDataTable {
     file_path: file_path.to_string(),
     base_bytes,
-    format,
-    base_root,
-    base_encoding,
+    base,
     groups: table.groups,
     files: table.files,
     ignored_vanilla_rows: table.ignored_vanilla_rows,
@@ -1671,9 +1757,10 @@ fn compile_source(
     files: 1,
     ..TableSources::default()
   };
-  let (_, mod_root, mod_encoding) =
-    decode_compiled_data(&bytes, &format!("{mod_id}:{source_vpk}:{file_path}"))?;
-  if omits_game_content(base_root, &mod_root) {
+  let decoded_mod = compiled_resource::decode(&bytes, &format!("{mod_id}:{source_vpk}:{file_path}"))?;
+  let mod_root = &decoded_mod.root;
+  let mod_encoding = &decoded_mod.encoding;
+  if omits_game_content(base_root, mod_root) {
     contribution
       .restorations
       .push(vdata_compatibility::DataRepair {
@@ -1688,8 +1775,8 @@ fn compile_source(
   let fallback = VdataHistoryIndex::default();
   let (baseline, evidence) = history
     .unwrap_or(VdataHistory::from(&fallback))
-    .match_with_evidence(file_path, &mod_root);
-  if !runtime_values_equal(&mod_root, base_root) {
+    .match_with_evidence(file_path, mod_root);
+  if !runtime_values_equal(mod_root, base_root) {
     contribution.baselines.push(CompiledDataBaseline {
       mod_id: mod_id.clone(),
       source_vpk: source_vpk.clone(),
@@ -1722,22 +1809,30 @@ fn compile_source(
   })?;
 
   let enum_compatibility =
-    enum_compatibility::EnumCompatibility::learn(base_rows, base_row_encodings, &mod_rows);
+    enum_compatibility::EnumCompatibility::learn(base_rows, base_row_encodings, mod_rows);
   let mut migrated_enums = 0;
   let hero_rebaser =
-    hero_rebase::HeroRebaser::new(base_rows, base_row_encodings, &mod_rows, baseline.as_ref());
-  for (row_name, original_value) in &mod_rows {
+    hero_rebase::HeroRebaser::new(base_rows, base_row_encodings, mod_rows, baseline.as_ref());
+  let base_row_index = RowIndex::new(base_rows);
+  let base_encoding_index = RowIndex::new(base_row_encodings);
+  let mod_encoding_index = RowIndex::new(mod_row_encodings);
+  for (row_name, original_value) in mod_rows {
+    let vanilla_value = base_row_index.get(base_rows, row_name);
+    if vanilla_value.is_some_and(|vanilla| runtime_values_equal(vanilla, original_value)) {
+      contribution.ignored_vanilla_rows += 1;
+      continue;
+    }
     let row_name = row_name.clone();
     let mut value = original_value.clone();
     let mut unrebased = None;
-    let mut row_encoding = encoding_get_case_insensitive(mod_row_encodings, &row_name)
+    let mut row_encoding = mod_encoding_index
+      .get(mod_row_encodings, &row_name)
       .ok_or_else(|| {
         Error::ModInvalid(format!(
           "{mod_id}:{source_vpk}:{file_path} has no encoding for row {row_name}"
         ))
       })?
       .clone();
-    let vanilla_value = object_get_case_insensitive(base_rows, &row_name);
     if vanilla_value.is_none()
       && baseline
         .as_ref()
@@ -1748,7 +1843,7 @@ fn compile_source(
         vdata_compatibility::rebase_inherited(
           (&value, &row_encoding),
           (base_rows, base_row_encodings),
-          (&mod_rows, mod_row_encodings),
+          (mod_rows, mod_row_encodings),
           baseline
             .as_ref()
             .expect("retired row has a matched baseline"),
@@ -1844,7 +1939,7 @@ fn compile_source(
       match vdata_compatibility::rebase_inherited(
         (&value, &row_encoding),
         (base_rows, base_row_encodings),
-        (&mod_rows, mod_row_encodings),
+        (mod_rows, mod_row_encodings),
         baseline,
         &enum_compatibility,
       )? {
@@ -1884,7 +1979,7 @@ fn compile_source(
         vdata_compatibility::InheritedRebase::NotApplicable => {}
       }
     }
-    let vanilla_encoding = encoding_get_case_insensitive(base_row_encodings, &row_name);
+    let vanilla_encoding = base_encoding_index.get(base_row_encodings, &row_name);
     if vanilla_value.is_some_and(|vanilla| runtime_values_equal(vanilla, &value)) {
       contribution.ignored_vanilla_rows += 1;
       continue;
@@ -2023,6 +2118,19 @@ fn omits_game_content(game: &Kv3Value, authored: &Kv3Value) -> bool {
   let (Kv3Value::Object(game), Kv3Value::Object(authored)) = (game, authored) else {
     return false;
   };
+  if authored.len() > 16 {
+    let mut by_key: HashMap<String, &Kv3Value> = HashMap::with_capacity(authored.len());
+    for (k, v) in authored {
+      by_key.entry(k.to_ascii_lowercase()).or_insert(v);
+    }
+    return game.iter().any(|(key, value)| {
+      key != "_editor"
+        && key != "_include"
+        && by_key
+          .get(&key.to_ascii_lowercase())
+          .is_none_or(|authored| omits_game_content(value, authored))
+    });
+  }
   game.iter().any(|(key, value)| {
     key != "_editor"
       && key != "_include"
@@ -2094,8 +2202,8 @@ impl CompiledDataTable {
       .iter()
       .map(|resolution| (resolution.conflict_key.as_str(), resolution))
       .collect();
-    let mut merged_root = self.base_root.clone();
-    let mut merged_encoding = self.base_encoding.clone();
+    let mut merged_root = self.base.root.clone();
+    let mut merged_encoding = self.base.encoding.clone();
     let Kv3Value::Object(merged_rows) = &mut merged_root else {
       return Err(Error::ModInvalid(format!(
         "Base {} root is not an object",
@@ -2108,6 +2216,8 @@ impl CompiledDataTable {
         self.file_path
       ))
     })?;
+    let mut merged_row_index = RowIndex::new(merged_rows);
+    let mut merged_encoding_index = RowIndex::new(merged_row_encodings);
     let mut applied_rows = BTreeSet::new();
     let mut origins: BTreeMap<String, Vec<(Vec<Kv3Seg>, CompiledDataCandidate)>> = BTreeMap::new();
     let mut added_hero_winners = Vec::new();
@@ -2117,22 +2227,24 @@ impl CompiledDataTable {
         continue;
       };
       if group.path.is_empty() {
-        object_set_case_insensitive(merged_rows, &group.row_name, winner.value.clone());
-        encoding_set_case_insensitive(
+        merged_row_index.set(merged_rows, &group.row_name, winner.value.clone());
+        merged_encoding_index.set(
           merged_row_encodings,
           &group.row_name,
           winner.encoding.clone(),
         );
       } else {
-        let row =
-          object_get_case_insensitive_mut(merged_rows, &group.row_name).ok_or_else(|| {
+        let row = merged_row_index
+          .get_mut(merged_rows, &group.row_name)
+          .ok_or_else(|| {
             Error::ModInvalid(format!(
               "Base {} has no row {} required by a field patch",
               self.file_path, group.row_name
             ))
           })?;
         set_compiled_value_at_path(row, &group.path, winner.value.clone())?;
-        let row_encoding = encoding_get_case_insensitive_mut(merged_row_encodings, &group.row_name)
+        let row_encoding = merged_encoding_index
+          .get_mut(merged_row_encodings, &group.row_name)
           .ok_or_else(|| {
             Error::ModInvalid(format!(
               "Base {} has no encoding for row {} required by a field patch",
@@ -2159,7 +2271,7 @@ impl CompiledDataTable {
       applied_rows.insert(group.row_name.to_ascii_lowercase());
     }
     if self.file_path == HEROES_VDATA_PATH {
-      assign_unique_added_hero_ids(&self.base_root, merged_rows, added_hero_winners)?;
+      assign_unique_added_hero_ids(&self.base.root, merged_rows, added_hero_winners)?;
     }
     Ok(MergedCompiledData {
       root: merged_root,
@@ -2193,8 +2305,8 @@ impl CompiledDataTable {
       return Ok(0);
     }
 
-    let new_data =
-      kv3::encode_preserving(&merged.root, &merged.encoding, &self.format).map_err(|error| {
+    let new_data = kv3::encode_preserving(&merged.root, &merged.encoding, &self.base.format)
+      .map_err(|error| {
         Error::ModInvalid(format!(
           "Failed to encode merged {} while preserving Source 2 types: {error}",
           self.file_path
@@ -2204,9 +2316,19 @@ impl CompiledDataTable {
       .map_err(|error| Error::ModInvalid(format!("Failed to parse base compiled data: {error}")))?
       .rebuild_with_data_preserving(&new_data)
       .map_err(|error| Error::ModInvalid(format!("Failed to rebuild compiled data: {error}")))?;
-    let (verified_format, verified_root, verified_encoding) =
-      decode_compiled_data(&rebuilt, "rebuilt overlay")?;
-    if verified_format != self.format
+    let verified_resource = Resource::parse(&rebuilt)
+      .map_err(|error| Error::ModInvalid(format!("Failed to parse rebuilt overlay: {error}")))?;
+    let verified_data = verified_resource.data_block().map_err(|error| {
+      Error::ModInvalid(format!("Failed to read rebuilt overlay DATA block: {error}"))
+    })?;
+    let verified_format = kv3::Format::from_payload(verified_data).map_err(|error| {
+      Error::ModInvalid(format!("Failed to read rebuilt overlay KV3 format: {error}"))
+    })?;
+    let (verified_root, verified_encoding) =
+      kv3::decode_preserving(verified_data).map_err(|error| {
+        Error::ModInvalid(format!("Failed to decode rebuilt overlay: {error}"))
+      })?;
+    if verified_format != self.base.format
       || !runtime_values_equal(&verified_root, &merged.root)
       || !kv3::encoding_preserved(&merged.root, &merged.encoding, &verified_encoding)
     {
@@ -2221,12 +2343,13 @@ impl CompiledDataTable {
         self.file_path
       )));
     };
+    let verified_index = RowIndex::new(&verified_rows);
+    let merged_rows = merged.root.as_object().unwrap_or(&[]);
+    let merged_index = RowIndex::new(merged_rows);
     for name in &merged.applied_rows {
-      let expected = merged
-        .root
-        .as_object()
-        .and_then(|rows| object_get_case_insensitive(rows, name));
-      if !object_get_case_insensitive(&verified_rows, name)
+      let expected = merged_index.get(merged_rows, name);
+      if !verified_index
+        .get(&verified_rows, name)
         .zip(expected)
         .is_some_and(|(value, expected)| runtime_values_equal(value, expected))
       {
@@ -2286,7 +2409,7 @@ fn hero_id_reassignments(
         });
       }
     }
-    reassignments.extend(plan_unique_added_hero_ids(&table.base_root, requests)?);
+    reassignments.extend(plan_unique_added_hero_ids(&table.base.root, requests)?);
   }
   Ok(reassignments)
 }
@@ -2592,7 +2715,7 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
         }
         _ => {}
       }
-      if found_tokens && trimmed.contains('{') {
+      if found_tokens && has_unquoted_brace(trimmed) {
         in_tokens = true;
         tokens_start_line = line_number;
       }
@@ -2641,6 +2764,23 @@ fn parse_localization_lines(text: &str, source: &str) -> Result<ParsedLocalizati
 /// the envelope check and this does not need to track quoted strings.
 fn without_comment(line: &str) -> &str {
   line.split_once("//").map_or(line, |(code, _)| code)
+}
+
+fn has_unquoted_brace(line: &str) -> bool {
+  let mut in_quotes = false;
+  let mut chars = line.chars().peekable();
+  while let Some(ch) = chars.next() {
+    match ch {
+      '\\' if in_quotes => {
+        chars.next();
+      }
+      '"' => in_quotes = !in_quotes,
+      '/' if !in_quotes && chars.peek() == Some(&'/') => break,
+      '{' if !in_quotes => return true,
+      _ => {}
+    }
+  }
+  false
 }
 
 /// Brace depth from the root key through the line that opens Tokens, counting only
@@ -2759,8 +2899,7 @@ fn escape_keyvalues(value: &str) -> String {
     .replace('\t', "\\t")
 }
 
-/// Preserve the first key in BTree order when a file contains case variants,
-/// matching the existing lookup semantics without scanning every token per query.
+#[cfg(test)]
 fn token_index(tokens: &BTreeMap<String, String>) -> BTreeMap<String, &str> {
   let mut index = BTreeMap::new();
   for (key, value) in tokens {
@@ -2779,12 +2918,73 @@ fn get_case_insensitive<'a>(tokens: &'a BTreeMap<String, String>, key: &str) -> 
     .map(|(_, value)| value.as_str())
 }
 
-fn set_case_insensitive(tokens: &mut BTreeMap<String, String>, key: &str, value: String) {
-  let existing = tokens
-    .keys()
-    .find(|candidate| candidate.eq_ignore_ascii_case(key))
-    .cloned();
-  tokens.insert(existing.unwrap_or_else(|| key.to_string()), value);
+/// Lowercase-to-canonical key map preserving first-key BTree order when
+/// updating localization token maps case-insensitively.
+struct TokenKeyIndex(HashMap<String, String>);
+
+impl TokenKeyIndex {
+  fn new(tokens: &BTreeMap<String, String>) -> Self {
+    let mut map = HashMap::with_capacity(tokens.len());
+    for key in tokens.keys() {
+      map.entry(key.to_ascii_lowercase()).or_insert_with(|| key.clone());
+    }
+    Self(map)
+  }
+
+  fn set(&mut self, tokens: &mut BTreeMap<String, String>, key: &str, value: String) {
+    let lower = key.to_ascii_lowercase();
+    let canonical = match self.0.get(&lower) {
+      Some(existing) => existing.clone(),
+      None => {
+        let owned = key.to_string();
+        self.0.insert(lower, owned.clone());
+        owned
+      }
+    };
+    tokens.insert(canonical, value);
+  }
+}
+
+/// Lowercase-to-index map preserving first-match semantics for KV3 row vectors.
+pub(super) struct RowIndex(HashMap<String, usize>);
+
+impl RowIndex {
+  pub(super) fn new<V>(entries: &[(String, V)]) -> Self {
+    let mut map = HashMap::with_capacity(entries.len());
+    for (index, (key, _)) in entries.iter().enumerate() {
+      map.entry(key.to_ascii_lowercase()).or_insert(index);
+    }
+    Self(map)
+  }
+
+  pub(super) fn contains_lower(&self, lower_key: &str) -> bool {
+    self.0.contains_key(lower_key)
+  }
+
+  pub(super) fn get<'a, V>(&self, entries: &'a [(String, V)], key: &str) -> Option<&'a V> {
+    let &index = self.0.get(&key.to_ascii_lowercase())?;
+    entries.get(index).map(|(_, value)| value)
+  }
+
+  pub(super) fn get_mut<'a, V>(
+    &self,
+    entries: &'a mut [(String, V)],
+    key: &str,
+  ) -> Option<&'a mut V> {
+    let &index = self.0.get(&key.to_ascii_lowercase())?;
+    entries.get_mut(index).map(|(_, value)| value)
+  }
+
+  pub(super) fn set<V>(&mut self, entries: &mut Vec<(String, V)>, key: &str, value: V) {
+    let lower = key.to_ascii_lowercase();
+    if let Some(&index) = self.0.get(&lower) {
+      entries[index].1 = value;
+    } else {
+      let index = entries.len();
+      entries.push((key.to_string(), value));
+      self.0.insert(lower, index);
+    }
+  }
 }
 
 fn object_get_case_insensitive<'a>(
@@ -2969,18 +3169,35 @@ fn collect_compiled_patches(
       let candidate_encodings = candidate_encoding.as_object().ok_or_else(|| {
         Error::ModInvalid("Compiled-data object has non-object encoding metadata".to_string())
       })?;
-      for (key, candidate_value) in candidate_fields {
+      let base_index: Option<HashMap<String, &Kv3Value>> = if base_fields.len() > 16 {
+        let mut map = HashMap::with_capacity(base_fields.len());
+        for (k, v) in base_fields {
+          map.entry(k.to_ascii_lowercase()).or_insert(v);
+        }
+        Some(map)
+      } else {
+        None
+      };
+      for (idx, (key, candidate_value)) in candidate_fields.iter().enumerate() {
         if key.eq_ignore_ascii_case("_editor") {
           continue;
         }
-        let field_encoding =
-          encoding_get_case_insensitive(candidate_encodings, key).ok_or_else(|| {
+        let field_encoding = candidate_encodings
+          .get(idx)
+          .filter(|(k, _)| k.eq_ignore_ascii_case(key))
+          .map(|(_, enc)| enc)
+          .or_else(|| encoding_get_case_insensitive(candidate_encodings, key))
+          .ok_or_else(|| {
             Error::ModInvalid(format!(
               "Compiled-data object has no encoding metadata for field {key}"
             ))
           })?;
         path.push(Kv3Seg::Key(key.clone()));
-        if let Some(base_value) = object_get_case_insensitive(base_fields, key) {
+        let base_value = match &base_index {
+          Some(map) => map.get(&key.to_ascii_lowercase()).copied(),
+          None => object_get_case_insensitive(base_fields, key),
+        };
+        if let Some(base_value) = base_value {
           collect_compiled_patches(base_value, candidate_value, field_encoding, path, patches)?;
         } else {
           patches.push((
@@ -3014,12 +3231,16 @@ fn collect_compiled_fields(
     let candidate_encodings = candidate_encoding.as_object().ok_or_else(|| {
       Error::ModInvalid("Compiled-data object has non-object encoding metadata".to_string())
     })?;
-    for (key, candidate_value) in candidate_fields {
+    for (idx, (key, candidate_value)) in candidate_fields.iter().enumerate() {
       if key.eq_ignore_ascii_case("_editor") {
         continue;
       }
-      let field_encoding =
-        encoding_get_case_insensitive(candidate_encodings, key).ok_or_else(|| {
+      let field_encoding = candidate_encodings
+        .get(idx)
+        .filter(|(k, _)| k.eq_ignore_ascii_case(key))
+        .map(|(_, enc)| enc)
+        .or_else(|| encoding_get_case_insensitive(candidate_encodings, key))
+        .ok_or_else(|| {
           Error::ModInvalid(format!(
             "Compiled-data object has no encoding metadata for field {key}"
           ))
@@ -3157,11 +3378,9 @@ fn conflict_key(file_path: &str, token: &str) -> String {
 
 fn localization_fingerprint(file_path: &str, token: &str, value: &str) -> [u8; 32] {
   let mut hasher = Sha256::new();
-  for part in [
-    normalize_path(file_path),
-    token.to_ascii_lowercase(),
-    value.to_string(),
-  ] {
+  let normalized = normalize_path(file_path);
+  let lower_token = token.to_ascii_lowercase();
+  for part in [normalized.as_str(), lower_token.as_str(), value] {
     hasher.update(part.len().to_le_bytes());
     hasher.update(part.as_bytes());
   }
@@ -3436,18 +3655,25 @@ pub(crate) mod tests {
 
   pub(crate) fn compiled_resource(rows: Vec<(String, Kv3Value)>) -> Vec<u8> {
     let payload = kv3::encode(&Kv3Value::Object(rows), &kv3::Format([0; 16]));
-    let payload_offset = 32usize;
-    let total_len = payload_offset + payload.len();
-    let mut bytes = vec![0u8; total_len];
-    bytes[0..4].copy_from_slice(&u32::try_from(total_len).unwrap().to_le_bytes());
+    resource_from_blocks(&[(*b"DATA", payload)])
+  }
+
+  pub(crate) fn resource_from_blocks(blocks: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
+    let mut bytes = vec![0u8; 16 + blocks.len() * 12];
     bytes[4..6].copy_from_slice(&12u16.to_le_bytes());
-    bytes[6..8].copy_from_slice(&0u16.to_le_bytes());
     bytes[8..12].copy_from_slice(&8u32.to_le_bytes());
-    bytes[12..16].copy_from_slice(&1u32.to_le_bytes());
-    bytes[16..20].copy_from_slice(b"DATA");
-    bytes[20..24].copy_from_slice(&12u32.to_le_bytes());
-    bytes[24..28].copy_from_slice(&u32::try_from(payload.len()).unwrap().to_le_bytes());
-    bytes[payload_offset..].copy_from_slice(&payload);
+    bytes[12..16].copy_from_slice(&u32::try_from(blocks.len()).unwrap().to_le_bytes());
+    for (index, (kind, data)) in blocks.iter().enumerate() {
+      let row = 16 + index * 12;
+      bytes.resize(bytes.len().next_multiple_of(16), 0);
+      let relative = u32::try_from(bytes.len() - (row + 4)).unwrap();
+      bytes[row..row + 4].copy_from_slice(kind);
+      bytes[row + 4..row + 8].copy_from_slice(&relative.to_le_bytes());
+      bytes[row + 8..row + 12].copy_from_slice(&u32::try_from(data.len()).unwrap().to_le_bytes());
+      bytes.extend_from_slice(data);
+    }
+    let total_len = u32::try_from(bytes.len()).unwrap();
+    bytes[0..4].copy_from_slice(&total_len.to_le_bytes());
     bytes
   }
 
@@ -3616,6 +3842,42 @@ pub(crate) mod tests {
     let (_, data, _) =
       decode_compiled_data(&archive.extract_entry(HEROES_VDATA_PATH).unwrap(), "merged").unwrap();
     assert!(data.get("hero_new").is_some());
+  }
+
+  #[test]
+  fn a_mod_file_that_cannot_be_opened_right_now_fails_instead_of_being_skipped() {
+    let temp = tempfile::tempdir().unwrap();
+    let model = "models/test.vmdl_c";
+    let path = resources::tests::pack(temp.path(), "mod", &[(model, b"model")]);
+    let archive = VpkArchive::open(&path).unwrap();
+    assert!(extract_mod_entry(&archive, &path, model).unwrap().is_ok());
+    fs::remove_file(&path).unwrap();
+    assert!(extract_mod_entry(&archive, &path, model).unwrap().is_err());
+    // A directory in its place is refused by the system, like a locked file.
+    fs::create_dir(&path).unwrap();
+    assert!(extract_mod_entry(&archive, &path, model).is_err());
+  }
+
+  #[test]
+  fn a_mod_only_table_cut_off_in_its_archive_is_reported() {
+    let temp = tempfile::tempdir().unwrap();
+    let citadel = temp.path().join("citadel");
+    fs::create_dir_all(&citadel).unwrap();
+    let table = "scripts/custom.vdata_c";
+    let vpk = pack_vdata_at(temp.path(), "mod", table, vec![("row".into(), stat(1))]);
+    resources::tests::cut_last_byte(&vpk);
+    let mods = [LocalizationModInput {
+      mod_id: "mod".into(),
+      vpks: vec![vpk],
+    }];
+    let plan = LocalizationOverlayPlan::build(&citadel, &mods).unwrap();
+    let warnings = &plan.analysis.asset_warnings;
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].file_path, table);
+    assert_eq!(
+      warnings[0].kind,
+      asset_compatibility::WarningKind::UnreadableResource
+    );
   }
 
   #[test]

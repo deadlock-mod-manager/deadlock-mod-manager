@@ -8,8 +8,10 @@ import { type LocalMod, ModStatus } from "@/types/mods";
 export function RequirementWarning({ mod }: { mod: LocalMod }) {
   const { t } = useTranslation();
   const { navigate } = useApp();
+  const hasDeps =
+    mod.status === ModStatus.Installed && (mod.dependencies?.length ?? 0) > 0;
   const count = usePersistedStore((state) =>
-    mod.status === ModStatus.Installed
+    hasDeps
       ? unmetRequirements(mod.dependencies ?? [], state.localMods).length
       : 0,
   );

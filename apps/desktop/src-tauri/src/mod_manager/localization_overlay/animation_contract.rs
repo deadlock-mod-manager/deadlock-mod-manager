@@ -3,12 +3,12 @@
 //! the author's track order, retargeting, or deformation intent.
 use super::asset_compatibility::{AssetRepair, AssetWarning, WarningKind, valid_skeleton};
 use super::resources::{ResourceSnapshot, resource_path};
-use super::{CompiledDataSource, Kv3Value, decode_compiled_data};
+use super::{CompiledDataSource, Kv3Value, compiled_resource};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use ts_rs::TS;
 
-mod cache;
+pub(super) mod cache;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -59,7 +59,7 @@ pub struct AnimationDependencyCheck {
 }
 
 #[derive(Clone)]
-enum Node {
+pub(super) enum Node {
   Skeleton(usize),
   Graph {
     skeleton: Option<String>,
@@ -67,7 +67,7 @@ enum Node {
   },
   Clip {
     skeleton: String,
-    tracks: usize,
+    tracks: Option<usize>,
   },
 }
 
@@ -97,31 +97,34 @@ impl Checker<'_> {
     {
       return Err(IssueKind::NotChecked);
     }
-    let original;
-    let bytes = if let Some(bytes) = self.repaired.get(path) {
-      *bytes
-    } else {
-      original = self
-        .resources
-        .resolve(path)
-        .map_err(|_| IssueKind::UnreadableResource)?
-        .ok_or(IssueKind::MissingResource)?
-        .1;
-      original.as_slice()
-    };
-    cache::decode(bytes, path)
+    if let Some(bytes) = self.repaired.get(path) {
+      return cache::decode(bytes, path, true);
+    }
+    let (provider, bytes) = self
+      .resources
+      .resolve(path)
+      .map_err(|_| IssueKind::UnreadableResource)?
+      .ok_or(IssueKind::MissingResource)?;
+    cache::decode(&bytes, path, provider.mod_id.is_some())
   }
 
-  fn model(&mut self, path: &str, bytes: &[u8]) -> Option<AnimationDependencySummary> {
+  fn model(
+    &mut self,
+    path: &str,
+    bytes: &[u8],
+    repaired_keys: Option<&BTreeMap<&str, &[u8]>>,
+  ) -> (Option<AnimationDependencySummary>, bool) {
     let mut summary = AnimationDependencySummary::new();
-    let Ok((_, model, _)) = decode_compiled_data(bytes, path) else {
+    let mut affected = repaired_keys.is_some_and(|keys| keys.contains_key(path));
+    let Ok(decoded) = compiled_resource::decode(bytes, path) else {
       summary.add(
         path,
         IssueKind::UnreadableResource,
         "Model animation bindings could not be decoded".into(),
       );
-      return Some(summary);
+      return (Some(summary), affected);
     };
+    let model = &decoded.root;
     let active = ["m_animGraph2Refs", "m_vecNmSkeletonRefs"]
       .iter()
       .any(|field| {
@@ -130,7 +133,7 @@ impl Checker<'_> {
           .is_some_and(|value| value.as_array().is_none_or(|values| !values.is_empty()))
       });
     if !active {
-      return None;
+      return (None, affected);
     }
     let skeletons = model
       .get("m_vecNmSkeletonRefs")
@@ -146,7 +149,7 @@ impl Checker<'_> {
           })
           .collect::<Option<BTreeSet<_>>>()
       });
-    let graphs = super::animation_model_evidence::graphs(&model);
+    let graphs = super::animation_model_evidence::graphs(model);
     let (Some(skeletons), Some(graphs)) = (skeletons.filter(|paths| !paths.is_empty()), graphs)
     else {
       summary.add(
@@ -154,7 +157,7 @@ impl Checker<'_> {
         IssueKind::NotChecked,
         "Model animation bindings are incomplete or use an unsupported layout".into(),
       );
-      return Some(summary);
+      return (Some(summary), affected);
     };
     let mut visited = BTreeSet::new();
     let mut pending: Vec<_> = skeletons.iter().cloned().collect();
@@ -180,6 +183,9 @@ impl Checker<'_> {
           "Animation dependency traversal limit reached".into(),
         );
         break;
+      }
+      if !affected && repaired_keys.is_some_and(|keys| keys.contains_key(path.as_str())) {
+        affected = true;
       }
       visited.insert(path.clone());
       match self.node(&path) {
@@ -209,6 +215,9 @@ impl Checker<'_> {
             );
           }
           for child in children {
+            if !affected && repaired_keys.is_some_and(|keys| keys.contains_key(child.as_str())) {
+              affected = true;
+            }
             // Shipped graphs retain optional clips that the installed game does
             // not provide. Their absence alone is not evidence of a broken mod.
             if child.ends_with(".vnmclip_c")
@@ -230,7 +239,10 @@ impl Checker<'_> {
             }
           }
         }
-        Ok(Node::Clip { skeleton, tracks }) => {
+        Ok(Node::Clip {
+          skeleton,
+          tracks: Some(tracks),
+        }) => {
           summary.checked_resources += 1;
           self.binding(&path, &skeleton, &skeletons, &mut pending, &mut summary);
           if let Ok(Node::Skeleton(bones)) = self.node(&skeleton)
@@ -243,13 +255,18 @@ impl Checker<'_> {
             );
           }
         }
+        Ok(Node::Clip { tracks: None, .. }) => summary.add(
+          &path,
+          IssueKind::NotChecked,
+          "Animation resource layout is not covered by these checks".into(),
+        ),
       }
     }
     summary
       .issues
       .sort_by(|a, b| (&a.resource, a.kind, &a.detail).cmp(&(&b.resource, b.kind, &b.detail)));
     summary.issues.dedup();
-    Some(summary)
+    (Some(summary), affected)
   }
 
   fn binding(
@@ -309,13 +326,14 @@ pub(super) fn analyze(
       continue;
     }
     for source in inputs {
-      let original = before.model(path, &source.bytes);
+      let (original, affected) = before.model(path, &source.bytes, Some(repaired));
       checks.push((
         path,
         &source.mod_id,
         &source.source_vpk,
         source.bytes.as_slice(),
         original,
+        affected,
       ));
     }
   }
@@ -330,6 +348,7 @@ pub(super) fn analyze(
         &repair.source_vpk,
         &[][..],
         None,
+        true,
       ));
     }
   }
@@ -341,75 +360,98 @@ pub(super) fn analyze(
   after
     .nodes
     .retain(|path, _| !repaired.contains_key(path.as_str()));
+  let mut seen_warnings: HashSet<(String, String, WarningKind, Option<String>)> = warnings
+    .iter()
+    .map(|warning| {
+      (
+        warning.mod_id.clone(),
+        warning.file_path.clone(),
+        warning.kind.clone(),
+        resource_path(&warning.detail),
+      )
+    })
+    .collect();
   checks
     .into_iter()
-    .filter_map(|(path, mod_id, source_vpk, original_bytes, original)| {
-      let bytes = repaired
-        .get(path.as_str())
-        .copied()
-        .unwrap_or(original_bytes);
-      let result = match after.model(path, bytes) {
-        Some(result) => result,
-        None if original.is_some() => {
-          let mut result = AnimationDependencySummary::new();
-          result.add(
-            path,
-            IssueKind::NotChecked,
-            "Previously present animation bindings are absent after repair".into(),
-          );
-          result
-        }
-        None => return None,
-      };
-      for issue in &result.issues {
-        let kind = match issue.kind {
-          IssueKind::MissingResource => WarningKind::MissingResource,
-          IssueKind::UnreadableResource => WarningKind::UnreadableResource,
-          IssueKind::InvalidSkeleton => WarningKind::InvalidSkeleton,
-          IssueKind::AnimationMapping => WarningKind::AnimationMapping,
-          IssueKind::NotChecked => continue,
+    .filter_map(
+      |(path, mod_id, source_vpk, original_bytes, original, affected)| {
+        let result = if !affected {
+          original.clone()?
+        } else {
+          let bytes = repaired
+            .get(path.as_str())
+            .copied()
+            .unwrap_or(original_bytes);
+          match after.model(path, bytes, None).0 {
+            Some(result) => result,
+            None if original.is_some() => {
+              let mut result = AnimationDependencySummary::new();
+              result.add(
+                path,
+                IssueKind::NotChecked,
+                "Previously present animation bindings are absent after repair".into(),
+              );
+              result
+            }
+            None => return None,
+          }
         };
-        if warnings.iter().any(|warning| {
-          warning.mod_id == *mod_id
-            && warning.file_path == *path
-            && warning.kind == kind
-            && resource_path(&warning.detail).as_deref() == Some(issue.resource.as_str())
-        }) {
-          continue;
+        for issue in &result.issues {
+          let kind = match issue.kind {
+            IssueKind::MissingResource => WarningKind::MissingResource,
+            IssueKind::UnreadableResource => WarningKind::UnreadableResource,
+            IssueKind::InvalidSkeleton => WarningKind::InvalidSkeleton,
+            IssueKind::AnimationMapping => WarningKind::AnimationMapping,
+            IssueKind::NotChecked => continue,
+          };
+          let key = (
+            mod_id.clone(),
+            path.clone(),
+            kind.clone(),
+            Some(issue.resource.clone()),
+          );
+          if !seen_warnings.insert(key) {
+            continue;
+          }
+          warnings.push(AssetWarning {
+            mod_id: mod_id.clone(),
+            source_vpk: source_vpk.clone(),
+            file_path: path.clone(),
+            kind,
+            detail: format!("{}: {}", issue.resource, issue.detail),
+          });
         }
-        warnings.push(AssetWarning {
+        Some(AnimationDependencyCheck {
           mod_id: mod_id.clone(),
-          source_vpk: source_vpk.clone(),
           file_path: path.clone(),
-          kind,
-          detail: format!("{}: {}", issue.resource, issue.detail),
-        });
-      }
-      Some(AnimationDependencyCheck {
-        mod_id: mod_id.clone(),
-        file_path: path.clone(),
-        before: original.unwrap_or(AnimationDependencySummary {
-          status: AnimationDependencyStatus::NotChecked,
-          checked_resources: 0,
-          issues: vec![AnimationDependencyIssue {
-            resource: path.clone(),
-            kind: IssueKind::NotChecked,
-            detail: "No authored model bindings were available at this path before repair".into(),
-          }],
-        }),
-        after: result,
-      })
-    })
+          before: original.unwrap_or(AnimationDependencySummary {
+            status: AnimationDependencyStatus::NotChecked,
+            checked_resources: 0,
+            issues: vec![AnimationDependencyIssue {
+              resource: path.clone(),
+              kind: IssueKind::NotChecked,
+              detail: "No authored model bindings were available at this path before repair".into(),
+            }],
+          }),
+          after: result,
+        })
+      },
+    )
     .collect()
 }
 
-fn decode_node(bytes: &[u8], path: &str) -> NodeResult {
-  let decoded =
-    super::compiled_resource::decode(bytes, path).map_err(|_| IssueKind::UnreadableResource)?;
-  let value = &decoded.root;
+/// `check_poses` also decompresses the pose data, which takes longer. The
+/// game's own files don't need it.
+fn decode_node(bytes: &[u8], path: &str, check_poses: bool) -> NodeResult {
+  let value = if check_poses {
+    compiled_resource::decode_value(bytes, path)
+  } else {
+    compiled_resource::decode_value_without_blobs(bytes, path)
+  }
+  .map_err(|_| IssueKind::UnreadableResource)?;
   if path.ends_with(".vnmskel_c") {
     if !valid_skeleton(
-      value,
+      &value,
       "m_boneIDs",
       "m_parentIndices",
       &[
@@ -436,8 +478,7 @@ fn decode_node(bytes: &[u8], path: &str) -> NodeResult {
     let tracks = value
       .get("m_trackCompressionSettings")
       .and_then(Kv3Value::as_array)
-      .ok_or(IssueKind::NotChecked)?
-      .len();
+      .map(<[_]>::len);
     return Ok(Node::Clip {
       skeleton: skeleton.ok_or(IssueKind::NotChecked)?,
       tracks,

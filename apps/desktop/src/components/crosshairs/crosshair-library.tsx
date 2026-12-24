@@ -37,12 +37,14 @@ import CrosshairSearchBar from "./crosshair-search-bar";
 
 const CrosshairLibraryData = () => {
   const { t } = useTranslation();
-  const {
-    activeCrosshair,
-    crosshairFilters,
-    updateCrosshairFilters,
-    setActiveCrosshair,
-  } = usePersistedStore();
+  const activeCrosshair = usePersistedStore((state) => state.activeCrosshair);
+  const crosshairFilters = usePersistedStore((state) => state.crosshairFilters);
+  const updateCrosshairFilters = usePersistedStore(
+    (state) => state.updateCrosshairFilters,
+  );
+  const setActiveCrosshair = usePersistedStore(
+    (state) => state.setActiveCrosshair,
+  );
   const crosshairsEnabled = usePersistedStore(
     (state) => state.crosshairsEnabled,
   );

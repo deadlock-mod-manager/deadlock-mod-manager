@@ -364,63 +364,6 @@ export const getCrosshairs = async () => {
   return await apiRequest<PublishedCrosshairDto[]>("/api/v2/crosshairs");
 };
 
-export const getCrosshair = async (id: string) => {
-  return await apiRequest<PublishedCrosshairDto>(`/api/v2/crosshairs/${id}`);
-};
-
 export const publishCrosshair = async (data: CreateCrosshairDto) => {
   return await apiRequest<PublishedCrosshairDto>("/api/v2/crosshairs", data);
-};
-
-export const incrementCrosshairDownload = async (id: string) => {
-  return await apiRequest<PublishedCrosshairDto>(
-    `/api/v2/crosshairs/${id}/download`,
-    {},
-    "POST",
-  );
-};
-
-export const toggleCrosshairLike = async (id: string) => {
-  return await apiRequest<{ likes: number; hasLiked: boolean }>(
-    `/api/v2/crosshairs/${id}/like`,
-    {},
-    "POST",
-  );
-};
-
-export const analyzeHashes = async (hashes: {
-  sha256?: string;
-  contentSignature: string;
-  fastHash?: string;
-  fileSize?: number;
-  merkleRoot?: string;
-}) => {
-  return await apiRequest<
-    Array<{
-      matchedVpk: {
-        id: string;
-        mod: {
-          id: string;
-          name: string;
-          author: string;
-        };
-      };
-      match: {
-        certainty: number;
-        matchType:
-          | "sha256"
-          | "contentSignature"
-          | "fastHashAndSize"
-          | "merkleRoot";
-        alternativeMatches?: Array<{
-          id: string;
-          mod: {
-            id: string;
-            name: string;
-            author: string;
-          };
-        }>;
-      };
-    }>
-  >("/api/v2/vpk-analyse-hashes", hashes);
 };

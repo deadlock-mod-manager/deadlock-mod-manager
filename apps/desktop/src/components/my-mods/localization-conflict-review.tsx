@@ -1,12 +1,5 @@
-import { CopyCompatibilityFindings } from "./copy-compatibility-findings";
-import { Wrench, ScanSearch, Info } from "@deadlock-mods/ui/icons";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "@deadlock-mods/ui/components/tabs";
 import { Badge } from "@deadlock-mods/ui/components/badge";
+import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Select,
   SelectContent,
@@ -14,19 +7,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
-import type { ReactNode } from "react";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@deadlock-mods/ui/components/tabs";
+import { Info, ScanSearch, Wrench } from "@deadlock-mods/ui/icons";
+import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import type { LocalizationResolution } from "@/lib/mods/compatibility";
 import type { AnimationDependencyCheck } from "@/types/generated/AnimationDependencyCheck";
 import type { HudCheck } from "@/types/generated/HudCheck";
-import { CompatibilityModFindings } from "./compatibility-mod-findings";
 import { AnimationDependencyReport } from "./animation-dependency-report";
+import type { AssetRepair, AssetWarning } from "./asset-compatibility-report";
 import {
   BaselineCompatibilityReport,
   type CompiledDataBaseline,
 } from "./baseline-compatibility-report";
-
-import type { AssetRepair, AssetWarning } from "./asset-compatibility-report";
 import { CompatibilityFixes } from "./compatibility-findings";
+import { CompatibilityModFindings } from "./compatibility-mod-findings";
+import { CopyCompatibilityFindings } from "./copy-compatibility-findings";
 import type { DataRepair, DataWarning } from "./data-compatibility-report";
 
 interface LocalizationCandidate {
@@ -109,8 +110,10 @@ export interface LocalizationOverlayAnalysis {
   assetWarnings: AssetWarning[];
   animationChecks: AnimationDependencyCheck[];
   unloadedModels: string[];
+  propModels?: string[];
   dataRepairs: DataRepair[];
   dataWarnings: DataWarning[];
+  savedResolutions?: LocalizationResolution[];
 }
 
 export type LocalizationChoice =
@@ -123,6 +126,7 @@ interface LocalizationConflictReviewProps {
   choices: Readonly<Record<string, LocalizationChoice>>;
   modNames: ReadonlyMap<string, string>;
   onChoiceChange: (conflictKey: string, choice: LocalizationChoice) => void;
+  onBulkChoiceChange?: (updates: Record<string, LocalizationChoice>) => void;
 }
 
 export function LocalizationConflictReview({
@@ -130,12 +134,16 @@ export function LocalizationConflictReview({
   choices,
   modNames: managedModNames,
   onChoiceChange,
+  onBulkChoiceChange,
 }: LocalizationConflictReviewProps) {
   const { t } = useTranslation();
-  const modNames = new Map(managedModNames);
-  for (const archive of analysis.unmanagedVpks) {
-    modNames.set(archive.modId, archive.filePath);
-  }
+  const modNames = useMemo(() => {
+    const map = new Map(managedModNames);
+    for (const archive of analysis.unmanagedVpks) {
+      map.set(archive.modId, archive.filePath);
+    }
+    return map;
+  }, [managedModNames, analysis.unmanagedVpks]);
   const conflictCount =
     analysis.conflicts.length + analysis.compiledDataConflicts.length;
   const detectedChanges =
@@ -149,9 +157,26 @@ export function LocalizationConflictReview({
       (warning) => `${warning.modId}:${warning.filePath}`,
     ),
   ).size;
-  const unloadedModels = new Set(analysis.unloadedModels);
-  const assetWarnings = analysis.assetWarnings.filter(
-    (warning) => !unloadedModels.has(warning.filePath),
+  const unloadedModels = useMemo(
+    () => new Set(analysis.unloadedModels),
+    [analysis.unloadedModels],
+  );
+  const assetWarnings = useMemo(
+    () =>
+      analysis.assetWarnings.filter(
+        (warning) => !unloadedModels.has(warning.filePath),
+      ),
+    [analysis.assetWarnings, unloadedModels],
+  );
+  const hudFindingCount = useMemo(
+    () =>
+      analysis.hudChecks.filter(
+        (check) =>
+          check.status !== "compared" ||
+          check.missingPanels.length > 0 ||
+          check.console.lines.length > 0,
+      ).length,
+    [analysis.hudChecks],
   );
   const repairCount =
     analysis.assetRepairs.length +
@@ -159,10 +184,22 @@ export function LocalizationConflictReview({
     analysis.heroIdReassignments.length;
   const baselines = analysis.baselines ?? [];
   const hudLog = analysis.hudChecks[0]?.console;
-  const animationChecks = analysis.animationChecks.filter(
-    (check) => !unloadedModels.has(check.filePath),
+  const animationChecks = useMemo(
+    () =>
+      analysis.animationChecks.filter(
+        (check) => !unloadedModels.has(check.filePath),
+      ),
+    [analysis.animationChecks, unloadedModels],
   );
   const hasDetails = warningFiles > 0 || animationChecks.length > 0;
+  const applyBulkChoice = (choice: LocalizationChoice) => {
+    if (!onBulkChoiceChange) return;
+    const updates: Record<string, LocalizationChoice> = {};
+    for (const conflict of analysis.conflicts) updates[conflict.key] = choice;
+    for (const conflict of analysis.compiledDataConflicts)
+      updates[conflict.key] = choice;
+    onBulkChoiceChange(updates);
+  };
   return (
     <Tabs defaultValue='repairs' className='flex min-h-0 flex-1 flex-col'>
       <TabsList
@@ -202,6 +239,22 @@ export function LocalizationConflictReview({
           <ReviewSection
             description={t("modOrdering.localization.conflictsDescription")}
             title={t("modOrdering.localization.conflictsTitle")}>
+            {conflictCount > 1 && onBulkChoiceChange ? (
+              <div className='flex flex-wrap gap-2'>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  onClick={() => applyBulkChoice("load-order")}>
+                  {t("modOrdering.localization.useLoadOrderAll")}
+                </Button>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  onClick={() => applyBulkChoice("vanilla")}>
+                  {t("modOrdering.localization.useVanillaAll")}
+                </Button>
+              </div>
+            ) : null}
             {analysis.conflicts.map((conflict) => {
               const selected = choices[conflict.key] ?? "load-order";
               const firstCandidate = conflict.candidates[0];
@@ -444,11 +497,10 @@ export function LocalizationConflictReview({
         </div>
         {assetWarnings.length === 0 &&
         analysis.dataWarnings.length === 0 &&
-        analysis.hudChecks.length === 0 &&
+        hudFindingCount === 0 &&
         analysis.inputWarnings.length === 0 &&
         analysis.unmanagedVpks.length === 0 &&
-        analysis.protectedResources.length === 0 &&
-        !hasDetails ? (
+        analysis.protectedResources.length === 0 ? (
           <p className='text-sm'>{t("myMods.compatibility.noFindings")}</p>
         ) : null}
         <CompatibilityModFindings

@@ -228,6 +228,7 @@ impl ModManager {
     if version.is_file() {
       base_game.push(localization_input_stamp(&version)?);
     }
+    let mut dir_cache = std::collections::HashMap::new();
     let mods = inputs
       .iter()
       .map(|input| {
@@ -236,7 +237,7 @@ impl ModManager {
           input
             .vpks
             .iter()
-            .map(|path| archive_input_stamps(path))
+            .map(|path| archive_input_stamps_cached(path, &mut dir_cache))
             .collect::<Result<Vec<_>, Error>>()?
             .into_iter()
             .flatten()
@@ -260,6 +261,7 @@ impl ModManager {
     ))
   }
 
+  #[cfg(test)]
   pub fn analyze_localization_overlay(
     &mut self,
     profile_folder: Option<String>,
@@ -278,47 +280,179 @@ impl ModManager {
       Some(plan) => plan,
       None => build_overlay_plan(&citadel_dir, &inputs, &mut key, &self.plan_progress())?,
     };
+    let saved_resolutions = self
+      .reviewed_resolutions(&plan, &key)
+      .ok()
+      .flatten()
+      .unwrap_or_default();
     let analysis = plan.analyze(resolutions).map(|mut analysis| {
+      analysis.saved_resolutions = saved_resolutions;
       analysis.refresh_hud_console(&citadel_dir);
       analysis
     });
-    self
-      .localization_overlay_plan_cache
-      .lock()
-      .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".to_string()))?
-      .replace(CachedLocalizationOverlayPlan { key, plan });
-    PLAN_IDLE.touch();
+    self.keep_overlay_plan(key, plan);
     analysis
   }
 
-  pub fn apply_localization_overlay(
-    &mut self,
+  /// Lock-free variant for IPC commands: holds `manager` only to snapshot inputs
+  /// and update the cache, running `build_overlay_plan` completely unlocked.
+  pub fn analyze_localization_overlay_unlocked<M: std::ops::DerefMut<Target = ModManager>>(
+    manager: impl Fn() -> Result<M, Error>,
+    profile_folder: Option<String>,
+    resolutions: &[LocalizationResolution],
+    progress: &dyn Fn(RepairPlanProgress),
+  ) -> Result<LocalizationOverlayAnalysis, Error> {
+    let (citadel_dir, inputs, mut key, cached_plan) = {
+      let guard = manager()?;
+      let (citadel_dir, inputs, key) =
+        guard.localization_overlay_inputs(profile_folder.as_deref())?;
+      let cached_plan = guard
+        .localization_overlay_plan_cache
+        .lock()
+        .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".into()))?
+        .take()
+        .filter(|cached| cached.key == key)
+        .map(|cached| cached.plan);
+      (citadel_dir, inputs, key, cached_plan)
+    };
+    let plan = match cached_plan {
+      Some(plan) => plan,
+      None => build_overlay_plan(&citadel_dir, &inputs, &mut key, progress)?,
+    };
+    let saved_resolutions = review::load(&key.output_path)
+      .ok()
+      .flatten()
+      .and_then(|saved| {
+        review::ReviewedInputs::new(&plan.analysis, &key)
+          .ok()
+          .and_then(|inputs| saved.resolutions_for(&inputs))
+      })
+      .unwrap_or_default();
+    let analysis = plan.analyze(resolutions).map(|mut analysis| {
+      analysis.saved_resolutions = saved_resolutions;
+      analysis.refresh_hud_console(&citadel_dir);
+      analysis
+    });
+    if let Ok(guard) = manager() {
+      guard.keep_overlay_plan(key, plan);
+    }
+    analysis
+  }
+
+  /// Lock-free variant for IPC commands: releases `manager` during plan build,
+  /// VPK packing, and post-apply health recording.
+  pub fn apply_localization_overlay_unlocked<M: std::ops::DerefMut<Target = ModManager>>(
+    manager: impl Fn() -> Result<M, Error>,
     profile_folder: Option<String>,
     resolutions: Vec<LocalizationResolution>,
     expected_fingerprint: String,
+    progress: &dyn Fn(RepairPlanProgress),
   ) -> Result<LocalizationOverlayApplyResult, Error> {
-    if !self.mod_compatibility_enabled(profile_folder.as_deref())? {
-      return Err(Error::InvalidInput("Mod compatibility is disabled".into()));
+    let (citadel_dir, inputs, mut key, cached_plan, health_context, search_paths_revision) = {
+      let mut guard = manager()?;
+      if !guard.mod_compatibility_enabled(profile_folder.as_deref())? {
+        return Err(Error::InvalidInput("Mod compatibility is disabled".into()));
+      }
+      if guard.is_game_running()? {
+        return Err(Error::GameRunning);
+      }
+      let (citadel_dir, inputs, key) =
+        guard.localization_overlay_inputs(profile_folder.as_deref())?;
+      if input_fingerprint(&key)? != expected_fingerprint {
+        return Err(Error::InvalidInput(
+          "Mods or game files changed since compatibility review. Reopen the review before applying changes".into(),
+        ));
+      }
+      let cached_plan = guard
+        .localization_overlay_plan_cache
+        .lock()
+        .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".to_string()))?
+        .take()
+        .filter(|cached| cached.key == key)
+        .map(|cached| cached.plan);
+      let health_context = guard.mod_health_context(profile_folder.as_deref()).ok();
+      let search_paths_revision = guard.config_manager.search_paths_revision();
+      (
+        citadel_dir,
+        inputs,
+        key,
+        cached_plan,
+        health_context,
+        search_paths_revision,
+      )
+    };
+    let plan = match cached_plan {
+      Some(plan) => {
+        log::debug!("Reusing analyzed shared-data plan for overlay apply");
+        plan
+      }
+      None => build_overlay_plan(&citadel_dir, &inputs, &mut key, progress)?,
+    };
+    let resolved_analysis = match plan.analyze(&resolutions) {
+      Ok(analysis) => analysis,
+      Err(error) => {
+        if let Ok(guard) = manager() {
+          guard.keep_overlay_plan(key, plan);
+        }
+        return Err(error);
+      }
+    };
+    let reviewed = review::ReviewedInputs::new(&plan.analysis, &key)?;
+    let result = {
+      let mut guard = manager()?;
+      if guard.is_game_running()? {
+        guard.keep_overlay_plan(key, plan);
+        return Err(Error::GameRunning);
+      }
+      let (_, _, current_key) = guard.localization_overlay_inputs(profile_folder.as_deref())?;
+      if current_key != key || input_fingerprint(&key)? != expected_fingerprint {
+        return Err(Error::InvalidInput(
+          "Mods or game files changed while preparing compatibility fixes. Reopen the review before applying changes".into(),
+        ));
+      }
+      guard.report_plan_stage(RepairPlanStage::WritingPackage);
+      // Remove any earlier package for these same inputs before saving the new
+      // review and package, so a failed write can never leave an older choice
+      // looking current. Keep `guard` held through package commit and gameinfo
+      // update so concurrent launch or profile-deletion operations cannot race
+      // with staging files or `gameinfo.gi`.
+      receipt::remove(&key.output_path)?;
+      if let Err(error) = review::save(&key.output_path, reviewed, &resolutions) {
+        guard.keep_overlay_plan(key, plan);
+        return Err(error);
+      }
+      let write_result = receipt::write(&plan, key.clone(), &resolutions);
+      guard.keep_overlay_plan(key.clone(), plan);
+      let result = write_result?;
+      if guard.is_game_running()? {
+        return Err(Error::GameRunning);
+      }
+      let current_revision = guard.config_manager.search_paths_revision();
+      if current_revision == search_paths_revision {
+        guard.apply_profile_gameinfo(profile_folder)?;
+      } else {
+        log::info!(
+          "Keeping newer search paths after applying the review for profile {profile_folder:?}: revision {search_paths_revision} changed to {current_revision}"
+        );
+      }
+      result
+    };
+    if let Some(context) = health_context
+      && let Err(error) = context.record_launch(&resolved_analysis)
+    {
+      log::warn!("Could not record mod health after applying compatibility review: {error}");
     }
-    if self.is_game_running()? {
-      return Err(Error::GameRunning);
-    }
-    let result = self.write_reviewed_localization_overlay(
-      profile_folder.as_deref(),
-      &resolutions,
-      &expected_fingerprint,
-    )?;
-    self.apply_profile_gameinfo(profile_folder)?;
     log::debug!("Applied reviewed mod repair package");
     Ok(result)
   }
 
+  #[cfg(test)]
   fn write_reviewed_localization_overlay(
     &mut self,
     profile_folder: Option<&str>,
     resolutions: &[LocalizationResolution],
     expected_fingerprint: &str,
-  ) -> Result<LocalizationOverlayApplyResult, Error> {
+  ) -> Result<(LocalizationOverlayApplyResult, LocalizationOverlayAnalysis), Error> {
     let (citadel_dir, inputs, mut key) = self.localization_overlay_inputs(profile_folder)?;
     if input_fingerprint(&key)? != expected_fingerprint {
       return Err(Error::InvalidInput(
@@ -346,15 +480,23 @@ impl ModManager {
       ));
     }
     self.report_plan_stage(RepairPlanStage::WritingPackage);
-    // Validate first, so invalid choices never replace the saved review. The
-    // review is saved before the package because the next library change
-    // rebuilds the package from it. An earlier package for these same inputs
-    // is removed first, so a failed write can't leave it looking current.
-    plan.analyze(resolutions)?;
+    let resolved_analysis = match plan.analyze(resolutions) {
+      Ok(analysis) => analysis,
+      Err(error) => {
+        self.keep_overlay_plan(key, plan);
+        return Err(error);
+      }
+    };
     let reviewed = review::ReviewedInputs::new(&plan.analysis, &key)?;
     receipt::remove(&key.output_path)?;
-    review::save(&key.output_path, reviewed, resolutions)?;
-    receipt::write(&plan, key, resolutions)
+    if let Err(error) = review::save(&key.output_path, reviewed, resolutions) {
+      self.keep_overlay_plan(key, plan);
+      return Err(error);
+    }
+    let write_result = receipt::write(&plan, key.clone(), resolutions);
+    self.keep_overlay_plan(key.clone(), plan);
+    let result = write_result?;
+    Ok((result, resolved_analysis))
   }
 
   pub(super) fn prepare_localization_overlay_with_progress(
@@ -460,31 +602,41 @@ impl ModManager {
     Ok(true)
   }
 
+  /// Keeps a plan for the next review or apply until it has gone unused.
+  fn keep_overlay_plan(&self, key: LocalizationOverlayPlanKey, plan: LocalizationOverlayPlan) {
+    if let Ok(mut cache) = self.localization_overlay_plan_cache.lock() {
+      cache.replace(CachedLocalizationOverlayPlan { key, plan });
+      PLAN_IDLE.touch();
+    }
+  }
+
   fn commit_overlay_plan(
     &self,
     profile_folder: Option<&str>,
     key: LocalizationOverlayPlanKey,
     plan: LocalizationOverlayPlan,
   ) -> Result<(), Error> {
-    if let Err(error) = self.record_launch_health(profile_folder, &plan.analysis) {
-      log::warn!("Could not record mod health from the launch analysis: {error}");
-    }
+    let record_health = |analysis: &LocalizationOverlayAnalysis| {
+      if let Err(error) = self.record_launch_health(profile_folder, analysis) {
+        log::warn!("Could not record mod health from the launch analysis: {error}");
+      }
+    };
     let resolutions = if requires_review(&plan.analysis) {
       let Some(resolutions) = self.reviewed_resolutions(&plan, &key)? else {
+        record_health(&plan.analysis);
         // The review dialog analyzes the same inputs next; hand it this plan.
-        self
-          .localization_overlay_plan_cache
-          .lock()
-          .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".into()))?
-          .replace(CachedLocalizationOverlayPlan { key, plan });
-        PLAN_IDLE.touch();
+        self.keep_overlay_plan(key, plan);
         return Err(Error::ModDataReviewRequired);
       };
       resolutions
     } else {
       Vec::new()
     };
-    receipt::write(&plan, key, &resolutions)?;
+    let result = receipt::write(&plan, key, &resolutions)?;
+    let mut recorded_analysis = plan.analysis.clone();
+    recorded_analysis.data_repairs = result.data_repairs.clone();
+    recorded_analysis.data_warnings = result.data_warnings.clone();
+    record_health(&recorded_analysis);
     Ok(())
   }
 
@@ -565,6 +717,13 @@ impl ModManager {
     if let Err(error) = review::remove(&overlay) {
       log::warn!("Could not remove the deleted profile's compatibility review: {error}");
     }
+    if let Ok(app_data) = self.get_app_local_data_path()
+      && let Ok(base) = self.get_addons_path(Some(profile_folder))
+      && let Err(error) =
+        crate::mod_manager::mod_health::remove_profile(&app_data, &base.to_string_lossy())
+    {
+      log::warn!("Could not prune deleted profile from mod health cache: {error}");
+    }
     self.delete_localization_overlay(Some(profile_folder))
   }
 
@@ -573,9 +732,21 @@ impl ModManager {
     receipt::remove(&path)?;
     if let Some(parent) = path.parent()
       && parent.is_dir()
-      && fs::read_dir(parent)?.next().is_none()
     {
-      fs::remove_dir(parent)?;
+      // Sweep any stale temporary staging files left behind by interrupted writes.
+      for entry in fs::read_dir(parent)?.flatten() {
+        let entry_path = entry.path();
+        if entry_path
+          .file_name()
+          .and_then(|name| name.to_str())
+          .is_some_and(|name| name.ends_with(".tmp") || name.starts_with(".tmp"))
+        {
+          let _ = fs::remove_file(entry_path);
+        }
+      }
+      if fs::read_dir(parent)?.next().is_none() {
+        fs::remove_dir(parent)?;
+      }
     }
     Ok(())
   }
@@ -609,10 +780,13 @@ fn build_overlay_plan(
   if changed && let Some(path) = &history_path {
     // Learning is reproducible from these stamped inputs. A cache write failure
     // must not prevent analysis; the next plan can learn the same snapshot again.
-    if let Err(error) = history::save(path, &observed) {
-      log::warn!("Could not persist observed compatibility history: {error}");
+    match history::save_merged(path, &observed) {
+      Ok(digest) => key.history_digest = Some(digest),
+      Err(error) => {
+        log::warn!("Could not persist observed compatibility history: {error}");
+        key.history_digest = history::digest(history_path.as_deref());
+      }
     }
-    key.history_digest = history::digest(history_path.as_deref());
   }
   plan.analysis.review_fingerprint = input_fingerprint(key)?;
   plan.analysis.input_warnings = key.input_warnings.clone();
@@ -695,14 +869,23 @@ fn game_archive_stamps(directory: &Path) -> Result<Vec<LocalizationInputStamp>, 
       .is_some_and(|name| name.ends_with("_dir.vpk"))
   });
   paths.sort();
+  let mut dir_cache = std::collections::HashMap::new();
   let mut stamps = Vec::new();
   for path in paths {
-    stamps.extend(archive_input_stamps(&path)?);
+    stamps.extend(archive_input_stamps_cached(&path, &mut dir_cache)?);
   }
   Ok(stamps)
 }
 
+#[cfg(test)]
 fn archive_input_stamps(path: &Path) -> Result<Vec<LocalizationInputStamp>, Error> {
+  archive_input_stamps_cached(path, &mut std::collections::HashMap::new())
+}
+
+fn archive_input_stamps_cached(
+  path: &Path,
+  dir_cache: &mut std::collections::HashMap<PathBuf, Vec<PathBuf>>,
+) -> Result<Vec<LocalizationInputStamp>, Error> {
   let mut stamps = vec![localization_input_stamp(path)?];
   let sidecar = source2_model::vpk_extract::origin_sidecar_path(path);
   if sidecar.is_file() {
@@ -718,22 +901,33 @@ fn archive_input_stamps(path: &Path) -> Result<Vec<LocalizationInputStamp>, Erro
     return Ok(stamps);
   };
   let directory = source2_model::vpk_extract::companion_dir(path);
-  let mut chunks = fs::read_dir(&directory)
-    .map_err(|error| Error::io_context("list compatibility input directory", &directory, error))?
-    .map(|entry| entry.map(|entry| entry.path()))
-    .collect::<Result<Vec<_>, _>>()
-    .map_err(|error| Error::io_context("list compatibility input directory", &directory, error))?;
-  chunks.retain(|chunk| {
-    chunk
+  let entries = match dir_cache.get(&directory) {
+    Some(entries) => entries,
+    None => {
+      let mut listed = fs::read_dir(&directory)
+        .map_err(|error| {
+          Error::io_context("list compatibility input directory", &directory, error)
+        })?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| {
+          Error::io_context("list compatibility input directory", &directory, error)
+        })?;
+      listed.sort();
+      dir_cache.entry(directory).or_insert(listed)
+    }
+  };
+  let chunk_prefix = format!("{prefix}_");
+  for chunk in entries {
+    if chunk
       .file_name()
       .and_then(|name| name.to_str())
-      .and_then(|name| name.strip_prefix(&format!("{prefix}_")))
+      .and_then(|name| name.strip_prefix(&chunk_prefix))
       .and_then(|name| name.strip_suffix(".vpk"))
       .is_some_and(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
-  });
-  chunks.sort();
-  for chunk in chunks {
-    stamps.push(localization_input_stamp(&chunk)?);
+    {
+      stamps.push(localization_input_stamp(chunk)?);
+    }
   }
   Ok(stamps)
 }
@@ -813,7 +1007,8 @@ fn loose_resource_stamps(
         pending.push(entry.path());
       } else if kind.is_file()
         && entry.path().extension().is_some_and(|extension| {
-          extension == "txt" || extension.to_string_lossy().ends_with("_c")
+          let extension = extension.to_string_lossy().to_ascii_lowercase();
+          extension == "txt" || extension.ends_with("_c")
         })
       {
         let path = entry.path();
@@ -956,6 +1151,7 @@ mod tests {
     assert_eq!(before[0].modified, after[0].modified);
     assert_ne!(before, after);
     fs::write(temp.path().join("scripts/added.vdata_c"), b"added").unwrap();
+    fs::write(temp.path().join("scripts/table.vdata_c.备份"), b"backup").unwrap();
     assert_eq!(
       loose_resource_stamps(temp.path(), &Default::default())
         .unwrap()

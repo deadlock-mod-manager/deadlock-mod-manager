@@ -100,7 +100,7 @@ const perMatch = (match: MatchHistoryEntry, metric: MatchMetric) => {
         ? match.ranked_display_badge
         : null;
     case "rankDelta":
-      return match.ranked_delta;
+      return match.ranked_delta ?? null;
   }
 };
 
@@ -141,46 +141,60 @@ const aggregateMetric = (
   metric: MatchMetric,
   aggregate: MatchAggregate,
 ): number | null => {
-  const scored = matches.filter((match) => !isUnscored(match));
-  const wins = scored.filter(isWin).length;
-  switch (metric) {
-    case "matches":
-      return matches.length;
-    case "wins":
-      return wins;
-    case "losses":
-      return scored.length - wins;
-    case "winrate":
-      return scored.length > 0 ? wins / scored.length : null;
+  if (metric === "matches") {
+    return matches.length;
+  }
+  if (metric === "wins" || metric === "losses" || metric === "winrate") {
+    let scoredCount = 0;
+    let wins = 0;
+    for (const match of matches) {
+      if (isUnscored(match)) continue;
+      scoredCount++;
+      if (isWin(match)) wins++;
+    }
+    if (metric === "wins") return wins;
+    if (metric === "losses") return scoredCount - wins;
+    return scoredCount > 0 ? wins / scoredCount : null;
   }
 
   if (aggregate === "avg") {
-    const minutes = sum(matches.map(minutesOf));
     switch (metric) {
-      case "kda":
-        return (
-          sum(
-            matches.map((match) => match.player_kills + match.player_assists),
-          ) / Math.max(sum(matches.map((match) => match.player_deaths)), 1)
-        );
-      case "soulsPerMin":
-        return minutes > 0
-          ? sum(matches.map((match) => match.net_worth)) / minutes
-          : null;
-      case "lastHitsPerMin":
-        return minutes > 0
-          ? sum(matches.map((match) => match.last_hits)) / minutes
-          : null;
+      case "kda": {
+        let ka = 0;
+        let deaths = 0;
+        for (const match of matches) {
+          ka += match.player_kills + match.player_assists;
+          deaths += match.player_deaths;
+        }
+        return ka / Math.max(deaths, 1);
+      }
+      case "soulsPerMin": {
+        let netWorth = 0;
+        let durationS = 0;
+        for (const match of matches) {
+          netWorth += match.net_worth;
+          durationS += match.match_duration_s;
+        }
+        return durationS > 0 ? netWorth / (durationS / 60) : null;
+      }
+      case "lastHitsPerMin": {
+        let lastHits = 0;
+        let durationS = 0;
+        for (const match of matches) {
+          lastHits += match.last_hits;
+          durationS += match.match_duration_s;
+        }
+        return durationS > 0 ? lastHits / (durationS / 60) : null;
+      }
     }
   }
 
-  return reduceValues(
-    matches.flatMap((match) => {
-      const value = perMatch(match, metric);
-      return value === null ? [] : [value];
-    }),
-    aggregate,
-  );
+  const values: number[] = [];
+  for (const match of matches) {
+    const value = perMatch(match, metric);
+    if (value !== null) values.push(value);
+  }
+  return reduceValues(values, aggregate);
 };
 
 /** Local midnight, so a late-evening session stays on the day it was played. */
@@ -280,22 +294,133 @@ const perMatchRows = (
   query: MatchQuery,
 ): DatasetRow[] => {
   const window = query.smoothing ?? 1;
-  return matches.flatMap((match, index) => {
-    if (index + 1 < window) {
-      return [];
+  if (window <= 1) {
+    return matches.map((match) => {
+      const row: DatasetRow = { [GROUP_FIELD]: match.start_time };
+      for (const metric of query.metrics) {
+        row[metric] = perMatch(match, metric);
+      }
+      return row;
+    });
+  }
+
+  if (matches.length < window) {
+    return [];
+  }
+
+  const metrics = query.metrics;
+  let scoredCount = 0;
+  let wins = 0;
+  let kills = 0;
+  let deaths = 0;
+  let assists = 0;
+  let netWorth = 0;
+  let lastHits = 0;
+  let denies = 0;
+  let durationS = 0;
+  let heroLevel = 0;
+  let rankBadgeSum = 0;
+  let rankBadgeCount = 0;
+  let rankDeltaSum = 0;
+  let rankDeltaCount = 0;
+
+  const updateWindow = (match: MatchHistoryEntry, sign: 1 | -1) => {
+    if (!isUnscored(match)) {
+      scoredCount += sign;
+      if (isWin(match)) wins += sign;
     }
-    const slice = matches.slice(index + 1 - window, index + 1);
-    return [
-      {
-        [GROUP_FIELD]: match.start_time,
-        ...(window > 1
-          ? metricRow(slice, { ...query, aggregate: "avg" })
-          : Object.fromEntries(
-              query.metrics.map((metric) => [metric, perMatch(match, metric)]),
-            )),
-      },
-    ];
-  });
+    kills += sign * match.player_kills;
+    deaths += sign * match.player_deaths;
+    assists += sign * match.player_assists;
+    netWorth += sign * match.net_worth;
+    lastHits += sign * match.last_hits;
+    denies += sign * match.denies;
+    durationS += sign * match.match_duration_s;
+    heroLevel += sign * match.hero_level;
+    if (
+      (match.ranked_display_badge ?? 0) > 0 &&
+      match.ranked_display_badge !== null
+    ) {
+      rankBadgeSum += sign * match.ranked_display_badge;
+      rankBadgeCount += sign;
+    }
+    const rankDelta = perMatch(match, "rankDelta");
+    if (rankDelta !== null) {
+      rankDeltaSum += sign * rankDelta;
+      rankDeltaCount += sign;
+    }
+  };
+
+  const rows: DatasetRow[] = [];
+  for (let index = 0; index < matches.length; index++) {
+    const match = matches[index];
+    updateWindow(match, 1);
+    if (index >= window) {
+      updateWindow(matches[index - window], -1);
+    }
+    if (index + 1 < window) continue;
+
+    const row: DatasetRow = { [GROUP_FIELD]: match.start_time };
+    for (const metric of metrics) {
+      switch (metric) {
+        case "matches":
+          row[metric] = window;
+          break;
+        case "wins":
+          row[metric] = wins;
+          break;
+        case "losses":
+          row[metric] = scoredCount - wins;
+          break;
+        case "winrate":
+          row[metric] = scoredCount > 0 ? wins / scoredCount : null;
+          break;
+        case "kills":
+          row[metric] = kills / window;
+          break;
+        case "deaths":
+          row[metric] = deaths / window;
+          break;
+        case "assists":
+          row[metric] = assists / window;
+          break;
+        case "kda":
+          row[metric] = (kills + assists) / Math.max(deaths, 1);
+          break;
+        case "netWorth":
+          row[metric] = netWorth / window;
+          break;
+        case "soulsPerMin":
+          row[metric] = durationS > 0 ? netWorth / (durationS / 60) : null;
+          break;
+        case "lastHits":
+          row[metric] = lastHits / window;
+          break;
+        case "lastHitsPerMin":
+          row[metric] = durationS > 0 ? lastHits / (durationS / 60) : null;
+          break;
+        case "denies":
+          row[metric] = denies / window;
+          break;
+        case "durationMin":
+          row[metric] = durationS / 60 / window;
+          break;
+        case "heroLevel":
+          row[metric] = heroLevel / window;
+          break;
+        case "rankBadge":
+          row[metric] =
+            rankBadgeCount > 0 ? rankBadgeSum / rankBadgeCount : null;
+          break;
+        case "rankDelta":
+          row[metric] =
+            rankDeltaCount > 0 ? rankDeltaSum / rankDeltaCount : null;
+          break;
+      }
+    }
+    rows.push(row);
+  }
+  return rows;
 };
 
 export const runMatchQuery = (

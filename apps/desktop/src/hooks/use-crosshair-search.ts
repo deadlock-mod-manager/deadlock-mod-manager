@@ -1,5 +1,5 @@
 import type { PublishedCrosshairDto } from "@deadlock-mods/shared";
-import Fuse, { type FuseOptionKey } from "fuse.js";
+import Fuse, { type IFuseOptions } from "fuse.js";
 import { useCallback, useMemo } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { SortType } from "@/lib/constants";
@@ -9,25 +9,25 @@ type UseCrosshairSearchProps = {
   data: PublishedCrosshairDto[];
 };
 
+const CROSSHAIR_FUSE_OPTIONS: IFuseOptions<PublishedCrosshairDto> = {
+  keys: ["name", "description", "tags", "userName"],
+  shouldSort: true,
+  useExtendedSearch: true,
+};
+
 export const useCrosshairSearch = ({ data }: UseCrosshairSearchProps) => {
-  const { crosshairFilters, updateCrosshairFilters } = usePersistedStore();
+  const crosshairFilters = usePersistedStore((state) => state.crosshairFilters);
+  const updateCrosshairFilters = usePersistedStore(
+    (state) => state.updateCrosshairFilters,
+  );
   const query = crosshairFilters.searchQuery || "";
   const debouncedQuery = useDebouncedValue(query, 300);
   const sortType = crosshairFilters.currentSort;
+  const hasQuery = debouncedQuery.trim().length > 0;
 
   const fuse = useMemo(
-    () =>
-      new Fuse(data, {
-        keys: [
-          "name",
-          "description",
-          "tags",
-          "userName",
-        ] as FuseOptionKey<PublishedCrosshairDto>[],
-        shouldSort: true,
-        useExtendedSearch: true,
-      }),
-    [data],
+    () => (hasQuery ? new Fuse(data, CROSSHAIR_FUSE_OPTIONS) : null),
+    [data, hasQuery],
   );
 
   const search = useCallback(
@@ -35,7 +35,8 @@ export const useCrosshairSearch = ({ data }: UseCrosshairSearchProps) => {
       if (!q || !q.trim()) {
         return sortCrosshairs(data, sortType);
       }
-      const results = fuse.search(q);
+      const index = fuse ?? new Fuse(data, CROSSHAIR_FUSE_OPTIONS);
+      const results = index.search(q);
       const items = results.map((result) => result.item);
       return sortCrosshairs(items, sortType);
     },

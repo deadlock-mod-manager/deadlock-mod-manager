@@ -128,7 +128,7 @@ import { healthByModId } from "@/lib/mods/mod-health";
 import { cn, isModOutdated } from "@/lib/utils";
 import { useThemeBackdropSurfaceStyle } from "@/plugins/themes/components/theme-backdrop";
 import { type LocalMod, ModStatus } from "@/types/mods";
-import { ModsPagination } from "@/components/my-mods/library/mods-pagination";
+import { ModsPagination } from "@/components/mod-browsing/catalog/mods-pagination";
 import { ViewMode } from "@/lib/store/slices/ui";
 import { ToolbarGroup } from "@/components/shared/toolbar-group";
 import { ViewModeToggle } from "@/components/shared/view-mode-toggle";
@@ -152,6 +152,8 @@ const MODS_FOLDER_HINT_MIN_OPENS = 3;
 type LibraryTab = ModFilter | typeof CONFLICTS_TAB;
 
 const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
+
+const NOOP_SET_SORT_TYPE = () => {};
 
 interface MyModsProps {
   batchUpdate: LibraryBatchUpdate | null;
@@ -304,16 +306,21 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
   );
   const toolbarSurfaceStyle = useThemeBackdropSurfaceStyle();
 
+  const libraryQueryState = useMemo(
+    () => ({
+      query: librarySearchQuery,
+      setQuery: setLibrarySearchQuery,
+      sortType: SortType.DEFAULT,
+      setSortType: NOOP_SET_SORT_TYPE,
+    }),
+    [librarySearchQuery, setLibrarySearchQuery],
+  );
+
   const { results, query, setQuery } = useSearch({
     data: mods,
     keys: LIBRARY_SEARCH_KEYS,
     settled: true,
-    queryState: {
-      query: librarySearchQuery,
-      setQuery: setLibrarySearchQuery,
-      sortType: SortType.DEFAULT,
-      setSortType: () => {},
-    },
+    queryState: libraryQueryState,
   });
 
   // A pasted GameBanana id or link matches that mod exactly, without the
@@ -753,12 +760,14 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
               <DropdownMenuItem
                 onClick={() => {
                   markFeatureUsed("mod-repairs");
-                  checkModHealth({
-                    profileFolder: activeProfileFolder,
-                    force: true,
-                  });
-                  void reviewCompatibility(activeProfileFolder, {
+                  const targetProfile = activeProfileFolder;
+                  void reviewCompatibility(targetProfile, {
                     launchAfterApply: false,
+                  }).finally(() => {
+                    checkModHealth({
+                      profileFolder: targetProfile,
+                      force: true,
+                    });
                   });
                 }}
                 disabled={installedMods.length === 0 || isCheckingModHealth}>
@@ -989,89 +998,39 @@ const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
                   </Empty>
                 )}
 
-                {displayMods.length > 0 && (
-                  <TabsContent className='mt-0' value={ModFilter.All}>
-                    <ModsList
-                      scrollRef={
-                        paginationEnabled ? undefined : scrollContainerRef
-                      }
-                      onSelectMod={toggleSelection}
-                      selection={modsListSelection}
-                      groupActions={{
-                        busy: selectionBusy,
-                        enable: enableAll,
-                        disable: disableAll,
-                      }}
-                      mods={visibleMods}
-                      allMods={displayMods}
-                      revealMatches={query.trim().length > 0}
-                      showEmptyGroups={page === 0 && !query.trim()}
-                      conflictStatusByMod={conflictStatusByMod}
-                      onShowConflicts={showConflicts}
-                      viewMode={viewMode}
-                      healthById={healthById}
-                      contextMenuHint={
-                        mods.length >= CONTEXT_MENU_HINT_MIN_MODS
-                      }
-                    />
-                  </TabsContent>
-                )}
-
-                {displayMods.length > 0 && (
-                  <TabsContent className='mt-0' value={ModFilter.Enabled}>
-                    <ModsList
-                      scrollRef={
-                        paginationEnabled ? undefined : scrollContainerRef
-                      }
-                      onSelectMod={toggleSelection}
-                      selection={modsListSelection}
-                      groupActions={{
-                        busy: selectionBusy,
-                        enable: enableAll,
-                        disable: disableAll,
-                      }}
-                      mods={visibleMods}
-                      allMods={displayMods}
-                      revealMatches={query.trim().length > 0}
-                      showEmptyGroups={page === 0 && !query.trim()}
-                      conflictStatusByMod={conflictStatusByMod}
-                      onShowConflicts={showConflicts}
-                      viewMode={viewMode}
-                      healthById={healthById}
-                      contextMenuHint={
-                        mods.length >= CONTEXT_MENU_HINT_MIN_MODS
-                      }
-                    />
-                  </TabsContent>
-                )}
-
-                {displayMods.length > 0 && (
-                  <TabsContent className='mt-0' value={ModFilter.Disabled}>
-                    <ModsList
-                      scrollRef={
-                        paginationEnabled ? undefined : scrollContainerRef
-                      }
-                      onSelectMod={toggleSelection}
-                      selection={modsListSelection}
-                      groupActions={{
-                        busy: selectionBusy,
-                        enable: enableAll,
-                        disable: disableAll,
-                      }}
-                      mods={visibleMods}
-                      allMods={displayMods}
-                      revealMatches={query.trim().length > 0}
-                      showEmptyGroups={page === 0 && !query.trim()}
-                      conflictStatusByMod={conflictStatusByMod}
-                      onShowConflicts={showConflicts}
-                      viewMode={viewMode}
-                      healthById={healthById}
-                      contextMenuHint={
-                        mods.length >= CONTEXT_MENU_HINT_MIN_MODS
-                      }
-                    />
-                  </TabsContent>
-                )}
+                {displayMods.length > 0 &&
+                  [ModFilter.All, ModFilter.Enabled, ModFilter.Disabled].map(
+                    (filterValue) => (
+                      <TabsContent
+                        key={filterValue}
+                        className='mt-0'
+                        value={filterValue}>
+                        <ModsList
+                          scrollRef={
+                            paginationEnabled ? undefined : scrollContainerRef
+                          }
+                          onSelectMod={toggleSelection}
+                          selection={modsListSelection}
+                          groupActions={{
+                            busy: selectionBusy,
+                            enable: enableAll,
+                            disable: disableAll,
+                          }}
+                          mods={visibleMods}
+                          allMods={displayMods}
+                          revealMatches={query.trim().length > 0}
+                          showEmptyGroups={page === 0 && !query.trim()}
+                          conflictStatusByMod={conflictStatusByMod}
+                          onShowConflicts={showConflicts}
+                          viewMode={viewMode}
+                          healthById={healthById}
+                          contextMenuHint={
+                            mods.length >= CONTEXT_MENU_HINT_MIN_MODS
+                          }
+                        />
+                      </TabsContent>
+                    ),
+                  )}
 
                 <TabsContent className='mt-0' value={CONFLICTS_TAB}>
                   <ConflictsPanel visibleModIds={visibleModIds} />

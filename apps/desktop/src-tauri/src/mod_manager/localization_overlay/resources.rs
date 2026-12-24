@@ -1,13 +1,18 @@
-use super::{LocalizationModInput, normalize_path};
+use super::{LocalizationModInput, mod_file_damage, normalize_path};
 use crate::errors::Error;
+use crate::idle_release::IdleRelease;
 use crate::mod_manager::vdata_history::VdataHistoryIndex;
-use source2_model::vpk_extract::{VpkArchive, normalize_resource_path};
+use source2_model::{
+  Source2Error,
+  vpk_extract::{VpkArchive, normalize_resource_path},
+};
 use std::{
   cell::RefCell,
-  collections::{BTreeMap, VecDeque},
+  collections::{BTreeMap, HashMap, HashSet, VecDeque},
   fs,
   path::{Path, PathBuf},
   sync::{Arc, Mutex, OnceLock},
+  time::{Duration, SystemTime},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,19 +30,76 @@ type ModArchives = (BTreeMap<PathBuf, VpkArchive>, BTreeMap<String, Provider>);
 /// that analyses mods against the same game files.
 pub(crate) struct GameIndex {
   directories: Vec<PathBuf>,
-  archives: BTreeMap<PathBuf, VpkArchive>,
-  resources: BTreeMap<String, Provider>,
+  top_level_entries: Option<Vec<HashSet<String>>>,
+  dir_archives: Vec<Vec<(PathBuf, Arc<VpkArchive>)>>,
+  archives: BTreeMap<PathBuf, Arc<VpkArchive>>,
   bytes: Mutex<GameBytes>,
   /// Kept here so a pass over many mods unpacks the shipped history once.
   shipped_history: OnceLock<Arc<VdataHistoryIndex>>,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct GameIndexStamp {
+  citadel: PathBuf,
+  archives: Vec<(PathBuf, u64, Option<SystemTime>)>,
+  top_level: Vec<Vec<String>>,
+}
+
+impl GameIndexStamp {
+  fn compute(citadel: &Path) -> Result<Self, Error> {
+    let directories = [citadel.to_path_buf(), citadel.with_file_name("core")];
+    let mut archives = Vec::new();
+    let mut top_level = Vec::with_capacity(directories.len());
+    for directory in &directories {
+      let mut names = Vec::new();
+      if directory.is_dir() {
+        let mut paths = Vec::new();
+        for entry in fs::read_dir(directory)? {
+          let entry = entry?;
+          if let Some(name) = entry.file_name().to_str() {
+            let lower = name.to_ascii_lowercase();
+            // An update can replace a data chunk without touching its directory file.
+            if lower.ends_with(".vpk") {
+              paths.push(entry.path());
+            }
+            names.push(lower);
+          }
+        }
+        names.sort();
+        paths.sort();
+        for path in paths {
+          let meta = fs::metadata(&path)?;
+          archives.push((path, meta.len(), meta.modified().ok()));
+        }
+      }
+      top_level.push(names);
+    }
+    Ok(Self {
+      citadel: citadel.to_path_buf(),
+      archives,
+      top_level,
+    })
+  }
+}
+
+static GAME_INDEXES: Mutex<Vec<(GameIndexStamp, Arc<GameIndex>)>> = Mutex::new(Vec::new());
+/// An index also keeps the base pak, the files read from it and the shipped
+/// history in memory.
+static INDEXES_IDLE: IdleRelease = IdleRelease::new(Duration::from_secs(120), || {
+  if let Ok(mut indexes) = GAME_INDEXES.lock() {
+    indexes.clear();
+  }
+});
+
 impl GameIndex {
   fn new(citadel: &Path) -> Self {
+    let directories = vec![citadel.to_path_buf(), citadel.with_file_name("core")];
+    let dir_archives = vec![Vec::new(); directories.len()];
     Self {
-      directories: vec![citadel.to_path_buf(), citadel.with_file_name("core")],
+      directories,
+      top_level_entries: None,
+      dir_archives,
       archives: BTreeMap::new(),
-      resources: BTreeMap::new(),
       bytes: Mutex::new(GameBytes::default()),
       shipped_history: OnceLock::new(),
     }
@@ -47,71 +109,105 @@ impl GameIndex {
     Self::open_excluding(citadel, &BTreeMap::new())
   }
 
+  /// Returns a process-cached `Arc<GameIndex>` for `citadel` when the
+  /// installed VPK files and top-level directory entries are unchanged,
+  /// avoiding repeated ~100k-entry VPK directory parses across concurrent
+  /// health checks, fix refreshes, reviews, and launches.
+  pub(crate) fn open_cached(citadel: &Path) -> Result<Arc<Self>, Error> {
+    const MAX_CACHED_INSTALLS: usize = 2;
+    let stamp = GameIndexStamp::compute(citadel)?;
+    if let Ok(guard) = GAME_INDEXES.lock()
+      && let Some((_, existing)) = guard.iter().find(|(s, _)| *s == stamp)
+    {
+      INDEXES_IDLE.touch();
+      return Ok(Arc::clone(existing));
+    }
+    let index = Arc::new(Self::open(citadel)?);
+    if let Ok(mut guard) = GAME_INDEXES.lock() {
+      guard.retain(|(s, _)| s.citadel != stamp.citadel);
+      if guard.len() >= MAX_CACHED_INSTALLS {
+        guard.remove(0);
+      }
+      guard.push((stamp, Arc::clone(&index)));
+      INDEXES_IDLE.touch();
+    }
+    Ok(index)
+  }
+
   fn open_excluding(
     citadel: &Path,
     mod_archives: &BTreeMap<PathBuf, VpkArchive>,
   ) -> Result<Self, Error> {
     let mut index = Self::new(citadel);
-    for directory in &index.directories {
+    let mut top_level_entries = vec![HashSet::new(); index.directories.len()];
+    for (dir_idx, directory) in index.directories.iter().enumerate() {
       if !directory.is_dir() {
         continue;
       }
-      let mut paths = fs::read_dir(directory)?
-        .map(|entry| entry.map(|entry| entry.path()))
-        .collect::<Result<Vec<_>, _>>()?;
-      paths.retain(|path| {
-        path
-          .file_name()
-          .and_then(|name| name.to_str())
-          .is_some_and(|name| name.ends_with("_dir.vpk"))
-      });
+      let mut paths = Vec::new();
+      for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        if let Some(name) = entry.file_name().to_str() {
+          top_level_entries[dir_idx].insert(name.to_ascii_lowercase());
+          if name.ends_with("_dir.vpk") {
+            paths.push(entry.path());
+          }
+        }
+      }
       paths.sort();
       for path in paths {
         if mod_archives.contains_key(&path) {
           continue;
         }
-        let archive = VpkArchive::open(&path).map_err(|error| {
+        let archive = crate::vpk_archive_cache::open_archive(&path, None).map_err(|error| {
           Error::ModInvalid(format!(
             "Failed to index game resources in {}: {error}",
             path.display()
           ))
         })?;
-        for entry in archive.list_entries() {
-          index
-            .resources
-            .entry(normalize_path(&entry))
-            .or_insert_with(|| Provider {
-              archive: path.clone(),
-              entry,
-              mod_id: None,
-              priority: usize::MAX,
-            });
-        }
+        index.dir_archives[dir_idx].push((path.clone(), Arc::clone(&archive)));
         index.archives.insert(path, archive);
       }
     }
+    index.top_level_entries = Some(top_level_entries);
     Ok(index)
   }
 }
 
-// This cache lives only for one game index/check batch. A new check reopens the
-// game files; mod bytes stay in their own snapshot and cannot contaminate it.
-const MAX_GAME_BYTES: usize = 64 * 1024 * 1024;
-const MAX_GAME_ENTRIES: usize = 128;
+// Shared across analyses of the same unchanged GameIndex. Mod bytes and loose
+// game files, which can change without a new index, stay in their own snapshot.
+const MAX_GAME_BYTES: usize = 96 * 1024 * 1024;
+const MAX_GAME_ENTRIES: usize = 256;
 
 #[derive(Default)]
 struct GameBytes {
-  entries: VecDeque<(PathBuf, Arc<Vec<u8>>)>,
+  map: HashMap<PathBuf, (Arc<Vec<u8>>, usize, u64)>,
+  order: VecDeque<(PathBuf, u64)>,
+  clock: u64,
   bytes: usize,
 }
 
 impl GameBytes {
+  fn touch(&mut self, key: PathBuf) -> u64 {
+    // Before the push: the map takes the new stamp only after this returns.
+    if self.order.len() >= MAX_GAME_ENTRIES * 8 {
+      self
+        .order
+        .retain(|(candidate, s)| self.map.get(candidate).is_some_and(|entry| entry.2 == *s));
+    }
+    self.clock = self.clock.wrapping_add(1);
+    self.order.push_back((key, self.clock));
+    self.clock
+  }
+
   fn get(&mut self, key: &Path) -> Option<Arc<Vec<u8>>> {
-    let index = self.entries.iter().position(|(path, _)| path == key)?;
-    let entry = self.entries.remove(index)?;
-    let bytes = Arc::clone(&entry.1);
-    self.entries.push_back(entry);
-    Some(bytes)
+    if !self.map.contains_key(key) {
+      return None;
+    }
+    let stamp = self.touch(key.to_path_buf());
+    let entry = self.map.get_mut(key)?;
+    entry.2 = stamp;
+    Some(Arc::clone(&entry.0))
   }
 
   fn insert(&mut self, key: PathBuf, bytes: Arc<Vec<u8>>) {
@@ -119,15 +215,24 @@ impl GameBytes {
     if size > MAX_GAME_BYTES || self.get(&key).is_some() {
       return;
     }
-    while self.bytes + size > MAX_GAME_BYTES || self.entries.len() >= MAX_GAME_ENTRIES {
-      let (_, removed) = self
-        .entries
-        .pop_front()
-        .expect("cache has an eviction candidate");
-      self.bytes -= removed.capacity();
+    while self.bytes + size > MAX_GAME_BYTES || self.map.len() >= MAX_GAME_ENTRIES {
+      let Some((candidate, stamp)) = self.order.pop_front() else {
+        break;
+      };
+      let is_live = self
+        .map
+        .get(&candidate)
+        .is_some_and(|entry| entry.2 == stamp);
+      if !is_live {
+        continue;
+      }
+      if let Some((_, removed, _)) = self.map.remove(&candidate) {
+        self.bytes -= removed;
+      }
     }
+    let stamp = self.touch(key.clone());
     self.bytes += size;
-    self.entries.push_back((key, bytes));
+    self.map.insert(key, (bytes, size, stamp));
   }
 }
 
@@ -162,6 +267,7 @@ pub(super) struct ResourceSnapshot {
   archives: BTreeMap<PathBuf, VpkArchive>,
   mods: BTreeMap<String, Provider>,
   bytes: RefCell<SnapshotBytes>,
+  loose_exists: RefCell<HashMap<(usize, String), bool>>,
 }
 
 impl ResourceSnapshot {
@@ -171,15 +277,21 @@ impl ResourceSnapshot {
   pub(super) fn open(citadel: &Path, mods: &[LocalizationModInput]) -> Result<Self, Error> {
     let (archives, providers) = open_mod_archives(mods)?;
     let game = if mods.is_empty() {
-      GameIndex::new(citadel)
+      Arc::new(GameIndex::new(citadel))
     } else {
-      GameIndex::open_excluding(citadel, &archives)?
+      let cached = GameIndex::open_cached(citadel)?;
+      if archives.keys().any(|path| cached.archives.contains_key(path)) {
+        Arc::new(GameIndex::open_excluding(citadel, &archives)?)
+      } else {
+        cached
+      }
     };
     Ok(Self {
-      game: Arc::new(game),
+      game,
       archives,
       mods: providers,
       bytes: RefCell::new(SnapshotBytes::default()),
+      loose_exists: RefCell::new(HashMap::new()),
     })
   }
 
@@ -193,6 +305,7 @@ impl ResourceSnapshot {
       archives,
       mods: providers,
       bytes: RefCell::new(SnapshotBytes::default()),
+      loose_exists: RefCell::new(HashMap::new()),
     })
   }
 
@@ -224,23 +337,39 @@ impl ResourceSnapshot {
   }
 
   fn game_provider(&self, path: &str) -> Option<Provider> {
-    for directory in &self.game.directories {
-      let loose = directory.join(path);
-      if loose.is_file() {
-        return Some(Provider {
-          archive: loose,
-          entry: String::new(),
-          mod_id: None,
-          priority: usize::MAX,
-        });
-      }
-      if let Some(provider) = self
+    let first_segment = path.split('/').next().unwrap_or("");
+    for (dir_idx, directory) in self.game.directories.iter().enumerate() {
+      let maybe_loose = self
         .game
-        .resources
-        .get(path)
-        .filter(|provider| provider.archive.parent() == Some(directory.as_path()))
-      {
-        return Some(provider.clone());
+        .top_level_entries
+        .as_ref()
+        .is_none_or(|entries| entries[dir_idx].contains(first_segment));
+      if maybe_loose {
+        let key = (dir_idx, path.to_string());
+        let is_loose = {
+          let mut cache = self.loose_exists.borrow_mut();
+          *cache
+            .entry(key)
+            .or_insert_with(|| directory.join(path).is_file())
+        };
+        if is_loose {
+          return Some(Provider {
+            archive: directory.join(path),
+            entry: String::new(),
+            mod_id: None,
+            priority: usize::MAX,
+          });
+        }
+      }
+      for (archive_path, archive) in &self.game.dir_archives[dir_idx] {
+        if let Some(entry) = archive.entry_path(path) {
+          return Some(Provider {
+            archive: archive_path.clone(),
+            entry: entry.to_owned(),
+            mod_id: None,
+            priority: usize::MAX,
+          });
+        }
       }
     }
     None
@@ -265,6 +394,16 @@ impl ResourceSnapshot {
       .provider(name)
       .map(|provider| self.read(&provider).map(|bytes| (provider, bytes)))
       .transpose()
+  }
+
+  /// Why a mod's file can't be read in full, found without reading it. Game
+  /// files are trusted.
+  pub(super) fn damage(&self, provider: &Provider) -> Result<Option<Source2Error>, Error> {
+    if provider.mod_id.is_none() {
+      return Ok(None);
+    }
+    let check = self.archive(&provider.archive).check_entry(&provider.entry);
+    Ok(mod_file_damage(check, &provider.archive, &provider.entry)?.err())
   }
 
   /// The dependency this mod would load on its own, using its own VPK order.
@@ -293,7 +432,8 @@ impl ResourceSnapshot {
     if let Some(bytes) = self.bytes.borrow().entries.get(&key) {
       return Ok(Arc::clone(bytes));
     }
-    if provider.mod_id.is_none()
+    let shared = provider.mod_id.is_none() && !provider.entry.is_empty();
+    if shared
       && let Some(bytes) = self
         .game
         .bytes
@@ -310,7 +450,7 @@ impl ResourceSnapshot {
       self
         .archives
         .get(&provider.archive)
-        .unwrap_or_else(|| &self.game.archives[&provider.archive])
+        .unwrap_or_else(|| self.game.archives[&provider.archive].as_ref())
         .extract_entry(&provider.entry)
         .map_err(|error| {
           Error::ModInvalid(format!(
@@ -321,7 +461,7 @@ impl ResourceSnapshot {
         })?
     };
     let bytes = Arc::new(bytes);
-    if provider.mod_id.is_none() {
+    if shared {
       self
         .game
         .bytes
@@ -342,15 +482,15 @@ fn open_mod_archives(mods: &[LocalizationModInput]) -> Result<ModArchives, Error
       let archive = VpkArchive::open(path).map_err(|error| Error::ModInvalid(format!(
         "Could not read VPK {} for mod {}: {error}. Reinstall this mod or disable it before retrying compatibility review", path.display(), input.mod_id
       )))?;
-      for entry in archive.list_entries() {
-        if normalize_resource_path(&entry).is_none() {
+      for entry in archive.entry_paths() {
+        if normalize_resource_path(entry).is_none() {
           continue;
         }
         providers
-          .entry(normalize_path(&entry))
+          .entry(normalize_path(entry))
           .or_insert_with(|| Provider {
             archive: path.clone(),
-            entry,
+            entry: entry.to_owned(),
             mod_id: Some(input.mod_id.clone()),
             priority,
           });
@@ -390,6 +530,11 @@ pub(super) mod tests {
     let path = root.join(format!("{name}_dir.vpk"));
     super::super::pack_directory(&source, &path).unwrap();
     path
+  }
+
+  pub(in crate::mod_manager::localization_overlay) fn cut_last_byte(vpk: &Path) {
+    let file = fs::OpenOptions::new().write(true).open(vpk).unwrap();
+    file.set_len(file.metadata().unwrap().len() - 1).unwrap();
   }
 
   #[test]
@@ -462,26 +607,48 @@ pub(super) mod tests {
   }
 
   #[test]
-  fn game_bytes_are_shared_across_mod_checks_but_refresh_with_the_index() {
+  fn packed_game_bytes_are_shared_across_checks_but_loose_edits_are_read_again() {
     let temp = tempfile::tempdir().unwrap();
-    let path = "scripts/shared.vdata_c";
-    fs::create_dir_all(temp.path().join("scripts")).unwrap();
-    fs::write(temp.path().join(path), b"before").unwrap();
-    let game = Arc::new(GameIndex::open(temp.path()).unwrap());
-    let first = ResourceSnapshot::with_game(Arc::clone(&game), &[]).unwrap();
-    let bytes = first.game_bytes(path).unwrap().unwrap();
-    let second = ResourceSnapshot::with_game(game, &[]).unwrap();
+    let citadel = temp.path().join("citadel");
+    let (packed, loose) = ("scripts/packed.vdata_c", "scripts/loose.vdata_c");
+    fs::create_dir_all(citadel.join("scripts")).unwrap();
+    pack(&citadel, "pak01", &[(packed, b"packed")]);
+    fs::write(citadel.join(loose), b"before").unwrap();
+    fs::write(citadel.join("pak01_000.vpk"), b"chunk").unwrap();
+    let open =
+      || ResourceSnapshot::with_game(GameIndex::open_cached(&citadel).unwrap(), &[]).unwrap();
+    let first = open();
+    let bytes = first.game_bytes(packed).unwrap().unwrap();
+    assert_eq!(
+      first.game_bytes(loose).unwrap().unwrap().as_slice(),
+      b"before"
+    );
+    fs::write(citadel.join(loose), b"after!").unwrap();
+    let second = open();
+    assert!(Arc::ptr_eq(&first.game, &second.game));
     assert!(Arc::ptr_eq(
       &bytes,
-      &second.game_bytes(path).unwrap().unwrap()
+      &second.game_bytes(packed).unwrap().unwrap()
     ));
-    fs::write(temp.path().join(path), b"after").unwrap();
-    let fresh =
-      ResourceSnapshot::with_game(Arc::new(GameIndex::open(temp.path()).unwrap()), &[]).unwrap();
     assert_eq!(
-      fresh.game_bytes(path).unwrap().unwrap().as_slice(),
-      b"after"
+      second.game_bytes(loose).unwrap().unwrap().as_slice(),
+      b"after!"
     );
+    fs::write(citadel.join("pak01_000.vpk"), b"new chunk").unwrap();
+    assert!(!Arc::ptr_eq(&second.game, &open().game));
+  }
+
+  #[test]
+  fn a_file_read_often_enough_to_compact_the_queue_can_still_be_evicted() {
+    let mut cache = GameBytes::default();
+    cache.insert("hot".into(), Arc::new(vec![1]));
+    for _ in 0..MAX_GAME_ENTRIES * 8 {
+      cache.get(Path::new("hot")).unwrap();
+    }
+    for index in 0..MAX_GAME_ENTRIES {
+      cache.insert(index.to_string().into(), Arc::new(vec![1]));
+    }
+    assert!(cache.get(Path::new("hot")).is_none());
   }
 
   #[test]
@@ -504,7 +671,7 @@ pub(super) mod tests {
       );
     }
     assert!(cache.get(Path::new("large-0")).is_none());
-    assert_eq!(cache.entries.len(), 2);
+    assert_eq!(cache.map.len(), 2);
     assert_eq!(cache.bytes, MAX_GAME_BYTES);
   }
 

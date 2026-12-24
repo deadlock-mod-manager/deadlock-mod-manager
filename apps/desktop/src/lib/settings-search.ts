@@ -637,17 +637,21 @@ const DIACRITICS_REGEX = /\p{Diacritic}/gu;
 const normalize = (text: string) =>
   text.normalize("NFD").replace(DIACRITICS_REGEX, "").toLowerCase();
 
-type Candidate = { result: SettingsSearchResult; haystack: string };
+export type SettingsSearchEntry = {
+  result: SettingsSearchResult;
+  haystack: string;
+  normalizedTitle: string;
+};
 
 const rendersOn = (item: SearchableText, platform?: Platform) =>
   !platform || !item.platforms || item.platforms.includes(platform);
 
-const toCandidates = (
+export const buildSettingsSearchIndex = (
   sections: SettingsSearchSection[],
   translate: (key: string) => string,
   platform?: Platform,
   skinsEnabled = true,
-): Candidate[] =>
+): SettingsSearchEntry[] =>
   sections.flatMap((section) => {
     if (!rendersOn(section, platform)) return [];
     const tabLabel = translate(SETTINGS_TAB_LABEL_KEYS[section.tab]);
@@ -655,11 +659,11 @@ const toCandidates = (
     const sectionBreadcrumb =
       sectionTitle === tabLabel ? tabLabel : `${tabLabel} › ${sectionTitle}`;
 
-    const toCandidate = (
+    const toEntry = (
       item: SearchableText,
       breadcrumb: string,
       context: string,
-    ): Candidate => {
+    ): SettingsSearchEntry => {
       const title = translate(item.titleKey);
       const description = item.descriptionKey
         ? translate(item.descriptionKey)
@@ -674,10 +678,11 @@ const toCandidates = (
           breadcrumb,
         },
         haystack: normalize(`${context} ${title} ${description ?? ""}`),
+        normalizedTitle: normalize(title),
       };
     };
 
-    return [toCandidate(section, tabLabel, tabLabel)].concat(
+    return [toEntry(section, tabLabel, tabLabel)].concat(
       (section.settings ?? [])
         .filter(
           (setting) =>
@@ -685,20 +690,53 @@ const toCandidates = (
             (!setting.requiresSkinsPage || skinsEnabled),
         )
         .map((setting) =>
-          toCandidate(
-            setting,
-            sectionBreadcrumb,
-            `${tabLabel} ${sectionTitle}`,
-          ),
+          toEntry(setting, sectionBreadcrumb, `${tabLabel} ${sectionTitle}`),
         ),
     );
   });
 
-const rank = (title: string, query: string) => {
-  const normalizedTitle = normalize(title);
+const rankNormalized = (normalizedTitle: string, query: string) => {
   if (normalizedTitle.startsWith(query)) return 0;
   if (normalizedTitle.includes(query)) return 1;
   return 2;
+};
+
+export const querySettingsSearchIndex = (
+  index: readonly SettingsSearchEntry[],
+  query: string,
+): SettingsSearchResult[] => {
+  const normalizedQuery = normalize(query.trim());
+  if (!normalizedQuery) return [];
+  const terms = normalizedQuery.split(WHITESPACE_REGEX);
+
+  const buckets: [
+    SettingsSearchResult[],
+    SettingsSearchResult[],
+    SettingsSearchResult[],
+  ] = [[], [], []];
+
+  for (const entry of index) {
+    let matched = true;
+    for (const term of terms) {
+      if (!entry.haystack.includes(term)) {
+        matched = false;
+        break;
+      }
+    }
+    if (!matched) continue;
+    buckets[rankNormalized(entry.normalizedTitle, normalizedQuery)].push(
+      entry.result,
+    );
+  }
+
+  const results: SettingsSearchResult[] = [];
+  for (const bucket of buckets) {
+    for (const item of bucket) {
+      results.push(item);
+      if (results.length >= MAX_RESULTS) return results;
+    }
+  }
+  return results;
 };
 
 /**
@@ -713,19 +751,9 @@ export const searchSettings = (
   platform?: Platform,
   skinsEnabled = true,
 ): SettingsSearchResult[] => {
-  const normalizedQuery = normalize(query.trim());
-  if (!normalizedQuery) return [];
-  const terms = normalizedQuery.split(WHITESPACE_REGEX);
-
-  return toCandidates(sections, translate, platform, skinsEnabled)
-    .filter((candidate) =>
-      terms.every((term) => candidate.haystack.includes(term)),
-    )
-    .map(({ result }) => ({
-      result,
-      score: rank(result.title, normalizedQuery),
-    }))
-    .sort((a, b) => a.score - b.score)
-    .slice(0, MAX_RESULTS)
-    .map(({ result }) => result);
+  if (!query.trim()) return [];
+  return querySettingsSearchIndex(
+    buildSettingsSearchIndex(sections, translate, platform, skinsEnabled),
+    query,
+  );
 };

@@ -1,12 +1,14 @@
-import { CopyCompatibilityFindings } from "./copy-compatibility-findings";
-import { CompatibilityModRow } from "./compatibility-mod-row";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { usePersistedStore } from "@/lib/store";
 import type { HudCheck } from "@/types/generated/HudCheck";
 import type { AssetWarning } from "./asset-compatibility-report";
-import type { DataWarning } from "./data-compatibility-report";
 import { CompatibilityWarnings } from "./compatibility-findings";
-import type { LocalizationOverlayAnalysis } from "./localization-conflict-review";
+import { CompatibilityModRow } from "./compatibility-mod-row";
+import { CopyCompatibilityFindings } from "./copy-compatibility-findings";
+import type { DataWarning } from "./data-compatibility-report";
 import { HudCompatibilityReport } from "./hud-compatibility-report";
+import type { LocalizationOverlayAnalysis } from "./localization-conflict-review";
 
 interface CompatibilityModFindingsProps {
   analysis: LocalizationOverlayAnalysis;
@@ -14,6 +16,15 @@ interface CompatibilityModFindingsProps {
   dataWarnings: readonly DataWarning[];
   checks: readonly HudCheck[];
   modNames: ReadonlyMap<string, string>;
+}
+
+function appendToMap<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  let list = map.get(key);
+  if (!list) {
+    list = [];
+    map.set(key, list);
+  }
+  list.push(value);
 }
 
 export function CompatibilityModFindings({
@@ -24,42 +35,92 @@ export function CompatibilityModFindings({
   modNames,
 }: CompatibilityModFindingsProps) {
   const { t } = useTranslation();
-  const hudFindings = checks.filter(
-    (check) =>
-      check.status !== "compared" ||
-      check.missingPanels.length > 0 ||
-      check.console.lines.length > 0,
+  const localMods = usePersistedStore((state) => state.localMods);
+  const modsById = useMemo(
+    () => new Map(localMods.map((mod) => [mod.remoteId, mod])),
+    [localMods],
   );
-  const modIds = new Set(
-    [...assetWarnings, ...dataWarnings, ...hudFindings].map(
-      (finding) => finding.modId,
-    ),
-  );
-  for (const resource of analysis.protectedResources)
-    for (const modId of resource.modIds) modIds.add(modId);
-  for (const warning of [...analysis.inputWarnings, ...analysis.unmanagedVpks])
-    modIds.add(warning.modId);
+  const indexed = useMemo(() => {
+    const modIds = new Set<string>();
+    const assetsByMod = new Map<string, AssetWarning[]>();
+    const dataByMod = new Map<string, DataWarning[]>();
+    const hudFindingsByMod = new Map<string, HudCheck[]>();
+    const checksByMod = new Map<string, HudCheck[]>();
+    const sharedByMod = new Map<
+      string,
+      LocalizationOverlayAnalysis["protectedResources"][number][]
+    >();
+    const missingByMod = new Map<
+      string,
+      LocalizationOverlayAnalysis["inputWarnings"][number][]
+    >();
+    const unmanagedByMod = new Map<
+      string,
+      LocalizationOverlayAnalysis["unmanagedVpks"][number][]
+    >();
+    const excludedSet = new Set(analysis.excludedModIds);
+
+    for (const warning of assetWarnings) {
+      modIds.add(warning.modId);
+      appendToMap(assetsByMod, warning.modId, warning);
+    }
+    for (const warning of dataWarnings) {
+      modIds.add(warning.modId);
+      appendToMap(dataByMod, warning.modId, warning);
+    }
+    for (const check of checks) {
+      appendToMap(checksByMod, check.modId, check);
+      if (
+        check.status !== "compared" ||
+        check.missingPanels.length > 0 ||
+        check.console.lines.length > 0
+      ) {
+        modIds.add(check.modId);
+        appendToMap(hudFindingsByMod, check.modId, check);
+      }
+    }
+    for (const resource of analysis.protectedResources) {
+      for (const modId of resource.modIds) {
+        modIds.add(modId);
+        appendToMap(sharedByMod, modId, resource);
+      }
+    }
+    for (const warning of analysis.inputWarnings) {
+      modIds.add(warning.modId);
+      appendToMap(missingByMod, warning.modId, warning);
+    }
+    for (const archive of analysis.unmanagedVpks) {
+      modIds.add(archive.modId);
+      appendToMap(unmanagedByMod, archive.modId, archive);
+    }
+
+    return {
+      modIds: [...modIds],
+      assetsByMod,
+      dataByMod,
+      hudFindingsByMod,
+      checksByMod,
+      sharedByMod,
+      missingByMod,
+      unmanagedByMod,
+      excludedSet,
+    };
+  }, [analysis, assetWarnings, dataWarnings, checks]);
+
   return (
     <div className='space-y-1'>
-      {[...modIds].map((modId) => {
-        const assets = assetWarnings.filter(
-          (warning) => warning.modId === modId,
-        );
-        const data = dataWarnings.filter((warning) => warning.modId === modId);
-        const hud = hudFindings.filter((check) => check.modId === modId);
+      {indexed.modIds.map((modId) => {
+        const assets = indexed.assetsByMod.get(modId) ?? [];
+        const data = indexed.dataByMod.get(modId) ?? [];
+        const hud = indexed.hudFindingsByMod.get(modId) ?? [];
         const differences = hud.filter(
           (check) => check.status === "compared",
         ).length;
         const incomplete = hud.length - differences;
-        const shared = analysis.protectedResources.filter((resource) =>
-          resource.modIds.includes(modId),
-        );
-        const missing = analysis.inputWarnings.filter(
-          (warning) => warning.modId === modId,
-        );
-        const unmanaged = analysis.unmanagedVpks.filter(
-          (archive) => archive.modId === modId,
-        );
+        const shared = indexed.sharedByMod.get(modId) ?? [];
+        const missing = indexed.missingByMod.get(modId) ?? [];
+        const unmanaged = indexed.unmanagedByMod.get(modId) ?? [];
+        const modChecks = indexed.checksByMod.get(modId) ?? [];
         const labels = [
           shared.length > 0
             ? t("myMods.compatibility.sharedFiles", { count: shared.length })
@@ -86,6 +147,7 @@ export function CompatibilityModFindings({
           <CompatibilityModRow
             key={modId}
             modId={modId}
+            mod={modsById.get(modId)}
             name={modNames.get(modId) ?? modId}
             labels={labels}>
             <div className='space-y-4'>
@@ -94,7 +156,7 @@ export function CompatibilityModFindings({
                 modNames={modNames}
                 modId={modId}
               />
-              {analysis.excludedModIds.includes(modId) ? (
+              {indexed.excludedSet.has(modId) ? (
                 <p className='text-muted-foreground'>
                   {t("myMods.compatibility.usingOriginalFiles")}
                 </p>
@@ -150,7 +212,7 @@ export function CompatibilityModFindings({
               />
               <HudCompatibilityReport
                 expanded
-                checks={checks.filter((check) => check.modId === modId)}
+                checks={modChecks}
                 modNames={modNames}
               />
             </div>

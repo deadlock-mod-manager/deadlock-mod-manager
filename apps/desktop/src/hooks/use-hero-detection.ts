@@ -113,7 +113,8 @@ export const useHeroDetection = () => {
 };
 
 const runBatchedDetection = async (mods: LocalMod[], signal: AbortSignal) => {
-  const { setDetectedHero, setHeroDetection } = usePersistedStore.getState();
+  const { setDetectedHero, setDetectedHeroes, setHeroDetection } =
+    usePersistedStore.getState();
   const total = mods.length;
 
   for (let offset = 0; offset < mods.length; offset += BATCH_SIZE) {
@@ -133,9 +134,12 @@ const runBatchedDetection = async (mods: LocalMod[], signal: AbortSignal) => {
 
     try {
       const responses = await detectBatch(requests);
-      for (const resp of responses) {
-        setDetectedHero(resp.modId, resp.result);
-      }
+      setDetectedHeroes(
+        responses.map((resp) => ({
+          remoteId: resp.modId,
+          detection: resp.result,
+        })),
+      );
 
       logger
         .withMetadata({ batchOffset: offset, batchSize: batch.length })

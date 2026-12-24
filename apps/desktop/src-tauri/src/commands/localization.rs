@@ -50,8 +50,12 @@ pub async fn fix_mods(
   mod_ids: Vec<String>,
 ) -> Result<FixModsResult, Error> {
   // The plan build is the slow part, so it runs without the mod manager lock
-  // and library actions stay responsive meanwhile.
+  // and library actions stay responsive meanwhile. Serialize with REFRESH_LOCK
+  // so background refresh_mod_fixes cannot race on the same overlay package.
   tauri::async_runtime::spawn_blocking(move || {
+    let _refreshing = REFRESH_LOCK
+      .lock()
+      .unwrap_or_else(|error| error.into_inner());
     ModManager::fix_mods(
       || {
         MANAGER
@@ -132,17 +136,23 @@ pub async fn set_mod_compatibility_for_mod(
 
 #[tauri::command]
 pub async fn analyze_localization_overlay(
+  app_handle: AppHandle,
   profile_folder: Option<String>,
   resolutions: Option<Vec<LocalizationResolution>>,
 ) -> Result<LocalizationOverlayAnalysis, Error> {
   tauri::async_runtime::spawn_blocking(move || {
-    let mut mod_manager = MANAGER.lock().map_err(|_| {
-      Error::BackgroundTaskFailed(
-        "Mod manager is unavailable. Restart the manager and retry compatibility review".into(),
-      )
-    })?;
-    mod_manager
-      .analyze_localization_overlay(profile_folder, resolutions.as_deref().unwrap_or_default())
+    ModManager::analyze_localization_overlay_unlocked(
+      || {
+        MANAGER.lock().map_err(|_| {
+          Error::BackgroundTaskFailed(
+            "Mod manager is unavailable. Restart the manager and retry compatibility review".into(),
+          )
+        })
+      },
+      profile_folder,
+      resolutions.as_deref().unwrap_or_default(),
+      &|progress| progress.emit(&app_handle),
+    )
   })
   .await
   .map_err(|error| {
@@ -154,17 +164,28 @@ pub async fn analyze_localization_overlay(
 
 #[tauri::command]
 pub async fn apply_localization_overlay(
+  app_handle: AppHandle,
   profile_folder: Option<String>,
   resolutions: Vec<LocalizationResolution>,
   expected_fingerprint: String,
 ) -> Result<LocalizationOverlayApplyResult, Error> {
   tauri::async_runtime::spawn_blocking(move || {
-    let mut mod_manager = MANAGER.lock().map_err(|_| {
-      Error::BackgroundTaskFailed(
-        "Mod manager is unavailable. Restart the manager and retry compatibility review".into(),
-      )
-    })?;
-    mod_manager.apply_localization_overlay(profile_folder, resolutions, expected_fingerprint)
+    let _refreshing = REFRESH_LOCK
+      .lock()
+      .unwrap_or_else(|error| error.into_inner());
+    ModManager::apply_localization_overlay_unlocked(
+      || {
+        MANAGER.lock().map_err(|_| {
+          Error::BackgroundTaskFailed(
+            "Mod manager is unavailable. Restart the manager and retry compatibility review".into(),
+          )
+        })
+      },
+      profile_folder,
+      resolutions,
+      expected_fingerprint,
+      &|progress| progress.emit(&app_handle),
+    )
   })
   .await
   .map_err(|error| {

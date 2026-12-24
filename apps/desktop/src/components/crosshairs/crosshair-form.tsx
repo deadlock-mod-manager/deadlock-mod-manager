@@ -109,7 +109,9 @@ export const CrosshairForm = () => {
   const isHeroAvailable = useIsHeroAvailable();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
-  const { setActiveCrosshair } = usePersistedStore();
+  const setActiveCrosshair = usePersistedStore(
+    (state) => state.setActiveCrosshair,
+  );
   const [tagInput, setTagInput] = useState("");
   const [importDialogOpen, setImportDialogOpen] = useState(false);
 

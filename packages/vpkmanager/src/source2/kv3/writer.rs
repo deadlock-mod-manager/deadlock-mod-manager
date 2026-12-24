@@ -290,16 +290,33 @@ pub(super) fn encoding_preserved(value: &Value, expected: &Encoding, actual: &En
             EncodingChildren::Object(expected),
             EncodingChildren::Object(actual),
         ) => {
-            values.len() == actual.len()
-                && values
-                    .iter()
-                    .zip(actual)
-                    .all(|((name, value), (actual_name, actual))| {
-                        name == actual_name
-                            && expected.iter().find(|(key, _)| key == name).is_some_and(
-                                |(_, expected)| encoding_preserved(value, expected, actual),
-                            )
-                    })
+            if values.len() != actual.len() {
+                return false;
+            }
+            let mut expected_index: Option<HashMap<&str, usize>> = None;
+            values
+                .iter()
+                .zip(actual)
+                .enumerate()
+                .all(|(i, ((name, value), (actual_name, actual)))| {
+                    if name != actual_name {
+                        return false;
+                    }
+                    let expected_enc = match expected.get(i) {
+                        Some((key, enc)) if key == name => Some(enc),
+                        _ => {
+                            let idx = expected_index.get_or_insert_with(|| {
+                                let mut map = HashMap::with_capacity(expected.len());
+                                for (pos, (key, _)) in expected.iter().enumerate() {
+                                    map.entry(key.as_str()).or_insert(pos);
+                                }
+                                map
+                            });
+                            idx.get(name.as_str()).map(|&pos| &expected[pos].1)
+                        }
+                    };
+                    expected_enc.is_some_and(|exp| encoding_preserved(value, exp, actual))
+                })
         }
         (Value::Array(_) | Value::Object(_), _, _) => false,
         (_, EncodingChildren::None, EncodingChildren::None) => true,
@@ -365,12 +382,22 @@ pub(super) fn normalize_numeric_array_encoding(
             }
         }
         (Value::Object(fields), EncodingChildren::Object(items)) => {
-            for (key, value) in fields {
-                let (_, item) = items
-                    .iter_mut()
-                    .find(|(name, _)| name == key)
-                    .ok_or(DecodeError::Kv3("field encoding missing"))?;
-                normalize_numeric_array_encoding(value, item)?;
+            let mut item_index: Option<HashMap<String, usize>> = None;
+            for (i, (key, value)) in fields.iter().enumerate() {
+                let pos = if items.get(i).is_some_and(|(name, _)| name == key) {
+                    i
+                } else {
+                    let idx = item_index.get_or_insert_with(|| {
+                        let mut map = HashMap::with_capacity(items.len());
+                        for (pos, (name, _)) in items.iter().enumerate() {
+                            map.entry(name.clone()).or_insert(pos);
+                        }
+                        map
+                    });
+                    *idx.get(key.as_str())
+                        .ok_or(DecodeError::Kv3("field encoding missing"))?
+                };
+                normalize_numeric_array_encoding(value, &mut items[pos].1)?;
             }
         }
         _ => {}
@@ -488,16 +515,26 @@ fn write_value_data(
             let EncodingChildren::Object(encodings) = &encoding.children else {
                 return Err(DecodeError::Kv3("object encoding metadata is missing"));
             };
-            for (key, value) in fields {
+            let mut encoding_index: Option<HashMap<&str, usize>> = None;
+            for (i, (key, value)) in fields.iter().enumerate() {
                 let id = ctx.string_id(key);
                 ctx.b4.extend_from_slice(&id.to_le_bytes());
-                let child = encodings
-                    .iter()
-                    .find(|(candidate, _)| candidate == key)
-                    .map(|(_, child)| child)
-                    .ok_or(DecodeError::Kv3(
-                        "object field encoding metadata is missing",
-                    ))?;
+                let child = match encodings.get(i) {
+                    Some((candidate, child)) if candidate == key => child,
+                    _ => {
+                        let idx = encoding_index.get_or_insert_with(|| {
+                            let mut map = HashMap::with_capacity(encodings.len());
+                            for (pos, (candidate, _)) in encodings.iter().enumerate() {
+                                map.entry(candidate.as_str()).or_insert(pos);
+                            }
+                            map
+                        });
+                        let &pos = idx.get(key.as_str()).ok_or(DecodeError::Kv3(
+                            "object field encoding metadata is missing",
+                        ))?;
+                        &encodings[pos].1
+                    }
+                };
                 write_value_preserving(value, child, ctx)?;
             }
         }

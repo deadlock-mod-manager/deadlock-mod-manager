@@ -234,6 +234,37 @@ fn cached_animation_facts_do_not_hide_edits_removals_or_corruption() {
 }
 
 #[test]
+fn a_mod_clip_with_damaged_poses_is_reported() {
+  let graph = graph(&["animations/test.vnmclip"]);
+  let poses = kv3::encode(
+    &Kv3Value::Object(vec![
+      (
+        "m_skeleton".into(),
+        Kv3Value::String("models/test.vnmskel".into()),
+      ),
+      (
+        "m_trackCompressionSettings".into(),
+        Kv3Value::Array(vec![Kv3Value::Object(vec![])]),
+      ),
+      ("m_compressedPoseData".into(), Kv3Value::Binary(vec![7; 64])),
+    ]),
+    &kv3::Format([0; 16]),
+  );
+  for (length, expected) in [
+    (poses.len(), Status::Verified),
+    (poses.len() - 32, Status::Unresolved),
+  ] {
+    let clip = super::tests::resource_from_blocks(&[(*b"DATA", poses[..length].to_vec())]);
+    let result = plan(
+      &[("animgraphs/test.vnmgraph_c", &graph)],
+      &[("animations/test.vnmclip_c", &clip)],
+    );
+    let check = &result.analysis.animation_checks[0].after;
+    assert_eq!(check.status, expected, "{:?}", check.issues);
+  }
+}
+
+#[test]
 fn bound_model_postconditions_use_repaired_dependencies_and_preserve_before_findings() {
   let root = tempfile::tempdir().unwrap();
   let citadel = root.path().join("citadel");

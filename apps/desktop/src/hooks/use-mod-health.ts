@@ -30,6 +30,7 @@ import type { ModHealthReport } from "@/types/generated/ModHealthReport";
 import type { RepairPlanProgress } from "@/types/generated/RepairPlanProgress";
 
 const MOD_HEALTH_CHECK_KEY = ["mod-health-check"];
+const MOD_COMPATIBILITY_MUTATION_KEY = ["mod-compatibility-mutation"];
 
 export const useModHealthProgress = create<{
   progress: ModHealthProgress | null;
@@ -48,10 +49,17 @@ export const useRepairPlanProgress = create<{
   setProgress: (progress) => set({ progress }),
 }));
 
-/** Invokes a command that builds a repair plan, clearing the last plan's progress. */
-export const invokeRepairPlan = <T>(command: string, args: InvokeArgs) => {
+/** Invokes a command that builds a repair plan, clearing progress on start and settlement. */
+export const invokeRepairPlan = async <T>(
+  command: string,
+  args: InvokeArgs,
+): Promise<T> => {
   useRepairPlanProgress.getState().setProgress(null);
-  return invoke<T>(command, args);
+  try {
+    return await invoke<T>(command, args);
+  } finally {
+    useRepairPlanProgress.getState().setProgress(null);
+  }
 };
 
 export const useActiveProfileFolder = () =>
@@ -181,6 +189,7 @@ export const useFixMods = () => {
   const reviewCompatibility = useCompatibilityReview();
 
   return useMutation({
+    mutationKey: MOD_COMPATIBILITY_MUTATION_KEY,
     mutationFn: ({
       profileFolder,
       modIds,
@@ -214,6 +223,7 @@ export const useRestoreOriginalFiles = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: MOD_COMPATIBILITY_MUTATION_KEY,
     mutationFn: ({
       profileFolder,
       modId,

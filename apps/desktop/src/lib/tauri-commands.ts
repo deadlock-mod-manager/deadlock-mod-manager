@@ -33,14 +33,6 @@ export type GameActivitySnapshot = GameActivityDto;
 export const getGameActivity = () =>
   invoke<GameActivitySnapshot>("get_game_activity");
 
-export const backupGameInfo = async () => {
-  return await invoke("backup_gameinfo");
-};
-
-export const restoreGameInfoBackup = async () => {
-  return await invokeGuarded("restore_gameinfo_backup");
-};
-
 export const resetToVanilla = async () => {
   return await invokeGuarded<"api" | "backup">("reset_to_vanilla");
 };
@@ -50,14 +42,6 @@ export const gameinfoCleanupRevision = () =>
 
 export const removeModSearchPaths = (expectedRevision: number) =>
   invoke<boolean>("remove_mod_search_paths", { expectedRevision });
-
-export const validateGameInfoPatch = async (expectedVanilla: boolean) => {
-  return await invoke("validate_gameinfo_patch", { expectedVanilla });
-};
-
-export const getGameInfoStatus = async () => {
-  return await invoke("get_gameinfo_status");
-};
 
 export const gameinfoHasModPaths = () =>
   invoke<boolean>("gameinfo_has_mod_paths");

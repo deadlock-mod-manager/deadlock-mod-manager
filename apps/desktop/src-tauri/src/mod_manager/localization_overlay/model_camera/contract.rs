@@ -8,10 +8,11 @@ pub(super) fn satisfied(
   base: &[u8],
   current_text: &str,
 ) -> Option<bool> {
-  if model
-    .get("m_refMeshes")
-    .is_some_and(|value| value.as_array().is_none_or(|values| !values.is_empty()))
-  {
+  if model.get("m_refMeshes").is_some_and(|value| {
+    value
+      .as_array()
+      .is_none_or(|values| values.iter().any(|entry| entry.as_str() != Some("")))
+  }) {
     return Some(false);
   }
   let rig = super::super::animation_model_evidence::ModelRig::parse(model)?;

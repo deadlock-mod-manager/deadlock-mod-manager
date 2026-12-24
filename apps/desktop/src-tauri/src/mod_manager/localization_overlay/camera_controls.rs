@@ -131,8 +131,16 @@ pub(super) fn extend(
   {
     return None;
   }
+  if model
+    .value
+    .get("m_refMeshes")?
+    .as_array()?
+    .iter()
+    .any(|entry| entry.as_str() != Some(""))
+  {
+    return None;
+  }
   for field in [
-    "m_refMeshes",
     "m_refAnimGroups",
     "m_refAnimIncludeModels",
     "m_refSequenceGroups",

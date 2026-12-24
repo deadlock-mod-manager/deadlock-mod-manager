@@ -146,6 +146,10 @@ const NukeReinstallDialog = () => {
   const inStore = !!useMatch("/mods");
   const close = usePersistedStore((store) => store.closeProfileReinstall);
   const [confirming, setConfirming] = useState(false);
+  // A page transition can show the mutation as finished before currentMod is
+  // set, which would close the dialog as idle. React applies this flag and
+  // currentMod together.
+  const [installingChoice, setInstallingChoice] = useState(false);
   const { state, run, requestCancel, retryFailed } = useNukeReinstall();
   const profileId = usePersistedStore((store) => store.activeProfileId);
   const profilePending = usePersistedStore(
@@ -179,10 +183,19 @@ const NukeReinstallDialog = () => {
       )
         return;
       if (action === "retry") return retryFailed();
-      return performInstall(action, { entryPoint: "reinstall" });
+      setInstallingChoice(true);
+      try {
+        await performInstall(action, { entryPoint: "reinstall" });
+      } finally {
+        setInstallingChoice(false);
+      }
     },
   });
-  const busy = state.isRunning || reinstall.isPending || currentMod !== null;
+  const busy =
+    state.isRunning ||
+    reinstall.isPending ||
+    installingChoice ||
+    currentMod !== null;
   const canStart = !busy && !profilePending;
 
   if ((!inLibrary || profilePending) && confirming) setConfirming(false);

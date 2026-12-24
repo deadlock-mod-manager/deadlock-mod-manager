@@ -39,10 +39,14 @@ export const ModHealthRenderer = () => {
   const setProgress = useModHealthProgress((state) => state.setProgress);
   const localMods = usePersistedStore((state) => state.localMods);
   const gamePath = usePersistedStore((state) => state.gamePath);
+  const isSwitching = usePersistedStore((state) => state.isSwitching);
   const gameRunning = useGameRunning();
   const previousGameRunning = useRef(gameRunning);
   const checkedProfiles = useRef(new Set<string | null>());
-  const previousInstalled = useRef<ReadonlyMap<string, string> | null>(null);
+  const previousInstalled = useRef<{
+    profileFolder: string | null;
+    mods: ReadonlyMap<string, string>;
+  } | null>(null);
   const refreshQueue = useMemo(
     () =>
       createModHealthRefreshQueue({
@@ -112,8 +116,9 @@ export const ModHealthRenderer = () => {
   // inactive. A current package costs only a stamp comparison.
   const hasReport = report.data !== undefined;
   useEffect(() => {
-    if (gamePath && hasReport) refreshQueue.schedule(profileFolder);
-  }, [gamePath, hasReport, profileFolder, refreshQueue]);
+    if (gamePath && hasReport && !isSwitching)
+      refreshQueue.schedule(profileFolder);
+  }, [gamePath, hasReport, isSwitching, profileFolder, refreshQueue]);
 
   const installed = useMemo(
     () =>
@@ -126,16 +131,17 @@ export const ModHealthRenderer = () => {
   );
 
   useEffect(() => {
+    if (isSwitching) return;
     const before = previousInstalled.current;
-    previousInstalled.current = installed;
-    if (!before) return;
+    previousInstalled.current = { profileFolder, mods: installed };
+    if (!before || before.profileFolder !== profileFolder) return;
     if (
-      installed.size !== before.size ||
-      [...installed].some(([modId, vpks]) => before.get(modId) !== vpks)
+      installed.size !== before.mods.size ||
+      [...installed].some(([modId, vpks]) => before.mods.get(modId) !== vpks)
     ) {
       refreshQueue.schedule(profileFolder);
     }
-  }, [installed, profileFolder, refreshQueue]);
+  }, [installed, isSwitching, profileFolder, refreshQueue]);
 
   return null;
 };

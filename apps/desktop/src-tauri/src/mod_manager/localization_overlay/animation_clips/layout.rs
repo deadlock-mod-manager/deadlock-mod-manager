@@ -1,4 +1,5 @@
 use super::super::animation_model_evidence::ModelRig;
+use super::super::compiled_resource;
 use super::super::resources::Provider;
 use super::*;
 use std::collections::BTreeSet;
@@ -28,7 +29,10 @@ pub(super) fn infer(
     {
       continue;
     }
-    let (_, model, _) = decode_compiled_data(&source.bytes, path).ok()?;
+    let Ok(decoded_model) = compiled_resource::decode(&source.bytes, path) else {
+      continue;
+    };
+    let model = &decoded_model.root;
     let Some(refs) = model
       .get("m_vecNmSkeletonRefs")
       .and_then(Kv3Value::as_array)
@@ -44,13 +48,15 @@ pub(super) fn infer(
       .mod_paths()
       .filter(|path| path.ends_with(".vnmclip_c") && !scope.protects(path))
     {
-      let Some((owner, bytes)) = resources.resolve(clip_path).ok()? else {
+      let Ok(Some((owner, bytes))) = resources.resolve(clip_path) else {
         continue;
       };
       if owner.archive != provider.archive || owner.mod_id != provider.mod_id {
         continue;
       }
-      let (_, clip, _) = decode_compiled_data(&bytes, clip_path).ok()?;
+      let Ok(clip) = compiled_resource::decode_value(&bytes, clip_path) else {
+        continue;
+      };
       if clip.get("m_bIsAdditive").and_then(Kv3Value::as_bool) != Some(false)
         || clip
           .get("m_skeleton")
@@ -64,7 +70,7 @@ pub(super) fn infer(
       let tracks = clip.get("m_trackCompressionSettings")?.as_array()?;
       if tracks.len() == track_count
         && super::frame_words(&clip, tracks).is_some()
-        && let Some(layout) = mapping(skeleton, &model, tracks)
+        && let Some(layout) = mapping(skeleton, model, tracks)
       {
         evidence = Some(layout);
         break;

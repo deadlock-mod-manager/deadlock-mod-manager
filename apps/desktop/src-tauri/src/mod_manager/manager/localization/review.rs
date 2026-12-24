@@ -17,7 +17,6 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::{
   fs,
-  io::Write,
   path::{Path, PathBuf},
 };
 
@@ -263,27 +262,13 @@ pub(super) fn save(
   resolutions: &[LocalizationResolution],
 ) -> Result<(), Error> {
   let target = path(overlay);
-  let parent = target
-    .parent()
-    .ok_or_else(|| Error::InvalidInput("Compatibility review has no parent directory".into()))?;
   let review = SavedReview {
     inputs,
     resolutions: resolutions.to_vec(),
   };
-  let save = || -> Result<(), Error> {
-    fs::create_dir_all(parent)?;
-    let mut staged = tempfile::NamedTempFile::new_in(parent)?;
-    serde_json::to_writer_pretty(staged.as_file_mut(), &review).map_err(|error| {
-      Error::ModInvalid(format!("Failed to record compatibility review: {error}"))
-    })?;
-    staged.as_file_mut().flush()?;
-    staged.as_file().sync_all()?;
-    staged
-      .persist(&target)
-      .map_err(|error| Error::Io(error.error))?;
-    Ok(())
-  };
-  save().map_err(|error| match error {
+  let bytes = serde_json::to_vec_pretty(&review)
+    .map_err(|error| Error::ModInvalid(format!("Failed to record compatibility review: {error}")))?;
+  crate::mod_manager::atomic_file::write_bytes(&target, &bytes).map_err(|error| match error {
     Error::Io(error) => Error::io_context("save compatibility review", &target, error),
     error => error,
   })
@@ -581,7 +566,7 @@ mod tests {
     save(&overlay, inputs(&analysis, &key("h")), &[]).unwrap();
     let legacy = r#"{
   "inputs": {
-    "revision": 42,
+    "revision": 43,
     "subject": "8018256ea234530482784060ca261ba6fd459c8dda8691927dda3c4e0948b9d5",
     "mods": {
       "first": [
