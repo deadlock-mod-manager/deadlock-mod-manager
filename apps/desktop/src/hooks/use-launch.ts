@@ -244,8 +244,24 @@ export const useLaunch = () => {
       cleanUpHud = !vanilla;
       await squads.prepare(profileFolder);
 
-      // Dialogs replace the checklist; starting the game brings it back.
-      if (!vanilla && !(await prepareModFixes(profileFolder, clearProgress))) {
+      // Dialogs replace the checklist; fixing mods or starting the game brings
+      // it back.
+      const restoreChecklist = () => {
+        if (!useLaunchProgress.getState().progress) {
+          startProgress(backendSteps, modCount);
+        }
+      };
+      if (
+        !vanilla &&
+        !(await prepareModFixes(profileFolder, {
+          beforeDialog: clearProgress,
+          beforeFix: () => {
+            restoreChecklist();
+            advance("fixingMods");
+          },
+          isCancelled,
+        }))
+      ) {
         clearProgress();
         logger.info("Launch cancelled at the mod fix prompt");
         attempt.finish("cancelled");
@@ -274,10 +290,7 @@ export const useLaunch = () => {
         launched = await launchWithCompatibilityReview(
           async () => {
             if (isCancelled()) return false;
-            // Shows the checklist again when a launch resumes after review.
-            if (!useLaunchProgress.getState().progress) {
-              startProgress(backendSteps, modCount);
-            }
+            restoreChecklist();
             if (!(await squads.beforeStart())) return false;
             return startGame(args);
           },

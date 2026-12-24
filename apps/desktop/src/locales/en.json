@@ -4467,6 +4467,7 @@
       "randomizingSkins": "Randomizing hero skins",
       "randomizingMods": "Randomizing mods",
       "disablingMods": "Disabling mods",
+      "fixingMods": "Fixing mods",
       "verifyingMods_one": "Verifying {{count}} mod",
       "verifyingMods_other": "Verifying {{count}} mods",
       "checkingCompatibility": "Checking saved mod fixes",

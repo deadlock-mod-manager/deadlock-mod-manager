@@ -43,6 +43,7 @@ const report = (
 ): ModHealthReport => ({ ...builds, mods });
 
 const isEnabled = (modId: string) => modId.startsWith("enabled");
+const isChosen = (modId: string) => modId === "enabled-chosen";
 
 const request = (modIds: string[] | null, force = false) => ({
   profileFolder: "profile-1",
@@ -189,29 +190,55 @@ describe("launchFixDecision", () => {
     health("enabled-crash", "partlyFixable", ["crashRisk"]),
   ]);
 
+  const decide = (
+    chosen: string[],
+    autoFixMods: boolean,
+    current: ModHealthReport | undefined = mods,
+  ) =>
+    launchFixDecision({
+      report: current,
+      isEnabled,
+      isChosen: (modId) => chosen.includes(modId),
+      autoFixMods,
+    });
+
   it("launches straight away when no enabled mod needs a fix", () => {
+    const fixed = report([health("enabled-fixed", "fixed")]);
+    expect(decide(["enabled-fixed"], true, fixed)).toEqual({
+      fix: [],
+      ask: [],
+    });
     expect(
       launchFixDecision({
-        report: report([health("enabled-fixed", "fixed")]),
+        report: undefined,
         isEnabled,
-        autoFixMods: true,
+        isChosen: () => false,
+        autoFixMods: false,
       }),
-    ).toEqual({ action: "launch" });
-    expect(
-      launchFixDecision({ report: undefined, isEnabled, autoFixMods: false }),
-    ).toEqual({ action: "launch" });
+    ).toEqual({ fix: [], ask: [] });
   });
 
   it("fixes enabled mods without asking when automatic fixes are on", () => {
-    expect(
-      launchFixDecision({ report: mods, isEnabled, autoFixMods: true }),
-    ).toEqual({ action: "fix", modIds: ["enabled-fixable", "enabled-partly"] });
+    expect(decide([], true)).toEqual({
+      fix: ["enabled-fixable", "enabled-partly"],
+      ask: [],
+    });
   });
 
   it("asks first when automatic fixes are off", () => {
+    expect(decide([], false)).toEqual({
+      fix: [],
+      ask: ["enabled-fixable", "enabled-partly"],
+    });
+  });
+
+  it("asks only about mods the player hasn't chosen to fix yet", () => {
     expect(
-      launchFixDecision({ report: mods, isEnabled, autoFixMods: false }),
-    ).toEqual({ action: "ask", modIds: ["enabled-fixable", "enabled-partly"] });
+      decide(["enabled-fixable", "enabled-crash", "disabled-fixable"], false),
+    ).toEqual({
+      fix: ["enabled-fixable", "enabled-crash"],
+      ask: ["enabled-partly"],
+    });
   });
 });
 
@@ -222,20 +249,23 @@ describe("heldBackToAsk", () => {
     health("enabled-fixable", "partlyFixable", ["animations"]),
     health("disabled-held", "partlyFixable", ["crashRisk"]),
     health("enabled-fixed", "fixed", ["crashRisk"]),
+    health("enabled-chosen", "partlyFixable", ["crashRisk"]),
   ]);
 
   it("asks about enabled mods that automatic fixes skip", () => {
     expect(
-      heldBackToAsk({ report: mods, isEnabled, asked: new Set() }),
+      heldBackToAsk({ report: mods, isEnabled, isChosen, asked: new Set() }),
     ).toEqual([heldBack]);
   });
 
   it("asks once until the game or the mod's findings change", () => {
     const asked = new Set([heldBackPromptKey(heldBack)]);
-    expect(heldBackToAsk({ report: mods, isEnabled, asked })).toEqual([]);
+    expect(heldBackToAsk({ report: mods, isEnabled, isChosen, asked })).toEqual(
+      [],
+    );
     const updated = { ...heldBack, gameBuild: 6201 };
     expect(
-      heldBackToAsk({ report: report([updated]), isEnabled, asked }),
+      heldBackToAsk({ report: report([updated]), isEnabled, isChosen, asked }),
     ).toEqual([updated]);
   });
 });

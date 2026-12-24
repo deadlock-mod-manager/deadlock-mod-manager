@@ -122,35 +122,58 @@ export const heldBackPromptKey = (health: ModHealth): string =>
 export const heldBackToAsk = ({
   report,
   isEnabled,
+  isChosen,
   asked,
 }: {
   report: ModHealthReport | undefined;
   isEnabled: (modId: string) => boolean;
+  /** The player already chose to fix this mod, so its fix is only outdated. */
+  isChosen: (modId: string) => boolean;
   asked: ReadonlySet<string>;
 }): ModHealth[] =>
   report?.mods.filter(
     (health) =>
       isHeldBack(health) &&
       isEnabled(health.modId) &&
+      !isChosen(health.modId) &&
       !asked.has(heldBackPromptKey(health)),
   ) ?? [];
 
-type LaunchFixDecision =
-  | { action: "launch" }
-  | { action: "fix" | "ask"; modIds: string[] };
+type LaunchFixDecision = {
+  /** Fixed without a question. */
+  fix: string[];
+  /** Fixed only if the player agrees. */
+  ask: string[];
+};
 
 export const launchFixDecision = ({
   report,
   isEnabled,
+  isChosen,
   autoFixMods,
 }: {
   report: ModHealthReport | undefined;
   isEnabled: (modId: string) => boolean;
+  /** The player already chose to fix this mod, so its fix is only outdated. */
+  isChosen: (modId: string) => boolean;
   autoFixMods: boolean;
 }): LaunchFixDecision => {
-  const modIds = fixableModIds(report, isEnabled);
-  if (modIds.length === 0) return { action: "launch" };
-  return { action: autoFixMods ? "fix" : "ask", modIds };
+  const outdated =
+    report?.mods
+      .filter(
+        (health) =>
+          isFixableStatus(health.status) &&
+          isEnabled(health.modId) &&
+          isChosen(health.modId),
+      )
+      .map((health) => health.modId) ?? [];
+  const others = fixableModIds(
+    report,
+    (modId) => isEnabled(modId) && !isChosen(modId),
+  );
+  return autoFixMods
+    ? { fix: [...outdated, ...others], ask: [] }
+    : { fix: outdated, ask: others };
 };
 
 export type ModHealthCheckRequest = {

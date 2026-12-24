@@ -47,7 +47,12 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
         cleanUpHud = true;
         const finishSquadsHud = await squadsLaunch.prepareHud(profileFolder);
-        if (!(await prepareModFixes(profileFolder, () => {}))) return false;
+        const fixed = await prepareModFixes(profileFolder, {
+          beforeDialog: () => {},
+          beforeFix: () => {},
+          isCancelled: () => isCancelled(launchId),
+        });
+        if (!fixed) return false;
         const launched = await launchWithCompatibilityReview(
           async () => {
             if (isCancelled(launchId)) return false;
