@@ -14,6 +14,7 @@ mod history;
 mod inventory;
 #[cfg(test)]
 mod mount_tests;
+mod pending_review;
 #[cfg(all(test, unix))]
 mod performance;
 mod preference;
@@ -74,6 +75,8 @@ pub struct ModFixRefresh {
   citadel: PathBuf,
   inputs: Vec<LocalizationModInput>,
   key: LocalizationOverlayPlanKey,
+  /// A plan already built from these inputs.
+  plan: Option<LocalizationOverlayPlan>,
 }
 
 impl ModFixRefresh {
@@ -81,7 +84,10 @@ impl ModFixRefresh {
     mut self,
     progress: &dyn Fn(RepairPlanProgress),
   ) -> Result<(Self, LocalizationOverlayPlan), Error> {
-    let plan = build_overlay_plan(&self.citadel, &self.inputs, &mut self.key, progress)?;
+    let plan = match self.plan.take() {
+      Some(plan) => plan,
+      None => build_overlay_plan(&self.citadel, &self.inputs, &mut self.key, progress)?,
+    };
     Ok((self, plan))
   }
 }
@@ -269,13 +275,7 @@ impl ModManager {
   ) -> Result<LocalizationOverlayAnalysis, Error> {
     let (citadel_dir, inputs, mut key) =
       self.localization_overlay_inputs(profile_folder.as_deref())?;
-    let cached_plan = self
-      .localization_overlay_plan_cache
-      .lock()
-      .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".into()))?
-      .take()
-      .filter(|cached| cached.key == key)
-      .map(|cached| cached.plan);
+    let cached_plan = self.take_cached_plan(&key)?;
     let plan = match cached_plan {
       Some(plan) => plan,
       None => build_overlay_plan(&citadel_dir, &inputs, &mut key, &self.plan_progress())?,
@@ -306,13 +306,7 @@ impl ModManager {
       let guard = manager()?;
       let (citadel_dir, inputs, key) =
         guard.localization_overlay_inputs(profile_folder.as_deref())?;
-      let cached_plan = guard
-        .localization_overlay_plan_cache
-        .lock()
-        .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".into()))?
-        .take()
-        .filter(|cached| cached.key == key)
-        .map(|cached| cached.plan);
+      let cached_plan = guard.take_cached_plan(&key)?;
       (citadel_dir, inputs, key, cached_plan)
     };
     let plan = match cached_plan {
@@ -363,13 +357,7 @@ impl ModManager {
           "Mods or game files changed since compatibility review. Reopen the review before applying changes".into(),
         ));
       }
-      let cached_plan = guard
-        .localization_overlay_plan_cache
-        .lock()
-        .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".to_string()))?
-        .take()
-        .filter(|cached| cached.key == key)
-        .map(|cached| cached.plan);
+      let cached_plan = guard.take_cached_plan(&key)?;
       let health_context = guard.mod_health_context(profile_folder.as_deref()).ok();
       let search_paths_revision = guard.config_manager.search_paths_revision();
       (
@@ -459,13 +447,7 @@ impl ModManager {
         "Mods or game files changed since compatibility review. Reopen the review before applying changes".into()
       ));
     }
-    let cached_plan = self
-      .localization_overlay_plan_cache
-      .lock()
-      .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".to_string()))?
-      .take()
-      .filter(|cached| cached.key == key)
-      .map(|cached| cached.plan);
+    let cached_plan = self.take_cached_plan(&key)?;
     let plan = match cached_plan {
       Some(plan) => {
         log::debug!("Reusing analyzed shared-data plan for overlay apply");
@@ -528,7 +510,7 @@ impl ModManager {
 
   /// Starts rebuilding the repair package after a library change. Returns
   /// `None` when the game is running, fixes are off or the package is current.
-  pub fn begin_mod_fix_refresh(
+  fn begin_mod_fix_refresh(
     &mut self,
     profile_folder: Option<&str>,
   ) -> Result<Option<ModFixRefresh>, Error> {
@@ -551,7 +533,41 @@ impl ModManager {
       citadel,
       inputs,
       key,
+      plan: None,
     }))
+  }
+
+  /// [`Self::begin_mod_fix_refresh`] for a refresh nobody waits on. It also
+  /// returns `None` when these inputs already ended in a review. Launch and
+  /// the review itself build their plan again.
+  pub fn begin_background_refresh(
+    &mut self,
+    profile_folder: Option<&str>,
+  ) -> Result<Option<ModFixRefresh>, Error> {
+    let Some(refresh) = self.begin_mod_fix_refresh(profile_folder)? else {
+      return Ok(None);
+    };
+    if pending_review::is_current(&refresh.key) {
+      log::info!(reason = "review_pending"; "Skipped mod repair package rebuild");
+      return Ok(None);
+    }
+    Ok(Some(refresh))
+  }
+
+  /// Takes the kept plan if it was built from `key`; any other plan is dropped.
+  fn take_cached_plan(
+    &self,
+    key: &LocalizationOverlayPlanKey,
+  ) -> Result<Option<LocalizationOverlayPlan>, Error> {
+    Ok(
+      self
+        .localization_overlay_plan_cache
+        .lock()
+        .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".into()))?
+        .take()
+        .filter(|cached| cached.key == *key)
+        .map(|cached| cached.plan),
+    )
   }
 
   /// Writes a plan built by [`ModFixRefresh::build`]. A library change, a game
@@ -624,6 +640,9 @@ impl ModManager {
     let resolutions = if requires_review(&plan.analysis) {
       let Some(resolutions) = self.reviewed_resolutions(&plan, &key)? else {
         record_health(&plan.analysis);
+        if let Err(error) = pending_review::save(&key) {
+          log::warn!("Could not remember that the repair package needs review: {error}");
+        }
         // The review dialog analyzes the same inputs next; hand it this plan.
         self.keep_overlay_plan(key, plan);
         return Err(Error::ModDataReviewRequired);
@@ -730,6 +749,9 @@ impl ModManager {
   pub fn delete_localization_overlay(&self, profile_folder: Option<&str>) -> Result<(), Error> {
     let path = self.localization_overlay_vpk_path(profile_folder)?;
     receipt::remove(&path)?;
+    if let Err(error) = pending_review::remove(&path) {
+      log::warn!("Could not forget the pending compatibility review: {error}");
+    }
     if let Some(parent) = path.parent()
       && parent.is_dir()
     {
@@ -1855,6 +1877,7 @@ mod tests {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, b"stale repair package").unwrap();
     fs::write(receipt::path(&path), b"stale receipt").unwrap();
+    fs::write(pending_review::path(&path), b"stale review").unwrap();
     manager
       .prepare_localization_overlay_with_progress(
         None,
@@ -1870,6 +1893,7 @@ mod tests {
       !receipt::path(&path).exists(),
       "opt-out must not create a new receipt"
     );
+    assert!(!pending_review::path(&path).exists());
   }
 
   #[test]
@@ -2177,7 +2201,7 @@ Game core
     manager: &mut ModManager,
     profile: Option<&str>,
   ) -> Result<(), Error> {
-    if let Some(refresh) = manager.begin_mod_fix_refresh(profile)? {
+    if let Some(refresh) = manager.begin_background_refresh(profile)? {
       let (refresh, plan) = refresh.build(&|_| {})?;
       manager.finish_mod_fix_refresh(refresh, plan)?;
     }

@@ -79,11 +79,12 @@ impl ModManager {
     if self.write_mod_compatibility(mod_ids, true, profile_folder)? {
       self.notify_compatibility_changed(profile_folder);
     }
-    let refresh = self.begin_mod_fix_refresh(profile_folder)?;
-    if refresh.is_none() {
+    let Some(mut refresh) = self.begin_mod_fix_refresh(profile_folder)? else {
       self.apply_profile_gameinfo(profile_folder.map(str::to_owned))?;
-    }
-    Ok(refresh)
+      return Ok(None);
+    };
+    refresh.plan = self.take_cached_plan(&refresh.key)?;
+    Ok(Some(refresh))
   }
 
   /// Writes the repair package from a plan built by [`ModFixRefresh::build`].

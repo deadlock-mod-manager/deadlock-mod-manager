@@ -88,10 +88,16 @@ export const useIsCheckingModHealth = () =>
   useIsMutating({ mutationKey: MOD_HEALTH_CHECK_KEY }) > 0;
 
 const queuedChecks = new Map<string | null, ModHealthCheckRequest>();
+const profilesToRefresh = new Set<string | null>();
 
+/**
+ * Checks mod health. With `refreshFixes` it also rebuilds the profile's repair
+ * package once no check is left: a check can learn new game data, which would
+ * make a package built beside it stale.
+ */
 export const useCheckModHealth = () => {
   const queryClient = useQueryClient();
-  const { mutate: refreshFixes } = useRefreshModFixes();
+  const { mutate: rebuildFixes } = useRefreshModFixes();
   const mutateRef = useRef<(input: ModHealthCheckRequest) => void>(() => {});
   const mutation = useMutation({
     mutationKey: MOD_HEALTH_CHECK_KEY,
@@ -114,7 +120,7 @@ export const useCheckModHealth = () => {
       // rebuild when they next become active.
       if (historyChanged) {
         const { profiles, activeProfileId } = usePersistedStore.getState();
-        refreshFixes(profiles[activeProfileId]?.folderName ?? null);
+        profilesToRefresh.add(profiles[activeProfileId]?.folderName ?? null);
       }
     },
     onError: (error) => {
@@ -123,9 +129,14 @@ export const useCheckModHealth = () => {
     onSettled: () => {
       useModHealthProgress.getState().setProgress(null);
       const [next] = queuedChecks.values();
-      if (!next) return;
-      queuedChecks.delete(next.profileFolder);
-      mutateRef.current(next);
+      if (next) {
+        queuedChecks.delete(next.profileFolder);
+        mutateRef.current(next);
+        return;
+      }
+      const profileFolders = [...profilesToRefresh];
+      profilesToRefresh.clear();
+      for (const profileFolder of profileFolders) rebuildFixes(profileFolder);
     },
   });
   mutateRef.current = mutation.mutate;
@@ -137,8 +148,13 @@ export const useCheckModHealth = () => {
       profileFolder,
       modIds = null,
       force = false,
-    }: Partial<ModHealthCheckRequest> & { profileFolder: string | null }) => {
+      refreshFixes = false,
+    }: Partial<ModHealthCheckRequest> & {
+      profileFolder: string | null;
+      refreshFixes?: boolean;
+    }) => {
       if (!usePersistedStore.getState().gamePath) return;
+      if (refreshFixes) profilesToRefresh.add(profileFolder);
       const request = { profileFolder, modIds, force };
       if (queryClient.isMutating({ mutationKey: MOD_HEALTH_CHECK_KEY }) > 0) {
         queuedChecks.set(
@@ -155,7 +171,7 @@ export const useCheckModHealth = () => {
 
 // Library changes delete the repair package; rebuild it so the fixes survive
 // a game started outside the manager.
-export const useRefreshModFixes = () => {
+const useRefreshModFixes = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (profileFolder: string | null) =>
