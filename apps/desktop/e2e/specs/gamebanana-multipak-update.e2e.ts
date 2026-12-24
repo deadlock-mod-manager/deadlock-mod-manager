@@ -12,11 +12,11 @@ import { readCatalogState } from "../support/gamebanana-oracle";
 import { MULTIPAK_MODS } from "../support/multipak-update-fixtures";
 import { assertMultipakDisk } from "../support/multipak-update-oracle";
 import { observeUntil } from "../support/observations";
-import { navigate, reveal } from "../support/ui";
+import { navigate, reveal, storeCard } from "../support/ui";
 
 const openMod = async (name: string) => {
   await navigate("mods");
-  await $(`[title="${name}"]`).click();
+  await $(storeCard(name)).click();
 };
 const waitStatus = (world: string, id: string, status: string) =>
   observeUntil(

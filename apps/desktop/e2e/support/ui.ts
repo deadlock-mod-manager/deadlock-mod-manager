@@ -51,6 +51,9 @@ export const navigate = (
     await link.click();
     await expect(browser).toHaveUrl(expect.stringContaining(`/${destination}`));
   });
+/** The Library stays mounted behind the Store and shows the same titles. */
+export const storeCard = (name: string) =>
+  `[aria-busy="false"] [title="${name}"]`;
 export const reveal = async (
   element: ChainablePromiseElement,
 ): Promise<void> => {
