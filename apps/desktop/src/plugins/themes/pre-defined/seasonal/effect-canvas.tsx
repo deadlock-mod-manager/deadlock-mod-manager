@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { isWindowFocused, subscribeWindowFocus } from "@/lib/window-focus";
 import type { Season } from "./season";
 
 export type Effect = {
@@ -10,7 +11,7 @@ export type Effect = {
   dispose?: () => void;
 };
 
-const MIN_FRAME_MS = 1000 / 60 - 2;
+const FRAME_MS = 1000 / 30;
 
 type EffectCanvasProps = {
   create: () => Effect;
@@ -33,6 +34,7 @@ export const EffectCanvas = ({
 
     const effect = create();
     let frameId = 0;
+    let timerId = 0;
     let last = performance.now();
 
     const resize = () => {
@@ -41,34 +43,43 @@ export const EffectCanvas = ({
       canvas.width = width;
       canvas.height = height;
       effect.resize(width, height);
+      // Resizing clears the canvas, and a paused loop would leave it blank.
+      effect.frame(ctx, 0, performance.now() / 1000);
     };
 
     const loop = (now: number) => {
-      frameId = requestAnimationFrame(loop);
-      // High refresh rate monitors would otherwise repaint the full-window canvas 144-240 times a second.
-      if (now - last < MIN_FRAME_MS) return;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       effect.frame(ctx, dt, now / 1000);
+      // Asking for the next frame only when it is due keeps the page idle in
+      // between. Skipping early frames would still wake it at the refresh rate.
+      timerId = window.setTimeout(() => {
+        frameId = requestAnimationFrame(loop);
+      }, FRAME_MS - 4);
     };
 
-    const onVisibility = () => {
+    const stop = () => {
       cancelAnimationFrame(frameId);
-      if (!document.hidden) {
+      window.clearTimeout(timerId);
+    };
+
+    const onFocusChange = () => {
+      stop();
+      if (isWindowFocused()) {
         last = performance.now();
         frameId = requestAnimationFrame(loop);
       }
     };
 
     resize();
-    frameId = requestAnimationFrame(loop);
+    onFocusChange();
     window.addEventListener("resize", resize);
-    document.addEventListener("visibilitychange", onVisibility);
+    const unsubscribeFocus = subscribeWindowFocus(onFocusChange);
 
     return () => {
-      cancelAnimationFrame(frameId);
+      stop();
       window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", onVisibility);
+      unsubscribeFocus();
       effect.dispose?.();
     };
   }, [create, reducedMotion]);

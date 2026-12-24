@@ -59,7 +59,7 @@ impl HeroDataStore {
     }
 
     pub async fn load(&mut self) {
-        if self.try_load_cache() {
+        if self.load_cached() {
             return;
         }
         self.fetch_from_api().await;
@@ -138,7 +138,8 @@ impl HeroDataStore {
         normalized
     }
 
-    fn try_load_cache(&mut self) -> bool {
+    /// Returns false when there is no usable cache, which leaves the built-in heroes.
+    pub fn load_cached(&mut self) -> bool {
         if !self.cache_path.exists() {
             return false;
         }

@@ -847,7 +847,8 @@
   will-change: transform;
 }
 
-.animate-ticker:hover {
+.animate-ticker:hover,
+:root[data-window-inactive] .animate-ticker {
   animation-play-state: paused;
 }
 
@@ -1584,6 +1585,11 @@ li:nth-child(3) > .next-match-stop {
   animation: dl-electric-bolt 3.5s linear infinite;
   filter: drop-shadow(0 0 4px rgba(250, 68, 84, 0.6))
     drop-shadow(0 0 10px rgba(250, 68, 84, 0.25));
+}
+
+:root[data-window-inactive] .dl-electric-border::before,
+:root[data-window-inactive] .dl-electric-icon {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

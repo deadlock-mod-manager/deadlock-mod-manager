@@ -44,7 +44,6 @@ import {
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { CATALOG_SYNC_KEY } from "@/hooks/use-gamebanana-catalog-sync";
 import { useMod } from "@/hooks/use-mod";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useResponsiveColumns } from "@/hooks/use-responsive-columns";
 import { useScrollPosition } from "@/hooks/use-scroll-position";
 import { useSearchQueryState } from "@/hooks/use-search";
@@ -179,7 +178,6 @@ export const GetModsData = memo(function GetModsData({
   const paginationEnabled =
     modsStorePaginationEnabled ?? platform() === "linux";
   const [page, setPage] = useState(() => getPersistedPage(pageKey));
-  const debouncedSearchQuery = useDebouncedValue(searchQuery, 300);
   const isMap =
     contentType === "map"
       ? true
@@ -231,7 +229,7 @@ export const GetModsData = memo(function GetModsData({
       : updatedRange.after;
     const addedRange = getDateRange(addedFilter);
     return {
-      search: debouncedSearchQuery,
+      search: searchQuery,
       categories: querySelection.categories,
       categoryKeys: querySelection.keys,
       heroes: querySelection.heroes,
@@ -259,7 +257,6 @@ export const GetModsData = memo(function GetModsData({
     addedFilter,
     contentType,
     currentSort,
-    debouncedSearchQuery,
     favorites,
     filterMode,
     hideNSFW,
@@ -269,6 +266,7 @@ export const GetModsData = memo(function GetModsData({
     nsfwSettings.hideNSFW,
     page,
     paginationEnabled,
+    searchQuery,
     categoryPaths,
     categorySelection,
     showFavoritesOnly,

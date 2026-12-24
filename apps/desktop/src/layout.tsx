@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { useLocation } from "react-router";
 import { Dialog } from "@deadlock-mods/ui/components/dialog";
 import {
@@ -25,6 +24,7 @@ import ErrorBoundary from "./components/shared/error-boundary";
 import { useExternalPluginNotifications } from "./hooks/use-external-plugins";
 import { usePageTracking } from "./hooks/use-page-tracking";
 import { useServerConnectProgress } from "./hooks/use-server-connect-progress";
+import { usePauseDecorativeMotion } from "./hooks/use-pause-decorative-motion";
 import { useWhatsNew } from "./hooks/use-whats-new";
 import { useNightlyAdvisoryDialog } from "./lib/nightly-advisory";
 
@@ -35,6 +35,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     (state) => state.stableVersion !== null,
   );
   usePageTracking();
+  usePauseDecorativeMotion();
   useExternalPluginNotifications();
   useServerConnectProgress();
 
@@ -50,11 +51,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             <SidebarInset className='flex min-h-0 flex-1 flex-col'>
               <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
                 <CatalogSyncProgress />
-                <ErrorBoundary resetKeys={[pathname]}>
-                  <Suspense fallback={<div className='flex-1' />}>
-                    {children}
-                  </Suspense>
-                </ErrorBoundary>
+                <ErrorBoundary resetKeys={[pathname]}>{children}</ErrorBoundary>
               </div>
             </SidebarInset>
             <LaunchOverlay />

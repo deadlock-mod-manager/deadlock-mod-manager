@@ -1,7 +1,6 @@
 import type { ModDto } from "@deadlock-mods/shared";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
-import { SearchInput } from "@deadlock-mods/ui/components/search-input";
 import { Star, X } from "@deadlock-mods/ui/icons";
 import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +29,7 @@ import {
   selectedCategoryLabel,
   selectedCategoryPathLabel,
 } from "./catalog-categories";
+import { DebouncedSearchInput } from "./debounced-search-input";
 import FiltersDropdown from "./filters-dropdown";
 import HeroFilter from "./hero-filter";
 import { SortSelect } from "./sort-select";
@@ -211,12 +211,12 @@ const SearchBar = ({
             "min-w-48 max-w-sm flex-1 overflow-visible",
             searchContainerClassName,
           )}>
-          <SearchInput
+          <DebouncedSearchInput
             className={cn("w-full", searchInputClassName)}
             id={searchId}
-            onChange={(e) => setQuery(e.target.value)}
+            onSearch={setQuery}
             placeholder={t("mods.searchPlaceholder")}
-            value={query}
+            query={query}
           />
         </div>
         <HeroFilter

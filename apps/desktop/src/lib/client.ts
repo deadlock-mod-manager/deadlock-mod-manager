@@ -10,6 +10,9 @@ export const queryClient = new QueryClient({
     // Most mutations only touch local files. Offline, the default would hold
     // them back until the connection returns.
     mutations: { networkMode: "always" },
+    // The page is hidden while minimized or in the tray. Without this, coming
+    // back would refetch every query on screen at once.
+    queries: { refetchOnWindowFocus: false },
   },
   queryCache: new QueryCache({
     onError: (error, query) => {

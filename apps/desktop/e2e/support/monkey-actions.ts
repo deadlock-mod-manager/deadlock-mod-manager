@@ -17,14 +17,14 @@ import {
 import { observeUntil } from "./observations";
 import { ALPHA, BETA } from "./profile-fixtures";
 import { openSettings } from "./settings-actions";
-import { activateProfile, navigate, reveal } from "./ui";
+import { activateProfile, navigate, reveal, storeCard } from "./ui";
 import { writeSyntheticVpk } from "./vpk";
 import { holdVpkLock } from "./windows-lock";
 import { reorder } from "./mod-ordering";
 
 export const openMonkeyMod = async (name: string) => {
   await navigate("mods");
-  await $(`[title="${name}"]`).click();
+  await $(storeCard(name)).click();
 };
 export const waitMonkeyStatus = (world: string, id: string, status: string) =>
   observeUntil(

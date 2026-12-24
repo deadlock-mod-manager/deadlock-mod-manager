@@ -3,15 +3,26 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@deadlock-mods/ui/components/hover-card";
-import { type ReactNode, type SyntheticEvent, useState } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  type SyntheticEvent,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { PreviewSurface } from "@/components/skins/skin-preview-panel";
 import { WardrobeLookImage } from "./wardrobe-look-image";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useSkinModelPreview } from "@/hooks/use-skin-model-preview";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+
+// The friends sheet mounts this with the app, so the 3D viewer loads on first use.
+const PreviewSurface = lazy(async () => ({
+  default: (await import("@/components/skins/skin-preview-panel"))
+    .PreviewSurface,
+}));
 
 // The card renders inside the hero's tier menu trigger, so React would hand its presses and keys to that menu too.
 const keepInside = (event: SyntheticEvent) => event.stopPropagation();
@@ -39,11 +50,18 @@ const SkinModelPreview = ({
   );
   const preview = useSkinModelPreview(hero, mod);
   return (
-    <PreviewSurface
-      hero={hero}
-      label={skin?.name ?? t("skins.preview.defaultLabel", { hero })}
-      preview={preview}
-    />
+    <Suspense
+      fallback={
+        <p className='text-muted-foreground text-xs' role='status'>
+          {t("skins.preview.loading")}
+        </p>
+      }>
+      <PreviewSurface
+        hero={hero}
+        label={skin?.name ?? t("skins.preview.defaultLabel", { hero })}
+        preview={preview}
+      />
+    </Suspense>
   );
 };
 

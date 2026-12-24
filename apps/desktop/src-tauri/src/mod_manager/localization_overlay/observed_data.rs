@@ -1,11 +1,13 @@
 //! Reuse table fingerprints across rebuilds without retaining decoded game data.
 use super::compiled_resource;
 use crate::errors::Error;
+use crate::idle_release::IdleRelease;
 use crate::mod_manager::vdata_history::{VdataHistoryIndex, VdataSnapshot};
 use sha2::{Digest, Sha256};
 use std::{
   collections::VecDeque,
-  sync::{Arc, Mutex, OnceLock},
+  sync::{Arc, Mutex},
+  time::Duration,
 };
 
 const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -23,6 +25,16 @@ struct ObservationCache {
   entries: VecDeque<Entry>,
   bytes: usize,
 }
+
+static CACHE: Mutex<ObservationCache> = Mutex::new(ObservationCache {
+  entries: VecDeque::new(),
+  bytes: 0,
+});
+static IDLE: IdleRelease = IdleRelease::new(Duration::from_secs(120), || {
+  if let Ok(mut cache) = CACHE.lock() {
+    *cache = ObservationCache::default();
+  }
+});
 
 impl ObservationCache {
   fn get(&mut self, path: &str, digest: &[u8; 32]) -> Option<Arc<VdataSnapshot>> {
@@ -67,13 +79,12 @@ pub(super) fn record(
   version: u32,
   bytes: &[u8],
 ) -> Result<bool, Error> {
-  static CACHE: OnceLock<Mutex<ObservationCache>> = OnceLock::new();
   // Include the whole resource: even a malformed header must miss. The path
   // scopes learned string bindings; neither build number nor file metadata is
   // sufficient to identify content. Parser changes invalidate on process restart.
   let digest = Sha256::digest(bytes).into();
-  let cache = CACHE.get_or_init(|| Mutex::new(ObservationCache::default()));
-  let cached = cache
+  IDLE.touch();
+  let cached = CACHE
     .lock()
     .ok()
     .and_then(|mut cache| cache.get(path, &digest));
@@ -82,9 +93,10 @@ pub(super) fn record(
     None => {
       let decoded = compiled_resource::decode(bytes, path)?;
       let snapshot = Arc::new(VdataSnapshot::new(path, &decoded.root).map_err(Error::ModInvalid)?);
-      if let Ok(mut cache) = cache.lock() {
+      if let Ok(mut cache) = CACHE.lock() {
         cache.insert(path, digest, Arc::clone(&snapshot));
       }
+      IDLE.touch();
       snapshot
     }
   };

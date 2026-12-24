@@ -2,6 +2,8 @@ import { CheckIcon, GlobeIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { pickerPingTone, RECENT_MATCH_MONTHS } from "@/lib/server-picker";
 import { cn } from "@/lib/utils";
+// oxlint-disable-next-line import/no-unassigned-import
+import "flag-icons/css/flag-icons.min.css";
 import type { ServerPickerLatency } from "@/types/generated/ServerPickerLatency";
 import type { ServerPickerLocation } from "@/types/generated/ServerPickerLocation";
 

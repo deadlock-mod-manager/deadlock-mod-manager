@@ -19,7 +19,7 @@ import {
   readCatalogState,
 } from "../support/gamebanana-oracle";
 import { observeUntil } from "../support/observations";
-import { navigate, reveal } from "../support/ui";
+import { navigate, reveal, storeCard } from "../support/ui";
 import { assertOwnedWorld } from "../support/world";
 
 const phases = [
@@ -73,7 +73,7 @@ const expectUpdates = (count: 0 | 1) =>
 const expectModPage = (hasUpdate: boolean) =>
   step(`mod page ${hasUpdate ? "offers" : "hides"} the update`, async () => {
     await navigate("mods");
-    await $(`[title="${CATALOG_MOD_NAME}"]`).click();
+    await $(storeCard(CATALOG_MOD_NAME)).click();
     const action = await $(
       hasUpdate ? "button=Update Mod" : "button=Force Update",
     );
@@ -98,7 +98,7 @@ describe("skipping mod updates", () => {
 
     if (phase === "optional-file") {
       await navigate("mods");
-      await $(`[title="${CATALOG_MOD_NAME}"]`).click();
+      await $(storeCard(CATALOG_MOD_NAME)).click();
       await installCatalog(world, scenario, ["base.vpk"]);
       const [installed] = catalogRecipe(scenario);
       assert.deepEqual(

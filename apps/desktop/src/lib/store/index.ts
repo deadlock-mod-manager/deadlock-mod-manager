@@ -1,11 +1,5 @@
 import { create } from "zustand";
-import {
-  createJSONStorage,
-  persist,
-  type StateStorage,
-  type StorageValue,
-} from "zustand/middleware";
-import { shallow } from "zustand/shallow";
+import { persist, type StateStorage } from "zustand/middleware";
 import logger from "@/lib/logger";
 import { DEFAULT_PROFILE_ID } from "@/types/profiles";
 import { buildPersistMerge } from "./merge";
@@ -102,6 +96,7 @@ import {
   type SquadsState,
 } from "./slices/squads";
 import { createUISlice, uiDeepMergeKeys, type UIState } from "./slices/ui";
+import { createSnapshotStorage } from "./snapshot-storage";
 import stateStorage from "./storage";
 
 export type State = ModsState &
@@ -146,58 +141,8 @@ const allDeepMergeKeys = new Set<string>([
 
 const persistMerge = buildPersistMerge(allDeepMergeKeys);
 
-const partializeState = (state: State) => {
-  const {
-    modProgress: _modProgress,
-    batchUpdateProgress: _batchUpdateProgress,
-    isSwitching: _isSwitching,
-    isSyncingProfiles: _isSyncingProfiles,
-    profileReinstall: _profileReinstall,
-    profileSyncRevisions: _profileSyncRevisions,
-    showWhatsNew: _showWhatsNew,
-    lastSeenVersion: _lastSeenVersion,
-    forceShowWhatsNew: _forceShowWhatsNew,
-    markVersionAsSeen: _markVersionAsSeen,
-    setShowWhatsNew: _setShowWhatsNew,
-    analysisResult: _analysisResult,
-    analysisDialogOpen: _analysisDialogOpen,
-    analysisTarget: _analysisTarget,
-    heroDetection: _heroDetection,
-    ...rest
-  } = state;
-  return {
-    ...rest,
-    syncServerUrl: savedSyncServerUrl(rest.syncServerUrl),
-  };
-};
-
 const createPersistedStore = (storage: StateStorage) => {
   let merged = false;
-  // Persist hands over the state after every change, unsaved ones such as
-  // download progress included, and turning all of it into JSON blocks the page.
-  let lastSaved: StorageValue<unknown> | null = null;
-  const jsonStorage = createJSONStorage(() => storage);
-  const persistStorage: typeof jsonStorage = jsonStorage && {
-    getItem: (key) => {
-      merged = false;
-      lastSaved = null;
-      return jsonStorage.getItem(key);
-    },
-    setItem: (key, value) => {
-      if (!merged || (lastSaved && shallow(lastSaved.state, value.state)))
-        return;
-      lastSaved = value;
-      return Promise.resolve(jsonStorage.setItem(key, value)).then((saved) => {
-        // Lets the next change, saved or not, retry the write.
-        if (saved === false && lastSaved === value) lastSaved = null;
-      });
-    },
-    removeItem: (key) => {
-      if (!merged) return;
-      lastSaved = null;
-      return jsonStorage.removeItem(key);
-    },
-  };
   return create<State>()(
     persist(
       (...a) => ({
@@ -224,7 +169,17 @@ const createPersistedStore = (storage: StateStorage) => {
       {
         name: "local-config",
         version: LATEST_VERSION,
-        storage: persistStorage,
+        storage: createSnapshotStorage({
+          getItem: (key) => {
+            merged = false;
+            return storage.getItem(key);
+          },
+          setItem: (key, value) =>
+            merged ? storage.setItem(key, value) : false,
+          removeItem: (key) => {
+            if (merged) return storage.removeItem(key);
+          },
+        }),
         skipHydration: true,
         migrate: safeMigrate,
         // Runs on every hydration, before the download manager scans for stale
@@ -253,7 +208,30 @@ const createPersistedStore = (storage: StateStorage) => {
             })
             .debug("Persist rehydrate complete");
         },
-        partialize: partializeState,
+        partialize: (state) => {
+          const {
+            modProgress: _modProgress,
+            batchUpdateProgress: _batchUpdateProgress,
+            isSwitching: _isSwitching,
+            isSyncingProfiles: _isSyncingProfiles,
+            profileReinstall: _profileReinstall,
+            profileSyncRevisions: _profileSyncRevisions,
+            showWhatsNew: _showWhatsNew,
+            lastSeenVersion: _lastSeenVersion,
+            forceShowWhatsNew: _forceShowWhatsNew,
+            markVersionAsSeen: _markVersionAsSeen,
+            setShowWhatsNew: _setShowWhatsNew,
+            analysisResult: _analysisResult,
+            analysisDialogOpen: _analysisDialogOpen,
+            analysisTarget: _analysisTarget,
+            heroDetection: _heroDetection,
+            ...rest
+          } = state;
+          return {
+            ...rest,
+            syncServerUrl: savedSyncServerUrl(rest.syncServerUrl),
+          };
+        },
       },
     ),
   );

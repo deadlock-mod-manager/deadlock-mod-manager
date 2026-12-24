@@ -1,5 +1,7 @@
 use super::{LocalizationModInput, mod_file_damage, normalize_path};
 use crate::errors::Error;
+use crate::idle_release::IdleRelease;
+use crate::mod_manager::vdata_history::VdataHistoryIndex;
 use source2_model::{
   Source2Error,
   vpk_extract::{VpkArchive, normalize_resource_path},
@@ -10,7 +12,7 @@ use std::{
   fs,
   path::{Path, PathBuf},
   sync::{Arc, Mutex, OnceLock},
-  time::SystemTime,
+  time::{Duration, SystemTime},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +34,8 @@ pub(crate) struct GameIndex {
   dir_archives: Vec<Vec<(PathBuf, Arc<VpkArchive>)>>,
   archives: BTreeMap<PathBuf, Arc<VpkArchive>>,
   bytes: Mutex<GameBytes>,
+  /// Kept here so a pass over many mods unpacks the shipped history once.
+  shipped_history: OnceLock<Arc<VdataHistoryIndex>>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -78,6 +82,15 @@ impl GameIndexStamp {
   }
 }
 
+static GAME_INDEXES: Mutex<Vec<(GameIndexStamp, Arc<GameIndex>)>> = Mutex::new(Vec::new());
+/// An index also keeps the base pak, the files read from it and the shipped
+/// history in memory.
+static INDEXES_IDLE: IdleRelease = IdleRelease::new(Duration::from_secs(120), || {
+  if let Ok(mut indexes) = GAME_INDEXES.lock() {
+    indexes.clear();
+  }
+});
+
 impl GameIndex {
   fn new(citadel: &Path) -> Self {
     let directories = vec![citadel.to_path_buf(), citadel.with_file_name("core")];
@@ -88,6 +101,7 @@ impl GameIndex {
       dir_archives,
       archives: BTreeMap::new(),
       bytes: Mutex::new(GameBytes::default()),
+      shipped_history: OnceLock::new(),
     }
   }
 
@@ -100,23 +114,22 @@ impl GameIndex {
   /// avoiding repeated ~100k-entry VPK directory parses across concurrent
   /// health checks, fix refreshes, reviews, and launches.
   pub(crate) fn open_cached(citadel: &Path) -> Result<Arc<Self>, Error> {
-    type CachedGameIndices = Vec<(GameIndexStamp, Arc<GameIndex>)>;
-    static CACHE: OnceLock<Mutex<CachedGameIndices>> = OnceLock::new();
     const MAX_CACHED_INSTALLS: usize = 2;
     let stamp = GameIndexStamp::compute(citadel)?;
-    let cache = CACHE.get_or_init(|| Mutex::new(Vec::new()));
-    if let Ok(guard) = cache.lock()
+    if let Ok(guard) = GAME_INDEXES.lock()
       && let Some((_, existing)) = guard.iter().find(|(s, _)| *s == stamp)
     {
+      INDEXES_IDLE.touch();
       return Ok(Arc::clone(existing));
     }
     let index = Arc::new(Self::open(citadel)?);
-    if let Ok(mut guard) = cache.lock() {
+    if let Ok(mut guard) = GAME_INDEXES.lock() {
       guard.retain(|(s, _)| s.citadel != stamp.citadel);
       if guard.len() >= MAX_CACHED_INSTALLS {
         guard.remove(0);
       }
       guard.push((stamp, Arc::clone(&index)));
+      INDEXES_IDLE.touch();
     }
     Ok(index)
   }
@@ -223,13 +236,37 @@ impl GameBytes {
   }
 }
 
+/// Resources one check already read. A library can hold gigabytes of models, so
+/// it starts over at the limit; a dropped file is read from its archive again.
+#[derive(Default)]
+struct SnapshotBytes {
+  entries: BTreeMap<PathBuf, Arc<Vec<u8>>>,
+  bytes: usize,
+}
+
+const MAX_SNAPSHOT_BYTES: usize = 128 * 1024 * 1024;
+
+impl SnapshotBytes {
+  fn insert(&mut self, key: PathBuf, bytes: Arc<Vec<u8>>) {
+    let size = bytes.capacity();
+    if self.bytes + size > MAX_SNAPSHOT_BYTES {
+      self.entries.clear();
+      self.bytes = 0;
+    }
+    if size <= MAX_SNAPSHOT_BYTES {
+      self.bytes += size;
+      self.entries.insert(key, bytes);
+    }
+  }
+}
+
 /// One ordered view of enabled addons and the installed citadel/core resources.
 /// It deliberately excludes inactive profiles and unrelated workshop/map packages.
 pub(super) struct ResourceSnapshot {
   game: Arc<GameIndex>,
   archives: BTreeMap<PathBuf, VpkArchive>,
   mods: BTreeMap<String, Provider>,
-  bytes: RefCell<BTreeMap<PathBuf, Arc<Vec<u8>>>>,
+  bytes: RefCell<SnapshotBytes>,
   loose_exists: RefCell<HashMap<(usize, String), bool>>,
 }
 
@@ -253,7 +290,7 @@ impl ResourceSnapshot {
       game,
       archives,
       mods: providers,
-      bytes: RefCell::new(BTreeMap::new()),
+      bytes: RefCell::new(SnapshotBytes::default()),
       loose_exists: RefCell::new(HashMap::new()),
     })
   }
@@ -267,9 +304,16 @@ impl ResourceSnapshot {
       game,
       archives,
       mods: providers,
-      bytes: RefCell::new(BTreeMap::new()),
+      bytes: RefCell::new(SnapshotBytes::default()),
       loose_exists: RefCell::new(HashMap::new()),
     })
+  }
+
+  pub(super) fn shipped_history(&self) -> &VdataHistoryIndex {
+    self
+      .game
+      .shipped_history
+      .get_or_init(VdataHistoryIndex::embedded)
   }
 
   pub(super) fn archive(&self, path: &Path) -> &VpkArchive {
@@ -385,7 +429,7 @@ impl ResourceSnapshot {
 
   fn read(&self, provider: &Provider) -> Result<Arc<Vec<u8>>, Error> {
     let key = provider.archive.join(&provider.entry);
-    if let Some(bytes) = self.bytes.borrow().get(&key) {
+    if let Some(bytes) = self.bytes.borrow().entries.get(&key) {
       return Ok(Arc::clone(bytes));
     }
     let shared = provider.mod_id.is_none() && !provider.entry.is_empty();
@@ -629,6 +673,25 @@ pub(super) mod tests {
     assert!(cache.get(Path::new("large-0")).is_none());
     assert_eq!(cache.map.len(), 2);
     assert_eq!(cache.bytes, MAX_GAME_BYTES);
+  }
+
+  #[test]
+  fn a_snapshot_never_holds_more_than_its_limit() {
+    let mut read = SnapshotBytes::default();
+    let held = |read: &SnapshotBytes| -> usize { read.entries.values().map(|b| b.capacity()).sum() };
+    for index in 0..5 {
+      read.insert(
+        index.to_string().into(),
+        Arc::new(vec![0; MAX_SNAPSHOT_BYTES / 2]),
+      );
+      assert!(held(&read) <= MAX_SNAPSHOT_BYTES);
+    }
+    assert!(read.entries.contains_key(Path::new("4")));
+    read.insert(
+      "oversized".into(),
+      Arc::new(vec![0; MAX_SNAPSHOT_BYTES + 1]),
+    );
+    assert_eq!(held(&read), 0);
   }
 
   #[test]

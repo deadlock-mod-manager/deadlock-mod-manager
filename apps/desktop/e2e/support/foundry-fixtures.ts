@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import { fingerprint, readPersistedDocument } from "./observations";
 import { ALPHA, prepareInstalledProfiles } from "./profile-fixtures";
@@ -165,15 +166,21 @@ export const foundryStagedSource = async (world: string): Promise<string> => {
 };
 
 const readJournal = async (root: string, name: string) => {
-  try {
-    return z
-      .json()
-      .parse(JSON.parse(await readFile(path.join(root, name), "utf8")));
-  } catch (error) {
-    // Fresh workspaces have no journals until their first edit completes.
-    if (error instanceof Error && "code" in error && error.code === "ENOENT")
-      return [];
-    throw error;
+  const deadline = Date.now() + 2_000;
+  for (;;) {
+    try {
+      return z
+        .json()
+        .parse(JSON.parse(await readFile(path.join(root, name), "utf8")));
+    } catch (error) {
+      // Fresh workspaces have no journals until their first edit completes.
+      if (error instanceof Error && "code" in error && error.code === "ENOENT")
+        return [];
+      // The app rewrites journals in place; observers can see a partial write.
+      if (!(error instanceof SyntaxError) || Date.now() >= deadline)
+        throw error;
+      await setTimeout(50);
+    }
   }
 };
 

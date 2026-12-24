@@ -83,8 +83,8 @@ describe("catalog installation lifecycle", () => {
           await chooseArchives(["common.zip", "red.zip"]);
           await dialog.$("button=Apply").click();
           await expect(
-            $(
-              '//*[@data-sonner-toast and contains(., "Server returned error status: 503")]',
+            dialog.$(
+              './/*[@role="alert" and contains(., "Server returned error status: 503")]',
             ),
           ).toBeDisplayed();
           await expect(dialog).toBeDisplayed();

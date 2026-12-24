@@ -18,6 +18,6 @@ pub use log_parser::LogParser;
 pub use presence_builder::{build_presence, preview_presence};
 pub use state::{GamePhase, GameState, MatchMode};
 pub use watcher::{
-    GameExitCallback, GamePresenceWatcher, GameStateCallback, MatchEndCallback, PresencePhase,
-    PresenceStatusCallback, SharedPresenceConfig, console_log_path, is_game_running,
+    GameExitCallback, GamePresenceWatcher, GameRunningProbe, GameStateCallback, MatchEndCallback,
+    PresencePhase, PresenceStatusCallback, SharedPresenceConfig, console_log_path, is_game_running,
 };

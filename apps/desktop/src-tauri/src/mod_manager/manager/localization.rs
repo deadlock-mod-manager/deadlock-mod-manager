@@ -1,4 +1,6 @@
 use super::*;
+use crate::commands::state::MANAGER;
+use crate::idle_release::IdleRelease;
 use crate::mod_manager::localization_overlay::{
   LocalizationInputWarning, LocalizationModInput, LocalizationOverlayAnalysis,
   LocalizationOverlayApplyResult, LocalizationOverlayPlan, LocalizationResolution,
@@ -18,7 +20,20 @@ mod preference;
 mod receipt;
 mod review;
 use std::fs;
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
+
+/// A plan stays for the review dialog, which may open some time after the check
+/// that built it. Applying after it was dropped builds it again.
+static PLAN_IDLE: IdleRelease = IdleRelease::new(Duration::from_secs(300), || {
+  let Ok(manager) = MANAGER.lock() else { return };
+  // An analysis held the manager and left a new plan.
+  if PLAN_IDLE.in_use() {
+    return;
+  }
+  if let Ok(mut cache) = manager.localization_overlay_plan_cache.lock() {
+    *cache = None;
+  }
+});
 
 const OVERLAY_DIRECTORY_PREFIX: &str = "dmm_localization_";
 
@@ -275,11 +290,7 @@ impl ModManager {
       analysis.refresh_hud_console(&citadel_dir);
       analysis
     });
-    self
-      .localization_overlay_plan_cache
-      .lock()
-      .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".to_string()))?
-      .replace(CachedLocalizationOverlayPlan { key, plan });
+    self.keep_overlay_plan(key, plan);
     analysis
   }
 
@@ -322,10 +333,8 @@ impl ModManager {
       analysis.refresh_hud_console(&citadel_dir);
       analysis
     });
-    if let Ok(guard) = manager()
-      && let Ok(mut cache) = guard.localization_overlay_plan_cache.lock()
-    {
-      cache.replace(CachedLocalizationOverlayPlan { key, plan });
+    if let Ok(guard) = manager() {
+      guard.keep_overlay_plan(key, plan);
     }
     analysis
   }
@@ -382,10 +391,8 @@ impl ModManager {
     let resolved_analysis = match plan.analyze(&resolutions) {
       Ok(analysis) => analysis,
       Err(error) => {
-        if let Ok(guard) = manager()
-          && let Ok(mut cache) = guard.localization_overlay_plan_cache.lock()
-        {
-          cache.replace(CachedLocalizationOverlayPlan { key, plan });
+        if let Ok(guard) = manager() {
+          guard.keep_overlay_plan(key, plan);
         }
         return Err(error);
       }
@@ -394,9 +401,7 @@ impl ModManager {
     let result = {
       let mut guard = manager()?;
       if guard.is_game_running()? {
-        if let Ok(mut cache) = guard.localization_overlay_plan_cache.lock() {
-          cache.replace(CachedLocalizationOverlayPlan { key, plan });
-        }
+        guard.keep_overlay_plan(key, plan);
         return Err(Error::GameRunning);
       }
       let (_, _, current_key) = guard.localization_overlay_inputs(profile_folder.as_deref())?;
@@ -413,18 +418,11 @@ impl ModManager {
       // with staging files or `gameinfo.gi`.
       receipt::remove(&key.output_path)?;
       if let Err(error) = review::save(&key.output_path, reviewed, &resolutions) {
-        if let Ok(mut cache) = guard.localization_overlay_plan_cache.lock() {
-          cache.replace(CachedLocalizationOverlayPlan { key, plan });
-        }
+        guard.keep_overlay_plan(key, plan);
         return Err(error);
       }
       let write_result = receipt::write(&plan, key.clone(), &resolutions);
-      if let Ok(mut cache) = guard.localization_overlay_plan_cache.lock() {
-        cache.replace(CachedLocalizationOverlayPlan {
-          key: key.clone(),
-          plan,
-        });
-      }
+      guard.keep_overlay_plan(key.clone(), plan);
       let result = write_result?;
       if guard.is_game_running()? {
         return Err(Error::GameRunning);
@@ -485,27 +483,18 @@ impl ModManager {
     let resolved_analysis = match plan.analyze(resolutions) {
       Ok(analysis) => analysis,
       Err(error) => {
-        if let Ok(mut cache) = self.localization_overlay_plan_cache.lock() {
-          cache.replace(CachedLocalizationOverlayPlan { key, plan });
-        }
+        self.keep_overlay_plan(key, plan);
         return Err(error);
       }
     };
     let reviewed = review::ReviewedInputs::new(&plan.analysis, &key)?;
     receipt::remove(&key.output_path)?;
     if let Err(error) = review::save(&key.output_path, reviewed, resolutions) {
-      if let Ok(mut cache) = self.localization_overlay_plan_cache.lock() {
-        cache.replace(CachedLocalizationOverlayPlan { key, plan });
-      }
+      self.keep_overlay_plan(key, plan);
       return Err(error);
     }
     let write_result = receipt::write(&plan, key.clone(), resolutions);
-    if let Ok(mut cache) = self.localization_overlay_plan_cache.lock() {
-      cache.replace(CachedLocalizationOverlayPlan {
-        key: key.clone(),
-        plan,
-      });
-    }
+    self.keep_overlay_plan(key.clone(), plan);
     let result = write_result?;
     Ok((result, resolved_analysis))
   }
@@ -613,6 +602,14 @@ impl ModManager {
     Ok(true)
   }
 
+  /// Keeps a plan for the next review or apply until it has gone unused.
+  fn keep_overlay_plan(&self, key: LocalizationOverlayPlanKey, plan: LocalizationOverlayPlan) {
+    if let Ok(mut cache) = self.localization_overlay_plan_cache.lock() {
+      cache.replace(CachedLocalizationOverlayPlan { key, plan });
+      PLAN_IDLE.touch();
+    }
+  }
+
   fn commit_overlay_plan(
     &self,
     profile_folder: Option<&str>,
@@ -628,11 +625,7 @@ impl ModManager {
       let Some(resolutions) = self.reviewed_resolutions(&plan, &key)? else {
         record_health(&plan.analysis);
         // The review dialog analyzes the same inputs next; hand it this plan.
-        self
-          .localization_overlay_plan_cache
-          .lock()
-          .map_err(|_| Error::BackgroundTaskFailed("Localization plan cache poisoned".into()))?
-          .replace(CachedLocalizationOverlayPlan { key, plan });
+        self.keep_overlay_plan(key, plan);
         return Err(Error::ModDataReviewRequired);
       };
       resolutions

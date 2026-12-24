@@ -97,6 +97,9 @@ jobs:
       - name: Run type check
         run: pnpm check-types
 
+      - name: Check desktop startup size
+        run: pnpm --filter @deadlock-mods/desktop check:startup-size
+
   desktop-critical:
     needs: static-checks
     if: needs.static-checks.outputs.desktop == 'true'

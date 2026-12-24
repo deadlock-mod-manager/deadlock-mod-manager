@@ -13,7 +13,7 @@ import {
   REINSTALLED_MOD,
   REINSTALLED_PAYLOAD,
 } from "./reinstall-choices-fixtures";
-import { navigate } from "./ui";
+import { navigate, storeCard } from "./ui";
 import { assertOwnedWorld } from "./world";
 
 // Probes for the cases where Reinstall or Nuke & Reinstall must give a mod
@@ -111,7 +111,7 @@ export const settle = async (world: string, expected: Observation) => {
 
 export const openModPage = async () => {
   await navigate("mods");
-  await $(`[aria-busy="false"] [title="${REINSTALLED_MOD}"]`).click();
+  await $(storeCard(REINSTALLED_MOD)).click();
 };
 
 export const alertStatus = async () => {

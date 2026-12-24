@@ -264,6 +264,7 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
       discord_presence,
       Some(status_callback),
       Arc::clone(&PRESENCE_CONFIG),
+      Arc::new(crate::game_watch::is_running),
     )
     .with_presence_enabled(presence_enabled)
     .with_game_exit_callback(exit_callback)
@@ -381,8 +382,10 @@ async fn settings_hero_store() -> &'static HeroDataStore {
     .get_or_init(|| async {
       let cache_dir = resolve_game_path().map(|path| path.join("game").join("citadel"));
       let mut hero_store = HeroDataStore::new(cache_dir.as_deref().unwrap_or(Path::new(".")));
-      // E2E worlds are offline; the built-in hero list is enough for the settings picker.
-      if !crate::runtime_environment::is_e2e_active() {
+      if crate::runtime_environment::is_e2e_active() {
+        // E2E worlds are offline and seed this cache with embedded portraits.
+        hero_store.load_cached();
+      } else {
         hero_store.load().await;
       }
       hero_store

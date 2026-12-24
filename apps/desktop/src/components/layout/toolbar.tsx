@@ -10,15 +10,13 @@ import {
 import { ArrowLeft, Loader2 } from "@deadlock-mods/ui/icons";
 import { StopIcon } from "@phosphor-icons/react";
 import { PlayCircleIcon } from "@phosphor-icons/react/dist/ssr";
-import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { useLaunch } from "@/hooks/use-launch";
 import { useToolbarBack } from "@/hooks/use-toolbar-back-button";
 import { useLaunchProgress } from "@/lib/launch-progress";
-import { isGameRunning } from "@/lib/tauri-commands";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ProfileShareDialog } from "../profiles/profile-share-dialog";
@@ -38,14 +36,7 @@ export const Toolbar = memo(function Toolbar() {
   const launching = useLaunchProgress((state) => state.inFlight !== null);
   const back = useToolbarBack((state) => state.back);
 
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would drift out of phase and double the process scans.
-  const { data: isRunning, refetch } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: () => isGameRunning(),
-    staleTime: STALE_TIME_POLL,
-    enabled: !!gamePath,
-  });
+  const { data: isRunning, refetch } = useGameRunningQuery(!!gamePath);
 
   return (
     <div className='flex min-w-0 flex-1 items-stretch' data-tauri-drag-region>

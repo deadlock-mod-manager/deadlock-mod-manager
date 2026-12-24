@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{BuildHasherDefault, Hasher};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use vpkmanager::source2::kv3::{Seg as Kv3Seg, Value as Kv3Value};
 
 const MAGIC: &[u8; 8] = b"DMMVDH03";
@@ -244,13 +244,21 @@ impl VdataHistoryIndex {
       .is_some_and(|values| values.contains(&value))
   }
 
+  /// The shipped history, shared by the checks that hold it at the same time.
+  /// Unpacked it takes about 80 MB, so it is freed with the last of them.
   #[must_use]
-  pub fn embedded() -> &'static Self {
-    static INDEX: OnceLock<VdataHistoryIndex> = OnceLock::new();
-    INDEX.get_or_init(|| {
+  pub fn embedded() -> Arc<Self> {
+    static INDEX: Mutex<Weak<VdataHistoryIndex>> = Mutex::new(Weak::new());
+    let mut shared = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(index) = shared.upgrade() {
+      return index;
+    }
+    let index = Arc::new(
       Self::from_bytes(include_bytes!("../../assets/vdata-history.bin"))
-        .expect("embedded VData history index must be valid")
-    })
+        .expect("embedded VData history index must be valid"),
+    );
+    *shared = Arc::downgrade(&index);
+    index
   }
 
   pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {

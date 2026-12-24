@@ -6,6 +6,7 @@
         "title": "Deadlock Mod Manager",
         "width": 1440,
         "height": 900,
+        "backgroundColor": "#110f0e",
         "decorations": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,

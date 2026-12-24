@@ -90,11 +90,7 @@ pub fn on_second_instance(app_handle: &AppHandle, argv: Vec<String>, _cwd: Strin
         log::error!("[DeepLink] Failed to handle deep link from single instance: {e}");
       }
 
-      if let Some(window) = app_handle.get_webview_window("main") {
-        let _ = window.set_focus();
-        let _ = window.show();
-        let _ = window.unminimize();
-      } else {
+      if !crate::main_window::show(app_handle) {
         log::warn!("[DeepLink] Could not find main window to focus");
       }
     }

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { load } from "@tauri-apps/plugin-store";
+import { migrateBackground, removeUnusedBackgrounds } from "./app-background";
 import { downloadManager } from "./download/manager";
 import { applySegmentedDownloadsSetting } from "./download/segmented-downloads";
 import { setPluginRuntimeEnabled } from "./external-plugins";
@@ -42,37 +43,29 @@ const bootstrapApplication = async (): Promise<ApplicationBootstrap> => {
   await load(runtime.stateStorePath, { autoSave: true, defaults: {} });
   await usePersistedStore.persist.rehydrate();
   const storage = await storageReady();
-  const {
-    hasCompletedOnboarding,
-    blockActionsWhileGameRunning,
-    segmentedDownloads,
-    minimizeToTray,
-    closeToTray,
-  } = usePersistedStore.getState();
+  await setPluginRuntimeEnabled(
+    storage.ok && isFeatureEnabled(usePersistedStore.getState(), "plugins"),
+  );
 
   logger
     .withMetadata({
-      hasCompletedOnboarding,
+      hasCompletedOnboarding:
+        usePersistedStore.getState().hasCompletedOnboarding,
       runtimeMode: runtime.mode,
       storageReady: storage.ok,
     })
     .info("Persisted store hydration completed");
 
-  // Backend requests read both of these, so they come before anything that can
-  // send one.
+  await initializeApiUrl(getRuntimeServiceOrigin(runtime, "dmmApi"));
+  const {
+    blockActionsWhileGameRunning,
+    closeToTray,
+    minimizeToTray,
+    segmentedDownloads,
+  } = usePersistedStore.getState();
+  // Each sets its own backend state, and downloads start only after all of them.
   await Promise.all([
-    initializeApiUrl(getRuntimeServiceOrigin(runtime, "dmmApi")),
     syncProxyConfigToBackend(),
-  ]);
-  void invoke("refresh_policy_manifest").catch((error) => {
-    logger
-      .withError(error)
-      .warn("Policy refresh failed; keeping the last cached policy");
-  });
-  await Promise.all([
-    setPluginRuntimeEnabled(
-      storage.ok && isFeatureEnabled(usePersistedStore.getState(), "plugins"),
-    ),
     // The backend starts enforced, so a failed sync leaves the guard on.
     applyGameGuardSetting(blockActionsWhileGameRunning).catch((error) => {
       logger.withError(error).warn("Failed to sync the game guard setting");
@@ -87,8 +80,19 @@ const bootstrapApplication = async (): Promise<ApplicationBootstrap> => {
     applyTrayBehavior({ minimizeToTray, closeToTray }).catch((error) => {
       logger.withError(error).warn("Failed to sync the tray settings");
     }),
-    downloadManager.init(),
+    // Settings that were recovered or could not be read may have lost the
+    // reference to an image still in use.
+    storage.ok && !recovery && usePersistedStore.persist.hasHydrated()
+      ? removeUnusedBackgrounds()
+      : undefined,
   ]);
+  if (storage.ok) void migrateBackground();
+  void invoke("refresh_policy_manifest").catch((error) => {
+    logger
+      .withError(error)
+      .warn("Policy refresh failed; keeping the last cached policy");
+  });
+  await downloadManager.init();
   // Tauri saves the store on exit with whatever writes have reached it.
   void getCurrentWindow().onCloseRequested(async (event) => {
     await flushPendingWrites();

@@ -19,6 +19,8 @@ type UseSearchProps<T> = {
   data: T[];
   keys: FuseOptionKey<T>[];
   queryState?: SearchQueryState;
+  /** The query only changes once typing pauses, so it is searched right away. */
+  settled?: boolean;
 };
 
 /**
@@ -100,10 +102,12 @@ export const useSearch = <T = LocalMod>({
   data,
   keys,
   queryState,
+  settled = false,
 }: UseSearchProps<T>) => {
   const searchQueryState = useSearchQueryState(queryState);
   const { query, sortType } = searchQueryState;
   const debouncedQuery = useDebouncedValue(query, 300);
+  const searchedQuery = settled ? query : debouncedQuery;
 
   const fuseCacheRef = useRef<{
     data: T[];
@@ -143,10 +147,7 @@ export const useSearch = <T = LocalMod>({
     [getFuse, data, sortType],
   );
 
-  const results = useMemo(
-    () => search(debouncedQuery),
-    [search, debouncedQuery],
-  );
+  const results = useMemo(() => search(searchedQuery), [search, searchedQuery]);
 
   return {
     ...searchQueryState,

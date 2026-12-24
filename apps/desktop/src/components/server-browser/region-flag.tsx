@@ -1,5 +1,7 @@
 import { GlobeIcon, HouseIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+// oxlint-disable-next-line import/no-unassigned-import
+import "flag-icons/css/flag-icons.min.css";
 
 // Region id -> ISO 3166-1 alpha-2 for `flag-icons`; multi-country regions pick an anchor.
 const REGION_TO_ISO: Record<string, string> = {

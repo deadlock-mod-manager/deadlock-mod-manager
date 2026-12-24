@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -14,9 +13,9 @@ import {
   LaunchFixDialog,
   type LaunchFixChoice,
 } from "@/components/mod-health/launch-fix-dialog";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { CompatibilityReviewDialog } from "@/components/my-mods/compatibility-review-dialog";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 
 type ReviewOptions = { launchAfterApply?: boolean };
 
@@ -57,14 +56,7 @@ export function CompatibilityReviewProvider({
   const activeRequest = useRef<ReviewRequest | null>(null);
   const activeFixRequest = useRef<LaunchFixRequest | null>(null);
   const nextId = useRef(0);
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would drift out of phase and double the process scans.
-  const game = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    enabled: !!gamePath && !!request,
-    staleTime: 5000,
-  });
+  const game = useGameRunningQuery(!!gamePath && !!request);
 
   const finish = useCallback((requestId: number, applied: boolean) => {
     if (activeRequest.current?.id !== requestId) return;

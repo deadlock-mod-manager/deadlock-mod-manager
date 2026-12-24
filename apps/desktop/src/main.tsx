@@ -1,6 +1,6 @@
 // oxlint-disable import/no-unassigned-import
 import { QueryClientProvider } from "@tanstack/react-query";
-import React, { lazy, type ReactNode, Suspense } from "react";
+import React, { type ReactNode, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import App from "./app";
@@ -9,42 +9,41 @@ import { useExperimentalFeature } from "./hooks/use-experimental-feature";
 import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
 import type { OptionalFeature } from "./lib/features";
+import {
+  Author,
+  Collection,
+  Contributors,
+  Crosshairs,
+  CustomSettings,
+  Debug,
+  DebugViewer,
+  Downloads,
+  Experimental,
+  ExternalPluginPage,
+  GetMaps,
+  ManagePlugins,
+  Mod,
+  ModPages,
+  ModSources,
+  Modding,
+  Performance,
+  PluginEntry,
+  ServerPicker,
+  Servers,
+  Skins,
+  SourcePage,
+  Squads,
+  Stats,
+  StatsMatch,
+  preloadCommonPages,
+} from "./lazy-pages";
 import Dashboard from "./pages/dashboard";
-import Downloads from "./pages/downloads";
-import { ModPages } from "./pages/mod-pages";
-import { GetMaps } from "./pages/mods";
+
 import Splash from "./pages/splash";
-import "flag-icons/css/flag-icons.min.css";
 import "./index.css";
 import "./lib/i18n";
 import { initializeApplication } from "./lib/application-bootstrap";
 
-const Author = lazy(() => import("./pages/author"));
-const Collection = lazy(() => import("./pages/collection"));
-const Crosshairs = lazy(() => import("./pages/crosshairs"));
-const Debug = lazy(() => import("./pages/debug"));
-const Experimental = lazy(() => import("./pages/experimental"));
-const DebugViewer = lazy(() =>
-  import("./pages/debug-viewer").then((module) => ({
-    default: module.DebugViewer,
-  })),
-);
-const Contributors = lazy(() => import("./pages/contributors"));
-const Modding = lazy(() => import("./pages/modding"));
-const Mod = lazy(() => import("./pages/mod"));
-const Performance = lazy(() => import("./pages/performance"));
-const ExternalPluginPage = lazy(() => import("./pages/external-plugin"));
-const PluginEntry = lazy(() => import("./pages/plugin"));
-const ManagePlugins = lazy(() => import("./pages/plugins-manage"));
-const Servers = lazy(() => import("./pages/servers"));
-const ServerPicker = lazy(() => import("./pages/server-picker"));
-const CustomSettings = lazy(() => import("./pages/settings"));
-const Skins = lazy(() => import("./pages/skins"));
-const SourcePage = lazy(() => import("./pages/source"));
-const ModSources = lazy(() => import("./pages/sources"));
-const Squads = lazy(() => import("./pages/squads"));
-const Stats = lazy(() => import("./pages/stats"));
-const StatsMatch = lazy(() => import("./pages/stats-match"));
 const application = await initializeApplication();
 
 const MapsRouteGate = () => {
@@ -201,3 +200,5 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+
+preloadCommonPages();

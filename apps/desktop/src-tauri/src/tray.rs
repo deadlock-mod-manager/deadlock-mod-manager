@@ -2,10 +2,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Manager, WebviewWindow, Window, WindowEvent};
+use tauri::{Manager, WebviewWindow};
 
-use crate::app_runtime::{AppHandle, AppRuntime, show_main_window};
+use crate::app_runtime::{AppHandle, AppRuntime};
 use crate::errors::Error;
+use crate::main_window;
 
 const TRAY_ID: &str = "main";
 const MAIN_WINDOW: &str = "main";
@@ -47,7 +48,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     .menu(&menu)
     .show_menu_on_left_click(false)
     .on_menu_event(|app, event| match event.id().as_ref() {
-      MENU_SHOW => show_main_window(app),
+      MENU_SHOW => {
+        main_window::show(app);
+      }
       MENU_QUIT => quit(app),
       _ => {}
     })
@@ -58,7 +61,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         ..
       } = event
       {
-        show_main_window(tray.app_handle());
+        main_window::show(tray.app_handle());
       }
     });
   if let Some(icon) = app.default_window_icon() {
@@ -99,16 +102,9 @@ pub fn hide_to_tray_on_close(window: WebviewWindow<AppRuntime>) -> bool {
   if QUITTING.load(Ordering::Relaxed) || !CLOSE_TO_TRAY.load(Ordering::Relaxed) {
     return false;
   }
-  window.hide().is_ok()
+  main_window::hide(&window)
 }
 
-pub fn handle_window_event(window: &Window<AppRuntime>, event: &WindowEvent) {
-  if window.label() != MAIN_WINDOW || !MINIMIZE_TO_TRAY.load(Ordering::Relaxed) {
-    return;
-  }
-  if let WindowEvent::Resized(_) = event
-    && window.is_minimized().unwrap_or(false)
-  {
-    let _ = window.hide();
-  }
+pub fn minimizes_to_tray() -> bool {
+  MINIMIZE_TO_TRAY.load(Ordering::Relaxed)
 }

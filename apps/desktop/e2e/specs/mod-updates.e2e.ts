@@ -11,7 +11,7 @@ import {
   reliabilityFixture,
   assertReliabilityDisk,
 } from "../support/reliability-fixtures";
-import { navigate, waitForClickable } from "../support/ui";
+import { navigate, waitForClickable, storeCard } from "../support/ui";
 
 const { PRIMARY, RENAMED_FILE, VERSIONED_FILE, readReliabilityState } =
   reliabilityFixture;
@@ -20,7 +20,7 @@ const toast = (text: string) =>
 const modCard = () => $(`[data-library-mod="${PRIMARY.id}"]`);
 const openPrimary = async () => {
   await navigate("mods");
-  const title = `[title="${PRIMARY.name}"]`;
+  const title = storeCard(PRIMARY.name);
   await waitForClickable(title);
   await $(title).click();
 };

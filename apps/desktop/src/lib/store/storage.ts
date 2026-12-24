@@ -8,9 +8,9 @@ let stateStorePath = STORE_NAME;
 // Persist supplies whole-state snapshots; overlapping IPC lookups can otherwise
 // let an older snapshot overwrite a newer one.
 let pendingWrite: Promise<void> = Promise.resolve();
-// A rebuilt but equal field makes a snapshot repeat the previous one. Writing
-// each repeat backs up the queue, and closing the window then saves whatever
-// reached the store, which can be several state changes old.
+// A snapshot can repeat the previous one. Writing each repeat backs up the
+// queue, and closing the window then saves whatever reached the store, which can
+// be several state changes old.
 const lastQueued = new Map<string, string>();
 // A newer snapshot of the same key replaces a write that is still waiting at the
 // end of the queue instead of queuing another whole-state write.

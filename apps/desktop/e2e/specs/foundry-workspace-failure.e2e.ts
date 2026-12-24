@@ -103,7 +103,11 @@ describe("Foundry workspace preparation failure", () => {
         await observeUntil(
           "The revert is recorded",
           () => readFoundryJournals(root),
-          (journals) => !journals.edits.includes(FOUNDRY_TEXTURE),
+          (journals) =>
+            !journals.edits.includes(FOUNDRY_TEXTURE) &&
+            !journals.paint.some(
+              (entry) => entry.entryPath === FOUNDRY_TEXTURE,
+            ),
         );
         await expect(revert()).toBeDisabled();
       },
