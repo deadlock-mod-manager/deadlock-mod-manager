@@ -308,7 +308,7 @@ fn walk_animation(
   if model_closure && provider.mod_id.is_some() {
     return false;
   }
-  let Ok(node) = animation_node_cache::decode(&bytes, &path) else {
+  let Ok(node) = animation_node_cache::decode(&bytes, &path, provider.mod_id.is_some()) else {
     visiting.remove(&path);
     return false;
   };

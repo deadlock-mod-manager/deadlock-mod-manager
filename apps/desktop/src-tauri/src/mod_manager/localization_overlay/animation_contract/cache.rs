@@ -9,7 +9,7 @@ use std::{
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ENTRIES: usize = 2048;
 
-type Key = (String, [u8; 32]);
+type Key = (String, [u8; 32], bool);
 
 #[derive(Default)]
 struct NodeCache {
@@ -78,19 +78,24 @@ impl NodeCache {
   }
 }
 
-pub(in crate::mod_manager::localization_overlay) fn decode(bytes: &[u8], path: &str) -> NodeResult {
+pub(in crate::mod_manager::localization_overlay) fn decode(
+  bytes: &[u8],
+  path: &str,
+  check_poses: bool,
+) -> NodeResult {
   static CACHE: OnceLock<Mutex<NodeCache>> = OnceLock::new();
   // Parsing depends on the resource type and exact bytes, not its provider.
   // The caller resolves the effective resource again on every analysis.
   let key = (
     path.rsplit('.').next().unwrap_or_default().to_owned(),
     Sha256::digest(bytes).into(),
+    check_poses,
   );
   let cache = CACHE.get_or_init(|| Mutex::new(NodeCache::default()));
   if let Some(result) = cache.lock().ok().and_then(|mut cache| cache.get(&key)) {
     return result;
   }
-  let result = decode_node(bytes, path);
+  let result = decode_node(bytes, path, check_poses);
   if let Ok(mut cache) = cache.lock() {
     cache.insert(key, result.clone());
   }
@@ -113,18 +118,18 @@ mod tests {
       ("m_trackCompressionSettings".into(), Kv3Value::Array(vec![])),
     ]);
     assert!(matches!(
-      decode(&bytes, "test.vnmclip_c"),
+      decode(&bytes, "test.vnmclip_c", false),
       Ok(Node::Clip {
         tracks: Some(0),
         ..
       })
     ));
     assert!(matches!(
-      decode(&bytes, "test.vnmgraph_c"),
+      decode(&bytes, "test.vnmgraph_c", false),
       Ok(Node::Graph { .. })
     ));
     assert!(matches!(
-      decode(&bytes, "renamed.vnmclip_c"),
+      decode(&bytes, "renamed.vnmclip_c", false),
       Ok(Node::Clip {
         tracks: Some(0),
         ..
@@ -138,6 +143,7 @@ mod tests {
       (
         "vnmclip_c".into(),
         Sha256::digest(index.to_le_bytes()).into(),
+        false,
       )
     };
     let mut cache = NodeCache::default();

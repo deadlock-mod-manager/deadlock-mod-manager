@@ -322,6 +322,28 @@ impl VpkArchive {
         self.read_entry(entry)
     }
 
+    /// Check that all of an entry's data is in its archive file, without reading it.
+    pub fn check_entry(&self, entry_path: &str) -> Result<()> {
+        if self.overlay_path(entry_path).is_some() {
+            return Ok(());
+        }
+        let key = entry_key(entry_path);
+        let Some(entry) = self
+            .entry_index
+            .get(&key)
+            .and_then(|index| self.entries.get(*index))
+        else {
+            return match self.fallback_for(entry_path) {
+                Some(archive) => archive.check_entry(entry_path),
+                None => Err(Source2Error::EntryNotFound(entry_path.to_string())),
+            };
+        };
+        if entry.entry_length > 0 {
+            self.open_payload(entry)?;
+        }
+        Ok(())
+    }
+
     /// Reject oversized preview assets before allocating their archive payload.
     pub fn extract_entry_limited(&self, entry_path: &str, max_bytes: usize) -> Result<Vec<u8>> {
         let result = self.extract_entry_limited_inner(entry_path, max_bytes);

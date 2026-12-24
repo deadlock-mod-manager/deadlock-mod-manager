@@ -88,6 +88,7 @@ pub(super) fn mixed_animation_dependencies(
     let Some((provider, bytes)) = resources.resolve(&path)? else {
       continue;
     };
+    let from_mod = provider.mod_id.is_some();
     if let Some(mod_id) = provider.mod_id.filter(|id| id != &owner.mod_id) {
       let expected = resources.standalone_bytes(owner, &path)?;
       if expected
@@ -106,7 +107,7 @@ pub(super) fn mixed_animation_dependencies(
     }
     // Graphs and clips reuse the lightweight cached animation node metadata.
     if (path.ends_with(".vnmgraph_c") || path.ends_with(".vnmclip_c"))
-      && let Ok(node) = animation_node_cache::decode(&bytes, &path)
+      && let Ok(node) = animation_node_cache::decode(&bytes, &path, from_mod)
     {
       match node {
         Node::Graph { skeleton, children } => {

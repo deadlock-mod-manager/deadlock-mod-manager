@@ -97,19 +97,15 @@ impl Checker<'_> {
     {
       return Err(IssueKind::NotChecked);
     }
-    let original;
-    let bytes = if let Some(bytes) = self.repaired.get(path) {
-      *bytes
-    } else {
-      original = self
-        .resources
-        .resolve(path)
-        .map_err(|_| IssueKind::UnreadableResource)?
-        .ok_or(IssueKind::MissingResource)?
-        .1;
-      original.as_slice()
-    };
-    cache::decode(bytes, path)
+    if let Some(bytes) = self.repaired.get(path) {
+      return cache::decode(bytes, path, true);
+    }
+    let (provider, bytes) = self
+      .resources
+      .resolve(path)
+      .map_err(|_| IssueKind::UnreadableResource)?
+      .ok_or(IssueKind::MissingResource)?;
+    cache::decode(&bytes, path, provider.mod_id.is_some())
   }
 
   fn model(
@@ -444,9 +440,15 @@ pub(super) fn analyze(
     .collect()
 }
 
-fn decode_node(bytes: &[u8], path: &str) -> NodeResult {
-  let value = compiled_resource::decode_value_without_blobs(bytes, path)
-    .map_err(|_| IssueKind::UnreadableResource)?;
+/// `check_poses` also decompresses the pose data, which takes longer. The
+/// game's own files don't need it.
+fn decode_node(bytes: &[u8], path: &str, check_poses: bool) -> NodeResult {
+  let value = if check_poses {
+    compiled_resource::decode_value(bytes, path)
+  } else {
+    compiled_resource::decode_value_without_blobs(bytes, path)
+  }
+  .map_err(|_| IssueKind::UnreadableResource)?;
   if path.ends_with(".vnmskel_c") {
     if !valid_skeleton(
       &value,

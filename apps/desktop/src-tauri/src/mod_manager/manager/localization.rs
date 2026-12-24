@@ -619,8 +619,14 @@ impl ModManager {
     key: LocalizationOverlayPlanKey,
     plan: LocalizationOverlayPlan,
   ) -> Result<(), Error> {
+    let record_health = |analysis: &LocalizationOverlayAnalysis| {
+      if let Err(error) = self.record_launch_health(profile_folder, analysis) {
+        log::warn!("Could not record mod health from the launch analysis: {error}");
+      }
+    };
     let resolutions = if requires_review(&plan.analysis) {
       let Some(resolutions) = self.reviewed_resolutions(&plan, &key)? else {
+        record_health(&plan.analysis);
         // The review dialog analyzes the same inputs next; hand it this plan.
         self
           .localization_overlay_plan_cache
@@ -637,9 +643,7 @@ impl ModManager {
     let mut recorded_analysis = plan.analysis.clone();
     recorded_analysis.data_repairs = result.data_repairs.clone();
     recorded_analysis.data_warnings = result.data_warnings.clone();
-    if let Err(error) = self.record_launch_health(profile_folder, &recorded_analysis) {
-      log::warn!("Could not record mod health from the launch analysis: {error}");
-    }
+    record_health(&recorded_analysis);
     Ok(())
   }
 

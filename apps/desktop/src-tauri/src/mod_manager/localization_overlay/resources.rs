@@ -1,6 +1,9 @@
-use super::{LocalizationModInput, normalize_path};
+use super::{LocalizationModInput, mod_file_damage, normalize_path};
 use crate::errors::Error;
-use source2_model::vpk_extract::{VpkArchive, normalize_resource_path};
+use source2_model::{
+  Source2Error,
+  vpk_extract::{VpkArchive, normalize_resource_path},
+};
 use std::{
   cell::RefCell,
   collections::{BTreeMap, HashMap, HashSet, VecDeque},
@@ -349,6 +352,16 @@ impl ResourceSnapshot {
       .transpose()
   }
 
+  /// Why a mod's file can't be read in full, found without reading it. Game
+  /// files are trusted.
+  pub(super) fn damage(&self, provider: &Provider) -> Result<Option<Source2Error>, Error> {
+    if provider.mod_id.is_none() {
+      return Ok(None);
+    }
+    let check = self.archive(&provider.archive).check_entry(&provider.entry);
+    Ok(mod_file_damage(check, &provider.archive, &provider.entry)?.err())
+  }
+
   /// The dependency this mod would load on its own, using its own VPK order.
   pub(super) fn standalone_bytes(
     &self,
@@ -473,6 +486,11 @@ pub(super) mod tests {
     let path = root.join(format!("{name}_dir.vpk"));
     super::super::pack_directory(&source, &path).unwrap();
     path
+  }
+
+  pub(in crate::mod_manager::localization_overlay) fn cut_last_byte(vpk: &Path) {
+    let file = fs::OpenOptions::new().write(true).open(vpk).unwrap();
+    file.set_len(file.metadata().unwrap().len() - 1).unwrap();
   }
 
   #[test]

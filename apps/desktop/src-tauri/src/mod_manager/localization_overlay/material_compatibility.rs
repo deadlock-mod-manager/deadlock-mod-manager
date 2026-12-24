@@ -3,7 +3,7 @@
 //! shader interfaces before publishing any assets from a recipe.
 use super::{
   asset_compatibility::{AssetRepair, AssetWarning, RepairKind, WarningKind},
-  resources::ResourceSnapshot,
+  resources::{Provider, ResourceSnapshot},
 };
 use crate::errors::Error;
 use sha2::{Digest, Sha256};
@@ -121,6 +121,7 @@ fn inspect_materials(
   scope: &super::repair_scope::RepairScope,
   warnings: &mut Vec<AssetWarning>,
 ) -> Result<(), Error> {
+  let mut textures = BTreeMap::new();
   for path in resources
     .mod_paths()
     .filter(|path| path.ends_with(".vmat_c") && minion_glow::source_role(path).is_none())
@@ -139,20 +140,7 @@ fn inspect_materials(
     let Some((provider, bytes)) = resources.resolve(path)? else {
       continue;
     };
-    let mut add = |kind, detail| {
-      warnings.push(AssetWarning {
-        mod_id: provider.mod_id.clone().unwrap_or_default(),
-        source_vpk: provider
-          .archive
-          .file_name()
-          .unwrap_or_default()
-          .to_string_lossy()
-          .into_owned(),
-        file_path: path.clone(),
-        kind,
-        detail,
-      })
-    };
+    let mut add = |kind, detail| warnings.push(warning(&provider, path, kind, detail));
     let source = match edit::decode(&bytes) {
       Ok((value, _, _)) => value,
       Err(error) => {
@@ -189,15 +177,45 @@ fn inspect_materials(
     match edit::references(&bytes) {
       Ok(references) => {
         for (_, name) in references {
-          if resources.provider(&name).is_none() {
-            add(WarningKind::MissingResource, name);
+          match resources.provider(&name) {
+            Some(texture) => {
+              textures.insert(super::normalize_path(&texture.entry), texture);
+            }
+            None => add(WarningKind::MissingResource, name),
           }
         }
       }
       Err(error) => add(WarningKind::UnreadableResource, error.to_string()),
     }
   }
+  // Several materials can share a texture, and another mod can supply it.
+  for (path, texture) in &textures {
+    if texture
+      .mod_id
+      .as_deref()
+      .is_some_and(|id| scope.includes_mod(id))
+      && let Some(error) = resources.damage(texture)?
+    {
+      let kind = WarningKind::UnreadableResource;
+      warnings.push(warning(texture, path, kind, error.to_string()));
+    }
+  }
   Ok(())
+}
+
+fn warning(provider: &Provider, path: &str, kind: WarningKind, detail: String) -> AssetWarning {
+  AssetWarning {
+    mod_id: provider.mod_id.clone().unwrap_or_default(),
+    source_vpk: provider
+      .archive
+      .file_name()
+      .unwrap_or_default()
+      .to_string_lossy()
+      .into_owned(),
+    file_path: path.to_owned(),
+    kind,
+    detail,
+  }
 }
 
 fn invalid(error: impl std::fmt::Display) -> Error {
@@ -273,8 +291,16 @@ fn validate_dependencies(resources: &ResourceSnapshot, assets: &Assets) -> Resul
       let Some(compiled) = super::resources::resource_path(&name) else {
         return Err(invalid(format!("{path} has invalid resource path {name}")));
       };
-      if !assets.contains_key(&compiled) && resources.provider(&compiled).is_none() {
-        return Err(invalid(format!("{path} requires missing resource {name}")));
+      if assets.contains_key(&compiled) {
+        continue;
+      }
+      let provider = resources
+        .provider(&compiled)
+        .ok_or_else(|| invalid(format!("{path} requires missing resource {name}")))?;
+      if let Some(error) = resources.damage(&provider)? {
+        return Err(invalid(format!(
+          "{path} requires unreadable resource {name}: {error}"
+        )));
       }
     }
   }

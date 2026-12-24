@@ -783,6 +783,14 @@ impl LocalizationOverlayPlan {
           .and_then(|name| name.to_str())
           .unwrap_or("unknown.vpk")
           .to_string();
+        let unreadable =
+          |path: &str, what: &str, error: &Source2Error| asset_compatibility::AssetWarning {
+            mod_id: mod_input.mod_id.clone(),
+            source_vpk: source_name.clone(),
+            file_path: normalize_path(path),
+            kind: asset_compatibility::WarningKind::UnreadableResource,
+            detail: format!("Failed to extract {what} from VPK: {error}"),
+          };
         let mut localization_paths = Vec::new();
         let mut compiled_paths = Vec::new();
         let mut skeleton_paths = Vec::new();
@@ -849,13 +857,7 @@ impl LocalizationOverlayPlan {
                 vpk_path.display(),
                 mod_input.mod_id
               );
-              extract_warnings.push(asset_compatibility::AssetWarning {
-                mod_id: mod_input.mod_id.clone(),
-                source_vpk: source_name.clone(),
-                file_path: normalize_path(&file_path),
-                kind: asset_compatibility::WarningKind::UnreadableResource,
-                detail: format!("Failed to extract mesh from VPK: {error}"),
-              });
+              extract_warnings.push(unreadable(&file_path, "mesh", &error));
               continue;
             }
           };
@@ -878,13 +880,7 @@ impl LocalizationOverlayPlan {
                 vpk_path.display(),
                 mod_input.mod_id
               );
-              extract_warnings.push(asset_compatibility::AssetWarning {
-                mod_id: mod_input.mod_id.clone(),
-                source_vpk: source_name.clone(),
-                file_path: normalize_path(&file_path),
-                kind: asset_compatibility::WarningKind::UnreadableResource,
-                detail: format!("Failed to extract model from VPK: {error}"),
-              });
+              extract_warnings.push(unreadable(&file_path, "model", &error));
               continue;
             }
           };
@@ -908,13 +904,7 @@ impl LocalizationOverlayPlan {
                 vpk_path.display(),
                 mod_input.mod_id
               );
-              extract_warnings.push(asset_compatibility::AssetWarning {
-                mod_id: mod_input.mod_id.clone(),
-                source_vpk: source_name.clone(),
-                file_path: normalize_path(&file_path),
-                kind: asset_compatibility::WarningKind::UnreadableResource,
-                detail: format!("Failed to extract animation skeleton from VPK: {error}"),
-              });
+              extract_warnings.push(unreadable(&file_path, "animation skeleton", &error));
               continue;
             }
           };
@@ -933,12 +923,17 @@ impl LocalizationOverlayPlan {
           let bytes = match extract_mod_entry(archive, vpk_path, &file_path)? {
             Ok(bytes) => bytes,
             Err(error) => {
-              // Preserve priority order with empty bytes so compile_source marks this
-              // entry unreadable and shadows lower-priority mods if this copy wins.
               log::warn!(
                 "Failed to extract {file_path} from {}: {error}",
                 vpk_path.display()
               );
+              // Tables the game doesn't ship are never compiled, so report them here.
+              if !resources.has_game_resource(&file_path) {
+                extract_warnings.push(unreadable(&file_path, "game data", &error));
+                continue;
+              }
+              // Preserve priority order with empty bytes so compile_source marks this
+              // entry unreadable and shadows lower-priority mods if this copy wins.
               Vec::new()
             }
           };
@@ -1600,13 +1595,18 @@ fn extract_mod_entry(
   vpk_path: &Path,
   file_path: &str,
 ) -> Result<Result<Vec<u8>, Source2Error>, Error> {
+  mod_file_damage(archive.extract_entry(file_path), vpk_path, file_path)
+}
+
+fn mod_file_damage<T>(
+  result: Result<T, Source2Error>,
+  vpk_path: &Path,
+  file_path: &str,
+) -> Result<Result<T, Source2Error>, Error> {
   use std::io::ErrorKind;
-  match archive.extract_entry(file_path) {
+  match result {
     Err(Source2Error::Io(error))
-      if !matches!(
-        error.kind(),
-        ErrorKind::NotFound | ErrorKind::UnexpectedEof
-      ) =>
+      if !matches!(error.kind(), ErrorKind::NotFound | ErrorKind::UnexpectedEof) =>
     {
       Err(Error::ModInvalid(format!(
         "Failed to extract {file_path} from {}: {error}",
@@ -3655,18 +3655,25 @@ pub(crate) mod tests {
 
   pub(crate) fn compiled_resource(rows: Vec<(String, Kv3Value)>) -> Vec<u8> {
     let payload = kv3::encode(&Kv3Value::Object(rows), &kv3::Format([0; 16]));
-    let payload_offset = 32usize;
-    let total_len = payload_offset + payload.len();
-    let mut bytes = vec![0u8; total_len];
-    bytes[0..4].copy_from_slice(&u32::try_from(total_len).unwrap().to_le_bytes());
+    resource_from_blocks(&[(*b"DATA", payload)])
+  }
+
+  pub(crate) fn resource_from_blocks(blocks: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
+    let mut bytes = vec![0u8; 16 + blocks.len() * 12];
     bytes[4..6].copy_from_slice(&12u16.to_le_bytes());
-    bytes[6..8].copy_from_slice(&0u16.to_le_bytes());
     bytes[8..12].copy_from_slice(&8u32.to_le_bytes());
-    bytes[12..16].copy_from_slice(&1u32.to_le_bytes());
-    bytes[16..20].copy_from_slice(b"DATA");
-    bytes[20..24].copy_from_slice(&12u32.to_le_bytes());
-    bytes[24..28].copy_from_slice(&u32::try_from(payload.len()).unwrap().to_le_bytes());
-    bytes[payload_offset..].copy_from_slice(&payload);
+    bytes[12..16].copy_from_slice(&u32::try_from(blocks.len()).unwrap().to_le_bytes());
+    for (index, (kind, data)) in blocks.iter().enumerate() {
+      let row = 16 + index * 12;
+      bytes.resize(bytes.len().next_multiple_of(16), 0);
+      let relative = u32::try_from(bytes.len() - (row + 4)).unwrap();
+      bytes[row..row + 4].copy_from_slice(kind);
+      bytes[row + 4..row + 8].copy_from_slice(&relative.to_le_bytes());
+      bytes[row + 8..row + 12].copy_from_slice(&u32::try_from(data.len()).unwrap().to_le_bytes());
+      bytes.extend_from_slice(data);
+    }
+    let total_len = u32::try_from(bytes.len()).unwrap();
+    bytes[0..4].copy_from_slice(&total_len.to_le_bytes());
     bytes
   }
 
@@ -3849,6 +3856,28 @@ pub(crate) mod tests {
     // A directory in its place is refused by the system, like a locked file.
     fs::create_dir(&path).unwrap();
     assert!(extract_mod_entry(&archive, &path, model).is_err());
+  }
+
+  #[test]
+  fn a_mod_only_table_cut_off_in_its_archive_is_reported() {
+    let temp = tempfile::tempdir().unwrap();
+    let citadel = temp.path().join("citadel");
+    fs::create_dir_all(&citadel).unwrap();
+    let table = "scripts/custom.vdata_c";
+    let vpk = pack_vdata_at(temp.path(), "mod", table, vec![("row".into(), stat(1))]);
+    resources::tests::cut_last_byte(&vpk);
+    let mods = [LocalizationModInput {
+      mod_id: "mod".into(),
+      vpks: vec![vpk],
+    }];
+    let plan = LocalizationOverlayPlan::build(&citadel, &mods).unwrap();
+    let warnings = &plan.analysis.asset_warnings;
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].file_path, table);
+    assert_eq!(
+      warnings[0].kind,
+      asset_compatibility::WarningKind::UnreadableResource
+    );
   }
 
   #[test]
