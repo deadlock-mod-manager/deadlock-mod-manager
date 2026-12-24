@@ -3,7 +3,7 @@ use log;
 use std::collections::HashMap;
 use std::fs;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 /// How far an archive may expand. Archives come from remote sites, so a small
@@ -14,6 +14,10 @@ const MAX_EXPANSION_RATIO: u64 = 100;
 /// never trips the ratio.
 const MIN_EXTRACTED_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+/// `unrar` holds a whole file in memory. No VPK can address more than this.
+/// On Windows it also holds the file's NTFS streams. The file's header doesn't
+/// count those, so this limit doesn't cover them.
+const MAX_RAR_FILE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 
 pub(super) fn extraction_budget(archive_size: u64) -> u64 {
   archive_size
@@ -162,19 +166,41 @@ impl ArchiveExtractor {
 
     while let Some(header) = archive.read_header()? {
       archive = if header.entry().is_file() {
-        // unrar writes the file itself and stops at the unpacked size it
-        // declares, so the budget is charged from the header.
+        let name = header.entry().filename.to_string_lossy().into_owned();
+        let size = header.entry().unpacked_size;
+        let has_link_attributes = has_link_attributes(header.entry().file_attr);
+        if size > remaining.min(MAX_RAR_FILE_BYTES) {
+          return Err(too_large().into());
+        }
+        let destination = self.sanitize_path(&name, output_dir)?;
+
+        // `extract_to` also writes the links and NTFS streams an archive
+        // describes, at paths `sanitize_path` never sees. `read` writes
+        // nothing, leaves links empty and adds stream bytes after the file's.
+        let (mut data, next) = header.read()?;
         remaining = remaining
-          .checked_sub(header.entry().unpacked_size)
+          .checked_sub(data.len() as u64)
           .ok_or_else(too_large)?;
-        let destination =
-          self.sanitize_path(&header.entry().filename.to_string_lossy(), output_dir)?;
+        if (data.len() as u64) < size || (data.is_empty() && has_link_attributes) {
+          return Err(Error::ModExtractionFailed(format!(
+            "'{name}' is incomplete or stored as a link. Extract the archive with another program, then add the files."
+          )));
+        }
+        data.truncate(size as usize);
 
         if let Some(parent) = destination.parent() {
           fs::create_dir_all(parent)?;
         }
+        let mut file = File::create(&destination)?;
+        // Windows opens a device instead of a file for names such as `NUL`.
+        if !file.metadata().is_ok_and(|metadata| metadata.is_file()) {
+          return Err(Error::UnauthorizedPath(format!(
+            "Archive contains a reserved file name: {name}"
+          )));
+        }
+        file.write_all(&data)?;
 
-        header.extract_to(&destination)?
+        next
       } else {
         header.skip()?
       };
@@ -231,7 +257,7 @@ impl ArchiveExtractor {
 
   /// Validate that all extracted files are within the expected output directory. Entry names
   /// are already checked before each write, so this only catches links an extraction library
-  /// creates on its own, which today means `unrar`. It runs for every format so a format added
+  /// creates on its own, which none does today. It runs for every format so a format added
   /// later is covered by default.
   fn validate_extracted_files(&self, output_dir: &Path) -> Result<(), Error> {
     let canonical_output = output_dir
@@ -314,6 +340,23 @@ pub(super) fn relative_entry_path(entry_name: &str) -> Result<PathBuf, Error> {
 /// Zip marks a directory entry only by its trailing slash.
 pub(super) fn is_zip_directory(entry_name: &str) -> bool {
   entry_name.ends_with('/')
+}
+
+/// Whether a RAR entry's attributes mark a link, which can declare no data and
+/// otherwise look like an empty file. They are a Unix mode or Windows flags, and
+/// `unrar` doesn't say which.
+fn has_link_attributes(attributes: u32) -> bool {
+  const UNIX_FILE_TYPE: u32 = 0xF000;
+  const UNIX_REGULAR_FILE: u32 = 0x8000;
+  const UNIX_SYMLINK: u32 = 0xA000;
+  const WINDOWS_REPARSE_POINT: u32 = 0x400;
+
+  match attributes & UNIX_FILE_TYPE {
+    UNIX_SYMLINK => true,
+    // The reparse point flag is the setgid bit in a Unix mode.
+    UNIX_REGULAR_FILE => false,
+    _ => attributes & WINDOWS_REPARSE_POINT != 0,
+  }
 }
 
 /// Whether `component` starts with a Windows drive specifier such as `C:`.
@@ -441,6 +484,57 @@ mod tests {
     writer.finish().unwrap();
   }
 
+  /// One RAR5 block. Every number in it stays below 128, so each
+  /// variable-length integer fits in one byte.
+  fn rar_block(kind: u8, fields: &[u8], extra: &[u8], data: &[u8]) -> Vec<u8> {
+    const HAS_EXTRA_AND_DATA: u8 = 3;
+    let sizes = [extra.len() as u8, data.len() as u8];
+    let body = [&[kind, HAS_EXTRA_AND_DATA], &sizes[..], fields, extra].concat();
+    let header = [&[body.len() as u8], &body[..]].concat();
+    let mut crc = flate2::Crc::new();
+    crc.update(&header);
+    [&crc.sum().to_le_bytes(), &header[..], data].concat()
+  }
+
+  /// An entry's attributes as a variable-length integer, then 0 and the system
+  /// they come from: 0 for Windows, 1 for Unix.
+  const WINDOWS_FILE: &[u8] = &[0x20, 0, 0];
+  const WINDOWS_LINK: &[u8] = &[0xa0, 0x08, 0, 0];
+  const UNIX_SETGID_FILE: &[u8] = &[0xa4, 0x8b, 0x02, 0, 1];
+  const UNIX_LINK: &[u8] = &[0xff, 0xc3, 0x02, 0, 1];
+
+  fn rar_file(name: &str, attributes: &[u8], contents: &[u8]) -> Vec<u8> {
+    let (size, name_size) = (contents.len() as u8, [name.len() as u8]);
+    let fields = [&[0, size], attributes, &name_size, name.as_bytes()];
+    rar_block(2, &fields.concat(), &[], contents)
+  }
+
+  /// The NTFS stream record of the file before it.
+  fn rar_stream(name: &str, contents: &[u8]) -> Vec<u8> {
+    let fields = [&[0, contents.len() as u8, 0x20, 0, 0, 3], &b"STM"[..]];
+    let record = [&[name.len() as u8 + 1, 7], name.as_bytes()];
+    rar_block(3, &fields.concat(), &record.concat(), contents)
+  }
+
+  /// A link entry, which has no data of its own whatever size it declares.
+  fn rar_link(link_type: u8, name: &str, target: &str, size: u8, attributes: &[u8]) -> Vec<u8> {
+    let name_size = [name.len() as u8];
+    let fields = [&[0, size], attributes, &name_size, name.as_bytes()];
+    let target_size = target.len() as u8;
+    let record = [
+      &[target_size + 4, 5, link_type, 0, target_size],
+      target.as_bytes(),
+    ];
+    rar_block(2, &fields.concat(), &record.concat(), &[])
+  }
+
+  fn write_rar(archive_path: &Path, entries: &[Vec<u8>]) {
+    let start = rar_block(1, &[0], &[], &[]);
+    let end = rar_block(5, &[0], &[], &[]);
+    let archive = [b"Rar!\x1a\x07\x01\x00", &start[..], &entries.concat(), &end].concat();
+    std::fs::write(archive_path, archive).unwrap();
+  }
+
   /// A few hundred KB of zeros that expand past what the archive may unpack.
   #[test]
   fn stops_an_archive_that_expands_past_its_budget() {
@@ -517,6 +611,92 @@ mod tests {
       std::fs::read(output_dir.join("nested").join("readme.txt")).unwrap(),
       b"read me"
     );
+  }
+
+  #[test]
+  fn rar_ordinary_entries_still_extract() {
+    let workspace = tempfile::tempdir().unwrap();
+    let archive_path = workspace.path().join("mod.rar");
+    let output_dir = workspace.path().join("extracted");
+
+    write_rar(
+      &archive_path,
+      &[
+        rar_file("pak01_dir.vpk", WINDOWS_FILE, b"vpk contents"),
+        rar_file("nested/readme.txt", WINDOWS_FILE, b"read me"),
+        rar_file("empty.txt", UNIX_SETGID_FILE, b""),
+      ],
+    );
+
+    ArchiveExtractor::new()
+      .extract_archive(&archive_path, &output_dir)
+      .unwrap();
+
+    assert_eq!(
+      std::fs::read(output_dir.join("pak01_dir.vpk")).unwrap(),
+      b"vpk contents"
+    );
+    assert_eq!(
+      std::fs::read(output_dir.join("nested").join("readme.txt")).unwrap(),
+      b"read me"
+    );
+    assert_eq!(std::fs::read(output_dir.join("empty.txt")).unwrap(), b"");
+  }
+
+  #[test]
+  fn rar_stream_record_is_not_written_to_disk() {
+    let workspace = tempfile::tempdir().unwrap();
+    let archive_path = workspace.path().join("mod.rar");
+    let output_dir = workspace.path().join("extracted");
+
+    write_rar(
+      &archive_path,
+      &[
+        rar_file("pak01_dir.vpk", WINDOWS_FILE, b"vpk contents"),
+        rar_stream(":note/../../outside.txt", b"plain text"),
+      ],
+    );
+
+    ArchiveExtractor::new()
+      .extract_archive(&archive_path, &output_dir)
+      .unwrap();
+
+    assert!(
+      !workspace.path().join("outside.txt").exists(),
+      "stream record was written outside the output directory"
+    );
+    assert_eq!(
+      std::fs::read(output_dir.join("pak01_dir.vpk")).unwrap(),
+      b"vpk contents"
+    );
+  }
+
+  #[test]
+  fn rar_links_are_refused() {
+    let unix_symlink = rar_link(1, "pak02_dir.vpk", "pak01_dir.vpk", 0, UNIX_LINK);
+    let windows_symlink = rar_link(2, "pak02_dir.vpk", "pak01_dir.vpk", 0, WINDOWS_LINK);
+    let hard_link = rar_link(4, "pak02_dir.vpk", "pak01_dir.vpk", 12, WINDOWS_FILE);
+
+    for link in [unix_symlink, windows_symlink, hard_link] {
+      let workspace = tempfile::tempdir().unwrap();
+      let archive_path = workspace.path().join("mod.rar");
+      let output_dir = workspace.path().join("extracted");
+      write_rar(
+        &archive_path,
+        &[
+          rar_file("pak01_dir.vpk", WINDOWS_FILE, b"vpk contents"),
+          link,
+        ],
+      );
+
+      let result = ArchiveExtractor::new().extract_archive(&archive_path, &output_dir);
+
+      assert!(
+        matches!(result, Err(Error::ModExtractionFailed(_))),
+        "expected the link to be refused, got {result:?}"
+      );
+      assert!(!output_dir.join("pak02_dir.vpk").exists());
+    }
   }
 
   #[test]
