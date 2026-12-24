@@ -244,10 +244,10 @@ export const assertRenamedPacksNetwork = (
     transfers.join("\n"),
   );
   assert.equal(count(`${FAILING_DOWNLOAD} 200`), 1, transfers.join("\n"));
-  // The pick runs the update again, so the picked pack downloads twice.
+  // The abandoned selection, Update All, and the confirmed pick each fetch the pack.
   assert.equal(
     count(`${downloadPath(PICKED_PACK.id, "pick", "v2")} 200`),
-    2,
+    3,
     transfers.join("\n"),
   );
   for (const mod of RENAMED_MODS)

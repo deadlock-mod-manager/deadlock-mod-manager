@@ -6,7 +6,10 @@ import {
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
 import { useTranslation } from "react-i18next";
-import { IMPORT_FAILURE_REASON_KEYS } from "@/lib/profiles/import-failures";
+import {
+  describeImportResult,
+  IMPORT_FAILURE_REASON_KEYS,
+} from "@/lib/profiles/import-failures";
 import type { ProfileImportOutcome } from "@/lib/profiles/types";
 
 interface ImportResultViewProps {
@@ -20,18 +23,13 @@ export const ImportResultView = ({
   onDone,
 }: ImportResultViewProps) => {
   const { t } = useTranslation();
+  const { title, summary } = describeImportResult(outcome, t);
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{t("profiles.importResult.title")}</DialogTitle>
-        <DialogDescription>
-          {t("profiles.importResult.summary", {
-            imported: outcome.importedCount,
-            total: outcome.totalCount,
-            profileName: outcome.profileName,
-          })}
-        </DialogDescription>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{summary}</DialogDescription>
       </DialogHeader>
       <section className='space-y-2'>
         <h3 className='text-sm font-medium'>

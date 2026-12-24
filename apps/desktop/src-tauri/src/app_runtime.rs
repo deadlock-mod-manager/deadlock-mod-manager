@@ -1,4 +1,6 @@
 #[cfg(target_os = "linux")]
+pub(crate) mod idle_spin;
+#[cfg(target_os = "linux")]
 pub(crate) mod keyboard_focus;
 #[cfg(target_os = "linux")]
 mod nix_store;
@@ -68,11 +70,22 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
   };
   let runtime = tauri_runtime_cef::Cef::default()
     .sandbox(sandbox)
+    // A hidden page's timers would slow down and, once its CPU budget is spent,
+    // stop, and its process would drop to idle priority. Skins still swap
+    // between matches while the app is minimized behind a busy game.
+    .command_line_args([
+      ("--disable-background-timer-throttling", None::<String>),
+      ("--disable-renderer-backgrounding", None),
+    ])
     .disable_features([
       "AimServerEligibilityEnabled",
       "AimServerRequestOnStartupEnabled",
       "AutofillServerCommunication",
       "OptimizationHints",
+      // Drops a hidden page to idle priority despite the switch above.
+      "PMProcessPriorityPolicy",
+      // Keeps an empty renderer ready for a site this app never opens.
+      "SpareRendererForSitePerProcess",
       "Translate",
       "TranslateRankerQuery",
       "TranslateRankerEnforcement",

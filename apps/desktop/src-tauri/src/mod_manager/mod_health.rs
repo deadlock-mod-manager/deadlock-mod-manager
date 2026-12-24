@@ -9,7 +9,6 @@ use crate::mod_manager::localization_overlay::vdata_compatibility::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
@@ -430,18 +429,32 @@ impl ProfileHealth {
     self.mods.get(mod_id).is_some_and(|entry| entry.key == *key)
   }
 
-  fn record(&mut self, game_build: Option<u32>, mod_id: String, entry: CachedModHealth) {
+  fn record_entry(
+    &mut self,
+    game_build: Option<u32>,
+    mod_id: String,
+    entry: CachedModHealth,
+    seen: Option<&CachedModHealth>,
+    allow_overwrite_launch: bool,
+  ) {
     if self.checked_build != game_build {
       self.previous_build = self.checked_build;
       self.checked_build = game_build;
     }
     let replaces_launch_result = entry.source == ModHealthSource::Standalone
       && self.mods.get(&mod_id).is_some_and(|current| {
-        current.source == ModHealthSource::Launch && current.key == entry.key
+        current.source == ModHealthSource::Launch
+          && current.key == entry.key
+          && !(allow_overwrite_launch && seen == Some(current))
       });
     if !replaces_launch_result {
       self.mods.insert(mod_id, entry);
     }
+  }
+
+  #[cfg(test)]
+  fn record(&mut self, game_build: Option<u32>, mod_id: String, entry: CachedModHealth) {
+    self.record_entry(game_build, mod_id, entry, None, false);
   }
 
   /// `installed` lists each mod with its current key and the player's
@@ -532,11 +545,45 @@ pub(crate) fn record(
   game_build: Option<u32>,
   entries: impl IntoIterator<Item = (String, CachedModHealth)>,
 ) -> Result<(), Error> {
+  record_with_options(
+    app_data,
+    profile,
+    game_build,
+    entries
+      .into_iter()
+      .map(|(mod_id, entry)| (mod_id, entry, false)),
+    None,
+  )
+}
+
+pub(crate) fn record_with_options(
+  app_data: &Path,
+  profile: &str,
+  game_build: Option<u32>,
+  entries: impl IntoIterator<Item = (String, CachedModHealth, bool)>,
+  seen: Option<&ProfileHealth>,
+) -> Result<(), Error> {
   update(app_data, profile, |health| {
-    for (mod_id, entry) in entries {
-      health.record(game_build, mod_id, entry);
+    for (mod_id, entry, allow_overwrite_launch) in entries {
+      let seen_entry = seen.and_then(|profile| profile.mods.get(&mod_id));
+      health.record_entry(
+        game_build,
+        mod_id,
+        entry,
+        seen_entry,
+        allow_overwrite_launch,
+      );
     }
   })
+}
+
+pub(crate) fn remove_profile(app_data: &Path, profile: &str) -> Result<(), Error> {
+  let _guard = CACHE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+  let mut cache = read_cache(app_data);
+  if cache.profiles.remove(profile).is_none() {
+    return Ok(());
+  }
+  write_cache(app_data, &cache)
 }
 
 /// Drops each mod's entry while it is still the one in `seen`, so a result
@@ -560,6 +607,12 @@ pub(crate) fn forget(
   })
 }
 
+fn write_cache(app_data: &Path, cache: &HealthCache) -> Result<(), Error> {
+  let bytes = serde_json::to_vec(cache)
+    .map_err(|error| Error::InvalidInput(format!("Could not save mod health: {error}")))?;
+  crate::mod_manager::atomic_file::write_bytes(&cache_path(app_data), &bytes)
+}
+
 fn update(
   app_data: &Path,
   profile: &str,
@@ -568,15 +621,7 @@ fn update(
   let _guard = CACHE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
   let mut cache = read_cache(app_data);
   change(cache.profiles.entry(profile.to_owned()).or_default());
-  std::fs::create_dir_all(app_data)?;
-  let mut staged = tempfile::NamedTempFile::new_in(app_data)?;
-  serde_json::to_writer(staged.as_file_mut(), &cache)
-    .map_err(|error| Error::InvalidInput(format!("Could not save mod health: {error}")))?;
-  staged.as_file_mut().flush()?;
-  staged
-    .persist(cache_path(app_data))
-    .map_err(|error| Error::Io(error.error))?;
-  Ok(())
+  write_cache(app_data, &cache)
 }
 
 #[cfg(test)]
@@ -1117,5 +1162,72 @@ mod tests {
     assert!(!load(temp.path(), "profile-b").is_current("mod", &current));
     std::fs::write(cache_path(temp.path()), b"{ partial").unwrap();
     assert!(!load(temp.path(), "profile-a").is_current("mod", &current));
+  }
+
+  #[test]
+  fn forced_standalone_replaces_only_previously_seen_launch_entry() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = key(1, Some(100));
+    let old_standalone = CachedModHealth::new(
+      current.clone(),
+      findings(0, true, true),
+      ModHealthSource::Standalone,
+    );
+    record(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), old_standalone)],
+    )
+    .unwrap();
+    let seen_before_launch = load(temp.path(), "profile");
+
+    // Concurrent launch writes a fresher Launch entry while standalone check runs.
+    let fresh_launch = CachedModHealth::new(
+      current.clone(),
+      findings(1, false, true),
+      ModHealthSource::Launch,
+    );
+    record(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), fresh_launch.clone())],
+    )
+    .unwrap();
+
+    // Finishing forced standalone check must not clobber the newer Launch entry.
+    let replacement = CachedModHealth::new(
+      current.clone(),
+      findings(0, true, true),
+      ModHealthSource::Standalone,
+    );
+    record_with_options(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), replacement.clone(), true)],
+      Some(&seen_before_launch),
+    )
+    .unwrap();
+    assert_eq!(
+      load(temp.path(), "profile").mods.get("mod"),
+      Some(&fresh_launch)
+    );
+
+    // When the Launch entry was already seen before the forced check, replacing it is allowed.
+    let seen_after_launch = load(temp.path(), "profile");
+    record_with_options(
+      temp.path(),
+      "profile",
+      Some(100),
+      [("mod".into(), replacement.clone(), true)],
+      Some(&seen_after_launch),
+    )
+    .unwrap();
+    assert_eq!(
+      load(temp.path(), "profile").mods.get("mod"),
+      Some(&replacement)
+    );
   }
 }

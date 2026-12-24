@@ -9,13 +9,13 @@ import {
 } from "@deadlock-mods/ui/components/dialog";
 import { Progress } from "@deadlock-mods/ui/components/progress";
 import { AlertCircle, Loader2, RefreshCw } from "@deadlock-mods/ui/icons";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { modDownloadsQueryOptions } from "@/hooks/use-mod-downloads";
 import { formatSize } from "@/lib/utils";
+import { isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { backsUpUpdate, useBatchUpdate } from "@/hooks/use-batch-update";
@@ -26,6 +26,7 @@ import {
   getBatchUpdateFailure,
   remainingUpdateTargets,
 } from "@/lib/mods/batch-update-failures";
+import type { BatchUpdateReview } from "@/types/batch-update";
 import type { ModUpdateCandidate } from "@/types/mods";
 import { UpdateModCard } from "./update-mod-card";
 
@@ -34,6 +35,8 @@ interface BatchUpdateDialogProps {
   onOpenChange: (open: boolean) => void;
   updates: ModUpdateCandidate[];
   isSingleMod?: boolean;
+  /** An earlier run to start from, with its failures and open choices. */
+  review?: BatchUpdateReview;
 }
 
 export const BatchUpdateDialog = ({
@@ -41,6 +44,7 @@ export const BatchUpdateDialog = ({
   onOpenChange,
   updates,
   isSingleMod = false,
+  review,
 }: BatchUpdateDialogProps) => {
   const { t } = useTranslation();
   const {
@@ -52,7 +56,7 @@ export const BatchUpdateDialog = ({
     pendingSelections,
     dismissSelection,
     confirmNativeChoices,
-  } = useBatchUpdate();
+  } = useBatchUpdate(open, review?.result?.selectionRequired);
   const pendingSelection = pendingSelections[0];
   const pendingNative = open
     ? updatableMods.find((update) => update.nativeSelectionRequired)
@@ -81,11 +85,16 @@ export const BatchUpdateDialog = ({
     },
   });
 
-  const { reset: resetBatchUpdate } = batchUpdateMutation;
+  const { reset: resetBatchUpdate, isPending: isUpdating } =
+    batchUpdateMutation;
+  // A review counts as the last run until this dialog starts its own.
+  const lastRun = open && batchUpdateMutation.isIdle ? review : undefined;
+  const lastTargets = batchUpdateMutation.variables ?? lastRun?.targets;
+  const lastResult = batchUpdateMutation.data ?? lastRun?.result;
   const localMods = usePersistedStore((state) => state.localMods);
   const profiles = usePersistedStore((state) => state.profiles);
   const targets =
-    batchUpdateMutation.variables?.map((target) => {
+    lastTargets?.map((target) => {
       const update = updatableMods.find(
         (candidate) => candidate.mod.remoteId === target.mod.remoteId,
       );
@@ -94,19 +103,18 @@ export const BatchUpdateDialog = ({
         ? { ...update, selectedFileTree: target.selectedFileTree }
         : target;
     }) ?? updatableMods;
-  const pendingUpdates = remainingUpdateTargets(
-    targets,
-    batchUpdateMutation.data,
-  );
-  const failure = batchUpdateMutation.isError
-    ? getBatchUpdateFailure(
-        batchUpdateMutation.error,
-        localMods,
-        Object.values(profiles),
-      )
-    : undefined;
-  const hasFailures =
-    !!failure || (batchUpdateMutation.data?.failed.length ?? 0) > 0;
+  const pendingUpdates = remainingUpdateTargets(targets, lastResult);
+  // Keeping Deadlock running is the user's choice, so the list just comes back.
+  const failure =
+    batchUpdateMutation.isError &&
+    !isGameRunningError(batchUpdateMutation.error)
+      ? getBatchUpdateFailure(
+          batchUpdateMutation.error,
+          localMods,
+          Object.values(profiles),
+        )
+      : lastRun?.failure;
+  const hasFailures = !!failure || (lastResult?.failed.length ?? 0) > 0;
   const backupMode = usePersistedStore((state) => state.backupMode);
   const profileFolder = usePersistedStore(
     (state) => state.getActiveProfile()?.folderName ?? null,
@@ -136,15 +144,19 @@ export const BatchUpdateDialog = ({
   let updateLabel = t(isSingleMod ? "modDetail.updateMod" : "myMods.updateAll");
   if (hasFailures) {
     updateLabel = t(
-      batchUpdateMutation.data
+      lastResult
         ? "myMods.batchUpdate.retryFailed"
         : "myMods.batchUpdate.retry",
     );
   }
 
+  // A run goes on after the dialog closes, and reopening it shows how it ended.
+  useEffect(() => {
+    if (!open && !isUpdating) resetBatchUpdate();
+  }, [open, isUpdating, resetBatchUpdate]);
+
   useEffect(() => {
     if (!open) {
-      resetBatchUpdate();
       prepareUpdates([]);
       return;
     }
@@ -176,7 +188,7 @@ export const BatchUpdateDialog = ({
       cancelled = true;
       setRefreshingFiles(false);
     };
-  }, [open, updateIds, prepareUpdates, queryClient, resetBatchUpdate]);
+  }, [open, updateIds, prepareUpdates, queryClient]);
 
   const handleSkip = (mod: ModUpdateCandidate["mod"], updatedAt: number) => {
     skipModUpdate(
@@ -187,7 +199,6 @@ export const BatchUpdateDialog = ({
         ? JSON.stringify([mod.source.releaseId, mod.source.contentRevision])
         : undefined,
     );
-    toast.success(t("myMods.batchUpdate.skipped", { name: mod.name }));
     if (updatableMods.length <= 1) {
       onOpenChange(false);
     }
@@ -301,7 +312,7 @@ export const BatchUpdateDialog = ({
                 <BatchUpdateFailureDetails
                   key={batchUpdateMutation.submittedAt}
                   failure={failure}
-                  result={batchUpdateMutation.data}
+                  result={lastResult}
                   mods={targets.map((target) => target.mod)}
                 />
               )}

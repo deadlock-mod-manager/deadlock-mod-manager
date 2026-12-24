@@ -18,6 +18,7 @@ import {
   IMAGE_PATTERN,
   VPK_PATTERN,
 } from "@/lib/file-patterns";
+import { getErrorMessage } from "@/lib/errors";
 import {
   type ModSource,
   ensureDirectory,
@@ -32,10 +33,12 @@ import logger from "@/lib/logger";
 import { localModThumbnailOptions, saveLocalCover } from "@/lib/mod-thumbnails";
 import { needsLocalThumbnail } from "@/lib/mods/local-preview-image";
 import { usePersistedStore } from "@/lib/store";
+import { showAddedModToast } from "@/lib/mods/added-mod-toast";
+import { PROCESSING_TOAST_ID } from "@/lib/processing-toast-id";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import { isVpkOwned } from "@/lib/vpk-scan";
 import { type LocalAddonInfo, ModStatus, type ModFileTree } from "@/types/mods";
-import { invokeGuarded } from "@/lib/game-guard";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 
 export interface ModMetadata {
   name: string;
@@ -52,6 +55,8 @@ export interface ModMetadata {
   mapName?: string | null;
   installSource?: string;
 }
+
+type LocalAddonFile = Pick<LocalAddonInfo, "fileName" | "filePath" | "locator">;
 
 // Every source is on disk by now: picked, dropped as a path, or staged when it
 // was dropped. Rust copies it, so its bytes never pass through the renderer.
@@ -157,13 +162,21 @@ export const useModProcessor = () => {
     return { previewName, imageDataUrl };
   };
 
-  const processMod = async (
+  // Whatever happens, the processing toast ends with the work it follows.
+  const whileProcessing = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const addToLibrary = async (
     metadata: ModMetadata,
     category: ModCategory,
     detectedSource: ModSource,
-    // Callers adding several mods at once report them together.
-    { announce = true }: { announce?: boolean } = {},
-  ): Promise<string | null> => {
+    announce: boolean,
+  ): Promise<ModDto | null> => {
     setProcessing(true, t("addMods.validatingMetadata"));
 
     const modId = `local-${crypto.randomUUID()}`;
@@ -208,7 +221,6 @@ export const useModProcessor = () => {
             .withError(cleanupError)
             .warn("Failed to remove an incomplete mod folder"),
       );
-      setProcessing(false);
       throw error;
     }
 
@@ -245,8 +257,15 @@ export const useModProcessor = () => {
               });
       } catch {}
     } catch (error) {
+      logger.withError(error).error("Failed to copy a local mod's files");
       setProcessing(false);
-      toast.error((error as Error)?.message || "Unknown error");
+      if (!isGameRunningError(error)) {
+        toast.error(t("addMods.addFailed", { name: metadata.name }), {
+          // The next mod's progress would replace it.
+          id: announce ? PROCESSING_TOAST_ID : undefined,
+          description: getErrorMessage(error),
+        });
+      }
       return null;
     }
 
@@ -324,19 +343,28 @@ export const useModProcessor = () => {
       .then((result) => setDetectedHero(modId, result))
       .catch(() => setDetectedHero(modId, null));
 
-    setProcessing(true, t("addMods.modAddedSuccess"));
-    if (announce) {
-      toast.success(t("addMods.addedSuccess", { name: metadata.name }));
-    }
-    setProcessing(false);
-    return modId;
+    return modDto;
   };
 
-  const processLocalAddon = async (
+  const processMod = async (
     metadata: ModMetadata,
     category: ModCategory,
-    addon: Pick<LocalAddonInfo, "fileName" | "filePath" | "locator">,
-  ): Promise<void> => {
+    detectedSource: ModSource,
+    // Callers adding several mods at once report them together.
+    { announce = true }: { announce?: boolean } = {},
+  ): Promise<string | null> => {
+    const mod = await whileProcessing(() =>
+      addToLibrary(metadata, category, detectedSource, announce),
+    );
+    if (mod && announce) showAddedModToast(mod, { enabled: false }, t);
+    return mod?.remoteId ?? null;
+  };
+
+  const registerAddon = async (
+    metadata: ModMetadata,
+    category: ModCategory,
+    addon: LocalAddonFile,
+  ): Promise<ModDto> => {
     // The analysis list can be stale, so check the files on disk again. Two
     // library mods must never own one file: disabling either moves it away
     // from the other.
@@ -408,7 +436,6 @@ export const useModProcessor = () => {
             .withError(cleanupError)
             .warn("Failed to remove an incomplete mod folder"),
       );
-      setProcessing(false);
       throw error;
     }
 
@@ -475,9 +502,18 @@ export const useModProcessor = () => {
       .then((result) => setDetectedHero(modId, result))
       .catch(() => setDetectedHero(modId, null));
 
-    setProcessing(true, t("addMods.modAddedSuccess"));
-    toast.success(t("addMods.addedSuccess", { name: metadata.name }));
-    setProcessing(false);
+    return modDto;
+  };
+
+  const processLocalAddon = async (
+    metadata: ModMetadata,
+    category: ModCategory,
+    addon: LocalAddonFile,
+  ): Promise<void> => {
+    const mod = await whileProcessing(() =>
+      registerAddon(metadata, category, addon),
+    );
+    showAddedModToast(mod, { enabled: true }, t);
   };
 
   return { processMod, processLocalAddon };

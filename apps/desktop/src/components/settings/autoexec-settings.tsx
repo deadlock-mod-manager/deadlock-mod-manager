@@ -20,6 +20,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
 import {
   type AutoexecReadonlySection,
   appendPredefinedCommand,
@@ -30,6 +31,7 @@ import {
   normalizeAutoexecContent,
 } from "@/lib/autoexec/autoexec-content";
 import type { FlatAutoexecCommand } from "@/lib/autoexec/predefined-commands";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { STALE_TIME_LOCAL } from "@/lib/query-constants";
 import { AutoexecCommandLibrary } from "./autoexec/autoexec-command-library";
@@ -46,6 +48,11 @@ const getAutoexecConfig = async (): Promise<AutoexecConfig> => {
   return invoke<AutoexecConfig>("get_autoexec_config");
 };
 
+const writeAutoexecConfig = (params: {
+  fullContent: string;
+  readonlySections: AutoexecReadonlySection[];
+}) => invoke<AutoexecConfig>("update_autoexec_config", params);
+
 const autoexecSchema = z.object({
   content: z.string(),
 });
@@ -56,7 +63,6 @@ export const AutoexecSettings = () => {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
-  const isSilentSaveRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { data: config, isLoading } = useQuery({
     queryKey: ["autoexec-config"],
@@ -74,34 +80,28 @@ export const AutoexecSettings = () => {
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (params: {
-      fullContent: string;
-      readonlySections: AutoexecReadonlySection[];
-    }) => {
-      return invoke<AutoexecConfig>("update_autoexec_config", params);
-    },
+    mutationFn: writeAutoexecConfig,
     onSuccess: async (savedConfig) => {
-      const wasSilentSave = isSilentSaveRef.current;
-
-      if (!wasSilentSave) {
-        analytics.track("autoexec_saved", {
-          has_launchable_content: hasAutoexecLaunchableContent(
-            savedConfig.full_content,
-          ),
-        });
-        toast.success(t("settings.autoexecSaved"));
-      }
-
+      analytics.track("autoexec_saved", {
+        has_launchable_content: hasAutoexecLaunchableContent(
+          savedConfig.full_content,
+        ),
+      });
       await queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => {
-      logger.errorOnly(error);
-      toast.error(t("settings.autoexecSaveError"));
-    },
-    onSettled: () => {
-      isSilentSaveRef.current = false;
-    },
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => logger.errorOnly(error),
   });
+
+  const normalizeMutation = useMutation({
+    mutationFn: writeAutoexecConfig,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["autoexec-config"] }),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => logger.errorOnly(error),
+  });
+
+  const { mutate: saveNormalized } = normalizeMutation;
 
   useEffect(() => {
     if (!config) {
@@ -112,8 +112,7 @@ export const AutoexecSettings = () => {
 
     if (normalizedContent !== config.editable_content) {
       form.reset({ content: normalizedContent });
-      isSilentSaveRef.current = true;
-      saveMutation.mutate({
+      saveNormalized({
         fullContent: normalizedContent,
         readonlySections: config.readonly_sections,
       });
@@ -121,44 +120,46 @@ export const AutoexecSettings = () => {
     }
 
     form.reset({ content: config.editable_content });
-  }, [config, form]);
+  }, [config, form, saveNormalized]);
 
   const openFolderMutation = useMutation({
     mutationFn: () => invoke("open_autoexec_folder"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.autoexecOpenFolderError"));
+      toast.error(t("settings.autoexecOpenFolderError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
   const openEditorMutation = useMutation({
     mutationFn: () => invoke("open_autoexec_editor"),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.errorOnly(error);
-      toast.error(t("settings.autoexecOpenEditorError"));
+      toast.error(t("settings.autoexecOpenEditorError"), {
+        description: getErrorMessage(error),
+      });
     },
   });
 
   const clearMutation = useMutation({
-    mutationFn: async (currentConfig: AutoexecConfig) => {
-      return invoke<AutoexecConfig>("update_autoexec_config", {
+    mutationFn: (currentConfig: AutoexecConfig) =>
+      writeAutoexecConfig({
         fullContent: "",
         readonlySections: currentConfig.readonly_sections,
-      });
-    },
+      }),
     onSuccess: async (savedConfig) => {
       queryClient.setQueryData<AutoexecConfig>(
         ["autoexec-config"],
         savedConfig,
       );
       form.reset({ content: savedConfig.editable_content });
-      toast.success(t("settings.autoexecCleared"));
       await queryClient.invalidateQueries({ queryKey: ["autoexec-config"] });
     },
-    onError: (error) => {
-      logger.errorOnly(error);
-      toast.error(t("settings.autoexecSaveError"));
-    },
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => logger.errorOnly(error),
   });
 
   const onSubmit = (values: AutoexecFormValues) => {
@@ -166,6 +167,8 @@ export const AutoexecSettings = () => {
       return;
     }
 
+    normalizeMutation.reset();
+    clearMutation.reset();
     saveMutation.mutate({
       fullContent: values.content,
       readonlySections: config.readonly_sections,
@@ -197,6 +200,8 @@ export const AutoexecSettings = () => {
       return;
     }
 
+    normalizeMutation.reset();
+    saveMutation.reset();
     clearMutation.mutate(config);
   };
 
@@ -245,12 +250,14 @@ export const AutoexecSettings = () => {
 
       form.setValue("content", nextContent, { shouldDirty: true });
       revealCommand(nextContent, command.command);
-      toast.success(t("settings.autoexecCommandAdded"));
     },
-    [form, revealCommand, t, watchedContent],
+    [form, revealCommand, watchedContent],
   );
 
   const isDirty = watchedContent !== config?.editable_content;
+  const isSaving = saveMutation.isPending || normalizeMutation.isPending;
+  const writeError =
+    saveMutation.error ?? normalizeMutation.error ?? clearMutation.error;
 
   if (isLoading) {
     return (
@@ -267,57 +274,77 @@ export const AutoexecSettings = () => {
   return (
     <Section
       action={
-        <div className='flex items-center gap-2'>
-          {isDirty && (
-            <span className='text-xs text-yellow-400'>
-              {t("settings.autoexecUnsaved")}
-            </span>
-          )}
-          <Button
-            icon={<PencilIcon className='h-4 w-4' />}
-            isLoading={openEditorMutation.isPending}
-            onClick={handleOpenEditor}
-            size='sm'
-            type='button'
-            variant='outline'>
-            {t("settings.openInEditor")}
-          </Button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label={t("settings.openInFolder")}
-                icon={<FolderOpenIcon className='h-4 w-4' />}
-                isLoading={openFolderMutation.isPending}
-                onClick={handleOpenFolder}
-                size='sm'
-                type='button'
-                variant='outline'
+        <div className='flex flex-col items-end gap-1.5'>
+          <div className='flex items-center gap-2'>
+            {isDirty && (
+              <span className='text-xs text-yellow-400'>
+                {t("settings.autoexecUnsaved")}
+              </span>
+            )}
+            <Button
+              icon={<PencilIcon className='h-4 w-4' />}
+              isLoading={openEditorMutation.isPending}
+              onClick={handleOpenEditor}
+              size='sm'
+              type='button'
+              variant='outline'>
+              {t("settings.openInEditor")}
+            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  aria-label={t("settings.openInFolder")}
+                  icon={<FolderOpenIcon className='h-4 w-4' />}
+                  isLoading={openFolderMutation.isPending}
+                  onClick={handleOpenFolder}
+                  size='sm'
+                  type='button'
+                  variant='outline'
+                />
+              </TooltipTrigger>
+              <TooltipContent>{t("settings.openInFolder")}</TooltipContent>
+            </Tooltip>
+            <Button
+              disabled={
+                clearMutation.isPending ||
+                isSaving ||
+                watchedContent.trim().length === 0
+              }
+              icon={<TrashIcon className='h-4 w-4' />}
+              isLoading={clearMutation.isPending}
+              onClick={handleClear}
+              size='sm'
+              type='button'
+              variant='outline'>
+              {t("settings.autoexecClear")}
+            </Button>
+            <Button
+              disabled={isSaving || clearMutation.isPending || !isDirty}
+              isLoading={isSaving}
+              onClick={form.handleSubmit(onSubmit)}
+              size='sm'
+              type='button'>
+              {isSaving
+                ? t("settings.autoexecSaving")
+                : t("settings.saveChanges")}
+            </Button>
+          </div>
+          {writeError ? (
+            <InlineMessage
+              className='max-w-md text-right'
+              description={getErrorMessage(writeError)}
+              title={t("settings.autoexecSaveError")}
+            />
+          ) : (
+            saveMutation.isSuccess &&
+            !isDirty && (
+              <InlineMessage
+                className='max-w-md text-right'
+                title={t("settings.autoexecSaved")}
+                tone='note'
               />
-            </TooltipTrigger>
-            <TooltipContent>{t("settings.openInFolder")}</TooltipContent>
-          </Tooltip>
-          <Button
-            disabled={
-              clearMutation.isPending || watchedContent.trim().length === 0
-            }
-            icon={<TrashIcon className='h-4 w-4' />}
-            isLoading={clearMutation.isPending}
-            onClick={handleClear}
-            size='sm'
-            type='button'
-            variant='outline'>
-            {t("settings.autoexecClear")}
-          </Button>
-          <Button
-            disabled={saveMutation.isPending || !isDirty}
-            isLoading={saveMutation.isPending}
-            onClick={form.handleSubmit(onSubmit)}
-            size='sm'
-            type='button'>
-            {saveMutation.isPending
-              ? t("settings.autoexecSaving")
-              : t("settings.saveChanges")}
-          </Button>
+            )
+          )}
         </div>
       }
       className='xl:h-full xl:min-h-0'

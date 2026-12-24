@@ -2,7 +2,7 @@ import { Folder } from "@deadlock-mods/ui/icons";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import { getMod } from "@/lib/api-client";
 import {
   findModInModsListCache,
@@ -19,7 +19,7 @@ export const LibraryModAuthor = ({
   mod: Pick<LocalMod, "remoteId" | "author" | "modAuthorId" | "source">;
 }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const { navigate } = useApp();
   const queryClient = useQueryClient();
   const openProfile = useMutation({
     mutationFn: async () => {
@@ -31,6 +31,7 @@ export const LibraryModAuthor = ({
         queryFn: () => getMod(mod.remoteId),
         staleTime: STALE_TIME_API,
         retry: 1,
+        networkMode: "always",
         meta: { skipGlobalErrorHandler: true },
       });
       return details.modAuthorId;

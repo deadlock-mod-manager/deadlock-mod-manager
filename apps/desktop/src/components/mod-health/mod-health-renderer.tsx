@@ -7,7 +7,6 @@ import {
   useGameRunning,
   useModHealthProgress,
   useModHealthReport,
-  useRefreshModFixes,
   useRepairPlanProgress,
 } from "@/hooks/use-mod-health";
 import { didGameExit } from "@/lib/gameinfo-auto-reset";
@@ -35,21 +34,24 @@ export const ModHealthRenderer = () => {
   const profileFolder = useActiveProfileFolder();
   const report = useModHealthReport(profileFolder);
   const check = useCheckModHealth();
-  const { mutate: refreshFixes } = useRefreshModFixes();
   const setProgress = useModHealthProgress((state) => state.setProgress);
   const localMods = usePersistedStore((state) => state.localMods);
   const gamePath = usePersistedStore((state) => state.gamePath);
+  const isSwitching = usePersistedStore((state) => state.isSwitching);
   const gameRunning = useGameRunning();
   const previousGameRunning = useRef(gameRunning);
   const checkedProfiles = useRef(new Set<string | null>());
-  const previousInstalled = useRef<ReadonlyMap<string, string> | null>(null);
+  const previousInstalled = useRef<{
+    profileFolder: string | null;
+    mods: ReadonlyMap<string, string>;
+  } | null>(null);
   const refreshQueue = useMemo(
     () =>
       createModHealthRefreshQueue({
-        refreshFixes,
-        checkHealth: (folder) => check({ profileFolder: folder }),
+        checkHealth: (folder) =>
+          check({ profileFolder: folder, refreshFixes: true }),
       }),
-    [refreshFixes, check],
+    [check],
   );
 
   useEffect(() => () => refreshQueue.cancelAll(), [refreshQueue]);
@@ -90,7 +92,7 @@ export const ModHealthRenderer = () => {
   }, [queryClient, refreshQueue]);
 
   // Rebuilds skipped while the game ran are applied once it exits; the backend
-  // returns early when the package is already current.
+  // returns early when the package is current or already waits for a review.
   useEffect(() => {
     const previous = previousGameRunning.current;
     previousGameRunning.current = gameRunning;
@@ -109,11 +111,12 @@ export const ModHealthRenderer = () => {
   }, [report.data, profileFolder, check]);
 
   // The game or app may have changed while DMM was closed or this profile was
-  // inactive. A current package costs only a stamp comparison.
+  // inactive. Unchanged inputs cost only a stamp comparison.
   const hasReport = report.data !== undefined;
   useEffect(() => {
-    if (gamePath && hasReport) refreshQueue.schedule(profileFolder);
-  }, [gamePath, hasReport, profileFolder, refreshQueue]);
+    if (gamePath && hasReport && !isSwitching)
+      refreshQueue.schedule(profileFolder);
+  }, [gamePath, hasReport, isSwitching, profileFolder, refreshQueue]);
 
   const installed = useMemo(
     () =>
@@ -126,16 +129,17 @@ export const ModHealthRenderer = () => {
   );
 
   useEffect(() => {
+    if (isSwitching) return;
     const before = previousInstalled.current;
-    previousInstalled.current = installed;
-    if (!before) return;
+    previousInstalled.current = { profileFolder, mods: installed };
+    if (!before || before.profileFolder !== profileFolder) return;
     if (
-      installed.size !== before.size ||
-      [...installed].some(([modId, vpks]) => before.get(modId) !== vpks)
+      installed.size !== before.mods.size ||
+      [...installed].some(([modId, vpks]) => before.mods.get(modId) !== vpks)
     ) {
       refreshQueue.schedule(profileFolder);
     }
-  }, [installed, profileFolder, refreshQueue]);
+  }, [installed, isSwitching, profileFolder, refreshQueue]);
 
   return null;
 };

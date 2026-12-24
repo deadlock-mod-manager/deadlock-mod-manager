@@ -16,7 +16,7 @@ import {
   openCatalogOptions,
 } from "../support/catalog-actions";
 import { step } from "../support/evidence";
-import { navigate, waitForDisplayed } from "../support/ui";
+import { navigate, waitForDisplayed, storeCard } from "../support/ui";
 
 const readDetectedMod = async (world: string) =>
   z
@@ -45,8 +45,8 @@ describe("existing detected mod files", () => {
       );
     }
     await navigate("mods");
-    await waitForDisplayed(`[title="${CATALOG_MOD_NAME}"]`);
-    await $(`[title="${CATALOG_MOD_NAME}"]`).click();
+    await waitForDisplayed(storeCard(CATALOG_MOD_NAME));
+    await $(storeCard(CATALOG_MOD_NAME)).click();
     await waitForDisplayed("button=Manage files");
     const dialog = await openCatalogOptions();
     await step("detected archive is enabled and available", async () => {

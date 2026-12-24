@@ -11,7 +11,7 @@ import {
   reliabilityFixture,
   assertReliabilityDisk,
 } from "../support/reliability-fixtures";
-import { navigate, waitForClickable } from "../support/ui";
+import { navigate, waitForClickable, storeCard } from "../support/ui";
 
 const { PRIMARY, RENAMED_FILE, VERSIONED_FILE, readReliabilityState } =
   reliabilityFixture;
@@ -20,7 +20,7 @@ const toast = (text: string) =>
 const modCard = () => $(`[data-library-mod="${PRIMARY.id}"]`);
 const openPrimary = async () => {
   await navigate("mods");
-  const title = `[title="${PRIMARY.name}"]`;
+  const title = storeCard(PRIMARY.name);
   await waitForClickable(title);
   await $(title).click();
 };
@@ -30,7 +30,7 @@ const checkUpdates = async (count: 0 | 1) => {
   await check.waitForEnabled({ timeout: 30_000 });
   await check.click();
   await expect(
-    toast(count ? "1 update available" : "All mods are up to date"),
+    count ? $("button=1 update available") : toast("All mods are up to date"),
   ).toBeDisplayed({ wait: 30_000 });
 };
 

@@ -1,12 +1,12 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Card } from "@deadlock-mods/ui/components/card";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@deadlock-mods/ui/components/toggle-group";
 import {
   Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -20,6 +20,7 @@ import {
 } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { InlineMessage } from "@/components/shared/inline-message";
 import {
   LOSS_COLOR,
   OUTCOME_COLORS,
@@ -27,6 +28,7 @@ import {
 } from "@/components/stats/chart-fx";
 import { HeroAvatar } from "@/components/stats/hero-avatar";
 import { MatchScoringNote } from "@/components/stats/match/match-scoring-note";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import type {
   MatchHistoryEntry,
@@ -120,14 +122,12 @@ export const MatchHeader = ({
   const minutes = match.duration_s / 60;
   const damage = me.stats[me.stats.length - 1]?.player_damage ?? 0;
 
-  const copyId = async () => {
-    try {
-      await navigator.clipboard.writeText(String(match.match_id));
-      toast.success(t("stats.match.copied"));
-    } catch {
-      toast.error(t("stats.match.copyFailed"));
-    }
-  };
+  const matchId = String(match.match_id);
+  const clipboard = useCopyToClipboard();
+  const copiedHere = clipboard.source === matchId;
+  const copied = clipboard.copied && copiedHere;
+  const copyFailed = clipboard.failed && copiedHere;
+  const copyLabel = t(copied ? "stats.match.copied" : "stats.match.copyId");
 
   return (
     <div className='flex flex-col gap-4'>
@@ -208,18 +208,28 @@ export const MatchHeader = ({
                 {t(`stats.match.teams.${me.team === 0 ? 0 : 1}`)}
               </span>
               <button
-                aria-label={t("stats.match.copyId")}
+                aria-label={copyLabel}
                 className='group flex items-center gap-1.5 rounded-sm tabular-nums transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none'
-                onClick={copyId}
-                title={t("stats.match.copyId")}
+                onClick={() => clipboard.copy(matchId)}
+                title={copyLabel}
                 type='button'>
                 <Hash aria-hidden className='h-3.5 w-3.5' />
                 {match.match_id}
-                <Copy
-                  aria-hidden
-                  className='h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100'
-                />
+                {copied ? (
+                  <Check aria-hidden className='h-3 w-3' />
+                ) : (
+                  <Copy
+                    aria-hidden
+                    className='h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100'
+                  />
+                )}
               </button>
+              {copyFailed && (
+                <InlineMessage
+                  className='text-[12.5px]'
+                  title={t("stats.match.copyFailed")}
+                />
+              )}
             </div>
             <MatchScoringNote
               scoring={scoring}

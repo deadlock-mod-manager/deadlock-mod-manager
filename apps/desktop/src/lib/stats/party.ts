@@ -32,6 +32,124 @@ type CombRecord = { wins: number; matches: number };
 /** Records keyed by their sorted hero ids, e.g. `"10,11,13"`. */
 export type CombIndex = Map<string, CombRecord>;
 
+const MAX_PACKED_HERO_ID = 65_535;
+const PACK_RADIX = 65_536;
+
+const packPair = (a: number, b: number): number =>
+  a < b ? a * PACK_RADIX + b : b * PACK_RADIX + a;
+
+const packTrio = (a: number, b: number, c: number): number => {
+  let x = a;
+  let y = b;
+  let z = c;
+  if (x > y) {
+    const tmp = x;
+    x = y;
+    y = tmp;
+  }
+  if (y > z) {
+    const tmp = y;
+    y = z;
+    z = tmp;
+  }
+  if (x > y) {
+    const tmp = x;
+    x = y;
+    y = tmp;
+  }
+  return (x * PACK_RADIX + y) * PACK_RADIX + z;
+};
+
+type PackedCombCache = {
+  size: number;
+  packed: Map<number, CombRecord> | null;
+};
+
+const packedCombCaches = new WeakMap<CombIndex, PackedCombCache>();
+
+const getPackedIndex = (
+  index: CombIndex,
+  arity: 2 | 3,
+): Map<number, CombRecord> | null => {
+  const cached = packedCombCaches.get(index);
+  if (cached && cached.size === index.size) {
+    return cached.packed;
+  }
+
+  const packed = new Map<number, CombRecord>();
+  for (const [key, record] of index) {
+    const parts = key.split(",");
+    if (parts.length !== arity) continue;
+    const a = Number(parts[0]);
+    const b = Number(parts[1]);
+    if (
+      !Number.isInteger(a) ||
+      a < 0 ||
+      a > MAX_PACKED_HERO_ID ||
+      !Number.isInteger(b) ||
+      b < 0 ||
+      b > MAX_PACKED_HERO_ID
+    ) {
+      packedCombCaches.set(index, { size: index.size, packed: null });
+      return null;
+    }
+    if (arity === 2) {
+      packed.set(packPair(a, b), record);
+    } else {
+      const c = Number(parts[2]);
+      if (!Number.isInteger(c) || c < 0 || c > MAX_PACKED_HERO_ID) {
+        packedCombCaches.set(index, { size: index.size, packed: null });
+        return null;
+      }
+      packed.set(packTrio(a, b, c), record);
+    }
+  }
+
+  packedCombCaches.set(index, { size: index.size, packed });
+  return packed;
+};
+
+const lookupPair = (
+  pairs: CombIndex,
+  packedPairs: Map<number, CombRecord> | null,
+  a: number,
+  b: number,
+): CombRecord | undefined =>
+  packedPairs
+    ? packedPairs.get(packPair(a, b))
+    : pairs.get(a < b ? `${a},${b}` : `${b},${a}`);
+
+const lookupTrio = (
+  trios: CombIndex,
+  packedTrios: Map<number, CombRecord> | null,
+  a: number,
+  b: number,
+  c: number,
+): CombRecord | undefined => {
+  if (packedTrios) {
+    return packedTrios.get(packTrio(a, b, c));
+  }
+  let x = a;
+  let y = b;
+  let z = c;
+  if (x > y) {
+    const tmp = x;
+    x = y;
+    y = tmp;
+  }
+  if (y > z) {
+    const tmp = y;
+    y = z;
+    z = tmp;
+  }
+  if (x > y) {
+    const tmp = x;
+    x = y;
+    y = tmp;
+  }
+  return trios.get(`${x},${y},${z}`);
+};
+
 const combKey = (heroIds: number[]) =>
   [...heroIds].sort((a, b) => a - b).join(",");
 
@@ -56,31 +174,17 @@ export interface LineupStat {
   isEstimate: boolean;
 }
 
-const subsetsOfThree = (heroIds: number[]): number[][] => {
-  const subsets: number[][] = [];
-  heroIds.forEach((first, i) => {
-    heroIds.slice(i + 1).forEach((second, j) => {
-      for (const third of heroIds.slice(i + j + 2)) {
-        subsets.push([first, second, third]);
-      }
-    });
-  });
-  return subsets;
-};
-
-/**
- * Pairs and trios have exact records. deadlock-api cannot hand out every set
- * of four or more in one request, so a larger lineup is estimated from the
- * trios inside it, weighted by how often each was played.
- */
-export const lineupStat = (
+const lineupStatFast = (
   lineup: number[],
   pairs: CombIndex,
   trios: CombIndex,
+  packedPairs: Map<number, CombRecord> | null,
+  packedTrios: Map<number, CombRecord> | null,
 ): LineupStat | null => {
-  if (lineup.length < 2) return null;
-  if (lineup.length <= 3) {
-    const record = (lineup.length === 2 ? pairs : trios).get(combKey(lineup));
+  const len = lineup.length;
+  if (len < 2) return null;
+  if (len === 2) {
+    const record = lookupPair(pairs, packedPairs, lineup[0], lineup[1]);
     return record && record.matches > 0
       ? {
           winrate: record.wins / record.matches,
@@ -90,13 +194,37 @@ export const lineupStat = (
         }
       : null;
   }
+  if (len === 3) {
+    const record = lookupTrio(
+      trios,
+      packedTrios,
+      lineup[0],
+      lineup[1],
+      lineup[2],
+    );
+    return record && record.matches > 0
+      ? {
+          winrate: record.wins / record.matches,
+          matches: record.matches,
+          sample: record.matches,
+          isEstimate: false,
+        }
+      : null;
+  }
+
   let wins = 0;
   let matches = 0;
-  for (const trio of subsetsOfThree(lineup)) {
-    const record = trios.get(combKey(trio));
-    if (record) {
-      wins += record.wins;
-      matches += record.matches;
+  for (let i = 0; i < len - 2; i++) {
+    const a = lineup[i];
+    for (let j = i + 1; j < len - 1; j++) {
+      const b = lineup[j];
+      for (let k = j + 1; k < len; k++) {
+        const record = lookupTrio(trios, packedTrios, a, b, lineup[k]);
+        if (record) {
+          wins += record.wins;
+          matches += record.matches;
+        }
+      }
     }
   }
   return matches > 0
@@ -108,6 +236,24 @@ export const lineupStat = (
       }
     : null;
 };
+
+/**
+ * Pairs and trios have exact records. deadlock-api cannot hand out every set
+ * of four or more in one request, so a larger lineup is estimated from the
+ * trios inside it, weighted by how often each was played.
+ */
+export const lineupStat = (
+  lineup: number[],
+  pairs: CombIndex,
+  trios: CombIndex,
+): LineupStat | null =>
+  lineupStatFast(
+    lineup,
+    pairs,
+    trios,
+    lineup.length === 2 ? getPackedIndex(pairs, 2) : null,
+    lineup.length >= 3 ? getPackedIndex(trios, 3) : null,
+  );
 
 /**
  * Every lineup the game can hand the party: one pick per player, and never the
@@ -138,38 +284,6 @@ export interface PartyOdds {
   isEstimate: boolean;
 }
 
-type Rater = (members: number[][]) => PartyOdds;
-
-/**
- * Rates parties against one pair and trio index. Lineup stats are memoized,
- * since the swap search re-rates the same lineups once per candidate hero.
- */
-const createRater = (pairs: CombIndex, trios: CombIndex): Rater => {
-  const memo = new Map<string, LineupStat | null>();
-  const statOf = (heroIds: number[]) => {
-    const key = heroIds.join(",");
-    if (!memo.has(key)) memo.set(key, lineupStat(heroIds, pairs, trios));
-    return memo.get(key) ?? null;
-  };
-  return (members) => {
-    const lineups = partyLineups(members).map((heroIds) => ({
-      heroIds,
-      stat: statOf(heroIds),
-    }));
-    const rated = lineups.flatMap((lineup) =>
-      lineup.stat ? [lineup.stat] : [],
-    );
-    return {
-      lineups,
-      expected:
-        rated.length > 0
-          ? rated.reduce((sum, stat) => sum + stat.winrate, 0) / rated.length
-          : null,
-      isEstimate: rated.some((stat) => stat.isEstimate),
-    };
-  };
-};
-
 /**
  * What the party can expect, best lineup first. The game does not say how it
  * picks among a player's heroes, so every lineup counts the same.
@@ -179,12 +293,36 @@ export const partyOdds = (
   pairs: CombIndex,
   trios: CombIndex,
 ): PartyOdds => {
-  const odds = createRater(pairs, trios)(members);
+  const packedPairs = getPackedIndex(pairs, 2);
+  const packedTrios = getPackedIndex(trios, 3);
+  const rawLineups = partyLineups(members);
+  const lineups: RatedLineup[] = [];
+  let winrateSum = 0;
+  let ratedCount = 0;
+  let isEstimate = false;
+
+  for (let i = 0; i < rawLineups.length; i++) {
+    const heroIds = rawLineups[i];
+    const stat = lineupStatFast(
+      heroIds,
+      pairs,
+      trios,
+      packedPairs,
+      packedTrios,
+    );
+    lineups.push({ heroIds, stat });
+    if (stat) {
+      winrateSum += stat.winrate;
+      ratedCount++;
+      if (stat.isEstimate) isEstimate = true;
+    }
+  }
+
+  lineups.sort((a, b) => (b.stat?.winrate ?? -1) - (a.stat?.winrate ?? -1));
   return {
-    ...odds,
-    lineups: odds.lineups.sort(
-      (a, b) => (b.stat?.winrate ?? -1) - (a.stat?.winrate ?? -1),
-    ),
+    lineups,
+    expected: ratedCount > 0 ? winrateSum / ratedCount : null,
+    isEstimate,
   };
 };
 
@@ -194,6 +332,12 @@ export interface PickAdvice {
   heroId: number;
   /** Change to the party's expected winrate. */
   gain: number;
+}
+
+interface HeroEvaluation {
+  winrateSum: number;
+  ratedCount: number;
+  hasSolid: boolean;
 }
 
 /**
@@ -208,55 +352,175 @@ export const pickAdvice = (
   pairs: CombIndex,
   trios: CombIndex,
 ): PickAdvice | null => {
-  const rate = createRater(pairs, trios);
-  /**
-   * Whether `lineup` has a well-played record with `heroId` in it: the exact
-   * pair or trio, or for bigger lineups a trio inside it. One win reads as
-   * 100%, and an estimate can come from trios without the hero at all.
-   */
-  const hasSolidRecord = (lineup: number[], heroId: number) =>
-    (lineup.length <= 3
-      ? [(lineup.length === 2 ? pairs : trios).get(combKey(lineup))]
-      : subsetsOfThree(lineup)
-          .filter((trio) => trio.includes(heroId))
-          .map((trio) => trios.get(combKey(trio)))
-    ).some((record) => (record?.matches ?? 0) >= LOW_SAMPLE_MATCHES);
   const picks = members[memberIndex] ?? [];
-  const current = rate(members).expected;
-  if (current === null || picks.length === 0) return null;
-  const withPicks = (next: number[]) =>
-    rate(members.map((entry, index) => (index === memberIndex ? next : entry)));
+  if (picks.length === 0) return null;
 
-  const replace =
-    picks.length < MAX_PICKS
-      ? null
-      : (picks
-          .map((heroId) => ({
-            heroId,
-            without: withPicks(picks.filter((pick) => pick !== heroId))
-              .expected,
-          }))
-          // The weakest pick is the one the party does best without.
-          .sort((a, b) => (b.without ?? 0) - (a.without ?? 0))[0]?.heroId ??
-        null);
-  const kept = picks.filter((pick) => pick !== replace);
-  // Lineups hold one hero per player with picks, in party order.
-  const slot = members
-    .slice(0, memberIndex)
-    .filter((entry) => entry.length > 0).length;
+  const otherMembers: number[][] = [];
+  for (let i = 0; i < members.length; i++) {
+    if (i !== memberIndex && members[i].length > 0) {
+      otherMembers.push(members[i]);
+    }
+  }
+  const otherCount = otherMembers.length;
+  if (otherCount === 0) return null;
+
+  const partialLineups = partyLineups(otherMembers);
+  if (partialLineups.length === 0) return null;
+
+  const packedPairs = otherCount === 1 ? getPackedIndex(pairs, 2) : null;
+  const packedTrios = otherCount >= 2 ? getPackedIndex(trios, 3) : null;
+
+  // Precompute the base trio totals inside each partial lineup once so each
+  // candidate hero only adds the trios that include it.
+  const baseWins =
+    otherCount >= 3 ? new Float64Array(partialLineups.length) : null;
+  const baseMatches =
+    otherCount >= 3 ? new Float64Array(partialLineups.length) : null;
+  if (baseWins && baseMatches) {
+    for (let idx = 0; idx < partialLineups.length; idx++) {
+      const partial = partialLineups[idx];
+      let wins = 0;
+      let matches = 0;
+      for (let i = 0; i < otherCount - 2; i++) {
+        const a = partial[i];
+        for (let j = i + 1; j < otherCount - 1; j++) {
+          const b = partial[j];
+          for (let k = j + 1; k < otherCount; k++) {
+            const record = lookupTrio(trios, packedTrios, a, b, partial[k]);
+            if (record) {
+              wins += record.wins;
+              matches += record.matches;
+            }
+          }
+        }
+      }
+      baseWins[idx] = wins;
+      baseMatches[idx] = matches;
+    }
+  }
+
+  const heroCache = new Map<number, HeroEvaluation>();
+  const evalHero = (heroId: number): HeroEvaluation => {
+    const cached = heroCache.get(heroId);
+    if (cached) return cached;
+
+    let winrateSum = 0;
+    let ratedCount = 0;
+    let hasSolid = false;
+
+    for (let idx = 0; idx < partialLineups.length; idx++) {
+      const partial = partialLineups[idx];
+      let duplicate = false;
+      for (let i = 0; i < otherCount; i++) {
+        if (partial[i] === heroId) {
+          duplicate = true;
+          break;
+        }
+      }
+      if (duplicate) continue;
+
+      if (otherCount === 1) {
+        const record = lookupPair(pairs, packedPairs, partial[0], heroId);
+        if (record && record.matches > 0) {
+          winrateSum += record.wins / record.matches;
+          ratedCount++;
+          if (record.matches >= LOW_SAMPLE_MATCHES) hasSolid = true;
+        }
+      } else if (otherCount === 2) {
+        const record = lookupTrio(
+          trios,
+          packedTrios,
+          partial[0],
+          partial[1],
+          heroId,
+        );
+        if (record && record.matches > 0) {
+          winrateSum += record.wins / record.matches;
+          ratedCount++;
+          if (record.matches >= LOW_SAMPLE_MATCHES) hasSolid = true;
+        }
+      } else if (baseWins && baseMatches) {
+        let wins = baseWins[idx];
+        let matches = baseMatches[idx];
+        for (let i = 0; i < otherCount - 1; i++) {
+          const a = partial[i];
+          for (let j = i + 1; j < otherCount; j++) {
+            const record = lookupTrio(
+              trios,
+              packedTrios,
+              a,
+              partial[j],
+              heroId,
+            );
+            if (record) {
+              wins += record.wins;
+              matches += record.matches;
+              if (record.matches >= LOW_SAMPLE_MATCHES) hasSolid = true;
+            }
+          }
+        }
+        if (matches > 0) {
+          winrateSum += wins / matches;
+          ratedCount++;
+        }
+      }
+    }
+
+    const evaluation = { winrateSum, ratedCount, hasSolid };
+    heroCache.set(heroId, evaluation);
+    return evaluation;
+  };
+
+  let totalSum = 0;
+  let totalCount = 0;
+  for (const heroId of picks) {
+    const evalResult = evalHero(heroId);
+    totalSum += evalResult.winrateSum;
+    totalCount += evalResult.ratedCount;
+  }
+  if (totalCount === 0) return null;
+  const current = totalSum / totalCount;
+
+  let replace: number | null = null;
+  if (picks.length >= MAX_PICKS) {
+    let bestWithout = Number.NEGATIVE_INFINITY;
+    for (const heroId of picks) {
+      let withoutSum = 0;
+      let withoutCount = 0;
+      for (const pick of picks) {
+        if (pick === heroId) continue;
+        const evalResult = evalHero(pick);
+        withoutSum += evalResult.winrateSum;
+        withoutCount += evalResult.ratedCount;
+      }
+      const without = withoutCount > 0 ? withoutSum / withoutCount : 0;
+      // The weakest pick is the one the party does best without.
+      if (without > bestWithout) {
+        bestWithout = without;
+        replace = heroId;
+      }
+    }
+  }
+
+  let keptSum = 0;
+  let keptCount = 0;
+  for (const pick of picks) {
+    if (pick === replace) continue;
+    const evalResult = evalHero(pick);
+    keptSum += evalResult.winrateSum;
+    keptCount += evalResult.ratedCount;
+  }
 
   let best: PickAdvice | null = null;
   for (const heroId of candidates) {
     if (picks.includes(heroId)) continue;
-    const { lineups, expected } = withPicks([...kept, heroId]);
+    const cand = evalHero(heroId);
     // Lineups without data leave the mean, so a hero this player has no
     // record on would look like a gain just for dropping the pick it replaces.
-    const hasRecord = lineups.some(
-      ({ heroIds }) =>
-        heroIds[slot] === heroId && hasSolidRecord(heroIds, heroId),
-    );
-    if (expected === null || !hasRecord) continue;
-    const gain = expected - current;
+    if (!cand.hasSolid) continue;
+    const nextCount = keptCount + cand.ratedCount;
+    if (nextCount === 0) continue;
+    const gain = (keptSum + cand.winrateSum) / nextCount - current;
     if (gain >= MIN_SWAP_GAIN && (!best || gain > best.gain)) {
       best = { replace, heroId, gain };
     }

@@ -47,6 +47,14 @@ type SquadsLaunchOptions = {
   modded: boolean;
 };
 
+/** Friends' skins this launch starts without. */
+type LeftOutSkins = {
+  /** How many could not be checked for download. */
+  unchecked: number;
+  /** Some were not ready in time and go on at the next launch. */
+  notReady: boolean;
+};
+
 /**
  * The portrait HUD is prepared for any modded launch. Friends' skins and
  * their download prompt require a sync server.
@@ -64,6 +72,7 @@ export const useSquadsLaunch = () => {
     nextSteps: LaunchStep[],
     launchId: number,
     cancelled: AbortSignal,
+    leftOut: LeftOutSkins,
   ): Promise<boolean> => {
     const state = usePersistedStore.getState();
     const progress = useLaunchProgress.getState();
@@ -82,9 +91,7 @@ export const useSquadsLaunch = () => {
       timeoutMs: LAUNCH_RECEPTION_TIMEOUT_MS,
     });
     if (isCancelled()) return false;
-    if (unlisted > 0) {
-      toast.warning(t("squadStatus.launch.unlisted", { count: unlisted }));
-    }
+    leftOut.unchecked = unlisted;
     if (skins.length === 0) return true;
 
     if (action === "ask") {
@@ -152,17 +159,26 @@ export const useSquadsLaunch = () => {
       ).receive();
       if (isCancelled()) return false;
       squadsProgress.setSkins(placed);
-      if (placed.kind === "placed") {
-        toast.success(t("squadStatus.launch.toast", { count: placed.count }));
-      }
     }
-    if (
-      skins.some((skin) => statusOf(skin.mod.remoteId) !== ModStatus.Installed)
-    ) {
-      toast.warning(t("squadStatus.launch.notReady"));
-    }
+    leftOut.notReady = skins.some(
+      (skin) => statusOf(skin.mod.remoteId) !== ModStatus.Installed,
+    );
     progress.advance(nextSteps[0] ?? null);
     return true;
+  };
+
+  const reportLeftOut = ({ unchecked, notReady }: LeftOutSkins) => {
+    const uncheckedText =
+      unchecked > 0
+        ? t("squadStatus.launch.unlisted", { count: unchecked })
+        : undefined;
+    if (notReady) {
+      toast.warning(t("squadStatus.launch.notReady"), {
+        description: uncheckedText,
+      });
+    } else if (uncheckedText) {
+      toast.warning(uncheckedText);
+    }
   };
 
   /** One launch that loads the profile, modded or vanilla. */
@@ -174,6 +190,7 @@ export const useSquadsLaunch = () => {
     useSquadsLaunchProgress.getState().reset();
     const budget = launchReceptionBudget(cancelled);
     let finishHud: FinishSquadsHud | null = null;
+    let leftOut: LeftOutSkins = { unchecked: 0, notReady: false };
     return {
       steps:
         modded && activeSyncServerUrl(usePersistedStore.getState())
@@ -193,16 +210,12 @@ export const useSquadsLaunch = () => {
         useLaunchProgress.getState().advance("checkingSquadSkins");
         const outcome = await budget.receive();
         useSquadsLaunchProgress.getState().setSkins(outcome);
-        if (outcome.kind === "placed") {
-          toast.success(
-            t("squadStatus.launch.toast", { count: outcome.count }),
-          );
-        }
         return offerMissingSkins(
           budget.missing(),
           nextSteps,
           launchId,
           cancelled,
+          leftOut,
         );
       },
       prepare: async (profileFolder) => {
@@ -214,7 +227,11 @@ export const useSquadsLaunch = () => {
         if (useLaunchProgress.getState().isCancelled(launchId)) return false;
         // Last, so mods enabled by any step before still win over it.
         await finishHud?.();
-        return !useLaunchProgress.getState().isCancelled(launchId);
+        if (useLaunchProgress.getState().isCancelled(launchId)) return false;
+        reportLeftOut(leftOut);
+        // A compatibility review can start the same launch again.
+        leftOut = { unchecked: 0, notReady: false };
+        return true;
       },
     };
   };

@@ -4,6 +4,7 @@ import {
   type ReinstallOutcome,
   useReinstallMod,
 } from "@/hooks/use-reinstall-mod";
+import { notifyDesktop } from "@/lib/desktop-notifications";
 import { getErrorMessage } from "@/lib/errors";
 import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
@@ -56,6 +57,34 @@ export type NukeState = {
   cancelRequested: boolean;
 };
 
+const notifyFinished = (outcomes: ReinstallOutcome[], total: number) => {
+  const count = (wanted: ReinstallOutcome) =>
+    outcomes.filter((outcome) => outcome === wanted).length;
+  const manual = count("manual");
+  const failed = count("failed");
+  notifyDesktop({
+    title: i18n.t("nuke.notifyFinished"),
+    body: [
+      i18n.t("nuke.summary", {
+        restored: count("restored") + count("downloadedOnly"),
+        total,
+      }),
+      manual > 0 && i18n.t("nuke.summaryManual", { count: manual }),
+      failed > 0 && i18n.t("nuke.summaryFailed", { count: failed }),
+    ]
+      .filter(Boolean)
+      .join(" "),
+    failed: failed === total,
+  });
+};
+
+const notifyStopped = (reason: string) =>
+  notifyDesktop({
+    title: i18n.t("nuke.notifyStopped"),
+    body: reason,
+    failed: true,
+  });
+
 const INITIAL_STATE: NukeState = {
   phase: "idle",
   progress: 0,
@@ -100,13 +129,6 @@ export const useNukeReinstall = () => {
     setState((current) => ({ ...current, cancelRequested: true }));
   }, []);
 
-  const reset = useCallback(() => {
-    cancelRef.current = false;
-    targetsRef.current = [];
-    keptChoicesRef.current = new Map();
-    setState(INITIAL_STATE);
-  }, []);
-
   /**
    * Downloads and installs each target in order. Progress runs from
    * `startUnits` to `totalUnits`, two units (download, install) per mod.
@@ -121,6 +143,7 @@ export const useNukeReinstall = () => {
       };
 
       setState((current) => ({ ...current, phase: "reinstalling" }));
+      const outcomes: ReinstallOutcome[] = [];
       for (const [index, mod] of targets.entries()) {
         if (cancelRef.current) {
           logger.info("Nuke & reinstall cancelled by user");
@@ -148,6 +171,7 @@ export const useNukeReinstall = () => {
 
         // Both units are settled for this mod, however it turned out.
         setProgress(modUnits + 2);
+        outcomes.push(result.outcome);
         patchMod(mod.remoteId, {
           outcome: result.outcome,
           error: result.error,
@@ -155,6 +179,7 @@ export const useNukeReinstall = () => {
       }
 
       setState((current) => ({ ...current, progress: 100 }));
+      if (!cancelRef.current) notifyFinished(outcomes, targets.length);
     },
     [reinstallMod, patchMod],
   );
@@ -219,6 +244,9 @@ export const useNukeReinstall = () => {
         });
       } catch (error) {
         logger.withError(error).error("Backup before nuke failed");
+        notifyStopped(
+          i18n.t("nuke.backupFailedBody", { reason: getErrorMessage(error) }),
+        );
         setState((current) => ({
           ...current,
           phase: "backupFailed",
@@ -269,9 +297,10 @@ export const useNukeReinstall = () => {
       setProgress();
 
       setState((current) => ({ ...current, phase: "clearingState" }));
-      usePersistedStore
-        .getState()
-        .nukeModsState(localMods.map((m) => m.remoteId));
+      usePersistedStore.getState().nukeModsState(
+        localMods.map((m) => m.remoteId),
+        store.activeProfileId,
+      );
       completedUnits += 1;
       setProgress();
 
@@ -280,6 +309,7 @@ export const useNukeReinstall = () => {
       logger.info("Nuke & reinstall finished");
     } catch (error) {
       logger.withError(error).error("Nuke & reinstall failed");
+      notifyStopped(getErrorMessage(error));
       setState((current) => ({
         ...current,
         phase: "failed",
@@ -328,6 +358,7 @@ export const useNukeReinstall = () => {
       await reinstallTargets(targets, 0, targets.length * 2);
     } catch (error) {
       logger.withError(error).error("Retrying failed reinstalls failed");
+      notifyStopped(getErrorMessage(error));
       setState((current) => ({
         ...current,
         phase: "failed",
@@ -343,5 +374,5 @@ export const useNukeReinstall = () => {
     }
   }, [state.mods, reinstallTargets]);
 
-  return { state, run, reset, requestCancel, retryFailed };
+  return { state, run, requestCancel, retryFailed };
 };

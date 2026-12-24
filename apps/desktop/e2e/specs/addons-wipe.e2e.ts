@@ -98,6 +98,9 @@ describe("a profile addons folder wiped outside DMM", () => {
           );
         },
       );
+      // The removed-mods notice stays until the user closes it.
+      const dismiss = await $("[data-sonner-toast] [data-close-button]");
+      if (await dismiss.isDisplayed()) await dismiss.click();
       await browser.waitUntil(
         async () => (await $$("[data-sonner-toast]").length) === 0,
         {

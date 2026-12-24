@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
 import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import {
   conflictStatusByMod,
   enabledModsSignature,
@@ -37,22 +38,35 @@ export const useProfileConflicts = () => {
   return { ...query, groups, statusByMod };
 };
 
+type ConflictIgnoreRequest = {
+  actions: ConflictIgnoreAction[];
+  /** The row that asked, so it can show a failure. */
+  source: string;
+};
+
 export const useConflictIgnore = () => {
-  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const profileFolder = useActiveProfileFolder();
 
-  return useMutation({
-    mutationFn: (actions: ConflictIgnoreAction[]) =>
+  const ignore = useMutation({
+    mutationFn: ({ actions }: ConflictIgnoreRequest) =>
       invoke("update_conflict_ignores", { profileFolder, actions }),
     meta: { skipGlobalErrorHandler: true },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: PROFILE_CONFLICTS_QUERY_KEY }),
-    onError: (error) =>
-      toast.error(t("conflicts.ignoreFailed"), {
-        description: getErrorMessage(error),
-      }),
+    onError: (error) => {
+      logger.withError(error).error("Failed to update the ignored conflicts");
+    },
   });
+
+  return {
+    ignore: ignore.mutate,
+    isPending: ignore.isPending,
+    errorFor: (source: string) =>
+      ignore.isError && ignore.variables.source === source
+        ? getErrorMessage(ignore.error)
+        : undefined,
+  };
 };
 
 /** Reorders the profile so one mod loads right before another and wins their shared files. */

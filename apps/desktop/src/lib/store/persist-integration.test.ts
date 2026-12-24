@@ -547,6 +547,31 @@ describe("V1 active profile upgrade", () => {
   });
 });
 
+describe("failed saves", () => {
+  it("retries once anything changes, even state that is not saved", async () => {
+    const { LATEST_VERSION } = await import("./migrate");
+    seedFromVersion(LATEST_VERSION, seededState);
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const store = getPersistedStore(storageModule.default);
+    await store.persist.rehydrate();
+    await storageModule.flushPendingWrites();
+
+    writeGate = Promise.reject(new Error("The state file is locked"));
+    writeGate.catch(noop);
+    store.setState({ closeToTray: true });
+    expect(await storageModule.flushPendingWrites()).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    writeGate = Promise.resolve();
+    store.setState({ isSwitching: true });
+    expect(await storageModule.flushPendingWrites()).toBe(true);
+
+    const restored = getPersistedStore(storageModule.default);
+    await restored.persist.rehydrate();
+    expect(restored.getState().closeToTray).toBe(true);
+  });
+});
+
 describe("missing active profile", () => {
   const library = ["1", "2"].map((remoteId) =>
     Object.assign({}, seededState.localMods[0], {
@@ -562,6 +587,29 @@ describe("missing active profile", () => {
     folderName: "profile_2_other",
     mods: [],
   };
+
+  it("keeps a failed Default switch across restarts without keeping the sync locked", async () => {
+    const { LATEST_VERSION } = await import("./migrate");
+    seedFromVersion(LATEST_VERSION, seededState);
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const store = getPersistedStore(storageModule.default);
+    await store.persist.rehydrate();
+    expect(store.getState().pendingDefaultProfileSwitch).toBe(false);
+    store.setState({
+      pendingDefaultProfileSwitch: true,
+      isSyncingProfiles: true,
+      isSwitching: true,
+    });
+    await storageModule.flushPendingWrites();
+
+    const restored = getPersistedStore(storageModule.default);
+    await restored.persist.rehydrate();
+    expect(restored.getState()).toMatchObject({
+      pendingDefaultProfileSwitch: true,
+      isSyncingProfiles: false,
+      isSwitching: false,
+    });
+  });
 
   it("hands the visible library to the default profile so status writes land", async () => {
     const { LATEST_VERSION } = await import("./migrate");

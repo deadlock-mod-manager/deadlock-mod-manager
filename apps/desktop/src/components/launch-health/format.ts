@@ -1,5 +1,6 @@
 import { formatDistanceToNow } from "date-fns";
 import type { TFunction } from "i18next";
+import type { CrashCheckPrompt } from "@/lib/launch-health/evaluate";
 import type {
   ClientModRef,
   PerfConfigFingerprint,
@@ -54,10 +55,7 @@ export const configName = (
   config.configId.replace(/^(preset|user):/, "");
 
 /** One line for the toast: the first (most likely) change. */
-export const summarizeChange = (
-  t: TFunction,
-  change: SessionChange,
-): string => {
+const summarizeChange = (t: TFunction, change: SessionChange): string => {
   switch (change.kind) {
     case "perfConfig":
       return t("launchHealth.toast.perfConfig");
@@ -74,4 +72,17 @@ export const summarizeChange = (
     case "addonFiles":
       return t("launchHealth.toast.addonFiles");
   }
+};
+
+export const describeCrash = (
+  t: TFunction,
+  { report, decision }: CrashCheckPrompt,
+) => {
+  const likelyChange = decision.changes.at(0);
+  return {
+    title: t("launchHealth.toast.title", {
+      duration: formatUptime(t, report.uptimeSecs ?? 0),
+    }),
+    description: likelyChange && summarizeChange(t, likelyChange),
+  };
 };

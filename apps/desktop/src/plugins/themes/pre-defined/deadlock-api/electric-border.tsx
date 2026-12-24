@@ -356,31 +356,30 @@ export function ElectricBorder({
       resizeObserver = null;
     };
 
-    const intersectionObserver = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry.isIntersecting && document.visibilityState === "visible") {
-          startAnimation();
-        } else {
-          stopAnimation();
-        }
-      },
-      { threshold: 0 },
-    );
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
+    let isIntersecting = false;
+    const updateAnimation = () => {
+      if (isIntersecting && document.visibilityState === "visible") {
+        startAnimation();
+      } else {
         stopAnimation();
       }
     };
 
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        isIntersecting = entries[0].isIntersecting;
+        updateAnimation();
+      },
+      { threshold: 0 },
+    );
+
     intersectionObserver.observe(container);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("visibilitychange", updateAnimation);
 
     return () => {
       stopAnimation();
       intersectionObserver.disconnect();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("visibilitychange", updateAnimation);
     };
   }, [color, speed, chaos, borderRadius, octavedNoise, getRoundedRectPoint]);
 

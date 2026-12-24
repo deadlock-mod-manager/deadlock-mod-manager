@@ -22,10 +22,11 @@ import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import Fuse from "fuse.js";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { AuthorStatPill } from "@/components/mod-author/author-stat-pill";
+import { VirtualGrid } from "@/components/shared/virtual-grid";
 import ModCard from "@/components/mod-browsing/mod-card";
 import { GameBananaMarkup } from "@/components/mod-detail/gamebanana-markup";
 import { useConfirm } from "@/components/providers/alert-dialog";
@@ -81,6 +82,7 @@ export const CollectionPageContent = ({ id }: { id: string }) => {
   const pending = mods.filter(
     (mod) => mod.downloadable && !inLibrary.includes(mod),
   );
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 300).trim();
   const fuse = useMemo(
@@ -172,7 +174,7 @@ export const CollectionPageContent = ({ id }: { id: string }) => {
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col px-4'>
-      <div className='min-h-0 flex-1 overflow-auto pt-4 pb-24'>
+      <div className='min-h-0 flex-1 overflow-auto pt-4 pb-24' ref={scrollRef}>
         <section className='relative mb-6 overflow-hidden rounded-lg border bg-card'>
           {backdropUrl && !(collection.isNsfw && collection.coverUrl) && (
             <img
@@ -343,10 +345,13 @@ export const CollectionPageContent = ({ id }: { id: string }) => {
             </EmptyHeader>
           </Empty>
         ) : (
-          <div className='grid grid-cols-1 gap-4 px-1 pr-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'>
-            {visibleMods.map((mod) => (
+          <VirtualGrid
+            className='grid grid-cols-1 gap-4 px-1 pr-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'
+            getItemKey={(mod) => mod.id}
+            items={visibleMods}
+            placeholderClassName='h-[var(--cell-height,20rem)]'
+            renderItem={(mod) => (
               <SelectableModCard
-                key={mod.id}
                 mod={mod}
                 onToggle={toggleSelected}
                 selectable={pending.includes(mod)}
@@ -354,8 +359,9 @@ export const CollectionPageContent = ({ id }: { id: string }) => {
                 selecting={selecting}>
                 <ModCard curatedCollection={collectionNavigation} mod={mod} />
               </SelectableModCard>
-            ))}
-          </div>
+            )}
+            scrollRef={scrollRef}
+          />
         )}
       </div>
     </div>

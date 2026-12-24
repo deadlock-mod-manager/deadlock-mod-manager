@@ -1,10 +1,7 @@
 import { create } from "zustand";
-import {
-  createJSONStorage,
-  persist,
-  type StateStorage,
-} from "zustand/middleware";
+import { persist, type StateStorage } from "zustand/middleware";
 import logger from "@/lib/logger";
+import { DEFAULT_PROFILE_ID } from "@/types/profiles";
 import { buildPersistMerge } from "./merge";
 import { LATEST_VERSION, safeMigrate } from "./migrate";
 import { builderGrantsSchema } from "@/lib/builder-sites";
@@ -99,6 +96,7 @@ import {
   type SquadsState,
 } from "./slices/squads";
 import { createUISlice, uiDeepMergeKeys, type UIState } from "./slices/ui";
+import { createSnapshotStorage } from "./snapshot-storage";
 import stateStorage from "./storage";
 
 export type State = ModsState &
@@ -171,18 +169,17 @@ const createPersistedStore = (storage: StateStorage) => {
       {
         name: "local-config",
         version: LATEST_VERSION,
-        storage: createJSONStorage(() => ({
+        storage: createSnapshotStorage({
           getItem: (key) => {
             merged = false;
             return storage.getItem(key);
           },
-          setItem: (key, value) => {
-            if (merged) return storage.setItem(key, value);
-          },
+          setItem: (key, value) =>
+            merged ? storage.setItem(key, value) : false,
           removeItem: (key) => {
             if (merged) return storage.removeItem(key);
           },
-        })),
+        }),
         skipHydration: true,
         migrate: safeMigrate,
         // Runs on every hydration, before the download manager scans for stale
@@ -191,6 +188,9 @@ const createPersistedStore = (storage: StateStorage) => {
           const state = persistMerge(persisted, current);
           state.builderGrants = builderGrantsSchema.parse(state.builderGrants);
           state.syncServerUrl = loadedSyncServerUrl(state.syncServerUrl);
+          state.pendingDefaultProfileSwitch =
+            state.activeProfileId === DEFAULT_PROFILE_ID &&
+            state.pendingDefaultProfileSwitch === true;
           const repaired = repairMissingActiveProfile(state);
           // Zustand saves migrations after merge, before hasHydrated() is true.
           merged = true;
@@ -213,6 +213,8 @@ const createPersistedStore = (storage: StateStorage) => {
             modProgress: _modProgress,
             batchUpdateProgress: _batchUpdateProgress,
             isSwitching: _isSwitching,
+            isSyncingProfiles: _isSyncingProfiles,
+            profileReinstall: _profileReinstall,
             profileSyncRevisions: _profileSyncRevisions,
             showWhatsNew: _showWhatsNew,
             lastSeenVersion: _lastSeenVersion,

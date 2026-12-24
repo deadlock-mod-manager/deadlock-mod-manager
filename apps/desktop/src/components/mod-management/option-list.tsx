@@ -3,6 +3,7 @@ import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
 import { Check, RotateCcw } from "@deadlock-mods/ui/icons";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { cn } from "@/lib/utils";
 
 interface OptionSectionProps extends Omit<ComponentProps<"section">, "title"> {
@@ -12,6 +13,8 @@ interface OptionSectionProps extends Omit<ComponentProps<"section">, "title"> {
   canReset: boolean;
   canApply: boolean;
   isSaving?: boolean;
+  /** Why the last apply failed. */
+  error?: string;
   onReset: () => void;
   onApply: () => void;
 }
@@ -23,6 +26,7 @@ export const OptionSection = ({
   canReset,
   canApply,
   isSaving = false,
+  error,
   onReset,
   onApply,
   children,
@@ -40,6 +44,13 @@ export const OptionSection = ({
         </span>
       </div>
       {children}
+      {error && (
+        <InlineMessage
+          className='px-3'
+          description={error}
+          title={t("modOptions.applyError")}
+        />
+      )}
       <div className='flex items-center justify-end gap-2 px-3 pt-2'>
         {hint && (
           <span className='mr-auto text-muted-foreground text-xs'>{hint}</span>

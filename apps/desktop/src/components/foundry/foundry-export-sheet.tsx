@@ -1,7 +1,8 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import {
   ArrowsClockwiseIcon,
@@ -11,9 +12,11 @@ import {
   WarningIcon,
   XIcon,
 } from "@phosphor-icons/react";
+import { useMutation } from "@tanstack/react-query";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { ModCategory } from "@/lib/constants";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
@@ -66,38 +69,12 @@ export const FoundryExportSheet = ({ onClose }: { onClose: () => void }) => {
   const [modName, setModName] = useState(() =>
     t("foundry.export.defaultModName", { hero: heroName }),
   );
-  const [result, setResult] = useState<FoundryExportResult | null>(null);
-  // Capture the finished skin while the viewer is still mounted behind the sheet.
-  const [heroStill, setHeroStill] = useState<string | null>(null);
-  useEffect(() => {
-    if (!result) return;
-    let still: string | null = null;
-    let cancelled = false;
-    void captureHero().then((url) => {
-      if (cancelled) {
-        if (url) URL.revokeObjectURL(url);
-        return;
-      }
-      still = url;
-      setHeroStill(url);
-    });
-    return () => {
-      cancelled = true;
-      if (still) URL.revokeObjectURL(still);
-    };
-  }, [captureHero, result]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      // A dialog over the sheet takes its own Escape and marks it handled.
-      if (event.key === "Escape" && !event.defaultPrevented && !busy) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
-
-  const build = useCallback(async () => {
-    try {
+  const shownRef = useShownRef();
+  const build = useMutation<FoundryExportResult | null>({
+    // A local command, like the workspace edits: never pause while offline.
+    networkMode: "always",
+    meta: { skipGlobalErrorHandler: true },
+    mutationFn: async () => {
       let outputPath: string | null = null;
       if (destination === "file") {
         outputPath = await saveDialog({
@@ -105,7 +82,7 @@ export const FoundryExportSheet = ({ onClose }: { onClose: () => void }) => {
           defaultPath: suggestedFileName(heroName),
           filters: [{ name: "VPK", extensions: ["vpk"] }],
         });
-        if (!outputPath) return;
+        if (!outputPath) return null;
       }
       const exported = await exportVpk({
         destination,
@@ -153,12 +130,43 @@ export const FoundryExportSheet = ({ onClose }: { onClose: () => void }) => {
           { status: ModStatus.Downloaded },
         );
       }
-      setResult(exported);
-    } catch (err) {
-      logger.withError(err).error("[Foundry] Export failed");
-      toast.error(t("foundry.export.failed"));
-    }
-  }, [addLocalMod, destination, exportVpk, heroName, manifest, modName, t]);
+      return exported;
+    },
+    onError: (error) => {
+      logger.withError(error).error("[Foundry] Export failed");
+      if (!shownRef.current) toast.error(t("foundry.export.failed"));
+    },
+  });
+  const result = build.data ?? null;
+
+  // Capture the finished skin while the viewer is still mounted behind the sheet.
+  const [heroStill, setHeroStill] = useState<string | null>(null);
+  useEffect(() => {
+    if (!result) return;
+    let still: string | null = null;
+    let cancelled = false;
+    void captureHero().then((url) => {
+      if (cancelled) {
+        if (url) URL.revokeObjectURL(url);
+        return;
+      }
+      still = url;
+      setHeroStill(url);
+    });
+    return () => {
+      cancelled = true;
+      if (still) URL.revokeObjectURL(still);
+    };
+  }, [captureHero, result]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // A dialog over the sheet takes its own Escape and marks it handled.
+      if (event.key === "Escape" && !event.defaultPrevented && !busy) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
 
   const groups = (["paint", "cards", "sounds", "files"] as const)
     .map((group) => ({
@@ -312,12 +320,15 @@ export const FoundryExportSheet = ({ onClose }: { onClose: () => void }) => {
             </ScrollArea>
             <div className='shrink-0 space-y-2.5 border-t px-[18px] pt-3 pb-4'>
               {busy && <FoundryLoadingBar />}
+              {build.isError && (
+                <InlineMessage title={t("foundry.export.failed")} />
+              )}
               <Button
                 className='h-10 w-full font-semibold'
                 disabled={busy}
                 icon={<HammerIcon className='h-4 w-4' />}
                 isLoading={busy}
-                onClick={build}>
+                onClick={() => build.mutate()}>
                 {busy
                   ? t("foundry.export.building")
                   : t(`foundry.exportSheet.build.${destination}`)}

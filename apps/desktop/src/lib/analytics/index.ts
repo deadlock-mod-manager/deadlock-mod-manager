@@ -4,11 +4,13 @@ import type {
   EventArguments,
 } from "./schema";
 import { createInstallTracker } from "./install";
-import ReactGA from "react-ga4";
+import { ReactGAImplementation } from "react-ga4";
 import { platform } from "@tauri-apps/plugin-os";
 import { usePersistedStore } from "@/lib/store";
 import { createAnalyticsClient } from "./client";
 
+// Vite resolves this CommonJS package's default export to the whole module.
+const ReactGA = new ReactGAImplementation();
 const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID;
 let version: string | undefined;
 let releaseChannel = "unknown";

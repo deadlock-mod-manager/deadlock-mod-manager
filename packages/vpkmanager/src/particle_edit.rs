@@ -49,57 +49,10 @@ fn as_rgb8(value: &Value) -> Option<[u8; 3]> {
     Some(rgb)
 }
 
-fn rgb_to_hsv(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let delta = max - min;
-    let hue = if delta == 0.0 {
-        0.0
-    } else if max == r {
-        60.0 * (((g - b) / delta).rem_euclid(6.0))
-    } else if max == g {
-        60.0 * (((b - r) / delta) + 2.0)
-    } else {
-        60.0 * (((r - g) / delta) + 4.0)
-    };
-    let saturation = if max == 0.0 { 0.0 } else { delta / max };
-    (hue, saturation, max)
-}
-
-fn hsv_to_rgb(hue: f64, saturation: f64, value: f64) -> (f64, f64, f64) {
-    let chroma = value * saturation;
-    let sector = hue / 60.0;
-    let x = chroma * (1.0 - (sector.rem_euclid(2.0) - 1.0).abs());
-    let (r, g, b) = match sector as i32 {
-        0 => (chroma, x, 0.0),
-        1 => (x, chroma, 0.0),
-        2 => (0.0, chroma, x),
-        3 => (0.0, x, chroma),
-        4 => (x, 0.0, chroma),
-        _ => (chroma, 0.0, x),
-    };
-    let m = value - chroma;
-    (r + m, g + m, b + m)
-}
-
 /// Apply a recolor to one 8-bit color, matching the texture path's transform so
 /// particles and their textures land on the same color.
 fn recolor_rgb8(rgb: [u8; 3], recolor: Recolor) -> [u8; 3] {
-    let (_, saturation, value) = rgb_to_hsv(
-        f64::from(rgb[0]) / 255.0,
-        f64::from(rgb[1]) / 255.0,
-        f64::from(rgb[2]) / 255.0,
-    );
-    let (r, g, b) = hsv_to_rgb(
-        recolor.hue.rem_euclid(360.0),
-        (saturation * recolor.saturation).clamp(0.0, 1.0),
-        (value * recolor.brightness).clamp(0.0, 1.0),
-    );
-    [
-        (r * 255.0).round().clamp(0.0, 255.0) as u8,
-        (g * 255.0).round().clamp(0.0, 255.0) as u8,
-        (b * 255.0).round().clamp(0.0, 255.0) as u8,
-    ]
+    crate::texture_edit::set_color(rgb, recolor)
 }
 
 /// Walk the tree collecting a channel-level edit for every color parameter.

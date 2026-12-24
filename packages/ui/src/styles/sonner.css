@@ -1,0 +1,360 @@
+/* Themes may give --popover and --background an alpha, but a toast has to stay readable over any page. */
+.dmm-toaster {
+  --toast-text: hsl(var(--foreground));
+  --toast-surface: color-mix(
+    in oklab,
+    hsl(from hsl(var(--popover)) h s l / 1) 95%,
+    var(--toast-text)
+  );
+  --toast-line: color-mix(
+    in oklab,
+    var(--toast-surface) 86%,
+    var(--toast-text)
+  );
+  --toast-muted: color-mix(
+    in oklab,
+    hsl(var(--muted-foreground)) 82%,
+    var(--toast-text)
+  );
+  --toast-accent: color-mix(
+    in oklab,
+    hsl(var(--primary)) 72%,
+    var(--toast-text)
+  );
+  --toast-good: hsl(var(--signal-good, 152 55% 58%));
+  --toast-warn: hsl(var(--signal-fair, 40 85% 60%));
+  --toast-bad: hsl(var(--signal-poor, 355 75% 66%));
+  --toast-shadow: rgb(0 0 0 / 0.5);
+}
+
+.light .dmm-toaster {
+  --toast-accent: var(--toast-text);
+  --toast-shadow: rgb(45 39 37 / 0.2);
+}
+
+.dmm-toaster[data-sonner-toaster] {
+  font-family: inherit;
+  transition:
+    top 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    bottom 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* An open dialog turns pointer events off for the whole page behind it. */
+.dmm-toaster [data-sonner-toast][data-visible="true"] {
+  pointer-events: auto;
+}
+
+.dmm-toast:not(.dmm-toast-custom) {
+  --toast-bg: var(--toast-surface);
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
+  align-items: start;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: var(--width);
+  margin-inline: auto;
+  padding: 10px 9px 10px 13px;
+  border: 1px solid var(--toast-line);
+  border-radius: var(--radius);
+  background: var(--toast-bg);
+  box-shadow: 0 12px 32px var(--toast-shadow);
+  color: var(--toast-text);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.dmm-toast-custom {
+  width: var(--width);
+}
+
+.dmm-toast[data-x-position="center"] {
+  right: 0;
+  left: 0;
+}
+
+.dmm-toast[data-x-position="left"]:not(.dmm-toast-custom) {
+  margin-left: 0;
+}
+
+.dmm-toast[data-x-position="right"]:not(.dmm-toast-custom) {
+  margin-right: 0;
+}
+
+.dmm-toast:has([data-description]):not(.dmm-toast-custom) {
+  width: var(--width);
+}
+
+.dmm-toast[data-type="error"]:not(.dmm-toast-custom) {
+  --toast-bg: color-mix(
+    in oklab,
+    oklch(from var(--toast-surface) l 0 h) 80%,
+    var(--toast-bad)
+  );
+  border-color: color-mix(in oklab, var(--toast-surface) 52%, var(--toast-bad));
+}
+
+.dmm-toast[data-type="warning"]:not(.dmm-toast-custom) {
+  --toast-bg: color-mix(
+    in oklab,
+    oklch(from var(--toast-surface) l 0 h) 86%,
+    var(--toast-warn)
+  );
+  border-color: color-mix(
+    in oklab,
+    var(--toast-surface) 58%,
+    var(--toast-warn)
+  );
+}
+
+.dmm-toast-progress {
+  --toast-done: calc(var(--toast-progress) * 100%);
+}
+
+.dmm-toast-progress:not(.dmm-toast-custom) {
+  background:
+    linear-gradient(var(--toast-accent), var(--toast-accent)) left bottom /
+      var(--toast-done) 2px no-repeat,
+    linear-gradient(
+        color-mix(in oklab, var(--toast-surface) 84%, var(--toast-text)),
+        color-mix(in oklab, var(--toast-surface) 84%, var(--toast-text))
+      )
+      left / var(--toast-done) 100% no-repeat,
+    var(--toast-surface);
+}
+
+.dmm-toast:focus-visible {
+  outline: 2px solid var(--toast-accent);
+  outline-offset: 2px;
+}
+
+.dmm-toast [data-icon] {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  color: var(--toast-muted);
+}
+
+.dmm-toast [data-icon] svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+/* An icon slot that holds artwork instead of an icon. */
+.dmm-toast:has([data-toast-cover]) [data-icon] {
+  width: 40px;
+  height: 40px;
+}
+
+.dmm-toast:has([data-toast-cover]):not(:has([data-description])) {
+  align-items: center;
+}
+
+.dmm-toast[data-type="success"] [data-icon] {
+  color: var(--toast-good);
+}
+
+.dmm-toast[data-type="warning"] [data-icon] {
+  color: var(--toast-warn);
+}
+
+.dmm-toast[data-type="error"] [data-icon] {
+  color: var(--toast-bad);
+}
+
+.dmm-toast:not(.dmm-toast-custom) [data-content] {
+  grid-row: 1;
+  grid-column: 2 / 5;
+  min-width: 0;
+}
+
+.dmm-toast:not(:has([data-icon])):not(.dmm-toast-custom) [data-content] {
+  grid-column: 1 / 5;
+}
+
+.dmm-toast:not(.dmm-toast-custom) [data-title] {
+  font-weight: 600;
+  text-wrap: pretty;
+}
+
+.dmm-toast [data-description] {
+  margin-top: 3px;
+  color: var(--toast-muted);
+  font-size: 12px;
+  line-height: 17.5px;
+  text-wrap: pretty;
+}
+
+.dmm-toast:is(
+    [data-type="error"],
+    [data-type="warning"],
+    .dmm-toast-progress
+  ):not(.dmm-toast-custom)
+  [data-description] {
+  color: color-mix(in oklab, var(--toast-text) 82%, var(--toast-bg));
+}
+
+.dmm-toast [data-close-button] {
+  display: grid;
+  grid-row: 1;
+  grid-column: 6;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px 0 -3px 12px;
+  border-radius: 6px;
+  color: var(--toast-muted);
+}
+
+.dmm-toast [data-close-button] svg {
+  width: 13px;
+  height: 13px;
+}
+
+.dmm-toast [data-close-button]:hover {
+  background: color-mix(in srgb, var(--toast-text) 10%, transparent);
+  color: var(--toast-text);
+}
+
+.dmm-toast :is([data-button], [data-close-button]):focus-visible {
+  outline: 2px solid var(--toast-accent);
+  outline-offset: 1px;
+}
+
+.dmm-toast [data-button] {
+  grid-row: 2;
+  height: 30px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 1px);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 100ms;
+}
+
+.dmm-toast [data-button]:active {
+  transform: scale(0.97);
+}
+
+.dmm-toast [data-action] {
+  grid-column: 2;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.dmm-toast [data-cancel] {
+  grid-column: 3;
+  margin-left: 8px;
+  border-color: color-mix(in srgb, var(--toast-text) 18%, transparent);
+}
+
+.dmm-toast [data-cancel]:hover {
+  background: color-mix(in srgb, var(--toast-text) 8%, transparent);
+}
+
+/* Hiding a progress toast sits where other toasts have their close button. */
+.dmm-toast-progress [data-cancel] {
+  grid-row: 1;
+  grid-column: 6;
+  height: 24px;
+  margin: -3px -4px -3px 12px;
+  padding: 0 8px;
+  border-color: transparent;
+  color: var(--toast-muted);
+}
+
+.dmm-toast-progress [data-cancel]:hover {
+  color: var(--toast-text);
+}
+
+/* A lone action on a one-line toast sits on that line. */
+.dmm-toast:not(:has([data-description], [data-cancel])) [data-action] {
+  grid-row: 1;
+  grid-column: 5;
+  height: 28px;
+  margin: -5px -8px -5px 4px;
+  padding: 0 8px;
+  background: none;
+  color: var(--toast-text);
+  text-decoration: underline;
+  text-decoration-color: var(--toast-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.dmm-toaster:not(.dmm-questions)
+  .dmm-toast[data-expanded="false"][data-front="false"] {
+  overflow: hidden;
+}
+
+.dmm-toaster:not(.dmm-questions)
+  .dmm-toast[data-expanded="false"][data-front="false"]:not(.dmm-toast-custom) {
+  width: 150px;
+}
+
+.dmm-toaster:not(.dmm-questions)
+  .dmm-toast[data-expanded="false"][data-front="false"]
+  > * {
+  opacity: 0;
+}
+
+/* Sonner puts the newest toast first. Questions are answered in the order they were asked. */
+.dmm-questions .dmm-toast:not(:last-child) {
+  visibility: hidden;
+}
+
+.dmm-questions .dmm-toast:last-child:not([data-front="true"]) {
+  --y: translateY(0);
+  height: auto;
+}
+
+.dmm-toast-spinner {
+  color: var(--toast-accent);
+  animation: dmm-toast-spin 800ms linear infinite;
+}
+
+.dmm-toast-tick {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 16;
+}
+
+.dmm-toast-tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 320ms cubic-bezier(0.16, 1, 0.3, 1) 120ms;
+}
+
+@starting-style {
+  .dmm-toast-tick path {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes dmm-toast-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dmm-toaster[data-sonner-toaster],
+  .dmm-toast [data-button],
+  .dmm-toast-tick path {
+    transition: none;
+  }
+
+  .dmm-toast-spinner {
+    animation-duration: 2.4s;
+  }
+}

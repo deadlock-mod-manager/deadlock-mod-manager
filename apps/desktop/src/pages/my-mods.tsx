@@ -1,6 +1,5 @@
 import { LibrarySelectionBar } from "@/components/my-mods/library-selection-bar";
 import { ModGroupTools } from "@/components/my-mods/mod-group-tools";
-import { NukeReinstallDialog } from "@/components/my-mods/nuke-reinstall-dialog";
 import { groupLibraryMods } from "@/lib/mods/library-groups";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
 import { randomizedGroupModIds } from "@/lib/mods/group-randomizer";
@@ -55,17 +54,27 @@ import { Radioactive } from "@phosphor-icons/react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { invoke } from "@tauri-apps/api/core";
 import { platform } from "@tauri-apps/plugin-os";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  memo,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { shallow } from "zustand/shallow";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { useThemeOverride } from "@/components/providers/theme-overrides";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import SearchBar from "@/components/mod-browsing/search-bar";
 import { SortSelect } from "@/components/mod-browsing/sort-select";
 import { VpkScanAlert } from "@/components/mods/vpk-scan-alert";
-import { AnalysisProgressToast } from "@/components/my-mods/analysis-progress-toast";
 import { AnalysisResultsDialog } from "@/components/my-mods/analysis-results-dialog";
 import { BatchUpdateDialog } from "@/components/my-mods/batch-update-dialog";
+import type { LibraryBatchUpdate } from "@/components/my-mods/library/library-types";
 import { EnableAllRecapDialog } from "@/components/my-mods/enable-all-recap-dialog";
 import { BatchUpdateButton } from "@/components/my-mods/batch-update-button";
 import { ExportDialog } from "@/components/mod-interchange/export-dialog";
@@ -120,7 +129,7 @@ import { healthByModId } from "@/lib/mods/mod-health";
 import { cn, isModOutdated } from "@/lib/utils";
 import { useThemeBackdropSurfaceStyle } from "@/plugins/themes/components/theme-backdrop";
 import { type LocalMod, ModStatus } from "@/types/mods";
-import { ModsPagination } from "@/components/my-mods/library/mods-pagination";
+import { ModsPagination } from "@/components/mod-browsing/catalog/mods-pagination";
 import { ViewMode } from "@/lib/store/slices/ui";
 import { ToolbarGroup } from "@/components/shared/toolbar-group";
 import { ViewModeToggle } from "@/components/shared/view-mode-toggle";
@@ -128,6 +137,7 @@ import { ModsList } from "@/components/my-mods/library/mods-list";
 import PageHeading from "@/components/shared/page-heading";
 
 const PAGE_SIZE = 20;
+const LIBRARY_SEARCH_KEYS = ["name", "description", "author"];
 
 const CONFLICTS_TAB = "conflicts";
 const SKIN_SETS_TAB = "skin-sets";
@@ -145,7 +155,14 @@ type LibraryTab = ModFilter | typeof CONFLICTS_TAB | typeof SKIN_SETS_TAB;
 
 const MODS_STORE_PAGINATION_SETTING_ID = "mods-store-pagination";
 
-const MyMods = () => {
+const NOOP_SET_SORT_TYPE = () => {};
+
+interface MyModsProps {
+  batchUpdate: LibraryBatchUpdate | null;
+  setBatchUpdate: Dispatch<SetStateAction<LibraryBatchUpdate | null>>;
+}
+
+const MyMods = ({ batchUpdate, setBatchUpdate }: MyModsProps) => {
   const { t } = useTranslation();
   const LibraryBanner = useThemeOverride("libraryBanner");
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
@@ -155,18 +172,27 @@ const MyMods = () => {
     (state) => state.profiles[activeProfileId]?.modGroups ?? EMPTY_MOD_GROUPS,
   );
   const isSwitching = usePersistedStore((state) => state.isSwitching);
+  const isSyncingProfiles = usePersistedStore(
+    (state) => state.isSyncingProfiles,
+  );
+  const openProfileReinstall = usePersistedStore(
+    (state) => state.openProfileReinstall,
+  );
   const [selection, setSelection] = useState<{
     profileId: string;
     ids: Set<string>;
   } | null>(null);
-  useEffect(() => setSelection(null), [activeProfileId]);
+  const selectionAnchor = useRef<string | null>(null);
+  useEffect(() => {
+    setSelection(null);
+    selectionAnchor.current = null;
+  }, [activeProfileId]);
   const selecting = selection?.profileId === activeProfileId;
   const selectedIds = new Set(
     mods
       .filter((mod) => selecting && selection.ids.has(mod.remoteId))
       .map((mod) => mod.remoteId),
   );
-  const selectionAnchor = useRef<string | null>(null);
   const getOrderedMods = usePersistedStore((state) => state.getOrderedMods);
   const getActiveProfile = usePersistedStore((state) => state.getActiveProfile);
   const modsStorePaginationEnabled = usePersistedStore(
@@ -196,27 +222,17 @@ const MyMods = () => {
     isFetching: isCheckingUpdates,
   } = useCheckUpdates({
     onSuccess: (data) => {
-      const count = data.updates?.length ?? 0;
-      if (count > 0) {
-        toast.success(t("myMods.updateAvailableCount", { count }));
-      } else {
-        toast.success(t("myMods.allModsUpToDate"));
-      }
-    },
-    onError: () => {
-      toast.error(t("myMods.checkForUpdatesError"));
+      // The update button shows how many there are.
+      if (!data.updates?.length) toast.success(t("myMods.allModsUpToDate"));
     },
   });
   const {
-    progress: analysisProgress,
-    showProgressToast,
     analysisResult,
     analysisTarget,
     dialogOpen: analysisDialogOpen,
     setDialogOpen: setAnalysisDialogOpen,
     isPending: isAnalysisPending,
     startAnalysis,
-    dismissProgressToast,
   } = useAddonAnalysis();
   const { disableAll, isPending: isDisablingAll } = useDisableAllMods();
   const bisectActive = usePersistedStore((state) => !!state.bisectSession);
@@ -248,13 +264,10 @@ const MyMods = () => {
     (group) => group.severity === "critical",
   ).length;
   const showConflicts = useCallback(() => setActiveTab(CONFLICTS_TAB), []);
-  const [showBatchUpdateDialog, setShowBatchUpdateDialog] = useState(false);
-  const [batchUpdateIds, setBatchUpdateIds] =
-    useState<ReadonlySet<string> | null>(null);
+  const batchUpdateIds = batchUpdate?.ids;
   const [showModOrdering, setShowModOrdering] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-  const [showNukeDialog, setShowNukeDialog] = useState(false);
   const markFeatureUsed = usePersistedStore((state) => state.markFeatureUsed);
   const hasGamePath = usePersistedStore((state) => state.gamePath.length > 0);
   const countFeatureHintEvent = usePersistedStore(
@@ -267,7 +280,6 @@ const MyMods = () => {
     setShowModOrdering(true);
     markFeatureUsed("load-order");
   };
-  const [page, setPage] = useState(0);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedHeroes, setSelectedHeroes] = useState<string[]>([]);
   const [audioQuickFilter, setAudioQuickFilter] =
@@ -293,15 +305,21 @@ const MyMods = () => {
   useStuckAttribute(scrollContainerRef, toolbarAnchorRef, toolbarRef, true);
   const toolbarSurfaceStyle = useThemeBackdropSurfaceStyle();
 
-  const { results, query, setQuery } = useSearch({
-    data: mods,
-    keys: ["name", "description", "author"],
-    queryState: {
+  const libraryQueryState = useMemo(
+    () => ({
       query: librarySearchQuery,
       setQuery: setLibrarySearchQuery,
       sortType: SortType.DEFAULT,
-      setSortType: () => {},
-    },
+      setSortType: NOOP_SET_SORT_TYPE,
+    }),
+    [librarySearchQuery, setLibrarySearchQuery],
+  );
+
+  const { results, query, setQuery } = useSearch({
+    data: mods,
+    keys: LIBRARY_SEARCH_KEYS,
+    settled: true,
+    queryState: libraryQueryState,
   });
 
   // A pasted GameBanana id or link matches that mod exactly, without the
@@ -393,6 +411,30 @@ const MyMods = () => {
     ? Math.ceil(displayMods.length / PAGE_SIZE)
     : 1;
 
+  const pageFilters = {
+    activeProfileId,
+    activeTab,
+    filterMode,
+    sortType,
+    audioQuickFilter,
+    effectiveMapQuickFilter,
+    hideNSFW,
+    hideOutdated,
+    nsfwOnly,
+    query,
+    selectedCategories,
+    selectedHeroes,
+    totalPages,
+  };
+  const [pagination, setPagination] = useState({
+    page: 0,
+    filters: pageFilters,
+  });
+  const { page } = pagination;
+  if (page > 0 && !shallow(pagination.filters, pageFilters)) {
+    setPagination({ page: 0, filters: pageFilters });
+  }
+
   const groupedDisplayMods = useMemo(() => {
     if (modGroups.length === 0) return displayMods;
     const { sections, ungrouped } = groupLibraryMods(displayMods, modGroups);
@@ -444,26 +486,8 @@ const MyMods = () => {
     [activeProfileId],
   );
 
-  // Reset to first page whenever the filtered set changes, and clamp if totalPages shrinks
-  useEffect(() => {
-    setPage(0);
-  }, [
-    activeTab,
-    filterMode,
-    sortType,
-    audioQuickFilter,
-    effectiveMapQuickFilter,
-    hideNSFW,
-    hideOutdated,
-    nsfwOnly,
-    query,
-    selectedCategories,
-    selectedHeroes,
-    totalPages,
-  ]);
-
   const handlePageChange = (newPage: number) => {
-    setPage(newPage);
+    setPagination({ page: newPage, filters: pageFilters });
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -617,7 +641,7 @@ const MyMods = () => {
           {updatableCount > 0 && (
             <BatchUpdateButton
               variant='default'
-              onClick={() => setShowBatchUpdateDialog(true)}>
+              onClick={() => setBatchUpdate({ open: true })}>
               {t("myMods.updateAvailableCount", { count: updatableCount })}
             </BatchUpdateButton>
           )}
@@ -686,7 +710,10 @@ const MyMods = () => {
                 </HintAnchor>
               </HintAnchor>
             </HintAnchor>
-            <DropdownMenuContent align='end'>
+            {/* Hiding the Library mid-exit suspends Radix's animation listener. */}
+            <DropdownMenuContent
+              align='end'
+              className='data-[state=closed]:hidden'>
               <DropdownMenuLabel>
                 {t("myMods.menuSections.library")}
               </DropdownMenuLabel>
@@ -728,12 +755,14 @@ const MyMods = () => {
               <DropdownMenuItem
                 onClick={() => {
                   markFeatureUsed("mod-repairs");
-                  checkModHealth({
-                    profileFolder: activeProfileFolder,
-                    force: true,
-                  });
-                  void reviewCompatibility(activeProfileFolder, {
+                  const targetProfile = activeProfileFolder;
+                  void reviewCompatibility(targetProfile, {
                     launchAfterApply: false,
+                  }).finally(() => {
+                    checkModHealth({
+                      profileFolder: targetProfile,
+                      force: true,
+                    });
                   });
                 }}
                 disabled={installedMods.length === 0 || isCheckingModHealth}>
@@ -762,8 +791,10 @@ const MyMods = () => {
               </DropdownMenuItem>
               <DropdownMenuItem
                 className='text-destructive focus:text-destructive'
-                onClick={() => setShowNukeDialog(true)}
-                disabled={mods.length === 0}>
+                onClick={openProfileReinstall}
+                disabled={
+                  isSwitching || isSyncingProfiles || mods.length === 0
+                }>
                 <Radioactive className='h-4 w-4' />
                 {t("nuke.action")}
               </DropdownMenuItem>
@@ -834,6 +865,7 @@ const MyMods = () => {
                 {mods.length > 0 && !isSkinSetsTab && (
                   <div className='min-w-0 overflow-visible [&_input]:border-border/70 [&_input]:bg-background/70 [&_input]:shadow-sm [&_input]:placeholder:text-muted-foreground/90 [&_input]:hover:border-border [&_input]:focus-visible:bg-background'>
                     <SearchBar
+                      searchId='search'
                       className='w-full'
                       filterMode={filterMode}
                       audioQuickFilter={audioQuickFilter}
@@ -961,74 +993,39 @@ const MyMods = () => {
                 </Empty>
               )}
 
-              {displayMods.length > 0 && (
-                <TabsContent className='mt-0' value={ModFilter.All}>
-                  <ModsList
-                    onSelectMod={toggleSelection}
-                    selection={modsListSelection}
-                    groupActions={{
-                      busy: selectionBusy,
-                      enable: enableAll,
-                      disable: disableAll,
-                    }}
-                    mods={visibleMods}
-                    allMods={displayMods}
-                    revealMatches={query.trim().length > 0}
-                    showEmptyGroups={page === 0 && !query.trim()}
-                    conflictStatusByMod={conflictStatusByMod}
-                    onShowConflicts={showConflicts}
-                    viewMode={viewMode}
-                    healthById={healthById}
-                    contextMenuHint={mods.length >= CONTEXT_MENU_HINT_MIN_MODS}
-                  />
-                </TabsContent>
-              )}
-
-              {displayMods.length > 0 && (
-                <TabsContent className='mt-0' value={ModFilter.Enabled}>
-                  <ModsList
-                    onSelectMod={toggleSelection}
-                    selection={modsListSelection}
-                    groupActions={{
-                      busy: selectionBusy,
-                      enable: enableAll,
-                      disable: disableAll,
-                    }}
-                    mods={visibleMods}
-                    allMods={displayMods}
-                    revealMatches={query.trim().length > 0}
-                    showEmptyGroups={page === 0 && !query.trim()}
-                    conflictStatusByMod={conflictStatusByMod}
-                    onShowConflicts={showConflicts}
-                    viewMode={viewMode}
-                    healthById={healthById}
-                    contextMenuHint={mods.length >= CONTEXT_MENU_HINT_MIN_MODS}
-                  />
-                </TabsContent>
-              )}
-
-              {displayMods.length > 0 && (
-                <TabsContent className='mt-0' value={ModFilter.Disabled}>
-                  <ModsList
-                    onSelectMod={toggleSelection}
-                    selection={modsListSelection}
-                    groupActions={{
-                      busy: selectionBusy,
-                      enable: enableAll,
-                      disable: disableAll,
-                    }}
-                    mods={visibleMods}
-                    allMods={displayMods}
-                    revealMatches={query.trim().length > 0}
-                    showEmptyGroups={page === 0 && !query.trim()}
-                    conflictStatusByMod={conflictStatusByMod}
-                    onShowConflicts={showConflicts}
-                    viewMode={viewMode}
-                    healthById={healthById}
-                    contextMenuHint={mods.length >= CONTEXT_MENU_HINT_MIN_MODS}
-                  />
-                </TabsContent>
-              )}
+              {displayMods.length > 0 &&
+                [ModFilter.All, ModFilter.Enabled, ModFilter.Disabled].map(
+                  (filterValue) => (
+                    <TabsContent
+                      key={filterValue}
+                      className='mt-0'
+                      value={filterValue}>
+                      <ModsList
+                        scrollRef={
+                          paginationEnabled ? undefined : scrollContainerRef
+                        }
+                        onSelectMod={toggleSelection}
+                        selection={modsListSelection}
+                        groupActions={{
+                          busy: selectionBusy,
+                          enable: enableAll,
+                          disable: disableAll,
+                        }}
+                        mods={visibleMods}
+                        allMods={displayMods}
+                        revealMatches={query.trim().length > 0}
+                        showEmptyGroups={page === 0 && !query.trim()}
+                        conflictStatusByMod={conflictStatusByMod}
+                        onShowConflicts={showConflicts}
+                        viewMode={viewMode}
+                        healthById={healthById}
+                        contextMenuHint={
+                          mods.length >= CONTEXT_MENU_HINT_MIN_MODS
+                        }
+                      />
+                    </TabsContent>
+                  ),
+                )}
 
               <TabsContent className='mt-0' value={CONFLICTS_TAB}>
                 <ConflictsPanel visibleModIds={visibleModIds} />
@@ -1048,20 +1045,23 @@ const MyMods = () => {
               )}
             </div>
           </Tabs>
-          <BatchUpdateDialog
-            open={showBatchUpdateDialog}
-            onOpenChange={(open) => {
-              setShowBatchUpdateDialog(open);
-              if (!open) setBatchUpdateIds(null);
-            }}
-            updates={
-              batchUpdateIds
-                ? updatableMods.filter((update) =>
-                    batchUpdateIds.has(update.mod.remoteId),
-                  )
-                : updatableMods
-            }
-          />
+          {batchUpdate && (
+            <BatchUpdateDialog
+              open={batchUpdate.open}
+              onOpenChange={(open) =>
+                setBatchUpdate((current) =>
+                  current === batchUpdate ? { open } : current,
+                )
+              }
+              updates={
+                batchUpdateIds
+                  ? updatableMods.filter((update) =>
+                      batchUpdateIds.has(update.mod.remoteId),
+                    )
+                  : updatableMods
+              }
+            />
+          )}
           <ModOrderingDialog
             open={showModOrdering}
             onOpenChange={setShowModOrdering}
@@ -1070,17 +1070,6 @@ const MyMods = () => {
             open={showExportDialog}
             onOpenChange={setShowExportDialog}
           />
-          <NukeReinstallDialog
-            open={showNukeDialog}
-            onOpenChange={setShowNukeDialog}
-          />
-          {analysisProgress && (
-            <AnalysisProgressToast
-              progress={analysisProgress}
-              isVisible={showProgressToast}
-              onDismiss={dismissProgressToast}
-            />
-          )}
           <AnalysisResultsDialog
             open={analysisDialogOpen}
             onOpenChange={setAnalysisDialogOpen}
@@ -1126,10 +1115,7 @@ const MyMods = () => {
             onExit={() => setSelection(null)}
             onEnable={() => enableAll(selectedIds)}
             onDisable={() => disableAll(selectedIds)}
-            onUpdate={() => {
-              setBatchUpdateIds(selectedIds);
-              setShowBatchUpdateDialog(true);
-            }}
+            onUpdate={() => setBatchUpdate({ open: true, ids: selectedIds })}
             onCopy={() => copyModList(true, selectedMods)}
             onDelete={() => deleteMods(selectedIds)}
           />
@@ -1139,4 +1125,4 @@ const MyMods = () => {
   );
 };
 
-export default MyMods;
+export default memo(MyMods);

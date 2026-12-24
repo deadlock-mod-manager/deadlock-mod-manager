@@ -2,9 +2,11 @@ import { formatCompatibilityFindings } from "./compatibility-diagnostics";
 import { describe, expect, test } from "bun:test";
 import type { LocalizationOverlayAnalysis } from "@/components/my-mods/localization-conflict-review";
 import {
-  compatibilityResolutions,
   compatibilityRepairSummary,
+  compatibilityResolutions,
+  compiledDataResolutions,
   groupFindingsByMod,
+  hydrateSavedChoices,
 } from "./compatibility";
 
 const analysis: LocalizationOverlayAnalysis = {
@@ -116,6 +118,61 @@ describe("compatibility review choices", () => {
         useVanilla: true,
       },
     ]);
+  });
+  test("compiledDataResolutions skips text-only conflicts", () => {
+    expect(
+      compiledDataResolutions(analysis, {
+        text: "candidate:1",
+        data: "load-order",
+      }),
+    ).toEqual([]);
+    expect(
+      compiledDataResolutions(analysis, {
+        text: "vanilla",
+        data: "candidate:1",
+      }),
+    ).toEqual([
+      {
+        conflictKey: "data",
+        winnerModId: "skin",
+        winnerSourceVpk: "second.vpk",
+        winnerValue: null,
+        useVanilla: false,
+      },
+    ]);
+  });
+  test("hydrateSavedChoices restores saved candidate and vanilla picks", () => {
+    expect(
+      hydrateSavedChoices({
+        ...analysis,
+        savedResolutions: [
+          {
+            conflictKey: "text",
+            winnerModId: "skin",
+            winnerSourceVpk: "second.vpk",
+            winnerValue: "Second",
+            useVanilla: false,
+          },
+          {
+            conflictKey: "data",
+            winnerModId: null,
+            winnerSourceVpk: null,
+            winnerValue: null,
+            useVanilla: true,
+          },
+          {
+            conflictKey: "stale-removed",
+            winnerModId: "skin",
+            winnerSourceVpk: "first.vpk",
+            winnerValue: null,
+            useVanilla: false,
+          },
+        ],
+      }),
+    ).toEqual({
+      text: "candidate:1",
+      data: "vanilla",
+    });
   });
 });
 

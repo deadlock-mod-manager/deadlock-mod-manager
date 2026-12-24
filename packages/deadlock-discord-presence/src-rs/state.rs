@@ -179,13 +179,14 @@ impl GameState {
         self.bot_count = 0;
     }
 
+    /// Keeps `session_start_time`: the log can still hold an earlier session's
+    /// shutdown when a new game starts, and the watcher sets the time per process.
     pub fn reset(&mut self) {
         self.clear_match();
         self.phase = GamePhase::NotRunning;
         self.hero_key = None;
         self.party_size = 1;
         self.queue_start_time = None;
-        self.session_start_time = None;
         self.is_loopback = false;
         self.player_count = 0;
     }

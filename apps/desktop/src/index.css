@@ -1,6 +1,8 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/sora";
+@import "@deadlock-mods/ui/styles/sonner";
+@import "./components/toasts/mod-toast-cover.css";
 @import "./plugins/themes/pre-defined/remlock/remlock.css";
 @import "./plugins/themes/pre-defined/oled/oled.css";
 @import "./plugins/themes/pre-defined/gridline/gridline.css";
@@ -422,7 +424,6 @@
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
 
-    --toast-background: 15 10% 13%;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 15 10% 16%;
     --sidebar-primary: 42 60% 84%;
@@ -459,7 +460,6 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --toast-background: 15 10% 13%;
 
     --sidebar-background: 20 9% 6%;
     --sidebar-foreground: 38 65% 97%;
@@ -616,7 +616,8 @@
 [data-feature-hint] {
   outline: 2px solid hsl(var(--primary) / 0.8);
   outline-offset: -2px;
-  animation: feature-hint-pulse 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  /* Finite because box-shadow repaints on every frame while it animates. */
+  animation: feature-hint-pulse 1.8s cubic-bezier(0.4, 0, 0.2, 1) 3;
 }
 
 .feature-hint-arrow {
@@ -846,7 +847,8 @@
   will-change: transform;
 }
 
-.animate-ticker:hover {
+.animate-ticker:hover,
+:root[data-window-inactive] .animate-ticker {
   animation-play-state: paused;
 }
 
@@ -1583,6 +1585,11 @@ li:nth-child(3) > .next-match-stop {
   animation: dl-electric-bolt 3.5s linear infinite;
   filter: drop-shadow(0 0 4px rgba(250, 68, 84, 0.6))
     drop-shadow(0 0 10px rgba(250, 68, 84, 0.25));
+}
+
+:root[data-window-inactive] .dl-electric-border::before,
+:root[data-window-inactive] .dl-electric-icon {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

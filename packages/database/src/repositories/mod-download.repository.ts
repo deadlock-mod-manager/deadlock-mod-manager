@@ -1,5 +1,5 @@
 import { EntityNotFoundError, mapDrizzleError } from "@deadlock-mods/common";
-import { and, eq, inArray } from "@deadlock-mods/database";
+import { and, asc, eq, inArray } from "@deadlock-mods/database";
 import { err, ok } from "neverthrow";
 import type { Database } from "../client";
 import type { ModDownload, NewModDownload } from "../schema/mods";
@@ -40,7 +40,8 @@ export class ModDownloadRepository {
     return await this.db
       .select()
       .from(modDownloads)
-      .where(eq(modDownloads.modId, modId));
+      .where(eq(modDownloads.modId, modId))
+      .orderBy(asc(modDownloads.position));
   }
 
   async findByModIds(modIds: string[]): Promise<ModDownload[]> {
@@ -107,19 +108,18 @@ export class ModDownloadRepository {
 
   async upsertMultipleByModId(
     modId: string,
-    modDownloads: NewModDownload[],
+    newModDownloads: NewModDownload[],
   ): Promise<ModDownload[]> {
-    // Delete existing downloads for this mod
-    await this.deleteByModId(modId);
-
-    // Create new downloads
-    const results: ModDownload[] = [];
-    for (const modDownload of modDownloads) {
-      const created = await this.create({ ...modDownload, modId });
-      results.push(created);
-    }
-
-    return results;
+    return await this.db.transaction(async (tx) => {
+      await tx.delete(modDownloads).where(eq(modDownloads.modId, modId));
+      if (newModDownloads.length === 0) {
+        return [];
+      }
+      return await tx
+        .insert(modDownloads)
+        .values(newModDownloads.map((item) => ({ ...item, modId })))
+        .returning();
+    });
   }
 
   async createMultiple(

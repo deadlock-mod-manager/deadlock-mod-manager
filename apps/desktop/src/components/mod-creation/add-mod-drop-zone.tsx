@@ -3,9 +3,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { UploadSimple } from "@phosphor-icons/react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useFileDrop } from "@/hooks/use-file-drop";
 import type { DetectedSource } from "@/lib/file-utils";
 import { cn } from "@/lib/utils";
@@ -17,10 +18,17 @@ interface AddModDropZoneProps {
 /** The dialog's first step: files dropped here or picked from disk. */
 export const AddModDropZone = ({ onSource }: AddModDropZoneProps) => {
   const { t } = useTranslation();
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
   const { isDragging, dragHandlers, openTauriFilePicker } = useFileDrop(
     onSource,
-    (message) => toast.error(message),
+    setError,
   );
+
+  const pickFiles = () => {
+    setError(null);
+    openTauriFilePicker();
+  };
 
   return (
     <>
@@ -29,6 +37,7 @@ export const AddModDropZone = ({ onSource }: AddModDropZoneProps) => {
         <DialogDescription>{t("addMods.cardDescription")}</DialogDescription>
       </DialogHeader>
       <div
+        aria-describedby={error ? errorId : undefined}
         aria-label={t("addMods.dropAreaText")}
         className={cn(
           "flex h-48 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-md border border-dashed text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -36,15 +45,19 @@ export const AddModDropZone = ({ onSource }: AddModDropZoneProps) => {
             ? "border-primary bg-primary/5"
             : "hover:border-foreground/30 hover:bg-muted/40",
         )}
-        onClick={openTauriFilePicker}
+        onClick={pickFiles}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
-          openTauriFilePicker();
+          pickFiles();
         }}
         role='button'
         tabIndex={0}
-        {...dragHandlers}>
+        {...dragHandlers}
+        onDrop={(event) => {
+          setError(null);
+          dragHandlers.onDrop(event);
+        }}>
         <span className='flex size-11 items-center justify-center rounded-full bg-muted'>
           <UploadSimple
             className={cn(
@@ -62,6 +75,7 @@ export const AddModDropZone = ({ onSource }: AddModDropZoneProps) => {
           </span>
         </span>
       </div>
+      {error && <InlineMessage id={errorId} title={error} />}
     </>
   );
 };

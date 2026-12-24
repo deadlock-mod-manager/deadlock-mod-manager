@@ -8,13 +8,16 @@ pub mod presence_builder;
 pub mod state;
 pub mod watcher;
 
-pub use config::{PresenceBuildConfig, PresenceTextTemplatePair, PresenceTextTemplates};
-pub use discord::{DiscordActivity, DiscordPresenceState, SetActivityOptions};
+pub use config::{
+    MemberListText, PresenceBuildConfig, PresenceButton, PresenceImage, PresencePhaseKey,
+    PresencePhaseSettings, PresencePhases, PresenceSetup,
+};
+pub use discord::{DiscordActivity, DiscordError, DiscordPresenceState};
 pub use hero_data::{HeroDataStore, HeroInfo};
 pub use log_parser::LogParser;
-pub use presence_builder::build_presence;
+pub use presence_builder::{build_presence, preview_presence};
 pub use state::{GamePhase, GameState, MatchMode};
 pub use watcher::{
-    GameExitCallback, GamePresenceWatcher, GameStateCallback, MatchEndCallback, PresencePhase,
-    PresenceStatusCallback, console_log_path, is_game_running,
+    GameExitCallback, GamePresenceWatcher, GameRunningProbe, GameStateCallback, MatchEndCallback,
+    PresencePhase, PresenceStatusCallback, SharedPresenceConfig, console_log_path, is_game_running,
 };

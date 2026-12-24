@@ -18,7 +18,9 @@ import {
 } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useBisect } from "@/hooks/use-bisect";
+import { useBisectFeedback } from "@/hooks/use-bisect-feedback";
 import { usePersistedStore } from "@/lib/store";
 import type { BisectSession } from "@/lib/store/slices/bisect";
 import { cn } from "@/lib/utils";
@@ -42,6 +44,7 @@ export const BisectResultDialog = ({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { run, isPending } = useBisect();
+  const feedback = useBisectFeedback(session);
   const localMods = usePersistedStore((state) => state.localMods);
   const culpritIds = session.culprits ?? [];
   const culprits = culpritIds
@@ -130,6 +133,8 @@ export const BisectResultDialog = ({
           <LightbulbIcon className='mt-px size-4 shrink-0' weight='duotone' />
           {t(`bisect.result.${kind}.tip`)}
         </p>
+
+        {feedback && <InlineMessage {...feedback} />}
 
         <DialogFooter className='flex-col gap-3 sm:flex-col sm:space-x-0'>
           <div className='flex flex-col-reverse gap-2 sm:flex-row'>

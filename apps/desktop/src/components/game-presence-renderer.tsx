@@ -1,82 +1,46 @@
 import type { PresenceBuildConfig } from "@deadlock-mods/deadlock-discord-presence";
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import { usePresenceFacts } from "@/hooks/use-presence-facts";
+import { findPresenceSetup } from "@/lib/game-presence/setup";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 
 export const GamePresenceRenderer = () => {
-  const gamePresenceEnabled = usePersistedStore((s) => s.gamePresenceEnabled);
-  const gamePresenceTextTemplates = usePersistedStore(
-    (s) => s.gamePresenceTextTemplates,
+  const enabled = usePersistedStore((s) => s.gamePresenceEnabled);
+  const setup = usePersistedStore((s) =>
+    findPresenceSetup(s.gamePresencePresets, s.activeGamePresencePresetId),
   );
-  const gamePresenceHeroOverrides = usePersistedStore(
-    (s) => s.gamePresenceHeroOverrides,
-  );
-  const gamePresenceHidePartySize = usePersistedStore(
-    (s) => s.gamePresenceHidePartySize,
-  );
-  const watcherActiveRef = useRef(false);
+  const { hidePartySize, modCount, profileName } = usePresenceFacts();
 
   useEffect(() => {
-    let cancelled = false;
+    if (!enabled) {
+      return;
+    }
 
-    const syncWatcher = async () => {
-      if (watcherActiveRef.current) {
-        await invoke("stop_game_presence_watcher");
-        watcherActiveRef.current = false;
-      }
-
-      if (!gamePresenceEnabled || cancelled) {
-        return;
-      }
-
-      const presenceConfig: PresenceBuildConfig = {
-        templates: gamePresenceTextTemplates,
-        heroOverrides: gamePresenceHeroOverrides,
-        hidePartySize: gamePresenceHidePartySize,
-      };
-
-      await invoke("start_game_presence_watcher", { presenceConfig });
-      if (!cancelled) {
-        watcherActiveRef.current = true;
-      }
+    const presenceConfig: PresenceBuildConfig = {
+      setup,
+      hidePartySize,
+      modCount,
+      profileName,
     };
 
-    syncWatcher().catch((error) => {
-      if (gamePresenceEnabled) {
-        logger.withError(error).warn("Failed to start game presence watcher");
-      } else {
-        logger.withError(error).warn("Failed to stop game presence watcher");
-      }
+    invoke("start_game_presence_watcher", { presenceConfig }).catch((error) => {
+      logger.withError(error).warn("Failed to start game presence watcher");
     });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    gamePresenceEnabled,
-    gamePresenceTextTemplates,
-    gamePresenceHeroOverrides,
-    gamePresenceHidePartySize,
-  ]);
+  }, [enabled, setup, hidePartySize, modCount, profileName]);
 
   useEffect(() => {
-    return () => {
-      if (!watcherActiveRef.current) {
-        return;
-      }
+    if (!enabled) {
+      return;
+    }
 
-      invoke("stop_game_presence_watcher")
-        .then(() => {
-          watcherActiveRef.current = false;
-        })
-        .catch((error) => {
-          logger
-            .withError(error)
-            .warn("Failed to stop game presence watcher on cleanup");
-        });
+    return () => {
+      invoke("stop_game_presence_watcher").catch((error) => {
+        logger.withError(error).warn("Failed to stop game presence watcher");
+      });
     };
-  }, []);
+  }, [enabled]);
 
   return null;
 };

@@ -9,8 +9,9 @@ use ts_rs::TS;
 
 pub(crate) use deadlock_discord_presence::GamePresenceWatcher;
 use deadlock_discord_presence::{
-  GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback, PresenceBuildConfig,
-  PresencePhase, PresenceStatusCallback, console_log_path,
+  DiscordActivity, GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback,
+  PresenceBuildConfig, PresencePhase, PresencePhaseKey, PresenceStatusCallback,
+  SharedPresenceConfig, console_log_path, preview_presence,
 };
 
 use crate::commands::state::MANAGER;
@@ -74,8 +75,8 @@ static CURRENT_PRESENCE_MODE: AtomicBool = AtomicBool::new(false);
 // Serializes ensure_watcher so overlapping start/stop/restart requests (dev
 // StrictMode, the presence + match-sync renderers) can't double-spawn watchers.
 static COORDINATOR_LOCK: Mutex<()> = Mutex::new(());
-static LATEST_PRESENCE_CONFIG: LazyLock<Mutex<Option<PresenceBuildConfig>>> =
-  LazyLock::new(|| Mutex::new(None));
+static PRESENCE_CONFIG: LazyLock<SharedPresenceConfig> =
+  LazyLock::new(SharedPresenceConfig::default);
 // None while no watcher runs: the activity is then unknown.
 static OBSERVED_ACTIVITY: Mutex<Option<ObservedActivity>> = Mutex::new(None);
 // The sync server rejects longer hero keys, and with them the whole status.
@@ -218,11 +219,6 @@ pub(crate) fn resolve_game_path() -> Option<std::path::PathBuf> {
 fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), Error> {
   let game_path = resolve_game_path().ok_or(Error::GameNotFound)?;
   let discord_presence = app_handle.state::<DiscordState>().inner().clone();
-  let presence_config = LATEST_PRESENCE_CONFIG
-    .lock()
-    .ok()
-    .and_then(|config| config.clone())
-    .unwrap_or_default();
 
   let running = Arc::new(AtomicBool::new(true));
   if let Ok(mut current) = CURRENT_RUNNING.lock() {
@@ -267,7 +263,8 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
       running,
       discord_presence,
       Some(status_callback),
-      presence_config,
+      Arc::clone(&PRESENCE_CONFIG),
+      Arc::new(crate::game_watch::is_running),
     )
     .with_presence_enabled(presence_enabled)
     .with_game_exit_callback(exit_callback)
@@ -356,7 +353,6 @@ pub fn sync_monitoring_watcher(app_handle: &AppHandle) {
 pub struct GamePresenceHeroDto {
   pub codename: String,
   pub name: String,
-  pub hideout_text: String,
 }
 
 #[tauri::command]
@@ -378,46 +374,61 @@ pub async fn get_game_activity() -> Result<GameActivityDto, Error> {
   )
 }
 
+static SETTINGS_HERO_STORE: tokio::sync::OnceCell<HeroDataStore> =
+  tokio::sync::OnceCell::const_new();
+
+async fn settings_hero_store() -> &'static HeroDataStore {
+  SETTINGS_HERO_STORE
+    .get_or_init(|| async {
+      let cache_dir = resolve_game_path().map(|path| path.join("game").join("citadel"));
+      let mut hero_store = HeroDataStore::new(cache_dir.as_deref().unwrap_or(Path::new(".")));
+      if crate::runtime_environment::is_e2e_active() {
+        // E2E worlds are offline and seed this cache with embedded portraits.
+        hero_store.load_cached();
+      } else {
+        hero_store.load().await;
+      }
+      hero_store
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn get_game_presence_heroes() -> Result<Vec<GamePresenceHeroDto>, Error> {
-  let cache_dir = {
-    let mut mod_manager = MANAGER.lock().unwrap();
-    mod_manager
-      .find_game()
-      .ok()
-      .map(|p| p.join("game").join("citadel"))
-  };
-  let cache_path = cache_dir
-    .as_deref()
-    .unwrap_or_else(|| std::path::Path::new("."));
-  let mut hero_store = HeroDataStore::new(cache_path);
-  // E2E worlds are offline; the built-in hero list is enough for the settings picker.
-  if !crate::runtime_environment::is_e2e_active() {
-    hero_store.load().await;
-  }
   Ok(
-    hero_store
-      .heroes_detailed()
+    settings_hero_store()
+      .await
+      .heroes()
       .into_iter()
-      .map(|(codename, name, hideout_text)| GamePresenceHeroDto {
-        codename,
-        name,
-        hideout_text,
-      })
+      .map(|(codename, name)| GamePresenceHeroDto { codename, name })
       .collect(),
   )
 }
 
+/// Renders the status without sending it to Discord.
+#[tauri::command]
+pub async fn preview_game_presence(
+  presence_config: PresenceBuildConfig,
+  phase: PresencePhaseKey,
+  hero: String,
+) -> Result<Option<DiscordActivity>, Error> {
+  Ok(preview_presence(
+    phase,
+    &hero,
+    settings_hero_store().await,
+    &presence_config,
+  ))
+}
+
+/// Also applies new settings to a watcher that is already running, which keeps its timers.
 #[tauri::command]
 pub async fn start_game_presence_watcher(
   app_handle: AppHandle,
-  presence_config: Option<PresenceBuildConfig>,
+  presence_config: PresenceBuildConfig,
 ) -> Result<(), Error> {
-  if let Some(config) = presence_config
-    && let Ok(mut slot) = LATEST_PRESENCE_CONFIG.lock()
-  {
-    *slot = Some(config);
-  }
+  *PRESENCE_CONFIG
+    .write()
+    .unwrap_or_else(PoisonError::into_inner) = presence_config;
   PRESENCE_DESIRED.store(true, Ordering::Relaxed);
   ensure_watcher(&app_handle)
 }

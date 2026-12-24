@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
 import { usePersistedStore } from "@/lib/store";
 
-export const useScrollPosition = (key?: string) => {
-  const location = useLocation();
-  const scrollKey = key || location.pathname;
+export const useScrollPosition = (scrollKey: string) => {
   const scrollElementRef = useRef<HTMLElement | null>(null);
   const isRestoringRef = useRef(false);
   const isNavigatingRef = useRef(false);
@@ -52,7 +49,8 @@ export const useScrollPosition = (key?: string) => {
   // Set ref for the scrollable element
   const setScrollElement = useCallback(
     (element: HTMLElement | null) => {
-      if (scrollElementRef.current && scrollElementRef.current !== element) {
+      if (scrollElementRef.current === element) return;
+      if (scrollElementRef.current) {
         saveScrollPosition();
       }
       scrollElementRef.current = element;

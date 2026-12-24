@@ -1,9 +1,8 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { useTranslation } from "react-i18next";
-import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
 import { deriveGameConfigAlert } from "@/lib/game-update";
+import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import {
   gameinfoHasModPaths,
@@ -22,7 +21,6 @@ export const MOD_PATHS_KEY = ["gameinfo-mod-paths"];
  * app manifest, and gameinfo.gi losing the search paths DMM wrote.
  */
 export const useGameConfigAlert = () => {
-  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const gamePath = usePersistedStore((s) => s.gamePath);
   const knownBuildId = usePersistedStore((s) => s.knownGameBuildId);
@@ -37,6 +35,7 @@ export const useGameConfigAlert = () => {
     queryFn: getInstalledBuildId,
     enabled: !!gamePath,
     refetchInterval: BUILD_POLL_MS,
+    refetchOnWindowFocus: true,
     meta: { skipGlobalErrorHandler: true },
   });
 
@@ -45,6 +44,7 @@ export const useGameConfigAlert = () => {
     queryFn: gameinfoHasModPaths,
     enabled: !!gamePath,
     refetchInterval: MOD_PATHS_POLL_MS,
+    refetchOnWindowFocus: true,
     meta: { skipGlobalErrorHandler: true },
   });
 
@@ -72,13 +72,12 @@ export const useGameConfigAlert = () => {
     onSuccess: async () => {
       acknowledgeUpdate();
       setLastLaunchVanilla(false);
-      toast.success(t("gameConfig.reapplied"));
       await queryClient.invalidateQueries({ queryKey: MOD_PATHS_KEY });
     },
-    onError: (error) =>
-      toast.error(t("gameConfig.reapplyFailed"), {
-        description: getErrorMessage(error),
-      }),
+    onError: (error) => {
+      if (isGameRunningError(error)) return;
+      logger.withError(error).error("Failed to re-apply mods");
+    },
   });
 
   return { alert, enabledModsCount, acknowledgeUpdate, reapply };

@@ -9,12 +9,6 @@ import en from "@/locales/en.json";
 import type { InstalledModInfo, ProfileImportResult } from "@/types/mods";
 import { createProfileId, type ModProfile } from "@/types/profiles";
 
-interface ToastCall {
-  kind: "success" | "warning" | "error";
-  title: string;
-}
-
-const toasts: ToastCall[] = [];
 const warnings: string[] = [];
 const applied: string[][] = [];
 // Mods whose download list can't be fetched, and the batch's answer.
@@ -40,13 +34,6 @@ const log = {
   error: () => {},
 };
 mock.module("@/lib/logger", () => ({ default: log, createLogger: () => log }));
-mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: {
-    success: (title: string) => toasts.push({ kind: "success", title }),
-    error: (title: string) => toasts.push({ kind: "error", title }),
-    warning: (title: string) => toasts.push({ kind: "warning", title }),
-  },
-}));
 const apiClient = await import("@/lib/api-client");
 mock.module("@/lib/api-client", () => ({
   ...apiClient,
@@ -193,7 +180,6 @@ const destinations = {
 };
 
 beforeEach(() => {
-  toasts.length = 0;
   warnings.length = 0;
   applied.length = 0;
   unpreparable = new Set();
@@ -223,8 +209,6 @@ describe("profile import completion", () => {
           error: "ModFileNotFound",
         },
       ]);
-      // The dialog that started the import shows the result instead.
-      expect(toasts).toEqual([]);
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toEndWith(
         ": 2 (lookup), 3 (downloads: catalog timeout), 4 (install: ModFileNotFound)",
@@ -232,7 +216,7 @@ describe("profile import completion", () => {
     });
   }
 
-  it("keeps the plain success toast when every mod installs", async () => {
+  it("reports no failures when every mod installs", async () => {
     batch = batchResult(["1", "2"], []);
 
     const outcome = await flow().createProfileFromImport(
@@ -241,12 +225,10 @@ describe("profile import completion", () => {
     );
 
     expect(outcome.failures).toEqual([]);
-    expect(toasts).toEqual([
-      { kind: "success", title: expect.stringContaining("created") },
-    ]);
+    expect(warnings).toEqual([]);
   });
 
-  it("keeps the error path when the batch command itself fails", async () => {
+  it("rejects when the batch command itself fails", async () => {
     batch = async () => {
       throw new Error("game is running");
     };
@@ -256,7 +238,5 @@ describe("profile import completion", () => {
         modDto("1", "Alpha"),
       ]),
     ).rejects.toThrow("game is running");
-
-    expect(toasts.map((toast) => toast.kind)).toEqual(["error"]);
   });
 });

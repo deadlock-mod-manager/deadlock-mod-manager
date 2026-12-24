@@ -13,6 +13,8 @@ interface InstalledFilesDisplayProps {
   onApplySelection: (selectedNames: string[]) => void;
   isSaving?: boolean;
   disabled?: boolean;
+  /** Why the last apply failed. */
+  error?: string;
 }
 
 const selectedNamesOf = (fileTree: ModFileTree) =>
@@ -30,6 +32,7 @@ export const InstalledFilesDisplay = ({
   onApplySelection,
   isSaving = false,
   disabled = false,
+  error,
 }: InstalledFilesDisplayProps) => {
   const { t } = useTranslation();
   const isBusy = isSaving || disabled;
@@ -93,6 +96,7 @@ export const InstalledFilesDisplay = ({
       }
       canReset={hasChanges && !isBusy}
       canApply={canApply}
+      error={error}
       isSaving={isSaving}
       onReset={() => setSelection(initialSelection)}
       onApply={() => onApplySelection([...selection])}>

@@ -35,6 +35,7 @@ tauri = { version = "3.0.0-alpha.7", default-features = false, features = [
 tauri-runtime-cef = { version = "3.0.0-alpha.8", features = ["devtools"] }
 tauri-plugin-opener = "3.0.0-alpha.3"
 tauri-plugin-http = "3.0.0-alpha.3"
+tauri-plugin-notification = "3.0.0-alpha.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 semver = "1"
@@ -111,8 +112,9 @@ dmm-plugin-runtime = { path = "../../../packages/plugin-runtime", optional = tru
 [dev-dependencies]
 tempfile = "3.27.0"
 
-# Already in the tree; gives the CEF browser X11 keyboard focus.
+# Already in the tree; they stop CEF's idle spin and give its browser X11 keyboard focus.
 [target.'cfg(target_os = "linux")'.dependencies]
+glib = "0.22"
 raw-window-handle = "0.6"
 x11rb = { version = "0.14", default-features = false }
 

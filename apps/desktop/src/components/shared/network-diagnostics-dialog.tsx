@@ -7,10 +7,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ArrowClockwiseIcon,
   CheckCircleIcon,
+  CheckIcon,
   CircleDashedIcon,
   CircleNotchIcon,
   CopyIcon,
@@ -22,6 +22,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { TFunction } from "i18next";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useNetworkDiagnostics } from "@/hooks/use-network-diagnostics";
 import type {
   NetworkCheckResult,
@@ -68,9 +70,51 @@ const buildReport = (t: TFunction, results: NetworkCheckResult[]): string =>
     )
     .join("\n");
 
-const copy = async (t: TFunction, value: string, toastKey: string) => {
-  await navigator.clipboard.writeText(value);
-  toast.success(t(toastKey));
+/** A value to copy, with the button that copies it. */
+const CopyRow = ({
+  value,
+  className,
+  label,
+  copiedLabel,
+}: {
+  value: string;
+  className: string;
+  label: string;
+  copiedLabel: string;
+}) => {
+  const { t } = useTranslation();
+  const { copy, copied, failed } = useCopyToClipboard();
+  const buttonLabel = copied ? copiedLabel : label;
+
+  return (
+    <div className='mt-1.5 space-y-1'>
+      <div className='flex items-center gap-1.5'>
+        <code
+          className={cn(
+            "min-w-0 flex-1 rounded bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground",
+            className,
+          )}>
+          {value}
+        </code>
+        <Button
+          aria-label={buttonLabel}
+          className='size-7 shrink-0'
+          onClick={() => copy(value)}
+          size='icon'
+          title={buttonLabel}
+          variant='ghost'>
+          {copied ? (
+            <CheckIcon className='h-3.5 w-3.5' />
+          ) : (
+            <CopyIcon className='h-3.5 w-3.5' />
+          )}
+        </Button>
+      </div>
+      {failed && (
+        <InlineMessage className='text-xs' title={t("common.copyFailed")} />
+      )}
+    </div>
+  );
 };
 
 const CheckRow = ({ result }: { result: NetworkCheckResult }) => {
@@ -104,22 +148,12 @@ const CheckRow = ({ result }: { result: NetworkCheckResult }) => {
           {describeResult(t, result)}
         </p>
         {showUrl && result.url && (
-          <div className='mt-1.5 flex items-center gap-1.5'>
-            <code className='min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground'>
-              {result.url}
-            </code>
-            <Button
-              aria-label={t("networkDiagnostics.copyUrl")}
-              className='size-7 shrink-0'
-              onClick={() =>
-                void copy(t, result.url ?? "", "networkDiagnostics.urlCopied")
-              }
-              size='icon'
-              title={t("networkDiagnostics.copyUrl")}
-              variant='ghost'>
-              <CopyIcon className='h-3.5 w-3.5' />
-            </Button>
-          </div>
+          <CopyRow
+            className='truncate'
+            copiedLabel={t("networkDiagnostics.urlCopied")}
+            label={t("networkDiagnostics.copyUrl")}
+            value={result.url}
+          />
         )}
         {failed && result.fixes.length > 0 && (
           <div className='mt-2 rounded-md border border-border/50 bg-muted/40 px-3 py-2'>
@@ -138,26 +172,12 @@ const CheckRow = ({ result }: { result: NetworkCheckResult }) => {
             </ul>
             {result.fixes.includes("enableAutoTuning") && (
               <>
-                <div className='mt-1.5 flex items-center gap-1.5'>
-                  <code className='min-w-0 flex-1 break-words rounded bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground'>
-                    {AUTO_TUNING_COMMAND}
-                  </code>
-                  <Button
-                    aria-label={t("networkDiagnostics.copyCommand")}
-                    className='size-7 shrink-0'
-                    onClick={() =>
-                      void copy(
-                        t,
-                        AUTO_TUNING_COMMAND,
-                        "networkDiagnostics.commandCopied",
-                      )
-                    }
-                    size='icon'
-                    title={t("networkDiagnostics.copyCommand")}
-                    variant='ghost'>
-                    <CopyIcon className='h-3.5 w-3.5' />
-                  </Button>
-                </div>
+                <CopyRow
+                  className='break-words'
+                  copiedLabel={t("networkDiagnostics.commandCopied")}
+                  label={t("networkDiagnostics.copyCommand")}
+                  value={AUTO_TUNING_COMMAND}
+                />
                 <Button
                   className='h-auto px-0 text-xs'
                   onClick={() => void openUrl(AUTO_TUNING_DOCS_URL)}
@@ -185,8 +205,7 @@ const NetworkDiagnosticsDialog = ({
 }) => {
   const { t } = useTranslation();
 
-  const copyReport = () =>
-    copy(t, buildReport(t, results), "networkDiagnostics.copied");
+  const { copy, copied, failed } = useCopyToClipboard();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -216,6 +235,8 @@ const NetworkDiagnosticsDialog = ({
           {t(`networkDiagnostics.verdict.${verdict}`)}
         </p>
 
+        {failed && <InlineMessage title={t("common.copyFailed")} />}
+
         <DialogFooter className='gap-2 sm:justify-between'>
           <Button
             onClick={() => void openUrl(STATUS_PAGE_URL)}
@@ -226,11 +247,11 @@ const NetworkDiagnosticsDialog = ({
           <div className='flex gap-2'>
             <Button
               disabled={isRunning}
-              icon={<CopyIcon />}
-              onClick={() => void copyReport()}
+              icon={copied ? <CheckIcon /> : <CopyIcon />}
+              onClick={() => copy(buildReport(t, results))}
               size='sm'
               variant='outline'>
-              {t("networkDiagnostics.copy")}
+              {t(copied ? "common.copied" : "networkDiagnostics.copy")}
             </Button>
             <Button
               disabled={isRunning}

@@ -17,6 +17,7 @@ import {
   saveProfileBackup,
 } from "@/lib/api-client";
 import { HttpError } from "@/lib/http-error";
+import { reportResult } from "@/lib/report-result";
 import logger from "@/lib/logger";
 import {
   buildProfileBackupPayload,
@@ -140,6 +141,8 @@ const readDeviceName = async () => {
   }
 };
 
+const backupToastId = (profileId: ProfileId) => `profile-backup:${profileId}`;
+
 type BackupResult =
   | { status: "saved"; backup: ProfileBackupSummary }
   | { status: "conflict" };
@@ -200,11 +203,24 @@ const useBackupProfile = () => {
       queryKey: listKey,
       queryFn: listProfileBackups,
       staleTime: 0,
+      // Offline, a paused request would leave the progress on screen.
+      networkMode: "always",
+      meta: { skipGlobalErrorHandler: true },
     });
     return new Map(backups.map((backup) => [backup.id, backup]));
   };
 
   const backupProfile = useMutation({
+    meta: { skipGlobalErrorHandler: true },
+    onMutate: ({ profileId, overwrite }) => {
+      // Only the question's answer comes from a toast. Other backups show
+      // their progress on the button that started them.
+      if (!overwrite) return;
+      const name = usePersistedStore.getState().profiles[profileId]?.name;
+      toast.loading(t("cloudBackup.backingUpOne", { name }), {
+        id: backupToastId(profileId),
+      });
+    },
     mutationFn: async ({
       profileId,
       overwrite = false,
@@ -212,28 +228,43 @@ const useBackupProfile = () => {
       profileId: ProfileId;
       overwrite?: boolean;
     }) => backupOne(profileId, await freshBackupsById(), overwrite),
-    onSuccess: (result, { profileId }) => {
+    onSuccess: (result, { profileId, overwrite }) => {
       const name = usePersistedStore.getState().profiles[profileId]?.name;
+      const id = backupToastId(profileId);
       if (result.status === "conflict") {
         toast.warning(t("cloudBackup.conflictTitle", { name }), {
+          id,
           description: t("cloudBackup.conflictDescription"),
+          duration: Number.POSITIVE_INFINITY,
           action: {
             label: t("cloudBackup.overwrite"),
-            onClick: () => backupProfile.mutate({ profileId, overwrite: true }),
+            onClick: (event) => {
+              // Keeps the toast, which turns into the progress and the result.
+              event.preventDefault();
+              backupProfile.mutate({ profileId, overwrite: true });
+            },
           },
         });
         return;
       }
-      toast.success(t("cloudBackup.backedUpOne", { name }));
+      if (overwrite) {
+        toast.success(t("cloudBackup.backedUpOne", { name }), { id });
+      } else {
+        // An earlier try may have left its question open.
+        toast.dismiss(id);
+      }
     },
-    onError: (error) => {
+    onError: (error, { profileId }) => {
       logger.withError(error).error("Profile backup failed");
-      toast.error(t("cloudBackup.backupError"));
+      toast.error(t("cloudBackup.backupError"), {
+        id: backupToastId(profileId),
+      });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });
 
   const backupAll = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: async (profileIds: ProfileId[]) => {
       const backupsById = await freshBackupsById();
       let saved = 0;
@@ -255,6 +286,16 @@ const useBackupProfile = () => {
       return { saved, modCount, skippedLocalModCount, conflicts };
     },
     onSuccess: ({ saved, modCount, skippedLocalModCount, conflicts }) => {
+      const skipped =
+        conflicts.length > 0
+          ? t("cloudBackup.conflictsSkipped", { names: conflicts.join(", ") })
+          : undefined;
+      if (saved === 0) {
+        reportResult("warning", t("cloudBackup.nothingBackedUp"), {
+          description: skipped,
+        });
+        return;
+      }
       const details = [
         t("cloudBackup.backedUpAllDescription", { count: modCount }),
       ];
@@ -263,18 +304,14 @@ const useBackupProfile = () => {
           t("cloudBackup.localModsStayed", { count: skippedLocalModCount }),
         );
       }
-      if (conflicts.length > 0) {
-        details.push(
-          t("cloudBackup.conflictsSkipped", { names: conflicts.join(", ") }),
-        );
-      }
-      toast.success(t("cloudBackup.backedUpAll", { count: saved }), {
+      if (skipped) details.push(skipped);
+      reportResult("success", t("cloudBackup.backedUpAll", { count: saved }), {
         description: details.join(" "),
       });
     },
     onError: (error) => {
       logger.withError(error).error("Backing up all profiles failed");
-      toast.error(t("cloudBackup.backupError"));
+      reportResult("error", t("cloudBackup.backupError"));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });
@@ -289,11 +326,11 @@ export const useDeleteProfileBackup = () => {
   const unlinkCloudBackup = usePersistedStore((s) => s.unlinkCloudBackup);
 
   return useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: (backup: ProfileBackupSummary) =>
       deleteProfileBackup(backup.id),
     onSuccess: (_, backup) => {
       unlinkCloudBackup(backup.id);
-      toast.success(t("cloudBackup.deleted", { name: backup.name }));
     },
     onError: (error) => {
       logger.withError(error).error("Deleting a profile backup failed");

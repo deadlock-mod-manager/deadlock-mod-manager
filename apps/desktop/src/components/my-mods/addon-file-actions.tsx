@@ -5,8 +5,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { useShownRef } from "@/hooks/use-shown-ref";
 import { PROFILE_VPKS_QUERY_KEY } from "@/hooks/use-vpk-scan";
 import { getErrorMessage } from "@/lib/errors";
+import { isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { addLeftoverToLibrary } from "@/lib/mods/analysis-leftovers";
 import { usePersistedStore } from "@/lib/store";
@@ -44,17 +47,19 @@ export const AddonFileActions = ({
     queryClient.invalidateQueries({ queryKey: PROFILE_VPKS_QUERY_KEY });
   };
 
+  const shownRef = useShownRef();
+
   const deleteFile = useMutation({
     mutationFn: () => deleteProfileVpk(addon.locator, profileFolder),
-    onSuccess: () => {
-      fileRemoved();
-      toast.success(t("addons.fileActions.deleted", { name }));
-    },
+    onSuccess: fileRemoved,
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger
         .withMetadata({ locator: addon.locator })
         .withError(error)
         .error("Failed to delete an analyzed file");
+      if (shownRef.current) return;
       toast.error(t("addons.fileActions.deleteError", { name }), {
         description: getErrorMessage(error),
       });
@@ -77,11 +82,14 @@ export const AddonFileActions = ({
         },
       });
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
+      if (isGameRunningError(error)) return;
       logger
         .withMetadata({ locator: addon.locator })
         .withError(error)
         .error("Failed to quarantine an analyzed file");
+      if (shownRef.current) return;
       toast.error(t("addons.fileActions.quarantineError", { name }), {
         description: getErrorMessage(error),
       });
@@ -94,6 +102,7 @@ export const AddonFileActions = ({
     onSuccess: (modName) => {
       toast.success(t("addons.fileActions.added", { name: modName }));
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger
         .withMetadata({ remoteId: leftoverOf })
@@ -105,11 +114,25 @@ export const AddonFileActions = ({
     },
   });
 
+  const failure = [
+    { error: deleteFile.error, title: "addons.fileActions.deleteError" },
+    {
+      error: quarantineFile.error,
+      title: "addons.fileActions.quarantineError",
+    },
+  ].find(({ error }) => error && !isGameRunningError(error));
+
   const busy =
     disabled ||
     deleteFile.isPending ||
     quarantineFile.isPending ||
     addToLibrary.isPending;
+
+  const startAction = (run: () => void) => {
+    deleteFile.reset();
+    quarantineFile.reset();
+    run();
+  };
 
   const handleDelete = async () => {
     const confirmed = await confirm({
@@ -119,7 +142,7 @@ export const AddonFileActions = ({
       actionButton: t("addons.fileActions.deleteConfirmAction"),
       actionButtonVariant: "destructive",
     });
-    if (confirmed) deleteFile.mutate();
+    if (confirmed) startAction(deleteFile.mutate);
   };
 
   return (
@@ -129,7 +152,7 @@ export const AddonFileActions = ({
           size='sm'
           variant='outline'
           disabled={busy}
-          onClick={() => addToLibrary.mutate(leftoverOf)}
+          onClick={() => startAction(() => addToLibrary.mutate(leftoverOf))}
           className='h-7 text-xs'>
           <Plus className='w-3 h-3 mr-1' />
           {t("addons.fileActions.addToLibrary")}
@@ -139,7 +162,7 @@ export const AddonFileActions = ({
         size='sm'
         variant='outline'
         disabled={busy}
-        onClick={() => quarantineFile.mutate()}
+        onClick={() => startAction(quarantineFile.mutate)}
         className='h-7 text-xs'>
         <Archive className='w-3 h-3 mr-1' />
         {t("addons.fileActions.quarantine")}
@@ -153,6 +176,13 @@ export const AddonFileActions = ({
         <Trash2 className='w-3 h-3 mr-1' />
         {t("addons.fileActions.delete")}
       </Button>
+      {failure && (
+        <InlineMessage
+          className='order-last w-0 min-w-full'
+          description={getErrorMessage(failure.error)}
+          title={t(failure.title, { name })}
+        />
+      )}
     </>
   );
 };

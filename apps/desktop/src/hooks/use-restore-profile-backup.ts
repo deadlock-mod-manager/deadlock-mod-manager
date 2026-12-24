@@ -8,7 +8,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useProfileImport } from "@/hooks/use-profile-import";
 import { downloadManager } from "@/lib/download/manager";
-import { invokeGuarded } from "@/lib/game-guard";
+import { notifyDesktop } from "@/lib/desktop-notifications";
+import { reportResult } from "@/lib/report-result";
+import { describeImportResult } from "@/lib/profiles/import-failures";
+import { getErrorMessage } from "@/lib/errors";
+import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
 import { canDownloadAgain } from "@/lib/mods/installed-helpers";
 import { clearProfileMods } from "@/lib/mods/recovery";
@@ -67,6 +71,7 @@ export const useRestoreProfileBackup = () => {
   const dismissWelcomeBack = usePersistedStore((s) => s.dismissWelcomeBack);
 
   const mutation = useMutation({
+    meta: { skipGlobalErrorHandler: true },
     mutationFn: async ({
       backup,
       profile,
@@ -81,6 +86,7 @@ export const useRestoreProfileBackup = () => {
             })
           : await addToCurrentProfile(profile, modsData);
       const { profileId } = outcome;
+      let notRemoved = 0;
 
       // Old mods go only once the backup's are in, so a restore where nothing
       // installs leaves the profile as it was.
@@ -90,11 +96,7 @@ export const useRestoreProfileBackup = () => {
           logger
             .withMetadata({ report })
             .warn("Replace restore could not remove some mods");
-          toast.error(
-            t("cloudBackup.restoreReplaceCleanupFailed", {
-              count: report.failures.length,
-            }),
-          );
+          notRemoved = report.failures.length;
         }
       }
 
@@ -118,11 +120,34 @@ export const useRestoreProfileBackup = () => {
         revision: backup.revision,
       });
       dismissWelcomeBack();
+      const title = t("cloudBackup.restored", { name: backup.name });
+      const cleanupWarning =
+        notRemoved > 0
+          ? t("cloudBackup.restoreReplaceCleanupFailed", { count: notRemoved })
+          : undefined;
+      if (outcome.failures.length === 0) {
+        reportResult(cleanupWarning ? "warning" : "success", title, {
+          description: cleanupWarning,
+        });
+        return outcome;
+      }
+      // The dialog lists the failed mods.
+      if (cleanupWarning) toast.warning(title, { description: cleanupWarning });
+      const { title: importTitle, summary } = describeImportResult(outcome, t);
+      notifyDesktop({
+        title: importTitle,
+        body: [summary, cleanupWarning].filter(Boolean).join("\n"),
+      });
       return outcome;
     },
-    onError: (error) => {
-      // The import flow already told the user what failed.
+    onError: (error, { backup }) => {
       logger.withError(error).error("Profile backup restore failed");
+      if (isGameRunningError(error)) return;
+      reportResult(
+        "error",
+        t("cloudBackup.restoreFailed", { name: backup.name }),
+        { description: getErrorMessage(error) },
+      );
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ["profile-backups"] }),

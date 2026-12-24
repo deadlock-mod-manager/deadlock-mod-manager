@@ -163,8 +163,7 @@ pub(super) fn prepare(
   let effective = if registry_modified {
     resources
       .resolve(HEROES_VDATA_PATH)?
-      .and_then(|(_, bytes)| decode_compiled_data(&bytes, HEROES_VDATA_PATH).ok())
-      .map(|(_, root, _)| root)
+      .and_then(|(_, bytes)| compiled_resource::decode(&bytes, HEROES_VDATA_PATH).ok())
   } else {
     None
   };
@@ -174,7 +173,7 @@ pub(super) fn prepare(
       let target = resource_path(row.get("m_strModelName")?.as_str()?)?;
       let effective_target = effective
         .as_ref()
-        .and_then(|root| root.get(name))
+        .and_then(|decoded| decoded.root.get(name))
         .and_then(|row| row.get("m_strModelName"))
         .and_then(|model| model.as_str())
         .and_then(resource_path);

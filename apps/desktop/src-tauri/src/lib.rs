@@ -6,12 +6,14 @@
 )]
 
 mod addons_watcher;
+mod app_background;
 pub mod app_runtime;
 mod app_updates;
 mod builder_sites;
 pub mod cli;
 mod commands;
 mod deep_link;
+mod desktop_notifications;
 mod download_manager;
 mod dropped_mod_file;
 #[cfg(feature = "e2e-harness")]
@@ -24,12 +26,15 @@ mod forge_bridge;
 mod game_guard;
 mod game_presence;
 mod game_session;
+mod game_watch;
 mod hero_detector;
+mod idle_release;
 mod ingest_tool;
 mod install_sources;
 mod live_bridge;
 mod live_match;
 mod logs;
+mod main_window;
 #[cfg(feature = "match-sync")]
 mod match_sync;
 #[cfg(not(feature = "match-sync"))]
@@ -85,9 +90,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   #[cfg(desktop)]
   {
     if runtime_environment::owns_host_integrations() {
-      builder = builder.plugin(tauri_plugin_single_instance::init(
-        deep_link::on_second_instance,
-      ));
+      builder = builder
+        .plugin(tauri_plugin_single_instance::init(
+          deep_link::on_second_instance,
+        ))
+        .plugin(tauri_plugin_notification::init());
     }
   }
   runtime_environment::apply_to_context(&mut context);
@@ -160,8 +167,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .manage(game_presence::DiscordState::new())
     .manage(commands::remote_install::PendingPairing::default())
     .manage(sync::login::PendingSyncLogins::default())
-    .on_window_event(tray::handle_window_event)
+    .on_window_event(main_window::handle_window_event)
     .setup(|app| {
+      #[cfg(target_os = "linux")]
+      app_runtime::idle_spin::stop();
+
       #[cfg(feature = "e2e-harness")]
       {
         let capability = tauri::ipc::CapabilityBuilder::new("e2e")
@@ -206,6 +216,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         .asset_protocol_scope()
         .allow_directory(model_assets.directory(), false)?;
       app.manage(std::sync::Arc::new(model_assets));
+      app_background::allow_access(app.handle())?;
 
       state_file::inspect(&app.path().resolve(
         runtime_environment::state_store_path(),
@@ -217,6 +228,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       }
       if runtime_environment::owns_host_integrations() {
         deep_link::setup(app)?;
+        desktop_notifications::init(app.handle())?;
       }
 
       let catalog_path =
@@ -246,6 +258,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         mod_manager.set_app_handle(app.handle().clone());
       }
       game_session::init(app.handle().clone(), app_data_dir);
+      game_watch::spawn(app.handle().clone());
 
       #[cfg(feature = "plugins")]
       {
@@ -558,6 +571,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       game_presence::get_game_presence_status,
       game_presence::get_game_activity,
       game_presence::get_game_presence_heroes,
+      game_presence::preview_game_presence,
       game_presence::start_game_presence_watcher,
       game_presence::stop_game_presence_watcher,
       #[cfg(feature = "match-sync")]
@@ -682,8 +696,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       updater_channel::get_update_channel,
       app_updates::check_app_update,
       updater_channel::set_update_channel,
+      app_background::store_app_background,
+      app_background::remove_unused_app_backgrounds,
       tray::set_tray_behavior,
       tray::hide_to_tray_on_close,
+      desktop_notifications::show_desktop_notification,
       #[cfg(feature = "e2e-harness")]
       commands::e2e::e2e_status
     ])

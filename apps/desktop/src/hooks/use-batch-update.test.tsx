@@ -32,7 +32,7 @@ describe("batch update preparation", () => {
   it("uses the latest installed variant when preparing an update after a library change", async () => {
     const callbacks: ReturnType<typeof useBatchUpdate>["prepareUpdates"][] = [];
     const Probe = () => {
-      callbacks.push(useBatchUpdate().prepareUpdates);
+      callbacks.push(useBatchUpdate(true).prepareUpdates);
       return null;
     };
     const i18n = createInstance();

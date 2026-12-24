@@ -7,17 +7,16 @@ import {
   MenubarSeparator,
   MenubarTrigger,
 } from "@deadlock-mods/ui/components/menubar";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeybindsDialog } from "@/components/settings/keybinds/keybinds-dialog";
 import { WardrobeDialog } from "@/components/wardrobe/wardrobe-dialog";
+import { BatchUpdateReviewDialog } from "@/components/my-mods/batch-update-review-dialog";
 import { KeyCombo } from "@/components/shared/key-combo";
 import { useAppCommands } from "@/hooks/use-app-commands";
+import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useKeybinds, useResolvedKeybinds } from "@/hooks/use-keybinds";
-import useUpdateManager from "@/hooks/use-update-manager";
-import { showAppUpdateError } from "@/lib/app-update-notifications";
 import { GITHUB_REPO } from "@/lib/constants";
 import type { KeybindAction } from "@/lib/keybinds";
 import { AboutDialog } from "./about-dialog";
@@ -40,7 +39,7 @@ type MenuGroup = {
 
 export const Titlebar = () => {
   const { t } = useTranslation();
-  const { checkForUpdates, updateAndRelaunch } = useUpdateManager();
+  const { checkForUpdates } = useCheckForUpdates();
   const [showAboutDialog, setShowAboutDialog] = useState(false);
   const commands = useAppCommands();
   const keybinds = useResolvedKeybinds();
@@ -98,28 +97,6 @@ export const Titlebar = () => {
     return () => window.removeEventListener("pointerdown", handlePointerDown);
   }, [showMenubar]);
 
-  const handleCheckForUpdates = async () => {
-    try {
-      const update = await checkForUpdates();
-      if (update) {
-        toast.info(t("update.available"), {
-          action: {
-            label: t("about.installUpdate"),
-            onClick: () => {
-              void updateAndRelaunch(update).catch((error) => {
-                showAppUpdateError(error instanceof Error ? error : null);
-              });
-            },
-          },
-        });
-      } else {
-        toast.info(t("about.latestVersion"));
-      }
-    } catch (error) {
-      showAppUpdateError(error instanceof Error ? error : null);
-    }
-  };
-
   const commandItem = (keybind: KeybindAction): MenuItem => ({
     label: t(`keybinds.actions.${keybind}`),
     action: commands[keybind],
@@ -139,7 +116,7 @@ export const Titlebar = () => {
         { separator: true, id: "file-exit" },
         {
           label: t("menuBar.checkForUpdates"),
-          action: handleCheckForUpdates,
+          action: () => checkForUpdates(),
         },
         commandItem("closeWindow"),
         commandItem("quit"),
@@ -235,6 +212,7 @@ export const Titlebar = () => {
 
       <KeybindsDialog />
       <WardrobeDialog />
+      <BatchUpdateReviewDialog />
     </>
   );
 };

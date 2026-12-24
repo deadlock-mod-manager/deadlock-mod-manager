@@ -268,9 +268,6 @@ const Skins = () => {
     setHeroOverride(mod.remoteId, effectiveHero);
     restoreHeroMod(mod.remoteId);
     setAssigning(false);
-    toast.success(
-      t("skins.assignSuccess", { mod: mod.name, hero: effectiveHero }),
-    );
   };
 
   const handleDelete = (mod: LocalMod) => {

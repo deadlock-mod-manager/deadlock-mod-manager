@@ -9,6 +9,7 @@ export type AddFriendFeedback =
   | "invalid"
   | "vanitySignIn"
   | "unknownVanity"
+  | "lookupFailed"
   | "self"
   | "limitReached"
   | "accountRequired"

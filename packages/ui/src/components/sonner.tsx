@@ -1,29 +1,56 @@
-import { useTheme } from "next-themes";
-import { Toaster as Sonner, toast } from "sonner";
+import {
+  CircleNotchIcon,
+  InfoIcon,
+  WarningCircleIcon,
+  WarningIcon,
+  XIcon,
+} from "@phosphor-icons/react";
+import type { ComponentProps, CSSProperties } from "react";
+import { Toaster as Sonner } from "sonner";
+import { cn } from "../lib/utils";
 
-type ToasterProps = React.ComponentProps<typeof Sonner>;
+const TickIcon = () => (
+  <svg aria-hidden className='dmm-toast-tick' viewBox='0 0 256 256'>
+    <circle cx='128' cy='128' r='96' />
+    <path d='M88 136l24 24 56-56' pathLength={1} />
+  </svg>
+);
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
-
-  return (
-    <Sonner
-      className='toaster group'
-      theme={theme as ToasterProps["theme"]}
-      toastOptions={{
-        classNames: {
-          toast:
-            "group toast group-[.toaster]:bg-toast-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-        },
-      }}
-      {...props}
-    />
-  );
+const icons = {
+  success: <TickIcon />,
+  info: <InfoIcon />,
+  warning: <WarningIcon />,
+  error: <WarningCircleIcon />,
+  loading: <CircleNotchIcon className='dmm-toast-spinner' />,
+  close: <XIcon />,
 };
 
-export { Toaster, toast };
+const width: CSSProperties & { "--width": string } = { "--width": "380px" };
+
+type ToasterProps = Omit<
+  ComponentProps<typeof Sonner>,
+  "icons" | "style" | "theme"
+>;
+
+/** Needs `styles/sonner.css`, which takes its colors from the active theme. */
+export const Toaster = ({
+  className,
+  toastOptions,
+  ...props
+}: ToasterProps) => (
+  <Sonner
+    className={cn("dmm-toaster", className)}
+    closeButton
+    gap={8}
+    icons={icons}
+    style={width}
+    toastOptions={{
+      ...toastOptions,
+      className: "dmm-toast",
+      unstyled: true,
+    }}
+    {...props}
+  />
+);
+
+export { toast } from "../lib/toast";

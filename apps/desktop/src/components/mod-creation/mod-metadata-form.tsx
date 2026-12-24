@@ -15,11 +15,11 @@ import {
   FormMessage,
 } from "@deadlock-mods/ui/components/form";
 import { Input } from "@deadlock-mods/ui/components/input";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { zodResolver } from "@hookform/resolvers/zod";
 import React, {
   useCallback,
   useEffect,
+  useId,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -28,6 +28,7 @@ import React, {
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { generateFallbackModSVG } from "@/lib/file-patterns";
 import { cn } from "@/lib/utils";
 
@@ -157,6 +158,9 @@ const Inner = React.forwardRef<ModMetadataFormHandle, ModMetadataFormProps>(
       },
     });
 
+    const imageError = form.formState.errors.imageFile?.message;
+    const imageErrorId = useId();
+
     const resolvedDefault = useMemo(
       () =>
         sanitizePreviewUrl(defaultImageSrc ?? undefined) ??
@@ -194,13 +198,16 @@ const Inner = React.forwardRef<ModMetadataFormHandle, ModMetadataFormProps>(
       const file = e.target.files?.[0];
       if (!file) {
         form.setValue("imageFile", undefined);
+        form.clearErrors("imageFile");
         setPreview(resolvedDefault);
         setImgOk(true);
         return;
       }
       const ok = isAllowedImageFile(file);
       if (!ok) {
-        toast.error(t("addMods.unsupportedImageType"));
+        form.setError("imageFile", {
+          message: t("addMods.unsupportedImageType"),
+        });
         e.currentTarget.value = "";
         return;
       }
@@ -279,19 +286,31 @@ const Inner = React.forwardRef<ModMetadataFormHandle, ModMetadataFormProps>(
           </div>
           <div className='mt-3 flex items-center gap-2'>
             <input
+              aria-describedby={imageError ? imageErrorId : undefined}
+              aria-invalid={!!imageError}
               accept='image/*,.png,.jpg,.jpeg,.webp,.gif,.svg'
               className='hidden'
               onChange={handleImageChange}
               ref={fileRef}
               type='file'
             />
-            <Button onClick={() => fileRef.current?.click()} type='button'>
+            <Button
+              aria-describedby={imageError ? imageErrorId : undefined}
+              onClick={() => fileRef.current?.click()}
+              type='button'>
               Choose image
             </Button>
             <Button onClick={clearImage} type='button' variant='secondary'>
               Use default
             </Button>
           </div>
+          {imageError && (
+            <InlineMessage
+              className='mt-2'
+              id={imageErrorId}
+              title={imageError}
+            />
+          )}
           {imageNote && (
             <p className='mt-2 text-muted-foreground text-xs'>{imageNote}</p>
           )}

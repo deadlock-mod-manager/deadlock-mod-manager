@@ -1,15 +1,15 @@
 import type { AnalyticsMilestone } from "@/lib/analytics/schema";
 import type { CustomSettingDto, NSFWSettings } from "@deadlock-mods/shared";
-import type {
-  PresenceTextTemplatePair,
-  PresenceTextTemplates,
-} from "@deadlock-mods/deadlock-discord-presence";
+import type { PresenceSetup } from "@deadlock-mods/deadlock-discord-presence";
 import { DEFAULT_NSFW_SETTINGS } from "@deadlock-mods/shared";
 import { v4 as uuidv4 } from "uuid";
 import type { StateCreator } from "zustand";
 import type { CreateSettingSchema } from "@/lib/validation/create-setting";
 import type { TrayBehavior } from "@/lib/tray";
 import type { BackupMode } from "@/types/backup";
+import type { ToastPosition } from "@/types/toast";
+import { DEFAULT_TOAST_POSITION } from "@/lib/toast-positions";
+import type { GamePresencePreset } from "@/types/game-presence";
 import type { BuilderGrant } from "@/types/generated/BuilderGrant";
 import type { LocalSetting, SystemSetting } from "@/types/settings";
 import type { State } from "..";
@@ -25,29 +25,10 @@ export type TelemetrySettings = {
   analyticsMilestones?: Partial<Record<AnalyticsMilestone, boolean>>;
 };
 
-export type GamePresenceHeroOverrides = Record<string, PresenceTextTemplates>;
-
 const DEFAULT_TELEMETRY_SETTINGS: TelemetrySettings = {
   analyticsEnabled: false,
   hasSeenTelemetryPrompt: false,
 };
-
-const createEmptyPresenceTextTemplatePair = (): PresenceTextTemplatePair => ({
-  details: "",
-  state: "",
-});
-
-export const createDefaultGamePresenceTextTemplates =
-  (): PresenceTextTemplates => ({
-    mainMenu: createEmptyPresenceTextTemplatePair(),
-    soloHideout: createEmptyPresenceTextTemplatePair(),
-    partyHideout: createEmptyPresenceTextTemplatePair(),
-    inQueue: createEmptyPresenceTextTemplatePair(),
-    soloMatch: createEmptyPresenceTextTemplatePair(),
-    partyMatch: createEmptyPresenceTextTemplatePair(),
-    postMatch: createEmptyPresenceTextTemplatePair(),
-    spectating: createEmptyPresenceTextTemplatePair(),
-  });
 
 export type SettingsState = {
   settings: Record<LocalSetting["id"], LocalSetting>;
@@ -85,8 +66,13 @@ export type SettingsState = {
   minimizeToTray: boolean;
   /** Whether closing the window hides it to the system tray instead of quitting. */
   closeToTray: boolean;
-  gamePresenceTextTemplates: PresenceTextTemplates;
-  gamePresenceHeroOverrides: GamePresenceHeroOverrides;
+  /** Where toasts appear in the window. */
+  toastPosition: ToastPosition;
+  /** Whether results are also sent as system notifications. */
+  desktopNotificationsEnabled: boolean;
+  gamePresencePresets: GamePresencePreset[];
+  /** null while the built-in default status is used. */
+  activeGamePresencePresetId: string | null;
   /** When updates back up the mods they replace first. */
   backupMode: BackupMode;
   maxBackupCount: number; // 0 means unlimited
@@ -135,20 +121,16 @@ export type SettingsState = {
   setAutoResetGameinfoOnExit: (enabled: boolean) => void;
   setBlockActionsWhileGameRunning: (enabled: boolean) => void;
   setTrayBehavior: (behavior: TrayBehavior) => void;
-  setGamePresenceTextTemplates: (templates: PresenceTextTemplates) => void;
-  setGamePresenceHeroOverrides: (
-    heroOverrides: GamePresenceHeroOverrides,
+  setToastPosition: (position: ToastPosition) => void;
+  setDesktopNotificationsEnabled: (enabled: boolean) => void;
+  /** Adds a preset and returns its id. The active preset doesn't change. */
+  addGamePresencePreset: (name: string, setup: PresenceSetup) => string;
+  updateGamePresencePreset: (
+    id: string,
+    changes: Partial<Omit<GamePresencePreset, "id">>,
   ) => void;
-  setGamePresenceHeroOverride: (
-    heroCodename: string,
-    templates: PresenceTextTemplates,
-  ) => void;
-  removeGamePresenceHeroOverride: (heroCodename: string) => void;
-  updateGamePresenceTextTemplate: (
-    key: keyof PresenceTextTemplates,
-    template: PresenceTextTemplatePair,
-  ) => void;
-  resetGamePresenceTextTemplates: () => void;
+  deleteGamePresencePreset: (id: string) => void;
+  setActiveGamePresencePreset: (id: string | null) => void;
 
   // Backup settings management
   setBackupMode: (mode: BackupMode) => void;
@@ -162,8 +144,6 @@ export type SettingsState = {
 export const settingsDeepMergeKeys = [
   "nsfwSettings",
   "telemetrySettings",
-  "gamePresenceTextTemplates",
-  "gamePresenceHeroOverrides",
 ] as const satisfies readonly (keyof SettingsState)[];
 
 export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
@@ -192,8 +172,10 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   blockActionsWhileGameRunning: true,
   minimizeToTray: false,
   closeToTray: false,
-  gamePresenceTextTemplates: createDefaultGamePresenceTextTemplates(),
-  gamePresenceHeroOverrides: {},
+  toastPosition: DEFAULT_TOAST_POSITION,
+  desktopNotificationsEnabled: false,
+  gamePresencePresets: [],
+  activeGamePresencePresetId: null,
   backupMode: "always",
   maxBackupCount: 5,
   addSetting: (setting: LocalSetting) =>
@@ -363,49 +345,38 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
 
   setTrayBehavior: (behavior: TrayBehavior) => set(() => behavior),
 
-  setGamePresenceTextTemplates: (templates: PresenceTextTemplates) =>
-    set(() => ({
-      gamePresenceTextTemplates: templates,
-    })),
+  setToastPosition: (toastPosition) => set({ toastPosition }),
 
-  setGamePresenceHeroOverrides: (heroOverrides: GamePresenceHeroOverrides) =>
-    set(() => ({
-      gamePresenceHeroOverrides: heroOverrides,
-    })),
+  setDesktopNotificationsEnabled: (desktopNotificationsEnabled) =>
+    set({ desktopNotificationsEnabled }),
 
-  setGamePresenceHeroOverride: (
-    heroCodename: string,
-    templates: PresenceTextTemplates,
-  ) =>
+  addGamePresencePreset: (name, setup) => {
+    const id = uuidv4();
     set((state) => ({
-      gamePresenceHeroOverrides: {
-        ...state.gamePresenceHeroOverrides,
-        [heroCodename]: templates,
-      },
-    })),
+      gamePresencePresets: [...state.gamePresencePresets, { id, name, setup }],
+    }));
+    return id;
+  },
 
-  removeGamePresenceHeroOverride: (heroCodename: string) =>
-    set((state) => {
-      const next = { ...state.gamePresenceHeroOverrides };
-      delete next[heroCodename];
-      return { gamePresenceHeroOverrides: next };
-    }),
-
-  updateGamePresenceTextTemplate: (
-    key: keyof PresenceTextTemplates,
-    template: PresenceTextTemplatePair,
-  ) =>
+  updateGamePresencePreset: (id, changes) =>
     set((state) => ({
-      gamePresenceTextTemplates: {
-        ...state.gamePresenceTextTemplates,
-        [key]: template,
-      },
+      gamePresencePresets: state.gamePresencePresets.map((preset) =>
+        preset.id === id ? { ...preset, ...changes } : preset,
+      ),
     })),
 
-  resetGamePresenceTextTemplates: () =>
-    set(() => ({
-      gamePresenceTextTemplates: createDefaultGamePresenceTextTemplates(),
+  deleteGamePresencePreset: (id) =>
+    set((state) => ({
+      gamePresencePresets: state.gamePresencePresets.filter(
+        (preset) => preset.id !== id,
+      ),
+      activeGamePresencePresetId:
+        state.activeGamePresencePresetId === id
+          ? null
+          : state.activeGamePresencePresetId,
     })),
+
+  setActiveGamePresencePreset: (id) => set({ activeGamePresencePresetId: id }),
 
   setBackupMode: (mode: BackupMode) =>
     set(() => ({

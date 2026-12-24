@@ -107,6 +107,18 @@ describe("launch cancellation", () => {
     expect(showError).not.toHaveBeenCalled();
   });
 
+  it("reports a rejected cancellation in a toast once the overlay is hidden", async () => {
+    const response = Promise.withResolvers<void>();
+    invoke.mockReturnValue(response.promise);
+    const cancellation = useLaunchProgress.getState().cancel();
+    useLaunchProgress.getState().hide();
+    response.reject(new Error("IPC unavailable"));
+    await cancellation;
+
+    expect(useLaunchProgress.getState().cancelFailed).toBe(false);
+    expect(showError).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps progress and reports a rejected cancellation, even if a step arrived meanwhile", async () => {
     const response = Promise.withResolvers<void>();
     invoke.mockReturnValue(response.promise);
@@ -119,7 +131,8 @@ describe("launch cancellation", () => {
     expect(useLaunchProgress.getState().progress?.current).toBe(
       "waitingForGame",
     );
-    expect(showError).toHaveBeenCalledTimes(1);
+    expect(useLaunchProgress.getState().cancelFailed).toBe(true);
+    expect(showError).not.toHaveBeenCalled();
   });
 
   it("leaves a newer launch alone when an earlier cancellation settles late", async () => {

@@ -7,9 +7,13 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { BackgroundCoverageSettings } from "@/components/settings/background-coverage-settings";
 import { SettingRow } from "@/components/settings/setting-row";
+import {
+  backgroundImageUrl,
+  isUploadedBackground,
+  linkBackground,
+  uploadBackground,
+} from "@/lib/app-background";
 import { usePersistedStore } from "@/lib/store";
-
-const isLocalImage = (image: string) => image.startsWith("data:");
 
 const BackgroundSettings = () => {
   const { t } = useTranslation();
@@ -18,13 +22,16 @@ const BackgroundSettings = () => {
     (state) => state.updateAppBackground,
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const hasImage = background.image !== "";
+  const imageUrl = backgroundImageUrl(background);
+  const hasImage = imageUrl !== "";
+  const isUploaded = isUploadedBackground(background);
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
     const reader = new FileReader();
-    reader.addEventListener("load", () =>
-      updateAppBackground({ image: String(reader.result) }),
+    reader.addEventListener(
+      "load",
+      () => void uploadBackground(String(reader.result)),
     );
     reader.readAsDataURL(file);
   };
@@ -37,7 +44,7 @@ const BackgroundSettings = () => {
             <img
               alt={t("plugins.themes.customBackgroundAlt")}
               className='absolute inset-0 h-full w-full object-cover'
-              src={background.image}
+              src={imageUrl}
               style={{
                 opacity: background.opacity / 100,
                 filter: `blur(${background.blur}px)`,
@@ -50,7 +57,7 @@ const BackgroundSettings = () => {
             <Button
               aria-label={t("settings.backgroundRemove")}
               className='absolute top-2 right-2'
-              onClick={() => updateAppBackground({ image: "" })}
+              onClick={() => linkBackground("")}
               size='icon'
               title={t("settings.backgroundRemove")}
               variant='outline'>
@@ -76,7 +83,7 @@ const BackgroundSettings = () => {
               <ImageIcon />
               {t("settings.backgroundChooseImage")}
             </Button>
-            {isLocalImage(background.image) && (
+            {isUploaded && (
               <p className='mt-2 text-sm text-muted-foreground'>
                 {t("settings.backgroundLocalImage")}
               </p>
@@ -90,11 +97,9 @@ const BackgroundSettings = () => {
               aria-describedby='background-image-description'
               id='background-image-url'
               className='w-full'
-              onChange={(event) =>
-                updateAppBackground({ image: event.target.value })
-              }
+              onChange={(event) => linkBackground(event.target.value)}
               placeholder={t("settings.backgroundImagePlaceholder")}
-              value={isLocalImage(background.image) ? "" : background.image}
+              value={isUploaded ? "" : background.image}
             />
           </div>
         </div>

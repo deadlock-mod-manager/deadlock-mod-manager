@@ -1,5 +1,4 @@
 import { Slider } from "@deadlock-mods/ui/components/slider";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import logger from "@/lib/logger";
@@ -8,6 +7,7 @@ import {
   NO_SOUND_ADJUST,
   useFoundry,
 } from "./foundry-context";
+import { FoundryFailedEdit } from "./foundry-failed-edit";
 import { GAIN_MAX_DB, GAIN_MIN_DB } from "./foundry-sound-utils";
 import { SwitchRow } from "./foundry-sound-switch-row";
 
@@ -37,7 +37,6 @@ export const InGameSection = ({
     })
       .catch((err) => {
         logger.withError(err).error("[Foundry] Sound adjust failed");
-        toast.error(t("foundry.sounds.adjustFailed"));
       })
       .finally(() => setDraftGain(null));
   };
@@ -97,6 +96,7 @@ export const InGameSection = ({
         label={t("foundry.sounds.muteClip")}
         onCheckedChange={(mute) => apply({ mute })}
       />
+      <FoundryFailedEdit actions={["adjust"]} entryPath={entryPath} />
     </section>
   );
 };

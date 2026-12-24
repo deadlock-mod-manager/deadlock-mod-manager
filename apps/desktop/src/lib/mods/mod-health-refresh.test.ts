@@ -2,10 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import { createModHealthRefreshQueue } from "./mod-health-refresh";
 
 const setup = () => {
-  const calls: [string, string | null][] = [];
+  const calls: (string | null)[] = [];
   const queue = createModHealthRefreshQueue({
-    refreshFixes: (folder) => calls.push(["refreshFixes", folder]),
-    checkHealth: (folder) => calls.push(["checkHealth", folder]),
+    checkHealth: (folder) => calls.push(folder),
   });
   return { calls, queue };
 };
@@ -23,10 +22,7 @@ describe("mod health refresh queue", () => {
     jest.advanceTimersByTime(1499);
     expect(calls).toEqual([]);
     jest.advanceTimersByTime(1);
-    expect(calls).toEqual([
-      ["refreshFixes", "profile"],
-      ["checkHealth", "profile"],
-    ]);
+    expect(calls).toEqual(["profile"]);
   });
 
   it("refreshes once when several change notifications arrive", () => {
@@ -40,15 +36,11 @@ describe("mod health refresh queue", () => {
     jest.advanceTimersByTime(1499);
     expect(calls).toEqual([]);
     jest.advanceTimersByTime(1);
-    expect(calls).toEqual([
-      ["refreshFixes", null],
-      ["checkHealth", null],
-    ]);
+    expect(calls).toEqual([null]);
 
-    // A review-required refresh produces no receipt. It must not be invoked
-    // again by a second timer after the coalesced batch has already run.
+    // No second timer may run after the coalesced batch.
     jest.advanceTimersByTime(3000);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
   });
 
   it("keeps profile timers independent", () => {
@@ -58,15 +50,9 @@ describe("mod health refresh queue", () => {
     jest.advanceTimersByTime(1000);
     queue.schedule("other");
     jest.advanceTimersByTime(500);
-    expect(calls).toEqual([
-      ["refreshFixes", null],
-      ["checkHealth", null],
-    ]);
+    expect(calls).toEqual([null]);
     jest.advanceTimersByTime(1000);
-    expect(calls.slice(2)).toEqual([
-      ["refreshFixes", "other"],
-      ["checkHealth", "other"],
-    ]);
+    expect(calls.slice(1)).toEqual(["other"]);
   });
 
   it("allows subsequent library changes after a batch runs", () => {
@@ -76,7 +62,7 @@ describe("mod health refresh queue", () => {
     jest.advanceTimersByTime(1500);
     queue.schedule(null);
     jest.advanceTimersByTime(1500);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(2);
   });
 
   it("cancels all work on cleanup and starts fresh after effect remount", () => {
@@ -90,9 +76,6 @@ describe("mod health refresh queue", () => {
 
     queue.schedule(null);
     jest.advanceTimersByTime(1500);
-    expect(calls).toEqual([
-      ["refreshFixes", null],
-      ["checkHealth", null],
-    ]);
+    expect(calls).toEqual([null]);
   });
 });

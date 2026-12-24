@@ -1,5 +1,4 @@
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { ArrowCounterClockwiseIcon, ImageIcon } from "@phosphor-icons/react";
 import { useCallback } from "react";
@@ -8,6 +7,7 @@ import logger from "@/lib/logger";
 import type { FoundryCardPreview } from "@/types/foundry";
 import { useFoundry } from "./foundry-context";
 import { FoundryDropZone } from "./foundry-drop-zone";
+import { FoundryFailedEdit } from "./foundry-failed-edit";
 import { groupOf, variantLabel } from "./foundry-card-utils";
 import { HeroSelectStage } from "./foundry-card-hero-select-stage";
 
@@ -28,13 +28,11 @@ export const CardInspector = ({
       if (!card) return;
       try {
         await replaceEntry(card.path, path);
-        toast.success(t("foundry.editor.replaced", { file: card.filename }));
       } catch (err) {
         logger.withError(err).error("[Foundry] Replace failed");
-        toast.error(t("foundry.editor.replaceFailed"));
       }
     },
-    [card, replaceEntry, t],
+    [card, replaceEntry],
   );
 
   if (!card) {
@@ -115,6 +113,7 @@ export const CardInspector = ({
           onFile={replace}
           title={t("foundry.drop.image")}
         />
+        <FoundryFailedEdit actions={["replace"]} entryPath={card.path} />
         <button
           className={cn(
             "flex items-center gap-1.5 font-medium text-xs transition-colors",
@@ -126,13 +125,13 @@ export const CardInspector = ({
           onClick={() =>
             revertEntry(card.path).catch((err) => {
               logger.withError(err).error("[Foundry] Revert failed");
-              toast.error(t("foundry.editor.revertFailed"));
             })
           }
           type='button'>
           <ArrowCounterClockwiseIcon className='h-[13px] w-[13px]' />
           {t("foundry.editor.revertToOriginal")}
         </button>
+        <FoundryFailedEdit actions={["revert"]} entryPath={card.path} />
       </section>
     </ScrollArea>
   );

@@ -18,9 +18,12 @@ declare global {
  * protocol, so the backend still runs the command at once; only the app's
  * view of the result waits, as if the command had been slow.
  */
-export const holdNextIpcReply = (command: string, profileFolder: string) =>
+export const holdNextIpcReply = (
+  command: string,
+  profileFolder: string | null,
+) =>
   browser.execute(
-    (target: string, folder: string) => {
+    (target: string, folder: string | null) => {
       const original = window.fetch;
       const send = original.bind(window);
       const hold: IpcHold = {

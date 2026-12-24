@@ -11,7 +11,7 @@ import {
   isStaleChoice,
   withTriedSelection,
 } from "./file-choice";
-import { clearFailures, SQUAD_TOAST_POSITION } from "./proposals";
+import { clearFailures } from "./proposals";
 import { requestReception } from "./reception";
 import type { Offer } from "./reconcile.types";
 import { rememberChosenTree } from "./squad-skin-tree";
@@ -34,6 +34,61 @@ export const useNeedsFileChoice = create<{
   retrying: ReadonlySet<string>;
 }>()(() => ({ mods: new Map(), retrying: new Set() }));
 
+/** Whether the toast about them is open. It waits for an answer, so it has to follow what is still needed. */
+let isAsking = false;
+
+const skinsToDownloadByHand = () => {
+  const { mods, retrying } = useNeedsFileChoice.getState();
+  const inLibrary = new Set(
+    usePersistedStore.getState().localMods.map((mod) => mod.remoteId),
+  );
+  return [...mods].filter(
+    ([id, choice]) =>
+      choice.kind === "files" && !inLibrary.has(id) && !retrying.has(id),
+  );
+};
+
+/** One toast, replaced as more are found, names every skin the user has to download themselves. */
+export const showNeededFileChoices = (): void => {
+  const pending = skinsToDownloadByHand();
+  const [only, ...others] = pending;
+  if (!only) {
+    isAsking = false;
+    toast.dismiss(NEEDS_FILE_CHOICE_TOAST_ID);
+    return;
+  }
+  isAsking = true;
+  const stopAsking = () => {
+    isAsking = false;
+  };
+  toast.info(
+    i18n.t("squads.reception.needsFileChoice", { count: pending.length }),
+    {
+      id: NEEDS_FILE_CHOICE_TOAST_ID,
+      description: i18n.t("squads.reception.needsFileChoiceBody", {
+        count: pending.length,
+        mod: pending.map(([, choice]) => choice.name).join(", "),
+      }),
+      duration: Number.POSITIVE_INFINITY,
+      onDismiss: stopAsking,
+      action:
+        others.length === 0
+          ? {
+              label: i18n.t("squads.reception.openMod"),
+              onClick: () => {
+                stopAsking();
+                openModPage(only[0]);
+              },
+            }
+          : undefined,
+    },
+  );
+};
+
+const refreshQuestion = () => {
+  if (isAsking) showNeededFileChoices();
+};
+
 /** True when this copy's file selection was already tried and gave no files. */
 export const awaitsSharedFileChoice = (
   shared: Pick<LoadoutMod, "remoteId" | "selectedFiles" | "selectedVpks">,
@@ -49,6 +104,7 @@ export const clearFileChoice = (remoteId: string): void => {
   const next = new Map(mods);
   next.delete(remoteId);
   useNeedsFileChoice.setState({ mods: next });
+  refreshQuestion();
 };
 
 const setChoice = (remoteId: string, choice: FileChoice) => {
@@ -57,7 +113,6 @@ const setChoice = (remoteId: string, choice: FileChoice) => {
   stillRetrying.delete(remoteId);
   const next = new Map(mods).set(remoteId, choice);
   useNeedsFileChoice.setState({ mods: next, retrying: stillRetrying });
-  return next;
 };
 
 /**
@@ -88,9 +143,10 @@ export const retrySharedFileChoices = (
     );
   }
   useNeedsFileChoice.setState({ retrying });
+  refreshQuestion();
 };
 
-/** Leaves the skin undownloaded this session; one toast, replaced as more are found, names them all. */
+/** Leaves the skin undownloaded this session and tells the user. */
 export const markNeedsFileChoice = (
   remoteId: string,
   modName: string,
@@ -98,7 +154,7 @@ export const markNeedsFileChoice = (
 ): void => {
   const current = useNeedsFileChoice.getState().mods;
   if (awaitsFileChoice(current.get(remoteId), { selectedFiles })) return;
-  const mods = setChoice(
+  setChoice(
     remoteId,
     withTriedSelection(
       current.get(remoteId),
@@ -109,33 +165,7 @@ export const markNeedsFileChoice = (
   logger
     .withMetadata({ remoteId })
     .info("A squad skin needs a file choice, so it is not downloaded");
-  const inLibrary = new Set(
-    usePersistedStore.getState().localMods.map((mod) => mod.remoteId),
-  );
-  const { retrying } = useNeedsFileChoice.getState();
-  const pending = [...mods].filter(
-    ([id, choice]) =>
-      choice.kind === "files" && !inLibrary.has(id) && !retrying.has(id),
-  );
-  const [only, ...others] = pending;
-  toast.info(
-    i18n.t("squads.reception.needsFileChoice", { count: pending.length }),
-    {
-      id: NEEDS_FILE_CHOICE_TOAST_ID,
-      position: SQUAD_TOAST_POSITION,
-      description: i18n.t("squads.reception.needsFileChoiceBody", {
-        count: pending.length,
-        mod: pending.map(([, choice]) => choice.name).join(", "),
-      }),
-      action:
-        only && others.length === 0
-          ? {
-              label: i18n.t("squads.reception.openMod"),
-              onClick: () => openModPage(only[0]),
-            }
-          : undefined,
-    },
-  );
+  showNeededFileChoices();
 };
 
 /** A downloaded friend's skin whose VPKs no shared pick settles; the friend's row offers the choice. */

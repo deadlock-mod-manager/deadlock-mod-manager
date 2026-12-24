@@ -243,18 +243,48 @@ export const rollingWinrate = (
   window = 20,
 ): RollingPoint[] => {
   const ordered = chronological(matches.filter((match) => !isUnscored(match)));
-  return ordered.map((match, index) => {
-    const slice = ordered.slice(Math.max(0, index - window + 1), index + 1);
-    const summary = summarize(slice);
-    return {
+  if (window <= 0) {
+    return ordered.map((match) => ({
+      matchId: match.match_id,
+      startTime: match.start_time,
+      winrate: 0,
+      kda: 0,
+    }));
+  }
+
+  let wins = 0;
+  let kills = 0;
+  let deaths = 0;
+  let assists = 0;
+  const result: RollingPoint[] = [];
+
+  for (let index = 0; index < ordered.length; index++) {
+    const match = ordered[index];
+    if (isWin(match)) wins++;
+    kills += match.player_kills;
+    deaths += match.player_deaths;
+    assists += match.player_assists;
+
+    if (index >= window) {
+      const leaving = ordered[index - window];
+      if (isWin(leaving)) wins--;
+      kills -= leaving.player_kills;
+      deaths -= leaving.player_deaths;
+      assists -= leaving.player_assists;
+    }
+
+    const size = index + 1 < window ? index + 1 : window;
+    result.push({
       matchId: match.match_id,
       startTime: match.start_time,
       // Leave the line blank until the window is actually full, otherwise the
       // first few points swing between 0 and 1.
-      winrate: slice.length >= window ? summary.winrate : null,
-      kda: summary.kda,
-    };
-  });
+      winrate: size >= window ? wins / size : null,
+      kda: (kills + assists) / Math.max(deaths, 1),
+    });
+  }
+
+  return result;
 };
 
 /** A rolling-winrate point that actually has a value, ready to plot. */
@@ -591,34 +621,81 @@ export const joinMateStats = (
   matches: MatchHistoryEntry[],
   minMatches = 5,
 ): MateInsight[] => {
-  const byId = new Map(matches.map((match) => [match.match_id, match]));
+  const byId = new Map<number, MatchHistoryEntry>();
+  let totalWins = 0;
+  let totalLosses = 0;
+  for (const match of matches) {
+    byId.set(match.match_id, match);
+    const outcome = matchOutcome(match);
+    if (outcome === "win") totalWins++;
+    else if (outcome === "loss") totalLosses++;
+  }
+  const hasUniqueMatchIds = byId.size === matches.length;
 
-  return mates
-    .map((mate) => {
-      const shared = mate.matches
-        .map((matchId) => byId.get(matchId))
-        .filter((match): match is MatchHistoryEntry => match !== undefined);
-      const sharedIds = new Set(shared.map((match) => match.match_id));
-      const without = matches.filter((match) => !sharedIds.has(match.match_id));
+  const insights: MateInsight[] = [];
+  for (const mate of mates) {
+    if (mate.matches.length < minMatches) continue;
 
-      const together = summarize(shared);
-      const solo = summarize(without);
+    let matchesTogether = 0;
+    let winsTogether = 0;
+    let lossesTogether = 0;
+    let kills = 0;
+    let deaths = 0;
+    let assists = 0;
+    let lastPlayed = 0;
+    let uniqueSharedWins = 0;
+    let uniqueSharedLosses = 0;
+    const seenIds = new Set<number>();
 
-      return {
-        mateId: mate.mate_id,
-        matchesTogether: together.matches,
-        winsTogether: together.wins,
-        winrateTogether: together.winrate,
-        winrateDelta: together.winrate - solo.winrate,
-        kdaTogether: together.kda,
-        lastPlayed: shared.reduce(
-          (latest, match) => Math.max(latest, match.start_time),
-          0,
-        ),
-      };
-    })
-    .filter((mate) => mate.matchesTogether >= minMatches)
-    .sort((a, b) => b.matchesTogether - a.matchesTogether);
+    for (const matchId of mate.matches) {
+      const match = byId.get(matchId);
+      if (match === undefined) continue;
+      matchesTogether++;
+      const outcome = matchOutcome(match);
+      if (outcome === "win") winsTogether++;
+      else if (outcome === "loss") lossesTogether++;
+      kills += match.player_kills;
+      deaths += match.player_deaths;
+      assists += match.player_assists;
+      if (match.start_time > lastPlayed) lastPlayed = match.start_time;
+      if (!seenIds.has(matchId)) {
+        seenIds.add(matchId);
+        if (outcome === "win") uniqueSharedWins++;
+        else if (outcome === "loss") uniqueSharedLosses++;
+      }
+    }
+
+    if (matchesTogether < minMatches) continue;
+
+    let soloWins = totalWins - uniqueSharedWins;
+    let soloLosses = totalLosses - uniqueSharedLosses;
+    if (!hasUniqueMatchIds) {
+      soloWins = 0;
+      soloLosses = 0;
+      for (const match of matches) {
+        if (seenIds.has(match.match_id)) continue;
+        const outcome = matchOutcome(match);
+        if (outcome === "win") soloWins++;
+        else if (outcome === "loss") soloLosses++;
+      }
+    }
+
+    const winrateTogether =
+      winsTogether / Math.max(winsTogether + lossesTogether, 1);
+    const soloWinrate = soloWins / Math.max(soloWins + soloLosses, 1);
+
+    insights.push({
+      mateId: mate.mate_id,
+      matchesTogether,
+      winsTogether,
+      winrateTogether,
+      winrateDelta: winrateTogether - soloWinrate,
+      kdaTogether: (kills + assists) / Math.max(deaths, 1),
+      lastPlayed,
+    });
+  }
+
+  return insights.sort((a, b) => b.matchesTogether - a.matchesTogether);
 };
 
 export interface HeroPerformance {

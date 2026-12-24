@@ -43,71 +43,90 @@ fn profile_bases(addons_root: &Path) -> Vec<PathBuf> {
   bases
 }
 
+struct IndexedAddonsProfiles {
+  profiles: Vec<(ProfileBase, Option<ProfileVpkManifest>)>,
+  vpk_files: Vec<(String, PathBuf)>,
+}
+
+impl IndexedAddonsProfiles {
+  fn scan(addons_root: &Path) -> Self {
+    let bases = profile_bases(addons_root);
+    let mut profiles = Vec::with_capacity(bases.len());
+    let mut vpk_files = Vec::new();
+    for base_path in bases {
+      if let Ok(base) = ProfileBase::new(&base_path) {
+        let manifest = ProfileVpkManifest::load(&base_path).ok();
+        profiles.push((base, manifest));
+      }
+      if let Ok(entries) = std::fs::read_dir(&base_path) {
+        for entry in entries.filter_map(|entry| entry.ok()) {
+          let path = entry.path();
+          if path.extension().and_then(|extension| extension.to_str()) == Some("vpk")
+            && let Some(file_name) = path.file_name().and_then(|name| name.to_str())
+          {
+            vpk_files.push((file_name.to_owned(), path));
+          }
+        }
+      }
+    }
+    Self {
+      profiles,
+      vpk_files,
+    }
+  }
+
+  fn collect_for_mod(&self, mod_id: &str, known_vpks: &[String], out: &mut Vec<PathBuf>) {
+    let mut found_manifest_entry = false;
+    let mut found = std::collections::BTreeSet::new();
+
+    for (base, manifest) in &self.profiles {
+      let Some(manifest) = manifest else {
+        continue;
+      };
+      let Some(entry) = manifest.mods.get(mod_id) else {
+        continue;
+      };
+      found_manifest_entry = true;
+      for path in entry.file_paths(base) {
+        if path.is_file() {
+          found.insert(path);
+        }
+      }
+    }
+
+    if !found_manifest_entry {
+      for (base, _) in &self.profiles {
+        for (_, dir) in base.existing_shards() {
+          for vpk in known_vpks {
+            let Some(filename) = Path::new(vpk).file_name() else {
+              continue;
+            };
+            let path = dir.join(filename);
+            if path.is_file() {
+              found.insert(path);
+            }
+          }
+        }
+      }
+    }
+
+    let prefix = format!("{mod_id}_");
+    for (file_name, path) in &self.vpk_files {
+      if file_name.starts_with(&prefix) {
+        found.insert(path.clone());
+      }
+    }
+    out.extend(found);
+  }
+}
+
 fn collect_game_vpks_for_mod(
   addons_root: &Path,
   mod_id: &str,
   known_vpks: &[String],
   out: &mut Vec<PathBuf>,
 ) {
-  let bases = profile_bases(addons_root);
-  let mut found_manifest_entry = false;
-  let mut found = std::collections::BTreeSet::new();
-
-  for base_path in &bases {
-    let (Ok(base), Ok(manifest)) = (
-      ProfileBase::new(base_path),
-      ProfileVpkManifest::load(base_path),
-    ) else {
-      continue;
-    };
-    let Some(entry) = manifest.mods.get(mod_id) else {
-      continue;
-    };
-    found_manifest_entry = true;
-
-    for path in entry.file_paths(&base) {
-      if path.is_file() {
-        found.insert(path);
-      }
-    }
-  }
-
-  if !found_manifest_entry {
-    for base_path in &bases {
-      let Ok(base) = ProfileBase::new(base_path) else {
-        continue;
-      };
-      for (_, dir) in base.existing_shards() {
-        for vpk in known_vpks {
-          let Some(filename) = Path::new(vpk).file_name() else {
-            continue;
-          };
-          let path = dir.join(filename);
-          if path.is_file() {
-            found.insert(path);
-          }
-        }
-      }
-    }
-  }
-
-  let prefix = format!("{mod_id}_");
-  for base in bases {
-    if let Ok(entries) = std::fs::read_dir(base) {
-      for entry in entries.filter_map(|entry| entry.ok()) {
-        let path = entry.path();
-        if path.extension().and_then(|extension| extension.to_str()) == Some("vpk")
-          && path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with(&prefix))
-        {
-          found.insert(path);
-        }
-      }
-    }
-  }
-  out.extend(found);
+  IndexedAddonsProfiles::scan(addons_root).collect_for_mod(mod_id, known_vpks, out);
 }
 
 fn collect_vpk_files_for_mod(mod_id: &str, installed_vpks: Option<Vec<String>>) -> Vec<PathBuf> {
@@ -233,7 +252,7 @@ fn part_contents(path: &Path) -> LocalPartContents {
   let detection = hero_parser::detect_hero(&entries);
   contents.reskins_hero = detection.category == "hero";
   contents.hero = detection.hero_display;
-  for entry in &entries {
+  for entry in entries.iter() {
     contents.count(&entry.full_path);
   }
   contents
@@ -273,49 +292,56 @@ pub struct ModDetectionResponse {
 pub async fn detect_mod_heroes_batch(
   mods: Vec<ModDetectionRequest>,
 ) -> Result<Vec<ModDetectionResponse>, Error> {
-  let items: Vec<hero_parser::BatchDetectionItem> = {
+  let (game_path, mods_store, prepared) = {
     let mod_manager = MANAGER.lock().unwrap();
     let game_path = mod_manager.get_steam_manager().get_game_path().cloned();
     let mods_store = mod_manager.get_mods_store_path().ok();
-
-    mods
+    let prepared: Vec<(String, Vec<String>)> = mods
       .into_iter()
       .map(|req| {
+        let repo_vpks = mod_manager
+          .get_mod_repository()
+          .get_mod(&req.mod_id)
+          .map(|m| m.installed_vpks.clone());
+        let known_vpks = repo_vpks
+          .filter(|v| !v.is_empty())
+          .or(req.installed_vpks)
+          .unwrap_or_default();
+        (req.mod_id, known_vpks)
+      })
+      .collect();
+    (game_path, mods_store, prepared)
+  };
+
+  log::info!("Batch hero detection for {} mods", prepared.len());
+
+  let results = tauri::async_runtime::spawn_blocking(move || {
+    let indexed = game_path
+      .as_ref()
+      .map(|gp| gp.join("game").join("citadel").join("addons"))
+      .filter(|addons_path| addons_path.exists())
+      .map(|addons_path| IndexedAddonsProfiles::scan(&addons_path));
+
+    let items: Vec<hero_parser::BatchDetectionItem> = prepared
+      .into_iter()
+      .map(|(mod_id, known_vpks)| {
         let mut vpk_files: Vec<PathBuf> = Vec::new();
-
-        if let Some(ref gp) = game_path {
-          let addons_path = gp.join("game").join("citadel").join("addons");
-          if addons_path.exists() {
-            let repo_vpks = mod_manager
-              .get_mod_repository()
-              .get_mod(&req.mod_id)
-              .map(|m| m.installed_vpks.clone());
-            let known_vpks = repo_vpks
-              .filter(|v| !v.is_empty())
-              .or(req.installed_vpks)
-              .unwrap_or_default();
-            collect_game_vpks_for_mod(&addons_path, &req.mod_id, &known_vpks, &mut vpk_files);
-          }
+        if let Some(ref indexed) = indexed {
+          indexed.collect_for_mod(&mod_id, &known_vpks, &mut vpk_files);
         }
-
         if let Some(ref mods_store) = mods_store {
-          let mod_data_path = mods_store.join(&req.mod_id);
+          let mod_data_path = mods_store.join(&mod_id);
           if mod_data_path.exists() {
             collect_vpk_files_recursive(&mod_data_path, &mut vpk_files);
           }
         }
-
         hero_parser::BatchDetectionItem {
-          id: req.mod_id,
+          id: mod_id,
           vpk_paths: vpk_files,
         }
       })
-      .collect()
-  };
+      .collect();
 
-  log::info!("Batch hero detection for {} mods", items.len());
-
-  let results = tauri::async_runtime::spawn_blocking(move || {
     hero_parser::detect_heroes_batch(items, &HERO_CACHE)
   })
   .await

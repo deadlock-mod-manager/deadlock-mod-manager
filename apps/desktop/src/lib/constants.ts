@@ -164,3 +164,5 @@ export const SQUADS_HUD_LINK = "local://dmm-squads-hud";
 
 export const isSquadsHud = (mod: { remoteUrl: string }): boolean =>
   mod.remoteUrl === SQUADS_HUD_LINK;
+
+export const APP_UPDATE_TOAST_ID = "app-update";

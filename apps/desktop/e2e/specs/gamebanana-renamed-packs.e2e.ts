@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { $, expect } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
 import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
@@ -11,6 +11,7 @@ import {
 } from "../support/catalog-actions";
 import { step } from "../support/evidence";
 import { readCatalogState } from "../support/gamebanana-oracle";
+import { selectMods } from "../support/library-groups-actions";
 import { observeUntil } from "../support/observations";
 import {
   PICKED_PACK,
@@ -21,7 +22,11 @@ import {
   assertRenamedPacksDisk,
   type RenamedExpectation,
 } from "../support/renamed-packs-oracle";
-import { navigate, selectDownloads } from "../support/ui";
+import {
+  navigate,
+  selectDownloads,
+  waitForOverlaysClosed,
+} from "../support/ui";
 
 const installFileIdentity = z.tuple([z.string(), z.string()]);
 const openMod = async (name: string) => {
@@ -91,11 +96,33 @@ describe("packs re-uploaded under a new name", () => {
       assertRenamedPacksDisk(world, "installed-v1", installed),
     );
 
+    await step(
+      "discard a pending VPK choice after visiting the Store",
+      async () => {
+        await navigate("mods");
+        await navigate("my-mods");
+        const check = await $('button[aria-label="Check for updates"]');
+        await check.waitForEnabled({ timeout: 30_000 });
+        await check.click();
+        await $("button=2 updates available").waitForDisplayed();
+        await selectMods([PICKED_PACK.name]);
+        await $("button=Update 1").click();
+        const update = $('[role="dialog"]').$("button=Update All");
+        await update.waitForClickable();
+        await update.click();
+        await $('[role="dialog"] [data-install-file]').waitForDisplayed({
+          timeout: 30_000,
+        });
+        await browser.back();
+        await expect($("h1=Mods Store")).toBeDisplayed();
+        await waitForOverlaysClosed();
+        await navigate("my-mods");
+        await expect($("h1=Mods Library")).toBeDisplayed();
+        await expect($('[role="dialog"]')).not.toExist();
+      },
+    );
+
     await step("Update All asks for the picked pack's VPKs", async () => {
-      await navigate("my-mods");
-      const check = await $('button[aria-label="Check for updates"]');
-      await check.waitForEnabled({ timeout: 30_000 });
-      await check.click();
       await $("button=2 updates available").click();
       const dialog = await $('[role="dialog"]');
       for (const mod of [RENAMED_PACKS, PICKED_PACK])

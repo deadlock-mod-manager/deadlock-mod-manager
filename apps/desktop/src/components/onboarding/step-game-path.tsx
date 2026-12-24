@@ -21,7 +21,8 @@ type DetectionState = "idle" | "detecting" | "success" | "error";
 
 export const OnboardingStepGamePath = ({ onComplete }: GamePathStepProps) => {
   const { t } = useTranslation();
-  const { gamePath, setGamePath } = usePersistedStore();
+  const gamePath = usePersistedStore((state) => state.gamePath);
+  const setGamePath = usePersistedStore((state) => state.setGamePath);
   const [detectionState, setDetectionState] = useState<DetectionState>("idle");
   const [detectedPath, setDetectedPath] = useState<string>("");
 

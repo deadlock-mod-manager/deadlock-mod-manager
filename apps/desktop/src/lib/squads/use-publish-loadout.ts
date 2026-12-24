@@ -168,21 +168,40 @@ export const syncLoadout = async (
   }
 };
 
+/**
+ * Returns whether the loadout was sent. React Query holds its own retries while
+ * the page is hidden, which is most of a match.
+ */
+const publishWithRetries = async (
+  variables: PublishVariables,
+): Promise<boolean> => {
+  for (let attempt = 0; ; attempt += 1) {
+    // Consent can change during the retry delay.
+    if (!mayPublish(variables)) return false;
+    try {
+      await putLoadout(variables.origin, variables.loadout);
+      return true;
+    } catch (error) {
+      if (
+        attempt >= MAX_RETRIES ||
+        !(error instanceof Error) ||
+        !isRetryable(error)
+      ) {
+        throw error;
+      }
+      const delay = Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+};
+
 /** Keeps the active profile's shared skins on the sync server up to date. */
 export const usePublishLoadout = () => {
   const lastPublished = useRef(new Map<string, Loadout>());
   const { mutateAsync } = useMutation({
     mutationKey: ["sync", "publish-loadout"],
-    mutationFn: async (variables: PublishVariables) => {
-      // Consent can change during the retry delay.
-      if (!mayPublish(variables)) return false;
-      await putLoadout(variables.origin, variables.loadout);
-      return true;
-    },
+    mutationFn: publishWithRetries,
     meta: { skipGlobalErrorHandler: true },
-    retry: (failureCount, error) =>
-      failureCount < MAX_RETRIES && isRetryable(error),
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS),
   });
 
   useServerSync(() => {

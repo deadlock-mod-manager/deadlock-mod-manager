@@ -1,5 +1,6 @@
 //! Explain mixed original-file animation dependencies using effective VPK order.
 //! This is provenance evidence for overlap review, not a playback validation.
+use super::animation_contract::{Node, cache as animation_node_cache};
 use super::{
   Kv3Value, LocalizationModInput, compiled_resource,
   resources::{ResourceSnapshot, resource_path},
@@ -87,6 +88,7 @@ pub(super) fn mixed_animation_dependencies(
     let Some((provider, bytes)) = resources.resolve(&path)? else {
       continue;
     };
+    let from_mod = provider.mod_id.is_some();
     if let Some(mod_id) = provider.mod_id.filter(|id| id != &owner.mod_id) {
       let expected = resources.standalone_bytes(owner, &path)?;
       if expected
@@ -99,7 +101,36 @@ pub(super) fn mixed_animation_dependencies(
         });
       }
     }
-    // Skeletons and clips are leaves except for their explicit skeleton binding.
+    // Skeletons are leaves with no outgoing references.
+    if path.ends_with(".vnmskel_c") {
+      continue;
+    }
+    // Graphs and clips reuse the lightweight cached animation node metadata.
+    if (path.ends_with(".vnmgraph_c") || path.ends_with(".vnmclip_c"))
+      && let Ok(node) = animation_node_cache::decode(&bytes, &path, from_mod)
+    {
+      match node {
+        Node::Graph { skeleton, children } => {
+          if let Some(skeleton) = skeleton
+            && animation_path(&skeleton)
+          {
+            pending.push(skeleton);
+          }
+          for child in children {
+            if animation_path(&child) {
+              pending.push(child);
+            }
+          }
+        }
+        Node::Clip { skeleton, .. } => {
+          if animation_path(&skeleton) {
+            pending.push(skeleton);
+          }
+        }
+        Node::Skeleton(_) => {}
+      }
+      continue;
+    }
     let Ok(decoded) = compiled_resource::decode(&bytes, &path) else {
       continue;
     };

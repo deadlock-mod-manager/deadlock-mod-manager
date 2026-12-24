@@ -17,8 +17,10 @@ import {
   XCircle,
 } from "@deadlock-mods/ui/icons";
 import { Radioactive, WarningCircle } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMatch } from "react-router";
 import { DownloadHealthNotice } from "@/components/downloads/download-health-notice";
 import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog";
 import { useInstallAction } from "@/hooks/use-install-action";
@@ -31,7 +33,7 @@ import { isLocalMod } from "@/lib/mods/installed-helpers";
 import { getQueuedDownloads } from "@/lib/mods/mod-variants";
 import { usePersistedStore } from "@/lib/store";
 import { cn, formatSize, formatSpeed } from "@/lib/utils";
-import { ModStatus } from "@/types/mods";
+import { type LocalMod, ModStatus } from "@/types/mods";
 
 const OUTCOME_ICON = {
   pending: { icon: CircleDashed, className: "text-muted-foreground/50" },
@@ -133,18 +135,26 @@ const PlanStat = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-type NukeReinstallDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+export const NukeReinstallHost = () => {
+  const open = usePersistedStore((store) => store.profileReinstall !== null);
+  return open ? <NukeReinstallDialog /> : null;
 };
 
-export const NukeReinstallDialog = ({
-  open,
-  onOpenChange,
-}: NukeReinstallDialogProps) => {
+const NukeReinstallDialog = () => {
   const { t } = useTranslation();
+  const inLibrary = !!useMatch("/my-mods");
+  const inStore = !!useMatch("/mods");
+  const close = usePersistedStore((store) => store.closeProfileReinstall);
   const [confirming, setConfirming] = useState(false);
-  const { state, run, reset, requestCancel, retryFailed } = useNukeReinstall();
+  // A page transition can show the mutation as finished before currentMod is
+  // set, which would close the dialog as idle. React applies this flag and
+  // currentMod together.
+  const [installingChoice, setInstallingChoice] = useState(false);
+  const { state, run, requestCancel, retryFailed } = useNukeReinstall();
+  const profileId = usePersistedStore((store) => store.activeProfileId);
+  const profilePending = usePersistedStore(
+    (store) => store.isSwitching || store.isSyncingProfiles,
+  );
   const localMods = usePersistedStore((store) => store.localMods);
   const {
     performInstall,
@@ -158,10 +168,42 @@ export const NukeReinstallDialog = ({
     (mod) => mod.status === ModStatus.Installing,
   );
 
+  const reinstall = useMutation({
+    mutationKey: ["library-bulk", "nuke-reinstall"],
+    networkMode: "always",
+    mutationFn: async (action: "run" | "retry" | LocalMod) => {
+      const store = usePersistedStore.getState();
+      if (action === "run") {
+        if (store.startProfileReinstall(profileId)) return run();
+        return;
+      }
+      if (
+        store.profileReinstall !== "active" ||
+        store.activeProfileId !== profileId
+      )
+        return;
+      if (action === "retry") return retryFailed();
+      setInstallingChoice(true);
+      try {
+        await performInstall(action, { entryPoint: "reinstall" });
+      } finally {
+        setInstallingChoice(false);
+      }
+    },
+  });
+  const busy =
+    state.isRunning ||
+    reinstall.isPending ||
+    installingChoice ||
+    currentMod !== null;
+  const canStart = !busy && !profilePending;
+
+  if ((!inLibrary || profilePending) && confirming) setConfirming(false);
+
   const chooseFiles = (remoteId: string) => {
     const mod = localMods.find((m) => m.remoteId === remoteId);
     if (mod) {
-      void performInstall(mod, { entryPoint: "reinstall" });
+      reinstall.mutate(mod);
     }
   };
 
@@ -201,25 +243,23 @@ export const NukeReinstallDialog = ({
   const isFinished =
     state.phase === "done" || state.phase === "failed" || backupFailed;
 
-  const closeDialog = () => {
-    if (state.isRunning) {
-      return;
-    }
-    onOpenChange(false);
-    setConfirming(false);
-    reset();
-  };
+  const visible = inLibrary || busy || summary.failed > 0;
+  useEffect(() => {
+    if (!visible && (isFinished || !inStore)) close();
+  }, [visible, isFinished, inStore, close]);
 
   const startNuke = () => {
     setConfirming(false);
-    void run();
+    reinstall.mutate("run");
   };
 
   return (
     <>
       <Dialog
-        onOpenChange={(next) => (next ? onOpenChange(true) : closeDialog())}
-        open={open}>
+        onOpenChange={(next) => {
+          if (!next && !busy) close();
+        }}
+        open={visible}>
         <DialogContent className='sm:max-w-lg'>
           <DialogHeader className='flex-row items-start gap-3 space-y-0 text-left'>
             <div className='flex size-10 shrink-0 items-center justify-center rounded-md border border-destructive/30 bg-destructive/10'>
@@ -307,9 +347,7 @@ export const NukeReinstallDialog = ({
                   <div className='divide-y divide-border/50'>
                     {state.mods.map((entry) => (
                       <ModRow
-                        canChooseFiles={
-                          !state.isRunning && !installing && !showFileSelector
-                        }
+                        canChooseFiles={canStart && !installing}
                         entry={entry}
                         key={entry.remoteId}
                         onChooseFiles={chooseFiles}
@@ -363,11 +401,11 @@ export const NukeReinstallDialog = ({
           <DialogFooter>
             {state.phase === "idle" && !confirming && (
               <>
-                <Button onClick={closeDialog} variant='outline'>
+                <Button disabled={busy} onClick={close} variant='outline'>
                   {t("common.cancel")}
                 </Button>
                 <Button
-                  disabled={plan.total === 0}
+                  disabled={!canStart || plan.total === 0}
                   onClick={() => setConfirming(true)}
                   variant='destructive'>
                   {t("nuke.continue")}
@@ -396,12 +434,17 @@ export const NukeReinstallDialog = ({
               </Button>
             )}
             {isFinished && summary.failed > 0 && (
-              <Button onClick={retryFailed} variant='outline'>
+              <Button
+                disabled={!canStart}
+                onClick={() => reinstall.mutate("retry")}
+                variant='outline'>
                 {t("nuke.retryFailed", { count: summary.failed })}
               </Button>
             )}
             {isFinished && (
-              <Button onClick={closeDialog}>{t("common.close")}</Button>
+              <Button disabled={busy} onClick={close}>
+                {t("common.close")}
+              </Button>
             )}
           </DialogFooter>
         </DialogContent>

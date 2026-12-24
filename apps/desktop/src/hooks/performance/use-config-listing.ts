@@ -18,6 +18,25 @@ import { usePerfCatalog } from "./use-perf-queries";
 
 type ListedMod = Pick<ModDto, "remoteId" | "category" | "name" | "tags">;
 
+const EMPTY_CATALOG_CONFIGS = new Map<string, boolean>();
+const catalogConfigsCache = new WeakMap<object, Map<string, boolean>>();
+
+const getCatalogConfigs = (
+  catalog: ReturnType<typeof usePerfCatalog>["data"],
+): Map<string, boolean> => {
+  if (!catalog) return EMPTY_CATALOG_CONFIGS;
+  const cached = catalogConfigsCache.get(catalog);
+  if (cached) return cached;
+  const next = new Map(
+    catalog.community.map((config) => [
+      String(config.gamebananaId),
+      config.bundlesVpks,
+    ]),
+  );
+  catalogConfigsCache.set(catalog, next);
+  return next;
+};
+
 /**
  * Whether a GameBanana listing is a performance config rather than a mod.
  * With Performance turned off every listing installs as a mod.
@@ -25,16 +44,7 @@ type ListedMod = Pick<ModDto, "remoteId" | "category" | "name" | "tags">;
 export const useConfigListing = (mod: ListedMod | undefined) => {
   const enabled = useFeatureEnabled("performance");
   const { data: catalog } = usePerfCatalog(enabled);
-  const catalogConfigs = useMemo(
-    () =>
-      new Map(
-        (catalog?.community ?? []).map((config) => [
-          String(config.gamebananaId),
-          config.bundlesVpks,
-        ]),
-      ),
-    [catalog],
-  );
+  const catalogConfigs = useMemo(() => getCatalogConfigs(catalog), [catalog]);
   return mod && enabled ? configListing(mod, catalogConfigs) : null;
 };
 
@@ -63,6 +73,8 @@ export const useOpenConfigInPerformance = () => {
             remoteId,
           }),
         staleTime: 5 * 60 * 1000,
+        networkMode: "always",
+        meta: { skipGlobalErrorHandler: true },
       });
       const fileId = defaultGameBananaFile(files.downloads, null);
       if (fileId === null) throw new Error(t("configListing.noFiles"));

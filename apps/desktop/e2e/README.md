@@ -31,6 +31,8 @@ On Arch, set `SHARP_IGNORE_GLOBAL_LIBVIPS=1` before `pnpm install` if a system l
 
 ## Writing scenarios
 
+`window-pause` runs on Windows. It minimizes and restores the window with the messages the taskbar sends, closes and minimizes it to the tray, and returns with a click on the tray icon. The page must be hidden and draw no frames while the window is away, and must be visible again after every return. It also records idle CPU and memory for each process, open and minimized, in the CI run summary.
+
 The `updater` family checks the real app's update controls against a loopback
 nightly manifest. `app-update-download` requires the backend-selected URL to
 reach the frontend, downloads exactly the advertised payload, and verifies an
@@ -62,7 +64,7 @@ current. Both run in the Windows and Linux E2E matrices with no host update.
 
 `mod-options-missing-variant` starts with an installed GameBanana mod whose file tree includes three absent variants. Library → Manage files → Installed Files fetches one through the resolved fallback after its primary URL fails, then parks it with exact bytes. Selecting the other variants must report the 2 GiB size refusal and an MD5 mismatch, respectively, without staging or installing either. Both library copies, the manifest, exact addon bytes and temporary-file cleanup are checked after each attempt, after normal close and in a fresh process.
 
-`gamebanana-renamed-packs` installs two mods whose v2 archives are re-uploaded under a new GameBanana `_xxxxx` suffix. One has two downloads, `pack-a.zip` and `pack-b_1a2b3.zip`, with one VPK unticked after install; its `pack-a.zip` v2 transfer fails once. The other installs only `blue.vpk`, which its re-upload drops. Update All must ask for the second mod's VPKs with nothing pre-ticked, and the pick must re-run both mods: the renamed pack stays in the update, keeps its pick and leaves out the VPK it gained, and the picked pack installs only `green.vpk`. The picked pack downloads twice.
+`gamebanana-renamed-packs` installs two mods whose v2 archives are re-uploaded under a new GameBanana `_xxxxx` suffix. One has two downloads, `pack-a.zip` and `pack-b_1a2b3.zip`, with one VPK unticked after install. Its `pack-a.zip` v2 transfer fails once. The other installs only `blue.vpk`, which its re-upload drops. Leaving the Library while choosing files for the second mod must discard the pending choice. Update All must ask again with nothing pre-ticked. Confirming the choice retries both mods. The renamed pack keeps its pick and leaves out the VPK it gained, and the picked pack installs only `green.vpk`. The picked pack downloads three times.
 
 `gamebanana-update-routing` installs a multipak mod with Default download routing, switches Settings → Network to Automatic, and updates it through Update All. A fresh process then downloads a second mod with Automatic routing. The fileserver directory lists a cache that serves both mods. Default routing downloads from `/dl/` and keeps the cache as a fallback, and Automatic downloads from the cache, so the network assertion requires the first install from `/dl/` and the update and the second download from the cache.
 

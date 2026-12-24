@@ -13,7 +13,7 @@ import {
   REINSTALLED_MOD,
   REINSTALLED_PAYLOAD,
 } from "./reinstall-choices-fixtures";
-import { navigate } from "./ui";
+import { navigate, storeCard } from "./ui";
 import { assertOwnedWorld } from "./world";
 
 // Probes for the cases where Reinstall or Nuke & Reinstall must give a mod
@@ -111,7 +111,7 @@ export const settle = async (world: string, expected: Observation) => {
 
 export const openModPage = async () => {
   await navigate("mods");
-  await $(`[title="${REINSTALLED_MOD}"]`).click();
+  await $(storeCard(REINSTALLED_MOD)).click();
 };
 
 export const alertStatus = async () => {
@@ -148,7 +148,11 @@ const storeSchema = z.object({
  * enabled, or downloaded and disabled, so a check after it can't pass on the
  * state from before the reinstall.
  */
-export const reinstalled = (world: string, enabled = true) =>
+export const reinstalled = (
+  world: string,
+  enabled = true,
+  after = DOWNLOADED_AT,
+) =>
   observeUntil(
     "reinstall settled",
     async () => {
@@ -163,6 +167,6 @@ export const reinstalled = (world: string, enabled = true) =>
     ({ mod, enabled: isEnabled }) =>
       mod?.status === (enabled ? "installed" : "downloaded") &&
       isEnabled === enabled &&
-      Date.parse(mod.downloadedAt ?? "") > DOWNLOADED_AT.getTime(),
+      Date.parse(mod.downloadedAt ?? "") > after.getTime(),
     30_000,
   );

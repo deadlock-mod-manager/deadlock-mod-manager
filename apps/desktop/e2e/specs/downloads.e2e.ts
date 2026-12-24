@@ -397,7 +397,7 @@ describe("real Rust downloads", () => {
         ].includes(scenario ?? "")
       ) {
         if (scenario === "downloads-auth") {
-          const failure = toast(`Failed to download ${DOWNLOAD_NAME}: `);
+          const failure = toast(`Failed to download ${DOWNLOAD_NAME}`);
           await failure.waitForDisplayed();
           await expect(failure).not.toHaveText(
             expect.stringContaining("{{message}}"),

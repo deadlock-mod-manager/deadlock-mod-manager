@@ -321,7 +321,7 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(54);
+    expect(LATEST_VERSION).toBe(55);
   });
 
   it.each([true, false])(
@@ -660,4 +660,52 @@ it("keeps plugins opt-in without changing other experiments or an existing choic
   expect(
     safeMigrate({ experimentalFeatures: { plugins: true } }, 40),
   ).toMatchObject({ experimentalFeatures: { plugins: true } });
+});
+
+it("moves saved Discord text into an active preset", () => {
+  const pair = (details = "", state = "") => ({ details, state });
+  const state = safeMigrate(
+    {
+      gamePresenceTextTemplates: {
+        mainMenu: pair(),
+        soloMatch: pair("{mode}!", "as {hero}"),
+      },
+      gamePresenceHeroOverrides: {
+        haze: { soloHideout: pair("Sleepy") },
+        abrams: { soloHideout: pair() },
+      },
+    },
+    54,
+  );
+
+  expect(state).toMatchObject({
+    activeGamePresencePresetId: "my-status",
+    gamePresencePresets: [
+      {
+        id: "my-status",
+        setup: {
+          phases: {
+            mainMenu: { details: "", largeImage: { source: "default" } },
+            soloMatch: { details: "{mode}!", state: "as {hero}" },
+          },
+          heroOverrides: { haze: { soloHideout: { details: "Sleepy" } } },
+        },
+      },
+    ],
+  });
+  expect(state).not.toHaveProperty("gamePresenceTextTemplates");
+  expect(state).not.toHaveProperty(
+    "gamePresencePresets.0.setup.heroOverrides.abrams",
+  );
+});
+
+it("keeps the built-in Discord status when nothing was customized", () => {
+  const state = safeMigrate(
+    {
+      gamePresenceTextTemplates: { mainMenu: { details: " ", state: "" } },
+      gamePresenceHeroOverrides: {},
+    },
+    54,
+  );
+  expect(state).not.toHaveProperty("gamePresencePresets");
 });

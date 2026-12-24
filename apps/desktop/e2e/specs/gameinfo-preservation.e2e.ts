@@ -246,9 +246,6 @@ describe("coexistence with other gameinfo editors", () => {
           (content) => content === PRESERVED_GAMEINFO,
           20_000,
         );
-        await expect($("body")).toHaveText(
-          expect.stringContaining("Deadlock closed. DMM mod paths removed."),
-        );
         await openSettings("game");
         await setSwitch("#toggle-setting-auto-reset-gameinfo", false);
         await navigate("my-mods");

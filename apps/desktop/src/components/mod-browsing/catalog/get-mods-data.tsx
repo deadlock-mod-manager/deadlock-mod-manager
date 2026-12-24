@@ -6,9 +6,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@deadlock-mods/ui/components/empty";
-import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
-import { toast } from "@deadlock-mods/ui/components/sonner";
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from "@deadlock-mods/ui/components/alert";
+import { ArrowClockwiseIcon, MagnifyingGlass } from "@phosphor-icons/react";
 import {
   useIsMutating,
   useQuery,
@@ -16,6 +19,7 @@ import {
 } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
+  memo,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -40,7 +44,6 @@ import {
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { CATALOG_SYNC_KEY } from "@/hooks/use-gamebanana-catalog-sync";
 import { useMod } from "@/hooks/use-mod";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useResponsiveColumns } from "@/hooks/use-responsive-columns";
 import { useScrollPosition } from "@/hooks/use-scroll-position";
 import { useSearchQueryState } from "@/hooks/use-search";
@@ -49,6 +52,7 @@ import {
   queryGameBananaCatalog,
 } from "@/lib/gamebanana-catalog";
 import { MOD_OUTDATED_CUTOFF_SECONDS, SortType } from "@/lib/constants";
+import logger from "@/lib/logger";
 import { parseGameBananaReference } from "@/lib/mod-interchange";
 import { MODS_LIST_QUERY_KEY } from "@/lib/mods/mod-query-cache";
 import { catalogFacetQueryOptions } from "@/lib/mods/catalog-facet-query";
@@ -89,6 +93,8 @@ const LIST_ROW_HEIGHT = 64;
 // List rows are short, so render more of them beyond the viewport.
 const LIST_OVERSCAN = 10;
 
+const refreshButton = <CatalogRefreshButton />;
+
 const GRID_CLASS_NAME =
   "grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6";
 
@@ -118,13 +124,13 @@ const catalogSort = (sort: SortType): CatalogQuery["sort"] => {
   }
 };
 
-export const GetModsData = ({
+export const GetModsData = memo(function GetModsData({
   contentType,
   mapsOnly,
 }: {
   contentType: CatalogContentType;
   mapsOnly?: boolean;
-}) => {
+}) {
   const { t } = useTranslation();
   const catalogSyncing = useIsMutating({ mutationKey: CATALOG_SYNC_KEY }) > 0;
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
@@ -172,7 +178,6 @@ export const GetModsData = ({
   const paginationEnabled =
     modsStorePaginationEnabled ?? platform() === "linux";
   const [page, setPage] = useState(() => getPersistedPage(pageKey));
-  const debouncedSearchQuery = useDebouncedValue(searchQuery, 300);
   const isMap =
     contentType === "map"
       ? true
@@ -224,7 +229,7 @@ export const GetModsData = ({
       : updatedRange.after;
     const addedRange = getDateRange(addedFilter);
     return {
-      search: debouncedSearchQuery,
+      search: searchQuery,
       categories: querySelection.categories,
       categoryKeys: querySelection.keys,
       heroes: querySelection.heroes,
@@ -252,7 +257,6 @@ export const GetModsData = ({
     addedFilter,
     contentType,
     currentSort,
-    debouncedSearchQuery,
     favorites,
     filterMode,
     hideNSFW,
@@ -262,6 +266,7 @@ export const GetModsData = ({
     nsfwSettings.hideNSFW,
     page,
     paginationEnabled,
+    searchQuery,
     categoryPaths,
     categorySelection,
     showFavoritesOnly,
@@ -276,11 +281,13 @@ export const GetModsData = ({
   // further pages as the virtualized list nears its end.
   const {
     data: catalogPages,
-    error,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
+    error: fetchError,
+    isFetching,
+    refetch,
   } = useSuspenseInfiniteQuery({
     queryKey: [
       ...MODS_LIST_QUERY_KEY,
@@ -296,7 +303,13 @@ export const GetModsData = ({
         : undefined,
     staleTime: STALE_TIME_API,
     retry: 3,
+    meta: { skipGlobalErrorHandler: true },
   });
+  useEffect(() => {
+    if (fetchError) {
+      logger.withError(fetchError).error("Failed to fetch mods");
+    }
+  }, [fetchError]);
   const catalogPage = catalogPages.pages[0];
   const trackedQuery = useRef<CatalogQuery | null>(null);
   useEffect(() => {
@@ -401,10 +414,13 @@ export const GetModsData = ({
     getScrollElement: () => parentRef.current,
     estimateSize: () =>
       isListView ? LIST_ROW_HEIGHT : MOD_ROW_ESTIMATED_HEIGHT,
-    overscan: isListView ? LIST_OVERSCAN : 3,
+    overscan: isListView ? LIST_OVERSCAN : 1,
     initialOffset: scrollY,
   });
+  const measuredListView = useRef(isListView);
   useLayoutEffect(() => {
+    if (measuredListView.current === isListView) return;
+    measuredListView.current = isListView;
     rowVirtualizer.measure();
   }, [isListView, rowVirtualizer]);
   const virtualRows = rowVirtualizer.getVirtualItems();
@@ -499,12 +515,6 @@ export const GetModsData = ({
     }
   }, [filterSignature, pageKey, setPersistedPage]);
 
-  useEffect(() => {
-    if (error) {
-      toast.error((error as Error)?.message ?? t("common.failedToFetchMods"));
-    }
-  }, [error, t]);
-
   const handlePageChange = useCallback(
     (newPage: number) => {
       setPage(newPage);
@@ -577,6 +587,25 @@ export const GetModsData = ({
     [contentType, setStoreViewMode],
   );
 
+  const catalogCategories = useMemo(
+    () => ({
+      paths: categoryPaths,
+      selectedKeys: selectedCategoryKeys,
+      selectedHeroes,
+      onSelectionChange: handleCategorySelectionChange,
+    }),
+    [
+      categoryPaths,
+      selectedCategoryKeys,
+      selectedHeroes,
+      handleCategorySelectionChange,
+    ],
+  );
+  const viewModeControl = useMemo(
+    () => ({ value: viewMode, onChange: handleViewModeChange }),
+    [viewMode, handleViewModeChange],
+  );
+
   const hasActiveFilters =
     selectedCategories.length > 0 ||
     selectedCategoryKeys.length > 0 ||
@@ -591,13 +620,9 @@ export const GetModsData = ({
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-4'>
       <SearchBar
-        catalogCategories={{
-          paths: categoryPaths,
-          selectedKeys: selectedCategoryKeys,
-          selectedHeroes,
-          onSelectionChange: handleCategorySelectionChange,
-        }}
-        trailingActions={<CatalogRefreshButton />}
+        searchId='catalog-search'
+        catalogCategories={catalogCategories}
+        trailingActions={refreshButton}
         filterMode={filterMode}
         mods={filterOptions}
         onCategoriesChange={handleCategoriesChange}
@@ -622,7 +647,7 @@ export const GetModsData = ({
         onUpdatedFilterChange={handleUpdatedFilterChange}
         addedFilter={addedFilter}
         onAddedFilterChange={handleAddedFilterChange}
-        viewModeControl={{ value: viewMode, onChange: handleViewModeChange }}
+        viewModeControl={viewModeControl}
       />
       <AuthorSearchResults
         collection={collection}
@@ -637,6 +662,23 @@ export const GetModsData = ({
           </AlertDescription>
         </Alert>
       ) : null}
+      {fetchError && (
+        <Alert
+          action={
+            <AlertAction
+              icon={ArrowClockwiseIcon}
+              isLoading={isFetching}
+              onClick={() =>
+                void (isFetchNextPageError ? fetchNextPage() : refetch())
+              }>
+              {t("common.retry")}
+            </AlertAction>
+          }
+          className='justify-between'
+          variant='destructive'>
+          <AlertDescription>{t("common.failedToFetchMods")}</AlertDescription>
+        </Alert>
+      )}
       <div
         aria-busy={isUpdatingResults || isLookingUpId}
         className='relative flex min-h-0 flex-1 flex-col'>
@@ -761,4 +803,4 @@ export const GetModsData = ({
       </div>
     </div>
   );
-};
+});

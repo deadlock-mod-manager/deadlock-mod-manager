@@ -95,15 +95,7 @@ export function ringFromPrimary(primary: HslTriplet): HslTriplet {
   };
 }
 
-export function rgbaFromHex(hex: string, alpha: number): string {
-  const rgb = hexToRgb(hex);
-  if (rgb === null) {
-    return `rgba(128, 128, 128, ${alpha})`;
-  }
-  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
-}
-
-export function hslToRgbComponents(
+function hslToRgbComponents(
   hDeg: number,
   sPct: number,
   lPct: number,
@@ -154,20 +146,6 @@ export function hslToHex(hDeg: number, sPct: number, lPct: number): string {
   const channelHex = (channel: number) =>
     Math.min(255, Math.max(0, channel)).toString(16).padStart(2, "0");
   return `#${channelHex(r)}${channelHex(g)}${channelHex(b)}`;
-}
-
-export function hslTripletStringToHex(hslTriple: string): string {
-  const parts = hslTriple.trim().split(/\s+/);
-  if (parts.length < 3) {
-    return "#808080";
-  }
-  const h = Number.parseFloat(parts[0].replace(",", ""));
-  const s = Number.parseFloat(parts[1].replace("%", ""));
-  const l = Number.parseFloat(parts[2].replace("%", ""));
-  if (Number.isNaN(h) || Number.isNaN(s) || Number.isNaN(l)) {
-    return "#808080";
-  }
-  return hslToHex(h, s, l);
 }
 
 export function hslCssTripleWithOpacity(

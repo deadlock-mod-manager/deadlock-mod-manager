@@ -29,6 +29,7 @@ export const usePaintBrush = () => {
     paintTarget,
     paintSelectedParts,
     setPreviewTint,
+    failedEdit,
   } = useFoundry();
   // Unapplied paint per selection. Each keeps its selection so the model can
   // show every pending color, not only the one being edited.
@@ -225,7 +226,6 @@ export const usePaintBrush = () => {
       );
     } catch (err) {
       logger.withError(err).error("[Foundry] Paint failed");
-      toast.error(t("foundry.paint.failed"));
     } finally {
       setApplying(false);
     }
@@ -259,6 +259,9 @@ export const usePaintBrush = () => {
     tinting,
     pendingColors,
     applying,
+    applyFailed:
+      failedEdit?.action === "paint" &&
+      selectionKey(failedEdit.selection) === key,
     update,
     resetDraft,
     apply,

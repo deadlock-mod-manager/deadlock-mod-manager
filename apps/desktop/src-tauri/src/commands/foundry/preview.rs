@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 use ts_rs::TS;
 
-use super::analyze::analyze_vpk_path;
+use super::analyze::analyze_vpk_path_for_preview;
 use super::game::{base_game_vpk_path, core_vpk_path, foundry_workspace_root};
 use super::staging::{source_stamp, staged_base_game_vpk};
 use super::types::{FoundryEntrySource, FoundryManifest};
@@ -85,7 +85,7 @@ pub async fn foundry_mod_preview_info(file_path: String) -> Result<ModPreviewInf
       },
     };
     let identity = preview_identity(Path::new(&file_path)).map_err(archive_error)?;
-    let manifest = analyze_vpk_path(Path::new(&file_path)).map_err(archive_error)?;
+    let manifest = analyze_vpk_path_for_preview(Path::new(&file_path)).map_err(archive_error)?;
     let heroes = mod_entries(&manifest)
       .filter_map(|entry| {
         // Only model and material folders count; a skin often borrows another

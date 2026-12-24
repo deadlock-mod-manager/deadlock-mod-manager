@@ -1,5 +1,4 @@
 import { Switch } from "@deadlock-mods/ui/components/switch";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useCallback } from "react";
@@ -8,6 +7,7 @@ import logger from "@/lib/logger";
 import type { FoundryEntry } from "@/types/foundry";
 import { useFoundry } from "./foundry-context";
 import { FoundryDropZone } from "./foundry-drop-zone";
+import { FoundryFailedEdit } from "./foundry-failed-edit";
 
 /** Image formats the backend can re-encode into a `.vtex_c` container. */
 const IMAGE_EXTENSIONS = [
@@ -63,24 +63,20 @@ const FoundryReplaceControls = ({ entry }: { entry: FoundryEntry }) => {
     async (path: string) => {
       try {
         await replaceEntry(entry.path, path);
-        toast.success(t("foundry.editor.replaced", { file: entry.filename }));
       } catch (err) {
         logger.withError(err).error("[Foundry] Replace failed");
-        toast.error(t("foundry.editor.replaceFailed"));
       }
     },
-    [entry, replaceEntry, t],
+    [entry, replaceEntry],
   );
 
   const handleRevert = useCallback(async () => {
     try {
       await revertEntry(entry.path);
-      toast.success(t("foundry.editor.reverted", { file: entry.filename }));
     } catch (err) {
       logger.withError(err).error("[Foundry] Revert failed");
-      toast.error(t("foundry.editor.revertFailed"));
     }
-  }, [entry, revertEntry, t]);
+  }, [entry, revertEntry]);
 
   const extensions = isTexture(entry)
     ? IMAGE_EXTENSIONS
@@ -102,6 +98,7 @@ const FoundryReplaceControls = ({ entry }: { entry: FoundryEntry }) => {
         onFile={handleReplace}
         title={title}
       />
+      <FoundryFailedEdit actions={["replace"]} entryPath={entry.path} />
       <button
         className={cn(
           "flex items-center gap-1.5 font-medium text-xs transition-colors",
@@ -115,6 +112,7 @@ const FoundryReplaceControls = ({ entry }: { entry: FoundryEntry }) => {
         <ArrowCounterClockwiseIcon className='h-[13px] w-[13px]' />
         {t("foundry.editor.revertToOriginal")}
       </button>
+      <FoundryFailedEdit actions={["revert"]} entryPath={entry.path} />
       {!workspace && (
         <p className='rounded-md border border-dashed px-3 py-2 text-muted-foreground text-xs'>
           {workspacePreparationFailed

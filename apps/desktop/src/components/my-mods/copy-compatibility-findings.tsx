@@ -1,10 +1,13 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { Copy, Check } from "@deadlock-mods/ui/icons";
+import { Check, Copy } from "@deadlock-mods/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { formatCompatibilityFindings } from "@/lib/mods/compatibility-diagnostics";
 import type { LocalizationOverlayAnalysis } from "./localization-conflict-review";
+
+const COPIED_RESET_MS = 2500;
 
 interface CopyCompatibilityFindingsProps {
   analysis: LocalizationOverlayAnalysis;
@@ -23,6 +26,11 @@ export function CopyCompatibilityFindings({
       writeText(formatCompatibilityFindings(analysis, modNames, modId)),
     meta: { skipGlobalErrorHandler: true },
   });
+  useEffect(() => {
+    if (!copy.isSuccess) return;
+    const timer = window.setTimeout(() => copy.reset(), COPIED_RESET_MS);
+    return () => window.clearTimeout(timer);
+  }, [copy.isSuccess, copy.reset]);
   return (
     <div className='shrink-0'>
       <Button

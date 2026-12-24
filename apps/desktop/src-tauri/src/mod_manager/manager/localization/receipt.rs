@@ -9,12 +9,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
   fs,
-  io::{Read, Write},
+  io::Read,
   path::{Path, PathBuf},
+  time::SystemTime,
 };
 
 // Increment when repair rules or output semantics change, so installed overlays are rebuilt.
-pub(super) const REPAIR_REVISION: u32 = 42;
+pub(super) const REPAIR_REVISION: u32 = 43;
 const RECEIPT_NAME: &str = "compatibility.json";
 
 #[derive(Serialize, Deserialize)]
@@ -23,6 +24,10 @@ pub(super) struct OverlayReceipt {
   pub key: LocalizationOverlayPlanKey,
   pub resolutions: Vec<LocalizationResolution>,
   overlay_hash: Option<String>,
+  #[serde(default)]
+  overlay_len: Option<u64>,
+  #[serde(default)]
+  overlay_modified: Option<SystemTime>,
   repairs: Vec<AssetRepair>,
   warnings: Vec<AssetWarning>,
   animation_checks:
@@ -61,7 +66,7 @@ fn digest(path: &Path) -> Result<Option<String>, Error> {
     Err(error) => return Err(Error::io_context("read compatibility overlay", path, error)),
   };
   let mut hasher = Sha256::new();
-  let mut buffer = [0; 8192];
+  let mut buffer = vec![0u8; 256 * 1024];
   loop {
     let length = file
       .read(&mut buffer)
@@ -74,9 +79,41 @@ fn digest(path: &Path) -> Result<Option<String>, Error> {
   Ok(Some(hex::encode(hasher.finalize())))
 }
 
+fn overlay_metadata(path: &Path) -> Result<Option<(u64, Option<SystemTime>)>, Error> {
+  match fs::metadata(path) {
+    Ok(meta) => Ok(Some((meta.len(), meta.modified().ok()))),
+    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    Err(error) => Err(Error::io_context("inspect compatibility overlay", path, error)),
+  }
+}
+
 impl OverlayReceipt {
   pub fn is_current(&self, key: &LocalizationOverlayPlanKey) -> Result<bool, Error> {
     Ok(self.key == *key && self.overlay_hash == digest(&key.output_path)?)
+  }
+
+  /// Fast check for frequent status polls (`get_mod_health`): validates key +
+  /// overlay file size/mtime without re-hashing tens of MB on disk; falls back
+  /// to full SHA-256 verification if metadata is absent or differs.
+  pub fn is_current_fast(&self, key: &LocalizationOverlayPlanKey) -> Result<bool, Error> {
+    if self.key != *key {
+      return Ok(false);
+    }
+    match (
+      &self.overlay_hash,
+      self.overlay_len,
+      self.overlay_modified,
+      overlay_metadata(&key.output_path)?,
+    ) {
+      (None, _, _, None) => Ok(true),
+      (None, _, _, Some(_)) | (Some(_), _, _, None) => Ok(false),
+      (Some(_), Some(len), Some(modified), Some((actual_len, Some(actual_modified))))
+        if len == actual_len && modified == actual_modified =>
+      {
+        Ok(true)
+      }
+      _ => self.is_current(key),
+    }
   }
 
   pub(super) fn log_reused(&self) {
@@ -133,17 +170,26 @@ fn write_inner(
   // The packer replaces this path; an open handle can block replacement on Windows.
   let staged = tempfile::NamedTempFile::new_in(&parent)?.into_temp_path();
   let mut result = plan.write(&staged, resolutions)?;
+  let overlay_hash = if result.has_overlay {
+    digest(&staged)?
+  } else {
+    None
+  };
   if result.has_overlay {
-    staged
-      .persist(output)
-      .map_err(|error| Error::Io(error.error))?;
+    crate::mod_manager::atomic_file::replace_staged(staged, output)?;
     result.output_path = Some(output.display().to_string());
   } else if output.is_file() {
     fs::remove_file(output)?;
   }
+  let (overlay_len, overlay_modified) = match overlay_metadata(output)? {
+    Some((len, modified)) => (Some(len), modified),
+    None => (None, None),
+  };
   let receipt = OverlayReceipt {
     revision: REPAIR_REVISION,
-    overlay_hash: digest(output)?,
+    overlay_hash,
+    overlay_len,
+    overlay_modified,
     key,
     resolutions: resolutions.to_vec(),
     repairs: plan.analysis.asset_repairs.clone(),
@@ -153,15 +199,18 @@ fn write_inner(
     data_warnings: result.data_warnings.clone(),
     baselines: plan.analysis.baselines.clone(),
   };
-  let mut staged_receipt = tempfile::NamedTempFile::new_in(&parent)?;
-  serde_json::to_writer_pretty(staged_receipt.as_file_mut(), &receipt).map_err(|error| {
+  let receipt_bytes = serde_json::to_vec_pretty(&receipt).map_err(|error| {
     Error::ModInvalid(format!("Failed to record overlay compatibility: {error}"))
   })?;
-  staged_receipt.as_file_mut().flush()?;
-  staged_receipt.as_file().sync_all()?;
-  staged_receipt
-    .persist(path(&receipt.key.output_path))
-    .map_err(|error| Error::Io(error.error))?;
+  if let Err(error) =
+    crate::mod_manager::atomic_file::write_bytes(&path(&receipt.key.output_path), &receipt_bytes)
+  {
+    // Avoid leaving an unreceipted overlay on disk where gameinfo.gi would mount it.
+    if result.has_overlay {
+      let _ = fs::remove_file(&receipt.key.output_path);
+    }
+    return Err(error);
+  }
   Ok(result)
 }
 
@@ -202,6 +251,8 @@ mod tests {
     let mut receipt = OverlayReceipt {
       revision: REPAIR_REVISION,
       overlay_hash: digest(&key.output_path).unwrap(),
+      overlay_len: None,
+      overlay_modified: None,
       key: key.clone(),
       resolutions: Vec::new(),
       repairs: Vec::new(),
@@ -272,6 +323,13 @@ mod tests {
           .unwrap()
           .unwrap()
           .is_current(&key)
+          .unwrap()
+      );
+      assert!(
+        load(&key.output_path)
+          .unwrap()
+          .unwrap()
+          .is_current_fast(&key)
           .unwrap()
       );
       assert_eq!(

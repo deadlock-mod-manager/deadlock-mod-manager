@@ -1,25 +1,25 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { FolderOpen, RefreshCw } from "@deadlock-mods/ui/icons";
+import { useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MacBottlePathHint } from "@/components/settings/mac-bottle-path-hint";
+import { InlineMessage } from "@/components/shared/inline-message";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 
+const ERROR_ID = "game-path-error";
+
 export const GamePathSettings = () => {
   const { t } = useTranslation();
-  const { gamePath, setGamePath } = usePersistedStore();
-  const [isAutoDetecting, setIsAutoDetecting] = useState(false);
-  const [isBrowsing, setIsBrowsing] = useState(false);
+  const gamePath = usePersistedStore((state) => state.gamePath);
+  const setGamePath = usePersistedStore((state) => state.setGamePath);
 
-  const handleBrowse = async () => {
-    try {
-      setIsBrowsing(true);
+  const browse = useMutation({
+    mutationFn: async () => {
       const selected = await open({
         directory: true,
         multiple: false,
@@ -27,32 +27,26 @@ export const GamePathSettings = () => {
         defaultPath: gamePath || undefined,
       });
 
-      if (selected && typeof selected === "string") {
-        const path = await invoke<string>("set_game_path", { path: selected });
-        setGamePath(path);
-        toast.success(t("settings.gamePathSet"));
+      if (selected) {
+        setGamePath(await invoke<string>("set_game_path", { path: selected }));
       }
-    } catch (error) {
-      logger.errorOnly(error);
-      toast.error(t("settings.invalidGamePath"));
-    } finally {
-      setIsBrowsing(false);
-    }
-  };
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => logger.errorOnly(error),
+  });
 
-  const handleAutoDetect = async () => {
-    try {
-      setIsAutoDetecting(true);
-      const path = await invoke<string>("find_game_path");
-      setGamePath(path);
-      toast.success(t("settings.gamePathAutoDetected"));
-    } catch (error) {
-      logger.errorOnly(error);
-      toast.error(t("settings.invalidGamePath"));
-    } finally {
-      setIsAutoDetecting(false);
-    }
-  };
+  const autoDetect = useMutation({
+    mutationFn: async () => setGamePath(await invoke<string>("find_game_path")),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => logger.errorOnly(error),
+  });
+
+  const isPending = browse.isPending || autoDetect.isPending;
+  const error = browse.isError
+    ? t("settings.invalidGamePath")
+    : autoDetect.isError
+      ? t("settings.gamePathNotFound")
+      : undefined;
 
   return (
     <div className='flex flex-col gap-4'>
@@ -62,30 +56,39 @@ export const GamePathSettings = () => {
         </Label>
         <div className='flex gap-2'>
           <Input
+            aria-describedby={error ? ERROR_ID : undefined}
+            aria-invalid={error !== undefined}
             className='flex-1 font-mono text-sm'
             id='game-path'
             readOnly
             value={gamePath || t("settings.autoDetectGamePath")}
           />
           <Button
-            disabled={isBrowsing}
-            onClick={handleBrowse}
+            disabled={isPending}
+            onClick={() => {
+              autoDetect.reset();
+              browse.mutate();
+            }}
             size='icon'
             title={t("settings.browseGamePath")}
             variant='outline'>
             <FolderOpen className='h-4 w-4' />
           </Button>
           <Button
-            disabled={isAutoDetecting}
-            onClick={handleAutoDetect}
+            disabled={isPending}
+            onClick={() => {
+              browse.reset();
+              autoDetect.mutate();
+            }}
             size='icon'
             title={t("settings.autoDetectGamePath")}
             variant='outline'>
             <RefreshCw
-              className={`h-4 w-4 ${isAutoDetecting ? "animate-spin" : ""}`}
+              className={`h-4 w-4 ${autoDetect.isPending ? "animate-spin" : ""}`}
             />
           </Button>
         </div>
+        {error && <InlineMessage id={ERROR_ID} title={error} />}
         <MacBottlePathHint />
       </div>
     </div>

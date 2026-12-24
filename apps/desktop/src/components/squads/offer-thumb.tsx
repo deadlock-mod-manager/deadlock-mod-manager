@@ -5,7 +5,6 @@ import { SquadPickThumb } from "./squad-pick-thumb";
 
 const SIZE = {
   banner: { box: "size-11 rounded-lg", icon: "size-5" },
-  toast: { box: "size-[52px] rounded-[8px]", icon: "h-5 w-5" },
 } as const;
 
 type OfferThumbProps = {

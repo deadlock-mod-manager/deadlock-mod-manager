@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -14,9 +13,9 @@ import {
   LaunchFixDialog,
   type LaunchFixChoice,
 } from "@/components/mod-health/launch-fix-dialog";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { CompatibilityReviewDialog } from "@/components/my-mods/compatibility-review-dialog";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 
 type ReviewOptions = { launchAfterApply?: boolean };
 
@@ -57,17 +56,11 @@ export function CompatibilityReviewProvider({
   const activeRequest = useRef<ReviewRequest | null>(null);
   const activeFixRequest = useRef<LaunchFixRequest | null>(null);
   const nextId = useRef(0);
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would drift out of phase and double the process scans.
-  const game = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    enabled: !!gamePath && !!request,
-    staleTime: 5000,
-  });
+  const game = useGameRunningQuery(!!gamePath && !!request);
 
-  const finish = useCallback((applied: boolean) => {
-    activeRequest.current?.resolve(applied);
+  const finish = useCallback((requestId: number, applied: boolean) => {
+    if (activeRequest.current?.id !== requestId) return;
+    activeRequest.current.resolve(applied);
     activeRequest.current = null;
     setRequest(null);
   }, []);
@@ -88,11 +81,15 @@ export function CompatibilityReviewProvider({
     });
   }, []);
 
-  const finishFix = useCallback((choice: LaunchFixChoice) => {
-    activeFixRequest.current?.resolve(choice);
-    activeFixRequest.current = null;
-    setFixRequest(null);
-  }, []);
+  const finishFix = useCallback(
+    (requestId: number, choice: LaunchFixChoice) => {
+      if (activeFixRequest.current?.id !== requestId) return;
+      activeFixRequest.current.resolve(choice);
+      activeFixRequest.current = null;
+      setFixRequest(null);
+    },
+    [],
+  );
 
   const askLaunchFix = useCallback<AskLaunchFix>((prompt) => {
     activeFixRequest.current?.resolve("cancel");
@@ -122,9 +119,9 @@ export function CompatibilityReviewProvider({
             key={request.id}
             open
             onOpenChange={(open) => {
-              if (!open) finish(false);
+              if (!open) finish(request.id, false);
             }}
-            onApplied={() => finish(true)}
+            onApplied={() => finish(request.id, true)}
             launchAfterApply={request.launchAfterApply}
             profileFolder={request.profileFolder}
             enabled
@@ -135,14 +132,14 @@ export function CompatibilityReviewProvider({
           <LaunchFixDialog
             key={fixRequest.id}
             count={fixRequest.prompt.count}
-            onChoose={finishFix}
+            onChoose={(choice) => finishFix(fixRequest.id, choice)}
           />
         ) : null}
         {fixRequest?.prompt.kind === "heldBack" ? (
           <HeldBackFixDialog
             key={fixRequest.id}
             mods={fixRequest.prompt.mods}
-            onChoose={finishFix}
+            onChoose={(choice) => finishFix(fixRequest.id, choice)}
           />
         ) : null}
       </LaunchFixContext.Provider>

@@ -1,6 +1,7 @@
 import type { CreateReportInput } from "@deadlock-mods/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
+import logger from "@/lib/logger";
 
 interface CreateReportResponse {
   id: string;
@@ -23,6 +24,10 @@ export const useCreateReport = () => {
           queryKey: ["reportCounts", variables.modId],
         });
       }
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to submit a report");
     },
   });
 };

@@ -251,3 +251,18 @@ fn camera_control_extension_declines_deformation_and_unknown_layouts() {
     assert_eq!(model, before);
   }
 }
+
+#[test]
+fn camera_control_extension_allows_empty_embedded_mesh_placeholders_but_rejects_external_meshes() {
+  let (mut model, mut mesh) = fixture(false);
+  let (current, base) = fixture(true);
+  *model.get_mut("m_refMeshes").unwrap() = array([Kv3Value::String(String::new())]);
+  assert!(apply(&mut model, &mut mesh, &current, &base).is_some());
+
+  let (mut external_model, mut external_mesh) = fixture(false);
+  *external_model.get_mut("m_refMeshes").unwrap() =
+    array([Kv3Value::String("models/external.vmesh".into())]);
+  let before = external_model.clone();
+  assert!(apply(&mut external_model, &mut external_mesh, &current, &base).is_none());
+  assert_eq!(external_model, before);
+}

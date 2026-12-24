@@ -1,17 +1,15 @@
-import { Progress } from "@deadlock-mods/ui/components/progress";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useRef,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { PROCESSING_TOAST_ID } from "@/lib/processing-toast-id";
 import { formatSize } from "@/lib/utils";
-
-const PROGRESS_TOAST_ID = "processing-progress";
 
 interface ProcessingBytes {
   done: number;
@@ -19,8 +17,10 @@ interface ProcessingBytes {
 }
 
 interface ProgressContextType {
-  isProcessing: boolean;
-  processingStatus: string;
+  /**
+   * Follows the work in a toast on every page. Pass false before showing the
+   * result under PROCESSING_TOAST_ID, which then replaces the progress.
+   */
   setProcessing: (
     isProcessing: boolean,
     status?: string,
@@ -32,67 +32,36 @@ const ProgressContext = createContext<ProgressContextType | undefined>(
   undefined,
 );
 
-const ByteProgress = ({ done, total }: ProcessingBytes) => {
-  const { t } = useTranslation();
-  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-
-  return (
-    <div className='mt-1.5 flex w-full flex-col gap-1.5'>
-      <Progress
-        className='h-1 rounded-full [&>div]:duration-200 [&>div]:ease-out'
-        value={percent}
-      />
-      <div className='flex justify-between text-xs tabular-nums'>
-        <span>
-          {t("progress.bytes", {
-            done: formatSize(done),
-            total: formatSize(total),
-          })}
-        </span>
-        <span>{percent}%</span>
-      </div>
-    </div>
-  );
-};
+const finishedShare = ({ done, total }: ProcessingBytes) =>
+  total > 0 ? done / total : 0;
 
 export const ProgressProvider = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [processingStatus, setProcessingStatus] = useState("");
-  const [processingBytes, setProcessingBytes] =
-    useState<ProcessingBytes | null>(null);
+  const processing = useRef(false);
 
-  const setProcessing = (
-    processing: boolean,
-    status = "",
-    bytes?: ProcessingBytes,
-  ) => {
-    setIsProcessing(processing);
-    setProcessingStatus(status);
-    setProcessingBytes(bytes ?? null);
-  };
-
-  // A loading toast shows the status on every page, including drops that
-  // start outside Add Mods.
-  useEffect(() => {
-    if (!isProcessing) {
-      toast.dismiss(PROGRESS_TOAST_ID);
-      return;
-    }
-    toast.loading(processingStatus, {
-      id: PROGRESS_TOAST_ID,
-      description: processingBytes ? (
-        <ByteProgress {...processingBytes} />
-      ) : (
-        t("progress.pleaseWait")
-      ),
-    });
-  }, [isProcessing, processingStatus, processingBytes, t]);
-
-  const contextValue = useMemo(
-    () => ({ isProcessing, processingStatus, setProcessing }),
-    [isProcessing, processingStatus],
+  const setProcessing = useCallback(
+    (isProcessing: boolean, status = "", bytes?: ProcessingBytes) => {
+      if (isProcessing) {
+        toast.loading(status, {
+          id: PROCESSING_TOAST_ID,
+          description: bytes
+            ? t("progress.bytes", {
+                done: formatSize(bytes.done),
+                total: formatSize(bytes.total),
+              })
+            : t("progress.pleaseWait"),
+          progress: bytes ? finishedShare(bytes) : undefined,
+        });
+      } else if (processing.current) {
+        // Only when still in progress, so a result already shown stays.
+        toast.dismiss(PROCESSING_TOAST_ID);
+      }
+      processing.current = isProcessing;
+    },
+    [t],
   );
+
+  const contextValue = useMemo(() => ({ setProcessing }), [setProcessing]);
 
   return (
     <ProgressContext.Provider value={contextValue}>

@@ -38,6 +38,7 @@ import type {
   FoundryPreviewTint,
   FoundryTextureRefresh,
 } from "./foundry-model-viewer";
+import { stageDroppedFile } from "./foundry-drop-zone";
 import { createTexturePreviewCache } from "./texture-preview-cache";
 import type {
   FoundryCardPreview,
@@ -60,6 +61,14 @@ import { FOUNDRY_PATTERNS } from "@/types/foundry";
 
 type FoundryStatus = "idle" | "analyzing" | "ready" | "error";
 
+/** Why the last skin did not open. */
+type FoundryLoadFailure = "notHeroSkin" | "analyzeFailed";
+
+/** The workspace edit that failed last, for the control that started it. */
+type FoundryFailedEdit =
+  | { action: "replace" | "revert" | "remove" | "adjust"; entryPath: string }
+  | { action: "paint"; selection: FoundryPaintSelection };
+
 /**
  * Every workspace write shares one mutation key, so `busy` covers them all and
  * the edit controls stay disabled while any one of them runs.
@@ -74,7 +83,7 @@ const useFoundryEdit = <TVariables, TResult>(
     // Local Tauri commands: never pause for connectivity, or `busy` would
     // hold every edit control disabled while offline.
     networkMode: "always",
-    // Each caller toasts its own failure.
+    // `failedEdit` and the export sheet show failures.
     meta: { skipGlobalErrorHandler: true },
     mutationFn,
   }).mutateAsync;
@@ -218,12 +227,13 @@ const withPaintedSections = (
 
 interface FoundryContextValue {
   status: FoundryStatus;
+  loadFailure: FoundryLoadFailure | null;
+  clearLoadFailure: () => void;
   manifest: FoundryManifest | null;
   skinOrigin: FoundrySkinOrigin | null;
   workspace: FoundryWorkspace | null;
   workspacePreparationFailed: boolean;
   retryWorkspacePreparation: () => void;
-  error: string | null;
   activeTab: FoundryTab;
   selectedEntryPath: string | null;
   texturePreview: TexturePreview;
@@ -272,6 +282,8 @@ interface FoundryContextValue {
   /** Remove one of the primary model's sections from the game, or put it back. */
   toggleRemovedPart: (texture: string) => Promise<void>;
   busy: boolean;
+  /** Cleared when the next edit starts. */
+  failedEdit: FoundryFailedEdit | null;
   setActiveTab: (tab: FoundryTab) => void;
   setSelectedEntryPath: (path: string | null) => void;
   previewCard: (card: FoundryCardPreview) => void;
@@ -286,7 +298,8 @@ interface FoundryContextValue {
     heroDisplay: string,
     imageUrl: string | null,
   ) => Promise<FoundryManifest | null>;
-  replaceEntry: (entryPath: string, sourceFilePath: string) => Promise<void>;
+  /** Swap in a file from disk, or one dropped on the window. */
+  replaceEntry: (entryPath: string, source: string | File) => Promise<void>;
   paintTarget: (
     target: FoundryPaintTargetId,
     paint: FoundryPaint,
@@ -331,11 +344,15 @@ const manifestEntryPaths = (manifest: FoundryManifest): string[] =>
 
 export const FoundryProvider = ({ children }: { children: ReactNode }) => {
   const [status, setStatus] = useState<FoundryStatus>("idle");
+  const [loadFailure, setLoadFailure] = useState<FoundryLoadFailure | null>(
+    null,
+  );
+  const clearLoadFailure = useCallback(() => setLoadFailure(null), []);
+  const [failedEdit, setFailedEdit] = useState<FoundryFailedEdit | null>(null);
   const [manifest, setManifest] = useState<FoundryManifest | null>(null);
   const [skinOrigin, setSkinOrigin] = useState<FoundrySkinOrigin | null>(null);
   const [workspace, setWorkspace] = useState<FoundryWorkspace | null>(null);
   const workspaceSessionRef = useRef(0);
-  const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<FoundryTab>("assets");
   const [selectedEntryPath, setSelectedEntryPath] = useState<string | null>(
     null,
@@ -491,10 +508,11 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
     clearCaches();
     void releaseFoundryArchives();
     setStatus("idle");
+    setLoadFailure(null);
+    setFailedEdit(null);
     setManifest(null);
     setSkinOrigin(null);
     setWorkspace(null);
-    setError(null);
     setActiveTab("assets");
     setSelectedEntryPath(null);
     setSelectedTextureSource("manifest");
@@ -743,13 +761,14 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       setSoundSettings(new Map());
       setRemovedParts({});
       setStatus("analyzing");
-      setError(null);
+      setLoadFailure(null);
+      setFailedEdit(null);
       try {
         const result = await load();
         if (requireHeroSkin && !result.isHeroSkin) {
           setStatus("error");
-          setError("notHeroSkin");
           setManifest(null);
+          setLoadFailure("notHeroSkin");
           return null;
         }
         setManifest(result);
@@ -764,9 +783,9 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       } catch (err) {
         logger.withError(err).error("[Foundry] Failed to load skin");
         setStatus("error");
-        setError("analyzeFailed");
         setManifest(null);
         selectEntryPath(null);
+        setLoadFailure("analyzeFailed");
         return null;
       }
     },
@@ -858,19 +877,35 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
     return workspace;
   }, [workspace]);
 
+  const trackEdit = useCallback(
+    async <TResult,>(
+      edit: FoundryFailedEdit,
+      run: () => Promise<TResult>,
+    ): Promise<TResult> => {
+      setFailedEdit(null);
+      try {
+        return await run();
+      } catch (error) {
+        setFailedEdit(edit);
+        throw error;
+      }
+    },
+    [],
+  );
+
   const replace = useFoundryEdit(
     async ({
       entryPath,
-      sourceFilePath,
+      source,
     }: {
       entryPath: string;
-      sourceFilePath: string;
+      source: string | File;
     }) => {
       const active = requireWorkspace();
       await replaceFoundryFile(
         active.root,
         entryPath,
-        sourceFilePath,
+        source instanceof File ? await stageDroppedFile(source) : source,
         filePath,
       );
       if (entryPath.endsWith(".vsnd_c")) {
@@ -888,9 +923,11 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
     },
   );
   const replaceEntry = useCallback(
-    (entryPath: string, sourceFilePath: string) =>
-      replace({ entryPath, sourceFilePath }),
-    [replace],
+    (entryPath: string, source: string | File) =>
+      trackEdit({ action: "replace", entryPath }, () =>
+        replace({ entryPath, source }),
+      ),
+    [replace, trackEdit],
   );
 
   const paintWholeTarget = useFoundryEdit(
@@ -929,8 +966,11 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
   );
   const paintTarget = useCallback(
     (target: FoundryPaintTargetId, paint: FoundryPaint) =>
-      paintWholeTarget({ target, paint }),
-    [paintWholeTarget],
+      trackEdit(
+        { action: "paint", selection: { kind: "target", target } },
+        () => paintWholeTarget({ target, paint }),
+      ),
+    [paintWholeTarget, trackEdit],
   );
 
   const paintSections = useFoundryEdit(
@@ -968,8 +1008,11 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
   );
   const paintSelectedParts = useCallback(
     (textures: string[], paint: FoundryPaint) =>
-      paintSections({ textures, paint }),
-    [paintSections],
+      trackEdit(
+        { action: "paint", selection: { kind: "parts", textures } },
+        () => paintSections({ textures, paint }),
+      ),
+    [paintSections, trackEdit],
   );
 
   const updateRemovedParts = useFoundryEdit(
@@ -1018,19 +1061,20 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const toggleRemovedPart = useCallback(
-    async (texture: string) => {
-      if (!primaryModelPath) {
-        throw new RuntimeError("No model is loaded.");
-      }
-      const current = removedParts[primaryModelPath]?.textures ?? [];
-      await updateRemovedParts({
-        modelPath: primaryModelPath,
-        textures: current.includes(texture)
-          ? current.filter((entry) => entry !== texture)
-          : [...current, texture],
-      });
-    },
-    [primaryModelPath, removedParts, updateRemovedParts],
+    (texture: string) =>
+      trackEdit({ action: "remove", entryPath: texture }, async () => {
+        if (!primaryModelPath) {
+          throw new RuntimeError("No model is loaded.");
+        }
+        const current = removedParts[primaryModelPath]?.textures ?? [];
+        await updateRemovedParts({
+          modelPath: primaryModelPath,
+          textures: current.includes(texture)
+            ? current.filter((entry) => entry !== texture)
+            : [...current, texture],
+        });
+      }),
+    [primaryModelPath, removedParts, trackEdit, updateRemovedParts],
   );
 
   const revert = useFoundryEdit(async (entryPath: string) => {
@@ -1044,19 +1088,23 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
     afterEdit(entryPath, false);
   });
   const revertEntry = useCallback(
-    async (entryPath: string) => {
-      // Removed sections share their model and mesh files, so undoing any one
-      // of those files puts the whole model back.
-      const owner = Object.values(removedParts).find((removed) =>
-        removed.resources.includes(entryPath),
-      );
-      if (owner) {
-        await updateRemovedParts({ modelPath: owner.modelPath, textures: [] });
-        return;
-      }
-      await revert(entryPath);
-    },
-    [removedParts, revert, updateRemovedParts],
+    (entryPath: string) =>
+      trackEdit({ action: "revert", entryPath }, async () => {
+        // Removed sections share their model and mesh files, so undoing any one
+        // of those files puts the whole model back.
+        const owner = Object.values(removedParts).find((removed) =>
+          removed.resources.includes(entryPath),
+        );
+        if (owner) {
+          await updateRemovedParts({
+            modelPath: owner.modelPath,
+            textures: [],
+          });
+          return;
+        }
+        await revert(entryPath);
+      }),
+    [removedParts, revert, trackEdit, updateRemovedParts],
   );
 
   const adjust = useFoundryEdit(
@@ -1089,8 +1137,10 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
   );
   const adjustSound = useCallback(
     (entryPath: string, settings: FoundrySoundAdjust) =>
-      adjust({ entryPath, settings }),
-    [adjust],
+      trackEdit({ action: "adjust", entryPath }, () =>
+        adjust({ entryPath, settings }),
+      ),
+    [adjust, trackEdit],
   );
 
   const playSound = useCallback(
@@ -1142,12 +1192,13 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo<FoundryContextValue>(
     () => ({
       status,
+      loadFailure,
+      clearLoadFailure,
       manifest,
       skinOrigin,
       workspace,
       workspacePreparationFailed,
       retryWorkspacePreparation,
-      error,
       activeTab,
       selectedEntryPath,
       texturePreview,
@@ -1183,6 +1234,7 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       removedParts,
       toggleRemovedPart,
       busy,
+      failedEdit,
       setActiveTab,
       setSelectedEntryPath: selectEntryPath,
       previewCard,
@@ -1200,12 +1252,13 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
     }),
     [
       status,
+      loadFailure,
+      clearLoadFailure,
       manifest,
       skinOrigin,
       workspace,
       workspacePreparationFailed,
       retryWorkspacePreparation,
-      error,
       activeTab,
       selectedEntryPath,
       texturePreview,
@@ -1230,6 +1283,7 @@ export const FoundryProvider = ({ children }: { children: ReactNode }) => {
       removedParts,
       toggleRemovedPart,
       busy,
+      failedEdit,
       selectEntryPath,
       previewCard,
       importVpk,

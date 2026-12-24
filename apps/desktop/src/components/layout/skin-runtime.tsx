@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { useUnattendedModSwap } from "@/hooks/use-unattended-mod-swap";
 import { didGameExit } from "@/lib/gameinfo-auto-reset";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
 import {
   isReceptionRunning,
@@ -15,7 +14,6 @@ import { clearChosenTrees } from "@/lib/squads/squad-skin-tree";
 import { useMatchmakingGuard } from "@/lib/squads/use-matchmaking-guard";
 import { useSkinBenchEvents } from "@/lib/squads/use-skin-bench-events";
 import { type State, usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 
 const POLL_INTERVAL_MS = 60_000;
 const CHANGE_DEBOUNCE_MS = 2000;
@@ -52,12 +50,7 @@ export const SkinRuntime = () => {
   const latestSwap = useRef(swap);
   const gamePath = usePersistedStore((state) => state.gamePath);
   const wasRunning = useRef<boolean | undefined>(undefined);
-  const { data: gameRunning } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    enabled: !!gamePath,
-  });
+  const { data: gameRunning } = useGameRunningQuery(!!gamePath);
 
   useMatchmakingGuard(gameRunning === true);
   useSkinBenchEvents();

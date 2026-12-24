@@ -29,11 +29,32 @@ export function compatibilityResolutions(
   analysis: LocalizationOverlayAnalysis,
   choices: Readonly<Record<string, LocalizationChoice>>,
 ): LocalizationResolution[] {
+  return buildResolutions(
+    [...analysis.conflicts, ...analysis.compiledDataConflicts],
+    choices,
+  );
+}
+
+/**
+ * Resolutions affecting compiled game data (`*.vdata_c`), the only conflict
+ * choices that can change downstream data repairs and warnings during preview.
+ */
+export function compiledDataResolutions(
+  analysis: LocalizationOverlayAnalysis,
+  choices: Readonly<Record<string, LocalizationChoice>>,
+): LocalizationResolution[] {
+  return buildResolutions(analysis.compiledDataConflicts, choices);
+}
+
+function buildResolutions(
+  conflicts: readonly (
+    | LocalizationOverlayAnalysis["conflicts"][number]
+    | LocalizationOverlayAnalysis["compiledDataConflicts"][number]
+  )[],
+  choices: Readonly<Record<string, LocalizationChoice>>,
+): LocalizationResolution[] {
   const resolutions: LocalizationResolution[] = [];
-  for (const conflict of [
-    ...analysis.conflicts,
-    ...analysis.compiledDataConflicts,
-  ]) {
+  for (const conflict of conflicts) {
     const choice = choices[conflict.key] ?? "load-order";
     if (choice === "load-order") continue;
     if (choice === "vanilla") {
@@ -60,14 +81,62 @@ export function compatibilityResolutions(
   return resolutions;
 }
 
+/**
+ * Hydrate UI choices from the backend's `savedResolutions` so reopening the
+ * review dialog preserves the player's previously saved conflict picks.
+ */
+export function hydrateSavedChoices(analysis: LocalizationOverlayAnalysis) {
+  const saved = analysis.savedResolutions;
+  const entries: [string, LocalizationChoice][] = [];
+  if (!saved || saved.length === 0) {
+    return Object.fromEntries(entries);
+  }
+  const byKey = new Map<string, LocalizationResolution>();
+  for (const resolution of saved) {
+    byKey.set(resolution.conflictKey, resolution);
+  }
+  for (const conflict of [
+    ...analysis.conflicts,
+    ...analysis.compiledDataConflicts,
+  ]) {
+    const resolution = byKey.get(conflict.key);
+    if (!resolution) continue;
+    if (resolution.useVanilla) {
+      entries.push([conflict.key, "vanilla"]);
+      continue;
+    }
+    const index = conflict.candidates.findIndex(
+      (candidate) =>
+        candidate.modId === resolution.winnerModId &&
+        (resolution.winnerSourceVpk === null ||
+          candidate.sourceVpk === resolution.winnerSourceVpk) &&
+        (!("value" in candidate) ||
+          resolution.winnerValue === null ||
+          candidate.value === resolution.winnerValue),
+    );
+    if (index >= 0) {
+      entries.push([conflict.key, `candidate:${index}`]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
 export function groupFindingsByMod<T>(
   items: readonly { modId: string; label: string; entry: T }[],
 ) {
   const mods = new Map<string, Map<string, T[]>>();
   for (const { modId, label, entry } of items) {
-    const groups = mods.get(modId) ?? new Map<string, T[]>();
-    mods.set(modId, groups);
-    groups.set(label, [...(groups.get(label) ?? []), entry]);
+    let groups = mods.get(modId);
+    if (!groups) {
+      groups = new Map<string, T[]>();
+      mods.set(modId, groups);
+    }
+    let list = groups.get(label);
+    if (!list) {
+      list = [];
+      groups.set(label, list);
+    }
+    list.push(entry);
   }
   return [...mods].map(([modId, groups]) => ({
     modId,

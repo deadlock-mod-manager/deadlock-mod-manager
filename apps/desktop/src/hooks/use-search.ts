@@ -19,6 +19,8 @@ type UseSearchProps<T> = {
   data: T[];
   keys: FuseOptionKey<T>[];
   queryState?: SearchQueryState;
+  /** The query only changes once typing pauses, so it is searched right away. */
+  settled?: boolean;
 };
 
 /**
@@ -35,43 +37,46 @@ export const useSearchQueryState = (queryState?: SearchQueryState) => {
   const sortType = queryState?.sortType ?? modsFilters.currentSort;
   const preSearchSortRef = useRef<SortType | null>(null);
 
-  const setQuery = (newQuery: string) => {
-    const trimmed = newQuery.trim();
+  const setQuery = useCallback(
+    (newQuery: string) => {
+      const trimmed = newQuery.trim();
 
-    if (queryState) {
+      if (queryState) {
+        if (trimmed && sortType !== SortType.DEFAULT) {
+          preSearchSortRef.current = sortType;
+          queryState.setSortType(SortType.DEFAULT);
+          queryState.setQuery(newQuery);
+          return;
+        }
+
+        if (!trimmed && preSearchSortRef.current) {
+          const restored = preSearchSortRef.current;
+          preSearchSortRef.current = null;
+          queryState.setSortType(restored);
+          queryState.setQuery(newQuery);
+          return;
+        }
+
+        queryState.setQuery(newQuery);
+        return;
+      }
+
       if (trimmed && sortType !== SortType.DEFAULT) {
         preSearchSortRef.current = sortType;
-        queryState.setSortType(SortType.DEFAULT);
-        queryState.setQuery(newQuery);
-        return;
-      }
-
-      if (!trimmed && preSearchSortRef.current) {
+        updateModsFilters({
+          searchQuery: newQuery,
+          currentSort: SortType.DEFAULT,
+        });
+      } else if (!trimmed && preSearchSortRef.current) {
         const restored = preSearchSortRef.current;
         preSearchSortRef.current = null;
-        queryState.setSortType(restored);
-        queryState.setQuery(newQuery);
-        return;
+        updateModsFilters({ searchQuery: newQuery, currentSort: restored });
+      } else {
+        updateModsFilters({ searchQuery: newQuery });
       }
-
-      queryState.setQuery(newQuery);
-      return;
-    }
-
-    if (trimmed && sortType !== SortType.DEFAULT) {
-      preSearchSortRef.current = sortType;
-      updateModsFilters({
-        searchQuery: newQuery,
-        currentSort: SortType.DEFAULT,
-      });
-    } else if (!trimmed && preSearchSortRef.current) {
-      const restored = preSearchSortRef.current;
-      preSearchSortRef.current = null;
-      updateModsFilters({ searchQuery: newQuery, currentSort: restored });
-    } else {
-      updateModsFilters({ searchQuery: newQuery });
-    }
-  };
+    },
+    [queryState, sortType, updateModsFilters],
+  );
 
   const setSortType = useCallback(
     (newSortType: SortType) => {
@@ -97,41 +102,52 @@ export const useSearch = <T = LocalMod>({
   data,
   keys,
   queryState,
+  settled = false,
 }: UseSearchProps<T>) => {
   const searchQueryState = useSearchQueryState(queryState);
   const { query, sortType } = searchQueryState;
   const debouncedQuery = useDebouncedValue(query, 300);
+  const searchedQuery = settled ? query : debouncedQuery;
 
-  const fuse = useMemo(
-    () =>
-      new Fuse(data, {
-        keys,
-        threshold: FUSE_MOD_SEARCH_THRESHOLD,
-        shouldSort: true,
-        useExtendedSearch: true,
-      }),
-    [data, keys],
-  );
+  const fuseCacheRef = useRef<{
+    data: T[];
+    keys: FuseOptionKey<T>[];
+    fuse: Fuse<T>;
+  } | null>(null);
+
+  const getFuse = useCallback(() => {
+    const cached = fuseCacheRef.current;
+    if (cached && cached.data === data && cached.keys === keys) {
+      return cached.fuse;
+    }
+    const fuse = new Fuse(data, {
+      keys,
+      threshold: FUSE_MOD_SEARCH_THRESHOLD,
+      shouldSort: true,
+      useExtendedSearch: true,
+    });
+    fuseCacheRef.current = { data, keys, fuse };
+    return fuse;
+  }, [data, keys]);
 
   const search = useCallback(
     (q: string) => {
       if (!q || !q.trim()) {
         return sortMods(data as LocalMod[], sortType);
       }
-      const results = fuse.search(q).map((result) => result.item) as LocalMod[];
+      const results = getFuse()
+        .search(q)
+        .map((result) => result.item) as LocalMod[];
       // DEFAULT sort preserves Fuse.js relevance order during search
       if (sortType === SortType.DEFAULT) {
         return results;
       }
       return sortMods(results, sortType);
     },
-    [fuse, data, sortType],
+    [getFuse, data, sortType],
   );
 
-  const results = useMemo(
-    () => search(debouncedQuery),
-    [search, debouncedQuery],
-  );
+  const results = useMemo(() => search(searchedQuery), [search, searchedQuery]);
 
   return {
     ...searchQueryState,

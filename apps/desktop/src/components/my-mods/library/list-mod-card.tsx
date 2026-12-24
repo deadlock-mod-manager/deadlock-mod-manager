@@ -4,7 +4,6 @@ import { needsLocalThumbnail } from "@/lib/mods/local-preview-image";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Card } from "@deadlock-mods/ui/components/card";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   Tooltip,
   TooltipContent,
@@ -14,7 +13,7 @@ import { Loader2 } from "@deadlock-mods/ui/icons";
 import { Trash } from "@phosphor-icons/react";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import ModButton from "@/components/mod-browsing/mod-button";
 import NSFWBlur from "@/components/mod-browsing/nsfw-blur";
 import AudioPlayerPreview from "@/components/mod-management/audio-player-preview";
@@ -32,7 +31,6 @@ import { useModHasUpdate } from "@/hooks/use-check-updates";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useModOptions } from "@/hooks/use-mod-options";
 import useUninstall from "@/hooks/use-uninstall";
-import { getErrorMessage } from "@/lib/errors";
 import { getModCoverImage } from "@/lib/mods/mod-images";
 import { showsDateOutdatedWarning } from "@/lib/mods/mod-health";
 import { cn, isModOutdated } from "@/lib/utils";
@@ -54,7 +52,7 @@ export const ListModCard = memo(function ListModCard({
   const isCustom = mod.remoteUrl?.startsWith("local://");
   const hasUpdate = useModHasUpdate(mod);
   const isInstalling = mod.status === ModStatus.Installing;
-  const navigate = useNavigate();
+  const { navigate } = useApp();
   const { uninstall } = useUninstall();
   const [deleting, setDeleting] = useState(false);
   const modOptions = useModOptions(mod);
@@ -74,8 +72,6 @@ export const ListModCard = memo(function ListModCard({
     try {
       setDeleting(true);
       await uninstall(mod, true);
-    } catch (error) {
-      toast.error(`Failed to remove mod: ${getErrorMessage(error)}`);
     } finally {
       setDeleting(false);
     }

@@ -689,10 +689,30 @@ export class GameBananaProvider extends Provider<GameBananaSubmission> {
         };
       });
 
-      await modDownloadRepository.upsertMultipleByModId(
-        dbMod.id,
-        downloadEntries,
-      );
+      const downloadsUnchanged =
+        !filesChanged &&
+        existingDownloads.length === downloadEntries.length &&
+        existingDownloads.every((existing, index) => {
+          const next = downloadEntries[index];
+          return (
+            existing.remoteId === next.remoteId &&
+            existing.url === next.url &&
+            existing.file === next.file &&
+            existing.size === next.size &&
+            existing.description === next.description &&
+            existing.md5Checksum === next.md5Checksum &&
+            existing.position === next.position &&
+            existing.createdAt?.getTime() === next.createdAt?.getTime() &&
+            existing.updatedAt?.getTime() === next.updatedAt?.getTime()
+          );
+        });
+
+      if (!downloadsUnchanged) {
+        await modDownloadRepository.upsertMultipleByModId(
+          dbMod.id,
+          downloadEntries,
+        );
+      }
 
       this.logger
         .withMetadata({

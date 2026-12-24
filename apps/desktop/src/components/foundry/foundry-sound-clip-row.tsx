@@ -7,6 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import type { FoundryEntry } from "@/types/foundry";
 import { useClipInfo } from "./use-foundry-clip-info";
 import { Waveform } from "./foundry-sound-waveform";
@@ -20,6 +21,7 @@ export const ClipRow = memo(function ClipRow({
   playing,
   loading,
   unplayable,
+  wrongFile,
   progress,
   eager,
   revision,
@@ -34,6 +36,7 @@ export const ClipRow = memo(function ClipRow({
   playing: boolean;
   loading: boolean;
   unplayable: boolean;
+  wrongFile: boolean;
   progress: number;
   eager: boolean;
   revision: number;
@@ -118,18 +121,25 @@ export const ClipRow = memo(function ClipRow({
           {entry.filename}
         </span>
       </button>
-      <button
-        className='min-w-0 flex-1'
-        onClick={() => onSelect(entry)}
-        tabIndex={-1}
-        type='button'>
-        <Waveform
-          height={26}
-          peaks={info?.peaks ?? null}
-          played={playing ? progress : 0}
-          tone={playing ? "ember" : "primary"}
+      {wrongFile ? (
+        <InlineMessage
+          className='flex-1 text-xs'
+          title={t("foundry.sounds.wrongFile")}
         />
-      </button>
+      ) : (
+        <button
+          className='min-w-0 flex-1'
+          onClick={() => onSelect(entry)}
+          tabIndex={-1}
+          type='button'>
+          <Waveform
+            height={26}
+            peaks={info?.peaks ?? null}
+            played={playing ? progress : 0}
+            tone={playing ? "ember" : "primary"}
+          />
+        </button>
+      )}
       <span className='w-12 shrink-0 text-right font-mono text-[11px] text-muted-foreground'>
         {info ? formatDuration(info.duration) : ""}
       </span>

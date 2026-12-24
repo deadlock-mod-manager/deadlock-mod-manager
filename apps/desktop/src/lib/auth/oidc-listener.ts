@@ -1,6 +1,7 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { listen } from "@tauri-apps/api/event";
 import { queryClient } from "@/lib/client";
+import i18n from "@/lib/i18n";
 import logger from "@/lib/logger";
 import { exchangeCodeForTokens } from "./oidc";
 import { setTokens } from "./token";
@@ -45,7 +46,10 @@ class OIDCListenerManager {
         .withMetadata({ error_description })
         .withError(new Error(error))
         .error("OIDC callback error");
-      toast.error(error_description || error || "Authentication failed");
+      if (error === "access_denied") return;
+      toast.error(i18n.t("auth.signInFailed"), {
+        description: error_description || error,
+      });
     });
   }
 

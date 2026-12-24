@@ -1,3 +1,9 @@
+export type { DiscordActivity } from "./generated/DiscordActivity";
+export type { MemberListText } from "./generated/MemberListText";
 export type { PresenceBuildConfig } from "./generated/PresenceBuildConfig";
-export type { PresenceTextTemplatePair } from "./generated/PresenceTextTemplatePair";
-export type { PresenceTextTemplates } from "./generated/PresenceTextTemplates";
+export type { PresenceButton } from "./generated/PresenceButton";
+export type { PresenceImage } from "./generated/PresenceImage";
+export type { PresencePhaseKey } from "./generated/PresencePhaseKey";
+export type { PresencePhaseSettings } from "./generated/PresencePhaseSettings";
+export type { PresencePhases } from "./generated/PresencePhases";
+export type { PresenceSetup } from "./generated/PresenceSetup";

@@ -1,13 +1,24 @@
+use crate::config::{MemberListText, PresenceButton};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient, activity};
-use std::sync::{Arc, Mutex};
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+use tokio::sync::Mutex;
+use tokio::task::JoinHandle;
 
-const MAX_CONNECT_ATTEMPTS: u8 = 3;
-const MAX_SET_ATTEMPTS: u8 = 3;
-const CONNECTION_STABILIZATION_DELAY_MS: u64 = 200;
-const RETRY_DELAY_MS: u64 = 500;
-const RECONNECT_DELAY_MS: u64 = 1000;
+const APPLICATION_ID: &str = "1498796149581152358";
+const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 
-#[derive(Debug, Clone, serde::Deserialize, PartialEq, Eq)]
+const OP_HANDSHAKE: u8 = 0;
+const OP_FRAME: u8 = 1;
+const OP_CLOSE: u8 = 2;
+const OP_PING: u8 = 3;
+const OP_PONG: u8 = 4;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../src/generated/", rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct DiscordActivity {
     pub details: Option<String>,
     pub state: Option<String>,
@@ -15,34 +26,57 @@ pub struct DiscordActivity {
     pub large_image_text: Option<String>,
     pub small_image_key: Option<String>,
     pub small_image_text: Option<String>,
+    #[ts(type = "number | null")]
     pub start_timestamp: Option<i64>,
     pub party_size: Option<[i32; 2]>,
+    pub buttons: Vec<PresenceButton>,
+    pub member_list_text: MemberListText,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct SetActivityOptions {
-    pub connect_attempts: u8,
-    pub set_attempts: u8,
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DiscordError {
+    #[error("Discord connection failed: {0}")]
+    Connection(String),
+    #[error("Discord rejected the activity: {0}")]
+    Rejected(String),
+    #[error("Discord did not answer in time")]
+    TimedOut,
 }
 
-impl Default for SetActivityOptions {
-    fn default() -> Self {
-        Self {
-            connect_attempts: MAX_CONNECT_ATTEMPTS,
-            set_attempts: MAX_SET_ATTEMPTS,
-        }
+impl From<discord_rich_presence::error::Error> for DiscordError {
+    fn from(error: discord_rich_presence::error::Error) -> Self {
+        Self::Connection(error.to_string())
     }
+}
+
+trait Frames {
+    fn send_frame(&mut self, data: Value, opcode: u8) -> Result<(), DiscordError>;
+    fn receive_frame(&mut self) -> Result<(u32, Value), DiscordError>;
+}
+
+impl Frames for DiscordIpcClient {
+    fn send_frame(&mut self, data: Value, opcode: u8) -> Result<(), DiscordError> {
+        Ok(self.send(data, opcode)?)
+    }
+
+    fn receive_frame(&mut self) -> Result<(u32, Value), DiscordError> {
+        Ok(self.recv()?)
+    }
+}
+
+type Slot = Option<DiscordIpcClient>;
+
+#[derive(Default)]
+struct Inner {
+    connection: Slot,
+    /// A call that outlived its timeout. Pipe reads cannot be cancelled, so no
+    /// new call starts until this one returns.
+    stalled: Option<JoinHandle<()>>,
 }
 
 #[derive(Clone, Default)]
 pub struct DiscordPresenceState {
-    inner: Arc<Mutex<DiscordPresenceInner>>,
-}
-
-#[derive(Default)]
-struct DiscordPresenceInner {
-    client: Option<DiscordIpcClient>,
-    application_id: Option<String>,
+    inner: Arc<Mutex<Inner>>,
 }
 
 impl DiscordPresenceState {
@@ -50,270 +84,244 @@ impl DiscordPresenceState {
         Self::default()
     }
 
-    pub async fn set_activity(
-        &self,
-        application_id: &str,
-        activity: DiscordActivity,
-    ) -> Result<(), String> {
-        self.set_activity_with_options(application_id, activity, SetActivityOptions::default())
-            .await
-    }
-
-    pub async fn set_activity_with_options(
-        &self,
-        application_id: &str,
-        activity: DiscordActivity,
-        options: SetActivityOptions,
-    ) -> Result<(), String> {
-        self.ensure_connection(application_id, options.connect_attempts)
-            .await?;
-
-        let mut attempts = 0;
-        while attempts < options.set_attempts {
-            let result = {
-                let mut inner = self.lock_inner()?;
-
-                if let Some(client) = inner.client.as_mut() {
-                    set_presence(client, activity.clone())
-                } else {
-                    Err("No Discord client available".to_string())
+    /// Connects when needed and returns once Discord has accepted the activity.
+    pub async fn set_activity(&self, activity: DiscordActivity) -> Result<(), DiscordError> {
+        self.run(move |slot| {
+            let was_connected = slot.is_some();
+            match send_connected(slot, &activity) {
+                Err(DiscordError::Connection(_)) if was_connected => {
+                    *slot = None;
+                    send_connected(slot, &activity)
                 }
-            };
-
-            match result {
-                Ok(_) => {
-                    log::debug!("Discord presence updated attempts={}", attempts + 1);
-                    return Ok(());
-                }
-                Err(error) => {
-                    attempts += 1;
-                    if attempts == options.set_attempts {
-                        log::warn!("Discord activity failed attempts={attempts} error={error}");
-                    }
-
-                    if is_closed_pipe_error(&error) {
-                        self.drop_connection()?;
-                        if let Err(connect_error) = self
-                            .ensure_connection(application_id, options.connect_attempts)
-                            .await
-                        {
-                            log::debug!("Discord reconnection failed error={connect_error}");
-                        }
-                    }
-
-                    if attempts < options.set_attempts {
-                        tokio::time::sleep(tokio::time::Duration::from_millis(RETRY_DELAY_MS))
-                            .await;
-                    }
-                }
+                result => result,
             }
-        }
-
-        Err("Failed to set Discord presence after multiple attempts".to_string())
+        })
+        .await
     }
 
-    pub async fn clear_activity(&self) -> Result<(), String> {
-        let mut inner = self.lock_inner()?;
-
-        if let Some(client) = inner.client.as_mut() {
-            clear_presence(client)?;
-        }
-
-        Ok(())
+    pub async fn clear_activity(&self) -> Result<(), DiscordError> {
+        self.run(|slot| match slot.as_mut() {
+            Some(client) => request_activity(client, Value::Null),
+            None => Ok(()),
+        })
+        .await
     }
 
-    pub async fn disconnect(&self) -> Result<(), String> {
-        let mut inner = self.lock_inner()?;
-
-        if let Some(client) = inner.client.as_mut() {
-            clear_presence(client)?;
-            disconnect_discord(client)?;
-        }
-
-        inner.client = None;
-        inner.application_id = None;
-        Ok(())
+    pub async fn disconnect(&self) -> Result<(), DiscordError> {
+        self.run(|slot| match slot.take() {
+            Some(mut client) => {
+                let cleared = request_activity(&mut client, Value::Null);
+                client.close()?;
+                cleared
+            }
+            None => Ok(()),
+        })
+        .await
     }
 
-    async fn ensure_connection(
-        &self,
-        application_id: &str,
-        max_attempts: u8,
-    ) -> Result<(), String> {
+    async fn run<F>(&self, call: F) -> Result<(), DiscordError>
+    where
+        F: FnOnce(&mut Slot) -> Result<(), DiscordError> + Send + 'static,
+    {
+        let mut inner = self.inner.lock().await;
+        if inner
+            .stalled
+            .as_ref()
+            .is_some_and(|task| !task.is_finished())
         {
-            let mut inner = self.lock_inner()?;
-
-            if inner.client.is_some() && inner.application_id.as_deref() == Some(application_id) {
-                return Ok(());
-            }
-
-            if let Some(client) = inner.client.as_mut() {
-                let _ = client.clear_activity();
-                let _ = client.close();
-            }
-
-            inner.client = None;
-            inner.application_id = None;
+            return Err(DiscordError::TimedOut);
         }
+        inner.stalled = None;
 
-        let mut connect_attempts = 0;
-        while connect_attempts < max_attempts {
-            match connect_discord(application_id) {
-                Ok(client) => {
-                    {
-                        let mut inner = self.lock_inner()?;
-                        inner.client = Some(client);
-                        inner.application_id = Some(application_id.to_string());
-                    }
+        let mut slot = inner.connection.take();
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        let task = tokio::task::spawn_blocking(move || {
+            let result = call(&mut slot);
+            if matches!(result, Err(DiscordError::Connection(_))) {
+                slot = None;
+            }
+            // The receiver is gone after a timeout, which drops the connection.
+            let _ = reply.send((slot, result));
+        });
 
-                    tokio::time::sleep(tokio::time::Duration::from_millis(
-                        CONNECTION_STABILIZATION_DELAY_MS,
-                    ))
-                    .await;
-                    log::info!("Discord IPC connected attempts={}", connect_attempts + 1);
-                    return Ok(());
-                }
-                Err(error) => {
-                    connect_attempts += 1;
-                    if connect_attempts == max_attempts {
-                        log::warn!(
-                            "Discord IPC connection failed attempts={connect_attempts} error={error}"
-                        );
-                    }
-
-                    if connect_attempts < max_attempts {
-                        tokio::time::sleep(tokio::time::Duration::from_millis(RECONNECT_DELAY_MS))
-                            .await;
-                    }
-                }
+        match tokio::time::timeout(REPLY_TIMEOUT, answer).await {
+            Ok(Ok((slot, result))) => {
+                inner.connection = slot;
+                result
+            }
+            Ok(Err(_)) => Err(DiscordError::Connection("the call was dropped".to_string())),
+            Err(_) => {
+                inner.stalled = Some(task);
+                Err(DiscordError::TimedOut)
             }
         }
-
-        self.drop_connection()?;
-        Err(
-            "Failed to connect to Discord. Make sure Discord is running and you're logged in."
-                .to_string(),
-        )
-    }
-
-    fn drop_connection(&self) -> Result<(), String> {
-        let mut inner = self.lock_inner()?;
-
-        if let Some(client) = inner.client.as_mut() {
-            let _ = client.close();
-        }
-
-        inner.client = None;
-        inner.application_id = None;
-        Ok(())
-    }
-
-    fn lock_inner(&self) -> Result<std::sync::MutexGuard<'_, DiscordPresenceInner>, String> {
-        self.inner
-            .lock()
-            .map_err(|e| format!("Failed to acquire Discord client lock: {e}"))
     }
 }
 
-fn connect_discord(application_id: &str) -> Result<DiscordIpcClient, String> {
-    let mut client = DiscordIpcClient::new(application_id)
-        .map_err(|e| format!("Failed to create Discord client: {e}"))?;
+fn send_connected(slot: &mut Slot, activity: &DiscordActivity) -> Result<(), DiscordError> {
+    let client = match slot {
+        Some(client) => client,
+        None => slot.insert(connect()?),
+    };
+    let payload = serde_json::to_value(to_payload(activity))
+        .map_err(|error| DiscordError::Rejected(error.to_string()))?;
+    request_activity(client, payload)
+}
 
-    client
-        .connect()
-        .map_err(|e| format!("Failed to connect to Discord: {e}. Make sure Discord is running."))?;
-
+fn connect() -> Result<DiscordIpcClient, DiscordError> {
+    let mut client = DiscordIpcClient::new(APPLICATION_ID);
+    client.connect_ipc()?;
+    handshake(&mut client)?;
+    log::info!("Discord IPC connected");
     Ok(client)
 }
 
-fn set_presence(
-    client: &mut DiscordIpcClient,
-    activity_data: DiscordActivity,
-) -> Result<(), String> {
-    let mut activity_builder = activity::Activity::new();
+fn handshake(frames: &mut impl Frames) -> Result<(), DiscordError> {
+    frames.send_frame(json!({ "v": 1, "client_id": APPLICATION_ID }), OP_HANDSHAKE)?;
+    let (opcode, reply) = frames.receive_frame()?;
+    if opcode == u32::from(OP_FRAME) && reply["evt"] == "READY" {
+        return Ok(());
+    }
+    Err(DiscordError::Connection(reason(&reply["message"])))
+}
 
-    if let Some(ref details) = activity_data.details {
-        activity_builder = activity_builder.details(details);
+fn request_activity(frames: &mut impl Frames, activity: Value) -> Result<(), DiscordError> {
+    static NEXT_NONCE: AtomicU64 = AtomicU64::new(1);
+    let nonce = NEXT_NONCE.fetch_add(1, Ordering::Relaxed).to_string();
+    frames.send_frame(
+        json!({
+            "cmd": "SET_ACTIVITY",
+            "args": { "pid": std::process::id(), "activity": activity },
+            "nonce": nonce,
+        }),
+        OP_FRAME,
+    )?;
+
+    loop {
+        let (opcode, reply) = frames.receive_frame()?;
+        if opcode == u32::from(OP_CLOSE) {
+            return Err(DiscordError::Connection(reason(&reply["message"])));
+        }
+        if opcode == u32::from(OP_PING) {
+            frames.send_frame(reply, OP_PONG)?;
+            continue;
+        }
+        if reply["nonce"] != nonce.as_str() {
+            continue;
+        }
+        if reply["evt"] == "ERROR" {
+            return Err(DiscordError::Rejected(reason(&reply["data"]["message"])));
+        }
+        return Ok(());
+    }
+}
+
+fn reason(message: &Value) -> String {
+    message
+        .as_str()
+        .filter(|text| !text.is_empty())
+        .unwrap_or("no reason given")
+        .to_string()
+}
+
+fn to_payload(data: &DiscordActivity) -> activity::Activity<'_> {
+    let mut payload = activity::Activity::new();
+    if let Some(details) = &data.details {
+        payload = payload.details(details);
+    }
+    if let Some(state) = &data.state {
+        payload = payload.state(state);
     }
 
-    if let Some(ref state) = activity_data.state {
-        activity_builder = activity_builder.state(state);
-    }
-
-    let has_large = activity_data
-        .large_image_key
-        .as_ref()
-        .is_some_and(|k| !k.is_empty());
-    let has_small = activity_data
-        .small_image_key
-        .as_ref()
-        .is_some_and(|k| !k.is_empty());
-
-    if has_large || has_small {
+    if data.large_image_key.is_some() || data.small_image_key.is_some() {
         let mut assets = activity::Assets::new();
-
-        if let Some(ref large_key) = activity_data.large_image_key
-            && !large_key.is_empty()
-        {
-            assets = assets.large_image(large_key);
-
-            if let Some(ref large_text) = activity_data.large_image_text
-                && !large_text.is_empty()
-            {
-                assets = assets.large_text(large_text);
+        if let Some(key) = &data.large_image_key {
+            assets = assets.large_image(key);
+            if let Some(text) = &data.large_image_text {
+                assets = assets.large_text(text);
             }
         }
-
-        if let Some(ref small_key) = activity_data.small_image_key
-            && !small_key.is_empty()
-        {
-            assets = assets.small_image(small_key);
-
-            if let Some(ref small_text) = activity_data.small_image_text
-                && !small_text.is_empty()
-            {
-                assets = assets.small_text(small_text);
+        if let Some(key) = &data.small_image_key {
+            assets = assets.small_image(key);
+            if let Some(text) = &data.small_image_text {
+                assets = assets.small_text(text);
             }
         }
-
-        activity_builder = activity_builder.assets(assets);
+        payload = payload.assets(assets);
     }
 
-    if let Some(timestamp) = activity_data.start_timestamp {
-        activity_builder =
-            activity_builder.timestamps(activity::Timestamps::new().start(timestamp));
+    if let Some(start) = data.start_timestamp {
+        payload = payload.timestamps(activity::Timestamps::new().start(start));
+    }
+    if let Some(size) = data.party_size {
+        payload = payload.party(activity::Party::new().size(size));
+    }
+    if !data.buttons.is_empty() {
+        let buttons = data
+            .buttons
+            .iter()
+            .map(|button| activity::Button::new(&button.label, &button.url))
+            .collect();
+        payload = payload.buttons(buttons);
+    }
+    payload.status_display_type(match data.member_list_text {
+        MemberListText::Name => activity::StatusDisplayType::Name,
+        MemberListText::Details => activity::StatusDisplayType::Details,
+        MemberListText::State => activity::StatusDisplayType::State,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::VecDeque;
+
+    #[derive(Default)]
+    struct FakeDiscord {
+        sent: Vec<(u8, Value)>,
+        replies: VecDeque<(u8, Value)>,
     }
 
-    if let Some(party_size) = activity_data.party_size {
-        activity_builder = activity_builder.party(activity::Party::new().size(party_size));
+    impl Frames for FakeDiscord {
+        fn send_frame(&mut self, data: Value, opcode: u8) -> Result<(), DiscordError> {
+            self.sent.push((opcode, data));
+            Ok(())
+        }
+
+        fn receive_frame(&mut self) -> Result<(u32, Value), DiscordError> {
+            let (opcode, mut reply) = self
+                .replies
+                .pop_front()
+                .ok_or_else(|| DiscordError::Connection("pipe closed".to_string()))?;
+            if reply["nonce"] == "current" {
+                reply["nonce"] = self.sent[0].1["nonce"].clone();
+            }
+            Ok((u32::from(opcode), reply))
+        }
     }
 
-    client
-        .set_activity(activity_builder)
-        .map_err(|e| format!("Failed to set Discord activity: {e}"))
-}
+    #[test]
+    fn reports_the_reply_to_its_own_request() {
+        let mut discord = FakeDiscord {
+            replies: VecDeque::from([
+                (OP_PING, json!({ "beat": 1 })),
+                (OP_FRAME, json!({ "nonce": "stale", "evt": "ERROR" })),
+                (
+                    OP_FRAME,
+                    json!({
+                        "nonce": "current",
+                        "evt": "ERROR",
+                        "data": { "message": "details is too short" },
+                    }),
+                ),
+            ]),
+            ..Default::default()
+        };
 
-fn clear_presence(client: &mut DiscordIpcClient) -> Result<(), String> {
-    client
-        .clear_activity()
-        .map_err(|e| format!("Failed to clear Discord activity: {e}"))?;
-
-    log::debug!("Discord presence cleared");
-    Ok(())
-}
-
-fn disconnect_discord(client: &mut DiscordIpcClient) -> Result<(), String> {
-    client
-        .close()
-        .map_err(|e| format!("Failed to disconnect from Discord: {e}"))?;
-
-    log::debug!("Discord IPC disconnected");
-    Ok(())
-}
-
-fn is_closed_pipe_error(error: &str) -> bool {
-    error.contains("pipe")
-        || error.contains("Pipe")
-        || error.contains("os error 232")
-        || error.contains("Broken pipe")
+        assert_eq!(
+            request_activity(&mut discord, Value::Null),
+            Err(DiscordError::Rejected("details is too short".to_string()))
+        );
+        assert_eq!(discord.sent[1], (OP_PONG, json!({ "beat": 1 })));
+    }
 }

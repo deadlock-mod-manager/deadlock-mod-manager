@@ -9,6 +9,7 @@ import { type InvokeArgs, invoke } from "@tauri-apps/api/core";
 import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
@@ -22,7 +23,6 @@ import {
   modHealthQueryKey,
 } from "@/lib/mods/mod-health-queries";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
 import type { FixModsResult } from "@/types/generated/FixModsResult";
 import type { ModHealthCheck } from "@/types/generated/ModHealthCheck";
 import type { ModHealthProgress } from "@/types/generated/ModHealthProgress";
@@ -30,6 +30,7 @@ import type { ModHealthReport } from "@/types/generated/ModHealthReport";
 import type { RepairPlanProgress } from "@/types/generated/RepairPlanProgress";
 
 const MOD_HEALTH_CHECK_KEY = ["mod-health-check"];
+const MOD_COMPATIBILITY_MUTATION_KEY = ["mod-compatibility-mutation"];
 
 export const useModHealthProgress = create<{
   progress: ModHealthProgress | null;
@@ -48,10 +49,17 @@ export const useRepairPlanProgress = create<{
   setProgress: (progress) => set({ progress }),
 }));
 
-/** Invokes a command that builds a repair plan, clearing the last plan's progress. */
-export const invokeRepairPlan = <T>(command: string, args: InvokeArgs) => {
+/** Invokes a command that builds a repair plan, clearing progress on start and settlement. */
+export const invokeRepairPlan = async <T>(
+  command: string,
+  args: InvokeArgs,
+): Promise<T> => {
   useRepairPlanProgress.getState().setProgress(null);
-  return invoke<T>(command, args);
+  try {
+    return await invoke<T>(command, args);
+  } finally {
+    useRepairPlanProgress.getState().setProgress(null);
+  }
 };
 
 export const useActiveProfileFolder = () =>
@@ -72,14 +80,7 @@ export const useModHealthReport = (profileFolder: string | null) => {
 
 export const useGameRunning = () => {
   const gamePath = usePersistedStore((state) => state.gamePath);
-  // useHeroDetection already polls this key every 5s; a second interval here
-  // would drift out of phase and double the process scans.
-  const game = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    enabled: !!gamePath,
-    staleTime: 5000,
-  });
+  const game = useGameRunningQuery(!!gamePath);
   return !!game.data;
 };
 
@@ -87,10 +88,16 @@ export const useIsCheckingModHealth = () =>
   useIsMutating({ mutationKey: MOD_HEALTH_CHECK_KEY }) > 0;
 
 const queuedChecks = new Map<string | null, ModHealthCheckRequest>();
+const profilesToRefresh = new Set<string | null>();
 
+/**
+ * Checks mod health. With `refreshFixes` it also rebuilds the profile's repair
+ * package once no check is left: a check can learn new game data, which would
+ * make a package built beside it stale.
+ */
 export const useCheckModHealth = () => {
   const queryClient = useQueryClient();
-  const { mutate: refreshFixes } = useRefreshModFixes();
+  const { mutate: rebuildFixes } = useRefreshModFixes();
   const mutateRef = useRef<(input: ModHealthCheckRequest) => void>(() => {});
   const mutation = useMutation({
     mutationKey: MOD_HEALTH_CHECK_KEY,
@@ -113,7 +120,7 @@ export const useCheckModHealth = () => {
       // rebuild when they next become active.
       if (historyChanged) {
         const { profiles, activeProfileId } = usePersistedStore.getState();
-        refreshFixes(profiles[activeProfileId]?.folderName ?? null);
+        profilesToRefresh.add(profiles[activeProfileId]?.folderName ?? null);
       }
     },
     onError: (error) => {
@@ -122,9 +129,14 @@ export const useCheckModHealth = () => {
     onSettled: () => {
       useModHealthProgress.getState().setProgress(null);
       const [next] = queuedChecks.values();
-      if (!next) return;
-      queuedChecks.delete(next.profileFolder);
-      mutateRef.current(next);
+      if (next) {
+        queuedChecks.delete(next.profileFolder);
+        mutateRef.current(next);
+        return;
+      }
+      const profileFolders = [...profilesToRefresh];
+      profilesToRefresh.clear();
+      for (const profileFolder of profileFolders) rebuildFixes(profileFolder);
     },
   });
   mutateRef.current = mutation.mutate;
@@ -136,8 +148,13 @@ export const useCheckModHealth = () => {
       profileFolder,
       modIds = null,
       force = false,
-    }: Partial<ModHealthCheckRequest> & { profileFolder: string | null }) => {
+      refreshFixes = false,
+    }: Partial<ModHealthCheckRequest> & {
+      profileFolder: string | null;
+      refreshFixes?: boolean;
+    }) => {
       if (!usePersistedStore.getState().gamePath) return;
+      if (refreshFixes) profilesToRefresh.add(profileFolder);
       const request = { profileFolder, modIds, force };
       if (queryClient.isMutating({ mutationKey: MOD_HEALTH_CHECK_KEY }) > 0) {
         queuedChecks.set(
@@ -154,7 +171,7 @@ export const useCheckModHealth = () => {
 
 // Library changes delete the repair package; rebuild it so the fixes survive
 // a game started outside the manager.
-export const useRefreshModFixes = () => {
+const useRefreshModFixes = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (profileFolder: string | null) =>
@@ -188,6 +205,7 @@ export const useFixMods = () => {
   const reviewCompatibility = useCompatibilityReview();
 
   return useMutation({
+    mutationKey: MOD_COMPATIBILITY_MUTATION_KEY,
     mutationFn: ({
       profileFolder,
       modIds,
@@ -221,6 +239,7 @@ export const useRestoreOriginalFiles = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: MOD_COMPATIBILITY_MUTATION_KEY,
     mutationFn: ({
       profileFolder,
       modId,

@@ -62,9 +62,11 @@ describe("Foundry revert failure", () => {
         async () => {
           await writeFile(source, "E2E corrupt source VPK");
           await $("button=Revert to original").click();
-          await expect($('[data-sonner-toast][data-type="error"]')).toHaveText(
-            expect.stringContaining("Couldn't revert that file."),
-          );
+          await expect(
+            $(
+              `//*[@role="alert" and contains(., "Couldn't revert that file.")]`,
+            ),
+          ).toBeDisplayed();
           assert.deepEqual(
             await readFile(texturePath),
             editedBytes,
@@ -86,9 +88,13 @@ describe("Foundry revert failure", () => {
     }
     await step("restore the source and retry the revert", async () => {
       await $("button=Revert to original").click();
-      // The button is disabled while the revert runs; the toast marks its end.
-      await expect($('[data-sonner-toast][data-type="success"]')).toHaveText(
-        expect.stringContaining("Reverted"),
+      // The button is also disabled while the revert runs.
+      await observeUntil(
+        "The revert is recorded",
+        () => readFoundryJournals(root),
+        (journals) =>
+          !journals.edits.includes(FOUNDRY_TEXTURE) &&
+          !journals.paint.some((entry) => entry.entryPath === FOUNDRY_TEXTURE),
       );
       await assertFoundryDisk(world, "revert-restored");
     });

@@ -23,6 +23,7 @@ import {
   X,
 } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
+import { useFloatingBar } from "@/hooks/use-floating-bar";
 
 import { MoveToModGroup } from "@/components/my-mods/move-to-mod-group";
 
@@ -64,6 +65,7 @@ export const LibrarySelectionBar = ({
   onDelete,
 }: LibrarySelectionBarProps) => {
   const { t } = useTranslation();
+  useFloatingBar();
   return (
     <div
       aria-label={t("myMods.selection.start")}

@@ -1,19 +1,78 @@
-import { analytics } from "@/lib/analytics";
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import type { DownloadEvent } from "@tauri-apps/plugin-updater";
+import { useRef, useState } from "react";
+import { analytics } from "@/lib/analytics";
+import {
+  showAppUpdateError,
+  showAppUpdateProgress,
+  showAppUpdateRestart,
+} from "@/lib/app-update-notifications";
 import {
   type AppUpdate,
   checkForAppUpdates,
   installAppUpdate,
 } from "@/lib/app-updates";
+import { APP_UPDATE_TOAST_ID } from "@/lib/constants";
+import { createLogger } from "@/lib/logger";
+import { isFlatpak } from "@/lib/tauri-commands";
+import type { AppUpdateProgress, AppUpdateSurface } from "@/types/app-update";
+import { useFlatpakUpdate } from "./use-flatpak-update";
 
-const useUpdateManager = () => {
+const logger = createLogger("update-manager");
+
+const INSTALL_MUTATION_KEY = ["app-updates", "install"] as const;
+
+/** Reports whole percents, because the server sends thousands of chunks. */
+const followDownload = (report: (progress: AppUpdateProgress) => void) => {
+  let size = 0;
+  let downloaded = 0;
+  let share: number | undefined;
+  return (event: DownloadEvent) => {
+    switch (event.event) {
+      case "Started":
+        size = event.data.contentLength ?? 0;
+        break;
+      case "Progress": {
+        downloaded += event.data.chunkLength;
+        if (size === 0) return;
+        const next = Math.min(Math.floor((downloaded / size) * 100), 100) / 100;
+        if (next === share) return;
+        share = next;
+        report({ step: "downloading", share });
+        break;
+      }
+      case "Finished":
+        report({ step: "installing", share });
+        break;
+    }
+  };
+};
+
+/**
+ * Checks for and installs app updates, one install at a time across the app.
+ * A failed install is always reported in the update toast.
+ */
+const useUpdateManager = (surface: AppUpdateSurface = "dialog") => {
+  const queryClient = useQueryClient();
+  const { installFlatpakUpdate } = useFlatpakUpdate();
   const [update, setUpdate] = useState<AppUpdate | null>(null);
-  const [downloaded, setDownloaded] = useState(0);
-  const [size, setSize] = useState(0);
+  const [progress, setProgress] = useState<AppUpdateProgress>({
+    step: "downloading",
+  });
+  const latestProgress = useRef(progress);
+  const reportsInToast = useRef(false);
 
-  const downloadProgress = size > 0 ? Math.round((downloaded / size) * 100) : 0;
+  const report = (next: AppUpdateProgress) => {
+    latestProgress.current = next;
+    setProgress(next);
+    if (reportsInToast.current) showAppUpdateProgress(next);
+  };
 
   const { mutateAsync: checkForUpdates } = useMutation({
     mutationFn: () => checkForAppUpdates(),
@@ -22,58 +81,83 @@ const useUpdateManager = () => {
     meta: { skipGlobalErrorHandler: true },
   });
 
-  const { mutateAsync: install, isPending: isDownloading } = useMutation({
+  const {
+    mutate: startInstall,
+    mutateAsync: install,
+    isPending: isDownloading,
+  } = useMutation({
+    mutationKey: INSTALL_MUTATION_KEY,
     meta: { skipGlobalErrorHandler: true },
-    mutationFn: async (available: AppUpdate | null) => {
-      if (!available) {
-        return;
-      }
-
+    mutationFn: async (available: AppUpdate) => {
       const attempt = analytics.start("app_update", {
         target_version: available.version,
-        entry_point: "update_dialog",
+        entry_point: surface === "toast" ? "update_button" : "update_dialog",
       });
-      setDownloaded(0);
-      setSize(0);
+      reportsInToast.current = surface === "toast";
+      if (surface === "dialog") toast.dismiss(APP_UPDATE_TOAST_ID);
+      report({ step: "downloading" });
 
+      let flatpak = false;
       try {
-        await installAppUpdate(available, (event) => {
-          switch (event.event) {
-            case "Started": {
-              const contentLength = event.data.contentLength ?? 0;
-              setSize(contentLength);
-              break;
-            }
-            case "Progress":
-              setDownloaded((prev) => prev + event.data.chunkLength);
-              break;
-            default:
-              break;
-          }
-        });
+        flatpak = await isFlatpak();
+        await installAppUpdate(
+          available,
+          followDownload(report),
+          flatpak
+            ? () => installFlatpakUpdate(available.downloadUrl)
+            : undefined,
+        );
         attempt.finish("completed");
-        await relaunch();
       } catch (error) {
         attempt.finish("failed");
         throw error;
       }
+
+      // The Flatpak installer restarts the app itself.
+      if (flatpak) return;
+      try {
+        await relaunch();
+      } catch (error) {
+        logger.withError(error).error("Failed to restart after an update");
+        showAppUpdateRestart();
+      }
     },
+    onError: showAppUpdateError,
   });
 
-  const updateAndRelaunch = (available = update) => install(available);
+  const isInstallRunning = () =>
+    queryClient.isMutating({ mutationKey: INSTALL_MUTATION_KEY }) > 0;
+
+  const updateAndRelaunch = async (available = update) => {
+    if (!available || isInstallRunning()) return;
+    await install(available);
+  };
+
+  const startUpdate = (available: AppUpdate) => {
+    if (!isInstallRunning()) startInstall(available);
+  };
+
+  /** For a dialog closed during the download, which goes on without it. */
+  const continueInToast = () => {
+    reportsInToast.current = true;
+    showAppUpdateProgress(latestProgress.current);
+  };
 
   const reset = () => {
     setUpdate(null);
-    setDownloaded(0);
-    setSize(0);
+    setProgress({ step: "downloading" });
   };
 
   return {
     update,
     checkForUpdates,
     updateAndRelaunch,
+    startUpdate,
+    continueInToast,
+    isInstallRunning,
+    isInstalling: useIsMutating({ mutationKey: INSTALL_MUTATION_KEY }) > 0,
     isDownloading,
-    downloadProgress,
+    downloadProgress: Math.round((progress.share ?? 0) * 100),
     reset,
   };
 };

@@ -91,7 +91,7 @@ describe("download queue errors", () => {
     assert.match(
       messages[0],
       new RegExp(
-        `^Failed to download ${CATALOG_MOD_NAME}: .*file was not found`,
+        `^Failed to download ${CATALOG_MOD_NAME}[\\s\\S]*file was not found`,
       ),
     );
     await observeUntil(

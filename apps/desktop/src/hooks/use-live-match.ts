@@ -59,7 +59,7 @@ export const liveMatchOptions = (enabled: boolean) => ({
   meta: { skipGlobalErrorHandler: true },
 });
 
-export const useLiveMatchDetection = (enabled: boolean) =>
+const useLiveMatchDetection = (enabled: boolean) =>
   useQuery(liveMatchOptions(enabled));
 
 /**

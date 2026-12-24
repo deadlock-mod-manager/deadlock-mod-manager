@@ -1,8 +1,14 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import logger from "@/lib/logger";
+import {
+  dismissJoinToast,
+  reportsCurrentJoin,
+  showConnectStep,
+  showJoined,
+  showJoinStep,
+} from "@/lib/server-join-toast";
 
 type ConnectProgress = {
   status:
@@ -17,11 +23,9 @@ type ConnectProgress = {
   attempt: number;
 };
 
-const TOAST_ID = "server-connect-progress";
-
 /**
- * Surfaces what the Rust connect watchdog is doing. The join dialog closes as
- * soon as the game is launched, so this lives on the page instead.
+ * Continues the join toast with what the Rust connect watchdog is doing. The
+ * watchdog runs for minutes, so this is mounted for the whole app.
  */
 export const useServerConnectProgress = () => {
   const { t } = useTranslation();
@@ -29,38 +33,33 @@ export const useServerConnectProgress = () => {
   useEffect(() => {
     const unlisten = listen<ConnectProgress>(
       "server-connect-progress",
-      ({ payload }) => {
-        switch (payload.status) {
-          // Both are silent by design: the join dialog is still up and already
-          // showing its own progress while the game starts.
-          case "waiting-for-game":
-          case "waiting-for-client":
-            toast.dismiss(TOAST_ID);
-            return;
+      ({ payload: { status, address } }) => {
+        // Every watch starts with one of these two.
+        if (status === "waiting-for-game") {
+          showJoinStep("starting", address, t);
+          return;
+        }
+        if (status === "waiting-for-client") {
+          showJoinStep("loading", address, t);
+          return;
+        }
+        if (!reportsCurrentJoin()) return;
+        switch (status) {
           case "retrying":
-            toast.loading(
-              t("servers.connect.retrying", { address: payload.address }),
-              { id: TOAST_ID },
-            );
+            showJoinStep("retrying", address, t);
             return;
           case "connected":
-            toast.success(
-              t("servers.connect.connected", { address: payload.address }),
-              { id: TOAST_ID },
-            );
+            showJoined(address, t);
             return;
           case "timed-out":
-            toast.warning(
-              t("servers.connect.timedOut", { address: payload.address }),
-              { id: TOAST_ID, duration: 15_000 },
-            );
+            showConnectStep({ address }, t);
             return;
           case "game-closed":
           case "monitoring-stopped":
-            toast.dismiss(TOAST_ID);
+            dismissJoinToast();
             return;
           default: {
-            const exhaustive: never = payload.status;
+            const exhaustive: never = status;
             logger
               .withMetadata({ status: exhaustive })
               .warn("Unhandled server connect status");

@@ -4,7 +4,7 @@ import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { step } from "../support/evidence";
 import { observeUntil } from "../support/observations";
-import { openMenu } from "../support/ui";
+import { openMenu, resizeWindow } from "../support/ui";
 import {
   choosePreset,
   confirmAlert,
@@ -39,21 +39,6 @@ const WITHOUT_INSIGHTS = DEFAULT_OVERVIEW.filter(
   (source) => source !== "insights",
 );
 const MY_STATS = ["global.bans", "insights"];
-
-// ChromeDriver attaches after CEF starts, without its window automation extension.
-const resizeWindow = async (width: number) => {
-  await browser.execute(
-    (targetWidth: number) =>
-      window["__TAURI_INTERNALS__"].invoke("plugin:window|set_size", {
-        label: "main",
-        value: { Logical: { width: targetWidth, height: 800 } },
-      }),
-    width,
-  );
-  await browser.waitUntil(
-    async () => (await browser.execute(() => window.innerWidth)) === width,
-  );
-};
 
 const addTab = (entry: string) =>
   step(`add a tab: ${entry}`, async () => {

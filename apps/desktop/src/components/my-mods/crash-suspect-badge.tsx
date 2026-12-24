@@ -14,19 +14,24 @@ import { ModStatus } from "@/types/mods";
 export function CrashSuspectBadge({ modId }: { modId: string }) {
   const { t } = useTranslation();
   const report = useRecentCrashReport((state) => state.report);
-  const profileId = usePersistedStore((state) => state.activeProfileId);
+  const isSuspect = report?.crashSuspect?.modId === modId;
+  const profileId = usePersistedStore((state) =>
+    isSuspect ? state.activeProfileId : null,
+  );
   const enabled = usePersistedStore((state) =>
-    state.isModEnabledInCurrentProfile(modId),
+    isSuspect ? state.isModEnabledInCurrentProfile(modId) : false,
   );
   const mod = usePersistedStore((state) =>
-    state.localMods.find((item) => item.remoteId === modId),
+    isSuspect
+      ? state.localMods.find((item) => item.remoteId === modId)
+      : undefined,
   );
-  const atCrash = report?.fingerprint.client?.mods.find(
+  if (!isSuspect || !report?.crashSuspect) return null;
+  const atCrash = report.fingerprint.client?.mods.find(
     (item) => item.remoteId === modId,
   );
   if (
-    report?.fingerprint.client?.profileId !== profileId ||
-    report?.crashSuspect?.modId !== modId ||
+    report.fingerprint.client?.profileId !== profileId ||
     !mod ||
     mod.status !== ModStatus.Installed ||
     !enabled ||

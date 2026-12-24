@@ -1,21 +1,20 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { useBisect } from "@/hooks/use-bisect";
 import logger from "@/lib/logger";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import { isCurrentBisectSession } from "@/lib/store/slices/bisect";
-import { isGameRunning } from "@/lib/tauri-commands";
 import { BisectBanner } from "./bisect-banner";
 import { BisectExplainerDialog } from "./bisect-explainer-dialog";
 import { BisectRecoveryBanner } from "./bisect-recovery-banner";
 import { BisectResultDialog } from "./bisect-result-dialog";
 import { BisectSetupDialog } from "./bisect-setup-dialog";
 
-const GAME_POLL_MS = 2000;
+// A broken mod can close the game seconds after it starts.
+const GAME_CHECK_MS = 2000;
 
 /**
  * Follows the game through each round: launching moves a ready round to
@@ -31,13 +30,10 @@ const useRoundTracking = () => {
     session && isCurrentBisectSession(session) ? session.stage : undefined;
   const watching = stage === "ready" || stage === "playing";
 
-  const { data: gameRunning } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    refetchInterval: watching ? GAME_POLL_MS : false,
-    enabled: watching,
-  });
+  const { data: gameRunning } = useGameRunningQuery(
+    watching,
+    watching && GAME_CHECK_MS,
+  );
 
   useEffect(() => {
     if (gameRunning === undefined) return;

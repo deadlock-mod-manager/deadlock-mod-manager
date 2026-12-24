@@ -213,7 +213,7 @@ describe("keyboard shortcuts", () => {
       await record("Open My Mods", keys("Control", "1"));
       await expectShortcut("Open My Mods", ["Ctrl", "1"]);
       await expect(
-        $('//*[@data-sonner-toast and contains(., "Open dashboard")]'),
+        $(DIALOG).$('.//*[@role="status" and contains(., "Open dashboard")]'),
       ).toBeDisplayed();
       await expect(shortcutButton("Open dashboard")).toHaveText("Not set");
       const unbind = await $(

@@ -17,7 +17,6 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::{
   fs,
-  io::Write,
   path::{Path, PathBuf},
 };
 
@@ -263,27 +262,14 @@ pub(super) fn save(
   resolutions: &[LocalizationResolution],
 ) -> Result<(), Error> {
   let target = path(overlay);
-  let parent = target
-    .parent()
-    .ok_or_else(|| Error::InvalidInput("Compatibility review has no parent directory".into()))?;
   let review = SavedReview {
     inputs,
     resolutions: resolutions.to_vec(),
   };
-  let save = || -> Result<(), Error> {
-    fs::create_dir_all(parent)?;
-    let mut staged = tempfile::NamedTempFile::new_in(parent)?;
-    serde_json::to_writer_pretty(staged.as_file_mut(), &review).map_err(|error| {
-      Error::ModInvalid(format!("Failed to record compatibility review: {error}"))
-    })?;
-    staged.as_file_mut().flush()?;
-    staged.as_file().sync_all()?;
-    staged
-      .persist(&target)
-      .map_err(|error| Error::Io(error.error))?;
-    Ok(())
-  };
-  save().map_err(|error| match error {
+  let bytes = serde_json::to_vec_pretty(&review).map_err(|error| {
+    Error::ModInvalid(format!("Failed to record compatibility review: {error}"))
+  })?;
+  crate::mod_manager::atomic_file::write_bytes(&target, &bytes).map_err(|error| match error {
     Error::Io(error) => Error::io_context("save compatibility review", &target, error),
     error => error,
   })
@@ -581,7 +567,7 @@ mod tests {
     save(&overlay, inputs(&analysis, &key("h")), &[]).unwrap();
     let legacy = r#"{
   "inputs": {
-    "revision": 42,
+    "revision": 43,
     "subject": "8018256ea234530482784060ca261ba6fd459c8dda8691927dda3c4e0948b9d5",
     "mods": {
       "first": [
@@ -745,9 +731,19 @@ mod applied_review_tests {
         )
       }
     };
-    manager
-      .write_reviewed_localization_overlay(None, &resolutions, &analysis.review_fingerprint)
-      .unwrap();
+    let shared = std::cell::RefCell::new(&mut *manager);
+    ModManager::apply_localization_overlay_unlocked(
+      || {
+        Ok(std::cell::RefMut::map(shared.borrow_mut(), |manager| {
+          &mut **manager
+        }))
+      },
+      None,
+      resolutions,
+      analysis.review_fingerprint,
+      &|_| {},
+    )
+    .unwrap();
     assert_reviewed_package(manager, &expected);
     expected
   }
@@ -789,6 +785,10 @@ mod applied_review_tests {
       let (temp, mut manager) = manager_with_conflict();
       let expected = apply_review(&mut manager, choice);
 
+      manager.invalidate_localization_overlay(None);
+      refresh_repairs(&mut manager, None).unwrap();
+      assert_reviewed_package(&manager, &expected);
+
       manager.uninstall_mod("plain".into(), vec![], None).unwrap();
       refresh_repairs(&mut manager, None).unwrap();
       assert_reviewed_package(&manager, &expected);
@@ -819,6 +819,70 @@ mod applied_review_tests {
         .unwrap();
       assert_reviewed_package(&manager, &expected);
     }
+  }
+
+  #[test]
+  fn a_background_refresh_builds_a_plan_that_needs_review_only_once() {
+    let (temp, mut manager) = manager_with_conflict();
+    assert!(manager.begin_background_refresh(None).unwrap().is_none());
+    // A download for a disabled mod invalidates without changing the inputs.
+    manager.invalidate_localization_overlay(None);
+    drop(manager);
+    let mut manager = manager_with_gameinfo(temp.path());
+    assert!(manager.begin_background_refresh(None).unwrap().is_none());
+
+    assert!(matches!(
+      manager.prepare_localization_overlay_with_progress(None, true, || {}),
+      Err(Error::ModDataReviewRequired)
+    ));
+    assert_eq!(
+      fix_mods(&mut manager, vec!["first".into()]).unwrap().status,
+      FixModsStatus::ReviewRequired
+    );
+
+    let base = manager.get_addons_path(None).unwrap();
+    write_review_vpk(&base.join("pak02_dir.vpk"), "Rewritten", "");
+    assert!(manager.begin_background_refresh(None).unwrap().is_some());
+  }
+
+  #[test]
+  fn fixing_mods_reuses_a_plan_only_for_the_inputs_it_was_built_from() {
+    let (_temp, mut manager) = manager_with_conflict();
+    let fixed = ["first".to_string()];
+    let refresh = manager.begin_fix_mods(None, &fixed).unwrap().unwrap();
+    assert!(refresh.plan.is_some());
+    let (refresh, plan) = refresh.build(&|_| {}).unwrap();
+    assert_eq!(
+      manager.finish_fix_mods(refresh, plan).unwrap().status,
+      FixModsStatus::ReviewRequired
+    );
+
+    let base = manager.get_addons_path(None).unwrap();
+    write_review_vpk(&base.join("pak02_dir.vpk"), "Rewritten", "");
+    let refresh = manager.begin_fix_mods(None, &fixed).unwrap().unwrap();
+    assert!(refresh.plan.is_none());
+  }
+
+  #[test]
+  fn a_refresh_replaces_the_package_of_other_inputs_with_a_review() {
+    let (_temp, mut manager) = manager_with_conflict();
+    let base = manager.get_addons_path(None).unwrap();
+    let conflicting = ProfileVpkManifest::load(&base).unwrap();
+    let mut resolved = conflicting.clone();
+    resolved
+      .mods
+      .get_mut("second")
+      .unwrap()
+      .compatibility_enabled = false;
+    resolved.save(&base).unwrap();
+    refresh_repairs(&mut manager, None).unwrap();
+    let overlay = manager.localization_overlay_vpk_path(None).unwrap();
+    assert!(receipt::load(&overlay).unwrap().is_some());
+
+    conflicting.save(&base).unwrap();
+    refresh_repairs(&mut manager, None).unwrap();
+    assert!(!overlay.exists());
+    assert!(receipt::load(&overlay).unwrap().is_none());
   }
 
   #[test]
@@ -975,6 +1039,7 @@ mod applied_review_tests {
     fs::create_dir_all(other.parent().unwrap()).unwrap();
     fs::write(&other, b"package").unwrap();
     fs::write(review::path(&other), b"{}").unwrap();
+    fs::write(pending_review::path(&other), b"pending").unwrap();
     manager
       .delete_profile_localization_overlay("other")
       .unwrap();

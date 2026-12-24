@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@deadlock-mods/ui/components/card";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   Tooltip,
   TooltipContent,
@@ -20,7 +19,7 @@ import { Loader2 } from "@deadlock-mods/ui/icons";
 import { Trash } from "@phosphor-icons/react";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useApp } from "@/components/providers/app";
 import ModButton from "@/components/mod-browsing/mod-button";
 import NSFWBlur from "@/components/mod-browsing/nsfw-blur";
 import AudioPlayerPreview from "@/components/mod-management/audio-player-preview";
@@ -39,7 +38,6 @@ import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useModOptions } from "@/hooks/use-mod-options";
 import useUninstall from "@/hooks/use-uninstall";
 import { useThemeOverride } from "@/components/providers/theme-overrides";
-import { getErrorMessage } from "@/lib/errors";
 import { getModCoverImage } from "@/lib/mods/mod-images";
 import { showsDateOutdatedWarning } from "@/lib/mods/mod-health";
 import { cn, isModOutdated } from "@/lib/utils";
@@ -60,7 +58,7 @@ export const GridModCard = memo(function GridModCard({
   const isDisabled = mod.status !== ModStatus.Installed;
   const isCustom = mod.remoteUrl?.startsWith("local://");
   const hasUpdate = useModHasUpdate(mod);
-  const navigate = useNavigate();
+  const { navigate } = useApp();
   const { uninstall } = useUninstall();
   const [deleting, setDeleting] = useState(false);
   const CardWrapper = useThemeOverride("cardWrapper");
@@ -81,8 +79,6 @@ export const GridModCard = memo(function GridModCard({
     try {
       setDeleting(true);
       await uninstall(mod, true);
-    } catch (error) {
-      toast.error(`Failed to remove mod: ${getErrorMessage(error)}`);
     } finally {
       setDeleting(false);
     }

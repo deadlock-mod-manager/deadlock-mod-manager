@@ -24,20 +24,10 @@ const storeState: Pick<
   },
   dropFriendSkinRecord: () => undefined,
 };
-const dismissedToasts: string[] = [];
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: { getState: () => storeState },
 }));
-mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: {
-    dismiss: (id: string) => {
-      dismissedToasts.push(id);
-    },
-    custom: () => undefined,
-  },
-}));
-
 const {
   acceptProposal,
   acceptedProposals,
@@ -101,7 +91,6 @@ describe("squad offers", () => {
     useSquadProposals.setState({ proposals: new Map() });
     storeState.keepOwnSkinHeroes = [];
     dismissed.length = 0;
-    dismissedToasts.length = 0;
     keepSquadDownload.mockClear();
   });
 
@@ -191,7 +180,6 @@ describe("squad offers", () => {
 
       expect(storeState.keepOwnSkinHeroes).toEqual(["haze"]);
       expect(isAccepted(offer)).toBe(false);
-      expect(dismissedToasts).toContain(`${A}:jade:haze:h1`);
       expect(useSquadProposals.getState().proposals.size).toBe(0);
       expect(announced(offer)).toEqual(["h1"]);
     });

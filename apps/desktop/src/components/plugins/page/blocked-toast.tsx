@@ -1,12 +1,12 @@
-import { KeyIcon, ShieldWarningIcon, XIcon } from "@phosphor-icons/react";
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { ShieldWarningIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import type { TFunction } from "i18next";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { usePluginProfiles } from "@/components/plugins/access/use-plugin-profiles";
 import { findPermission } from "@/components/plugins/plugin-permissions";
-import { TONE_COLOR } from "@/components/plugins/plugin-status";
 import {
   EXTERNAL_PLUGINS_BLOCKED_EVENT,
   externalPluginBlockedQueryKey,
@@ -14,7 +14,6 @@ import {
 import type { ExternalPluginActivity } from "@/types/generated/ExternalPluginActivity";
 import type { ExternalPluginBlockedEvent } from "@/types/generated/ExternalPluginBlockedEvent";
 import type { ExternalPluginSummary } from "@/types/generated/ExternalPluginSummary";
-import { PageButton } from "./page-button";
 
 /** The newest request DMM refused for this plugin, until dismissed. Stored in
  * the query cache so it survives remounts and can be seeded directly. */
@@ -123,7 +122,7 @@ type BlockedToastProps = {
   onReviewAccess: () => void;
 };
 
-/** Anchored to the bottom right of the plugin's content area. */
+/** Shown only while the plugin's page is open. The request comes back with the page until it is answered. */
 export const BlockedToast = ({
   plugin,
   activity,
@@ -133,33 +132,34 @@ export const BlockedToast = ({
   const { t } = useTranslation();
   const { findProfileName } = usePluginProfiles();
   const profileName = (folder: string) => findProfileName(folder) ?? folder;
-  return (
-    <div
-      className='absolute right-6 bottom-6 z-20 flex w-[400px] max-w-[calc(100%-48px)] flex-col gap-2.5 rounded-[12px] bg-card p-4 shadow-[0px_8px_24px_#00000080] ring-1 ring-[#F8717140] ring-inset'
-      role='alert'>
-      <div className='flex items-center gap-2.5'>
-        <ShieldWarningIcon color={TONE_COLOR.danger} size={16} />
-        <span className='font-semibold text-[14px] text-foreground leading-[normal]'>
-          {t("plugins.page.blocked.title")}
-        </span>
-        <span className='h-px flex-1' />
-        <button
-          aria-label={t("plugins.page.blocked.dismiss")}
-          className='cursor-pointer rounded-sm text-muted-foreground hover:text-foreground'
-          onClick={onDismiss}
-          type='button'>
-          <XIcon size={14} />
-        </button>
-      </div>
-      <p className='text-[13px] text-muted-foreground leading-[19px]'>
-        {describeBlocked(t, plugin, activity, profileName)}
-      </p>
-      <div className='flex gap-2'>
-        <PageButton onClick={onReviewAccess} variant='outline'>
-          <KeyIcon />
-          {t("plugins.page.blocked.review")}
-        </PageButton>
-      </div>
-    </div>
-  );
+  const id = `plugin-blocked:${plugin.id}`;
+  const title = t("plugins.page.blocked.title");
+  const description = describeBlocked(t, plugin, activity, profileName);
+  const reviewLabel = t("plugins.page.blocked.review");
+  const handlers = useRef({ onDismiss, onReviewAccess });
+  handlers.current = { onDismiss, onReviewAccess };
+
+  useEffect(() => {
+    // Leaving the page closes the toast too, which is not the user's answer.
+    let onPage = true;
+    toast.warning(title, {
+      id,
+      description,
+      duration: Number.POSITIVE_INFINITY,
+      icon: <ShieldWarningIcon />,
+      action: {
+        label: reviewLabel,
+        onClick: () => handlers.current.onReviewAccess(),
+      },
+      onDismiss: () => {
+        if (onPage) handlers.current.onDismiss();
+      },
+    });
+    return () => {
+      onPage = false;
+      toast.dismiss(id);
+    };
+  }, [id, title, description, reviewLabel]);
+
+  return null;
 };

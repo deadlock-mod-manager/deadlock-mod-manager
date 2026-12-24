@@ -232,7 +232,7 @@ const main = async () => {
     return;
   }
 
-  const started = spawn("pnpm", ["dev:cdp"], {
+  const started = spawn("pnpm", ["--workspace-root", "desktop:dev"], {
     cwd: DESKTOP_DIR,
     stdio: "inherit",
     shell: true,

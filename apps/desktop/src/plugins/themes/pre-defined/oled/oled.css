@@ -20,7 +20,6 @@
   --border: 0 0% 18%;
   --input: 0 0% 24%;
   --ring: var(--oled-highlight, 42 45% 72%);
-  --toast-background: 0 0% 6%;
   --sidebar-background: 0 0% 0%;
   --sidebar-foreground: 0 0% 88%;
   --sidebar-primary: var(--oled-accent, 42 45% 72%);

@@ -9,7 +9,7 @@ pub(super) fn unavailable_new_hero(
   name: &str,
   reference: &Reference,
 ) -> bool {
-  row(&table.base_root, name).is_none()
+  row(&table.base.root, name).is_none()
     && table.file_path == HEROES_VDATA_PATH
     && !reference.inheritance
     && reference.table == ABILITIES_PATH
@@ -47,7 +47,7 @@ pub(super) fn restore(
   if reference.inheritance {
     return Ok(false);
   }
-  let Some(current) = row(&table.base_root, name) else {
+  let Some(current) = row(&table.base.root, name) else {
     return Ok(false);
   };
   let Some(authored) = row(&merged.root, name) else {
@@ -69,7 +69,7 @@ pub(super) fn restore(
   let Some(authored_encoding) = merged.encoding.get(name) else {
     return Ok(false);
   };
-  let Some(current_encoding) = table.base_encoding.get(name) else {
+  let Some(current_encoding) = table.base.encoding.get(name) else {
     return Ok(false);
   };
   let mut value = authored.clone();

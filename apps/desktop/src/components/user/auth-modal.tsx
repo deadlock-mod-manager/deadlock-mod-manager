@@ -9,7 +9,6 @@ import {
 } from "@deadlock-mods/ui/components/dialog";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   ExternalLinkIcon,
   LoaderIcon,
@@ -18,6 +17,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useAuth, oidcListenerManager } from "@/hooks/use-auth";
 import { initiateOIDCLogin } from "@/lib/auth/oidc";
 import { cn } from "@/lib/utils";
@@ -45,6 +45,7 @@ const AuthModal = ({
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState<AuthStep>("idle");
   const [code, setCode] = useState("");
+  const [codeMissing, setCodeMissing] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleClose = () => {
@@ -54,6 +55,7 @@ const AuthModal = ({
     setIsOpen(false);
     setStep("idle");
     setCode("");
+    setCodeMissing(false);
   };
 
   const exchangeCodeMutation = useMutation({
@@ -93,7 +95,7 @@ const AuthModal = ({
 
   const handleCodeSubmit = () => {
     if (!code.trim()) {
-      toast.error(t("auth.pleaseEnterCode"));
+      setCodeMissing(true);
       return;
     }
 
@@ -168,7 +170,14 @@ const AuthModal = ({
                     id='auth-code'
                     placeholder={t("auth.pasteCodePlaceholder")}
                     value={code}
-                    onChange={(e) => setCode(e.target.value)}
+                    aria-describedby={
+                      codeMissing ? "auth-code-error" : undefined
+                    }
+                    aria-invalid={codeMissing}
+                    onChange={(e) => {
+                      setCode(e.target.value);
+                      setCodeMissing(false);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         handleCodeSubmit();
@@ -176,6 +185,12 @@ const AuthModal = ({
                     }}
                     autoFocus
                   />
+                  {codeMissing && (
+                    <InlineMessage
+                      id='auth-code-error'
+                      title={t("auth.pleaseEnterCode")}
+                    />
+                  )}
                 </div>
               </div>
               <DialogFooter>

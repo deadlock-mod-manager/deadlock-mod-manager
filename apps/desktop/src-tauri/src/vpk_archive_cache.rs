@@ -14,10 +14,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use source2_model::vpk_extract::VpkArchive;
 
 use crate::errors::Error;
+use crate::idle_release::IdleRelease;
 
 /// Identity of a cached archive: where it is, plus what it looked like when it
 /// was opened.
@@ -40,6 +42,10 @@ fn cache() -> &'static Cache {
   static CACHE: OnceLock<Cache> = OnceLock::new();
   CACHE.get_or_init(|| Mutex::new(Vec::new()))
 }
+
+/// Covers for library mods and the live bridge open the base pak too, and
+/// nothing in the app marks the end of their work.
+static IDLE: IdleRelease = IdleRelease::new(Duration::from_secs(120), release_idle_archives);
 
 /// Bumped on every clear. An archive whose open started before that clear is
 /// not put back into the cache when the parse finishes.
@@ -81,6 +87,7 @@ pub(crate) fn open_archive(path: &Path, overlay: Option<&Path>) -> Result<Arc<Vp
       .lock()
       .map_err(|e| Error::InvalidInput(format!("archive cache poisoned: {e}")))?;
     if let Some((_, archive)) = cached.iter().find(|(cached_key, _)| *cached_key == key) {
+      IDLE.touch();
       return Ok(Arc::clone(archive));
     }
   }
@@ -88,6 +95,8 @@ pub(crate) fn open_archive(path: &Path, overlay: Option<&Path>) -> Result<Arc<Vp
   // Opened outside the lock: parsing the base pak takes long enough that
   // holding the mutex would serialize every other command behind it.
   let generation = CLEAR_GENERATION.load(Ordering::SeqCst);
+  // An idle release during the parse would keep the archive out of the cache.
+  IDLE.touch();
   let archive = Arc::new(
     VpkArchive::open_with_overlay(path, overlay)
       .map_err(|e| Error::InvalidInput(format!("failed to open VPK {}: {e}", path.display())))?,
@@ -112,17 +121,30 @@ fn remember(key: ArchiveKey, archive: Arc<VpkArchive>, generation: u64) -> Resul
   if cached.len() > MAX_CACHED_ARCHIVES {
     cached.remove(0);
   }
+  IDLE.touch();
   Ok(())
 }
 
 /// Forget every cached archive. Called when a skin is unloaded: a parsed pak01
-/// index is hundreds of megabytes of strings, which is not worth holding for
-/// something the user has closed.
+/// index is about 80 MB, which is not worth holding for something the user has
+/// closed.
 pub(crate) fn clear_archive_cache() {
   if let Ok(mut cached) = cache().lock() {
-    cached.clear();
-    CLEAR_GENERATION.fetch_add(1, Ordering::SeqCst);
+    clear(&mut cached);
   }
+}
+
+fn release_idle_archives() {
+  if let Ok(mut cached) = cache().lock()
+    && !IDLE.in_use()
+  {
+    clear(&mut cached);
+  }
+}
+
+fn clear(cached: &mut Vec<(ArchiveKey, Arc<VpkArchive>)>) {
+  cached.clear();
+  CLEAR_GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
 #[cfg(test)]

@@ -12,7 +12,6 @@ import {
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Progress } from "@deadlock-mods/ui/components/progress";
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   AlertTriangle,
   ArrowRight,
@@ -26,6 +25,7 @@ import {
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import {
   type ImportOutcome,
   type ImportStageProgress,
@@ -120,6 +120,9 @@ export const ImportWizardDialog = ({
   >({});
   const [manual, setManual] = useState<Record<string, string>>({});
   const [linked, setLinked] = useState<Record<string, string>>({});
+  const [rejectedLinks, setRejectedLinks] = useState<
+    Record<string, "invalidReference" | "alreadyInLibrary" | undefined>
+  >({});
   // DMM refuses to enable mods while Deadlock runs; the import then parks
   // them disabled. Say so before the user starts.
   const [gameRunning, setGameRunning] = useState(false);
@@ -162,6 +165,10 @@ export const ImportWizardDialog = ({
     setSuggestions({});
     setManual({});
     setLinked({});
+    setRejectedLinks({});
+    runImport.reset();
+    identify.reset();
+    link.reset();
     isGameRunning()
       .then(setGameRunning)
       .catch(() => setGameRunning(false));
@@ -213,12 +220,7 @@ export const ImportWizardDialog = ({
           setStep(result.unrecognized.length > 0 ? "unrecognized" : "done");
           ledger.refetch();
         },
-        onError: (error) => {
-          toast.error(
-            t("interchange.importFailed", { error: getErrorMessage(error) }),
-          );
-          setStep("contents");
-        },
+        onError: () => setStep("contents"),
       },
     );
   };
@@ -232,30 +234,28 @@ export const ImportWizardDialog = ({
             ...current,
             ...Object.fromEntries(results.map((r) => [r.modId, r])),
           }));
-          const found = results.filter((r) => r.remoteId).length;
-          toast.info(t("interchange.analyzeResult", { count: found }));
         },
-        onError: (error) => toast.error(getErrorMessage(error)),
       },
     );
 
+  const clearRejectedLink = (modId: string) =>
+    setRejectedLinks((current) => ({ ...current, [modId]: undefined }));
+
   const linkMod = (mod: UnrecognizedMod, target: string | null) => {
-    if (!target) {
-      toast.error(t("interchange.invalidReference"));
+    link.reset();
+    if (!target || isRemoteIdInLibrary(target)) {
+      setRejectedLinks((current) => ({
+        ...current,
+        [mod.modId]: target ? "alreadyInLibrary" : "invalidReference",
+      }));
       return;
     }
-    if (isRemoteIdInLibrary(target)) {
-      toast.error(t("interchange.alreadyInLibrary"));
-      return;
-    }
+    clearRejectedLink(mod.modId);
     link.mutate(
       { from: mod.modId, to: target },
       {
-        onSuccess: ({ name: linkedName }) => {
-          setLinked((current) => ({ ...current, [mod.modId]: linkedName }));
-          toast.success(t("interchange.linked", { name: linkedName }));
-        },
-        onError: (error) => toast.error(getErrorMessage(error)),
+        onSuccess: ({ name: linkedName }) =>
+          setLinked((current) => ({ ...current, [mod.modId]: linkedName })),
       },
     );
   };
@@ -555,6 +555,13 @@ export const ImportWizardDialog = ({
           </ScrollArea>
         )}
 
+        {step === "contents" && runImport.isError && (
+          <InlineMessage
+            description={getErrorMessage(runImport.error)}
+            title={t("interchange.importError")}
+          />
+        )}
+
         {step === "importing" && (
           <div className='space-y-3 py-4' data-testid='interchange-progress'>
             <Progress value={percent} />
@@ -589,10 +596,20 @@ export const ImportWizardDialog = ({
                   {t("interchange.analyze")}
                 </Button>
               </div>
+              {identify.isError && (
+                <InlineMessage
+                  description={getErrorMessage(identify.error)}
+                  title={t("interchange.analyzeFailed")}
+                />
+              )}
               <ul className='divide-y rounded-lg border'>
                 {pending.map((mod) => {
                   const suggestion = suggestions[mod.modId];
                   const done = linked[mod.modId];
+                  const rejected = rejectedLinks[mod.modId];
+                  const linkFailed =
+                    link.isError && link.variables.from === mod.modId;
+                  const linkErrorId = `interchange-link-error-${mod.modId}`;
                   return (
                     <li
                       className='space-y-2 px-3 py-2'
@@ -634,14 +651,19 @@ export const ImportWizardDialog = ({
                       {!done && (
                         <div className='flex gap-2'>
                           <Input
+                            aria-describedby={
+                              rejected || linkFailed ? linkErrorId : undefined
+                            }
+                            aria-invalid={!!rejected}
                             className='h-8'
                             data-testid='interchange-link-input'
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              clearRejectedLink(mod.modId);
                               setManual((m) => ({
                                 ...m,
                                 [mod.modId]: e.target.value,
-                              }))
-                            }
+                              }));
+                            }}
                             placeholder={t("interchange.linkPlaceholder")}
                             value={manual[mod.modId] ?? ""}
                           />
@@ -661,6 +683,19 @@ export const ImportWizardDialog = ({
                             {t("interchange.link")}
                           </Button>
                         </div>
+                      )}
+                      {!done && rejected && (
+                        <InlineMessage
+                          id={linkErrorId}
+                          title={t(`interchange.${rejected}`)}
+                        />
+                      )}
+                      {linkFailed && (
+                        <InlineMessage
+                          description={getErrorMessage(link.error)}
+                          id={linkErrorId}
+                          title={t("interchange.linkFailed")}
+                        />
                       )}
                     </li>
                   );

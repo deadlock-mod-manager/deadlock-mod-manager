@@ -5,7 +5,7 @@ description: Verify desktop UI, IPC and file changes in the running CEF dev app 
 
 # Verify the desktop app
 
-Read the [feature index](features/README.md) and the matching recipe. The user starts the dev app with `pnpm desktop:dev:cdp`. Never start or restart their server. Ordinary dev and release builds have no CDP endpoint.
+Read the [feature index](features/README.md) and the matching recipe. The user starts the dev app with `pnpm desktop:dev`, which enables CDP. Never start or restart their server.
 
 CDP gives other local processes unauthenticated access to the app and its IPC. Use it only on a trusted machine for the duration of verification. This dev instance uses the user's real game files and library. Agree on any changes to their data first. Only one agent may drive it at a time. Finish edits before testing because hot reload interrupts operations.
 

@@ -3,7 +3,6 @@ import {
   UnauthorizedError,
 } from "@deadlock-mods/common/client-errors";
 import type { LoadoutMod, ModDto, Squad } from "@deadlock-mods/shared";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { invoke } from "@tauri-apps/api/core";
 import { queueModDownload } from "@/hooks/use-download";
 import type {
@@ -23,6 +22,7 @@ import i18n from "@/lib/i18n";
 import { launchHoldsReception, useLaunchProgress } from "@/lib/launch-progress";
 import { createLogger } from "@/lib/logger";
 import { REFETCH_INTERVAL_SQUADS } from "@/lib/query-constants";
+import { modStateToastId } from "@/lib/mods/mod-state-toast-id";
 import { dependentsOf } from "@/lib/mods/silent-file-tree";
 import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { type State, usePersistedStore } from "@/lib/store";
@@ -38,6 +38,7 @@ import {
 } from "@/types/mods";
 import type { ProfileId } from "@/types/profiles";
 import { activeSyncServerUrl } from "./active-sync-server";
+import { askAboutOffers } from "./asked-offers";
 import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { type CyclePolicy, cyclePolicy, mayTouchNow } from "./cycle-policy";
 import {
@@ -66,6 +67,7 @@ import { offeredAtLaunch, skinsAwaitingDownload } from "./launch-missing-skins";
 import { memberLabel } from "./member-label";
 import { squadOffers } from "./offers";
 import { applyOwnSkinPicks, releaseHeldOffers } from "./own-skin-picks";
+import { warnAboutOwnSkin } from "./own-skin-warning";
 import { mayTouchProfile } from "./profile-gate";
 import {
   acceptedProposals,
@@ -78,7 +80,6 @@ import {
   settleKeptHeroProposals,
   settleProposal,
   settleWithdrawnProposals,
-  showProposalToast,
   unlistProposals,
 } from "./proposals";
 import { hasSquadWork, sameRecord } from "./provenance";
@@ -417,6 +418,7 @@ const draftOf = (
   remoteId: mod.remoteId,
   memberName: memberNameOf(context, memberId),
   modName: context.catalog.get(mod.remoteId)?.name ?? mod.remoteId,
+  mod: context.catalog.get(mod.remoteId) ?? findMod(mod.remoteId),
   replacesOwnSkin,
 });
 
@@ -463,7 +465,7 @@ const reportPlan = (context: CycleContext) => {
 };
 
 /** Lists the plan's offers and announces the new ones; a launch is no time for a question, so the next cycle asks. */
-const askAboutOffers = (context: CycleContext) => {
+const announceOffers = (context: CycleContext) => {
   const drafts = context.plan.flatMap((action) =>
     action.kind === "propose"
       ? [
@@ -477,7 +479,7 @@ const askAboutOffers = (context: CycleContext) => {
         ]
       : [],
   );
-  for (const proposal of listProposals(drafts)) showProposalToast(proposal);
+  askAboutOffers(listProposals(drafts).map((proposal) => proposal.id));
 };
 
 const failedDraft = (context: CycleContext, install: InstallAction) =>
@@ -536,10 +538,13 @@ const reportEvents = (
         logger
           .withMetadata({ remoteId: event.remoteId })
           .warn("The user's own skin cannot go back on unattended");
-        toast.warning(
+        const mod = findMod(event.remoteId);
+        warnAboutOwnSkin(
           i18n.t("squads.reception.ownSkinStuckOff", {
-            mod: findMod(event.remoteId)?.name ?? event.remoteId,
+            mod: mod?.name ?? event.remoteId,
           }),
+          modStateToastId(event.remoteId),
+          mod,
         );
         break;
       }
@@ -767,7 +772,7 @@ const planAndApply = async (
     resolver: squadSkinResolver(profileFolder),
   };
   if (plan.length === 0) {
-    if (signedIn && policy.asks) askAboutOffers(context);
+    if (signedIn && policy.asks) announceOffers(context);
     return { kind: "idle", nextMatch };
   }
 
@@ -776,7 +781,7 @@ const planAndApply = async (
   const result = await executePlan(plan, executorPort(context));
   reportEvents(result.events, context);
   if (signal.aborted) return BLOCKED;
-  if (signedIn && policy.asks) askAboutOffers(context);
+  if (signedIn && policy.asks) announceOffers(context);
   return { kind: "applied", nextMatch, missing, result };
 };
 

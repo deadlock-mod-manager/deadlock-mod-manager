@@ -1,5 +1,4 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   FlaskIcon,
   LightningIcon,
@@ -9,6 +8,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { nextMatchSkinsOn } from "@/lib/next-match-skins";
@@ -43,16 +43,15 @@ export const LiveTestControls = ({ path }: { path: string }) => {
         });
 
   const start = useMutation({
-    mutationFn: () => startSkinBench(path),
+    mutationFn: startSkinBench,
+    onMutate: () => stop.reset(),
     onSuccess: (started) => {
       recordBuild(started);
       void requestReception("change");
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).warn("Could not start the skin test bench");
-      toast.error(t("skinBench.startFailed"), {
-        description: getErrorMessage(error),
-      });
     },
   });
 
@@ -61,11 +60,9 @@ export const LiveTestControls = ({ path }: { path: string }) => {
     onSuccess: () => {
       void requestReception("change");
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
       logger.withError(error).warn("Could not stop the skin test bench");
-      toast.error(t("skinBench.stopFailed"), {
-        description: getErrorMessage(error),
-      });
     },
   });
 
@@ -102,7 +99,7 @@ export const LiveTestControls = ({ path }: { path: string }) => {
               isLoading={start.isPending}
               disabled={start.isPending}
               icon={<FlaskIcon />}
-              onClick={() => start.mutate()}>
+              onClick={() => start.mutate(path)}>
               {t("modding.start")}
             </Button>
           )
@@ -115,6 +112,18 @@ export const LiveTestControls = ({ path }: { path: string }) => {
           </Button>
         )}
       </div>
+      {!following && start.error && start.variables === path && (
+        <InlineMessage
+          description={getErrorMessage(start.error)}
+          title={t("skinBench.startFailed")}
+        />
+      )}
+      {following && stop.error && (
+        <InlineMessage
+          description={getErrorMessage(stop.error)}
+          title={t("skinBench.stopFailed")}
+        />
+      )}
       {warning && (
         <div
           role='alert'

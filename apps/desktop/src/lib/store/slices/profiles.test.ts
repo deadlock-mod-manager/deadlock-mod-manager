@@ -59,6 +59,7 @@ beforeEach(() => {
   profileTestBackend.readLocalMetadata = async (id) => modFor(id);
   profileTestBackend.forgetOrphans = async (_folder, modIds) => modIds;
   profileTestBackend.listProfileFolders = async () => [];
+  profileTestBackend.gameinfoSearchPaths = ["citadel/addons/secondary"];
   profileTestBackend.switchProfile = async () => {};
   profileTestBackend.seedManifest = async () => {};
 });
@@ -96,8 +97,67 @@ it("switches the active profile and its mods in the same observable snapshot", a
   }
 });
 
-describe("profiles deleted outside the app", () => {
-  it("leaves the user in Default when the fallback switch fails", async () => {
+describe("syncing profiles with the filesystem", () => {
+  it("reports a failed folder scan and lets the user retry", async () => {
+    const store = createTestStore();
+    const { syncProfilesWithFilesystem } = store.getState();
+    profileTestBackend.listProfileFolders = async () => {
+      throw new Error("Cannot read the profiles folder");
+    };
+
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+    profileTestBackend.listProfileFolders = async () => ["secondary"];
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(store.getState().profiles[secondaryProfileId]?.folderName).toBe(
+      "secondary",
+    );
+  });
+
+  it("keeps a pending folder scan and a reinstall from changing each other's profile", async () => {
+    const store = createTestStore();
+    const folders = deferred<string[]>();
+    profileTestBackend.listProfileFolders = () => folders.promise;
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [secondaryProfileId]: profileFor("secondary", [modFor("42")]),
+      },
+      activeProfileId: secondaryProfileId,
+      localMods: [modFor("42")],
+      syncProfileEnabledMods: async () => {},
+    });
+    const {
+      openProfileReinstall,
+      startProfileReinstall,
+      closeProfileReinstall,
+      syncProfilesWithFilesystem,
+      switchToProfile,
+      deleteProfile,
+    } = store.getState();
+
+    openProfileReinstall();
+    const scan = syncProfilesWithFilesystem();
+    expect(startProfileReinstall(secondaryProfileId)).toBe(false);
+    folders.resolve(["secondary"]);
+    await scan;
+
+    expect(startProfileReinstall(secondaryProfileId)).toBe(true);
+    profileTestBackend.listProfileFolders = async () => [];
+    expect(await syncProfilesWithFilesystem()).toBe("skipped");
+    await switchToProfile(defaultProfileId);
+    expect(await deleteProfile(secondaryProfileId)).toBe("installing");
+    expect(store.getState().activeProfileId).toBe(secondaryProfileId);
+    expect(store.getState().localMods.map((mod) => mod.remoteId)).toEqual([
+      "42",
+    ]);
+
+    closeProfileReinstall();
+    await syncProfilesWithFilesystem();
+    expect(store.getState().activeProfileId).toBe(defaultProfileId);
+    expect(store.getState().profiles[secondaryProfileId]).toBeUndefined();
+  });
+
+  it("keeps Default active and retries the failed gameinfo switch until it succeeds", async () => {
     const store = createTestStore();
     const defaultMod = modFor("7");
     store.setState({
@@ -108,16 +168,82 @@ describe("profiles deleted outside the app", () => {
       activeProfileId: secondaryProfileId,
       localMods: [modFor("42")],
     });
+    let mounted: string | null = "secondary";
     profileTestBackend.switchProfile = async () => {
       throw new Error("gameinfo.gi validation failed");
     };
 
-    await store.getState().syncProfilesWithFilesystem();
+    const { syncProfilesWithFilesystem } = store.getState();
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
 
     const state = store.getState();
     expect(state.profiles[secondaryProfileId]).toBeUndefined();
     expect(state.activeProfileId).toBe(defaultProfileId);
     expect(state.localMods).toEqual([defaultMod]);
+
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+    profileTestBackend.switchProfile = async (folder) => {
+      mounted = folder;
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(mounted).toBeNull();
+    expect(store.getState().localMods).toEqual([defaultMod]);
+
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("A completed switch should not be repeated");
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+  });
+
+  it.each([
+    { source: "game launch", paths: ["citadel/addons"] },
+    {
+      source: "server join",
+      paths: ["citadel/addons/server_1", "citadel/addons"],
+    },
+  ])(
+    "skips the guarded switch when a $source already mounted Default",
+    async ({ paths }) => {
+      const store = createTestStore();
+      store.setState({ pendingDefaultProfileSwitch: true });
+      profileTestBackend.gameinfoSearchPaths = paths;
+      profileTestBackend.switchProfile = async () => {
+        throw new Error("The game is running");
+      };
+
+      const { syncProfilesWithFilesystem } = store.getState();
+      expect(await syncProfilesWithFilesystem()).toBe("synced");
+      expect(store.getState().pendingDefaultProfileSwitch).toBe(false);
+    },
+  );
+
+  it("drops the pending fallback when the user switches to another profile", async () => {
+    const store = createTestStore();
+    const other = createProfileId("other");
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [secondaryProfileId]: profileFor("secondary"),
+        [other]: profileFor("other"),
+      },
+      activeProfileId: secondaryProfileId,
+      syncProfileEnabledMods: async () => {},
+    });
+    const { syncProfilesWithFilesystem, switchToProfile } = store.getState();
+    profileTestBackend.listProfileFolders = async () => ["other"];
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("Cannot switch to Default");
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+
+    let mounted: string | null = "secondary";
+    profileTestBackend.switchProfile = async (folder) => {
+      mounted = folder;
+    };
+    await switchToProfile(other);
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(store.getState().activeProfileId).toBe(other);
+    expect(mounted).toBe("other");
   });
 });
 

@@ -64,7 +64,7 @@ Work through the list in order; each item is a file you open and edit.
 
 **Discord Rich Presence** (`packages/deadlock-discord-presence/src-rs/hero_data.rs`)
 - Live data comes from the API at runtime; the table to edit is `fallback_heroes()`, used when the API and cache are both unavailable.
-- Key = the codename the game log reports: the model dir (`patterns.rs` reads `models/heroes(_wip|_staging)?/<dir>/`). Row: display name, `hideout_rich_presence`, `hero_<class codename>`, and the portrait stem - the file name of `icon_image_small` minus `_sm.png`, which often differs from the codename (Abrams → `bull`). Use `None` while there is no portrait.
+- Key = the codename the game log reports: the model dir (`patterns.rs` reads `models/heroes(_wip|_staging)?/<dir>/`). Row: display name, `hideout_rich_presence`, and the portrait stem - the file name of `icon_image_small` minus `_sm.png`, which often differs from the codename (Abrams → `bull`). Use `None` while there is no portrait; the status then shows the Deadlock logo. Portraits are sent as links, so nothing is uploaded to the Discord application.
 - Extend `knows_the_city_never_sleeps_heroes_without_the_api` (or add a sibling test) for the new keys.
 
 **Fixtures and release notes**

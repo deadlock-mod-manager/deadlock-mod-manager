@@ -10,7 +10,6 @@ import {
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
 import { Switch } from "@deadlock-mods/ui/components/switch";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   Activity,
   Eye,
@@ -23,6 +22,9 @@ import { useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import { syncProxyConfigToBackend } from "@/lib/proxy";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -89,13 +91,9 @@ export const ProxySettings = () => {
       setProxyConfig(draft);
       await syncProxyConfigToBackend();
     },
-    onSuccess: () => {
-      toast.success(t("settings.proxySaved"));
-    },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
-      toast.error(
-        t("settings.proxySaveFailed", { error: (error as Error).message }),
-      );
+      logger.withError(error).error("Failed to save proxy settings");
     },
   });
 
@@ -108,17 +106,15 @@ export const ProxySettings = () => {
   };
 
   const testMutation = useMutation({
-    mutationFn: () =>
-      invoke<string>("test_proxy_connection", { config: draft }),
-    onSuccess: (latency) => {
-      toast.success(t("settings.proxyTestSuccess", { latency }));
-    },
+    mutationFn: (config: ProxyConfig) =>
+      invoke<string>("test_proxy_connection", { config }),
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
-      toast.error(
-        t("settings.proxyTestFailed", { error: (error as Error).message }),
-      );
+      logger.withError(error).warn("Proxy connection test failed");
     },
   });
+  // A result says nothing about settings edited since the test.
+  const isTestCurrent = testMutation.variables === draft;
 
   const status: "active" | "disabled" | "unsaved" = dirty
     ? "unsaved"
@@ -319,7 +315,7 @@ export const ProxySettings = () => {
             !validation.ok ||
             draft.host.trim().length === 0
           }
-          onClick={() => testMutation.mutate()}
+          onClick={() => testMutation.mutate(draft)}
           type='button'
           variant='secondary'>
           <Activity className='h-4 w-4' />
@@ -354,6 +350,36 @@ export const ProxySettings = () => {
               : t("common.save")}
           </Button>
         </div>
+        {isTestCurrent && testMutation.isSuccess && (
+          <InlineMessage
+            className='w-full'
+            title={t("settings.proxyTestSuccess", {
+              latency: testMutation.data,
+            })}
+            tone='note'
+          />
+        )}
+        {isTestCurrent && testMutation.isError && (
+          <InlineMessage
+            className='w-full'
+            description={getErrorMessage(testMutation.error)}
+            title={t("settings.proxyTestError")}
+          />
+        )}
+        {saveMutation.isSuccess && !dirty && (
+          <InlineMessage
+            className='w-full'
+            title={t("settings.proxySaved")}
+            tone='note'
+          />
+        )}
+        {saveMutation.isError && (
+          <InlineMessage
+            className='w-full'
+            description={getErrorMessage(saveMutation.error)}
+            title={t("settings.proxySaveError")}
+          />
+        )}
       </div>
     </div>
   );

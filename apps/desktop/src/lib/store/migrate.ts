@@ -1,4 +1,12 @@
+import type { PresencePhases } from "@deadlock-mods/deadlock-discord-presence";
 import { z } from "zod";
+import {
+  DEFAULT_PRESENCE_SETUP,
+  EMPTY_PHASE_SETTINGS,
+  EMPTY_PHASES,
+  PRESENCE_PHASE_KEYS,
+} from "@/lib/game-presence/constants";
+import { isPhaseCustomized } from "@/lib/game-presence/setup";
 import logger from "@/lib/logger";
 import { BACKUP_MODES, type BackupMode } from "@/types/backup";
 import { isPlainObject } from "./merge";
@@ -887,7 +895,60 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete state.linuxGpuOptimization;
     },
   },
+  {
+    to: 55,
+    label: "game-presence-presets",
+    apply: (state) => {
+      const phases = migratePresencePhases(state.gamePresenceTextTemplates);
+      const heroOverrides = Object.fromEntries(
+        Object.entries(
+          isPlainObject(state.gamePresenceHeroOverrides)
+            ? state.gamePresenceHeroOverrides
+            : {},
+        )
+          .map(([hero, templates]) => [hero, migratePresencePhases(templates)])
+          .filter(([, heroPhases]) => heroPhases !== null),
+      );
+      if (phases || Object.keys(heroOverrides).length > 0) {
+        const id = "my-status";
+        state.gamePresencePresets = [
+          {
+            id,
+            name: "My status",
+            setup: {
+              ...DEFAULT_PRESENCE_SETUP,
+              phases: phases ?? EMPTY_PHASES,
+              heroOverrides,
+            },
+          },
+        ];
+        state.activeGamePresencePresetId = id;
+      }
+      delete state.gamePresenceTextTemplates;
+      delete state.gamePresenceHeroOverrides;
+    },
+  },
 ];
+
+/** null when nothing was customized. */
+const migratePresencePhases = (
+  templates: MutableState[string],
+): PresencePhases | null => {
+  if (!isPlainObject(templates)) return null;
+  const phases = { ...EMPTY_PHASES };
+  for (const key of PRESENCE_PHASE_KEYS) {
+    const pair = templates[key];
+    if (!isPlainObject(pair)) continue;
+    phases[key] = {
+      ...EMPTY_PHASE_SETTINGS,
+      details: typeof pair.details === "string" ? pair.details : "",
+      state: typeof pair.state === "string" ? pair.state : "",
+    };
+  }
+  return PRESENCE_PHASE_KEYS.some((key) => isPhaseCustomized(phases[key]))
+    ? phases
+    : null;
+};
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;
 

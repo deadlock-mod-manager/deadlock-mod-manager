@@ -57,9 +57,7 @@ pub enum Error {
   GameStopFailed,
   #[error("Failed to launch game: {0}")]
   GameLaunchFailed(String),
-  #[error(
-    "Start Deadlock from the app that runs your Windows Steam; your mods are already applied"
-  )]
+  #[error("Everything is ready; start Deadlock yourself from the app you usually use")]
   LaunchFromWrapper,
   #[error("Deadlock is installed in a CrossOver bottle, but CrossOver isn't in Applications")]
   CrossOverNotFound,

@@ -2,7 +2,9 @@
 //! sounds. Models compiled before the game renamed the block keep their own
 //! bindings under the old name, which the game no longer reads.
 use super::asset_compatibility::{AssetRepair, RepairKind};
-use super::model_text::{array_items, assigned_value, field, resource_name, root_fields};
+use super::model_text::{
+  array_items, assigned_value, field, resource_name, root_fields, text_or_empty_document,
+};
 use super::{
   CompiledDataSource, Kv3Value, Resource, compiled_resource, decode_compiled_data, kv3,
   object_set_case_insensitive, resources::ResourceSnapshot, runtime_values_equal,
@@ -78,7 +80,7 @@ pub(super) fn repair(
   base: &[u8],
   resources: &ResourceSnapshot,
 ) -> Result<Option<Vec<u8>>, Error> {
-  let Ok((format, mut model, encoding)) = decode_compiled_data(source, "mod model sounds") else {
+  let Ok(decoded_source) = compiled_resource::decode(source, "mod model sounds") else {
     return Ok(None);
   };
   let Ok(decoded_current) = compiled_resource::decode(base, "current model sounds") else {
@@ -94,9 +96,10 @@ pub(super) fn repair(
   let Some(current_binding) = field(&current_fields, SETTINGS) else {
     return Ok(None);
   };
-  let Some(text) = model_text(&model) else {
+  let Some(raw_text) = model_text(&decoded_source.root) else {
     return Ok(None);
   };
+  let text = &*text_or_empty_document(raw_text, current_text);
   let Some((closing, fields)) = root_fields(text) else {
     return Ok(None);
   };
@@ -149,11 +152,18 @@ pub(super) fn repair(
     }
     references.push((id, table));
   }
+  let mut model = decoded_source.root.clone();
   let Some(Kv3Value::Object(info)) = model.get_mut("m_modelInfo") else {
     return Ok(None);
   };
   object_set_case_insensitive(info, "m_keyValueText", Kv3Value::String(updated));
-  Ok(rebuild(source, &model, &encoding, &format, &references))
+  Ok(rebuild(
+    source,
+    &model,
+    &decoded_source.encoding,
+    &decoded_source.format,
+    &references,
+  ))
 }
 
 fn rebuild(

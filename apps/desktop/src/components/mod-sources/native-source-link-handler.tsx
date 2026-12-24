@@ -9,8 +9,7 @@ import { useNavigate } from "react-router";
 import { MultiFileDownloadDialog } from "@/components/downloads/multi-file-download-dialog";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { AddModSourceDialog } from "@/components/settings/add-mod-source-dialog";
-import { queueModDownload } from "@/hooks/use-download";
-import useInstall from "@/hooks/use-install";
+import { useLinkedModInstall } from "@/hooks/use-linked-mod-install";
 import type { ModEntryPoint } from "@/lib/analytics/schema";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
@@ -22,15 +21,18 @@ import {
   setNativeSourceEnabled,
   toNativeModDto,
 } from "@/lib/mod-sources";
+import { createModToast } from "@/lib/mods/mod-toast";
 import {
   linkedComponentIds,
   nativeComponentDownloads,
 } from "@/lib/mods/native-update-selection";
 import {
   finishOneClickInstall,
+  oneClickToastId,
   startOneClickInstall,
 } from "@/lib/one-click-installs";
 import { usePersistedStore } from "@/lib/store";
+import { findLocalMod } from "@/lib/store/selectors";
 import type { NativeSourceLink } from "@/types/generated/NativeSourceLink";
 import type { NativeSourceMod } from "@/types/generated/NativeSourceMod";
 import type { NativeSourceSummary } from "@/types/generated/NativeSourceSummary";
@@ -58,7 +60,7 @@ export const NativeSourceLinkHandler = () => {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
-  const { install } = useInstall();
+  const downloadAndInstall = useLinkedModInstall();
   const [adding, setAdding] = useState<AddRequest | null>(null);
   const [choosing, setChoosing] = useState<NativeSourceMod | null>(null);
 
@@ -67,70 +69,24 @@ export const NativeSourceLinkHandler = () => {
       setAdding({ ...request, resolve }),
     );
 
-  const installDownloaded = async (remoteId: string) => {
-    const { localMods, setModStatus, setInstalledVpks } =
-      usePersistedStore.getState();
-    const localMod = localMods.find((mod) => mod.remoteId === remoteId);
-    if (!localMod) {
-      finishOneClickInstall(remoteId);
-      return;
-    }
-    await install(localMod, {
-      analyticsEntryPoint: ENTRY_POINT,
-      onStart: (mod) => setModStatus(mod.remoteId, ModStatus.Installing),
-      onComplete: (mod, result) => {
-        setModStatus(mod.remoteId, ModStatus.Installed);
-        setInstalledVpks(mod.remoteId, result.installed_vpks, result.file_tree);
-        toast.success(t("mods.deepLinkInstalled", { name: mod.name }));
-        finishOneClickInstall(remoteId);
-      },
-      onCancel: (mod) => {
-        setModStatus(mod.remoteId, ModStatus.Downloaded);
-        finishOneClickInstall(remoteId);
-      },
-      onError: (mod, error) => {
-        setModStatus(mod.remoteId, ModStatus.Downloaded);
-        toast.error(
-          t("mods.deepLinkInstallError", {
-            name: mod.name,
-            message: error.message,
-          }),
-        );
-        finishOneClickInstall(remoteId);
-      },
-    });
-  };
-
-  const downloadAndInstall = async (
+  const downloadRecord = (
     { source, listing, remoteId }: NativeSourceMod,
-    selected: ModDownloadItem[],
+    selectedFiles: ModDownloadItem[],
     componentIds?: string[],
   ) => {
     const mod = toNativeModDto(source, listing, remoteId);
-    toast.success(t("mods.deepLinkStarting"));
-    await queueModDownload(
-      componentIds ? { ...mod, source: { ...mod.source, componentIds } } : mod,
-      selected,
-      {
-        allFiles: nativeModDownloads(source, listing),
-        profileFolder:
-          usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
-        analyticsEntryPoint: ENTRY_POINT,
-        onComplete: () => void installDownloaded(remoteId),
-        onError: (error) => {
-          toast.error(
-            t("downloads.downloadError", {
-              name: mod.name,
-              message: error.message,
-            }),
-          );
-          finishOneClickInstall(remoteId);
-        },
-      },
-    );
+    downloadAndInstall({
+      slug: remoteId,
+      mod: componentIds
+        ? { ...mod, source: { ...mod.source, componentIds } }
+        : mod,
+      selectedFiles,
+      allFiles: nativeModDownloads(source, listing),
+      entryPoint: ENTRY_POINT,
+    });
   };
 
-  const installRecord = async (
+  const installRecord = (
     record: NativeSourceMod,
     artifactId: string | null,
   ) => {
@@ -138,11 +94,24 @@ export const NativeSourceLinkHandler = () => {
     if (!startOneClickInstall(remoteId, ENTRY_POINT)) return;
     navigate(`/mods/${remoteId}`);
 
-    const inLibrary = usePersistedStore
-      .getState()
-      .localMods.some((mod) => mod.remoteId === remoteId);
-    if (inLibrary) {
-      toast.info(t("mods.deepLinkAlreadyInstalled", { name: listing.title }));
+    const libraryMod = findLocalMod(
+      usePersistedStore.getState().localMods,
+      remoteId,
+    );
+    if (libraryMod) {
+      const installed = libraryMod.status === ModStatus.Installed;
+      createModToast(
+        oneClickToastId(remoteId),
+        libraryMod,
+        installed ? "on" : "off",
+      ).notice(
+        t(
+          installed
+            ? "mods.deepLinkAlreadyInstalled"
+            : "mods.installToast.inLibrary",
+          { name: listing.title },
+        ),
+      );
       finishOneClickInstall(remoteId);
       return;
     }
@@ -152,7 +121,7 @@ export const NativeSourceLinkHandler = () => {
     if (release?.installation.mode === "components") {
       const componentIds = linkedComponentIds(release.installation, artifactId);
       if (componentIds) {
-        await downloadAndInstall(
+        downloadRecord(
           record,
           nativeComponentDownloads(release.installation, componentIds, files),
           componentIds,
@@ -172,7 +141,7 @@ export const NativeSourceLinkHandler = () => {
           ? files
           : null;
     if (selected) {
-      await downloadAndInstall(record, selected);
+      downloadRecord(record, selected);
     } else {
       setChoosing(record);
     }
@@ -213,7 +182,7 @@ export const NativeSourceLinkHandler = () => {
       throw new ProviderError("The linked source could not be found");
     }
     try {
-      await installRecord(target.record, link.artifactId);
+      installRecord(target.record, link.artifactId);
     } catch (error) {
       finishOneClickInstall(target.record.remoteId);
       throw error;
@@ -309,7 +278,7 @@ export const NativeSourceLinkHandler = () => {
             components={{
               installation: release.installation,
               onConfirm: async (componentIds) => {
-                await downloadAndInstall(
+                downloadRecord(
                   choosing,
                   nativeComponentDownloads(
                     release.installation,
@@ -334,7 +303,7 @@ export const NativeSourceLinkHandler = () => {
             onClose={closeChoice}
             onDownload={(selected) => {
               setChoosing(null);
-              void downloadAndInstall(choosing, selected);
+              downloadRecord(choosing, selected);
             }}
           />
         ))}

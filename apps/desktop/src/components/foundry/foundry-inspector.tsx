@@ -1,6 +1,6 @@
 import { ScrollArea } from "@deadlock-mods/ui/components/scroll-area";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
+  CheckIcon,
   CircleHalfIcon,
   CopyIcon,
   CubeIcon,
@@ -10,6 +10,8 @@ import {
 } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import type {
   FoundryCategory,
   FoundryEntry,
@@ -43,6 +45,7 @@ const allEntries = (manifest: FoundryManifest): FoundryEntry[] => [
  */
 export const FoundryInspector = () => {
   const { t } = useTranslation();
+  const { copy, copied, failed, source } = useCopyToClipboard();
   const {
     manifest,
     selectedEntryPath,
@@ -103,12 +106,10 @@ export const FoundryInspector = () => {
         })
       : null;
 
-  const copyPath = () => {
-    navigator.clipboard
-      .writeText(selected.path)
-      .then(() => toast.success(t("foundry.inspector.pathCopied")))
-      .catch(() => undefined);
-  };
+  const pathCopied = copied && source === selected.path;
+  const copyLabel = t(
+    pathCopied ? "foundry.inspector.pathCopied" : "foundry.inspector.copyPath",
+  );
 
   return (
     <ScrollArea className='h-full'>
@@ -136,14 +137,21 @@ export const FoundryInspector = () => {
             {selected.path}
           </p>
           <button
-            aria-label={t("foundry.inspector.copyPath")}
+            aria-label={copyLabel}
             className='mt-px text-muted-foreground transition-colors hover:text-foreground'
-            onClick={copyPath}
-            title={t("foundry.inspector.copyPath")}
+            onClick={() => copy(selected.path)}
+            title={copyLabel}
             type='button'>
-            <CopyIcon className='h-[13px] w-[13px]' />
+            {pathCopied ? (
+              <CheckIcon className='h-[13px] w-[13px]' />
+            ) : (
+              <CopyIcon className='h-[13px] w-[13px]' />
+            )}
           </button>
         </div>
+        {failed && source === selected.path && (
+          <InlineMessage className='text-xs' title={t("common.copyFailed")} />
+        )}
       </div>
       <FoundryEditorControls entry={selected} />
     </ScrollArea>

@@ -9,12 +9,12 @@ import {
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
 import { Progress } from "@deadlock-mods/ui/components/progress";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { CheckCircle, FolderOpen, Upload } from "@deadlock-mods/ui/icons";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import {
   type ExportSelection,
   useExportInterchangeBundle,
@@ -50,12 +50,14 @@ export const ExportDialog = ({ open, onOpenChange }: ExportDialogProps) => {
   const [progress, setProgress] = useState<InterchangeProgress | null>(null);
   const [report, setReport] = useState<InterchangeExportReport | null>(null);
 
+  const { reset: resetExport } = exportBundle;
   useEffect(() => {
     if (open) {
       setReport(null);
       setProgress(null);
+      resetExport();
     }
-  }, [open]);
+  }, [open, resetExport]);
 
   const run = async () => {
     const destination = await openDialog({
@@ -66,13 +68,7 @@ export const ExportDialog = ({ open, onOpenChange }: ExportDialogProps) => {
     if (typeof destination !== "string") return;
     exportBundle.mutate(
       { destinationDir: destination, selection, onProgress: setProgress },
-      {
-        onSuccess: setReport,
-        onError: (error) =>
-          toast.error(
-            t("interchange.exportFailed", { error: getErrorMessage(error) }),
-          ),
-      },
+      { onSuccess: setReport },
     );
   };
 
@@ -186,6 +182,13 @@ export const ExportDialog = ({ open, onOpenChange }: ExportDialogProps) => {
               </ul>
             )}
           </div>
+        )}
+
+        {exportBundle.isError && (
+          <InlineMessage
+            description={getErrorMessage(exportBundle.error)}
+            title={t("interchange.exportError")}
+          />
         )}
 
         <DialogFooter className='gap-2'>

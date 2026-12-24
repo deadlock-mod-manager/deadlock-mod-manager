@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { platform } from "@tauri-apps/plugin-os";
 import { useTranslation } from "react-i18next";
@@ -21,12 +20,18 @@ export const TrayToggles = () => {
     },
     onError: (error) => {
       logger.withError(error).error("Failed to sync the tray settings");
-      toast.error(t("settings.traySyncFailed"));
     },
   });
 
   const update = (change: Partial<TrayBehavior>) =>
     toggleMutation.mutate({ minimizeToTray, closeToTray, ...change });
+
+  // The switches are off limits while a change is saved, so whatever the failed
+  // request and the store disagree on is the switch that was changed.
+  const errorFor = (setting: keyof TrayBehavior, saved: boolean) =>
+    toggleMutation.isError && toggleMutation.variables[setting] !== saved
+      ? t("settings.traySyncFailed")
+      : undefined;
 
   // The Linux build has no tray, see tray_linux.rs
   if (platform() === "linux") return null;
@@ -37,6 +42,7 @@ export const TrayToggles = () => {
         checked={minimizeToTray}
         description={t("settings.minimizeToTrayDescription")}
         disabled={toggleMutation.isPending}
+        error={errorFor("minimizeToTray", minimizeToTray)}
         id='toggle-setting-minimize-to-tray'
         onCheckedChange={(enabled) => update({ minimizeToTray: enabled })}
         title={t("settings.minimizeToTray")}
@@ -45,6 +51,7 @@ export const TrayToggles = () => {
         checked={closeToTray}
         description={t("settings.closeToTrayDescription")}
         disabled={toggleMutation.isPending}
+        error={errorFor("closeToTray", closeToTray)}
         id='toggle-setting-close-to-tray'
         onCheckedChange={(enabled) => update({ closeToTray: enabled })}
         title={t("settings.closeToTray")}

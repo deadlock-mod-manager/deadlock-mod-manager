@@ -10,7 +10,6 @@ import {
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
 import { Separator } from "@deadlock-mods/ui/components/separator";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,12 +17,15 @@ import {
   Flag,
   RefreshCw,
 } from "@deadlock-mods/ui/icons";
+import { useMutation } from "@tanstack/react-query";
 import { openUrl as openExternal } from "@tauri-apps/plugin-opener";
 import { format } from "date-fns";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { useCreateReport } from "@/hooks/use-create-report";
 import { useHardwareId } from "@/hooks/use-hardware-id";
+import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { gameBananaIssuesUrl } from "@/lib/mods/submission-ref";
 import type { LocalMod } from "@/types/mods";
@@ -50,48 +52,44 @@ export const BrokenModDialog = ({
 }: BrokenModDialogProps) => {
   const { t } = useTranslation();
   const { hardwareId } = useHardwareId();
-  const { mutate: createReport, isPending } = useCreateReport();
+  const report = useCreateReport();
+  const { isPending } = report;
+  const openIssues = useMutation({
+    mutationFn: (url: string) => openExternal(url),
+    meta: { skipGlobalErrorHandler: true },
+    onError: (error) => {
+      logger.withError(error).error("Failed to open GameBanana issues");
+    },
+  });
   const [step, setStep] = useState<DialogStep>("gate");
 
   const isInstalled = localMod?.status === ModStatus.Installed;
   const issuesUrl = gameBananaIssuesUrl(mod.remoteId);
+  const reportFailed = report.isError || report.data?.status === "error";
+  const failureReason = report.isError
+    ? getErrorMessage(report.error)
+    : report.data?.error;
 
   const handleClose = () => {
     if (isPending) return;
     setStep("gate");
+    report.reset();
+    openIssues.reset();
     onOpenChange(false);
   };
 
   const handleSubmitBroken = () => {
-    createReport(
+    report.mutate(
       {
         modId: mod.remoteId,
         reporterHardwareId: hardwareId || undefined,
       },
       {
         onSuccess: (response) => {
-          if (response.status === "success") {
-            setStep("submitted");
-            toast.success(t("reports.reportSubmitted"));
-          } else {
-            toast.error(response.error || t("reports.reportFailed"));
-          }
-        },
-        onError: () => {
-          toast.error(t("reports.reportFailed"));
+          if (response.status === "success") setStep("submitted");
         },
       },
     );
-  };
-
-  const handleOpenGameBananaIssues = async () => {
-    if (!issuesUrl) return;
-    try {
-      await openExternal(issuesUrl);
-    } catch (error) {
-      logger.withError(error).error("Failed to open GameBanana issues");
-      toast.error(t("notifications.failedToOpenForumPost"));
-    }
   };
 
   const handleUpdate = () => {
@@ -126,9 +124,12 @@ export const BrokenModDialog = ({
                   variant='outline'
                   className='w-full justify-start'
                   icon={<ExternalLink className='h-4 w-4' />}
-                  onClick={handleOpenGameBananaIssues}>
+                  onClick={() => openIssues.mutate(issuesUrl)}>
                   {t("reports.openGameBananaIssues")}
                 </Button>
+                {openIssues.isError && (
+                  <InlineMessage title={t("reports.openIssuesFailed")} />
+                )}
               </div>
             </>
           )}
@@ -237,6 +238,12 @@ export const BrokenModDialog = ({
             <p className='text-sm text-muted-foreground'>
               {t("reports.confirmBrokenDescription")}
             </p>
+            {reportFailed && (
+              <InlineMessage
+                description={failureReason}
+                title={t("reports.reportFailed")}
+              />
+            )}
           </div>
 
           <DialogFooter className='flex gap-2 sm:justify-between'>

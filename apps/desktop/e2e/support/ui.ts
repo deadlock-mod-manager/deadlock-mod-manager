@@ -4,6 +4,21 @@ import { $, browser, expect } from "@wdio/globals";
 import type { ChainablePromiseElement } from "webdriverio";
 import { step } from "./evidence";
 
+// ChromeDriver attaches after CEF starts, without its window automation extension.
+export const resizeWindow = async (width: number) => {
+  await browser.execute(
+    (targetWidth: number) =>
+      window["__TAURI_INTERNALS__"].invoke("plugin:window|set_size", {
+        label: "main",
+        value: { Logical: { width: targetWidth, height: 800 } },
+      }),
+    width,
+  );
+  await browser.waitUntil(
+    async () => (await browser.execute(() => window.innerWidth)) === width,
+  );
+};
+
 export const captureView = async (world: string, name: string) => {
   await browser.waitUntil(() =>
     browser.execute(() =>
@@ -36,6 +51,9 @@ export const navigate = (
     await link.click();
     await expect(browser).toHaveUrl(expect.stringContaining(`/${destination}`));
   });
+/** The Library stays mounted behind the Store and shows the same titles. */
+export const storeCard = (name: string) =>
+  `[aria-busy="false"] [title="${name}"]`;
 export const reveal = async (
   element: ChainablePromiseElement,
 ): Promise<void> => {
@@ -43,7 +61,7 @@ export const reveal = async (
   await browser.execute(
     (node: HTMLElement) =>
       node.scrollIntoView({ block: "center", behavior: "instant" }),
-    element,
+    await element,
   );
   await browser.waitUntil(() => element.isDisplayed({ withinViewport: true }), {
     timeoutMsg: "Target did not become visible in the viewport",

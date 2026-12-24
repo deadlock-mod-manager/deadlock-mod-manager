@@ -9,7 +9,7 @@ import { applyInstalledFiles } from "../support/catalog-actions";
 import { step } from "../support/evidence";
 import { readCatalogState } from "../support/gamebanana-oracle";
 import { observeUntil } from "../support/observations";
-import { navigate, selectDownloads } from "../support/ui";
+import { navigate, selectDownloads, storeCard } from "../support/ui";
 import { VARIANT_MOD, VARIANTS } from "../support/variant-names-fixtures";
 import {
   assertVariantDisk,
@@ -28,7 +28,7 @@ const waitStatus = (world: string, status: string) =>
   );
 const openMod = async () => {
   await navigate("mods");
-  await $(`[title="${VARIANT_MOD.name}"]`).click();
+  await $(storeCard(VARIANT_MOD.name)).click();
 };
 const allEnabled = (version: "v1" | "v2"): VariantExpectation =>
   Object.fromEntries(

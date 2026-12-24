@@ -15,7 +15,7 @@ test("Flatpak exposes Discord IPC sockets without granting access to the full se
     expect.arrayContaining(["--socket=session-bus"]),
   );
 
-  // discord-rich-presence searches slots 0–9 and Discord's Flatpak directory.
+  // discord-rich-presence searches slots 0–9 and the folders of Discord's Flatpaks.
   const sockets = Array.from(
     { length: 10 },
     (_, slot) => `--filesystem=xdg-run/discord-ipc-${slot}`,
@@ -25,6 +25,8 @@ test("Flatpak exposes Discord IPC sockets without granting access to the full se
     expect.arrayContaining([
       ...sockets,
       "--filesystem=xdg-run/app/com.discordapp.Discord:create",
+      "--filesystem=xdg-run/app/com.discordapp.DiscordCanary:create",
+      "--filesystem=xdg-run/.flatpak/dev.vencord.Vesktop/xdg-run",
     ]),
   );
 });

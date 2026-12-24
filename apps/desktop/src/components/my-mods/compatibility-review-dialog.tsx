@@ -1,3 +1,4 @@
+import { ValidationError } from "@deadlock-mods/common/client-errors";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   Dialog,
@@ -15,16 +16,24 @@ import {
   ShieldCheck,
   Wrench,
 } from "@deadlock-mods/ui/icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RepairPlanProgressStatus } from "@/components/mod-health/repair-plan-progress";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { invokeRepairPlan } from "@/hooks/use-mod-health";
 import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import {
-  compatibilityResolutions,
   compatibilityRepairSummary,
+  compatibilityResolutions,
+  compiledDataResolutions,
+  hydrateSavedChoices,
   type LocalizationOverlayApplyResult,
 } from "@/lib/mods/compatibility";
 import { invalidateModHealth } from "@/lib/mods/mod-health-queries";
@@ -57,12 +66,16 @@ export function CompatibilityReviewDialog({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const mods = usePersistedStore((state) => state.localMods);
-  const inputs = mods.map((mod) => ({
-    id: mod.remoteId,
-    status: mod.status,
-    vpks: mod.installedVpks,
-    order: mod.installOrder,
-  }));
+  const inputs = useMemo(
+    () =>
+      mods.map((mod) => ({
+        id: mod.remoteId,
+        status: mod.status,
+        vpks: mod.installedVpks,
+        order: mod.installOrder,
+      })),
+    [mods],
+  );
   const analysis = useQuery({
     queryKey: ["mod-compatibility-analysis", profileFolder, inputs],
     queryFn: () =>
@@ -74,46 +87,76 @@ export function CompatibilityReviewDialog({
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const scope = JSON.stringify([
-    profileFolder,
-    inputs,
-    analysis.data?.reviewFingerprint,
-  ]);
+  const scope = `${profileFolder ?? ""}::${analysis.data?.reviewFingerprint ?? ""}`;
+  const savedChoices = useMemo(
+    () => (analysis.data ? hydrateSavedChoices(analysis.data) : {}),
+    [analysis.data],
+  );
   const [selection, setSelection] = useState<{
     scope: string;
     choices: Record<string, LocalizationChoice>;
-  }>({ scope, choices: {} });
-  const choices = selection.scope === scope ? selection.choices : {};
-  const resolutions = analysis.data
-    ? compatibilityResolutions(analysis.data, choices)
-    : [];
+  } | null>(null);
+  const choices =
+    selection && selection.scope === scope ? selection.choices : savedChoices;
+  // Only compiled-data conflict picks can change downstream vdata repairs and
+  // warnings; text-only conflict edits skip unnecessary IPC re-analysis.
+  const dataResolutions = useMemo(
+    () =>
+      analysis.data ? compiledDataResolutions(analysis.data, choices) : [],
+    [analysis.data, choices],
+  );
   const resolvedAnalysis = useQuery({
     queryKey: [
       "mod-compatibility-resolved-analysis",
       profileFolder,
-      inputs,
+      analysis.data?.reviewFingerprint,
       analysis.dataUpdatedAt,
-      resolutions,
+      dataResolutions,
     ],
     queryFn: () =>
-      invoke<LocalizationOverlayAnalysis>("analyze_localization_overlay", {
-        profileFolder,
-        resolutions,
-      }),
-    enabled: open && !!analysis.data && resolutions.length > 0,
+      invokeRepairPlan<LocalizationOverlayAnalysis>(
+        "analyze_localization_overlay",
+        {
+          profileFolder,
+          resolutions: dataResolutions,
+        },
+      ),
+    enabled: open && !!analysis.data && dataResolutions.length > 0,
+    placeholderData: keepPreviousData,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const review = resolutions.length > 0 ? resolvedAnalysis : analysis;
+  const matchingResolvedAnalysis =
+    resolvedAnalysis.data &&
+    analysis.data &&
+    resolvedAnalysis.data.reviewFingerprint === analysis.data.reviewFingerprint
+      ? resolvedAnalysis.data
+      : undefined;
+  const inputsChanged =
+    resolvedAnalysis.isSuccess &&
+    !resolvedAnalysis.isPlaceholderData &&
+    !matchingResolvedAnalysis;
+  const { refetch: refetchAnalysis } = analysis;
+  useEffect(() => {
+    if (inputsChanged) void refetchAnalysis();
+  }, [inputsChanged, refetchAnalysis]);
+  const activeAnalysis =
+    dataResolutions.length > 0
+      ? (matchingResolvedAnalysis ?? analysis.data)
+      : analysis.data;
   const apply = useMutation({
     mutationFn: async () => {
-      if (!review.data) return;
+      if (!activeAnalysis) {
+        throw new ValidationError(
+          "Compatibility analysis is not ready yet. Retry compatibility review.",
+        );
+      }
       return invokeRepairPlan<LocalizationOverlayApplyResult>(
         "apply_localization_overlay",
         {
           profileFolder,
-          expectedFingerprint: review.data.reviewFingerprint,
-          resolutions: compatibilityResolutions(review.data, choices),
+          expectedFingerprint: activeAnalysis.reviewFingerprint,
+          resolutions: compatibilityResolutions(activeAnalysis, choices),
         },
       );
     },
@@ -125,26 +168,44 @@ export function CompatibilityReviewDialog({
             : "myMods.compatibility.applied",
         ),
       );
-      setSelection({ scope, choices: {} });
+      setSelection(null);
       onApplied?.();
       onOpenChange(false);
     },
+    meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
-      toast.error(t("modOrdering.localization.applyFailed"), {
-        description: getErrorMessage(error),
-      });
+      logger.withError(error).error("Failed to apply the compatibility fix");
+      const message = getErrorMessage(error);
+      if (
+        message.includes("changed since compatibility review") ||
+        message.includes("changed while preparing") ||
+        message.includes("changed while writing")
+      ) {
+        setSelection(null);
+        void analysis.refetch();
+      }
     },
     onSettled: () => invalidateModHealth(queryClient),
   });
-  const modNames = new Map(mods.map((mod) => [mod.remoteId, mod.name]));
-  const repairSummary = review.data
-    ? compatibilityRepairSummary(review.data)
-    : null;
+  const modNames = useMemo(
+    () => new Map(mods.map((mod) => [mod.remoteId, mod.name])),
+    [mods],
+  );
+  const repairSummary = useMemo(
+    () => (activeAnalysis ? compatibilityRepairSummary(activeAnalysis) : null),
+    [activeAnalysis],
+  );
   const showApply = launchAfterApply || !!repairSummary?.hasChanges;
   const changeOpen = (next: boolean) => {
     if (apply.isPending) return;
-    if (!next) setSelection({ scope, choices: {} });
+    if (!next) {
+      setSelection(null);
+      apply.reset();
+    }
     onOpenChange(next);
+  };
+  const updateChoices = (nextChoices: Record<string, LocalizationChoice>) => {
+    setSelection({ scope, choices: nextChoices });
   };
 
   return (
@@ -175,7 +236,7 @@ export function CompatibilityReviewDialog({
             </p>
           ) : null}
         </DialogHeader>
-        {analysis.isFetching || review.isFetching ? (
+        {analysis.isFetching ? (
           <div className='flex flex-col gap-3 py-8'>
             <div
               role='status'
@@ -183,32 +244,58 @@ export function CompatibilityReviewDialog({
               <Loader2 aria-hidden className='size-4 animate-spin' />
               {t("myMods.compatibility.checking")}
             </div>
-            {analysis.isFetching ? <RepairPlanProgressStatus /> : null}
+            <RepairPlanProgressStatus />
           </div>
-        ) : analysis.isError || review.isError ? (
+        ) : analysis.isError ? (
           <div role='alert' className='space-y-3 py-4 text-sm'>
             <p>{t("myMods.compatibility.checkFailed")}</p>
             <p className='text-muted-foreground'>
-              {getErrorMessage(analysis.error ?? review.error)}
+              {getErrorMessage(analysis.error)}
             </p>
             <Button
               variant='outline'
               icon={<RefreshCw className='h-4 w-4' />}
-              onClick={() =>
-                analysis.isError ? analysis.refetch() : review.refetch()
-              }>
+              onClick={() => analysis.refetch()}>
               {t("myMods.compatibility.retry")}
             </Button>
           </div>
-        ) : review.data ? (
-          <LocalizationConflictReview
-            analysis={review.data}
-            choices={choices}
-            modNames={modNames}
-            onChoiceChange={(key, choice) =>
-              setSelection({ scope, choices: { ...choices, [key]: choice } })
-            }
-          />
+        ) : activeAnalysis ? (
+          <>
+            {dataResolutions.length > 0 && resolvedAnalysis.isError ? (
+              <div
+                role='alert'
+                className='flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs'>
+                <p className='text-destructive'>
+                  {getErrorMessage(resolvedAnalysis.error)}
+                </p>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  icon={<RefreshCw className='h-3.5 w-3.5' />}
+                  onClick={() => resolvedAnalysis.refetch()}>
+                  {t("myMods.compatibility.retry")}
+                </Button>
+              </div>
+            ) : dataResolutions.length > 0 && resolvedAnalysis.isFetching ? (
+              <div
+                role='status'
+                className='flex shrink-0 items-center gap-2 text-muted-foreground text-xs'>
+                <Loader2 aria-hidden className='size-3.5 animate-spin' />
+                {t("myMods.compatibility.checking")}
+              </div>
+            ) : null}
+            <LocalizationConflictReview
+              analysis={activeAnalysis}
+              choices={choices}
+              modNames={modNames}
+              onChoiceChange={(key, choice) =>
+                updateChoices({ ...choices, [key]: choice })
+              }
+              onBulkChoiceChange={(updates) =>
+                updateChoices({ ...choices, ...updates })
+              }
+            />
+          </>
         ) : null}
         {apply.isPending ? (
           <RepairPlanProgressStatus className='shrink-0 pb-1' />
@@ -217,6 +304,13 @@ export function CompatibilityReviewDialog({
           <p className='text-muted-foreground text-xs'>
             {t("myMods.compatibility.repairDestination")}
           </p>
+        ) : null}
+        {apply.isError ? (
+          <InlineMessage
+            className='shrink-0'
+            description={getErrorMessage(apply.error)}
+            title={t("modOrdering.localization.applyFailed")}
+          />
         ) : null}
         <DialogFooter className='shrink-0 border-t pt-4'>
           <Button
@@ -229,11 +323,13 @@ export function CompatibilityReviewDialog({
             <Button
               disabled={
                 !enabled ||
-                !review.data ||
+                !activeAnalysis ||
                 analysis.isFetching ||
                 analysis.isError ||
-                review.isFetching ||
-                review.isError ||
+                (dataResolutions.length > 0 &&
+                  (resolvedAnalysis.isFetching ||
+                    resolvedAnalysis.isError ||
+                    !matchingResolvedAnalysis)) ||
                 gameRunning
               }
               isLoading={apply.isPending}
