@@ -37,7 +37,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # No cargoRoot: Cargo.lock is at the repo root.
   buildAndTestSubdir = "apps/desktop";
 
-  cargoHash = "sha256-ceY4yCbreNSlJPT18BhskqsY3zvnuU3iB2DDA9B1Zyc=";
+  cargoHash = "sha256-IlIiduUC3a3l0NZhUa8lqaAq+SUe7fB+yuf1zvJmO5I=";
 
   nativeBuildInputs = [
     rustPlatform.cargoSetupHook
@@ -78,7 +78,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pnpm = pnpm_12;
     fetcherVersion = 4;
     sourceRoot = "source";
-    hash = "sha256-al/zO0OiCm4edYZEg2SvBVC5pvZXs9J+QRMBQYNvbjM=";
+    hash = "sha256-2r2xK7Gx+wi7Q/gHDrMcaqGrA7AwX0tJZuiK5lqwzoI=";
   };
 
   postPatch = ''
