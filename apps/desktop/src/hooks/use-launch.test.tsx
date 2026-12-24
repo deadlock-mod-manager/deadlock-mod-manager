@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { useLaunchFixes as UseLaunchFixes } from "@/hooks/use-launch-fixes";
 import { SQUADS_HUD_LINK } from "@/lib/constants";
 import type { SquadSkinsOutcome } from "@/lib/squads/squads-launch.types";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
@@ -50,7 +51,8 @@ const startGame = mock(async () => {
   order.push("startGame");
   return true;
 });
-const prepareModFixes = mock(async () => {
+type PrepareModFixes = ReturnType<typeof UseLaunchFixes>;
+const prepareModFixes = mock<PrepareModFixes>(async () => {
   order.push("prepareModFixes");
   return true;
 });
@@ -254,6 +256,29 @@ describe("useLaunch cancel", () => {
     expect(toastWarning.mock.calls.map(([title]) => title)).toEqual([
       "squadStatus.launch.notReady",
     ]);
+  });
+});
+
+describe("useLaunch checklist", () => {
+  it("comes back while mods are fixed after a question replaced it", async () => {
+    usePersistedStore.setState({ syncServerUrl: null });
+    budgets.push(budget(async () => ({ kind: "none" })));
+    const shown: (string | null | undefined)[] = [];
+    const record = () =>
+      shown.push(useLaunchProgress.getState().progress?.current);
+    prepareModFixes.mockImplementationOnce(
+      async (_profile, { beforeDialog, beforeFix }) => {
+        beforeDialog();
+        record();
+        beforeFix();
+        record();
+        return true;
+      },
+    );
+
+    await renderLaunch()();
+
+    expect(shown).toEqual([undefined, "fixingMods"]);
   });
 });
 

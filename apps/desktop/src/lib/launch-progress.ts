@@ -11,6 +11,7 @@ export type LaunchStep =
   | "downloadingSquadSkins"
   | "checkingSquadSkins"
   | "disablingMods"
+  | "fixingMods"
   | "verifyingMods"
   | "checkingCompatibility"
   | "mergingModData"
@@ -63,6 +64,12 @@ export const launchHoldsReception = ({
 }: Pick<LaunchProgressState, "progress" | "inFlight">): boolean =>
   progress !== null || inFlight !== null;
 
+/** Steps only some launches need, listed once they start, with the step each precedes. */
+const OCCASIONAL_STEPS = new Map<LaunchStep, LaunchStep>([
+  ["fixingMods", "verifyingMods"],
+  ["mergingModData", "writingSearchPaths"],
+]);
+
 export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   progress: null,
   cancelled: false,
@@ -105,15 +112,13 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
     set(({ progress }) => {
       if (!progress) return {};
       let steps = progress.steps;
-      if (step === "mergingModData" && !steps.includes(step)) {
-        const check = steps.indexOf("checkingCompatibility");
-        if (check === -1) return {};
-        steps = [...steps];
-        steps.splice(check + 1, 0, step);
+      if (step !== null && !steps.includes(step)) {
+        const next = OCCASIONAL_STEPS.get(step);
+        const index = next ? steps.indexOf(next) : -1;
+        if (index === -1) return {};
+        steps = [...steps.slice(0, index), step, ...steps.slice(index)];
       }
-      return step === null || steps.includes(step)
-        ? { progress: { ...progress, steps, current: step } }
-        : {};
+      return { progress: { ...progress, steps, current: step } };
     }),
   hide: () =>
     set(({ progress }) =>
