@@ -15,6 +15,7 @@ import { createModToast } from "@/lib/mods/mod-toast";
 import { showPickFilesToast } from "@/lib/mods/pick-files-toast";
 import { isNativeSourceMod } from "@/lib/mod-sources";
 import { requiresFileSelection } from "@/lib/mods/mod-variants";
+import { reportModResult } from "@/lib/report-result";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
 import { type LocalMod, ModStatus } from "@/types/mods";
@@ -138,7 +139,11 @@ export const useReinstallAction = (mod: LocalMod) => {
       switch (result.outcome) {
         case "restored":
         case "downloadedOnly":
-          modToast.succeeded(t("reinstall.success", { modName }));
+          reportModResult(
+            modToast,
+            "succeeded",
+            t("reinstall.success", { modName }),
+          );
           break;
         case "manual":
           if (needsFilePick(mod)) {
@@ -158,9 +163,12 @@ export const useReinstallAction = (mod: LocalMod) => {
             });
             break;
           }
-          modToast.failed(t("reinstall.failed", { modName }), {
-            description: result.error,
-          });
+          reportModResult(
+            modToast,
+            "failed",
+            t("reinstall.failed", { modName }),
+            { description: result.error },
+          );
           break;
       }
     } catch (error) {
@@ -171,7 +179,7 @@ export const useReinstallAction = (mod: LocalMod) => {
         modToast.dismiss();
         return;
       }
-      modToast.failed(t("reinstall.failed", { modName }), {
+      reportModResult(modToast, "failed", t("reinstall.failed", { modName }), {
         description: getErrorMessage(error),
         isOn: wasOn,
       });

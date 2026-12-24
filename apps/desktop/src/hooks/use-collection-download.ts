@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { queueModDownload } from "@/hooks/use-download";
 import { modDownloadsQueryOptions } from "@/hooks/use-mod-downloads";
+import { notifyDesktop } from "@/lib/desktop-notifications";
 import {
   DownloadAlreadyQueuedError,
   DownloadCancelledError,
@@ -43,6 +44,11 @@ export const useCollectionDownload = () => {
               allFiles: downloads,
               profileFolder,
               analyticsEntryPoint: "collection",
+              onComplete: () =>
+                notifyDesktop({
+                  title: t("downloads.downloadComplete", { name: mod.name }),
+                  afterDownloads: true,
+                }),
               onError: (error) => {
                 // Mods that failed earlier stay pending until their turn.
                 if (
@@ -52,6 +58,12 @@ export const useCollectionDownload = () => {
                   return;
                 }
                 summary.downloadFailed(mod, error.message);
+                notifyDesktop({
+                  title: t("downloads.downloadFailed", { name: mod.name }),
+                  body: error.message,
+                  failed: true,
+                  afterDownloads: true,
+                });
               },
             });
             summary.queued();

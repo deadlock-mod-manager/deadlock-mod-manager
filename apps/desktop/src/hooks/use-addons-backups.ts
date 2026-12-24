@@ -10,6 +10,7 @@ import { listen } from "@tauri-apps/api/event";
 import type { TFunction } from "i18next";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { reportResult } from "@/lib/report-result";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import type { AddonsBackup } from "@/types/backup";
@@ -84,11 +85,13 @@ export const useAddonsBackups = () => {
     mutationFn: (maxBackups: number) => createWithProgressToast(maxBackups, t),
     onSuccess: (backup) => {
       logger.withMetadata({ backup }).info("Backup created");
-      toast.success(t("settings.backupCreated"), { id: CREATE_TOAST_ID });
+      reportResult("success", t("settings.backupCreated"), {
+        id: CREATE_TOAST_ID,
+      });
     },
     onError: (error) => {
       logger.withError(error).error("Failed to create backup");
-      toast.error(t("settings.backupCreationFailed"), {
+      reportResult("error", t("settings.backupCreationFailed"), {
         id: CREATE_TOAST_ID,
         description: getErrorMessage(error),
       });

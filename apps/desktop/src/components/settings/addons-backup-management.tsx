@@ -30,6 +30,7 @@ import { useConfirm } from "@/components/providers/alert-dialog";
 import { RestoreBackupDialog } from "@/components/settings/restore-backup-dialog";
 import { SettingRow } from "@/components/settings/setting-row";
 import { useAddonsBackups } from "@/hooks/use-addons-backups";
+import { reportResult } from "@/lib/report-result";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
@@ -169,7 +170,9 @@ export const AddonsBackupManagement = () => {
           }
         }
       }
-      toast.success(t("settings.backupRestored"), { id: RESTORE_TOAST_ID });
+      reportResult("success", t("settings.backupRestored"), {
+        id: RESTORE_TOAST_ID,
+      });
       logger
         .withMetadata({ fileName: selectedBackup, strategy })
         .info("Backup restored");
@@ -179,7 +182,7 @@ export const AddonsBackupManagement = () => {
         toast.dismiss(RESTORE_TOAST_ID);
         return;
       }
-      toast.error(t("settings.backupRestoreFailed"), {
+      reportResult("error", t("settings.backupRestoreFailed"), {
         id: RESTORE_TOAST_ID,
         description: getErrorMessage(error),
       });

@@ -6,6 +6,7 @@ import type {
   MatchSyncProgress,
   MatchSyncStatus,
 } from "@/hooks/use-match-sync";
+import { reportResult } from "@/lib/report-result";
 import logger from "@/lib/logger";
 import { DEFAULT_QUOTA_LIMIT } from "@/lib/match-sync/constants";
 
@@ -37,7 +38,7 @@ const showResult = (
     return;
   }
   if (errors.length > 0) {
-    toast.error(t("matchSync.fullSync.failed"), {
+    reportResult("error", t("matchSync.fullSync.failed"), {
       id,
       description: [...new Set(errors)].join("\n"),
     });
@@ -46,12 +47,16 @@ const showResult = (
 
   const fetched = accounts.reduce((sum, account) => sum + account.fetched, 0);
   if (fetched === 0 && accounts.some((account) => account.rateLimited)) {
-    toast.warning(t("matchSync.fullSync.rateLimited"), { id });
+    reportResult("warning", t("matchSync.fullSync.rateLimited"), { id });
     return;
   }
   if (accounts.some((account) => account.quotaReached)) {
     const limit = status.accounts[0]?.quotaLimit ?? DEFAULT_QUOTA_LIMIT;
-    toast.info(t("matchSync.fullSync.doneQuota", { fetched, limit }), { id });
+    reportResult(
+      "info",
+      t("matchSync.fullSync.doneQuota", { fetched, limit }),
+      { id },
+    );
     return;
   }
   const caughtUp = status.accounts.every(
@@ -59,11 +64,13 @@ const showResult = (
       account.excluded || (account.fullSyncComplete && !account.gcUnavailable),
   );
   if (!caughtUp) {
-    toast.warning(t("matchSync.fullSync.incomplete", { fetched }), { id });
+    reportResult("warning", t("matchSync.fullSync.incomplete", { fetched }), {
+      id,
+    });
   } else if (fetched > 0) {
-    toast.success(t("matchSync.fullSync.done", { fetched }), { id });
+    reportResult("success", t("matchSync.fullSync.done", { fetched }), { id });
   } else {
-    toast.success(t("matchSync.fullSync.nothingNew"), { id });
+    reportResult("success", t("matchSync.fullSync.nothingNew"), { id });
   }
 };
 

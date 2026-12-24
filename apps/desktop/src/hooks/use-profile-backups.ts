@@ -17,6 +17,7 @@ import {
   saveProfileBackup,
 } from "@/lib/api-client";
 import { HttpError } from "@/lib/http-error";
+import { reportResult } from "@/lib/report-result";
 import logger from "@/lib/logger";
 import {
   buildProfileBackupPayload,
@@ -288,7 +289,7 @@ const useBackupProfile = () => {
           ? t("cloudBackup.conflictsSkipped", { names: conflicts.join(", ") })
           : undefined;
       if (saved === 0) {
-        toast.warning(t("cloudBackup.nothingBackedUp"), {
+        reportResult("warning", t("cloudBackup.nothingBackedUp"), {
           description: skipped,
         });
         return;
@@ -302,13 +303,13 @@ const useBackupProfile = () => {
         );
       }
       if (skipped) details.push(skipped);
-      toast.success(t("cloudBackup.backedUpAll", { count: saved }), {
+      reportResult("success", t("cloudBackup.backedUpAll", { count: saved }), {
         description: details.join(" "),
       });
     },
     onError: (error) => {
       logger.withError(error).error("Backing up all profiles failed");
-      toast.error(t("cloudBackup.backupError"));
+      reportResult("error", t("cloudBackup.backupError"));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });

@@ -124,6 +124,21 @@ beforeEach(() => {
   });
 });
 
+describe("running downloads", () => {
+  it("leaves out a paused one until it resumes", () => {
+    queue.add(request([], "first"));
+    expect(queue.hasRunning()).toBe(true);
+
+    queue.pause(modData.remoteId);
+    // The backend reports progress once more after the pause.
+    started();
+    expect(queue.hasRunning()).toBe(false);
+
+    queue.requeue(modData.remoteId);
+    expect(queue.hasRunning()).toBe(true);
+  });
+});
+
 describe("download ownership", () => {
   it("rejects a duplicate without replacing the active callbacks or attempt", () => {
     const callbacks: string[] = [];

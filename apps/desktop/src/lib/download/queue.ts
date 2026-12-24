@@ -55,6 +55,7 @@ interface PendingDownload {
   quietCancels: number;
   /** False while the download waits in the backend's queue. */
   started: boolean;
+  paused: boolean;
 }
 interface DownloadQueueDependencies {
   start: (
@@ -92,7 +93,18 @@ export class DownloadQueue {
    */
   requeue(modId: string) {
     const entry = this.pending.get(modId);
-    if (entry) entry.started = false;
+    if (entry) {
+      entry.started = false;
+      entry.paused = false;
+    }
+  }
+  pause(modId: string) {
+    const entry = this.pending.get(modId);
+    if (entry) entry.paused = true;
+  }
+  /** Whether any download is running or waiting its turn. Paused ones can stay for days. */
+  hasRunning() {
+    return [...this.pending.values()].some(({ paused }) => !paused);
   }
   isStarted(modId: string) {
     return this.pending.get(modId)?.started === true;
@@ -114,6 +126,7 @@ export class DownloadQueue {
       attempt: { finish: () => false },
       quietCancels: 0,
       started: true,
+      paused: false,
     });
   }
   /** Drops an adopted download without settling it. */
@@ -140,6 +153,7 @@ export class DownloadQueue {
         content_type: modContentType(mod),
       }),
       started: false,
+      paused: false,
     };
     this.pending.set(mod.remoteId, entry);
     this.dependencies.queue(mod, entry.attemptId).catch((error) => {

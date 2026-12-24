@@ -17,6 +17,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { createModToast } from "@/lib/mods/mod-toast";
 import { getQueuedDownloads } from "@/lib/mods/mod-variants";
 import logger from "@/lib/logger";
+import { reportModResult } from "@/lib/report-result";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod, selectStoreFilters } from "@/lib/store/selectors";
 import { type ModDownloadItem, ModStatus, type Progress } from "@/types/mods";
@@ -207,7 +208,11 @@ export const useDownload = (
         ),
       onComplete: () => {
         setIsDialogOpen(false);
-        modToast.succeeded(t("downloads.downloadComplete", { name: mod.name }));
+        reportModResult(
+          modToast,
+          "succeeded",
+          t("downloads.downloadComplete", { name: mod.name }),
+        );
       },
       onCancel: () => setIsDialogOpen(false),
       onError: (error) => {
@@ -216,9 +221,12 @@ export const useDownload = (
           toast.info(error.message);
           return;
         }
-        modToast.failed(t("downloads.downloadFailed", { name: mod.name }), {
-          description: error.message,
-        });
+        reportModResult(
+          modToast,
+          "failed",
+          t("downloads.downloadFailed", { name: mod.name }),
+          { description: error.message },
+        );
       },
     });
   };

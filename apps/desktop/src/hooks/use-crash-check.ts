@@ -4,8 +4,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { describeCrash } from "@/components/launch-health/format";
 import { useRemovePerfConfig } from "@/hooks/performance/use-perf-mutations";
 import { analytics } from "@/lib/analytics";
+import {
+  notifyDesktop,
+  withdrawDesktopNotification,
+} from "@/lib/desktop-notifications";
 import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import {
   SESSION_ENDED_EVENT,
@@ -32,6 +37,8 @@ import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { ModStatus } from "@/types/mods";
+
+const NOTIFICATION_KEY = "crash-check";
 
 const acknowledge = (sessionId: string, outcome: SessionAckOutcome) => {
   usePersistedStore.getState().markSessionAcknowledged(sessionId);
@@ -142,11 +149,14 @@ export const useCrashCheck = () => {
       setConfigTurnedOff(false);
       setModsDisabled(false);
       resetDisableMods();
+      const { title, description } = describeCrash(t, next);
+      notifyDesktop({ key: NOTIFICATION_KEY, title, body: description });
     },
-    [resetDisableMods],
+    [resetDisableMods, t],
   );
 
   const clear = useCallback(() => {
+    withdrawDesktopNotification(NOTIFICATION_KEY);
     promptRef.current = null;
     setPrompt(null);
     setPresented(false);
@@ -232,6 +242,7 @@ export const useCrashCheck = () => {
       ).then(keep),
       listen<SessionStartedEvent>(SESSION_STARTED_EVENT, (event) => {
         setRecentCrashReport(null);
+        withdrawDesktopNotification(NOTIFICATION_KEY);
         attachClientFingerprint(event.payload.sessionId);
       }).then(keep),
     ])

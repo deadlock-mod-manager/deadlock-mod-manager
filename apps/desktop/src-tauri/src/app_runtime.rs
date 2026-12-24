@@ -3,9 +3,19 @@ pub(crate) mod keyboard_focus;
 #[cfg(target_os = "linux")]
 mod nix_store;
 
+use tauri::Manager;
+
 pub type AppRuntime = tauri_runtime_cef::CefRuntime;
 
 pub type AppHandle = tauri::AppHandle<AppRuntime>;
+
+pub fn show_main_window(app: &AppHandle) {
+  if let Some(window) = app.get_webview_window("main") {
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+  }
+}
 
 /// An empty CEF window can hide the KWallet or portal prompt blocking startup.
 #[cfg(target_os = "linux")]

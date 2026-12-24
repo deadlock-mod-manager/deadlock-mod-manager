@@ -6206,6 +6206,8 @@
     "minimizeToTrayDescription": "Minimizing hides the window from the taskbar. Click the tray icon to bring it back.",
     "closeToTray": "Close to system tray",
     "closeToTrayDescription": "Closing the window keeps the mod manager running in the tray. Use Quit from the tray icon's menu to exit.",
+    "desktopNotifications": "Desktop notifications",
+    "desktopNotificationsDescription": "Get a system notification about downloads, mod updates, backups, crashes and other long tasks while the mod manager isn't the active window. While Deadlock is running, notifications wait until you close it.",
     "toastPosition": "Toast position",
     "toastPositionDescription": "Where messages appear in the window. Now: {{position}}.",
     "toastPositionSample": "Toasts show here now",
@@ -6427,6 +6429,8 @@
     "retryFailed_other": "Retry {{count}} failed mods",
     "summary": "{{restored}} of {{total}} mods restored.",
     "removedBeforeStop": "Removed, but the run stopped before reinstalling it.",
+    "notifyFinished": "Nuke & Reinstall finished",
+    "notifyStopped": "Nuke & Reinstall stopped early",
     "summaryManual_one": "{{count}} mod needs a manual file selection before installing.",
     "summaryManual_other": "{{count}} mods need a manual file selection before installing.",
     "summaryFailed_one": "{{count}} mod could not be restored.",
@@ -10484,6 +10488,15 @@
     "rowDescription": "Change the keys for navigation, launching the game and window actions.",
     "customize": "Customize",
     "done": "Done"
+  },
+  "desktopNotifications": {
+    "finished_one": "{{count}} task finished",
+    "finished_other": "{{count}} tasks finished",
+    "failed_one": "{{count}} task failed",
+    "failed_other": "{{count}} tasks failed",
+    "mixed": "{{finished}} finished, {{failed}} failed",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more"
   },
   "toasts": {
     "region": "Notifications",

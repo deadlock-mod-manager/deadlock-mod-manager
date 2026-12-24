@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { ModToastCover } from "@/components/toasts/mod-toast-cover";
 import { ModToastCovers } from "@/components/toasts/mod-toast-covers";
 import type { ToastOutcome } from "@/components/toasts/toast-outcome-badge";
+import { notifyDesktop } from "@/lib/desktop-notifications";
 import { resolveUpdateFailures } from "@/lib/mods/batch-update-failures";
 import { useBatchUpdateReview } from "@/lib/mods/batch-update-review";
 import { usePersistedStore } from "@/lib/store";
@@ -139,17 +140,79 @@ export const followBatchUpdate = (
   };
 };
 
+const describeComplete = (mods: ModDto[], t: TFunction) => ({
+  title: t("myMods.batchUpdate.complete"),
+  description:
+    mods.length === 1
+      ? mods[0].name
+      : t("myMods.batchUpdate.updatedCount", { count: mods.length }),
+});
+
+interface ReviewDescription {
+  outcome: "error" | "warning";
+  title: string;
+  description?: string;
+}
+
+const describeReview = (
+  { targets, result, failure }: BatchUpdateReview,
+  error: string | undefined,
+  t: TFunction,
+): ReviewDescription => {
+  if (failure) {
+    return {
+      outcome: "error",
+      title: t("myMods.batchUpdate.error"),
+      description: error,
+    };
+  }
+  const waiting = result?.selectionRequired ?? [];
+  const failures = resolveUpdateFailures(
+    result?.failed ?? [],
+    targets.map((target) => target.mod),
+  );
+  if (failures.length === 0) {
+    return {
+      outcome: "warning",
+      title: t("myMods.batchUpdate.choiceNeeded", { count: waiting.length }),
+      description: waiting.map((mod) => mod.modName).join(", "),
+    };
+  }
+  const names = failures.map((mod) => mod.name).join(", ");
+  const succeeded = result?.succeeded.length ?? 0;
+  if (succeeded > 0) {
+    return {
+      outcome: "warning",
+      title: t("myMods.batchUpdate.partialSuccess", {
+        succeeded,
+        failed: failures.length,
+      }),
+      description: names,
+    };
+  }
+  const [first] = failures;
+  return failures.length === 1
+    ? {
+        outcome: "error",
+        title: t("myMods.batchUpdate.failedMod", { name: first.name }),
+        description: first.reason,
+      }
+    : {
+        outcome: "error",
+        title: t("myMods.batchUpdate.error"),
+        description: names,
+      };
+};
+
 export const showBatchUpdateComplete = (
   mods: ModDto[],
   isOn: IsOn,
   t: TFunction,
 ) => {
-  toast.success(t("myMods.batchUpdate.complete"), {
+  const { title, description } = describeComplete(mods, t);
+  toast.success(title, {
     id: TOAST_ID,
-    description:
-      mods.length === 1
-        ? mods[0].name
-        : t("myMods.batchUpdate.updatedCount", { count: mods.length }),
+    description,
     icon: settledCover(mods, "success", isOn),
   });
 };
@@ -163,61 +226,36 @@ export const showBatchUpdateReview = (
 ) => {
   const mods = review.targets.map((target) => target.mod);
   const succeeded = new Set(review.result?.succeeded);
-  const failures = resolveUpdateFailures(review.result?.failed ?? [], mods);
-  const waiting = review.result?.selectionRequired ?? [];
   const firstUnfinished = mods.findIndex((mod) => !succeeded.has(mod.remoteId));
-  const cover = (outcome: ToastOutcome) =>
-    settledCover(mods, outcome, isOn, Math.max(firstUnfinished, 0));
-  const action = {
-    label: t("myMods.batchUpdate.review"),
-    onClick: () => useBatchUpdateReview.getState().show(review),
-  };
-
-  if (review.failure) {
-    toast.error(t("myMods.batchUpdate.error"), {
-      id: TOAST_ID,
-      description: error,
-      icon: cover("error"),
-      action,
-    });
-    return;
-  }
-
-  if (failures.length === 0) {
-    toast.warning(
-      t("myMods.batchUpdate.choiceNeeded", { count: waiting.length }),
-      {
-        id: TOAST_ID,
-        description: waiting.map((mod) => mod.modName).join(", "),
-        icon: cover("warning"),
-        action,
-      },
-    );
-    return;
-  }
-
-  const names = failures.map((mod) => mod.name).join(", ");
-  if (succeeded.size > 0) {
-    toast.warning(
-      t("myMods.batchUpdate.partialSuccess", {
-        succeeded: succeeded.size,
-        failed: failures.length,
-      }),
-      { id: TOAST_ID, description: names, icon: cover("warning"), action },
-    );
-    return;
-  }
-
-  const [first] = failures;
-  toast.error(
-    failures.length === 1
-      ? t("myMods.batchUpdate.failedMod", { name: first.name })
-      : t("myMods.batchUpdate.error"),
-    {
-      id: TOAST_ID,
-      description: failures.length === 1 ? first.reason : names,
-      icon: cover("error"),
-      action,
+  const { outcome, title, description } = describeReview(review, error, t);
+  toast[outcome](title, {
+    id: TOAST_ID,
+    description,
+    icon: settledCover(mods, outcome, isOn, Math.max(firstUnfinished, 0)),
+    action: {
+      label: t("myMods.batchUpdate.review"),
+      onClick: () => useBatchUpdateReview.getState().show(review),
     },
-  );
+  });
+};
+
+/** Also for a run whose result is waiting in its dialog, which shows no toast. */
+export const notifyBatchUpdate = (
+  review: BatchUpdateReview,
+  error: string | undefined,
+  t: TFunction,
+) => {
+  const { failure, result, targets } = review;
+  const isComplete =
+    !failure && !result?.failed.length && !result?.selectionRequired.length;
+  if (isComplete) {
+    const { title, description } = describeComplete(
+      targets.map((target) => target.mod),
+      t,
+    );
+    notifyDesktop({ key: TOAST_ID, title, body: description });
+    return;
+  }
+  const { title, description } = describeReview(review, error, t);
+  notifyDesktop({ key: TOAST_ID, title, body: description });
 };

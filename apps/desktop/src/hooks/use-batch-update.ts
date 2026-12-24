@@ -19,6 +19,7 @@ import { getBatchUpdateFailure } from "@/lib/mods/batch-update-failures";
 import { applyDownloadProgress } from "@/lib/mods/batch-update-progress";
 import {
   followBatchUpdate,
+  notifyBatchUpdate,
   showBatchUpdateComplete,
   showBatchUpdateReview,
 } from "@/lib/mods/batch-update-toast";
@@ -409,6 +410,7 @@ export const useBatchUpdate = (
       ];
       setPendingSelections(selectionRequired);
       const outcome = { ...result, selectionRequired };
+      notifyBatchUpdate({ targets, result: outcome }, undefined, t);
       // A page that is still there asks for the VPKs itself, open dialog or not.
       const unasked = isMounted.current ? [] : selectionRequired;
       if (result.failed.length > 0) {
@@ -441,7 +443,7 @@ export const useBatchUpdate = (
         failureOutcome(isTauriError(error) ? error.kind : undefined),
       );
       logger.withError(error).error("Batch mod update failed");
-      if (isDialogOpen.current || isGameRunningError(error)) {
+      if (isGameRunningError(error)) {
         follower.finish();
       } else {
         const { localMods, profiles } = usePersistedStore.getState();
@@ -450,13 +452,13 @@ export const useBatchUpdate = (
           localMods,
           Object.values(profiles),
         );
-        follower.finish(() =>
-          showBatchUpdateReview(
-            { targets, failure },
-            getErrorMessage(error),
-            isOn,
-            t,
-          ),
+        const review = { targets, failure };
+        const message = getErrorMessage(error);
+        notifyBatchUpdate(review, message, t);
+        follower.finish(
+          isDialogOpen.current
+            ? undefined
+            : () => showBatchUpdateReview(review, message, isOn, t),
         );
       }
       throw error;

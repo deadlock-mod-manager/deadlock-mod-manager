@@ -68,6 +68,8 @@ export type SettingsState = {
   closeToTray: boolean;
   /** Where toasts appear in the window. */
   toastPosition: ToastPosition;
+  /** Whether results are also sent as system notifications. */
+  desktopNotificationsEnabled: boolean;
   gamePresencePresets: GamePresencePreset[];
   /** null while the built-in default status is used. */
   activeGamePresencePresetId: string | null;
@@ -120,6 +122,7 @@ export type SettingsState = {
   setBlockActionsWhileGameRunning: (enabled: boolean) => void;
   setTrayBehavior: (behavior: TrayBehavior) => void;
   setToastPosition: (position: ToastPosition) => void;
+  setDesktopNotificationsEnabled: (enabled: boolean) => void;
   /** Adds a preset and returns its id. The active preset doesn't change. */
   addGamePresencePreset: (name: string, setup: PresenceSetup) => string;
   updateGamePresencePreset: (
@@ -170,6 +173,7 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   minimizeToTray: false,
   closeToTray: false,
   toastPosition: DEFAULT_TOAST_POSITION,
+  desktopNotificationsEnabled: false,
   gamePresencePresets: [],
   activeGamePresencePresetId: null,
   backupMode: "always",
@@ -342,6 +346,9 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   setTrayBehavior: (behavior: TrayBehavior) => set(() => behavior),
 
   setToastPosition: (toastPosition) => set({ toastPosition }),
+
+  setDesktopNotificationsEnabled: (desktopNotificationsEnabled) =>
+    set({ desktopNotificationsEnabled }),
 
   addGamePresencePreset: (name, setup) => {
     const id = uuidv4();

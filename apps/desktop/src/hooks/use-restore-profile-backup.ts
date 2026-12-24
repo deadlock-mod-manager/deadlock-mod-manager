@@ -8,6 +8,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useProfileImport } from "@/hooks/use-profile-import";
 import { downloadManager } from "@/lib/download/manager";
+import { notifyDesktop } from "@/lib/desktop-notifications";
+import { reportResult } from "@/lib/report-result";
+import { describeImportResult } from "@/lib/profiles/import-failures";
 import { getErrorMessage } from "@/lib/errors";
 import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
@@ -117,23 +120,34 @@ export const useRestoreProfileBackup = () => {
         revision: backup.revision,
       });
       dismissWelcomeBack();
-      if (notRemoved > 0) {
-        toast.warning(t("cloudBackup.restored", { name: backup.name }), {
-          description: t("cloudBackup.restoreReplaceCleanupFailed", {
-            count: notRemoved,
-          }),
+      const title = t("cloudBackup.restored", { name: backup.name });
+      const cleanupWarning =
+        notRemoved > 0
+          ? t("cloudBackup.restoreReplaceCleanupFailed", { count: notRemoved })
+          : undefined;
+      if (outcome.failures.length === 0) {
+        reportResult(cleanupWarning ? "warning" : "success", title, {
+          description: cleanupWarning,
         });
-      } else if (outcome.failures.length === 0) {
-        toast.success(t("cloudBackup.restored", { name: backup.name }));
+        return outcome;
       }
+      // The dialog lists the failed mods.
+      if (cleanupWarning) toast.warning(title, { description: cleanupWarning });
+      const { title: importTitle, summary } = describeImportResult(outcome, t);
+      notifyDesktop({
+        title: importTitle,
+        body: [summary, cleanupWarning].filter(Boolean).join("\n"),
+      });
       return outcome;
     },
     onError: (error, { backup }) => {
       logger.withError(error).error("Profile backup restore failed");
       if (isGameRunningError(error)) return;
-      toast.error(t("cloudBackup.restoreFailed", { name: backup.name }), {
-        description: getErrorMessage(error),
-      });
+      reportResult(
+        "error",
+        t("cloudBackup.restoreFailed", { name: backup.name }),
+        { description: getErrorMessage(error) },
+      );
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ["profile-backups"] }),

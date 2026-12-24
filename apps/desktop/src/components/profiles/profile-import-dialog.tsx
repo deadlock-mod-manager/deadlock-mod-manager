@@ -8,7 +8,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@deadlock-mods/ui/components/dialog";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   Select,
   SelectContent,
@@ -23,9 +22,12 @@ import { useTranslation } from "react-i18next";
 import { InlineMessage } from "@/components/shared/inline-message";
 import { useProfileImport } from "@/hooks/use-profile-import";
 import { getMod, getProfile } from "@/lib/api-client";
+import { notifyDesktop } from "@/lib/desktop-notifications";
 import { getErrorMessage } from "@/lib/errors";
 import { isGameRunningError } from "@/lib/game-guard";
 import logger from "@/lib/logger";
+import { describeImportResult } from "@/lib/profiles/import-failures";
+import { reportResult } from "@/lib/report-result";
 import {
   getProfileModCandidateIds,
   rewriteProfileIdentities,
@@ -83,14 +85,21 @@ export const ProfileImportDialog = ({
       createProfileFromImport(profile, availableMods, {
         sourceProfileId,
       }),
-    onSuccess: ({ failures, profileName }) => {
-      if (failures.length > 0) return;
-      toast.success(t("profiles.createSuccess", { profileName }));
+    onSuccess: (outcome) => {
+      if (outcome.failures.length > 0) {
+        const { title, summary } = describeImportResult(outcome, t);
+        notifyDesktop({ title, body: summary });
+        return;
+      }
+      reportResult(
+        "success",
+        t("profiles.createSuccess", { profileName: outcome.profileName }),
+      );
       handleCancel();
     },
     onError: (error) => {
       if (isGameRunningError(error)) return;
-      toast.error(t("profiles.createError"), {
+      reportResult("error", t("profiles.createError"), {
         description: getErrorMessage(error),
       });
     },

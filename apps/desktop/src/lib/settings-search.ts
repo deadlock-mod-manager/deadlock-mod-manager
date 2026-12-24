@@ -260,6 +260,10 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
       },
       { titleKey: "settings.toastPosition" },
       {
+        titleKey: "settings.desktopNotifications",
+        descriptionKey: "settings.desktopNotificationsDescription",
+      },
+      {
         titleKey: "settings.autoUpdate",
         descriptionKey: "settings.autoUpdateDescription",
       },

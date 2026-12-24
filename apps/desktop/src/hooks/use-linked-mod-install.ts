@@ -17,6 +17,7 @@ import {
   oneClickToastId,
   startOneClickInstall,
 } from "@/lib/one-click-installs";
+import { reportModResult } from "@/lib/report-result";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
 import { toastRetryAction } from "@/lib/toast-retry-action";
@@ -71,18 +72,23 @@ export const useLinkedModInstall = () => {
     };
     const fail = (description: string) => {
       finishOneClickInstall(slug);
-      modToast.failed(t("mods.installToast.failed", { name }), {
-        description,
-        action: toastRetryAction(t("mods.installToast.retry"), () => {
-          if (!startOneClickInstall(slug, entryPoint)) return;
-          if (libraryMod(remoteId)?.status === ModStatus.Downloaded) {
-            void installDownloaded(request);
-            return;
-          }
-          finishOneClickInstall(slug);
-          modToast.dismiss();
-        }),
-      });
+      reportModResult(
+        modToast,
+        "failed",
+        t("mods.installToast.failed", { name }),
+        {
+          description,
+          action: toastRetryAction(t("mods.installToast.retry"), () => {
+            if (!startOneClickInstall(slug, entryPoint)) return;
+            if (libraryMod(remoteId)?.status === ModStatus.Downloaded) {
+              void installDownloaded(request);
+              return;
+            }
+            finishOneClickInstall(slug);
+            modToast.dismiss();
+          }),
+        },
+      );
     };
 
     const localMod = libraryMod(remoteId);
@@ -116,7 +122,11 @@ export const useLinkedModInstall = () => {
                 : result.file_tree,
             );
             finishOneClickInstall(slug);
-            modToast.succeeded(t("mods.deepLinkInstalled", { name }));
+            reportModResult(
+              modToast,
+              "succeeded",
+              t("mods.deepLinkInstalled", { name }),
+            );
           },
           onCancel: () => {
             setModStatus(remoteId, ModStatus.Downloaded);
@@ -201,7 +211,9 @@ export const useLinkedModInstall = () => {
   };
 
   const failDownload = (request: LinkedModRequest, description: string) =>
-    toastFor(request).failed(
+    reportModResult(
+      toastFor(request),
+      "failed",
       t("mods.installToast.failed", { name: request.mod.name }),
       {
         description,

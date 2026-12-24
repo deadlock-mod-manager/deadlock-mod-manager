@@ -90,6 +90,7 @@ import { ProxySettings } from "@/components/settings/proxy-settings";
 import { RemoteInstallSettings } from "@/components/settings/remote-install-settings";
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import BackgroundSettings from "@/components/settings/background-settings";
+import { DesktopNotificationsToggle } from "@/components/settings/desktop-notifications-toggle";
 import Section, { SectionSkeleton } from "@/components/settings/section";
 import { SkinSyncSettings } from "@/components/settings/skin-sync-settings";
 import SettingCard, {
@@ -794,6 +795,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
                 <SystemSettings ids={["launch-vanilla-no-args"]} />
                 <TrayToggles />
                 <ToastPositionSetting />
+                <DesktopNotificationsToggle />
                 <AutoUpdateToggle />
                 <UpdateChannelSelect />
                 <BuilderSites />
