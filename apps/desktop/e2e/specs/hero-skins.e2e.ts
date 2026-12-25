@@ -102,6 +102,9 @@ const verifyShuffle = async (world: string) => {
   await step("Shuffle all heroes can be undone", async () => {
     await goToHeroes();
     await $('[role="tab"]*=Shuffle').click();
+    await expect(
+      $("h2=Give heroes a random skin each modded launch"),
+    ).toBeDisplayed();
     await captureView(world, "shuffle-first-time.png");
     await $("button=Shuffle all heroes").click();
     await expectShuffle("Every hero with skins joined Shuffle", everything);
