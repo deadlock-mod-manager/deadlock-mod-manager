@@ -231,6 +231,14 @@ const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
   ownSkinPicks: [],
 });
 
+const activateDefaultProfile = (profiles: Record<ProfileId, ModProfile>) => {
+  const defaultProfile = profiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
+  return {
+    profiles: { ...profiles, [DEFAULT_PROFILE_ID]: defaultProfile },
+    ...activateProfile(DEFAULT_PROFILE_ID, defaultProfile.mods),
+  };
+};
+
 // A server join mounts its own paths ahead of the active profile's.
 const profileAlreadyMounted = async (profileFolder: string | null) => {
   const { searchPathsInSync, needsMigration } = await invoke<{
@@ -797,7 +805,7 @@ export const createProfilesSlice: StateCreator<
       return "deleted";
     } catch (error) {
       if (switchedToFallback) {
-        set(activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods));
+        set((state) => activateDefaultProfile(state.profiles));
       }
       const log = logger
         .withMetadata({
@@ -1061,16 +1069,18 @@ export const createProfilesSlice: StateCreator<
         .info("Successfully switched profile gameinfo.gi path");
 
       const now = new Date();
-      set((state) => ({
-        ...activateProfile(profileId, targetProfile.mods),
-        profiles: {
-          ...state.profiles,
-          [profileId]: {
-            ...targetProfile,
-            lastUsed: now,
+      set((state) => {
+        // A download or install for the profile may have landed during the
+        // backend switch, so activate what the store holds now.
+        const target = state.profiles[profileId] ?? targetProfile;
+        return {
+          ...activateProfile(profileId, target.mods),
+          profiles: {
+            ...state.profiles,
+            [profileId]: { ...target, lastUsed: now },
           },
-        },
-      }));
+        };
+      });
 
       await get().syncProfileEnabledMods(profileId);
     } catch (error) {
@@ -1581,26 +1591,7 @@ export const createProfilesSlice: StateCreator<
             profileIds: profilesToRemove,
           })
           .info("Removing profiles that no longer exist in filesystem");
-
-        set((state) => {
-          const newProfiles = { ...state.profiles };
-          for (const profileId of profilesToRemove) {
-            delete newProfiles[profileId];
-          }
-          if (!profilesToRemove.includes(state.activeProfileId)) {
-            return { profiles: newProfiles };
-          }
-          // Keep the Library usable even if gameinfo.gi still points at the deleted profile.
-          const fallbackProfile =
-            newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
-          return {
-            profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
-            ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
-            pendingDefaultProfileSwitch: true,
-          };
-        });
       }
-
       if (unknownFolders.length > 0) {
         logger
           .withMetadata({
@@ -1608,13 +1599,23 @@ export const createProfilesSlice: StateCreator<
             folders: unknownFolders,
           })
           .info("Syncing unknown profile folders to state");
+      }
+      if (profilesToRemove.length === 0 && unknownFolders.length === 0) {
+        return result;
+      }
 
-        const newProfiles: Record<ProfileId, ModProfile> = {};
+      // One update, from the store as it is now: a renamed folder removes and
+      // recovers the same profile id, which keeps its mods and metadata.
+      set((state) => {
+        const newProfiles = { ...state.profiles };
+        for (const profileId of profilesToRemove) {
+          delete newProfiles[profileId];
+        }
 
         for (const folderName of unknownFolders) {
           const { profileId, displayName } =
             getRecoveredProfileDetails(folderName);
-          const existingProfile = profiles[profileId];
+          const existingProfile = state.profiles[profileId];
 
           newProfiles[profileId] = existingProfile
             ? {
@@ -1637,15 +1638,21 @@ export const createProfilesSlice: StateCreator<
               };
         }
 
-        set((state) => ({
-          profiles: {
-            ...state.profiles,
-            ...newProfiles,
-          },
-        }));
+        if (!profilesToRemove.includes(state.activeProfileId)) {
+          return { profiles: newProfiles };
+        }
+        // The fallback switch failed. The removed profile can't stay active,
+        // even when its renamed folder recovers it: gameinfo.gi points at the old
+        // folder until the pending switch to Default succeeds.
+        return {
+          ...activateDefaultProfile(newProfiles),
+          pendingDefaultProfileSwitch: true,
+        };
+      });
 
+      if (unknownFolders.length > 0) {
         logger
-          .withMetadata({ count: Object.keys(newProfiles).length })
+          .withMetadata({ count: unknownFolders.length })
           .info("Added unknown profiles to state");
       }
       return result;
