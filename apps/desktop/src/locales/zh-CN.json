@@ -5857,7 +5857,7 @@
     "modsStorePagination": "分页浏览",
     "modsStorePaginationDescription": "将 Mods Store 和 Library 分页显示，而非连续滚动列表。",
     "heroConflictWarning": "角色模组冲突",
-    "heroConflictWarningDescription": "当为一个已经激活模组的角色启用新的模组时，显示警告。",
+    "heroConflictWarningDescription": "",
     "mapModsLaunchWarning": "地图模组启动警告",
     "mapModsLaunchWarningDescription": "每次启动游戏时，询问是否禁用已启用的地图模组。",
     "createCustomSetting": "创建自定义设置",

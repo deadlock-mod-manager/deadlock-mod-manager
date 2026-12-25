@@ -5857,7 +5857,7 @@
     "modsStorePagination": "Sayfalı Gezinme",
     "modsStorePaginationDescription": "Mod Mağazası ve Kütüphanesi'ni kesintisiz kaydırılan tek bir liste yerine sayfalar hâlinde gösterin.",
     "heroConflictWarning": "Kahraman Çakışması Uyarısı",
-    "heroConflictWarningDescription": "Etkin bir modu olan kahraman için ikinci bir mod etkinleştirilirken uyarı göster.",
+    "heroConflictWarningDescription": "",
     "mapModsLaunchWarning": "",
     "mapModsLaunchWarningDescription": "",
     "createCustomSetting": "Özel ayar oluştur",
