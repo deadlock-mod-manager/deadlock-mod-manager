@@ -2,6 +2,7 @@ import { SquadReceptionRenderer } from "@/components/squads/squad-reception-rend
 import { usePublishGameStatus } from "@/lib/squads/use-publish-game-status";
 import { usePublishLoadout } from "@/lib/squads/use-publish-loadout";
 import { usePublishMains } from "@/lib/squads/use-publish-mains";
+import { usePublishSharing } from "@/lib/squads/use-publish-sharing";
 import { useDmmSquadsLoginSync } from "@/lib/squads/use-friends";
 import { useReportPickUses } from "@/lib/squads/use-report-pick-uses";
 import { SuggestToSquadHost } from "./suggest-to-squad-host";
@@ -14,6 +15,7 @@ export const SquadsRuntime = () => {
   usePublishLoadout();
   usePublishGameStatus();
   usePublishMains();
+  usePublishSharing();
   useDmmSquadsLoginSync();
   useReportPickUses();
 
