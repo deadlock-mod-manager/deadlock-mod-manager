@@ -273,7 +273,7 @@
       },
       "skins": {
         "title": "Hero Skins",
-        "body": "Every skin for a hero on one page, with a 3D preview. With the skin randomizer on, each launch picks a random skin from the ones you chose."
+        "body": "Every skin for a hero on one page, with a 3D preview. You can also get a random skin each launch, picked from the ones you choose."
       },
       "library": {
         "title": "Library sorting",
