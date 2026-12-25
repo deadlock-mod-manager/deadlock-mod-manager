@@ -106,6 +106,9 @@ jobs:
           echo "Disk usage before cleanup:"
           df -h
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
+          # The AppImage bundler copies share folders named in the app binary, which
+          # would add the runner's own Chromium to the package.
+          sudo rm -rf /usr/local/share/chromium || true
           sudo docker system prune -af || true
           sudo apt-get clean
           echo "Disk usage after cleanup:"
