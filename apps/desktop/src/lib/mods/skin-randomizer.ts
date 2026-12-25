@@ -31,7 +31,7 @@ type RandomizableMod = Pick<
  * mod that still needs its variant picked, or that writes to critical paths,
  * needs a dialog, and nobody is looking at the app while the game starts.
  */
-const shuffleBlock = (mod: RandomizableMod): ShuffleBlock | null => {
+export const shuffleBlock = (mod: RandomizableMod): ShuffleBlock | null => {
   if (mod.usesCriticalPaths) {
     return "criticalPaths";
   }

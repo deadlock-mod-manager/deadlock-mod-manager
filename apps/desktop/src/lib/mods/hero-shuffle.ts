@@ -14,7 +14,7 @@ import type { LocalMod } from "@/types/mods";
  * Heroes set up before they had a mode of their own have no entry; they
  * shuffled whenever their pool was big enough.
  */
-const isHeroInShuffle = (
+export const isHeroInShuffle = (
   hero: string,
   group: HeroModGroup<LocalMod>,
   selection: ShuffleSelection,
@@ -47,18 +47,19 @@ export const rollsOnLaunch = (
   selection.shuffleHeroes[hero] !== false &&
   isRandomizedPool(randomizerPool(hero, group, selection));
 
-const canShuffleHero = (group: HeroModGroup<LocalMod>): boolean =>
+export const canShuffleHero = (group: HeroModGroup<LocalMod>): boolean =>
   group.skins.some(canRandomizeMod);
 
 /**
  * Puts heroes in Shuffle. One that has no usable ticks yet gets its default look
  * and every skin that can shuffle. Shuffle starts with the first hero, but one
- * more hero does not end a pause.
+ * more hero does not end a pause. `isOffered` leaves out skins the user can't see.
  */
 export const withHeroesInShuffle = (
   groups: HeroGroups,
   selection: ShuffleSelection,
   heroes: readonly string[],
+  isOffered: (skin: LocalMod) => boolean = () => true,
 ): ShuffleSelection => {
   const next = {
     skinRandomizerEnabled: !isShufflePaused(groups, selection),
@@ -68,13 +69,39 @@ export const withHeroesInShuffle = (
   };
   for (const hero of heroes) {
     const group = groups.get(hero);
-    if (!group || !canShuffleHero(group)) continue;
+    if (!group) continue;
     next.shuffleHeroes[hero] = true;
     if (isRandomizedPool(randomizerPool(hero, group, selection))) continue;
     next.randomizerDefaultHeroes[hero] = true;
-    for (const skin of group.skins.filter(canRandomizeMod)) {
+    for (const skin of group.skins) {
+      if (!canRandomizeMod(skin) || !isOffered(skin)) continue;
       next.randomizerSkins[skin.remoteId] = true;
     }
+  }
+  return next;
+};
+
+/** Ticks entries of a hero's pool in or out; null is its default look. */
+export const withPoolEntries = (
+  selection: ShuffleSelection,
+  hero: string,
+  entries: readonly (string | null)[],
+  included: boolean,
+): ShuffleSelection => {
+  const next = {
+    ...selection,
+    // Kept in Shuffle even when too few are left to roll.
+    shuffleHeroes: { ...selection.shuffleHeroes, [hero]: true },
+    randomizerSkins: { ...selection.randomizerSkins },
+    randomizerDefaultHeroes: { ...selection.randomizerDefaultHeroes },
+  };
+  for (const entry of entries) {
+    const [record, key] =
+      entry === null
+        ? [next.randomizerDefaultHeroes, hero]
+        : [next.randomizerSkins, entry];
+    if (included) record[key] = true;
+    else delete record[key];
   }
   return next;
 };

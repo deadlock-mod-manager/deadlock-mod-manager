@@ -71,7 +71,7 @@ export const vpkPathInArchive = ({
 };
 
 /** Names one VPK of a mod, whichever form its path is stored in. */
-const vpkKey = (file: Pick<ModFile, "path" | "archive_name">): string =>
+export const vpkKey = (file: Pick<ModFile, "path" | "archive_name">): string =>
   `${file.archive_name}/${vpkPathInArchive(file)}`.toLowerCase();
 
 export const vpksPerArchive = (

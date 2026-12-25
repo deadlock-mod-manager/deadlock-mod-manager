@@ -191,7 +191,6 @@ export type ModsState = {
   hideHeroMod: (remoteId: string) => void;
   restoreHeroMod: (remoteId: string) => void;
   setChosenVpks: (remoteId: string, chosenVpks: string[]) => void;
-  setSkinRandomizerEnabled: (enabled: boolean) => void;
   setShuffleSelection: (selection: ShuffleSelection) => void;
   /** Keeps what is saved already: later rolls are not the user's own pick. */
   saveOwnSkins: (
@@ -199,9 +198,6 @@ export type ModsState = {
     skinsByHero: Record<string, string[]>,
   ) => void;
   dropOwnSkins: (profileId: ProfileId, hero: string) => void;
-  setRandomizerSkins: (remoteIds: string[], included: boolean) => void;
-  setRandomizerDefaultHeroes: (heroes: string[], included: boolean) => void;
-  clearRandomizerSelection: () => void;
   completeIdentityMigrations: () => void;
 };
 
@@ -1121,48 +1117,4 @@ export const createModsSlice: StateCreator<
       const { [hero]: _dropped, ...kept } = state.ownSkins[profileId] ?? {};
       return { ownSkins: { ...state.ownSkins, [profileId]: kept } };
     }),
-
-  setSkinRandomizerEnabled: (enabled) =>
-    set({ skinRandomizerEnabled: enabled }),
-
-  setRandomizerSkins: (remoteIds, included) =>
-    set((state) => ({
-      randomizerSkins: toggleRecordKeys(
-        state.randomizerSkins,
-        remoteIds,
-        included,
-      ),
-    })),
-
-  setRandomizerDefaultHeroes: (heroes, included) =>
-    set((state) => ({
-      randomizerDefaultHeroes: toggleRecordKeys(
-        state.randomizerDefaultHeroes,
-        heroes,
-        included,
-      ),
-    })),
-
-  clearRandomizerSelection: () =>
-    set({
-      randomizerSkins: {},
-      randomizerDefaultHeroes: {},
-      shuffleHeroes: {},
-    }),
 });
-
-const toggleRecordKeys = (
-  record: Record<string, true>,
-  keys: string[],
-  included: boolean,
-) => {
-  const next = { ...record };
-  for (const key of keys) {
-    if (included) {
-      next[key] = true;
-    } else {
-      delete next[key];
-    }
-  }
-  return next;
-};

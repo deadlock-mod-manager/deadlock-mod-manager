@@ -12,24 +12,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
-import {
-  ArrowClockwiseIcon,
-  EyeSlashIcon,
-  WarningIcon,
-} from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatedModelPreview } from "@/components/foundry/animated-model-preview";
 import { ModelLoadingStage } from "@/components/foundry/model-loading-stage";
 import { CopyPreviewDetails } from "@/components/foundry/copy-preview-details";
-import {
-  type SkinPreviewStatus,
-  SkinPreviewStatusRow,
-} from "@/components/skins/skin-preview-status";
+import type { SkinPreviewStatus } from "@/components/skins/skin-preview.types";
+import { SkinPreviewStatusRow } from "@/components/skins/skin-preview-status";
 import { useSkinModelPreview } from "@/hooks/use-skin-model-preview";
 import { getErrorMessage } from "@/lib/errors";
 import { previewFailureLabel } from "@/lib/preview-failures";
-import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 
 interface SkinPreviewPanelProps {
@@ -40,16 +33,13 @@ interface SkinPreviewPanelProps {
   /** Wears the skin on show. Offered while the status is notEquipped. */
   onWear: () => void;
   wearDisabled: boolean;
+  onClose: () => void;
 }
 
 /**
- * The 3D turntable beside the skin grid: the selected skin's hero model,
- * decoded from its VPK and rendered with the Foundry's viewer.
- *
- * This is a look, not an editor — nothing here writes to the skin. The page
- * only mounts the panel while the Foundry's preview setting is on (the 3D
- * preview switch in skin settings), because it is the same decode-and-render
- * on the same GPU, and it fails in the same ways.
+ * The 3D turntable beside the skins: the chosen skin's hero model, decoded from
+ * its VPK and rendered with the Foundry's viewer. It is a look, not an editor;
+ * nothing here writes to the skin.
  */
 export const SkinPreviewPanel = ({
   hero,
@@ -57,19 +47,17 @@ export const SkinPreviewPanel = ({
   status,
   onWear,
   wearDisabled,
+  onClose,
 }: SkinPreviewPanelProps) => {
   const { t } = useTranslation();
   const preview = useSkinModelPreview(hero, mod);
   const label = mod?.name ?? t("skins.preview.defaultLabel", { hero });
   const title = mod?.name ?? t("skins.default");
-  const setPreviewEnabled = usePersistedStore(
-    (state) => state.setFoundry3dPreviewEnabled,
-  );
 
   return (
     <aside
       aria-label={t("skins.preview.title")}
-      className='skins-preview flex shrink-0 flex-col overflow-hidden rounded-xl border bg-card'>
+      className='skins-preview m-4 ml-0 flex shrink-0 flex-col overflow-hidden rounded-xl border bg-card'>
       <div className='flex min-h-[54px] flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b px-3.5 py-2.5'>
         <h3
           className='min-w-0 flex-1 basis-36 truncate font-semibold text-sm'
@@ -85,15 +73,15 @@ export const SkinPreviewPanel = ({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                aria-label={t("skins.preview.hide")}
+                aria-label={t("skins.preview.close")}
                 className='size-7 text-muted-foreground hover:text-foreground'
-                onClick={() => setPreviewEnabled(false)}
+                onClick={onClose}
                 size='icon'
                 variant='ghost'>
-                <EyeSlashIcon aria-hidden className='size-4' />
+                <XIcon aria-hidden className='size-4' />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{t("skins.preview.hide")}</TooltipContent>
+            <TooltipContent>{t("skins.preview.close")}</TooltipContent>
           </Tooltip>
         </div>
       </div>

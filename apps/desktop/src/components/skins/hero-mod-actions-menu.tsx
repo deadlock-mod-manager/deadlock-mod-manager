@@ -11,9 +11,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
-import { EyeOff, MoreHorizontal, Trash2 } from "@deadlock-mods/ui/icons";
+import { EyeOff, Files, MoreHorizontal, Trash2 } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/utils";
 
 interface HeroModActionsMenuProps {
   hero: string;
@@ -21,7 +20,8 @@ interface HeroModActionsMenuProps {
   /** Takes it off this hero's list without touching the download. */
   onRemove: () => void;
   onDelete: () => void;
-  className?: string;
+  /** Opens the mod's versions and files. */
+  onManageFiles?: () => void;
 }
 
 export const HeroModActionsMenu = ({
@@ -29,7 +29,7 @@ export const HeroModActionsMenu = ({
   disabled,
   onRemove,
   onDelete,
-  className,
+  onManageFiles,
 }: HeroModActionsMenuProps) => {
   const { t } = useTranslation();
 
@@ -40,19 +40,23 @@ export const HeroModActionsMenu = ({
           <DropdownMenuTrigger asChild>
             <Button
               aria-label={t("skins.modActions")}
-              className={cn("h-7 w-7", className)}
+              className='size-7 text-muted-foreground'
               disabled={disabled}
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
               size='icon'
               variant='ghost'>
-              <MoreHorizontal className='h-3.5 w-3.5' />
+              <MoreHorizontal className='size-4' />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent>{t("skins.modActions")}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align='end' onClick={(e) => e.stopPropagation()}>
+      <DropdownMenuContent align='end'>
+        {onManageFiles && (
+          <DropdownMenuItem onSelect={onManageFiles}>
+            <Files className='h-4 w-4' />
+            {t("modOptions.openTooltip")}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={onRemove}>
           <EyeOff className='h-4 w-4' />
           {t("skins.removeFromHero", { hero })}

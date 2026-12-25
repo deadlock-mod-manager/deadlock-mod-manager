@@ -8,6 +8,7 @@ import {
   rollsOnLaunch,
   withHeroesInShuffle,
   withHeroesOutOfShuffle,
+  withPoolEntries,
 } from "./hero-shuffle";
 import type { ShuffleSelection } from "./hero-shuffle.types";
 
@@ -39,7 +40,6 @@ const haze = group(skin("h1"), skin("h2"), skin("critical", true));
 const groups = new Map([
   ["Haze", haze],
   ["Ivy", group(skin("i1"))],
-  ["Lash", group(skin("locked", true))],
 ]);
 
 const NONE: ShuffleSelection = {
@@ -61,7 +61,7 @@ describe("hero shuffle", () => {
   });
 
   it("ticks the default look and every skin that can shuffle, and starts", () => {
-    expect(withHeroesInShuffle(groups, NONE, ["Haze", "Lash"])).toEqual({
+    expect(withHeroesInShuffle(groups, NONE, ["Haze"])).toEqual({
       skinRandomizerEnabled: true,
       shuffleHeroes: { Haze: true },
       randomizerSkins: { h1: true, h2: true },
@@ -79,6 +79,17 @@ describe("hero shuffle", () => {
     const out = withHeroesOutOfShuffle(ticked, ["Haze"]);
     expect(rollsOnLaunch("Haze", haze, out)).toBe(false);
     expect(withHeroesInShuffle(groups, out, ["Haze"])).toEqual(ticked);
+  });
+
+  it("stays in Shuffle when a pool gets too small to roll", () => {
+    const old = {
+      ...NONE,
+      skinRandomizerEnabled: true,
+      randomizerSkins: { h1: true, h2: true } as const,
+    };
+    const one = withPoolEntries(old, "Haze", ["h2"], false);
+    expect(heroesInShuffle(groups, one)).toEqual(["Haze"]);
+    expect(rollsOnLaunch("Haze", haze, one)).toBe(false);
   });
 
   it("stays paused when one more hero joins", () => {

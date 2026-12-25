@@ -13,8 +13,13 @@ import {
 } from "../support/settings-actions";
 import { observeUntil } from "../support/observations";
 
-const IMAGE = 'img[alt="E2E Local Adult Skin"]';
+const SKIN = "E2E Local Adult Skin";
+const IMAGE = `article:has(> button[aria-label="${SKIN}"]) img`;
 const image = () => $(IMAGE);
+const openSkin = async () => {
+  await navigate("skins");
+  await $('a[href$="hero=Infernus"]').click();
+};
 // Linux can use a blurred canvas in place of the CSS filter.
 const assertBlur = async (blurred: boolean) => {
   await image().waitForExist();
@@ -24,7 +29,7 @@ const assertBlur = async (blurred: boolean) => {
         const element = document.querySelector<HTMLElement>(selector);
         if (!element) return null;
         element
-          .closest('[role="button"]')
+          .closest("article")
           ?.scrollIntoView({ block: "center", behavior: "instant" });
         for (
           let node: HTMLElement | null = element;
@@ -46,11 +51,11 @@ describe("NSFW preview preferences", () => {
     const world = runtime.roots.world;
     const editing = process.env.DMM_E2E_PHASE === "reveal-content";
     const checkpoint = path.join(world, "artifacts", "blur-process.json");
-    await navigate("skins");
+    await openSkin();
     if (editing) {
       await assertBlur(true);
       await $(
-        '//img[@alt="E2E Local Adult Skin"]/../..//button[normalize-space()="Show"]',
+        `//article[button[@aria-label="${SKIN}"]]//button[normalize-space()="Show"]`,
       ).click();
       await assertBlur(false);
       await observeUntil(
@@ -73,16 +78,16 @@ describe("NSFW preview preferences", () => {
       await assertBlur(false);
       await openSettings("privacy");
       await setSwitch('[aria-label="Remember Per-Item Choices"]', false);
-      await navigate("skins");
+      await openSkin();
       await assertBlur(true);
       await openSettings("privacy");
       await setSwitch('[aria-label="Disable NSFW Blur"]', true);
-      await navigate("skins");
+      await openSkin();
       await assertBlur(false);
       await expect(image()).toBeDisplayed();
       await openSettings("privacy");
       await setSwitch('[aria-label="Disable NSFW Blur"]', false);
-      await navigate("skins");
+      await openSkin();
       await assertBlur(true);
     }
     await browser.saveScreenshot(

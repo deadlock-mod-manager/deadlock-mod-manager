@@ -1,50 +1,25 @@
-import { Button } from "@deadlock-mods/ui/components/button";
-import { Empty } from "@deadlock-mods/ui/components/empty";
-import { PackagePlus, Plus } from "@deadlock-mods/ui/icons";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { HeroSectionHeader } from "@/components/skins/hero-section-header";
-
-interface HeroSkinsEmptyProps {
-  hero: string;
-  disabled: boolean;
-  onBrowseSkins: () => void;
-  onAssignMod: () => void;
-}
 
 export const HeroSkinsEmpty = ({
   hero,
-  disabled,
-  onBrowseSkins,
-  onAssignMod,
-}: HeroSkinsEmptyProps) => {
+  actions,
+}: {
+  hero: string;
+  actions: ReactNode;
+}) => {
   const { t } = useTranslation();
-
   return (
-    <section className='flex flex-col gap-3'>
-      <HeroSectionHeader
-        action={
-          <Button
-            className='h-7 px-2.5 text-muted-foreground'
-            disabled={disabled}
-            icon={<PackagePlus />}
-            onClick={onAssignMod}
-            size='sm'
-            variant='ghost'>
-            {t("skins.assignMod")}
-          </Button>
-        }
-        title={t("skins.skinsSection")}
-      />
-      <Empty className='rounded-xl border py-12 md:px-6'>
-        <Button
-          className='text-muted-foreground'
-          disabled={disabled}
-          icon={<Plus />}
-          onClick={onBrowseSkins}
-          variant='ghost'>
-          {t("skins.browseSkinsFor", { hero })}
-        </Button>
-      </Empty>
+    <section className='flex flex-col items-center gap-4 rounded-xl bg-card px-6 py-16 text-center'>
+      <div>
+        <h2 className='font-semibold text-lg'>
+          {t("skins.empty.title", { hero })}
+        </h2>
+        <p className='mt-1 text-muted-foreground text-sm'>
+          {t("skins.empty.description")}
+        </p>
+      </div>
+      {actions}
     </section>
   );
 };

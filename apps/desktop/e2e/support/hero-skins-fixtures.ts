@@ -4,11 +4,12 @@ import { z } from "zod";
 import type { ModFileTree } from "../../src/types/mods";
 import { readPersistedDocument } from "./observations";
 import { ALPHA, prepareInstalledProfiles } from "./profile-fixtures";
+import { buildSyntheticVpk } from "./vpk";
 import type { CreatedWorld } from "./world";
 
 /**
  * One Grey Talon skin split across two archives, both switched on, next to two
- * Haze skins that are genuinely on together. Only Haze is in conflict.
+ * Haze skins that replace the same model and are on together.
  */
 export const heroSkinMods = {
   talon: { id: "local-talon-archer", name: "E2E Talon Archer" },
@@ -16,6 +17,17 @@ export const heroSkinMods = {
   hazeTwo: { id: "local-haze-two", name: "E2E Haze Two" },
   voice: { id: "local-voice", name: "E2E Voice", hero: "E2E Echo" },
 };
+
+const payload = (modId: string): Buffer =>
+  buildSyntheticVpk([
+    {
+      path: modId.startsWith("local-haze")
+        ? "models/heroes_staging/haze/haze.vmdl_c"
+        : `models/${modId}.vmdl_c`,
+      contents: `model from ${modId}\n`,
+    },
+  ]);
+
 const talonArchives = ["gt_archer_model.zip", "gt_archer_sounds.zip"];
 
 const talonVariant = {
@@ -40,7 +52,7 @@ export const prepareHeroSkinsWorld = async (world: CreatedWorld) => {
   );
   await prepareInstalledProfiles(
     world,
-    [{ profile: ALPHA, modIds: [...fixtures.keys()] }],
+    [{ profile: ALPHA, modIds: [...fixtures.keys()], payload }],
     ALPHA.id,
   );
   const persisted = z
