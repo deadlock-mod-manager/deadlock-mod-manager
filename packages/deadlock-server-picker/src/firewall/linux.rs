@@ -26,6 +26,12 @@ fn nft_path() -> Option<PathBuf> {
 pub(super) fn capability() -> ServerPickerCapability {
   let reason = if std::env::var_os("FLATPAK_ID").is_some() || Path::new("/.flatpak-info").exists() {
     Some("Server Picker is unavailable inside Flatpak.".into())
+  } else if std::env::var_os("APPIMAGE").is_some_and(|path| !path.is_empty()) {
+    // FUSE hides a user's mounts from root, so pkexec can't start the helper.
+    Some(
+      "Server Picker is unavailable in the AppImage. Install the .deb or .rpm package to use it."
+        .into(),
+    )
   } else if !Path::new("/usr/bin/pkexec").is_file() {
     Some("Server Picker requires polkit (pkexec) for firewall authorization.".into())
   } else if nft_path().is_none() {

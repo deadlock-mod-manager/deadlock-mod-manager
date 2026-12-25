@@ -35,6 +35,7 @@ export const PlatformDownloadSchema = z.object({
     "deb",
     "rpm",
     "flatpak",
+    "appimage",
     "sig",
   ]),
   runtime: z.enum(["wry", "cef"]),

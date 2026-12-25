@@ -29,6 +29,7 @@ export interface PlatformDownload {
     | "deb"
     | "rpm"
     | "flatpak"
+    | "appimage"
     | "sig";
   runtime: RuntimeKind;
   url: string;

@@ -180,6 +180,7 @@ jobs:
             libgbm1 \
             libxkbcommon-x11-0 \
             libcups2t64 \
+            libatk-bridge2.0-0t64 \
             cmake \
             ninja-build \
             librsvg2-dev \
@@ -221,7 +222,7 @@ jobs:
         shell: bash
         run: echo "version=$(node -p "require('./apps/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Build Debian and RPM packages
+      - name: Build Debian, RPM and AppImage packages
         if: matrix.os == 'linux'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
@@ -232,7 +233,7 @@ jobs:
           VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
           NO_STRIP: "true"
         working-directory: apps/desktop
-        run: pnpm tauri build --bundles deb,rpm ${{ inputs.test_ref != '' && '--no-sign' || '' }}
+        run: pnpm tauri build --bundles deb,rpm,appimage ${{ inputs.test_ref != '' && '--no-sign' || '' }}
 
       - name: Verify and stage Linux installers
         if: matrix.os == 'linux'
@@ -243,6 +244,13 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           mkdir artifact-output
+          stage() {
+            cp "$1" artifact-output/
+            if [ "$CHECK_SIGNATURES" = true ]; then
+              test -s "$1.sig"
+              cp "$1.sig" artifact-output/
+            fi
+          }
           for format in deb rpm; do
             packages=(apps/desktop/target/release/bundle/"$format"/*."$format")
             if [ "${#packages[@]}" -ne 1 ]; then
@@ -271,12 +279,37 @@ jobs:
                 exit 1
               fi
             done
-            cp "$package" artifact-output/
-            if [ "$CHECK_SIGNATURES" = true ]; then
-              test -s "$package.sig"
-              cp "$package.sig" artifact-output/
-            fi
+            stage "$package"
           done
+          appimages=(apps/desktop/target/release/bundle/appimage/*.AppImage)
+          if [ "${#appimages[@]}" -ne 1 ]; then
+            echo "::error::Expected one AppImage, found ${#appimages[@]}"
+            exit 1
+          fi
+          stage "${appimages[0]}"
+
+      - name: Smoke test AppImage
+        if: matrix.os == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Skip the AppArmor prompt; nobody is there to answer it.
+          mkdir -p ~/.cache
+          touch ~/.cache/.disable-namespaces-check-deadlock-mod-manager
+          log="$RUNNER_TEMP/appimage-smoke.log"
+          setsid dbus-run-session -- xvfb-run -a artifact-output/*.AppImage > "$log" 2>&1 < /dev/null &
+          app=$!
+          trap 'kill -- "-$app" 2>/dev/null || true' EXIT
+          for _ in $(seq 60); do
+            # Only the page loaded in Chromium logs as "web".
+            if grep -Eq '\]\[web[]:]' "$log"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::The AppImage did not load its window"
+          cat "$log"
+          exit 1
 
       - name: Build Flatpak bundle
         if: matrix.os == 'linux'

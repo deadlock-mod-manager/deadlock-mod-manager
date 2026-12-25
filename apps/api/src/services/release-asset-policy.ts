@@ -15,6 +15,7 @@ export interface ParsedReleaseAsset {
     | "deb"
     | "rpm"
     | "flatpak"
+    | "appimage"
     | "sig";
   runtime: RuntimeKind;
 }
@@ -110,7 +111,7 @@ export const parseReleaseAsset = (
     };
   }
 
-  if (name.endsWith(".deb.sig") || name.endsWith(".rpm.sig")) {
+  if (/\.(?:deb|rpm|appimage)\.sig$/.test(name)) {
     return {
       platform: "linux",
       architecture: getLinuxArchitecture(name),
@@ -124,6 +125,15 @@ export const parseReleaseAsset = (
       platform: "linux",
       architecture: getLinuxArchitecture(name),
       installerType: "flatpak",
+      runtime,
+    };
+  }
+
+  if (name.endsWith(".appimage")) {
+    return {
+      platform: "linux",
+      architecture: getLinuxArchitecture(name),
+      installerType: "appimage",
       runtime,
     };
   }

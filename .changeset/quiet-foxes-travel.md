@@ -1,5 +1,7 @@
 ---
-"@deadlock-mods/desktop": patch
+"@deadlock-mods/desktop": minor
+"@deadlock-mods/api": patch
+"@deadlock-mods/www": patch
 ---
 
-Add Linux AppImage downloads alongside existing Flatpak packages.
+Add a Linux AppImage that runs without installing and updates itself

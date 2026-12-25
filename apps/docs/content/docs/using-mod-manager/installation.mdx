@@ -198,20 +198,18 @@ sudo zypper install ./Deadlock.Mod.Manager-*.x86_64.rpm
 
 #### AppImage
 
-Download the standard x86_64 `.AppImage` asset from [GitHub Releases](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest). Make it executable and launch it from a terminal:
+The AppImage is a single x86_64 file that runs without installing. It includes GTK and the other libraries the app needs.
 
 ```bash
-chmod +x "Deadlock Mod Manager_<version>_amd64.AppImage"
-./"Deadlock Mod Manager_<version>_amd64.AppImage"
+chmod +x ./Deadlock.Mod.Manager_*_amd64.AppImage
+./Deadlock.Mod.Manager_*_amd64.AppImage
 ```
 
-Replace `<version>` with the downloaded version. If the runtime reports that FUSE is unavailable, extract and run it instead:
+Keep it in a folder you can write to, because the in-app updater replaces the file. It registers browser install links when you run it, so open it again after you move or rename it.
 
-```bash
-./"Deadlock Mod Manager_<version>_amd64.AppImage" --appimage-extract-and-run
-```
+Ubuntu 24.04 and later block the Chromium sandbox for apps that aren't installed. On the first launch, the AppImage offers to add an AppArmor profile that allows it, which needs your password. If you decline, the app runs without the sandbox.
 
-The AppImage uses the standard WebKitGTK runtime; CEF downloads remain separate. It is built on Ubuntu 24.04, so older system libraries may prevent it from launching. Download a newer AppImage from GitHub Releases to update; AppImage builds do not modify the existing in-app updater metadata.
+The Server Picker isn't available in the AppImage. Use the `.deb` or `.rpm` package if you need it.
 
 #### Flatpak
 
