@@ -229,6 +229,14 @@ const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
   ownSkinPicks: [],
 });
 
+const activateDefaultProfile = (profiles: Record<ProfileId, ModProfile>) => {
+  const defaultProfile = profiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
+  return {
+    profiles: { ...profiles, [DEFAULT_PROFILE_ID]: defaultProfile },
+    ...activateProfile(DEFAULT_PROFILE_ID, defaultProfile.mods),
+  };
+};
+
 // A server join mounts its own paths ahead of the active profile's.
 const profileAlreadyMounted = async (profileFolder: string | null) => {
   const { searchPathsInSync, needsMigration } = await invoke<{
@@ -792,14 +800,7 @@ export const createProfilesSlice: StateCreator<
       return "deleted";
     } catch (error) {
       if (switchedToFallback) {
-        set((state) => {
-          const rolledBackTo =
-            state.profiles[DEFAULT_PROFILE_ID] ?? fallbackProfile;
-          return {
-            profiles: { ...state.profiles, [DEFAULT_PROFILE_ID]: rolledBackTo },
-            ...activateProfile(DEFAULT_PROFILE_ID, rolledBackTo.mods),
-          };
-        });
+        set((state) => activateDefaultProfile(state.profiles));
       }
       const log = logger
         .withMetadata({
@@ -1638,21 +1639,15 @@ export const createProfilesSlice: StateCreator<
         // The fallback switch failed. The removed profile can't stay active,
         // even when its renamed folder recovers it: gameinfo.gi points at the old
         // folder until the pending switch to Default succeeds.
-        const fallbackProfile =
-          newProfiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
         return {
-          profiles: { ...newProfiles, [DEFAULT_PROFILE_ID]: fallbackProfile },
-          ...activateProfile(DEFAULT_PROFILE_ID, fallbackProfile.mods),
+          ...activateDefaultProfile(newProfiles),
           pendingDefaultProfileSwitch: true,
         };
       });
 
       if (unknownFolders.length > 0) {
-        const recoveredIds = unknownFolders.map(
-          (folderName) => getRecoveredProfileDetails(folderName).profileId,
-        );
         logger
-          .withMetadata({ count: new Set(recoveredIds).size })
+          .withMetadata({ count: unknownFolders.length })
           .info("Added unknown profiles to state");
       }
       return result;
