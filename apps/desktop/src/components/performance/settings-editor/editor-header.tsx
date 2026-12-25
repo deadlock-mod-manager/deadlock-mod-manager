@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Chip } from "@/components/performance/configs/card-parts";
 import type { EditorConfigOption } from "@/lib/performance/editor/configs";
-import { tierForScore } from "@/lib/performance/scale";
+import { type ShownTier, tierForScore } from "@/lib/performance/scale";
 import { TierIcon } from "../tier-icon";
 import type { ResolvedConfig } from "@/types/generated/ResolvedConfig";
 
@@ -85,6 +85,8 @@ export const ConfigPicker = ({
 
 type EditorHeaderProps = ConfigPickerProps & {
   resolved: ResolvedConfig | undefined;
+  /** The config's own tier; without one the header estimates it. */
+  assignedTier: ShownTier | null;
   isUpdating: boolean;
   /** View controls shown at the end of the row. */
   actions: ReactNode;
@@ -92,12 +94,14 @@ type EditorHeaderProps = ConfigPickerProps & {
 
 export const EditorHeader = ({
   resolved,
+  assignedTier,
   isUpdating,
   actions,
   ...pickerProps
 }: EditorHeaderProps) => {
   const { t } = useTranslation();
-  const tier = resolved ? tierForScore(resolved.cutScore) : null;
+  const tier =
+    assignedTier ?? (resolved ? tierForScore(resolved.cutScore) : null);
 
   return (
     <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
@@ -108,12 +112,14 @@ export const EditorHeader = ({
             <span
               className='inline-flex cursor-help items-center gap-1.5 rounded-sm text-muted-foreground text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
               tabIndex={0}>
-              <TierIcon tier={tier.id} />
-              {t(`performance.tiers.${tier.id}.label`)}
+              <TierIcon tier={tier} />
+              {t(`performance.tiers.${tier}.label`)}
             </span>
           </TooltipTrigger>
           <TooltipContent className='max-w-64'>
-            {t("performance.editor.header.tierTooltip")}
+            {assignedTier
+              ? t("performance.editor.header.assignedTierTooltip")
+              : t("performance.editor.header.tierTooltip")}
           </TooltipContent>
         </Tooltip>
       )}

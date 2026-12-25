@@ -1,20 +1,12 @@
 import { usePersistedStore } from "@/lib/store";
 import type { DesiredOverlay } from "@/types/generated/DesiredOverlay";
 import type { PerfStatus } from "@/types/generated/PerfStatus";
-import type { PerfTier } from "@/types/generated/PerfTier";
-import { Button } from "@deadlock-mods/ui/components/button";
-import {
-  GaugeIcon,
-  SlidersHorizontalIcon,
-  WarningIcon,
-} from "@phosphor-icons/react";
+import type { ShownTier } from "@/lib/performance/scale";
+import { GaugeIcon, WarningIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { Chip } from "./configs/card-parts";
-import { justApplied } from "./just-applied";
-import { usePerformanceUi } from "./performance-context";
-import { TierIcon } from "./tier-icon";
+import { TierMark } from "./tier-mark";
 import { TurnOffButton } from "./turn-off-button";
-import { UndoButton } from "./undo-button";
 
 export const ActiveStrip = ({
   status,
@@ -25,10 +17,9 @@ export const ActiveStrip = ({
   status: PerfStatus;
   desired: DesiredOverlay;
   name: string;
-  tier: PerfTier | null;
+  tier: ShownTier | null;
 }) => {
   const { t } = useTranslation();
-  const { openEditor } = usePerformanceUi();
   const configId = desired.request.configId;
   const tweakCount = usePersistedStore(
     (state) => state.perfOverrides[configId]?.length ?? 0,
@@ -56,12 +47,7 @@ export const ActiveStrip = ({
       className='flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border bg-card px-4 py-3.5'>
       <div className='flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary'>
         {tier ? (
-          <TierIcon
-            className='size-5'
-            draw={justApplied(desired.appliedAt)}
-            key={desired.appliedAt}
-            tier={tier}
-          />
+          <TierMark className='size-7' tier={tier} />
         ) : (
           <GaugeIcon aria-hidden className='size-5' weight='duotone' />
         )}
@@ -80,17 +66,7 @@ export const ActiveStrip = ({
         </div>
         <p className='mt-0.5 text-muted-foreground text-sm'>{summary}</p>
       </div>
-      <div className='flex items-center gap-1.5'>
-        <UndoButton compact currentConfigId={configId} />
-        <Button
-          icon={<SlidersHorizontalIcon aria-hidden />}
-          onClick={() => openEditor(configId)}
-          size='sm'
-          variant='outline'>
-          {t("performance.activeStatus.editSettings")}
-        </Button>
-        <TurnOffButton name={name} />
-      </div>
+      <TurnOffButton name={name} />
     </section>
   );
 };

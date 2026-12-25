@@ -379,40 +379,40 @@
         "camera": "Settings that change what you see rather than how fast the game draws it, like field of view or outlines. They're written as the author set them, and you can turn each one off."
       },
       "counts": {
-        "title": "The numbers on each card",
-        "summary": "What the settings and download counts mean.",
-        "settings": "Settings: how many lines take effect in your gameinfo.gi. On curated configs, hover the count to see how many more get written that Deadlock ignores.",
-        "gamebanana": "GameBanana cards are counted against Valve's stock file instead of yours, so an import can show slightly different numbers."
+        "title": "Settings and download counts",
+        "summary": "What the numbers in a config's details mean.",
+        "settings": "Settings: how many lines take effect in your gameinfo.gi. A config's details also list the ones Deadlock ignores.",
+        "gamebanana": "Until you import a GameBanana config, it's counted against Valve's stock file instead of yours, so the import can show slightly different numbers."
       },
       "scale": {
-        "title": "Categories, the scale and tiers",
-        "summary": "How the scale ranks configs and where tiers come from.",
+        "title": "Categories, cuts and tiers",
+        "summary": "How configs are ranked and where tiers come from.",
         "categories": "Valve doesn't group convars, so the mod manager sorts each one into a category by its name: names with \"shadow\" go to Shadows, for example. A setting can occasionally land in the wrong group.",
-        "position": "A config's place on the Lighter cuts to Heavier cuts scale comes from how many settings it changes in each category. Shadows count the most; Network and Camera & visibility don't count. It ranks configs against each other and isn't a frame-rate estimate: how many frames a cut gains depends on your hardware.",
+        "position": "How heavily a config cuts comes from how many settings it changes in each category. Shadows count the most; Network and Camera & visibility don't count. It ranks configs against each other when you sort by lightest cuts first, and isn't a frame-rate estimate: how many frames a cut gains depends on your hardware.",
         "tiers": "Tiers, from Pretty to Potato, are picked by hand for curated and GameBanana configs. Your own configs take the tier of the config they came from."
       }
     },
     "tiers": {
       "pretty": {
-        "label": "Pretty"
+        "label": "Pretty",
+        "description": "Leans toward looks"
       },
       "balanced": {
-        "label": "Balanced"
-      },
-      "lean": {
-        "label": "Lean"
+        "label": "Balanced",
+        "description": "Looks and frame rate"
       },
       "sweaty": {
-        "label": "Sweaty"
+        "label": "Sweaty",
+        "description": "Frame rate first"
       },
       "potato": {
-        "label": "Potato"
+        "label": "Potato",
+        "description": "For weak PCs"
       }
     },
     "scale": {
       "looks": "Lighter cuts",
-      "frames": "Heavier cuts",
-      "you": "You"
+      "frames": "Heavier cuts"
     },
     "categories": {
       "shadows": "Shadows",
@@ -470,6 +470,7 @@
         "presets": "Presets",
         "yourConfigs": "Your configs",
         "tierTooltip": "Where this config sits between lighter and heavier cuts. It moves as you edit.",
+        "assignedTierTooltip": "This config's tier. Editing its settings doesn't change it.",
         "updating": "Updating…"
       },
       "empty": {
@@ -894,9 +895,7 @@
       "inFile_other": "{{count}} settings in gameinfo.gi",
       "settings_one": "{{count}} setting",
       "settings_other": "{{count}} settings",
-      "editSettings": "Edit settings",
       "undo": "Undo last change",
-      "undoShort": "Undo",
       "openGameinfo": "Open gameinfo.gi",
       "openInEditorFailed": "Couldn't open gameinfo.gi",
       "none": "No performance config. Pick one below or import your own.",
@@ -934,23 +933,17 @@
       "apply": "Apply",
       "applyChanges": "Apply changes",
       "applied": "Applied",
-      "details": "Details",
       "by": "by {{author}}",
       "recommended": "Recommended",
       "imported": "Imported",
-      "yours": "Yours",
       "settingsCount_one": "{{count}} setting",
       "settingsCount_other": "{{count}} settings",
-      "unusedHint_one": "Plus {{count}} more that Deadlock ignores: it doesn't read it from gameinfo.gi, it isn't in the convar list, or it's a console command.",
-      "unusedHint_other": "Plus {{count}} more that Deadlock ignores: it doesn't read them from gameinfo.gi, they aren't in its convar list, or they're console commands.",
-      "suggestsVideoSettings": "Includes video settings",
       "downloads_one": "{{formatted}} download",
       "downloads_other": "{{formatted}} downloads",
       "updatedIn": "Updated {{month}}",
       "madeForOlderBuild": "Made for an older patch",
       "outdatedHint": "Built on game build {{build}}. The newest build the catalog knows is {{latest}}.",
       "downloadAndReview": "Download & review",
-      "created": "Added {{time}}",
       "sources": {
         "github": "GitHub",
         "bundled": "Bundled",
@@ -958,12 +951,13 @@
       },
       "catalogError": "Couldn't load the config catalog",
       "retry": "Retry",
-      "scale": {
-        "label": "Looks to frames scale",
-        "hint": "Placed by how much each config cuts, not by measured FPS. Gains depend on your hardware.",
-        "pin": "{{name}}: open details",
-        "you": "You ({{name}})"
+      "columns": {
+        "config": "Config",
+        "tier": "Tier",
+        "updated": "Updated"
       },
+      "tierFilter": "Filter by tier",
+      "notRated": "Not rated",
       "sourceFilter": "Filter by source",
       "sourceFilters": {
         "all": "All",
@@ -974,7 +968,7 @@
       "sortLabel": "Sort configs",
       "clearTier": "Show all tiers, not just {{tier}}",
       "sorts": {
-        "downloads": "Most downloaded",
+        "recommended": "Recommended first",
         "name": "Name",
         "looksToFrames": "Lightest cuts first"
       },

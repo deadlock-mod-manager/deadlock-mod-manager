@@ -27,7 +27,7 @@ export const EmptyStrip = ({ foreign }: { foreign: ForeignOverlay[] }) => {
         ))}
       </div>
       <OpenInEditorButton />
-      <UndoButton currentConfigId={null} />
+      <UndoButton />
     </section>
   );
 };

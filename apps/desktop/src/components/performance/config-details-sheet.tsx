@@ -1,5 +1,5 @@
 import { Sheet, SheetContent } from "@deadlock-mods/ui/components/sheet";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ConfigDetails } from "./details/config-details";
 import { usePerformanceUi } from "./performance-context";
 
@@ -12,6 +12,8 @@ export const ConfigDetailsSheet = () => {
     setShownConfigId(detailsConfigId);
   }
 
+  const openerRef = useRef<Element | null>(null);
+
   return (
     <Sheet
       onOpenChange={(open) => {
@@ -20,7 +22,18 @@ export const ConfigDetailsSheet = () => {
       open={detailsConfigId !== null}>
       <SheetContent
         aria-describedby={undefined}
-        className='flex w-full flex-col gap-0 p-0 sm:max-w-xl'
+        className='flex w-full flex-col gap-0 p-0 [--ring:var(--primary)] sm:max-w-xl'
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          // Another dialog may have opened as this one closed.
+          if (document.activeElement !== document.body) return;
+          if (openerRef.current instanceof HTMLElement) {
+            openerRef.current.focus();
+          }
+        }}
+        onOpenAutoFocus={() => {
+          openerRef.current = document.activeElement;
+        }}
         side='right'>
         {shownConfigId && (
           <ConfigDetails configId={shownConfigId} key={shownConfigId} />

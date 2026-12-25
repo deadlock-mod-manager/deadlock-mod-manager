@@ -1,27 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { presetPosition, tierForScore, tierLevel } from "./scale";
+import { presetPosition, tierForScore } from "./scale";
 
 describe("tierForScore", () => {
   test("maps the ends of the scale to the end tiers", () => {
-    expect(tierForScore(0).id).toBe("pretty");
-    expect(tierForScore(1).id).toBe("potato");
+    expect(tierForScore(0)).toBe("pretty");
+    expect(tierForScore(1)).toBe("potato");
   });
 
   test("picks the closest stop", () => {
-    expect(tierForScore(0.32).id).toBe("balanced");
-    expect(tierForScore(0.66).id).toBe("sweaty");
+    expect(tierForScore(0.32)).toBe("balanced");
+    expect(tierForScore(0.66)).toBe("sweaty");
   });
 
   test("clamps scores outside 0..1", () => {
-    expect(tierForScore(-3).id).toBe("pretty");
-    expect(tierForScore(7).id).toBe("potato");
-  });
-});
-
-describe("tier helpers", () => {
-  test("levels run from 1 to 5", () => {
-    expect(tierLevel("pretty")).toBe(1);
-    expect(tierLevel("potato")).toBe(5);
+    expect(tierForScore(-3)).toBe("pretty");
+    expect(tierForScore(7)).toBe("potato");
   });
 });
 

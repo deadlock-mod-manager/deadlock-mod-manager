@@ -72,7 +72,7 @@ export const CommunityDetails = ({
           </>
         }
         name={community.name}
-        tier={community.tier}
+        tier={item.tier}
       />
       <div className='flex-1 space-y-6 overflow-y-auto px-6 py-5'>
         <DetailsSection

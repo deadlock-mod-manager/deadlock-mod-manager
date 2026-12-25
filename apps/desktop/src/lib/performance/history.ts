@@ -41,29 +41,20 @@ export const historyApplyRequest = (
   return config ? userConfigApplyRequest(config, request) : null;
 };
 
-type UndoTarget =
-  | { kind: "apply"; request: PerfApplyRequest }
-  | { kind: "remove" };
-
 /**
- * What "Undo last change" goes back to: the state before the newest config
- * entry in History (video.txt-only entries don't count). Nothing to undo when
- * History doesn't describe the current state (the config changed outside it),
- * when the only entry is a removal, or when the config to go back to was
- * deleted.
+ * The config to bring back after it was turned off: the one applied before the
+ * newest config entry in History (video.txt-only entries don't count). `null`
+ * when that entry isn't a removal or the config was deleted since.
  */
-export const undoTarget = (
+export const turnedOffRequest = (
   history: PerfHistoryEntry[],
-  currentConfigId: string | null,
   userConfigs: Record<string, UserPerfConfig>,
-): UndoTarget | null => {
+): PerfApplyRequest | null => {
   const [latest, previous] = history.filter(isConfigHistoryEntry);
-  if (!latest || latest.configId !== currentConfigId) return null;
-  if (previous?.action === "applied" && previous.request) {
-    const request = historyApplyRequest(previous.request, userConfigs);
-    return request ? { kind: "apply", request } : null;
-  }
-  return latest.action === "applied" ? { kind: "remove" } : null;
+  if (latest?.action !== "removed") return null;
+  return previous?.action === "applied" && previous.request
+    ? historyApplyRequest(previous.request, userConfigs)
+    : null;
 };
 
 /**

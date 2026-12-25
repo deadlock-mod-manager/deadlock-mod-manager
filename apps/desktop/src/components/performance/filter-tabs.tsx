@@ -51,11 +51,7 @@ export const FilterTabs = <T extends string>({
         value={tab.value}>
         {tab.label}
         {tab.count !== undefined && (
-          <span
-            className={cn(
-              "font-medium tabular-nums text-muted-foreground/70 group-data-[state=on]:text-foreground/60",
-              tab.count === 0 && "text-muted-foreground/40",
-            )}>
+          <span className='font-medium text-muted-foreground tabular-nums'>
             {tab.count}
           </span>
         )}

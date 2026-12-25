@@ -6,6 +6,11 @@ import {
   useState,
 } from "react";
 import { EditorDraftsProvider } from "@/components/performance/settings-editor/editor-drafts-context";
+import type {
+  ConfigSort,
+  ConfigSourceFilter,
+} from "@/lib/performance/config-list";
+import type { ShownTier } from "@/lib/performance/scale";
 import type { ImportSource } from "@/types/generated/ImportSource";
 
 const PERFORMANCE_TABS = [
@@ -20,6 +25,12 @@ type PerformanceTab = (typeof PERFORMANCE_TABS)[number];
 
 export const isPerformanceTab = (value: string): value is PerformanceTab =>
   PERFORMANCE_TABS.some((tab) => tab === value);
+
+type ListView = {
+  source: ConfigSourceFilter;
+  sort: ConfigSort;
+  tier: ShownTier | null;
+};
 
 type PerformanceUi = {
   tab: PerformanceTab;
@@ -38,12 +49,25 @@ type PerformanceUi = {
 
 const PerformanceUiContext = createContext<PerformanceUi | null>(null);
 
+type ConfigListView = {
+  view: ListView;
+  updateView: (change: Partial<ListView>) => void;
+};
+
+/** Separate, so filtering doesn't re-render the hidden settings editor. */
+const ConfigListViewContext = createContext<ConfigListView | null>(null);
+
 export const PerformanceUiProvider = ({
   children,
 }: {
   children: ReactNode;
 }) => {
   const [tab, setTab] = useState<PerformanceTab>("configs");
+  const [view, setView] = useState<ListView>({
+    source: "all",
+    sort: "recommended",
+    tier: null,
+  });
   const [detailsConfigId, openDetails] = useState<string | null>(null);
   const [importSource, setImportSource] = useState<ImportSource | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -74,9 +98,19 @@ export const PerformanceUiProvider = ({
     [tab, detailsConfigId, importSource, importOpen, editorConfigId],
   );
 
+  const listView = useMemo<ConfigListView>(
+    () => ({
+      view,
+      updateView: (change) => setView((current) => ({ ...current, ...change })),
+    }),
+    [view],
+  );
+
   return (
     <PerformanceUiContext.Provider value={value}>
-      <EditorDraftsProvider>{children}</EditorDraftsProvider>
+      <ConfigListViewContext.Provider value={listView}>
+        <EditorDraftsProvider>{children}</EditorDraftsProvider>
+      </ConfigListViewContext.Provider>
     </PerformanceUiContext.Provider>
   );
 };
@@ -86,6 +120,17 @@ export const usePerformanceUi = () => {
   if (!context) {
     throw new Error(
       "usePerformanceUi must be used inside PerformanceUiProvider",
+    );
+  }
+  return context;
+};
+
+/** The config list's filters and order, kept while other tabs are open. */
+export const useConfigListView = () => {
+  const context = useContext(ConfigListViewContext);
+  if (!context) {
+    throw new Error(
+      "useConfigListView must be used inside PerformanceUiProvider",
     );
   }
   return context;

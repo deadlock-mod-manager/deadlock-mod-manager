@@ -63,7 +63,7 @@ describe("performance configs and gameinfo.gi", () => {
         const yours = await $("button*=Yours");
         await reveal(yours);
         await yours.click();
-        await expect($(`article*=${PASTED_NAME}`)).toHaveText(
+        await expect($(`tr*=${PASTED_NAME}`)).toHaveText(
           expect.stringContaining("Applied"),
         );
       });
@@ -121,9 +121,7 @@ describe("performance configs and gameinfo.gi", () => {
           await convarBecomes(EDITED_VALUE, "The edited value is written");
         });
         await step("Undo goes back to the preset's value", async () => {
-          const undo = await $(
-            '//main//button[starts-with(normalize-space(), "Undo")]',
-          );
+          const undo = await $("button=Undo");
           await reveal(undo);
           await undo.click();
           await convarBecomes(presetValue, "The preset's value is back");

@@ -26,7 +26,7 @@ export const TurnOffButton = ({ name }: { name: string }) => {
       isLoading={removeMutation.isPending}
       onClick={turnOff}
       size='sm'
-      variant='ghost'>
+      variant='outline'>
       {t("performance.header.turnOff")}
     </Button>
   );
