@@ -142,6 +142,7 @@ winreg = "0.56"
 windows = { version = "0.58", features = [
   "Win32_Security_Cryptography",
   "Win32_Foundation",
+  "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_RestartManager",
   "Win32_System_Threading",

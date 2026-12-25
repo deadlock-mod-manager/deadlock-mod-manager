@@ -408,6 +408,45 @@ mod on_disk {
   }
 
   #[test]
+  fn a_mod_swapped_into_another_mods_pak_name_is_compared_by_its_own_files() {
+    let root = tempfile::tempdir().unwrap();
+    let base_dir = root.path().join("citadel").join("addons");
+    fs::create_dir_all(&base_dir).unwrap();
+    let base = ProfileBase::new(&base_dir).unwrap();
+    let enabled = base_dir.join("pak01_dir.vpk");
+    let modified = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    for (name, contents) in [("pak01_dir.vpk", "one"), ("two.vpk", "two")] {
+      write_vpk(&base_dir, name, &[("models/hat.vmdl_c", contents)]);
+      fs::File::options()
+        .write(true)
+        .open(base_dir.join(name))
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    }
+    let enable = |id: &str| {
+      let mut manifest = ProfileVpkManifest::default();
+      manifest.mark_enabled(
+        id,
+        vec!["pak01_dir.vpk".to_string()],
+        Vec::new(),
+        None,
+        ShardIndex::FIRST,
+      );
+      manifest
+    };
+    let conflicts_with = |manifest: &ProfileVpkManifest, id: &str, vpk: &str| {
+      activation_conflicts(&base, manifest, id, &[vpk.to_string()], &[]).unwrap()
+    };
+    assert_eq!(conflicts_with(&enable("one"), "two", "two.vpk"), ["one"]);
+
+    fs::rename(&enabled, base_dir.join("one.vpk")).unwrap();
+    fs::rename(base_dir.join("two.vpk"), &enabled).unwrap();
+
+    assert_eq!(conflicts_with(&enable("two"), "one", "one.vpk"), ["two"]);
+  }
+
+  #[test]
   fn detects_conflicts_from_the_profile_manifest() {
     let root = tempfile::tempdir().unwrap();
     let base_dir = root.path().join("citadel").join("addons").join("profile");
