@@ -182,13 +182,13 @@ export const AlertDialogProvider = ({
 
   const ActionIcon = actionIcon(state);
 
-  const resolve = (value: boolean | string) => {
+  const resolve = (value: boolean | string | null) => {
     if (dontShowAgainChecked) state.dontShowAgain?.onChecked();
     dispatch({ type: "close" });
     resolveRef.current?.(value);
   };
 
-  const close = () => resolve(false);
+  const close = () => resolve(state.type === "prompt" ? null : false);
 
   const confirm = (value?: string) => resolve(value ?? true);
 
