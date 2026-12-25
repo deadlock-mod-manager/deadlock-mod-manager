@@ -44,13 +44,24 @@ function packagesOf(service: string) {
   return [...found].filter((path) => path.startsWith("packages/")).sort();
 }
 
+// Listed by file because sources.json must not deploy the API.
+const catalogEntries = [
+  "packages/perf-catalog/package.json",
+  "packages/perf-catalog/tsconfig.json",
+  "packages/perf-catalog/*/**",
+];
+
 test.each(["api", "auth", "bot", "lockdex", "www"])(
   "%s deploys for exactly the packages it depends on",
   (service) => {
     const filter = workflow
       .split(`\n            ${service}:\n`)[1]
       ?.split(/\n {12}\w+:\n|\n\n/)[0];
-    const listed = new Set(filter?.match(/(?<=^ +- ')packages\/[^/]+(?=\/)/gm));
-    expect([...listed].sort()).toEqual(packagesOf(service));
+    const listed: string[] =
+      filter?.match(/(?<=^ +- ')packages\/[^']+/gm) ?? [];
+    const expected = packagesOf(service).flatMap((path) =>
+      path === "packages/perf-catalog" ? catalogEntries : [`${path}/**`],
+    );
+    expect(listed.sort()).toEqual(expected.sort());
   },
 );

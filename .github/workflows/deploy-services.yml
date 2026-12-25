@@ -60,6 +60,7 @@ jobs:
               - 'packages/logging/**'
               # Not sources.json: only the catalog generator reads it
               - 'packages/perf-catalog/package.json'
+              - 'packages/perf-catalog/tsconfig.json'
               - 'packages/perf-catalog/*/**'
               - 'packages/queue/**'
               - 'packages/relay-client/**'
@@ -112,7 +113,9 @@ jobs:
               - '.changeset/**'
 
   deploy-api:
-    # The last deploy to queue, normally the newest push, replaces a waiting one.
+    # A queued deploy replaces a waiting one, and either may come from a re-run
+    # of an older push. Each checks out the branch tip once it starts, so for
+    # main the survivor never ships older code than the deploy it replaced.
     # A skipped deploy gets its own group so it can never replace a waiting one.
     concurrency:
       group: deploy-api${{ needs.changes.outputs.api != 'true' && format('-skipped-{0}', github.run_id) || '' }}
@@ -130,8 +133,10 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - name: Checkout repository
+      - name: Checkout the branch tip
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
 
       - name: Build and push Docker image
         id: docker-build
@@ -172,8 +177,10 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - name: Checkout repository
+      - name: Checkout the branch tip
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
 
       - name: Build and push Docker image
         id: docker-build
@@ -206,8 +213,10 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - name: Checkout repository
+      - name: Checkout the branch tip
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
 
       - name: Build and push Docker image
         id: docker-build
@@ -240,8 +249,10 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - name: Checkout repository
+      - name: Checkout the branch tip
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
 
       - name: Build and push Docker image
         id: docker-build
@@ -275,8 +286,10 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - name: Checkout repository
+      - name: Checkout the branch tip
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
 
       - name: Build and push Docker image
         id: docker-build
