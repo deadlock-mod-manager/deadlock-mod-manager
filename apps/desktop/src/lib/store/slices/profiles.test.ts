@@ -14,6 +14,7 @@ import {
   type ModProfile,
   type ProfileVpkSnapshot,
 } from "@/types/profiles";
+import type { ModsState } from "./mods";
 import type { ProfilesState } from "./profiles";
 import {
   createNextMatchSkinsSlice,
@@ -36,12 +37,14 @@ const profileFor = (id: string, mods: LocalMod[] = []): ModProfile => ({
   mods,
 });
 type TestStore = ProfilesState &
-  NextMatchSkinsState & { localMods: LocalMod[] };
+  NextMatchSkinsState &
+  Pick<ModsState, "localMods" | "ownSkins">;
 const createTestStore = () =>
   create<TestStore>()((set, get, api) => ({
     ...createProfilesSlice(set, get, api),
     ...createNextMatchSkinsSlice(set, get, api),
     localMods: [],
+    ownSkins: {},
   }));
 const deferred = <T>() => {
   let resolve!: (value: T) => void;

@@ -40,6 +40,9 @@ const SELECTABLE_STATUSES: ReadonlySet<ModStatus> = new Set([
   ModStatus.FailedToInstall,
 ]);
 
+export const isSelectableStatus = (status: ModStatus): boolean =>
+  SELECTABLE_STATUSES.has(status);
+
 export type HeroModGroup<T> = {
   skins: T[];
   sounds: T[];

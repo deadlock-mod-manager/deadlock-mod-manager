@@ -14,6 +14,7 @@ type TestSkin = {
   usesCriticalPaths?: boolean;
   installedFileTree?: ModFileTree;
   installedVpks?: string[];
+  chosenVpks?: string[];
 };
 
 const singleFile: ModFileTree = {
@@ -85,6 +86,16 @@ describe("canRandomizeMod", () => {
     );
   });
 
+  it("accepts a version chosen beforehand until an update drops one of its files", () => {
+    const chosen = { installedFileTree: needsPick, chosenVpks: ["x/b.vpk"] };
+    expect(canRandomizeMod(skin("1", chosen))).toBe(true);
+    expect(
+      canRandomizeMod(
+        skin("1", { ...chosen, chosenVpks: ["x/b.vpk", "x/gone.vpk"] }),
+      ),
+    ).toBe(false);
+  });
+
   it("accepts a variant skin once a previous install picked the files", () => {
     expect(
       canRandomizeMod(
@@ -109,8 +120,8 @@ describe("randomizerPool", () => {
       "Haze",
       group(skin("a"), skin("b"), skin("c")),
       {
-        skins: { a: true, c: true },
-        defaultHeroes: {},
+        randomizerSkins: { a: true, c: true },
+        randomizerDefaultHeroes: {},
       },
     );
     expect(pool.map((entry) => entry?.remoteId)).toEqual(["a", "c"]);
@@ -118,8 +129,8 @@ describe("randomizerPool", () => {
 
   it("adds the default look when the hero allows it", () => {
     const pool = randomizerPool("Haze", group(skin("a")), {
-      skins: { a: true },
-      defaultHeroes: { Haze: true },
+      randomizerSkins: { a: true },
+      randomizerDefaultHeroes: { Haze: true },
     });
     expect(pool).toEqual([null, skin("a")]);
     expect(isRandomizedPool(pool)).toBe(true);
@@ -129,7 +140,7 @@ describe("randomizerPool", () => {
     const pool = randomizerPool(
       "Haze",
       group(skin("a"), skin("b", { usesCriticalPaths: true })),
-      { skins: { a: true, b: true }, defaultHeroes: {} },
+      { randomizerSkins: { a: true, b: true }, randomizerDefaultHeroes: {} },
     );
     expect(isRandomizedPool(pool)).toBe(false);
   });

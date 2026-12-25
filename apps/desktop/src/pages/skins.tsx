@@ -107,8 +107,8 @@ const Skins = () => {
   // Heroes the next modded launch will roll a skin for.
   const randomizedHeroes = useMemo(() => {
     const selection = {
-      skins: randomizerSkins,
-      defaultHeroes: randomizerDefaultHeroes,
+      randomizerSkins,
+      randomizerDefaultHeroes,
     };
     return new Set(
       [...groups]

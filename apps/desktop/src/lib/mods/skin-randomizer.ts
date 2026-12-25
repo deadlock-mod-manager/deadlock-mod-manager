@@ -1,4 +1,8 @@
 import type { HeroModGroup } from "@/lib/mods/hero-mods";
+import type {
+  ShuffleBlock,
+  ShuffleSelection,
+} from "@/lib/mods/hero-shuffle.types";
 import {
   applyDownloadTimeSelection,
   requiresFileSelection,
@@ -7,13 +11,6 @@ import type { LocalMod } from "@/types/mods";
 
 /** Below this there is nothing to choose between, so the hero is left alone. */
 export const RANDOMIZER_MIN_POOL = 2;
-
-export type SkinRandomizerSelection = {
-  /** Skins picked for their hero's pool, by remoteId. */
-  skins: Readonly<Record<string, true>>;
-  /** Heroes whose default look is one of the outcomes. */
-  defaultHeroes: Readonly<Record<string, true>>;
-};
 
 /** A pool entry: a skin, or null for the hero's default look. */
 export type RandomizerOutcome<T> = T | null;
@@ -26,27 +23,31 @@ type RandomizableMod = Pick<
   | "downloads"
   | "selectedDownloads"
   | "activeVariantArchive"
+  | "chosenVpks"
 >;
 
 /**
- * Whether a mod can be put on at launch without asking anything. A mod that
- * still needs its variant picked, or that writes to critical paths, needs a
- * dialog, and nobody is looking at the app while the game starts.
+ * Why a mod can't be put on at launch without asking, or null when it can. A
+ * mod that still needs its variant picked, or that writes to critical paths,
+ * needs a dialog, and nobody is looking at the app while the game starts.
  */
-export const canRandomizeMod = (mod: RandomizableMod): boolean => {
+const shuffleBlock = (mod: RandomizableMod): ShuffleBlock | null => {
   if (mod.usesCriticalPaths) {
-    return false;
+    return "criticalPaths";
   }
   // Without a stored tree the launch looks at the files itself and skips the
   // mod if it turns out to need a pick. With one, these are the choices the
   // installer reuses without asking.
-  return (
-    !mod.installedFileTree ||
+  return !mod.installedFileTree ||
     !requiresFileSelection(mod.installedFileTree) ||
     (mod.installedVpks?.length ?? 0) > 0 ||
     applyDownloadTimeSelection(mod, mod.installedFileTree) !== null
-  );
+    ? null
+    : "chooseVersion";
 };
+
+export const canRandomizeMod = (mod: RandomizableMod): boolean =>
+  shuffleBlock(mod) === null;
 
 /** Everything a hero can end up wearing on the next launch. */
 export function randomizerPool<
@@ -54,12 +55,15 @@ export function randomizerPool<
 >(
   hero: string,
   group: HeroModGroup<T>,
-  selection: SkinRandomizerSelection,
+  selection: Pick<
+    ShuffleSelection,
+    "randomizerSkins" | "randomizerDefaultHeroes"
+  >,
 ): RandomizerOutcome<T>[] {
   const skins = group.skins.filter(
-    (skin) => selection.skins[skin.remoteId] && canRandomizeMod(skin),
+    (skin) => selection.randomizerSkins[skin.remoteId] && canRandomizeMod(skin),
   );
-  return selection.defaultHeroes[hero] ? [null, ...skins] : skins;
+  return selection.randomizerDefaultHeroes[hero] ? [null, ...skins] : skins;
 }
 
 export const isRandomizedPool = (pool: readonly unknown[]): boolean =>

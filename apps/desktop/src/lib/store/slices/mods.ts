@@ -7,6 +7,7 @@ import type { StateCreator } from "zustand";
 import { SortType } from "@/lib/constants";
 import { nextSlowSince } from "@/lib/download/health";
 import logger from "@/lib/logger";
+import type { ShuffleSelection } from "@/lib/mods/hero-shuffle.types";
 import { reorderFiles } from "@/lib/mods/vpk-load-order";
 import { ModStatusStateMachine } from "@/lib/state-machines/mod-status";
 import {
@@ -64,8 +65,15 @@ export type ModsState = {
    * the library and can be put back from there, they are just not listed.
    */
   hiddenHeroMods: Record<string, true>;
-  /** Re-rolls the skin of every hero with a pool on each modded launch. */
+  /** Shuffle runs on modded launches. False with heroes in Shuffle means it is paused. */
   skinRandomizerEnabled: boolean;
+  /** Whether a hero is in Shuffle. No entry: decided by the size of its pool. */
+  shuffleHeroes: Record<string, boolean>;
+  /**
+   * What the user wore on a hero before Shuffle first replaced it, by profile
+   * and hero, until it is put back on.
+   */
+  ownSkins: Record<ProfileId, Record<string, string[]>>;
   /** Skins in their hero's randomizer pool, by remoteId. */
   randomizerSkins: Record<string, true>;
   /** Heroes whose default look is one of the randomizer's outcomes. */
@@ -182,7 +190,15 @@ export type ModsState = {
   setHeroDetection: (progress: Partial<HeroDetectionProgress>) => void;
   hideHeroMod: (remoteId: string) => void;
   restoreHeroMod: (remoteId: string) => void;
+  setChosenVpks: (remoteId: string, chosenVpks: string[]) => void;
   setSkinRandomizerEnabled: (enabled: boolean) => void;
+  setShuffleSelection: (selection: ShuffleSelection) => void;
+  /** Keeps what is saved already: later rolls are not the user's own pick. */
+  saveOwnSkins: (
+    profileId: ProfileId,
+    skinsByHero: Record<string, string[]>,
+  ) => void;
+  dropOwnSkins: (profileId: ProfileId, hero: string) => void;
   setRandomizerSkins: (remoteIds: string[], included: boolean) => void;
   setRandomizerDefaultHeroes: (heroes: string[], included: boolean) => void;
   clearRandomizerSelection: () => void;
@@ -211,6 +227,8 @@ export const createModsSlice: StateCreator<
   batchUpdateProgress: null,
   hiddenHeroMods: {},
   skinRandomizerEnabled: false,
+  shuffleHeroes: {},
+  ownSkins: {},
   randomizerSkins: {},
   randomizerDefaultHeroes: {},
   pendingIdentityMigrations: [],
@@ -1074,6 +1092,36 @@ export const createModsSlice: StateCreator<
       return { hiddenHeroMods };
     }),
 
+  setChosenVpks: (remoteId, chosenVpks) =>
+    set((state) =>
+      applyToModsInProfile(state, state.activeProfileId, (mods) =>
+        mods.map((mod) =>
+          mod.remoteId === remoteId ? { ...mod, chosenVpks } : mod,
+        ),
+      ),
+    ),
+
+  setShuffleSelection: (selection) => set(selection),
+
+  saveOwnSkins: (profileId, skinsByHero) =>
+    set((state) => {
+      const saved = state.ownSkins[profileId] ?? {};
+      return Object.keys(skinsByHero).every((hero) => hero in saved)
+        ? state
+        : {
+            ownSkins: {
+              ...state.ownSkins,
+              [profileId]: { ...skinsByHero, ...saved },
+            },
+          };
+    }),
+
+  dropOwnSkins: (profileId, hero) =>
+    set((state) => {
+      const { [hero]: _dropped, ...kept } = state.ownSkins[profileId] ?? {};
+      return { ownSkins: { ...state.ownSkins, [profileId]: kept } };
+    }),
+
   setSkinRandomizerEnabled: (enabled) =>
     set({ skinRandomizerEnabled: enabled }),
 
@@ -1096,7 +1144,11 @@ export const createModsSlice: StateCreator<
     })),
 
   clearRandomizerSelection: () =>
-    set({ randomizerSkins: {}, randomizerDefaultHeroes: {} }),
+    set({
+      randomizerSkins: {},
+      randomizerDefaultHeroes: {},
+      shuffleHeroes: {},
+    }),
 });
 
 const toggleRecordKeys = (

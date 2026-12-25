@@ -127,6 +127,16 @@ export const requestReception = (
   return next;
 };
 
+/** Runs `work` between two cycles, so it never changes a hero's files alongside one. */
+export const betweenReceptions = (work: () => Promise<void>): Promise<void> => {
+  const done = tail.then(work);
+  tail = done.then(
+    () => null,
+    () => null,
+  );
+  return done;
+};
+
 /** Invalidate old friend data and in-flight writes before rebuilding the active profile. */
 export const resetSkinSession = () => {
   session.abort();

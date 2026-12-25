@@ -70,6 +70,10 @@ export const vpkPathInArchive = ({
   return slashed.startsWith(prefix) ? slashed.slice(prefix.length) : slashed;
 };
 
+/** Names one VPK of a mod, whichever form its path is stored in. */
+const vpkKey = (file: Pick<ModFile, "path" | "archive_name">): string =>
+  `${file.archive_name}/${vpkPathInArchive(file)}`.toLowerCase();
+
 export const vpksPerArchive = (
   files: readonly ModFile[],
 ): Map<string, number> => {
@@ -220,7 +224,7 @@ export const deriveActiveVariantCount = (mod: LocalMod | null): number => {
  */
 type DownloadTimeChoice = Pick<
   LocalMod,
-  "downloads" | "selectedDownloads" | "activeVariantArchive"
+  "downloads" | "selectedDownloads" | "activeVariantArchive" | "chosenVpks"
 >;
 
 const deriveDownloadTimeArchiveNames = (
@@ -245,16 +249,37 @@ const deriveDownloadTimeArchiveNames = (
   return names;
 };
 
+/** Null once an update dropped any of the chosen files, so the user is asked again. */
+const chosenVpkSelection = (
+  mod: DownloadTimeChoice | null,
+  fileTree: ModFileTree,
+): ModFileTree | null => {
+  if (!mod?.chosenVpks?.length) return null;
+  const chosen = new Set(mod.chosenVpks);
+  const onDisk = new Set(fileTree.files.map(vpkKey));
+  if (![...chosen].every((key) => onDisk.has(key))) return null;
+  const files = fileTree.files.map((file) => ({
+    ...file,
+    is_selected: chosen.has(vpkKey(file)),
+  }));
+  return { ...fileTree, files };
+};
+
 /**
- * Turns the variant picked during download into a file selection, so enabling a
- * mod does not ask the same question twice. Returns null when the choice cannot
- * be applied - no choice was ever made, or none of the files on disk belong to
- * the chosen archives - and the file selector has to be shown after all.
+ * Turns the version picked before the first install, or during download, into a
+ * file selection, so enabling a mod does not ask the same question twice.
+ * Returns null when the choice cannot be applied - no choice was ever made, or
+ * none of the files on disk belong to the chosen archives - and the file
+ * selector has to be shown after all.
  */
 export const applyDownloadTimeSelection = (
   mod: DownloadTimeChoice | null,
   fileTree: ModFileTree,
 ): ModFileTree | null => {
+  const picked = chosenVpkSelection(mod, fileTree);
+  if (picked) {
+    return picked;
+  }
   const chosen = deriveDownloadTimeArchiveNames(mod);
   if (chosen.size === 0) {
     return null;

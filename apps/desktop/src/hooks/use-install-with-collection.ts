@@ -39,6 +39,8 @@ export type InstallWithCollectionOptions = InstallAnalyticsOptions & {
   bisectOriginalEnabled?: string[];
   /** Mods to ask about when they share any file with this one, not only a model. */
   sameHeroMods?: string[];
+  /** Mods the user already chose to keep on together with this one. */
+  keepBothWith?: string[];
   /**
    * Nobody is watching, as during a launch: cancel instead of asking about a
    * missing requirement or a model conflict.
@@ -152,6 +154,7 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
         profileFolder,
         bisectOriginalEnabled: options.bisectOriginalEnabled,
         sameHeroMods: options.sameHeroMods,
+        keepBothWith: options.keepBothWith,
         unattended: options.unattended,
         refuseIfGameRunning: options.refuseIfGameRunning,
         keptChoices: options.keptChoices,

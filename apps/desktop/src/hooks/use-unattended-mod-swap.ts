@@ -26,7 +26,7 @@ export type SwapAnalytics = Required<
 >;
 
 type SwapOptions = SwapAnalytics &
-  Pick<InstallWithCollectionOptions, "deferVpkSync">;
+  Pick<InstallWithCollectionOptions, "deferVpkSync" | "keepBothWith">;
 
 /**
  * Takes mods off and puts them on in one profile while nobody is watching, as
@@ -49,7 +49,7 @@ export const useUnattendedModSwap = ({
           vpks: mod.installedVpks ?? [],
           profileFolder: profile.folder,
         });
-        state.setModStatus(mod.remoteId, ModStatus.Downloaded);
+        state.setModStatus(mod.remoteId, ModStatus.Downloaded, profile.id);
         state.setModEnabledInProfile(profile.id, mod.remoteId, false);
         return true;
       } catch (error) {
@@ -81,19 +81,22 @@ export const useUnattendedModSwap = ({
           ...options,
           unattended: true,
           refuseIfGameRunning,
-          onStart: (m) => state.setModStatus(m.remoteId, ModStatus.Installing),
+          onStart: (m) =>
+            state.setModStatus(m.remoteId, ModStatus.Installing, profile.id),
           onComplete: (m, installed) => {
-            state.setModStatus(m.remoteId, ModStatus.Installed);
+            state.setModStatus(m.remoteId, ModStatus.Installed, profile.id);
             state.setInstalledVpks(
               m.remoteId,
               installed.installed_vpks,
               installed.file_tree,
+              profile.id,
             );
             state.setModEnabledInProfile(profile.id, m.remoteId, true);
           },
-          onCancel: (m) => state.setModStatus(m.remoteId, ModStatus.Downloaded),
+          onCancel: (m) =>
+            state.setModStatus(m.remoteId, ModStatus.Downloaded, profile.id),
           onError: (m, error) => {
-            state.setModStatus(m.remoteId, ModStatus.Downloaded);
+            state.setModStatus(m.remoteId, ModStatus.Downloaded, profile.id);
             logger
               .withMetadata({ modId: m.remoteId })
               .withError(error)

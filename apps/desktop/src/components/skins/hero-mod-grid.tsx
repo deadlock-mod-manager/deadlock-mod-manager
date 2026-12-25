@@ -58,8 +58,8 @@ export const HeroModGrid = ({
 
   const { skins, sounds, extras, activeSkins } = group;
   const pool = randomizerPool(hero, group, {
-    skins: randomizerSkins,
-    defaultHeroes: randomizerDefaultHeroes,
+    randomizerSkins,
+    randomizerDefaultHeroes,
   });
   // Which skin the last launch rolled is meant to be found in game, so the
   // page stops pointing at it while the randomizer owns this hero.

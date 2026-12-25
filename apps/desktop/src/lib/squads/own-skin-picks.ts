@@ -210,6 +210,8 @@ export const applyOwnSkinPicks = async (
         if (result === "applied" && remoteId !== null) {
           usePersistedStore.getState().keepSquadDownload(remoteId);
         }
+        // It replaces the skin Shuffle was keeping for the hero.
+        usePersistedStore.getState().dropOwnSkins(profile.id, heroKey);
         releaseFriendSkins(profile.id, heroKey, remoteId);
         heldPicks.push(pick);
         return;

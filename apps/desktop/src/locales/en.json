@@ -1226,6 +1226,10 @@
     "assignCurrent": "Detected as {{hero}}",
     "assignUnrecognized": "No hero",
     "assignRemoved": "Removed",
+    "shuffle": {
+      "restoreFailed_one": "{{count}} hero couldn't get your own skin back. The app tries again when you next launch modded.",
+      "restoreFailed_other": "{{count}} heroes couldn't get your own skins back. The app tries again when you next launch modded."
+    },
     "randomizer": {
       "title": "Skin randomizer",
       "inactiveSummary": "Off, skins stay as you set them",

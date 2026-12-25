@@ -1,6 +1,7 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { readSwapProfile } from "@/lib/mods/read-swap-profile";
 import {
   type SwapProfile,
   useUnattendedModSwap,
@@ -15,6 +16,13 @@ import {
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { applyHeroSelection } from "@/lib/mods/hero-selection";
 import { dependentsOf, silentFileTree } from "@/lib/mods/silent-file-tree";
+import { rollsOnLaunch } from "@/lib/mods/hero-shuffle";
+import {
+  heroesToRestore,
+  heroGroupsOf,
+  restoreOwnSkins,
+  shuffleRuns,
+} from "@/lib/mods/own-skins";
 import {
   currentOutcome,
   isRandomizedPool,
@@ -22,11 +30,11 @@ import {
   type RandomizerOutcome,
   randomizerPool,
 } from "@/lib/mods/skin-randomizer";
-import { isFeatureEnabled } from "@/lib/features";
 import { type State, usePersistedStore } from "@/lib/store";
+import { mayTouchProfile } from "@/lib/squads/profile-gate";
+import { flushPendingWrites } from "@/lib/store/storage";
 import { EMPTY_MOD_GROUPS } from "@/lib/store/slices/mod-groups";
 import { syncInstalledVpksFromManifest } from "@/lib/mods/sync-installed-vpks";
-import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 
 const logger = createLogger("launch-randomizer");
@@ -36,27 +44,30 @@ const randomizedGroups = (state: State) =>
     (group) => group.randomize,
   );
 
-// Turning Hero Skins off hides the randomizer switch, so it stops rolling too.
-const skinRandomizerActive = (state: State) =>
-  state.skinRandomizerEnabled && isFeatureEnabled(state, "skins");
+const hasOwnSkinsToRestore = (state: State) =>
+  Object.keys(state.ownSkins[state.activeProfileId] ?? {}).length > 0;
 
 /** The checklist step for what the next launch rolls, or null when nothing. */
 export const launchRandomizerStep = (state: State): LaunchStep | null => {
   if (randomizedGroups(state).length > 0) {
     return "randomizingMods";
   }
-  return skinRandomizerActive(state) ? "randomizingSkins" : null;
+  return shuffleRuns(state) || hasOwnSkinsToRestore(state)
+    ? "randomizingSkins"
+    : null;
 };
 
 /**
  * Rolls one mod for every randomized library group, then a skin for every hero
- * with a randomizer pool, and puts them on before the game starts. It is silent
- * on purpose: the pick is meant to be found in game, so nothing here names a
+ * in Shuffle, and puts them on before the game starts. Heroes that left Shuffle
+ * get the user's own skins back first if that is still due. It is silent on
+ * purpose: the pick is meant to be found in game, so nothing here names a
  * mod, and a failed swap only says that one happened.
  */
 export const useLaunchRandomizer = () => {
   const { t } = useTranslation();
   const { uninstallMod, installMod } = useUnattendedModSwap();
+  const ownSkinSwap = useUnattendedModSwap({ refuseIfGameRunning: true });
 
   /**
    * Swaps `active` for one roll from `pool`. Every candidate is checked before
@@ -161,21 +172,7 @@ export const useLaunchRandomizer = () => {
       let failed = false;
 
       const start = usePersistedStore.getState();
-      const folder = start.getActiveProfile()?.folderName ?? null;
-      const profile: SwapProfile = {
-        id: start.activeProfileId,
-        folder,
-        // It only lets more variant mods roll, so a failed read leaves them out.
-        manifest: await getProfileVpkSnapshot(folder)
-          .then((snapshot) => snapshot.manifest)
-          .catch((error) => {
-            logger
-              .withMetadata({ profileFolder: folder })
-              .withError(error)
-              .warn("Rolling without the profile manifest");
-            return undefined;
-          }),
-      };
+      const profile = await readSwapProfile();
       const unlocked = (outcome: RandomizerOutcome<LocalMod>) =>
         outcome === null || !locked.has(outcome.remoteId);
       const wearsLocked = (active: readonly LocalMod[]) =>
@@ -200,45 +197,59 @@ export const useLaunchRandomizer = () => {
         }
       }
 
+      // A hero with a skin in a randomized group already got its roll there, and
+      // a second change would take that skin straight back off. Hidden skins
+      // count too: the hero list leaves them out but they still get installed.
       const state = usePersistedStore.getState();
-      if (skinRandomizerActive(state)) {
-        // A hero with a skin in a randomized group already got its roll there,
-        // and a second roll would take that skin straight back off. Hidden skins
-        // count too: the hero list leaves them out but they still get installed.
-        const rolled = randomizedGroupModIds(pools.map(({ group }) => group));
-        const rolledHeroes = groupModsByHero(
-          state.localMods.filter((mod) => rolled.has(mod.remoteId)),
-          { includeExtras: false, hidden: new Set() },
-        );
-        const heroes = groupModsByHero(state.localMods, {
-          includeExtras: false,
-          hidden: new Set(Object.keys(state.hiddenHeroMods)),
-        });
-        const selection = {
-          skins: state.randomizerSkins,
-          defaultHeroes: state.randomizerDefaultHeroes,
-        };
-        for (const [hero, group] of heroes) {
-          const pool = randomizerPool(hero, group, selection).filter(unlocked);
-          if (
-            !isRandomizedPool(pool) ||
-            rolledHeroes.has(hero) ||
-            wearsLocked(group.activeSkins)
-          ) {
-            continue;
-          }
-          try {
-            failed =
-              !(await roll(pool, group.activeSkins, "skins", profile)) ||
-              failed;
-          } catch (error) {
-            logger
-              .withMetadata({ hero })
-              .withError(error)
-              .error("Randomizing a hero failed");
-            failed = true;
-          }
+      const rolled = randomizedGroupModIds(pools.map(({ group }) => group));
+      const rolledHeroes = groupModsByHero(
+        state.localMods.filter((mod) => rolled.has(mod.remoteId)),
+        { includeExtras: false, hidden: new Set() },
+      );
+      // The user can switch profiles while the groups roll.
+      const rolls =
+        shuffleRuns(state) && mayTouchProfile(state, profile.id, false)
+          ? [...heroGroupsOf(state)].flatMap(([hero, group]) => {
+              const pool = randomizerPool(hero, group, state).filter(unlocked);
+              return rollsOnLaunch(hero, group, state) &&
+                isRandomizedPool(pool) &&
+                !rolledHeroes.has(hero) &&
+                !wearsLocked(group.activeSkins)
+                ? [{ hero, pool, active: group.activeSkins }]
+                : [];
+            })
+          : [];
+      state.saveOwnSkins(
+        profile.id,
+        Object.fromEntries(
+          rolls.map(({ hero, active }) => [
+            hero,
+            active.map((mod) => mod.remoteId),
+          ]),
+        ),
+      );
+      if (rolls.length > 0 && !(await flushPendingWrites())) {
+        logger.error("Could not save the user's own skins, so none was rolled");
+        failed = true;
+        rolls.length = 0;
+      }
+      for (const { hero, pool, active } of rolls) {
+        try {
+          failed = !(await roll(pool, active, "skins", profile)) || failed;
+        } catch (error) {
+          logger
+            .withMetadata({ hero })
+            .withError(error)
+            .error("Randomizing a hero failed");
+          failed = true;
         }
+      }
+
+      for (const hero of heroesToRestore(usePersistedStore.getState())) {
+        if (rolledHeroes.has(hero)) continue;
+        const result = await restoreOwnSkins(ownSkinSwap, profile, hero);
+        if (result === "stopped") break;
+        failed = result === "failed" || failed;
       }
 
       // Swaps skip their own manifest read; this one covers the whole roll,
@@ -249,7 +260,7 @@ export const useLaunchRandomizer = () => {
         toast.warning(t("launch.randomizerFailed"));
       }
     },
-    [roll, t],
+    [roll, ownSkinSwap, t],
   );
 
   return { randomize };

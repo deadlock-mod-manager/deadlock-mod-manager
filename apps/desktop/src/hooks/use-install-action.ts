@@ -6,6 +6,7 @@ import useInstallWithCollection from "@/hooks/use-install-with-collection";
 import { isGameRunningError } from "@/lib/game-guard";
 import { modStateToastId } from "@/lib/mods/mod-state-toast-id";
 import { createModToast } from "@/lib/mods/mod-toast";
+import { replaceOwnSkinsWith } from "@/lib/mods/own-skins";
 import { usePersistedStore } from "@/lib/store";
 import type { ModChangeOptions, ModChangeOutcome } from "@/types/mod-change";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
@@ -97,6 +98,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setModStatus(m.remoteId, ModStatus.Installed);
           setInstalledVpks(m.remoteId, result.installed_vpks, result.file_tree);
           setModEnabledInCurrentProfile(m.remoteId, true);
+          replaceOwnSkinsWith(m);
           onOutcome({ kind: "done" });
         },
         onError: (m, error) => {

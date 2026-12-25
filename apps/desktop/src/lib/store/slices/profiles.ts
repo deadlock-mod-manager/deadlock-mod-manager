@@ -36,6 +36,7 @@ import {
 import { isPlainObject } from "../merge";
 import { applyToModsInProfile } from "../utils/mod-slice";
 import { invokeGuarded } from "@/lib/game-guard";
+import type { ModsState } from "./mods";
 import type { NextMatchSkinsState } from "./next-match-skins";
 
 const logger = createLogger("profiles");
@@ -218,7 +219,8 @@ const normalizeRecoveredProfileIds = (
 };
 
 type ProfilesSliceStore = ProfilesState &
-  Pick<NextMatchSkinsState, "ownSkinPicks"> & { localMods: LocalMod[] };
+  Pick<NextMatchSkinsState, "ownSkinPicks"> &
+  Pick<ModsState, "localMods" | "ownSkins">;
 
 // Pending Wardrobe picks belong to the game session that mounted the old profile.
 const activateProfile = (activeProfileId: ProfileId, mods: LocalMod[]) => ({
@@ -768,10 +770,12 @@ export const createProfilesSlice: StateCreator<
         }
 
         delete remainingProfiles[profileId];
+        const { [profileId]: _ownSkins, ...ownSkins } = state.ownSkins;
 
         if (!isDeletingActiveProfile) {
           return {
             profiles: remainingProfiles,
+            ownSkins,
           };
         }
 
@@ -786,6 +790,7 @@ export const createProfilesSlice: StateCreator<
             },
           },
           ...activateProfile(DEFAULT_PROFILE_ID, nextActiveProfile.mods),
+          ownSkins,
         };
       });
 

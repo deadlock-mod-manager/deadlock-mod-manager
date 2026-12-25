@@ -54,6 +54,8 @@ export interface LocalMod extends ModDto {
   downloads?: ModDownloadItem[];
   selectedDownloads?: ModDownloadItem[];
   activeVariantArchive?: string;
+  /** `vpkKey`s of the version the user chose on Hero Skins before installing. */
+  chosenVpks?: string[];
   installedVpks?: string[];
   installedFileTree?: ModFileTree;
   installOrder?: number;
