@@ -29,7 +29,7 @@ pub(super) fn capability() -> ServerPickerCapability {
   } else if std::env::var_os("APPIMAGE").is_some_and(|path| !path.is_empty()) {
     // FUSE hides a user's mounts from root, so pkexec can't start the helper.
     Some(
-      "Server Picker is unavailable in the AppImage. Install the .deb or .rpm package to use it."
+      "Server Picker is unavailable in the AppImage. Use the .deb or .rpm package to change or remove relay blocks."
         .into(),
     )
   } else if !Path::new("/usr/bin/pkexec").is_file() {
