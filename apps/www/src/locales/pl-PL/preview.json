@@ -297,7 +297,7 @@
       },
       "heroConflict": {
         "label": "Ostrzeżenie o konflikcie bohatera",
-        "description": "Pokaż ostrzeżenie przy włączaniu drugiego moda dla bohatera, który ma już aktywny mod."
+        "description": ""
       },
       "paginated": {
         "label": "Przeglądanie stronami",

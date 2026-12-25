@@ -297,7 +297,7 @@
       },
       "heroConflict": {
         "label": "英雄模组冲突警告",
-        "description": "当为已启用模组的英雄再启用第二个模组时显示警告。"
+        "description": ""
       },
       "paginated": {
         "label": "分页浏览",
