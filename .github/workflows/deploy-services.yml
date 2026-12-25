@@ -22,11 +22,11 @@ jobs:
     permissions:
       contents: read
     outputs:
-      api: ${{ steps.filter.outputs.api }}
-      auth: ${{ steps.filter.outputs.auth }}
-      bot: ${{ steps.filter.outputs.bot }}
-      lockdex: ${{ steps.filter.outputs.lockdex }}
-      www: ${{ steps.filter.outputs.www }}
+      api: ${{ steps.filter.outputs.api == 'true' || github.event.inputs.force-deploy == 'true' }}
+      auth: ${{ steps.filter.outputs.auth == 'true' || github.event.inputs.force-deploy == 'true' }}
+      bot: ${{ steps.filter.outputs.bot == 'true' || github.event.inputs.force-deploy == 'true' }}
+      lockdex: ${{ steps.filter.outputs.lockdex == 'true' || github.event.inputs.force-deploy == 'true' }}
+      www: ${{ steps.filter.outputs.www == 'true' || github.event.inputs.force-deploy == 'true' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -36,45 +36,94 @@ jobs:
         id: filter
         with:
           filters: |
-            # Build inputs every service image copies; scripts/ only feeds the
-            # root postinstall, which links agent skills
+            # Build inputs of every service; scripts/ only feeds the root
+            # postinstall, which links agent skills
             shared: &shared
-              - 'packages/**'
-              - 'tools/**'
+              - 'tools/typescript/**'
               - '.dockerignore'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
               - '.pnpmfile.mjs'
               - 'turbo.json'
+            # Each service lists the workspace packages it depends on, directly
+            # or not; scripts/tests/deploy-filters.test.ts checks the lists.
             api:
               - *shared
               - 'apps/api/**'
+              - 'packages/common/**'
+              - 'packages/database/**'
+              - 'packages/distributed-lock/**'
+              - 'packages/feature-flags/**'
+              - 'packages/instrumentation/**'
+              - 'packages/kv-parser/**'
+              - 'packages/logging/**'
+              # Not sources.json: only the catalog generator reads it
+              - 'packages/perf-catalog/package.json'
+              - 'packages/perf-catalog/*/**'
+              - 'packages/queue/**'
+              - 'packages/relay-client/**'
+              - 'packages/shared/**'
+              - 'packages/vpk-parser/**'
             auth:
               - *shared
               - 'apps/auth/**'
+              - 'packages/common/**'
+              - 'packages/database/**'
+              - 'packages/feature-flags/**'
+              - 'packages/instrumentation/**'
+              - 'packages/logging/**'
+              - 'packages/shared/**'
+              - 'packages/ui/**'
             bot:
               - *shared
               - 'apps/bot/**'
+              - 'packages/common/**'
+              - 'packages/database/**'
+              - 'packages/feature-flags/**'
+              - 'packages/instrumentation/**'
+              - 'packages/logging/**'
+              - 'packages/queue/**'
+              - 'packages/shared/**'
+              - 'packages/vpk-parser/**'
             lockdex:
               - *shared
               - 'apps/lockdex/**'
+              - 'packages/common/**'
+              - 'packages/database/**'
+              - 'packages/distributed-lock/**'
+              - 'packages/instrumentation/**'
+              - 'packages/logging/**'
+              - 'packages/queue/**'
+              - 'packages/shared/**'
+              - 'packages/vpk-parser/**'
             www:
               - *shared
               - 'apps/www/**'
+              - 'packages/common/**'
+              - 'packages/crosshair/**'
+              - 'packages/kv-parser/**'
+              - 'packages/logging/**'
+              - 'packages/shared/**'
+              - 'packages/ui/**'
               # Release notes and their images shown on /changelog
               - 'apps/desktop/CHANGELOG.md'
               - 'apps/desktop/public/whats-new/**'
               - '.changeset/**'
 
   deploy-api:
+    # The last deploy to queue, normally the newest push, replaces a waiting one.
+    # A skipped deploy gets its own group so it can never replace a waiting one.
+    concurrency:
+      group: deploy-api${{ needs.changes.outputs.api != 'true' && format('-skipped-{0}', github.run_id) || '' }}
+      cancel-in-progress: false
     environment:
       name: production
       url: https://api.deadlockmods.app
     name: Deploy API
     runs-on: depot-ubuntu-24.04
     needs: changes
-    if: ${{ needs.changes.outputs.api == 'true' || github.event.inputs.force-deploy == 'true' }}
+    if: needs.changes.outputs.api == 'true'
     permissions:
       packages: write
       contents: read
@@ -107,13 +156,16 @@ jobs:
           namespace: ${{ secrets.K8S_NAMESPACE || 'default' }}
 
   deploy-auth:
+    concurrency:
+      group: deploy-auth${{ needs.changes.outputs.auth != 'true' && format('-skipped-{0}', github.run_id) || '' }}
+      cancel-in-progress: false
     environment:
       name: production
       url: https://auth.deadlockmods.app
     name: Deploy Auth
     runs-on: depot-ubuntu-24.04
     needs: changes
-    if: ${{ needs.changes.outputs.auth == 'true' || github.event.inputs.force-deploy == 'true' }}
+    if: needs.changes.outputs.auth == 'true'
     permissions:
       packages: write
       contents: read
@@ -139,12 +191,15 @@ jobs:
           namespace: ${{ secrets.K8S_NAMESPACE || 'default' }}
 
   deploy-bot:
+    concurrency:
+      group: deploy-bot${{ needs.changes.outputs.bot != 'true' && format('-skipped-{0}', github.run_id) || '' }}
+      cancel-in-progress: false
     environment:
       name: production
     name: Deploy Bot
     runs-on: depot-ubuntu-24.04
     needs: changes
-    if: ${{ needs.changes.outputs.bot == 'true' || github.event.inputs.force-deploy == 'true' }}
+    if: needs.changes.outputs.bot == 'true'
     permissions:
       packages: write
       contents: read
@@ -170,12 +225,15 @@ jobs:
           namespace: ${{ secrets.K8S_NAMESPACE || 'default' }}
 
   deploy-lockdex:
+    concurrency:
+      group: deploy-lockdex${{ needs.changes.outputs.lockdex != 'true' && format('-skipped-{0}', github.run_id) || '' }}
+      cancel-in-progress: false
     environment:
       name: production
     name: Deploy Lockdex
     runs-on: depot-ubuntu-24.04
     needs: changes
-    if: ${{ needs.changes.outputs.lockdex == 'true' || github.event.inputs.force-deploy == 'true' }}
+    if: needs.changes.outputs.lockdex == 'true'
     permissions:
       packages: write
       contents: read
@@ -201,13 +259,16 @@ jobs:
           namespace: ${{ secrets.K8S_NAMESPACE || 'default' }}
 
   deploy-www:
+    concurrency:
+      group: deploy-www${{ needs.changes.outputs.www != 'true' && format('-skipped-{0}', github.run_id) || '' }}
+      cancel-in-progress: false
     environment:
       name: production
       url: https://deadlockmods.app
     name: Deploy WWW
     runs-on: depot-ubuntu-24.04
     needs: changes
-    if: ${{ needs.changes.outputs.www == 'true' || github.event.inputs.force-deploy == 'true' }}
+    if: needs.changes.outputs.www == 'true'
     permissions:
       packages: write
       contents: read

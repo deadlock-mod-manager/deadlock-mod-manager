@@ -6,12 +6,16 @@ import { fileURLToPath } from "node:url";
 const desktopTranslation =
   /^apps\/desktop\/src\/locales\/[a-z]{2}-[A-Z]{2}\.json$/;
 
+// Hashes for the Nix build, and pins only the catalog generator reads.
+const unusedPackageFile =
+  /^packages\/([^/]+\/package\.nix|perf-catalog\/sources\.json)$/;
+
 /** @param {string[]} files */
 export function requiresDesktopE2E(files) {
   return files.some(
     (file) =>
       (file.startsWith("apps/desktop/") && !desktopTranslation.test(file)) ||
-      file.startsWith("packages/") ||
+      (file.startsWith("packages/") && !unusedPackageFile.test(file)) ||
       file.startsWith("tools/") ||
       file.startsWith(".github/actions/setup-desktop-e2e/") ||
       [
@@ -31,7 +35,6 @@ export function requiresDesktopE2E(files) {
         "rust-toolchain.toml",
         "flake.nix",
         "flake.lock",
-        "package.nix",
       ].includes(file),
   );
 }
