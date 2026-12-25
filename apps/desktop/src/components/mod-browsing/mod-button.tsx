@@ -39,7 +39,7 @@ import {
 import useUninstall from "@/hooks/use-uninstall";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
-import { resolveLocalModHero } from "@/lib/mods/hero-resolution";
+import { activeSameHeroMods } from "@/lib/mods/same-hero-mods";
 import { usePersistedStore } from "@/lib/store";
 import { nativeModDownloads } from "@/lib/mod-sources";
 import { findLocalMod } from "@/lib/store/selectors";
@@ -147,9 +147,6 @@ const InstallModButton = ({
   refuseIfGameRunning = false,
 }: ModButtonProps) => {
   const { t } = useTranslation();
-  const heroConflictWarningEnabled = usePersistedStore(
-    (state) => state.settings["hero-conflict-warning"]?.enabled ?? true,
-  );
 
   const queryClient = useQueryClient();
   // Every catalog card renders this button, so the file list is fetched on
@@ -227,29 +224,13 @@ const InstallModButton = ({
           }
           break;
         case ModStatus.Downloaded:
-        case ModStatus.FailedToInstall: {
-          const { hero } = resolveLocalModHero(localMod);
-          // Read at click time: subscribing to the whole library would
-          // re-render every card's button on any mod change.
-          const sameHeroMods =
-            hero && heroConflictWarningEnabled
-              ? usePersistedStore
-                  .getState()
-                  .localMods.filter(
-                    (mod) =>
-                      mod.remoteId !== localMod.remoteId &&
-                      mod.status === ModStatus.Installed &&
-                      resolveLocalModHero(mod).hero === hero,
-                  )
-                  .map((mod) => mod.remoteId)
-              : undefined;
+        case ModStatus.FailedToInstall:
           await performInstall(localMod, {
             entryPoint: analyticsEntryPoint,
-            sameHeroMods,
+            sameHeroMods: activeSameHeroMods(localMod),
             refuseIfGameRunning,
           });
           break;
-        }
         case ModStatus.Installed:
           await uninstall(localMod, false);
           break;
@@ -270,7 +251,6 @@ const InstallModButton = ({
   }, [
     isActionInProgress,
     localMod,
-    heroConflictWarningEnabled,
     download,
     onAdd,
     fetchAvailableFiles,

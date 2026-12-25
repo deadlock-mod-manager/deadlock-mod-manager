@@ -10,6 +10,7 @@ import { cn } from "@deadlock-mods/ui/lib/utils";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
+import { useGameRunning } from "@/hooks/use-mod-health";
 import type { LocalMod } from "@/types/mods";
 import ModCard from "./mod-card";
 
@@ -36,6 +37,7 @@ export const HeroConflictDialog = ({
   onResolve,
 }: HeroConflictDialogProps) => {
   const { t } = useTranslation();
+  const gameRunning = useGameRunning();
   const [phase, setPhase] = useState<"idle" | "swapping">("idle");
   const resolvedRef = useRef(false);
 
@@ -90,6 +92,7 @@ export const HeroConflictDialog = ({
             </AlertDialogTitle>
             <AlertDialogDescription className='text-pretty text-sm'>
               {t("heroConflict.description")}
+              {gameRunning && ` ${t("heroConflict.restartNote")}`}
             </AlertDialogDescription>
           </div>
         </div>
@@ -132,6 +135,9 @@ export const HeroConflictDialog = ({
               </div>
             </div>
           </div>
+          <p className='mt-4 text-pretty text-muted-foreground text-sm'>
+            {t("heroConflict.keepBothHint")}
+          </p>
         </div>
 
         <div className='flex flex-col-reverse gap-3 border-t border-border/60 bg-muted/20 px-6 py-4 sm:flex-row sm:items-center sm:justify-between'>
@@ -148,7 +154,6 @@ export const HeroConflictDialog = ({
               disabled={phase === "swapping"}
               onClick={() => onResolve("enable-both")}
               size='sm'
-              title={t("heroConflict.keepBothHint")}
               type='button'
               variant='outline'>
               <TriangleAlert className='size-4 shrink-0' />

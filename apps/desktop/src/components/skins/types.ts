@@ -6,6 +6,5 @@ export interface HeroListEntry {
   wearing: string[];
   /** The skin is rolled on launch, so the tile names no skin. */
   randomized: boolean;
-  conflicted: boolean;
   pending?: boolean;
 }

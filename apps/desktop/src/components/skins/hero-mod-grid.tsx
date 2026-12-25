@@ -7,7 +7,6 @@ import { HeroSkinsEmpty } from "@/components/skins/hero-skins-empty";
 import type { HeroListEntry } from "@/components/skins/types";
 import { HeroSkinsSection } from "@/components/skins/hero-skins-section";
 import { HeroSoundsSection } from "@/components/skins/hero-sounds-section";
-import { SkinConflictNotice } from "@/components/skins/skin-conflict-notice";
 import type { HeroModGroup, HeroModKind } from "@/lib/mods/hero-mods";
 import { isRandomizedPool, randomizerPool } from "@/lib/mods/skin-randomizer";
 import { usePersistedStore } from "@/lib/store";
@@ -48,15 +47,12 @@ export const HeroModGrid = ({
   const randomizerEnabled = usePersistedStore(
     (state) => state.skinRandomizerEnabled,
   );
-  const multipleSkinsEnabled = usePersistedStore(
-    (state) => state.multipleSkinsEnabled,
-  );
   const randomizerSkins = usePersistedStore((state) => state.randomizerSkins);
   const randomizerDefaultHeroes = usePersistedStore(
     (state) => state.randomizerDefaultHeroes,
   );
 
-  const { skins, sounds, extras, activeSkins } = group;
+  const { skins, sounds, extras } = group;
   const pool = randomizerPool(hero, group, {
     randomizerSkins,
     randomizerDefaultHeroes,
@@ -65,9 +61,6 @@ export const HeroModGrid = ({
   // page stops pointing at it while the randomizer owns this hero.
   const randomized =
     showRandomizer && randomizerEnabled && isRandomizedPool(pool);
-  // Several skins at once is only a conflict while the user expects one.
-  const conflicted =
-    !randomized && !multipleSkinsEnabled && activeSkins.length > 1;
   const activeIds = new Set(
     [...group.activeSounds, ...group.activeExtras].map((mod) => mod.remoteId),
   );
@@ -79,9 +72,6 @@ export const HeroModGrid = ({
         <div className='rounded-lg border bg-card px-3 py-2'>
           <SkinPickSummary inline picker={picker} />
         </div>
-      )}
-      {conflicted && !picker && (
-        <SkinConflictNotice count={activeSkins.length} hero={hero} />
       )}
       {skins.length > 0 || picker?.hasSkins ? (
         <HeroSkinsSection

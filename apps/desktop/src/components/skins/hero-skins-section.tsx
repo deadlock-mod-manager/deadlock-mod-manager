@@ -56,9 +56,6 @@ export const HeroSkinsSection = ({
   const randomizerEnabled = usePersistedStore(
     (state) => state.skinRandomizerEnabled,
   );
-  const multipleSkinsEnabled = usePersistedStore(
-    (state) => state.multipleSkinsEnabled,
-  );
   const randomizerSkins = usePersistedStore((state) => state.randomizerSkins);
   const randomizerDefaultHeroes = usePersistedStore(
     (state) => state.randomizerDefaultHeroes,
@@ -144,9 +141,7 @@ export const HeroSkinsSection = ({
               ? "skins.randomizer.heroActive"
               : picker
                 ? "wardrobe.liveHint"
-                : multipleSkinsEnabled
-                  ? "skins.skinsHintMultiple"
-                  : "skins.skinsHint",
+                : "skins.skinsHintMultiple",
             { count: poolSize },
           )}
           title={t("skins.skinsSection")}
@@ -190,7 +185,7 @@ export const HeroSkinsSection = ({
                 mode={mode}
                 onDelete={() => onDelete(mod)}
                 onRemove={() => onRemove(mod)}
-                onTakeOff={() => onWear(multipleSkinsEnabled ? mod : null)}
+                onTakeOff={() => onWear(mod)}
                 onTogglePool={() => setRandomizerSkins([mod.remoteId], !inPool)}
                 onWear={() => onWear(mod)}
               />

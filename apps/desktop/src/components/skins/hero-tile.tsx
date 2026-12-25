@@ -3,7 +3,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
-import { Shuffle, TriangleAlert } from "@deadlock-mods/ui/icons";
+import { Shuffle } from "@deadlock-mods/ui/icons";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import { useHeroSkinStatus } from "@/components/skins/hero-skin-status";
 import type { HeroListEntry } from "@/components/skins/types";
@@ -58,11 +58,6 @@ export const HeroTile = ({
           {entry.pending && (
             <span className='absolute top-0.5 right-0.5 flex'>
               <WardrobePickedDot />
-            </span>
-          )}
-          {status.kind === "conflict" && (
-            <span className={cn(BADGE, "text-signal-poor")}>
-              <TriangleAlert className='size-2.5' />
             </span>
           )}
           {status.kind === "randomized" && (

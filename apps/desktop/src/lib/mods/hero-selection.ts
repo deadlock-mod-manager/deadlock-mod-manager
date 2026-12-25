@@ -5,26 +5,15 @@ export type HeroSelectionDeps<T> = {
   install: (mod: T) => Promise<boolean>;
 };
 
-/**
- * `exclusive` is a hero's skin: picking one puts the others away. `toggle` is
- * everything that stacks - extras, and skins once the user allows several at
- * once - where a pick only turns the one entry on or off.
- */
-export type SelectionMode = "exclusive" | "toggle";
-
 export type HeroSelectionResult = "applied" | "aborted" | "noop";
 
-/** What should be installed for a hero after clicking `target`. */
+/** What should be installed for a hero after clicking `target`; null is the default look. */
 export function nextHeroSelection<T extends { remoteId: string }>(
   active: T[],
   target: T | null,
-  mode: SelectionMode,
 ): T[] {
   if (target === null) {
     return [];
-  }
-  if (mode === "exclusive") {
-    return [target];
   }
   return active.some((mod) => mod.remoteId === target.remoteId)
     ? active.filter((mod) => mod.remoteId !== target.remoteId)

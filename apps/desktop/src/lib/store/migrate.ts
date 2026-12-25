@@ -928,6 +928,13 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete state.gamePresenceHeroOverrides;
     },
   },
+  {
+    to: 56,
+    label: "remove-several-skins-setting",
+    apply: (state) => {
+      delete state.multipleSkinsEnabled;
+    },
+  },
 ];
 
 /** null when nothing was customized. */

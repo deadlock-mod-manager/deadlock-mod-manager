@@ -56,9 +56,6 @@ const Skins = () => {
   const heroExtrasEnabled = usePersistedStore(
     (state) => state.heroExtrasEnabled,
   );
-  const multipleSkinsEnabled = usePersistedStore(
-    (state) => state.multipleSkinsEnabled,
-  );
   const updateModsFilters = usePersistedStore(
     (state) => state.updateModsFilters,
   );
@@ -145,24 +142,13 @@ const Skins = () => {
           group.skins.length + group.sounds.length + group.extras.length,
         wearing: randomized ? [] : group.activeSkins.map((mod) => mod.name),
         randomized,
-        // Several skins at once is only a conflict while the user expects one.
-        // Several archives of one mod are not: authors often split a skin
-        // into a model download and a sounds download that belong together.
-        conflicted:
-          !randomized && !multipleSkinsEnabled && group.activeSkins.length > 1,
       };
     });
     return [
       ...all.filter((entry) => entry.modCount > 0),
       ...all.filter((entry) => entry.modCount === 0),
     ];
-  }, [
-    groups,
-    isHeroAvailable,
-    multipleSkinsEnabled,
-    randomizerEnabled,
-    randomizedHeroes,
-  ]);
+  }, [groups, isHeroAvailable, randomizerEnabled, randomizedHeroes]);
 
   const effectiveHero =
     entries.find((entry) => entry.hero === selectedHero)?.hero ??
@@ -290,7 +276,6 @@ const Skins = () => {
                 ? []
                 : [skin?.name ?? t("wardrobe.hiddenSkin")],
           randomized: entry.randomized && loaded === undefined,
-          conflicted: entry.conflicted && loaded === undefined,
         };
       })
     : entries;

@@ -201,11 +201,6 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
         platforms: ["windows"],
       },
       {
-        titleKey: "settings.multipleSkins",
-        descriptionKey: "settings.multipleSkinsDescription",
-        requiresSkinsPage: true,
-      },
-      {
         titleKey: "settings.heroExtras",
         descriptionKey: "settings.heroExtrasDescription",
         requiresSkinsPage: true,

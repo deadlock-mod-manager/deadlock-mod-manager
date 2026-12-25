@@ -25,28 +25,21 @@ const recordingDeps = (
 };
 
 describe("nextHeroSelection", () => {
-  it("replaces everything with the target in exclusive mode", () => {
-    expect(
-      nextHeroSelection([mod("a"), mod("b")], mod("c"), "exclusive"),
-    ).toEqual([mod("c")]);
-  });
-
-  it("adds to what is already on in toggle mode", () => {
-    expect(nextHeroSelection([mod("a")], mod("b"), "toggle")).toEqual([
+  it("adds to what is already on", () => {
+    expect(nextHeroSelection([mod("a")], mod("b"))).toEqual([
       mod("a"),
       mod("b"),
     ]);
   });
 
-  it("turns the target back off when it is already on in toggle mode", () => {
-    expect(nextHeroSelection([mod("a"), mod("b")], mod("b"), "toggle")).toEqual(
-      [mod("a")],
-    );
+  it("turns the target back off when it is already on", () => {
+    expect(nextHeroSelection([mod("a"), mod("b")], mod("b"))).toEqual([
+      mod("a"),
+    ]);
   });
 
-  it("clears everything for the default in either mode", () => {
-    expect(nextHeroSelection([mod("a")], null, "exclusive")).toEqual([]);
-    expect(nextHeroSelection([mod("a")], null, "toggle")).toEqual([]);
+  it("clears everything for the default look", () => {
+    expect(nextHeroSelection([mod("a"), mod("b")], null)).toEqual([]);
   });
 });
 
