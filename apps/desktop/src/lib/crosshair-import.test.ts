@@ -12,3 +12,9 @@ test("imports current and legacy crosshair outline settings", () => {
     );
   }
 });
+
+test("rejects text without a usable crosshair setting", () => {
+  for (const text of ["hello world", "citadel_crosshair_pip_gap abc"]) {
+    expect(parseCitadelCrosshairFormat(text).success).toBe(false);
+  }
+});
