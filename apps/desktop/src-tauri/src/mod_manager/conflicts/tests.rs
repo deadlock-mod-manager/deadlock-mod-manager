@@ -355,12 +355,56 @@ mod on_disk {
       );
     }
 
-    let conflicts =
-      activation_model_conflicts(&base, &manifest, "new", &["new_hat.vpk".to_string()]).unwrap();
+    let selected = ["new_hat.vpk".to_string()];
+    let conflicts = activation_conflicts(&base, &manifest, "new", &selected, &[]).unwrap();
     assert_eq!(conflicts, ["skin"]);
 
     fs::write(base_dir.join("new_hat.vpk"), b"no pak").unwrap();
-    activation_model_conflicts(&base, &manifest, "new", &["new_hat.vpk".to_string()]).unwrap_err();
+    activation_conflicts(&base, &manifest, "new", &selected, &[]).unwrap_err();
+  }
+
+  #[test]
+  fn files_other_than_models_block_enabling_only_between_mods_of_one_hero() {
+    let root = tempfile::tempdir().unwrap();
+    let base_dir = root.path().join("citadel").join("addons");
+    fs::create_dir_all(&base_dir).unwrap();
+    let base = ProfileBase::new(&base_dir).unwrap();
+    let texture = "materials/mina/body.vtex_c";
+    let mut manifest = ProfileVpkManifest::default();
+    for (id, vpk, path, contents) in [
+      ("recolor", "pak01_dir.vpk", texture, "red"),
+      (
+        "voice",
+        "pak02_dir.vpk",
+        "sounds/mina/hello.vsnd_c",
+        "hello",
+      ),
+      ("other_hero", "pak03_dir.vpk", texture, "green"),
+    ] {
+      write_vpk(&base_dir, vpk, &[(path, contents), ("readme.txt", id)]);
+      manifest.mark_enabled(
+        id,
+        vec![vpk.to_string()],
+        Vec::new(),
+        None,
+        ShardIndex::FIRST,
+      );
+    }
+    write_vpk(
+      &base_dir,
+      "new_skin.vpk",
+      &[(texture, "blue"), ("readme.txt", "new")],
+    );
+
+    let conflicts = activation_conflicts(
+      &base,
+      &manifest,
+      "new",
+      &["new_skin.vpk".to_string()],
+      &["recolor".to_string(), "voice".to_string()],
+    )
+    .unwrap();
+    assert_eq!(conflicts, ["recolor"]);
   }
 
   #[test]

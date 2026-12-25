@@ -8,16 +8,20 @@ import type { CreatedWorld } from "./world";
 
 export const HAZE_CURRENT = "local-haze-current";
 export const HAZE_SWAP = "local-haze-swap";
+export const HAZE_VOICE = "local-haze-voice";
 
 export const hazeModel = (modId: string) => `haze model from ${modId}\n`;
 
-// Two Haze skins replacing the same model, the case the swap dialog exists for.
+// Two Haze skins replacing the same model, the case the swap dialog exists for,
+// and a voice mod that shares no game file with them.
 const heroSwapPayload = (modId: string): Buffer =>
   buildSyntheticVpk([
-    {
-      path: "models/heroes_staging/haze/haze.vmdl_c",
-      contents: hazeModel(modId),
-    },
+    modId === HAZE_VOICE
+      ? { path: "sounds/vo/haze/haze_hello.vsnd_c", contents: "haze voice\n" }
+      : {
+          path: "models/heroes_staging/haze/haze.vmdl_c",
+          contents: hazeModel(modId),
+        },
     { path: "addoninfo.txt", contents: `${modId} addon info\n` },
   ]);
 
@@ -27,7 +31,7 @@ export const prepareHeroSwapWorld = async (world: CreatedWorld) => {
     [
       {
         profile: ALPHA,
-        modIds: [HAZE_CURRENT, HAZE_SWAP],
+        modIds: [HAZE_CURRENT, HAZE_SWAP, HAZE_VOICE],
         payload: heroSwapPayload,
       },
     ],

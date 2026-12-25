@@ -422,15 +422,17 @@ fn read_tree(vpk_path: &Path) -> Result<Arc<Vec<(String, String)>>, Error> {
   Ok(files)
 }
 
-/// Check only the selected archives before activation. Ignores hide review
-/// noise; they must not authorize replacing another skin's files.
-pub(crate) fn activation_model_conflicts(
+/// Check only the selected archives before activation. Any mod sharing a model
+/// conflicts; a mod in `same_hero` conflicts on any other file as well. Ignores
+/// hide review noise; they must not authorize replacing another skin's files.
+pub(crate) fn activation_conflicts(
   base: &ProfileBase,
   manifest: &ProfileVpkManifest,
   mod_id: &str,
   selected_vpks: &[String],
+  same_hero: &[String],
 ) -> Result<Vec<String>, Error> {
-  let enabled: Vec<_> = manifest
+  let mut enabled: Vec<_> = manifest
     .mods
     .iter()
     .filter(|(id, entry)| *id != mod_id && entry.enabled)
@@ -438,19 +440,21 @@ pub(crate) fn activation_model_conflicts(
   if enabled.is_empty() {
     return Ok(Vec::new());
   }
-  let mut models = HashMap::new();
+  let is_model = |path: &str| severity_of(path) == ConflictSeverity::Critical;
+  let mut files = HashMap::new();
   for name in selected_vpks {
     for (path, crc) in read_tree(&base.join(name))?.iter() {
-      if path.ends_with(".vmdl_c") {
-        models.entry(path.clone()).or_insert_with(|| crc.clone());
+      if !is_noise_file(path) {
+        files.entry(path.clone()).or_insert_with(|| crc.clone());
       }
     }
   }
-  if models.is_empty() {
-    return Ok(Vec::new());
+  if !files.keys().any(|path| is_model(path)) {
+    enabled.retain(|(id, _)| same_hero.contains(id));
   }
   let mut conflicts = Vec::new();
   for (id, entry) in enabled {
+    let compares_all_files = same_hero.contains(id);
     let mut seen = HashSet::new();
     for vpk in entry.file_paths(base) {
       let tree = match read_tree(&vpk) {
@@ -463,9 +467,10 @@ pub(crate) fn activation_model_conflicts(
         }
       };
       if tree.iter().any(|(path, crc)| {
-        models
-          .get(path)
-          .is_some_and(|other| seen.insert(path.clone()) && other != crc)
+        (compares_all_files || is_model(path))
+          && files
+            .get(path)
+            .is_some_and(|other| seen.insert(path.clone()) && other != crc)
       }) {
         conflicts.push(id.clone());
         break;

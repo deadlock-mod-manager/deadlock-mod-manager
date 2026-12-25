@@ -7,7 +7,7 @@ import {
 import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowLeftRight, TriangleAlert } from "@deadlock-mods/ui/icons";
 import { cn } from "@deadlock-mods/ui/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import type { LocalMod } from "@/types/mods";
@@ -16,13 +16,12 @@ import ModCard from "./mod-card";
 export type HeroConflictResolution = "swap" | "enable-both" | "cancel";
 
 interface HeroConflictDialogProps {
-  open: boolean;
   /** Null when the clash is a shared model with no known hero. */
   heroName: string | null;
   currentMod: LocalMod | null;
   /** Further enabled mods that the swap would also disable. */
   otherCurrentCount?: number;
-  newMod: LocalMod | null;
+  newMod: LocalMod;
   onResolve: (resolution: HeroConflictResolution) => void;
 }
 
@@ -30,7 +29,6 @@ const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const HeroConflictDialog = ({
-  open,
   heroName,
   currentMod,
   otherCurrentCount = 0,
@@ -40,13 +38,6 @@ export const HeroConflictDialog = ({
   const { t } = useTranslation();
   const [phase, setPhase] = useState<"idle" | "swapping">("idle");
   const resolvedRef = useRef(false);
-
-  useEffect(() => {
-    if (!open) {
-      setPhase("idle");
-      resolvedRef.current = false;
-    }
-  }, [open]);
 
   const resolveSwapOnce = () => {
     if (resolvedRef.current) {
@@ -75,7 +66,7 @@ export const HeroConflictDialog = ({
   };
 
   return (
-    <AlertDialog onOpenChange={handleOpenChange} open={open}>
+    <AlertDialog onOpenChange={handleOpenChange} open>
       <AlertDialogContent
         className='gap-0 overflow-hidden p-0 sm:max-w-2xl'
         onClick={(e) => e.stopPropagation()}>
@@ -137,7 +128,7 @@ export const HeroConflictDialog = ({
               )}>
               <SlotHeader label={t("heroConflict.switchingTo")} />
               <div className='flex-1'>
-                <ModCard mod={newMod ?? undefined} readOnly />
+                <ModCard mod={newMod} readOnly />
               </div>
             </div>
           </div>

@@ -297,7 +297,7 @@
       },
       "heroConflict": {
         "label": "Hero Conflict Warning",
-        "description": "Show a warning when enabling a second mod for a hero that already has an active mod."
+        "description": "Show a warning when enabling a mod that changes the same files as another active mod for that hero."
       },
       "paginated": {
         "label": "Paginated Browsing",

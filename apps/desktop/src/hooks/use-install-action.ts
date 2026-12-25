@@ -12,7 +12,7 @@ import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 
 type PerformInstallOptions = ModChangeOptions & {
   entryPoint?: ModEntryPoint;
-  keepBothWith?: string[];
+  sameHeroMods?: string[];
   /** Fail instead of offering the game guard override while the game runs. */
   refuseIfGameRunning?: boolean;
 };
@@ -67,7 +67,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
       mod: LocalMod,
       {
         entryPoint = "library",
-        keepBothWith,
+        sameHeroMods,
         refuseIfGameRunning,
         onOutcome = (outcome) => showOutcome(mod, outcome),
       }: PerformInstallOptions = {},
@@ -88,7 +88,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
 
       await install(mod, {
         analyticsEntryPoint: entryPoint,
-        keepBothWith,
+        sameHeroMods,
         refuseIfGameRunning,
         onStart: (m) => {
           setModStatus(m.remoteId, ModStatus.Installing);

@@ -61,7 +61,7 @@ export function useModelConflictInstall() {
       mod,
       profileFolder,
       bisectOriginalEnabled,
-      keepBothWith,
+      sameHeroMods,
       unattended,
       refuseIfGameRunning,
       keptChoices,
@@ -69,7 +69,7 @@ export function useModelConflictInstall() {
       mod: LocalModWithFiles;
       profileFolder: string | null;
       bisectOriginalEnabled?: string[];
-      keepBothWith?: string[];
+      sameHeroMods?: string[];
       unattended?: boolean;
       refuseIfGameRunning?: boolean;
       keptChoices?: KeptChoices | null;
@@ -128,6 +128,7 @@ export function useModelConflictInstall() {
               profileFolder,
               replaceConflictingMods,
               allowConflictingMods: [...allow, ...protectedRequirements],
+              sameHeroMods,
               bisectOriginalEnabled,
               keptChoices,
             },
@@ -160,10 +161,7 @@ export function useModelConflictInstall() {
         },
         async (ids) => {
           if (bisectOriginalEnabled) return null;
-          if (
-            ids.every((id) => keepBothWith?.includes(id) || requiredIds.has(id))
-          )
-            return "keepBoth";
+          if (ids.every((id) => requiredIds.has(id))) return "keepBoth";
           if (unattended) return null;
           const { localMods } = usePersistedStore.getState();
           const conflicts = ids

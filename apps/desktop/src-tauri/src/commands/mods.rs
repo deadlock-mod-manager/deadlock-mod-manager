@@ -42,11 +42,13 @@ fn sanitize_archive_name(name: &str) -> Result<String, Error> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn install_mod(
   deadlock_mod: Mod,
   profile_folder: Option<String>,
   replace_conflicting_mods: Option<Vec<String>>,
   allow_conflicting_mods: Option<Vec<String>>,
+  same_hero_mods: Option<Vec<String>>,
   bisect_original_enabled: Option<Vec<String>>,
   kept_choices: Option<KeptChoices>,
   guard_permit: Option<String>,
@@ -55,6 +57,7 @@ pub async fn install_mod(
   let mut mod_manager = MANAGER.lock().unwrap();
   let replace = replace_conflicting_mods.unwrap_or_default();
   let allow = allow_conflicting_mods.unwrap_or_default();
+  let same_hero = same_hero_mods.unwrap_or_default();
   if let Some(original_enabled) = bisect_original_enabled {
     if !replace.is_empty() || !allow.is_empty() {
       return Err(Error::InvalidInput(
@@ -73,10 +76,17 @@ pub async fn install_mod(
       deadlock_mod,
       profile_folder,
       &allow,
+      &same_hero,
       kept_choices,
     );
   }
-  mod_manager.install_mod_resolving_conflicts(deadlock_mod, profile_folder, &replace, kept_choices)
+  mod_manager.install_mod_resolving_conflicts(
+    deadlock_mod,
+    profile_folder,
+    &replace,
+    &same_hero,
+    kept_choices,
+  )
 }
 
 #[tauri::command]

@@ -5857,7 +5857,7 @@
     "modsStorePagination": "Paginated Browsing",
     "modsStorePaginationDescription": "Show the Mods Store and Library as pages instead of one continuous scrolling list.",
     "heroConflictWarning": "Hero Conflict Warning",
-    "heroConflictWarningDescription": "Show a warning when enabling a second mod for a hero that already has an active mod.",
+    "heroConflictWarningDescription": "Show a warning when enabling a mod that changes the same files as another active mod for that hero.",
     "mapModsLaunchWarning": "Map Mod Launch Warning",
     "mapModsLaunchWarningDescription": "Ask whether to disable enabled map mods each time you launch the game.",
     "createCustomSetting": "Create a custom setting",

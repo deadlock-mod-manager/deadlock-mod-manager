@@ -37,8 +37,8 @@ export type InstallWithCollectionOptions = InstallAnalyticsOptions & {
   onSelectionRefused?: (mod: LocalMod, error: ErrorKind) => void;
   /** Restore only combinations from the diagnostic session's original setup. */
   bisectOriginalEnabled?: string[];
-  /** Mods the user already chose to keep alongside this one. */
-  keepBothWith?: string[];
+  /** Mods to ask about when they share any file with this one, not only a model. */
+  sameHeroMods?: string[];
   /**
    * Nobody is watching, as during a launch: cancel instead of asking about a
    * missing requirement or a model conflict.
@@ -151,7 +151,7 @@ const useInstallWithCollection = (): UseInstallWithCollectionReturn => {
         mod: modData,
         profileFolder,
         bisectOriginalEnabled: options.bisectOriginalEnabled,
-        keepBothWith: options.keepBothWith,
+        sameHeroMods: options.sameHeroMods,
         unattended: options.unattended,
         refuseIfGameRunning: options.refuseIfGameRunning,
         keptChoices: options.keptChoices,

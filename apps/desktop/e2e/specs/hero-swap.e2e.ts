@@ -10,6 +10,7 @@ import { fixtureGamePaths } from "../support/gameinfo-mounts";
 import {
   HAZE_CURRENT,
   HAZE_SWAP,
+  HAZE_VOICE,
   hazeModel,
 } from "../support/hero-swap-fixtures";
 import { observeUntil } from "../support/observations";
@@ -123,6 +124,11 @@ describe("hero mod swap (#741)", () => {
     if (process.env.DMM_E2E_PHASE === "swap") {
       // Start from one active Haze skin and a second one downloaded.
       await setModEnabled(world, HAZE_SWAP, false);
+      await expectOnlyHaze(world, HAZE_CURRENT);
+
+      // Same hero, different files: turns on without the swap dialog (#1695).
+      await setModEnabled(world, HAZE_VOICE, false);
+      await setModEnabled(world, HAZE_VOICE, true);
       await expectOnlyHaze(world, HAZE_CURRENT);
 
       await step(`enable ${HAZE_SWAP} and swap`, async () => {

@@ -73,7 +73,6 @@ export function ModelConflictProvider({ children }: { children: ReactNode }) {
           heroName={resolveLocalModHero(request.mod).hero ?? null}
           newMod={request.mod}
           onResolve={finish}
-          open
           otherCurrentCount={request.conflicts.length - 1}
         />
       ) : null}
