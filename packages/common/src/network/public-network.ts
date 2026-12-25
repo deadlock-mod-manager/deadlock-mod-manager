@@ -28,7 +28,8 @@ const isPublicIpv4 = ([a, b, c]: number[]): boolean =>
     (a === 203 && b === 0 && c === 113)
   );
 
-const parseIpv6 = (address: string): number[] => {
+/** The eight 16-bit groups of a valid IPv6 address, ignoring any zone ID. */
+export const parseIpv6 = (address: string): number[] => {
   let text = address.split("%")[0];
   const lastGroupStart = text.lastIndexOf(":") + 1;
   const lastGroup = text.slice(lastGroupStart);

@@ -20,6 +20,8 @@ export const CACHE_TTL = {
   FEATURE_FLAGS: 60 * 60 * 1000,
   /** Report counts cache - 7 days */
   REPORT_COUNTS: 7 * 24 * 60 * 60 * 1000,
+  /** GameBanana fileserver list - 10 minutes */
+  FILESERVERS: 10 * 60 * 1000,
   /** Fileserver geolocation cache - 7 days */
   FILESERVER_GEO: 7 * 24 * 60 * 60 * 1000,
   /** Server browser - aggregated server list TTL (10s) */

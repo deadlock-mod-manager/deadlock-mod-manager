@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   db,
   PolicyRuleRepository,
@@ -18,7 +19,8 @@ import {
   parseGameBananaSlug,
 } from "@/services/gamebanana-submission";
 import { resolveLegacyModId } from "@/services/legacy-client-compat";
-import { publicProcedure } from "../../lib/orpc";
+import { createRateLimitMiddleware, publicProcedure } from "../../lib/orpc";
+import { checkRateLimit } from "../../lib/rate-limiter";
 import {
   CreateReportInputSchema,
   CreateReportResponseSchema,
@@ -32,6 +34,20 @@ import {
 
 const reportRepository = new ReportRepository(db);
 const policyRepository = new PolicyRuleRepository(db);
+
+const reportRateLimit = createRateLimitMiddleware({
+  maxRequests: 20,
+  windowSeconds: 60 * 60,
+});
+// Hardware IDs are client-supplied and reports never expire, so this is what
+// keeps one address from reaching the desktop's stale-mod threshold alone.
+const REPORTS_PER_CLIENT_AND_MOD = {
+  maxRequests: 2,
+  windowSeconds: 30 * 24 * 60 * 60,
+};
+
+const clientModReportKey = (clientIp: string, slug: string) =>
+  `reports:create:${createHash("sha256").update(`${clientIp}:${slug}`).digest("hex")}`;
 
 const requireIdentity = async (modId: string) => {
   const identity =
@@ -48,10 +64,11 @@ const requireIdentity = async (modId: string) => {
 
 export const reportsRouter = {
   createReport: publicProcedure
+    .use(reportRateLimit)
     .route({ method: "POST", path: "/v2/reports" })
     .input(CreateReportInputSchema)
     .output(CreateReportResponseSchema)
-    .handler(async ({ input }) => {
+    .handler(async ({ input, context }) => {
       const wide = wideEventContext.get();
       wide?.merge({
         router: "reports",
@@ -60,6 +77,25 @@ export const reportsRouter = {
 
       try {
         const identity = await requireIdentity(input.modId);
+        if (input.reporterHardwareId) {
+          const existingReport =
+            await reportRepository.findByIdentityAndReporter(
+              identity,
+              input.reporterHardwareId,
+            );
+          if (existingReport) {
+            wide?.merge({
+              existingReportId: existingReport.id,
+              outcomeReason: "duplicate_report",
+            });
+            return {
+              id: existingReport.id,
+              status: "error" as const,
+              error: "You have already reported this mod",
+            };
+          }
+        }
+
         const submission = await fetchGameBananaSubmissionSnapshot(identity);
         if (!submission) {
           wide?.set("outcomeReason", "mod_not_found");
@@ -91,23 +127,17 @@ export const reportsRouter = {
           };
         }
 
-        if (input.reporterHardwareId) {
-          const existingReport =
-            await reportRepository.findByIdentityAndReporter(
-              identity,
-              input.reporterHardwareId,
-            );
-          if (existingReport) {
-            wide?.merge({
-              existingReportId: existingReport.id,
-              outcomeReason: "duplicate_report",
-            });
-            return {
-              id: existingReport.id,
-              status: "error" as const,
-              error: "You have already reported this mod",
-            };
-          }
+        const clientLimit = await checkRateLimit(
+          clientModReportKey(context.clientIp, submission.slug),
+          REPORTS_PER_CLIENT_AND_MOD,
+        );
+        if (!clientLimit.allowed) {
+          wide?.set("outcomeReason", "client_report_limit");
+          return {
+            id: "",
+            status: "error" as const,
+            error: "This mod was already reported from your network",
+          };
         }
 
         const report = await reportRepository.create({
@@ -116,6 +146,14 @@ export const reportsRouter = {
           modAuthor: submission.author,
           reporterHardwareId: input.reporterHardwareId,
         });
+        if (!report) {
+          wide?.set("outcomeReason", "duplicate_report");
+          return {
+            id: "",
+            status: "error" as const,
+            error: "You have already reported this mod",
+          };
+        }
 
         wide?.merge({
           reportId: report.id,
