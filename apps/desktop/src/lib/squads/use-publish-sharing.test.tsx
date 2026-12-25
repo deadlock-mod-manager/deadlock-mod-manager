@@ -56,6 +56,8 @@ const initialState = usePersistedStore.getState();
 type FakeDmmApi = {
   sharesSkins: boolean;
   steamLinked: boolean;
+  /** Runs while the app waits for its login check. */
+  duringLoginCheck?: () => void;
   /** Statuses the next sharing requests get instead of a success. */
   failures: number[];
   sharingRequests: boolean[];
@@ -65,6 +67,7 @@ let server: FakeDmmApi;
 const answer = (request: Request, body: string): Response => {
   const { pathname } = new URL(request.url);
   if (pathname === "/api/v3/friends/me") {
+    server.duringLoginCheck?.();
     return Response.json({
       userId: "user-1",
       steamId: server.steamLinked ? "76561198000000001" : null,
@@ -183,6 +186,14 @@ describe("sharing skins with DMM friends", () => {
     usePersistedStore.getState().setShareSkins(true);
     await settle();
     expect(server.sharesSkins).toBe(true);
+  });
+
+  it("never sends a choice taken back during the login check", async () => {
+    usePersistedStore.setState({ shareSkins: true });
+    server.duringLoginCheck = () =>
+      usePersistedStore.getState().setShareSkins(false);
+    await start();
+    expect(server.sharingRequests).toEqual([false]);
   });
 
   it("tells the server again for the next account that signs in", async () => {

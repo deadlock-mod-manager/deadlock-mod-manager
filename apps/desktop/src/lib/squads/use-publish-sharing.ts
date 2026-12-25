@@ -44,6 +44,8 @@ export const usePublishSharing = () =>
           return;
         }
         if (choice === lastSent || !(await isSignedIn(origin))) return;
+        // Consent can change during the login check, which schedules another pass.
+        if (sharingChoice(usePersistedStore.getState()) !== choice) return;
         // Set before the request, so a sign-out during it still forgets it.
         lastSent = choice;
         try {
