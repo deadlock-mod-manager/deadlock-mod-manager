@@ -1,16 +1,15 @@
-import { NotFoundError } from "@deadlock-mods/common/client-errors";
 import { DMM_FRIENDS_SQUAD_ID } from "@deadlock-mods/shared";
-import { hasTokens, onTokenChange } from "@/lib/auth/token";
+import { onTokenChange } from "@/lib/auth/token";
 import { queryClient } from "@/lib/client";
 import { createLogger } from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
 import {
-  DmmRefusalError,
   dmmSquadsOrigin,
   isDmmSquadsOrigin,
 } from "@/lib/sync/dmm-squads-backend";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { setSquadSharesSkins } from "./squads-api";
+import { isSignedIn } from "./use-publish-loadout";
 import { useServerSync } from "./use-server-sync";
 import { squadsKey } from "./use-squads";
 
@@ -40,17 +39,17 @@ export const usePublishSharing = () =>
       sync: async () => {
         const origin = dmmSquadsOrigin();
         const choice = sharingChoice(usePersistedStore.getState());
-        if (choice === null) lastSent = null;
-        if (choice === null || choice === lastSent || !hasTokens()) return;
+        if (choice === null) {
+          lastSent = null;
+          return;
+        }
+        if (choice === lastSent || !(await isSignedIn(origin))) return;
         // Set before the request, so a sign-out during it still forgets it.
         lastSent = choice;
         try {
           await setSquadSharesSkins(origin, DMM_FRIENDS_SQUAD_ID, choice);
         } catch (error) {
-          // A refusal the API explains, such as an account without Steam, would only repeat.
-          const refused =
-            error instanceof DmmRefusalError || error instanceof NotFoundError;
-          if (!refused) lastSent = null;
+          lastSent = null;
           logger
             .withMetadata({ origin, sharesSkins: choice })
             .withError(error)
@@ -60,10 +59,7 @@ export const usePublishSharing = () =>
         void queryClient.invalidateQueries({ queryKey: squadsKey(origin) });
       },
       changed: (state, previous) =>
-        state.shareSkins !== previous.shareSkins ||
-        state.receptionDefault !== previous.receptionDefault ||
-        state.syncServerUrl !== previous.syncServerUrl ||
-        state.experimentalFeatures !== previous.experimentalFeatures,
+        sharingChoice(state) !== sharingChoice(previous),
       subscribe: (schedule) => {
         const retry = setInterval(schedule, RETRY_MS);
         // DMM sign-ins come through the token, not through the sync server sign-in.

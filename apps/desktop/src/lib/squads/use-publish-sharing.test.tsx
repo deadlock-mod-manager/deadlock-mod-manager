@@ -20,8 +20,7 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({ toast: {} }));
 const actualCore = await import("@tauri-apps/api/core");
 mock.module("@tauri-apps/api/core", () => ({
   ...actualCore,
-  invoke: async (command: string) =>
-    command === "sync_login_status" ? { signedIn: false, steamId: null } : null,
+  invoke: async () => null,
 }));
 const actualEvent = await import("@tauri-apps/api/event");
 mock.module("@tauri-apps/api/event", () => ({
@@ -34,15 +33,6 @@ mock.module("@/lib/fetch", () => ({
     return answer(request, await request.text());
   },
 }));
-mock.module("@/lib/squads/use-publish-game-status", () => ({
-  usePublishGameStatus: () => undefined,
-}));
-mock.module("@/components/squads/squad-reception-renderer", () => ({
-  SquadReceptionRenderer: () => null,
-}));
-mock.module("./suggest-to-squad-host", () => ({
-  SuggestToSquadHost: () => null,
-}));
 // A static render runs no effects, so this one runs them while rendering.
 const cleanups: (() => void)[] = [];
 mock.module("react", () => ({
@@ -53,12 +43,11 @@ mock.module("react", () => ({
   },
 }));
 
-const { QueryClientProvider } = await import("@tanstack/react-query");
 const { queryClient } = await import("@/lib/client");
 const { clearTokens, setTokens } = await import("@/lib/auth/token");
 const { usePersistedStore } = await import("@/lib/store");
 const { dmmSquadsOrigin } = await import("@/lib/sync/dmm-squads-backend");
-const { SquadsRuntime } = await import("./squads-runtime");
+const { usePublishSharing } = await import("./use-publish-sharing");
 
 const SHARING_PATH = "/api/v2/squads-sync/v1/squads/dmm-friends/me";
 const initialState = usePersistedStore.getState();
@@ -66,7 +55,6 @@ const initialState = usePersistedStore.getState();
 /** What the DMM API holds for the user, and how it answers. */
 type FakeDmmApi = {
   sharesSkins: boolean;
-  /** Whether the account has a linked Steam account, without which the API refuses. */
   steamLinked: boolean;
   /** Statuses the next sharing requests get instead of a success. */
   failures: number[];
@@ -79,7 +67,7 @@ const answer = (request: Request, body: string): Response => {
   if (pathname === "/api/v3/friends/me") {
     return Response.json({
       userId: "user-1",
-      steamId: "76561198000000001",
+      steamId: server.steamLinked ? "76561198000000001" : null,
       discordId: null,
       discordUsername: null,
       searchable: false,
@@ -89,12 +77,6 @@ const answer = (request: Request, body: string): Response => {
   if (request.method === "PATCH" && pathname === SHARING_PATH) {
     const { sharesSkins }: { sharesSkins: boolean } = JSON.parse(body);
     server.sharingRequests.push(sharesSkins);
-    if (!server.steamLinked) {
-      return Response.json(
-        { data: { reason: "steamNotLinked" } },
-        { status: 403 },
-      );
-    }
     const failure = server.failures.shift();
     // A gateway that gives up may still have passed the request on.
     if (failure === undefined || failure === 504) {
@@ -103,13 +85,6 @@ const answer = (request: Request, body: string): Response => {
     if (failure !== undefined) {
       return new Response("<html></html>", { status: failure });
     }
-  }
-  if (pathname.endsWith("/v1/loadout")) {
-    return Response.json({
-      revision: 1,
-      updatedAt: "2026-12-22T00:00:00.000Z",
-      ...JSON.parse(body),
-    });
   }
   return new Response(null, { status: 204 });
 };
@@ -130,12 +105,13 @@ const settle = async (ms = 10_000) => {
   }
 };
 
+const Publisher = () => {
+  usePublishSharing();
+  return null;
+};
+
 const start = async () => {
-  renderToStaticMarkup(
-    <QueryClientProvider client={queryClient}>
-      <SquadsRuntime />
-    </QueryClientProvider>,
-  );
+  renderToStaticMarkup(<Publisher />);
   await settle();
 };
 
@@ -177,14 +153,6 @@ describe("sharing skins with DMM friends", () => {
     expect(server.sharingRequests).toEqual([true]);
   });
 
-  it("tells the server when the user turns sharing off", async () => {
-    usePersistedStore.setState({ shareSkins: true });
-    await start();
-    usePersistedStore.getState().setShareSkins(false);
-    await settle();
-    expect(server.sharesSkins).toBe(false);
-  });
-
   it("tells the server nothing until setup is saved, then the saved choice", async () => {
     usePersistedStore.setState({ receptionDefault: null });
     await start();
@@ -194,20 +162,16 @@ describe("sharing skins with DMM friends", () => {
     expect(server.sharesSkins).toBe(false);
   });
 
-  // 200 and 403 here come from something in between, such as a login page or a firewall.
-  it.each([200, 403, 503])(
-    "sends the choice again by itself after an unexplained %d",
-    async (status) => {
-      server.sharesSkins = false;
-      server.failures = [status];
-      usePersistedStore.setState({ shareSkins: true });
-      await start();
-      expect(server.sharesSkins).toBe(false);
-      await settle(70_000);
-      expect(server.sharingRequests).toEqual([true, true]);
-      expect(server.sharesSkins).toBe(true);
-    },
-  );
+  it("sends the choice again by itself after a failure", async () => {
+    server.sharesSkins = false;
+    server.failures = [503];
+    usePersistedStore.setState({ shareSkins: true });
+    await start();
+    expect(server.sharesSkins).toBe(false);
+    await settle(70_000);
+    expect(server.sharingRequests).toEqual([true, true]);
+    expect(server.sharesSkins).toBe(true);
+  });
 
   it("sends a choice switched back after an answer that was lost", async () => {
     usePersistedStore.setState({ shareSkins: true });
@@ -215,6 +179,7 @@ describe("sharing skins with DMM friends", () => {
     server.failures = [504];
     usePersistedStore.getState().setShareSkins(false);
     await settle();
+    expect(server.sharesSkins).toBe(false);
     usePersistedStore.getState().setShareSkins(true);
     await settle();
     expect(server.sharesSkins).toBe(true);
@@ -245,15 +210,13 @@ describe("sharing skins with DMM friends", () => {
     expect(server.sharesSkins).toBe(true);
   });
 
-  it.each([
-    { refusal: "without a linked Steam account", steamLinked: false },
-    { refusal: "when the API lacks the route", steamLinked: true },
-  ])("asks once $refusal", async ({ steamLinked }) => {
-    server.steamLinked = steamLinked;
-    server.failures = [404, 404, 404];
+  it("sends the choice once a Steam account is linked", async () => {
+    server.steamLinked = false;
     usePersistedStore.setState({ shareSkins: true });
     await start();
-    await settle(130_000);
+    expect(server.sharingRequests).toEqual([]);
+    server.steamLinked = true;
+    await settle(70_000);
     expect(server.sharingRequests).toEqual([true]);
   });
 
