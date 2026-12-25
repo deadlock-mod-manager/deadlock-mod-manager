@@ -10,6 +10,8 @@ const unreadByRust = [
   /^apps\/(api|auth|bot|docs|lockdex|www)\//,
   /^apps\/desktop\/(src|e2e)\//,
   /^\.(agents|changeset)\//,
+  // ci.yml defines the Rust test job itself.
+  /^\.github\/workflows\/(?!ci\.yml$)/,
   /^[^/]+\.md$/,
   /^(packages\/[^/]+\/)?package\.nix$/,
   /^packages\/perf-catalog\/sources\.json$/,

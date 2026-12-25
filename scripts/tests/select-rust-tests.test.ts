@@ -21,6 +21,7 @@ test("skips translations, services, docs and Nix hashes", () => {
     requiresRustTests([
       "README.md",
       ".changeset/example.md",
+      ".github/workflows/nix-test.yml",
       "apps/api/src/index.ts",
       "apps/desktop/src/locales/ko-KR.json",
       "package.nix",

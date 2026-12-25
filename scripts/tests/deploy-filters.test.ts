@@ -50,7 +50,7 @@ test.each(["api", "auth", "bot", "lockdex", "www"])(
     const filter = workflow
       .split(`\n            ${service}:\n`)[1]
       ?.split(/\n {12}\w+:\n|\n\n/)[0];
-    const listed = new Set(filter?.match(/packages\/[^/]+(?=\/)/g));
+    const listed = new Set(filter?.match(/(?<=^ +- ')packages\/[^/]+(?=\/)/gm));
     expect([...listed].sort()).toEqual(packagesOf(service));
   },
 );
