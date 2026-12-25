@@ -36,6 +36,7 @@ The feature flags system uses four tables:
 ```typescript
 import {
   createRedisCache,
+  FEATURE_FLAG_CACHE_NAMESPACE,
   FEATURE_FLAG_CACHE_TTL,
 } from "@deadlock-mods/common";
 import { db } from "@deadlock-mods/database";
@@ -57,6 +58,7 @@ const segmentRepository = new SegmentRepository(db, logger);
 // Initialize cache (Redis-backed)
 const cache = createRedisCache(process.env.REDIS_URL, {
   ttl: FEATURE_FLAG_CACHE_TTL,
+  namespace: FEATURE_FLAG_CACHE_NAMESPACE,
   onError: (error) => logger.withError(error).warn("Redis cache error"),
 });
 

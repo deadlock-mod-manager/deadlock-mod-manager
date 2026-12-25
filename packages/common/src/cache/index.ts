@@ -30,6 +30,8 @@ export const DEFAULT_CACHE_TTL = 5 * 60 * 1000;
  */
 export const FEATURE_FLAG_CACHE_TTL = 60 * 60 * 1000;
 
+export const FEATURE_FLAG_CACHE_NAMESPACE = "feature-flags";
+
 /**
  * Cache type for use in type annotations.
  * This is the return type of createCache from cache-manager.
@@ -56,16 +58,23 @@ export const createNoOpCache = (): Cache => {
  * Create a Redis-backed cache using cache-manager with @keyv/redis.
  *
  * @param redisUrl - Redis connection URL (e.g., 'redis://localhost:6379')
- * @param options - Optional TTL, and onError for failed Redis commands, which
- *   the store otherwise only reports as a cache miss or a no-op write
+ * @param options - Optional TTL, a namespace that limits clear() to this cache's
+ *   own keys, and onError for failed Redis commands, which the store otherwise
+ *   only reports as a cache miss or a no-op write
  * @returns A cache-manager Cache instance
  */
 export const createRedisCache = (
   redisUrl: string,
-  options?: { ttl?: number; onError?: (error: Error | string) => void },
+  options?: {
+    ttl?: number;
+    namespace?: string;
+    onError?: (error: Error | string) => void;
+  },
 ): Cache => {
   const ttl = options?.ttl ?? DEFAULT_CACHE_TTL;
-  const redisStore = createKeyv(redisUrl);
+  const redisStore = createKeyv(redisUrl, {
+    namespace: options?.namespace,
+  });
   if (options?.onError) {
     redisStore.on("error", options.onError);
   }
