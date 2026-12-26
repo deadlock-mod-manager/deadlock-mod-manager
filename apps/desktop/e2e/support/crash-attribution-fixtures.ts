@@ -24,6 +24,7 @@ export function crashReport(named: boolean): SessionReport {
           vpk: "pak01_dir.vpk",
           modId: PRIMARY.id,
           modName: PRIMARY.name,
+          evidence: null,
         }
       : null,
     consoleClean: false,

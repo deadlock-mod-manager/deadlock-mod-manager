@@ -1,7 +1,6 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   ArrowsClockwiseIcon,
-  CheckIcon,
   FilesIcon,
   GaugeIcon,
   type Icon,
@@ -16,6 +15,7 @@ import type { CrashCheck } from "@/hooks/use-crash-check";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import type { SessionChange } from "@/lib/launch-health/types";
 import { usePersistedStore } from "@/lib/store";
+import { DoneLabel } from "./done-label";
 import {
   configName,
   formatModNames,
@@ -43,13 +43,6 @@ const Row = ({ icon: RowIcon, title, meta, action, error }: RowProps) => (
     </div>
     {action}
   </li>
-);
-
-const DoneLabel = ({ children }: { children: ReactNode }) => (
-  <span className='flex items-center gap-1 text-muted-foreground text-xs'>
-    <CheckIcon className='size-3.5' weight='bold' />
-    {children}
-  </span>
 );
 
 const joinMeta = (parts: (string | null | undefined)[]) =>
@@ -111,7 +104,9 @@ export const ChangeRow = ({
       return (
         <Row
           action={
-            crashCheck.modsDisabled ? (
+            change.mods.every((mod) =>
+              crashCheck.disabledModIds.has(mod.remoteId),
+            ) ? (
               <DoneLabel>{t("launchHealth.actions.disabled")}</DoneLabel>
             ) : (
               <Button
@@ -126,7 +121,7 @@ export const ChangeRow = ({
             )
           }
           error={
-            crashCheck.disableModsFailed
+            crashCheck.disableFailedFor(change.mods)
               ? t("launchHealth.toasts.disableFailed")
               : undefined
           }

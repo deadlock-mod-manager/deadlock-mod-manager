@@ -21,6 +21,7 @@ import { ModOptionsButton } from "@/components/mod-management/mod-options-button
 import { MissingFilesWarning } from "@/components/mod-management/missing-files-warning";
 import { RequirementWarning } from "@/components/my-mods/requirement-warning";
 import { CrashSuspectBadge } from "@/components/my-mods/crash-suspect-badge";
+import { OutdatedModBadge } from "@/components/my-mods/outdated-mod-badge";
 import { OutdatedModWarning } from "@/components/mod-management/outdated-mod-warning";
 import { ModConflictBadge } from "@/components/my-mods/conflicts/mod-conflict-badge";
 import { LibraryModAuthor } from "@/components/my-mods/library-mod-author";
@@ -29,6 +30,7 @@ import { ModUpdateBadge } from "@/components/mod-management/mod-update-badges";
 import { useModHasUpdate } from "@/hooks/use-check-updates";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useModOptions } from "@/hooks/use-mod-options";
+import { useOutdatedMod } from "@/hooks/use-outdated-mod";
 import useUninstall from "@/hooks/use-uninstall";
 import { getModCoverImage } from "@/lib/mods/mod-images";
 import { showsDateOutdatedWarning } from "@/lib/mods/mod-health";
@@ -55,6 +57,7 @@ export const ListModCard = memo(function ListModCard({
   const { uninstall } = useUninstall();
   const [deleting, setDeleting] = useState(false);
   const modOptions = useModOptions(mod);
+  const outdated = useOutdatedMod(mod);
 
   const openModDetail = () =>
     navigate(`/mods/${mod.remoteId}`, {
@@ -83,7 +86,12 @@ export const ListModCard = memo(function ListModCard({
         mod={mod}
         onSelect={() => onSelect(mod.remoteId)}
         selected={selected}>
-        <Card className='group/row flex items-center gap-4 overflow-hidden pr-3 shadow transition-colors hover:bg-muted/40'>
+        <Card
+          className={cn(
+            "group/row flex items-center gap-4 overflow-hidden pr-3 shadow transition-colors hover:bg-muted/40",
+            outdated &&
+              "border-destructive/60 bg-destructive/10 hover:bg-destructive/15",
+          )}>
           <div
             className={cn(
               "relative h-16 w-28 shrink-0 cursor-pointer transition-[filter] duration-300 ease-out",
@@ -168,7 +176,11 @@ export const ListModCard = memo(function ListModCard({
               missingVpks={mod.missingVpks}
             />
             <RequirementWarning mod={mod} />
-            <CrashSuspectBadge modId={mod.remoteId} />
+            {outdated ? (
+              <OutdatedModBadge finding={outdated} />
+            ) : (
+              <CrashSuspectBadge modId={mod.remoteId} />
+            )}
             {conflictStatus && (
               <ModConflictBadge
                 className='text-xs'

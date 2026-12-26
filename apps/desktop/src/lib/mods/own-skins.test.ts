@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type { SwapProfile } from "@/hooks/use-unattended-mod-swap";
+import { toIsoString } from "@/lib/launch-health/client-fingerprint";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import { createProfileId, DEFAULT_PROFILE_ID } from "@/types/profiles";
@@ -65,6 +66,7 @@ const setUp = (mods: LocalMod[], saved: string[]) =>
     randomizerSkins: {},
     randomizerDefaultHeroes: {},
     ownSkins: { [DEFAULT_PROFILE_ID]: { Haze: saved } },
+    outdatedMods: {},
   });
 
 const wornSkins = () =>
@@ -163,6 +165,28 @@ describe("restoreOwnSkins", () => {
     setUp([rolled], ["deleted"]);
     expect(await restore()).toBe("restored");
     expect(wornSkins()).toEqual([]);
+  });
+
+  it("leaves off a saved skin whose files crash the game", async () => {
+    const own = skin("own");
+    setUp([rolled, own, skin("gun")], ["own", "gun"]);
+    usePersistedStore.setState({
+      outdatedMods: {
+        own: {
+          mod: {
+            remoteId: "own",
+            name: "own",
+            downloadedAt: toIsoString(own.downloadedAt),
+            variant: null,
+            enabledAt: null,
+          },
+          resourcePath: "panorama/layout/hud.vxml_c",
+          evidence: { kind: "unreadable" },
+        },
+      },
+    });
+    expect(await restore()).toBe("restored");
+    expect(wornSkins()).toEqual(["gun"]);
   });
 
   it.each([

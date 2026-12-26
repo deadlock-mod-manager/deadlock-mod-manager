@@ -8,6 +8,7 @@ import {
 } from "@/hooks/use-unattended-mod-swap";
 import { createLogger } from "@/lib/logger";
 import type { ModEntryPoint } from "@/lib/analytics/schema";
+import { currentFinding } from "@/lib/launch-health/outdated-mods";
 import type { LaunchStep } from "@/lib/launch-progress";
 import {
   groupRandomizerPools,
@@ -165,7 +166,8 @@ export const useLaunchRandomizer = () => {
 
   /**
    * A roll never picks a `locked` mod, and leaves alone what wears one, since
-   * taking it off would read as the user turning it down.
+   * taking it off would read as the user turning it down. It never picks a mod
+   * whose files are known to crash the game either.
    */
   const randomize = useCallback(
     async (locked: ReadonlySet<string>) => {
@@ -173,8 +175,10 @@ export const useLaunchRandomizer = () => {
 
       const start = usePersistedStore.getState();
       const profile = await readSwapProfile();
-      const unlocked = (outcome: RandomizerOutcome<LocalMod>) =>
-        outcome === null || !locked.has(outcome.remoteId);
+      const mayRoll = (outcome: RandomizerOutcome<LocalMod>) =>
+        outcome === null ||
+        (!locked.has(outcome.remoteId) &&
+          !currentFinding(start.outdatedMods[outcome.remoteId], outcome));
       const wearsLocked = (active: readonly LocalMod[]) =>
         active.some((mod) => locked.has(mod.remoteId));
       const pools = groupRandomizerPools(
@@ -183,7 +187,7 @@ export const useLaunchRandomizer = () => {
         profile.manifest,
       );
       for (const { group, pool, active } of pools) {
-        const rollable = pool.filter(unlocked);
+        const rollable = pool.filter(mayRoll);
         if (wearsLocked(active) || !isRandomizedPool(rollable)) continue;
         try {
           failed =
@@ -210,7 +214,7 @@ export const useLaunchRandomizer = () => {
       const rolls =
         shuffleRuns(state) && mayTouchProfile(state, profile.id, false)
           ? [...heroGroupsOf(state)].flatMap(([hero, group]) => {
-              const pool = randomizerPool(hero, group, state).filter(unlocked);
+              const pool = randomizerPool(hero, group, state).filter(mayRoll);
               return rollsOnLaunch(hero, group, state) &&
                 isRandomizedPool(pool) &&
                 !rolledHeroes.has(hero) &&

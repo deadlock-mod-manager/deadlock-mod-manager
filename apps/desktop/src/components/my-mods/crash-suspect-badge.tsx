@@ -5,9 +5,8 @@ import {
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
 import { useTranslation } from "react-i18next";
-import { toIsoString } from "@/lib/launch-health/client-fingerprint";
+import { hasSameFiles } from "@/lib/launch-health/client-fingerprint";
 import { useRecentCrashReport } from "@/lib/launch-health/crash-suspect";
-import { modFilesChanged } from "@/lib/launch-health/evaluate";
 import { usePersistedStore } from "@/lib/store";
 import { ModStatus } from "@/types/mods";
 
@@ -37,11 +36,7 @@ export function CrashSuspectBadge({ modId }: { modId: string }) {
     !enabled ||
     !atCrash ||
     // An update or reinstall since the crash replaced the files it named
-    modFilesChanged(atCrash, {
-      ...atCrash,
-      downloadedAt: toIsoString(mod.downloadedAt),
-      variant: mod.activeVariantArchive ?? null,
-    })
+    !hasSameFiles(atCrash, mod)
   )
     return null;
   return (

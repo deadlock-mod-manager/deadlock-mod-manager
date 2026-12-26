@@ -18,6 +18,7 @@ pub mod classify;
 pub mod console;
 pub mod dumps;
 pub mod fingerprint;
+mod layout_evidence;
 mod running;
 pub mod steam_log;
 pub mod store;
@@ -750,12 +751,14 @@ fn analyze(
     });
 
   let crash_suspect = if classification == types::SessionClassification::Crash {
-    dump
-      .as_ref()
-      .and_then(|dump| dump.abort_message.as_deref())
-      .and_then(|message| {
-        attribution::find_suspect(&record.game_path, &record.fingerprint, message)
-      })
+    dump.as_ref().and_then(|dump| {
+      attribution::find_suspect(
+        &record.game_path,
+        &record.fingerprint,
+        dump.abort_message.as_deref()?,
+        &dump.parsing_errors,
+      )
+    })
   } else {
     None
   };

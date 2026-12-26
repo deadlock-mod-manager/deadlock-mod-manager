@@ -1,6 +1,7 @@
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { ModProfile } from "@/types/profiles";
-import type { ClientFingerprint } from "./types";
+import { modFilesChanged } from "./evaluate";
+import type { ClientFingerprint, ClientModRef } from "./types";
 
 /** Persisted dates come back from storage as strings. */
 type StoredDate = Date | string;
@@ -19,6 +20,17 @@ export const toIsoString = (value: StoredDate | undefined): string | null => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
+
+/** Whether no update, reinstall or variant change replaced the files since. */
+export const hasSameFiles = (
+  recorded: ClientModRef,
+  mod: Pick<FingerprintMod, "downloadedAt" | "activeVariantArchive">,
+): boolean =>
+  !modFilesChanged(recorded, {
+    ...recorded,
+    downloadedAt: toIsoString(mod.downloadedAt),
+    variant: mod.activeVariantArchive ?? null,
+  });
 
 /** The active profile and the mods it had enabled and installed. */
 export const buildClientFingerprint = (

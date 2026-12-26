@@ -109,6 +109,9 @@ pub fn find_session_dump(dir: &Path, search: &DumpSearch) -> Option<DumpSummary>
         .and_then(|comment| comment.addons.as_ref())
         .map(|addons| addons.len() as u32),
       abort_message: comment.and_then(|comment| comment.abort_message.clone()),
+      parsing_errors: comment
+        .map(|comment| comment.parsing_errors.clone())
+        .unwrap_or_default(),
       file: name,
     })
   })

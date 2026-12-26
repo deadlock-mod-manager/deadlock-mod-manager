@@ -71,6 +71,17 @@ pub struct DmpComment {
     pub addons: Option<Vec<String>>,
     pub command_line: Option<String>,
     pub build: Option<String>,
+    /// Panorama files the engine rejected, from the console history after the
+    /// header. The history only holds the last lines before the dump.
+    pub parsing_errors: Vec<DmpParsingError>,
+}
+
+/// `Parsing error on panorama\layout\hud.xml(395,5):  Unrecognized panel type: X`
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DmpParsingError {
+    /// The source file as the engine names it.
+    pub file: String,
+    pub message: String,
 }
 
 /// What crash detection needs from a dump, without walking threads or modules.

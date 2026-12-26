@@ -1,5 +1,6 @@
 import type { StateCreator } from "zustand";
 import type { SessionFingerprint } from "@/types/generated/SessionFingerprint";
+import type { OutdatedModFindings } from "@/lib/launch-health/types";
 import type { State } from "..";
 
 /** Enough to never show the same session twice across restarts. */
@@ -11,9 +12,12 @@ export type LaunchHealthState = {
   /** The setup of the last session that ended normally: the diff baseline. */
   lastNormalFingerprint: SessionFingerprint | null;
   acknowledgedSessionIds: string[];
+  /** Mods a crash report proved incompatible with the game, by remote id. */
+  outdatedMods: OutdatedModFindings;
   setCrashCheckEnabled: (enabled: boolean) => void;
   setLastNormalFingerprint: (fingerprint: SessionFingerprint) => void;
   markSessionAcknowledged: (sessionId: string) => void;
+  setOutdatedMods: (outdatedMods: OutdatedModFindings) => void;
 };
 
 export const launchHealthDeepMergeKeys =
@@ -28,9 +32,11 @@ export const createLaunchHealthSlice: StateCreator<
   crashCheckEnabled: true,
   lastNormalFingerprint: null,
   acknowledgedSessionIds: [],
+  outdatedMods: {},
   setCrashCheckEnabled: (enabled) => set({ crashCheckEnabled: enabled }),
   setLastNormalFingerprint: (fingerprint) =>
     set({ lastNormalFingerprint: fingerprint }),
+  setOutdatedMods: (outdatedMods) => set({ outdatedMods }),
   markSessionAcknowledged: (sessionId) =>
     set((state) =>
       state.acknowledgedSessionIds.includes(sessionId)

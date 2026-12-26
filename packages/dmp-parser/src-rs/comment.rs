@@ -1,4 +1,4 @@
-use crate::types::DmpComment;
+use crate::types::{DmpComment, DmpParsingError};
 
 /// Parses the comment stream Source 2 games write into their dumps.
 ///
@@ -47,10 +47,24 @@ pub fn parse_comment(text: &str) -> DmpComment {
             comment
                 .build
                 .get_or_insert_with(|| value.trim().to_string());
+        } else if let Some(error) = parsing_error(line)
+            && !comment.parsing_errors.contains(&error)
+        {
+            comment.parsing_errors.push(error);
         }
     }
 
     comment
+}
+
+fn parsing_error(line: &str) -> Option<DmpParsingError> {
+    let (_, error) = line.split_once("Parsing error on ")?;
+    let (location, message) = error.split_once("):")?;
+    let (file, _position) = location.rsplit_once('(')?;
+    Some(DmpParsingError {
+        file: file.to_string(),
+        message: message.trim().to_string(),
+    })
 }
 
 fn abort_message(text: &str) -> Option<String> {
@@ -82,6 +96,21 @@ mod tests {
             Some("\"deadlock.exe\" -steam -console -exec autoexec")
         );
         assert_eq!(comment.build.as_deref(), Some("10725 (revision 10577413)"));
+    }
+
+    #[test]
+    fn reads_each_rejected_panorama_file_once() {
+        let error = r"418(6.584083):  ***** Parsing error on panorama\layout\hud.xml(395,5):  Unrecognized panel type: CitadelChatWheel";
+        let warning = r"417(6.584080):  ***** Parsing warning on panorama\styles\hud.css(1):  Invalid property name: hittest";
+        let comment = parse_comment(&format!("{ERROR_COMMENT}{error}\n{warning}\n{error}\n"));
+
+        assert_eq!(
+            comment.parsing_errors,
+            [DmpParsingError {
+                file: r"panorama\layout\hud.xml".into(),
+                message: "Unrecognized panel type: CitadelChatWheel".into(),
+            }]
+        );
     }
 
     #[test]

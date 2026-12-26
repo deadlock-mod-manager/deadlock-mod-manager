@@ -48,6 +48,7 @@ import { moddingUrl } from "@/lib/modding";
 import { ModPageSkeleton } from "@/components/mod-detail/mod-page-skeleton";
 import { ModOptionsDialog } from "@/components/mod-management/mod-options-dialog";
 import { ModHealthAlert } from "@/components/mod-health/mod-health-alert";
+import { OutdatedModAlert } from "@/components/my-mods/outdated-mod-alert";
 import { ObsoleteModWarning } from "@/components/mod-management/obsolete-mod-warning";
 import { ConfigListingNotice } from "@/components/mod-browsing/config-listing";
 import { OutdatedModWarning } from "@/components/mod-management/outdated-mod-warning";
@@ -352,6 +353,7 @@ const Mod = () => {
                 <OutdatedModWarning variant='alert' />
               </div>
             )}
+          {localMod && <OutdatedModAlert mod={localMod} />}
           {localMod && (
             <ModHealthAlert
               className='mb-4'
