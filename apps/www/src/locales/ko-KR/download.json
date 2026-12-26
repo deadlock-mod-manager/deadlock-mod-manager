@@ -3,7 +3,7 @@
     "title": "Windows & Linux용 Deadlock Mod Manager를 다운하세요",
     "latest": "Deadlock Mod Manager 최신 버전",
     "latestVersion": "Deadlock Mod Manager 최신 버전(v{{version}})",
-    "description": "{{latest}}을 다운로드하세요. Windows 설치 프로그램 또는 Linux 패키지(Flatpak, .deb, .rpm)로 제공됩니다. 무료 오픈소스이며, GitHub에 공개된 코드로 빌드됩니다."
+    "description": ""
   },
   "redirect": {
     "windows": {
@@ -111,6 +111,10 @@
       "rpm": {
         "label": "RPM 패키지",
         "description": "Fedora, openSUSE, Nobara (.rpm)"
+      },
+      "appimage": {
+        "label": "",
+        "description": ""
       }
     }
   },

@@ -394,25 +394,25 @@
     },
     "tiers": {
       "pretty": {
-        "label": ""
+        "label": "",
+        "description": ""
       },
       "balanced": {
-        "label": ""
-      },
-      "lean": {
-        "label": ""
+        "label": "",
+        "description": ""
       },
       "sweaty": {
-        "label": ""
+        "label": "",
+        "description": ""
       },
       "potato": {
-        "label": ""
+        "label": "",
+        "description": ""
       }
     },
     "scale": {
       "looks": "",
-      "frames": "",
-      "you": ""
+      "frames": ""
     },
     "categories": {
       "shadows": "",
@@ -470,6 +470,7 @@
         "presets": "",
         "yourConfigs": "",
         "tierTooltip": "",
+        "assignedTierTooltip": "",
         "updating": ""
       },
       "empty": {
@@ -894,9 +895,7 @@
       "inFile_other": "",
       "settings_one": "",
       "settings_other": "",
-      "editSettings": "",
       "undo": "",
-      "undoShort": "",
       "openGameinfo": "",
       "openInEditorFailed": "",
       "none": "",
@@ -934,23 +933,17 @@
       "apply": "",
       "applyChanges": "",
       "applied": "",
-      "details": "",
       "by": "",
       "recommended": "",
       "imported": "",
-      "yours": "",
       "settingsCount_one": "",
       "settingsCount_other": "",
-      "unusedHint_one": "",
-      "unusedHint_other": "",
-      "suggestsVideoSettings": "",
       "downloads_one": "",
       "downloads_other": "",
       "updatedIn": "",
       "madeForOlderBuild": "",
       "outdatedHint": "",
       "downloadAndReview": "",
-      "created": "",
       "sources": {
         "github": "",
         "bundled": "",
@@ -958,12 +951,13 @@
       },
       "catalogError": "",
       "retry": "",
-      "scale": {
-        "label": "",
-        "hint": "",
-        "pin": "",
-        "you": ""
+      "columns": {
+        "config": "",
+        "tier": "",
+        "updated": ""
       },
+      "tierFilter": "",
+      "notRated": "",
       "sourceFilter": "",
       "sourceFilters": {
         "all": "",
@@ -974,7 +968,7 @@
       "sortLabel": "",
       "clearTier": "",
       "sorts": {
-        "downloads": "",
+        "recommended": "",
         "name": "",
         "looksToFrames": ""
       },
@@ -1200,24 +1194,24 @@
     "assignMod": "",
     "assignTitle": "",
     "assignDescription": "",
-    "activeTitle_one": "",
-    "activeTitle_other": "",
-    "activeDetail": "",
-    "introTitle": "",
-    "introDetail": "",
-    "pausedTitle": "",
-    "pausedDetail_one": "",
-    "pausedDetail_other": "",
-    "added_one": "",
-    "added_other": "",
-    "restoring": "",
-    "restoreLater": "",
     "assignSearchPlaceholder": "",
     "assignEmpty": "",
     "assignCurrent": "",
     "assignUnrecognized": "",
     "assignRemoved": "",
     "shuffle": {
+      "activeTitle_one": "",
+      "activeTitle_other": "",
+      "activeDetail": "",
+      "introTitle": "",
+      "introDetail": "",
+      "pausedTitle": "",
+      "pausedDetail_one": "",
+      "pausedDetail_other": "",
+      "added_one": "",
+      "added_other": "",
+      "restoring": "",
+      "restoreLater": "",
       "restoreFailed_one": "",
       "restoreFailed_other": "",
       "addAll": "",

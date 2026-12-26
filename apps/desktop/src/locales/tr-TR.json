@@ -379,40 +379,40 @@
         "camera": "Görüş alanı veya dış çizgiler gibi, oyunun çizim hızını değil gördüğünüz görüntüyü değiştiren ayarlar. Geliştiricinin belirlediği şekilde yazılırlar ve her birini ayrı ayrı kapatabilirsiniz."
       },
       "counts": {
-        "title": "Her karttaki sayılar",
+        "title": "",
         "summary": "",
         "settings": "",
-        "gamebanana": "GameBanana kartları sizin dosyanız yerine Valve’ın özgün dosyasına göre sayılır; bu nedenle içe aktarma sırasında sayılar biraz farklı görünebilir."
+        "gamebanana": ""
       },
       "scale": {
-        "title": "Kategoriler, ölçek ve seviyeler",
+        "title": "",
         "summary": "",
         "categories": "Valve konsol değişkenlerini gruplamaz. Bu yüzden mod yöneticisi her birini adına göre kategorize eder; örneğin adında “shadow” bulunanlar Gölgeler kategorisine girer. Bazen bir ayar yanlış gruba yerleşebilir.",
-        "position": "Bir yapılandırmanın Daha hafif kısıntılar ile Daha ağır kısıntılar ölçeğindeki yeri, her kategoride değiştirdiği ayar sayısına bağlıdır. Gölgeler en çok ağırlığa sahiptir; Ağ ile Kamera ve görünürlük hesaba katılmaz. Ölçek yapılandırmaları birbirine göre sıralar, kare hızı tahmini vermez: kazanılan kare sayısı donanımınıza bağlıdır.",
+        "position": "",
         "tiers": "Özenle seçilmiş ve GameBanana yapılandırmalarının Görselden En Düşüğe uzanan seviyeleri elle belirlenir. Kendi yapılandırmalarınız, kaynaklandıkları yapılandırmanın seviyesini alır."
       }
     },
     "tiers": {
       "pretty": {
-        "label": "Görsel"
+        "label": "Görsel",
+        "description": ""
       },
       "balanced": {
-        "label": "Dengeli"
-      },
-      "lean": {
-        "label": "Hafif"
+        "label": "Dengeli",
+        "description": ""
       },
       "sweaty": {
-        "label": "Rekabetçi"
+        "label": "Rekabetçi",
+        "description": ""
       },
       "potato": {
-        "label": "En düşük"
+        "label": "En düşük",
+        "description": ""
       }
     },
     "scale": {
       "looks": "Daha hafif kısıntılar",
-      "frames": "Daha ağır kısıntılar",
-      "you": "Siz"
+      "frames": "Daha ağır kısıntılar"
     },
     "categories": {
       "shadows": "Gölgeler",
@@ -470,6 +470,7 @@
         "presets": "Hazır ayarlar",
         "yourConfigs": "Yapılandırmalarınız",
         "tierTooltip": "Bu yapılandırmanın hafif ve ağır kısıntılar arasındaki konumu. Düzenledikçe yeri değişir.",
+        "assignedTierTooltip": "",
         "updating": "Güncelleniyor…"
       },
       "empty": {
@@ -894,9 +895,7 @@
       "inFile_other": "gameinfo.gi dosyasında {{count}} ayar",
       "settings_one": "{{count}} ayar",
       "settings_other": "{{count}} ayar",
-      "editSettings": "Ayarları düzenle",
       "undo": "Son değişikliği geri al",
-      "undoShort": "",
       "openGameinfo": "",
       "openInEditorFailed": "gameinfo.gi dosyası açılamadı",
       "none": "Performans yapılandırması yok. Aşağıdan birini seçin veya kendinizinkini içe aktarın.",
@@ -934,23 +933,17 @@
       "apply": "Uygula",
       "applyChanges": "Değişiklikleri uygula",
       "applied": "Uygulandı",
-      "details": "Ayrıntılar",
       "by": "{{author}} tarafından",
       "recommended": "Önerilen",
       "imported": "İçe aktarılan",
-      "yours": "Sizin",
       "settingsCount_one": "{{count}} ayar",
       "settingsCount_other": "{{count}} ayar",
-      "unusedHint_one": "",
-      "unusedHint_other": "",
-      "suggestsVideoSettings": "",
       "downloads_one": "{{formatted}} indirme",
       "downloads_other": "{{formatted}} indirme",
       "updatedIn": "{{month}} tarihinde güncellendi",
       "madeForOlderBuild": "Eski bir yama için hazırlandı",
       "outdatedHint": "{{build}} oyun sürümüne göre hazırlandı. Kataloğun bildiği en yeni sürüm {{latest}}.",
       "downloadAndReview": "İndir ve gözden geçir",
-      "created": "{{time}} tarihinde eklendi",
       "sources": {
         "github": "GitHub",
         "bundled": "Paketle birlikte gelen",
@@ -958,12 +951,13 @@
       },
       "catalogError": "Yapılandırma kataloğu yüklenemedi",
       "retry": "Yeniden dene",
-      "scale": {
-        "label": "Görsellik ile kare hızı dengesi",
-        "hint": "Ölçülen FPS’ye göre değil, her yapılandırmanın yaptığı kısıntıya göre yerleştirilir. Kazanım donanımınıza bağlıdır.",
-        "pin": "{{name}}: ayrıntıları aç",
-        "you": "Siz ({{name}})"
+      "columns": {
+        "config": "",
+        "tier": "",
+        "updated": ""
       },
+      "tierFilter": "",
+      "notRated": "",
       "sourceFilter": "Kaynağa göre filtrele",
       "sourceFilters": {
         "all": "Tümü",
@@ -974,7 +968,7 @@
       "sortLabel": "Yapılandırmaları sırala",
       "clearTier": "",
       "sorts": {
-        "downloads": "En çok indirilen",
+        "recommended": "",
         "name": "Ad",
         "looksToFrames": "En hafif kısıntılar önce"
       },
@@ -1200,24 +1194,24 @@
     "assignMod": "",
     "assignTitle": "{{hero}} için mod ata",
     "assignDescription": "Bu kahramanın altında listelemek için kitaplığınızdan bir mod seçin: tanınmayan bir görünüm veya ses ya da daha önce listeden kaldırdığınız bir mod.",
-    "activeTitle_one": "",
-    "activeTitle_other": "",
-    "activeDetail": "",
-    "introTitle": "",
-    "introDetail": "",
-    "pausedTitle": "",
-    "pausedDetail_one": "",
-    "pausedDetail_other": "",
-    "added_one": "",
-    "added_other": "",
-    "restoring": "",
-    "restoreLater": "",
     "assignSearchPlaceholder": "Kitaplığınızda ara...",
     "assignEmpty": "Atanacak başka mod kalmadı.",
     "assignCurrent": "{{hero}} olarak algılandı",
     "assignUnrecognized": "Kahraman yok",
     "assignRemoved": "Kaldırıldı",
     "shuffle": {
+      "activeTitle_one": "",
+      "activeTitle_other": "",
+      "activeDetail": "",
+      "introTitle": "",
+      "introDetail": "",
+      "pausedTitle": "",
+      "pausedDetail_one": "",
+      "pausedDetail_other": "",
+      "added_one": "",
+      "added_other": "",
+      "restoring": "",
+      "restoreLater": "",
       "restoreFailed_one": "",
       "restoreFailed_other": "",
       "addAll": "",

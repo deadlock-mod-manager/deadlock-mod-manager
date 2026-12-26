@@ -379,40 +379,40 @@
         "camera": "Налады, якія змяняюць тое, што вы бачыце, а не хуткасць адмалёўкі гульні, напрыклад поле зроку або контуры. Яны запісваюцца ў тым выглядзе, у якім іх задаў аўтар, і кожную з іх можна адключыць асобна."
       },
       "counts": {
-        "title": "Лічбы на кожнай картцы",
+        "title": "",
         "summary": "",
         "settings": "",
-        "gamebanana": "Карткі GameBanana падлічваюцца адносна стандартнага файла Valve, а не вашага. Таму пры імпарце колькасць можа крыху адрознівацца."
+        "gamebanana": ""
       },
       "scale": {
-        "title": "Катэгорыі, шкала і ўзроўні",
+        "title": "",
         "summary": "",
         "categories": "Valve не групуе кансольныя зменныя, таму менеджар модаў размяркоўвае іх па катэгорыях паводле назваў. Напрыклад, зменныя, у назвах якіх ёсць «shadow», трапляюць у катэгорыю «Цені». Часам налада можа апынуцца ў няправільнай катэгорыі.",
-        "position": "Месца канфігурацыі на шкале ад меншых да большых скарачэнняў вызначаецца колькасцю налад, якія яна змяняе ў кожнай катэгорыі. Найбольшую вагу маюць цені. Катэгорыі «Сетка» і «Камера і бачнасць» не ўлічваюцца. Шкала параўноўвае канфігурацыі паміж сабой і не прадказвае частату кадраў: колькасць дадатковых кадраў залежыць ад вашага абсталявання.",
+        "position": "",
         "tiers": "Узроўні ад «Даволі добра» да «Бульба» вызначаюцца ўручную для правераных канфігурацый і канфігурацый з GameBanana. Вашы ўласныя канфігурацыі атрымліваюць узровень той канфігурацыі, на аснове якой яны створаны."
       }
     },
     "tiers": {
       "pretty": {
-        "label": "Даволі добра"
+        "label": "Даволі добра",
+        "description": ""
       },
       "balanced": {
-        "label": "Збалансаваны"
-      },
-      "lean": {
-        "label": ""
+        "label": "Збалансаваны",
+        "description": ""
       },
       "sweaty": {
-        "label": ""
+        "label": "",
+        "description": ""
       },
       "potato": {
-        "label": ""
+        "label": "",
+        "description": ""
       }
     },
     "scale": {
       "looks": "",
-      "frames": "",
-      "you": ""
+      "frames": ""
     },
     "categories": {
       "shadows": "",
@@ -470,6 +470,7 @@
         "presets": "",
         "yourConfigs": "",
         "tierTooltip": "",
+        "assignedTierTooltip": "",
         "updating": ""
       },
       "empty": {
@@ -894,9 +895,7 @@
       "inFile_other": "",
       "settings_one": "",
       "settings_other": "",
-      "editSettings": "",
       "undo": "",
-      "undoShort": "",
       "openGameinfo": "",
       "openInEditorFailed": "",
       "none": "",
@@ -934,23 +933,17 @@
       "apply": "",
       "applyChanges": "",
       "applied": "",
-      "details": "",
       "by": "",
       "recommended": "",
       "imported": "",
-      "yours": "",
       "settingsCount_one": "",
       "settingsCount_other": "",
-      "unusedHint_one": "",
-      "unusedHint_other": "",
-      "suggestsVideoSettings": "",
       "downloads_one": "",
       "downloads_other": "",
       "updatedIn": "",
       "madeForOlderBuild": "",
       "outdatedHint": "",
       "downloadAndReview": "",
-      "created": "",
       "sources": {
         "github": "",
         "bundled": "",
@@ -958,12 +951,13 @@
       },
       "catalogError": "",
       "retry": "",
-      "scale": {
-        "label": "",
-        "hint": "",
-        "pin": "",
-        "you": ""
+      "columns": {
+        "config": "",
+        "tier": "",
+        "updated": ""
       },
+      "tierFilter": "",
+      "notRated": "",
       "sourceFilter": "",
       "sourceFilters": {
         "all": "",
@@ -974,7 +968,7 @@
       "sortLabel": "",
       "clearTier": "",
       "sorts": {
-        "downloads": "",
+        "recommended": "",
         "name": "",
         "looksToFrames": ""
       },
@@ -1200,24 +1194,24 @@
     "assignMod": "",
     "assignTitle": "",
     "assignDescription": "",
-    "activeTitle_one": "",
-    "activeTitle_other": "",
-    "activeDetail": "",
-    "introTitle": "",
-    "introDetail": "",
-    "pausedTitle": "",
-    "pausedDetail_one": "",
-    "pausedDetail_other": "",
-    "added_one": "",
-    "added_other": "",
-    "restoring": "",
-    "restoreLater": "",
     "assignSearchPlaceholder": "",
     "assignEmpty": "",
     "assignCurrent": "",
     "assignUnrecognized": "",
     "assignRemoved": "",
     "shuffle": {
+      "activeTitle_one": "",
+      "activeTitle_other": "",
+      "activeDetail": "",
+      "introTitle": "",
+      "introDetail": "",
+      "pausedTitle": "",
+      "pausedDetail_one": "",
+      "pausedDetail_other": "",
+      "added_one": "",
+      "added_other": "",
+      "restoring": "",
+      "restoreLater": "",
       "restoreFailed_one": "",
       "restoreFailed_other": "",
       "addAll": "",
