@@ -10121,9 +10121,11 @@
       "optOut": "不再显示崩溃检查",
       "closedIt": "是我手动关闭的",
       "turnOffAndRelaunch": "关闭配置并启动",
+      "disableAndRelaunch": "",
       "launchAgain": "再次启动",
       "findBrokenMod": "查找故障模组",
       "findBrokenModHint": "分批测试部分模组，逐步缩小排查范围。",
+      "provenCause": "",
       "possibleCause": "可能的崩溃原因",
       "possibleCauseHint": "崩溃报告中提到了此模组的文件，它可能与崩溃有关。",
       "possibleCauseBadge": "可能的崩溃原因"
@@ -10157,8 +10159,22 @@
       "disabled": "已禁用",
       "open": "打开"
     },
+    "outdatedMod": {
+      "badge": "",
+      "damagedBadge": "",
+      "title": "",
+      "damagedTitle": "",
+      "advice": "",
+      "evidence": {
+        "missingPanel": "",
+        "unknownPanelType": "",
+        "missingInclude": "",
+        "unreadable": ""
+      }
+    },
     "toast": {
       "title": "Deadlock 在运行 {{duration}}后关闭",
+      "provenCause": "",
       "review": "查看",
       "findMod": "查找故障模组",
       "perfConfig": "你的性能配置近期有过更改。",
