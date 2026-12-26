@@ -5,6 +5,7 @@ import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { damageClosedWorld } from "../support/broken-state-fixtures";
 import {
+  GAME_LAUNCH_COMMAND,
   assertDisabledBrokenLaunchState,
   assertEnabledBrokenPayloads,
   assertUntouchedBrokenNeighbours,
@@ -185,7 +186,7 @@ describe("modded launch after external file changes", () => {
         );
         assert.match(
           launched.launches.at(-1)?.steamCommand ?? "",
-          /^-applaunch 1422450\b/,
+          GAME_LAUNCH_COMMAND,
         );
         assert.deepEqual(launched.disk, before.disk);
         assert.deepEqual(launched.modsStore, before.modsStore);
