@@ -159,7 +159,7 @@ export const CrashCheckDialog = ({
           </section>
         )}
 
-        {decision.modsLoaded && (
+        {decision.modsLoaded && !report.crashSuspect?.evidence && (
           <Button
             className='h-auto justify-start gap-3 whitespace-normal px-3 py-3 text-left'
             onClick={() => {

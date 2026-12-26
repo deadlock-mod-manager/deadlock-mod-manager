@@ -10169,7 +10169,7 @@
         "missingPanel": "Deadlock needs a HUD element called {{panel}}. This mod's HUD file doesn't have it.",
         "unknownPanelType": "This mod's HUD file uses {{panelType}}, which Deadlock doesn't support.",
         "missingInclude": "This mod's HUD file needs {{path}}, which isn't in the game or your enabled mods.",
-        "unreadable": "One of this mod's HUD files can't be read."
+        "unreadable": "One of this mod's files can't be read."
       }
     },
     "toast": {

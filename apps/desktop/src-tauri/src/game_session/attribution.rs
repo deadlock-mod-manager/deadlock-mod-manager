@@ -18,6 +18,15 @@ static PANORAMA_SOURCE: LazyLock<Regex> = LazyLock::new(|| {
   Regex::new(r"(?:file://\{resources\}|panorama)/([a-z0-9_./-]+)\.(xml|css)\b").unwrap()
 });
 
+/// An addon VPK the game names itself, as `citadel/addons…` folder and pak
+/// number. A corrupt directory is reported without its `_dir` suffix.
+static ADDON_VPK: LazyLock<Regex> = LazyLock::new(|| {
+  Regex::new(
+    r"(?i)/(?<folder>citadel/addons\d*(?:/[^/'\x22]+)?)/(?<pak>pak\d+)(?:_dir|_\d{3})?\.vpk\b",
+  )
+  .unwrap()
+});
+
 pub(super) fn resource_paths(message: &str) -> Vec<String> {
   let message = message.replace('\\', "/").to_ascii_lowercase();
   // Panorama names sources, directly or through its {resources} alias; the VPK
@@ -67,6 +76,17 @@ pub(super) fn find_suspect(
   abort_message: &str,
   parsing_errors: &[DmpParsingError],
 ) -> Option<CrashSuspect> {
+  let message = abort_message.replace('\\', "/");
+  if let Some(named) = ADDON_VPK.captures(&message) {
+    let is_corrupt = message.contains("corrupt");
+    return named_vpk_owner(
+      game_path,
+      fingerprint,
+      &named["folder"],
+      &named["pak"],
+      is_corrupt,
+    );
+  }
   let mut suspect: Option<ResourceOwner> = None;
   for resource in resource_paths(abort_message) {
     let Some(found) = resource_owner(game_path, fingerprint, &resource).ok()? else {
@@ -99,6 +119,32 @@ pub(super) fn find_suspect(
     (None, Some(failure)) => broken_include_owner(game_path, fingerprint, &failure),
     (None, None) => None,
   }
+}
+
+/// The mod whose VPK the game reported by name.
+fn named_vpk_owner(
+  game_path: &Path,
+  fingerprint: &SessionFingerprint,
+  folder: &str,
+  pak: &str,
+  is_corrupt: bool,
+) -> Option<CrashSuspect> {
+  let mounted = fingerprint
+    .addon_paths
+    .iter()
+    .find(|mounted| mounted.path.eq_ignore_ascii_case(folder))?;
+  if addon_path_fingerprint(game_path, &mounted.path) != *mounted {
+    return None;
+  }
+  let vpk = format!("{}_dir.vpk", pak.to_ascii_lowercase());
+  let owner = mod_owner(game_path, fingerprint, &mounted.path, &vpk).ok()?;
+  Some(CrashSuspect {
+    resource_path: format!("{}/{vpk}", mounted.path),
+    mod_id: owner.map(|item| item.remote_id.clone()),
+    mod_name: owner.map(|item| item.name.clone()),
+    vpk,
+    evidence: is_corrupt.then_some(CrashEvidence::Unreadable),
+  })
 }
 
 /// The game's own layout can fail over a style or script a mod replaced.
@@ -302,7 +348,7 @@ mod tests {
   }
   fn gameinfo(paths: &[&str]) -> String {
     let mounts: String = paths.iter().map(|path| format!("Game {path}\n")).collect();
-    format!("GameInfo {{ FileSystem {{ SearchPaths {{\n{mounts}}} }} }}")
+    format!("GameInfo {{ game \"citadel\"\nFileSystem {{ SearchPaths {{\n{mounts}}} }} }}")
   }
   fn write_vpk(dir: &Path, name: &str, resource: &str, contents: impl AsRef<[u8]>) {
     let source = tempfile::tempdir().unwrap();
@@ -508,6 +554,56 @@ mod tests {
         "case {index} with an unknown game version"
       );
     }
+  }
+  #[test]
+  fn finds_the_mod_whose_vpk_the_game_names() {
+    let game = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let citadel = game.path().join("game/citadel");
+    let addons = citadel.join("addons");
+    std::fs::create_dir_all(&addons).unwrap();
+    std::fs::write(citadel.join("gameinfo.gi"), gameinfo(&["citadel/addons"])).unwrap();
+    std::fs::write(addons.join("pak82_dir.vpk"), "junk").unwrap();
+    let mut manifest = ProfileVpkManifest::default();
+    manifest.mark_enabled(
+      "1",
+      vec!["pak82_dir.vpk".into()],
+      vec![],
+      None,
+      ShardIndex::FIRST,
+    );
+    manifest.save(&addons).unwrap();
+    let mut fingerprint = capture(game.path(), data.path(), &[]);
+    fingerprint.client = Some(ClientFingerprint {
+      profile_id: "default".into(),
+      profile_name: "Default".into(),
+      mods: vec![ClientModRef {
+        remote_id: "1".into(),
+        name: "Skin".into(),
+        downloaded_at: None,
+        variant: None,
+        enabled_at: None,
+      }],
+    });
+    let suspect = |message: &str| {
+      find_suspect(game.path(), &fingerprint, message, &[])
+        .map(|found| (found.mod_name, found.evidence))
+    };
+    let skin = Some("Skin".to_string());
+    assert_eq!(
+      suspect(r"VPK directory for 'C:\Deadlock\game\citadel\addons\pak82.vpk' corrupt"),
+      Some((skin.clone(), Some(CrashEvidence::Unreadable)))
+    );
+    assert_eq!(
+      suspect(
+        r#"Error reading from loaded packed store "C:\Deadlock\game\citadel\addons\pak82_dir.vpk""#
+      ),
+      Some((skin, None))
+    );
+    assert_eq!(
+      suspect(r"Content file c:\deadlock\game\citadel\pak01.vpk is corrupt."),
+      None
+    );
   }
   #[test]
   fn blames_no_mod_when_another_owner_is_possible() {
