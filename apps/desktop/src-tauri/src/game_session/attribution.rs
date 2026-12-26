@@ -204,7 +204,7 @@ fn vpk_contains(vpk: &Path, resource: &str) -> Result<bool, Unresolved> {
 fn outranked_by_other_tool(game_path: &Path, resource: &str) -> Result<bool, Unresolved> {
   let gameinfo =
     std::fs::read_to_string(perf_config::gameinfo_path(game_path)).map_err(|_| Unresolved)?;
-  for path in paths_before_addons(&gameinfo) {
+  for path in paths_before_addons(&gameinfo).map_err(|_| Unresolved)? {
     let directory = game_path.join("game").join(path);
     if directory.join(resource).is_file() {
       return Ok(true);
@@ -300,6 +300,10 @@ mod tests {
       ["panorama/layout/citadel_hud_top_bar.vxml_c"]
     );
   }
+  fn gameinfo(paths: &[&str]) -> String {
+    let mounts: String = paths.iter().map(|path| format!("Game {path}\n")).collect();
+    format!("GameInfo {{ FileSystem {{ SearchPaths {{\n{mounts}}} }} }}")
+  }
   fn write_vpk(dir: &Path, name: &str, resource: &str, contents: impl AsRef<[u8]>) {
     let source = tempfile::tempdir().unwrap();
     let target = source.path().join(resource);
@@ -325,7 +329,7 @@ mod tests {
     std::fs::create_dir_all(&directory).unwrap();
     std::fs::write(
       game.path().join("game/citadel/gameinfo.gi"),
-      "Game citadel/addons/profile_default\n",
+      gameinfo(&["citadel/addons/profile_default"]),
     )
     .unwrap();
     let resource = "panorama/layout/hud.vxml_c";
@@ -470,7 +474,7 @@ mod tests {
       let addons = citadel.join("addons");
       std::fs::create_dir_all(&addons).unwrap();
       std::fs::create_dir_all(game.path().join("game/core")).unwrap();
-      std::fs::write(citadel.join("gameinfo.gi"), "Game citadel/addons\n").unwrap();
+      std::fs::write(citadel.join("gameinfo.gi"), gameinfo(&["citadel/addons"])).unwrap();
       write_vpk(
         &game.path().join("game/core"),
         "pak01_dir.vpk",
@@ -523,7 +527,7 @@ mod tests {
     std::fs::write(citadel.join("steam.inf"), "ClientVersion=2\n").unwrap();
     std::fs::write(
       citadel.join("gameinfo.gi"),
-      "Game citadel/deadworks_mods\nGame citadel/addons\nGame citadel\n",
+      gameinfo(&["citadel/deadworks_mods", "citadel/addons", "citadel"]),
     )
     .unwrap();
     write_vpk(
@@ -567,7 +571,10 @@ mod tests {
     std::fs::create_dir_all(&later).unwrap();
     std::fs::write(
       game.path().join("game/citadel/gameinfo.gi"),
-      "Game citadel/addons/profile_default\nGame citadel/addons2/profile_default\n",
+      gameinfo(&[
+        "citadel/addons/profile_default",
+        "citadel/addons2/profile_default",
+      ]),
     )
     .unwrap();
     let resource = "scripts/heroes/test.vdata_c";

@@ -8,6 +8,7 @@ import { createModToast } from "@/lib/mods/mod-toast";
 import {
   heroesToRestore,
   heroGroupsOf,
+  ownSkinsToWear,
   restoreOwnSkins,
 } from "@/lib/mods/own-skins";
 import type { OwnSkinsResult } from "@/lib/mods/own-skins.types";
@@ -22,10 +23,8 @@ import { isGameRunning } from "@/lib/tauri-commands";
 /** The toast a skin swap on the hero's page shows, or null with nothing to show. */
 const restoreToast = (hero: string, t: TFunction) => {
   const state = usePersistedStore.getState();
-  const saved = state.ownSkins[state.activeProfileId]?.[hero] ?? [];
-  const group = heroGroupsOf(state).get(hero);
-  const own = group?.skins.filter((mod) => saved.includes(mod.remoteId)) ?? [];
-  const mod = own[0] ?? group?.activeSkins[0];
+  const own = ownSkinsToWear(state, state.activeProfileId, hero);
+  const mod = own[0] ?? heroGroupsOf(state).get(hero)?.activeSkins[0];
   if (!mod) return null;
   const modToast = createModToast(
     pickToastId(hero),

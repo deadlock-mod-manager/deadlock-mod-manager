@@ -274,15 +274,19 @@ export const useCrashCheck = () => {
       if (disposed) stop();
       else stops.push(stop);
     };
+    // Sessions that end before the pending reports are read wait for them, so
+    // an older report can't overrule a newer one.
+    let endedEarly: SessionReport[] | null = [];
     // A session that was already running when the app started.
     attachClientFingerprint(null);
     // Pending reports are read only once the listeners are live, so a session
     // that ends in between isn't missed until the next start.
     void Promise.all([
       listen(ADDONS_CHANGED_EVENT, () => setRecentCrashReport(null)).then(keep),
-      listen<SessionReport>(SESSION_ENDED_EVENT, (event) =>
-        handleReports([event.payload]),
-      ).then(keep),
+      listen<SessionReport>(SESSION_ENDED_EVENT, ({ payload }) => {
+        if (endedEarly) endedEarly.push(payload);
+        else handleReports([payload]);
+      }).then(keep),
       listen<SessionStartedEvent>(SESSION_STARTED_EVENT, (event) => {
         setRecentCrashReport(null);
         withdrawDesktopNotification(NOTIFICATION_KEY);
@@ -290,11 +294,19 @@ export const useCrashCheck = () => {
       }).then(keep),
     ])
       .then(() => (disposed ? [] : getPendingSessionReports()))
-      .then((reports) => {
-        if (!disposed) handleReports(reports);
-      })
-      .catch((error) => {
+      .catch((error): SessionReport[] => {
         logger.withError(error).warn("Failed to load finished game sessions");
+        return [];
+      })
+      .then((pending) => {
+        const reports = new Map(
+          [...pending, ...(endedEarly ?? [])].map((report) => [
+            report.sessionId,
+            report,
+          ]),
+        );
+        endedEarly = null;
+        if (!disposed) handleReports([...reports.values()]);
       });
     return () => {
       disposed = true;
@@ -346,6 +358,8 @@ export const useCrashCheck = () => {
       } else if (fix?.kind === "disableMod") {
         await disableModsAsync([fix.mod]);
       }
+      // Dismissed, or replaced by a newer crash, while the fix was applied.
+      if (promptRef.current !== current) return null;
       analytics.track("crash_check_action", { action: "relaunch" });
       resolve("actedOn");
       return current.report;

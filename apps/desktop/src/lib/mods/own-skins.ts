@@ -3,6 +3,7 @@ import type {
   useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
 import { isFeatureEnabled } from "@/lib/features";
+import { currentFinding } from "@/lib/launch-health/outdated-mods";
 import { groupModsByHero, isSelectableStatus } from "@/lib/mods/hero-mods";
 import { resolveLocalModHero } from "@/lib/mods/hero-resolution";
 import { applyHeroSelection } from "@/lib/mods/hero-selection";
@@ -14,6 +15,7 @@ import { mayTouchProfile } from "@/lib/squads/profile-gate";
 import { friendPlacedModIds } from "@/lib/squads/provenance";
 import { type State, usePersistedStore } from "@/lib/store";
 import type { LocalMod, ModFileTree } from "@/types/mods";
+import type { ProfileId } from "@/types/profiles";
 
 /** Turning Hero Skins off hides Shuffle, so it stops rolling too. */
 export const shuffleRuns = (state: State): boolean =>
@@ -37,6 +39,25 @@ export const heroesToRestore = (state: State): string[] => {
         !group || !shuffleRuns(state) || !rollsOnLaunch(hero, group, state)
       );
     },
+  );
+};
+
+/**
+ * The saved skins that go back on the hero. One whose files are known to crash
+ * the game stays off once it is off.
+ */
+export const ownSkinsToWear = (
+  state: State,
+  profileId: ProfileId,
+  hero: string,
+): LocalMod[] => {
+  const saved = state.ownSkins[profileId]?.[hero] ?? [];
+  const { skins = [], activeSkins = [] } = heroGroupsOf(state).get(hero) ?? {};
+  return skins.filter(
+    (mod) =>
+      saved.includes(mod.remoteId) &&
+      (activeSkins.includes(mod) ||
+        !currentFinding(state.outdatedMods[mod.remoteId], mod)),
   );
 };
 
@@ -73,9 +94,7 @@ export const restoreOwnSkins = async (
 
   const group = heroGroupsOf(state).get(hero);
   const active = group?.activeSkins ?? [];
-  const own = (group?.skins ?? []).filter((mod) =>
-    saved.includes(mod.remoteId),
-  );
+  const own = ownSkinsToWear(state, profile.id, hero);
   const locked = friendPlacedModIds(
     state.friendSkinRecords.filter((record) => record.profileId === profile.id),
   );
