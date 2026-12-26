@@ -9387,7 +9387,7 @@
         "description": "Paste your citadel crosshair format settings below to import them into the form.",
         "placeholder": "citadel_crosshair_color_r 255; citadel_crosshair_color_g 255; citadel_crosshair_color_b 255; citadel_crosshair_pip_border true; ...",
         "emptyError": "Please paste crosshair settings to import",
-        "parseError": "Failed to parse crosshair settings. Please check the format and try again."
+        "parseError": "No crosshair settings found. Check the text and try again."
       }
     },
     "loadError": "Failed to load crosshairs",
