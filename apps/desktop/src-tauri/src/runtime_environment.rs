@@ -486,7 +486,27 @@ pub fn record_game_launch(program: &Path, uri: &str) -> Result<(), std::io::Erro
   journal.write_all(b"\n")
 }
 
+/// The AppImage launcher appends `AppImage-Cache` to `XDG_CACHE_HOME` on every
+/// start, so a restart that inherits it would open a different CEF profile.
+#[cfg(target_os = "linux")]
+fn collapse_appimage_cache(mut cache: &Path) -> &Path {
+  while cache.ends_with("AppImage-Cache/AppImage-Cache")
+    && let Some(parent) = cache.parent()
+  {
+    cache = parent;
+  }
+  cache
+}
+
 pub fn configure_process() {
+  #[cfg(target_os = "linux")]
+  if std::env::var_os("APPIMAGE").is_some()
+    && let Some(cache) = std::env::var_os("XDG_CACHE_HOME")
+  {
+    // SAFETY: startup calls this before any other thread exists.
+    unsafe { std::env::set_var("XDG_CACHE_HOME", collapse_appimage_cache(Path::new(&cache))) };
+  }
+
   let Some(configuration) = current().e2e() else {
     return;
   };
@@ -878,6 +898,27 @@ mod tests {
     std::fs::create_dir_all(game.join("game/bin/win64")).unwrap();
     std::fs::write(game.join("game/bin/win64/deadlock.exe"), "").unwrap();
     assert!(peer("b").is_err(), "accepted the real Deadlock install");
+  }
+
+  #[cfg(target_os = "linux")]
+  #[test]
+  fn restarted_appimage_keeps_its_cache_folder() {
+    for (inherited, expected) in [
+      (
+        "/home/u/.cache/AppImage-Cache",
+        "/home/u/.cache/AppImage-Cache",
+      ),
+      (
+        "/home/u/.cache/AppImage-Cache/AppImage-Cache/AppImage-Cache",
+        "/home/u/.cache/AppImage-Cache",
+      ),
+      ("/apps/dmm.AppImage.cache", "/apps/dmm.AppImage.cache"),
+    ] {
+      assert_eq!(
+        collapse_appimage_cache(Path::new(inherited)),
+        Path::new(expected)
+      );
+    }
   }
 
   #[test]
