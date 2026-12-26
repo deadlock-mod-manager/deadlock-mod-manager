@@ -41,6 +41,10 @@ const optionalText = async (file: string) => {
     throw error;
   }
 };
+// A Flatpak can only reach Steam through a link.
+export const GAME_LAUNCH_COMMAND =
+  /^(?:-applaunch 1422450(?: |$)|steam:\/\/run\/1422450\/)/;
+
 export const readBrokenLaunches = async (world: string) =>
   (
     (await optionalText(
@@ -53,7 +57,7 @@ export const readBrokenLaunches = async (world: string) =>
     .filter(Boolean)
     .map((line) =>
       z
-        .object({ program: z.string(), uri: z.string() })
+        .object({ program: z.string(), steamCommand: z.string() })
         .parse(JSON.parse(line)),
     );
 
@@ -231,7 +235,7 @@ export const assertDisabledBrokenLaunchState = (observation: BrokenState) => {
   );
   assert.doesNotMatch(observation.gameinfo, /Game\s+citadel\/addons[2-9]/);
   assert.equal(observation.launches.length, 1);
-  assert.match(observation.launches[0].uri, /^steam:\/\/run\/1422450\//);
+  assert.match(observation.launches[0].steamCommand, GAME_LAUNCH_COMMAND);
 };
 
 export const assertEnabledBrokenPayloads = (observation: BrokenState) => {

@@ -41,7 +41,7 @@ const readLaunches = async (world: string) => {
       .filter(Boolean)
       .map((line) =>
         z
-          .object({ program: z.string(), uri: z.string() })
+          .object({ program: z.string(), steamCommand: z.string() })
           .parse(JSON.parse(line)),
       );
   } catch (error) {
@@ -132,7 +132,7 @@ describe("modded and vanilla launch", () => {
       );
       assert.deepEqual(launches.at(-1), {
         program: expectedSteamLauncher(steam),
-        uri: `steam://run/1422450//${args}`,
+        steamCommand: `-applaunch 1422450 ${args}`.trim(),
       });
       const gameinfo = await readFile(
         path.join(game, "game", "citadel", "gameinfo.gi"),
