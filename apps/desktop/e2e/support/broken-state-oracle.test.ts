@@ -32,9 +32,9 @@ it("observes launches only after their newline is appended", async () => {
     );
     const first = {
       program: "C:\\Steam\\steam.exe",
-      uri: "steam://run/1422450//",
+      steamCommand: "-applaunch 1422450",
     };
-    const second = { ...first, uri: "steam://run/1422450//-condebug" };
+    const second = { ...first, steamCommand: "-applaunch 1422450 -condebug" };
     const firstLine = JSON.stringify(first);
     const secondLine = JSON.stringify(second);
     assert.deepEqual(await readBrokenLaunches(world.directory), []);
@@ -96,7 +96,9 @@ it("requires disabled store and manifest entries, empty enabled files, and exact
       ".dmm.json": observation.disk[".dmm.json"],
       "protected.txt": observation.disk["protected.txt"],
     };
-    observation.launches = [{ program: "steam", uri: "steam://run/1422450//" }];
+    observation.launches = [
+      { program: "steam", steamCommand: "-applaunch 1422450" },
+    ];
     assertDisabledBrokenLaunchState(observation);
     const reconciled = structuredClone(observation);
     reconciled.state.profiles[reconciled.state.activeProfileId].enabledMods =

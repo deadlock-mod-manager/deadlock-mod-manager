@@ -222,10 +222,10 @@ pub fn crossover_wine(home: &Path) -> Option<PathBuf> {
     .find(|wine| wine.is_file())
 }
 
-/// How to hand a Steam URI to the Steam inside a bottle.
+/// How to reach the Steam inside a bottle.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BottleLaunch {
-  /// Run `program` with `args`, then the URI.
+  /// Run `program` with `args`, then the arguments for Steam.
   Command {
     program: PathBuf,
     args: Vec<OsString>,

@@ -184,8 +184,8 @@ describe("modded launch after external file changes", () => {
           new RegExp(`Game\\s+citadel/addons/${ALPHA.folder}`),
         );
         assert.match(
-          launched.launches.at(-1)?.uri ?? "",
-          /^steam:\/\/run\/1422450\//,
+          launched.launches.at(-1)?.steamCommand ?? "",
+          /^-applaunch 1422450\b/,
         );
         assert.deepEqual(launched.disk, before.disk);
         assert.deepEqual(launched.modsStore, before.modsStore);

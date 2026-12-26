@@ -93,7 +93,9 @@ describe("DMM native smoke", () => {
       program: isFlatpak
         ? "xdg-open"
         : expectedSteamLauncher(application.roots.steam),
-      uri: "steam://run/1422450//--e2e-launch-probe",
+      steamCommand: isFlatpak
+        ? "steam://run/1422450//--e2e-launch-probe"
+        : "-applaunch 1422450 --e2e-launch-probe",
     });
 
     if (process.env.DMM_E2E_INTENTIONAL_TIMEOUT === "1") {

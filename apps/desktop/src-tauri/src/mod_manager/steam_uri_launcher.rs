@@ -21,10 +21,68 @@ enum CompletionPolicy {
   Timeout(Duration),
 }
 
+/// What to ask Steam for.
+#[derive(Clone, Copy)]
+pub(crate) enum SteamAction<'a> {
+  OpenUri(&'a str),
+  LaunchGame {
+    app_id: u32,
+    launch_options: &'a str,
+  },
+}
+
+impl SteamAction<'_> {
+  /// The arguments for a Steam executable. Steam makes the player confirm
+  /// launch options that arrive in a `steam://run` link, but not these.
+  pub(crate) fn steam_args(self) -> Vec<String> {
+    match self {
+      Self::OpenUri(uri) => vec![uri.to_string()],
+      Self::LaunchGame {
+        app_id,
+        launch_options,
+      } => ["-applaunch".to_string(), app_id.to_string()]
+        .into_iter()
+        .chain(split_launch_options(launch_options))
+        .collect(),
+    }
+  }
+
+  /// The link for launchers that can't pass arguments to Steam.
+  pub(crate) fn uri(self) -> String {
+    match self {
+      Self::OpenUri(uri) => uri.to_string(),
+      Self::LaunchGame {
+        app_id,
+        launch_options,
+      } => format!("steam://run/{app_id}//{launch_options}"),
+    }
+  }
+}
+
+/// Splits on whitespace outside double quotes. Backslashes and single quotes
+/// stay literal, since server passwords and Windows paths can contain them.
+fn split_launch_options(options: &str) -> Vec<String> {
+  let mut args = Vec::new();
+  let mut current: Option<String> = None;
+  let mut quoted = false;
+  for character in options.chars() {
+    match character {
+      '"' => {
+        quoted = !quoted;
+        current.get_or_insert_default();
+      }
+      _ if character.is_whitespace() && !quoted => args.extend(current.take()),
+      _ => current.get_or_insert_default().push(character),
+    }
+  }
+  args.extend(current);
+  args
+}
+
 pub(crate) struct SteamUriLaunchRequest {
   program: PathBuf,
   launcher_args: Vec<OsString>,
-  uri: String,
+  steam_args: Vec<String>,
   completion: CompletionPolicy,
 }
 
@@ -35,23 +93,27 @@ pub(crate) struct SteamUriLaunchMonitor {
 }
 
 impl SteamUriLaunchRequest {
-  pub(crate) fn direct(program: PathBuf, uri: String) -> Self {
+  pub(crate) fn direct(program: PathBuf, steam_args: Vec<String>) -> Self {
     Self {
       program,
       launcher_args: Vec::new(),
-      uri,
+      steam_args,
       completion: CompletionPolicy::Observe,
     }
   }
 
-  /// Hand the URI to a launcher that needs its own arguments first, such as
+  /// Hand the arguments to a launcher that needs its own first, such as
   /// `flatpak run com.valvesoftware.Steam`.
   #[cfg(any(target_os = "linux", target_os = "macos"))]
-  pub(crate) fn wrapped(program: PathBuf, launcher_args: Vec<OsString>, uri: String) -> Self {
+  pub(crate) fn wrapped(
+    program: PathBuf,
+    launcher_args: Vec<OsString>,
+    steam_args: Vec<String>,
+  ) -> Self {
     Self {
       program,
       launcher_args,
-      uri,
+      steam_args,
       completion: CompletionPolicy::Observe,
     }
   }
@@ -61,17 +123,21 @@ impl SteamUriLaunchRequest {
     Self {
       program,
       launcher_args: Vec::new(),
-      uri,
+      steam_args: vec![uri],
       completion: CompletionPolicy::Timeout(PORTAL_TIMEOUT),
     }
   }
 
   pub(crate) fn spawn(self) -> Result<SteamUriLaunchMonitor, Error> {
+    let steam_command = self.steam_args.join(" ");
     if crate::runtime_environment::records_game_launches() {
-      crate::runtime_environment::record_game_launch(&self.program, &redacted_steam_uri(&self.uri))
-        .map_err(|error| {
-          Error::GameLaunchFailed(format!("failed to record E2E game launch: {error}"))
-        })?;
+      crate::runtime_environment::record_game_launch(
+        &self.program,
+        &redacted_steam_command(&steam_command),
+      )
+      .map_err(|error| {
+        Error::GameLaunchFailed(format!("failed to record E2E game launch: {error}"))
+      })?;
       return Ok(SteamUriLaunchMonitor {
         task: tokio::spawn(async { Ok(()) }),
         recorded: true,
@@ -80,7 +146,7 @@ impl SteamUriLaunchRequest {
 
     let mut child = Command::new(&self.program)
       .args(&self.launcher_args)
-      .arg(&self.uri)
+      .args(&self.steam_args)
       .stdout(Stdio::null())
       .stderr(Stdio::piped())
       .spawn()
@@ -103,12 +169,12 @@ impl SteamUriLaunchRequest {
         &mut child,
         stderr,
         &self.program,
-        &self.uri,
+        &steam_command,
         self.completion,
       )
       .await;
       if let Err(error) = &outcome {
-        log::error!("Steam URI launch failed: {error}");
+        log::error!("Steam launch failed: {error}");
       }
       outcome
     });
@@ -120,8 +186,8 @@ impl SteamUriLaunchRequest {
   }
 
   #[cfg(all(test, target_os = "linux"))]
-  pub(crate) fn uri(&self) -> &str {
-    &self.uri
+  pub(crate) fn steam_args(&self) -> &[String] {
+    &self.steam_args
   }
 
   #[cfg(all(test, target_os = "linux"))]
@@ -147,7 +213,7 @@ impl SteamUriLaunchMonitor {
 
   pub(crate) async fn wait(self) -> Result<(), Error> {
     self.task.await.map_err(|error| {
-      Error::BackgroundTaskFailed(format!("Steam URI launcher task failed: {error}"))
+      Error::BackgroundTaskFailed(format!("Steam launcher task failed: {error}"))
     })?
   }
 }
@@ -156,7 +222,7 @@ async fn monitor_child(
   child: &mut Child,
   stderr: ChildStderr,
   program: &Path,
-  uri: &str,
+  steam_command: &str,
   completion: CompletionPolicy,
 ) -> Result<(), Error> {
   let program_display = program.display().to_string();
@@ -168,8 +234,10 @@ async fn monitor_child(
       CompletionPolicy::Timeout(timeout) => wait_with_timeout(child, program, timeout).await,
     }
   };
-  let (status, stderr) =
-    tokio::try_join!(wait_for_exit, read_stderr(stderr, &program_display, uri))?;
+  let (status, stderr) = tokio::try_join!(
+    wait_for_exit,
+    read_stderr(stderr, &program_display, steam_command)
+  )?;
 
   if status.success() {
     return Ok(());
@@ -188,7 +256,7 @@ async fn wait_with_timeout(
   match tokio::time::timeout(timeout, child.wait()).await {
     Ok(result) => result.map_err(|error| {
       Error::GameLaunchFailed(format!(
-        "failed to wait for {} while handling the Steam URI: {error}",
+        "failed to wait for {} while handling the Steam request: {error}",
         program.display()
       ))
     }),
@@ -201,7 +269,7 @@ async fn wait_with_timeout(
       }
       let _ = child.wait().await;
       Err(Error::GameLaunchFailed(format!(
-        "{} did not finish handling the Steam URI within {} seconds",
+        "{} did not finish handling the Steam request within {} seconds",
         program.display(),
         timeout.as_secs()
       )))
@@ -209,14 +277,18 @@ async fn wait_with_timeout(
   }
 }
 
-async fn read_stderr(stderr: ChildStderr, program: &str, uri: &str) -> Result<String, Error> {
+async fn read_stderr(
+  stderr: ChildStderr,
+  program: &str,
+  steam_command: &str,
+) -> Result<String, Error> {
   let mut lines = BufReader::new(stderr).lines();
   let mut captured = VecDeque::with_capacity(CAPTURED_STDERR_LINES);
 
   while let Some(line) = lines.next_line().await.map_err(|error| {
     Error::GameLaunchFailed(format!("failed to read output from {program}: {error}"))
   })? {
-    let line = redact_launcher_output(&line, uri);
+    let line = redact_launcher_output(&line, steam_command);
     log::debug!("[{program}] {line}");
     if captured.len() == CAPTURED_STDERR_LINES {
       captured.pop_front();
@@ -230,28 +302,28 @@ async fn read_stderr(stderr: ChildStderr, program: &str, uri: &str) -> Result<St
 fn unsuccessful_exit_message(program: &Path, status: ExitStatus, stderr: &str) -> String {
   if stderr.is_empty() {
     format!(
-      "{} exited unsuccessfully while handling the Steam URI: {status}",
+      "{} exited unsuccessfully while handling the Steam request: {status}",
       program.display()
     )
   } else {
     format!(
-      "{} exited unsuccessfully while handling the Steam URI ({status}): {stderr}",
+      "{} exited unsuccessfully while handling the Steam request ({status}): {stderr}",
       program.display()
     )
   }
 }
 
-fn redact_launcher_output(line: &str, uri: &str) -> String {
-  redact_password_args(&line.replace(uri, &redacted_steam_uri(uri)))
+fn redact_launcher_output(line: &str, steam_command: &str) -> String {
+  redact_password_args(&line.replace(steam_command, &redacted_steam_command(steam_command)))
 }
 
-pub(super) fn redacted_steam_uri(uri: &str) -> String {
-  let without_connect_password = match uri.strip_prefix("steam://connect/") {
+pub(crate) fn redacted_steam_command(command: &str) -> String {
+  let without_connect_password = match command.strip_prefix("steam://connect/") {
     Some(rest) => {
       let addr = rest.split('/').next().unwrap_or(rest);
       format!("steam://connect/{addr}")
     }
-    None => uri.to_string(),
+    None => command.to_string(),
   };
 
   redact_password_args(&without_connect_password)
@@ -271,20 +343,49 @@ fn redact_password_args(value: &str) -> String {
 }
 
 #[cfg(test)]
-mod redaction_tests {
+mod tests {
   use super::*;
+
+  #[test]
+  fn game_launches_pass_each_launch_option_to_steam() {
+    for (launch_options, expected) in [
+      ("", vec![]),
+      ("-novid  -condebug ", vec!["-novid", "-condebug"]),
+      (
+        r#"+name "a b" -path="C:\My Games" """#,
+        vec!["+name", "a b", r"-path=C:\My Games", ""],
+      ),
+      (
+        r"+connect [90071992547409] +password pa\ss#1",
+        vec!["+connect", "[90071992547409]", "+password", r"pa\ss#1"],
+      ),
+    ] {
+      let action = SteamAction::LaunchGame {
+        app_id: 1422450,
+        launch_options,
+      };
+      assert_eq!(
+        action.steam_args(),
+        [vec!["-applaunch", "1422450"], expected].concat()
+      );
+    }
+  }
 
   #[test]
   fn redacts_connect_and_launch_passwords() {
     assert_eq!(
-      redacted_steam_uri("steam://connect/203.0.113.10:27015/hunter2"),
+      redacted_steam_command("steam://connect/203.0.113.10:27015/hunter2"),
       "steam://connect/203.0.113.10:27015"
     );
     assert_eq!(
-      redacted_steam_uri(
+      redacted_steam_command(
         "steam://run/1422450//+connect 203.0.113.10:27015 +password hunter2 -condebug"
       ),
       "steam://run/1422450//+connect 203.0.113.10:27015 +password <redacted> -condebug"
+    );
+    assert_eq!(
+      redacted_steam_command("-applaunch 1422450 +password hunter2 -condebug"),
+      "-applaunch 1422450 +password <redacted> -condebug"
     );
   }
 }
@@ -321,7 +422,7 @@ mod process_tests {
     let temp_dir = tempfile::tempdir().unwrap();
     let request = SteamUriLaunchRequest::direct(
       temp_dir.path().join("missing-launcher"),
-      "steam://run/1422450//".to_string(),
+      vec!["steam://run/1422450//".to_string()],
     );
 
     let result = request.spawn();
@@ -340,7 +441,7 @@ mod process_tests {
       "echo 'no handler for Steam URI' >&2\nexit 3",
     );
     let result = spawn_fake(|| {
-      SteamUriLaunchRequest::direct(launcher.clone(), "steam://run/1422450//".to_string())
+      SteamUriLaunchRequest::direct(launcher.clone(), vec!["steam://run/1422450//".to_string()])
     })
     .wait()
     .await;
@@ -352,17 +453,17 @@ mod process_tests {
   }
 
   #[tokio::test]
-  async fn hands_the_uri_to_the_program() {
+  async fn hands_each_argument_to_the_program() {
     let temp_dir = tempfile::tempdir().unwrap();
     let recording_path = temp_dir.path().join("args.txt");
     let launcher = fake_launcher(
       &temp_dir.path().join("fake-steam.sh"),
-      &format!("printf '%s' \"$@\" > \"{}\"", recording_path.display()),
+      &format!("printf '%s\\n' \"$@\" > \"{}\"", recording_path.display()),
     );
     spawn_fake(|| {
       SteamUriLaunchRequest::direct(
         launcher.clone(),
-        "steam://run/1422450//-condebug".to_string(),
+        ["-applaunch", "1422450", "a b"].map(String::from).to_vec(),
       )
     })
     .wait()
@@ -371,7 +472,7 @@ mod process_tests {
 
     assert_eq!(
       fs::read_to_string(recording_path).unwrap(),
-      "steam://run/1422450//-condebug"
+      "-applaunch\n1422450\na b\n"
     );
   }
 
@@ -382,7 +483,7 @@ mod process_tests {
     let result = spawn_fake(|| SteamUriLaunchRequest {
       program: launcher.clone(),
       launcher_args: Vec::new(),
-      uri: "steam://run/1422450//".to_string(),
+      steam_args: vec!["steam://run/1422450//".to_string()],
       completion: CompletionPolicy::Timeout(Duration::from_millis(20)),
     })
     .wait()
