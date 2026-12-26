@@ -10121,9 +10121,11 @@
       "optOut": "",
       "closedIt": "Kendim kapattım",
       "turnOffAndRelaunch": "",
+      "disableAndRelaunch": "",
       "launchAgain": "Yeniden başlat",
       "findBrokenMod": "",
       "findBrokenModHint": "",
+      "provenCause": "",
       "possibleCause": "",
       "possibleCauseHint": "",
       "possibleCauseBadge": ""
@@ -10157,8 +10159,22 @@
       "disabled": "Devre dışı",
       "open": "Aç"
     },
+    "outdatedMod": {
+      "badge": "",
+      "damagedBadge": "",
+      "title": "",
+      "damagedTitle": "",
+      "advice": "",
+      "evidence": {
+        "missingPanel": "",
+        "unknownPanelType": "",
+        "missingInclude": "",
+        "unreadable": ""
+      }
+    },
     "toast": {
       "title": "Deadlock {{duration}} sonra kapandı",
+      "provenCause": "",
       "review": "İncele",
       "findMod": "Modu bul",
       "perfConfig": "Performans yapılandırmanız yakın zamanda değiştirildi.",

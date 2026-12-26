@@ -10121,9 +10121,11 @@
       "optOut": "",
       "closedIt": "",
       "turnOffAndRelaunch": "",
+      "disableAndRelaunch": "",
       "launchAgain": "",
       "findBrokenMod": "",
       "findBrokenModHint": "",
+      "provenCause": "",
       "possibleCause": "",
       "possibleCauseHint": "",
       "possibleCauseBadge": ""
@@ -10157,8 +10159,22 @@
       "disabled": "",
       "open": ""
     },
+    "outdatedMod": {
+      "badge": "",
+      "damagedBadge": "",
+      "title": "",
+      "damagedTitle": "",
+      "advice": "",
+      "evidence": {
+        "missingPanel": "",
+        "unknownPanelType": "",
+        "missingInclude": "",
+        "unreadable": ""
+      }
+    },
     "toast": {
       "title": "",
+      "provenCause": "",
       "review": "",
       "findMod": "",
       "perfConfig": "",
