@@ -1,5 +1,5 @@
 import type { LocalMod } from "@/types/mods";
-import { toIsoString } from "./client-fingerprint";
+import { hasSameFiles } from "./client-fingerprint";
 import { modFilesChanged } from "./evaluate";
 import type {
   OutdatedModFinding,
@@ -10,7 +10,7 @@ import type {
 /**
  * Works through finished sessions oldest first. A crash proven to come from a
  * mod's file marks the mod; a later session that closed normally with the mod
- * loaded clears it.
+ * files loaded clears it.
  */
 export const updateOutdatedMods = (
   findings: OutdatedModFindings,
@@ -24,7 +24,12 @@ export const updateOutdatedMods = (
     const mods = fingerprint.client?.mods ?? [];
     if (classification === "clean") {
       if (!fingerprint.addonPaths.some((path) => path.vpkCount > 0)) continue;
-      for (const mod of mods) delete next[mod.remoteId];
+      for (const mod of mods) {
+        const finding = next[mod.remoteId];
+        if (finding && !modFilesChanged(finding.mod, mod)) {
+          delete next[mod.remoteId];
+        }
+      }
     } else if (crashSuspect?.evidence) {
       const mod = mods.find((item) => item.remoteId === crashSuspect.modId);
       if (!mod) continue;
@@ -43,11 +48,4 @@ export const currentFinding = (
   finding: OutdatedModFinding | undefined,
   mod: Pick<LocalMod, "downloadedAt" | "activeVariantArchive">,
 ): OutdatedModFinding | null =>
-  finding &&
-  !modFilesChanged(finding.mod, {
-    ...finding.mod,
-    downloadedAt: toIsoString(mod.downloadedAt),
-    variant: mod.activeVariantArchive ?? null,
-  })
-    ? finding
-    : null;
+  finding && hasSameFiles(finding.mod, mod) ? finding : null;

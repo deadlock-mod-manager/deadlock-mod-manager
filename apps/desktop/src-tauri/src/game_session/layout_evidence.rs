@@ -12,7 +12,7 @@ use vpkmanager::source2::resource::Resource;
 
 use super::attribution::resource_paths;
 use super::types::CrashEvidence;
-use crate::mod_manager::localization_overlay::{layout_includes, panel_ids};
+use crate::mod_manager::localization_overlay::{layout_includes, panel_ids, panel_types};
 use crate::vpk_archive_cache::open_archive;
 
 static FAILURE: LazyLock<Regex> = LazyLock::new(|| {
@@ -61,25 +61,30 @@ pub(super) fn find(
   }
 
   if let Some(panel_type) = rejected_panel_type(&failure.layout, parsing_errors) {
-    return Some(CrashEvidence::UnknownPanelType { panel_type });
+    let is_introduced = panel_types(&layout).ok()?.contains(&panel_type)
+      && !panel_types(&game_layout).ok()?.contains(&panel_type);
+    return is_introduced.then_some(CrashEvidence::UnknownPanelType { panel_type });
   }
+  let game_includes = layout_includes(&game_layout).ok()?;
   let Ok(includes) = layout_includes(&layout) else {
     return Some(CrashEvidence::Unreadable);
   };
   includes
-    .into_iter()
+    .difference(&game_includes)
     .find(|include| !game_provides(game_path, include) && no_mod_provides(include))
-    .map(|path| CrashEvidence::MissingInclude { path })
+    .map(|path| CrashEvidence::MissingInclude { path: path.clone() })
 }
 
 pub(super) fn game_includes(game_path: &Path, layout: &str) -> Option<BTreeSet<String>> {
   layout_includes(&game_file(game_path, layout)?).ok()
 }
 
-pub(super) fn is_unreadable(vpk: &Path, resource: &str) -> bool {
+/// Whether the VPK's copy can't be read while the game's own copy can.
+pub(super) fn is_unreadable(game_path: &Path, vpk: &Path, resource: &str) -> bool {
   VpkArchive::open_in_place(vpk)
     .and_then(|archive| archive.extract_entry(resource))
     .is_ok_and(|bytes| Resource::parse(&bytes).is_err())
+    && game_file(game_path, resource).is_some_and(|bytes| Resource::parse(&bytes).is_ok())
 }
 
 fn rejected_panel_type(layout: &str, parsing_errors: &[DmpParsingError]) -> Option<String> {

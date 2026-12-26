@@ -110,6 +110,22 @@ pub(crate) fn panel_ids(bytes: &[u8]) -> Result<BTreeSet<String>, String> {
   collect_ids(layout_root(&layout_tree(bytes)?)?)
 }
 
+/// Every panel type a layout names, snippets included.
+pub(crate) fn panel_types(bytes: &[u8]) -> Result<BTreeSet<String>, String> {
+  let tree = layout_tree(bytes)?;
+  let mut types = BTreeSet::new();
+  let mut pending = vec![layout_root(&tree)?];
+  while let Some(node) = pending.pop() {
+    if node.get("eType").and_then(Kv3Value::as_str) == Some("PANEL")
+      && let Some(name) = node.get("name").and_then(Kv3Value::as_str)
+    {
+      types.insert(name.to_string());
+    }
+    pending.extend(child_nodes(node));
+  }
+  Ok(types)
+}
+
 /// The styles and scripts a layout can't load without, as compiled VPK paths.
 pub(crate) fn layout_includes(bytes: &[u8]) -> Result<BTreeSet<String>, String> {
   let tree = layout_tree(bytes)?;
@@ -284,9 +300,9 @@ pub(crate) mod tests {
     ])
   }
   fn layout(ids: &[&str]) -> Vec<u8> {
-    layout_with_styles(ids, &[])
+    layout_with(ids, &[], &[])
   }
-  pub(crate) fn layout_with_styles(ids: &[&str], styles: &[&str]) -> Vec<u8> {
+  pub(crate) fn layout_with(ids: &[&str], styles: &[&str], panel_types: &[&str]) -> Vec<u8> {
     let includes = styles.iter().map(|style| {
       object(vec![
         ("eType", Kv3Value::String("INCLUDE".into())),
@@ -303,6 +319,12 @@ pub(crate) mod tests {
       ("eType", Kv3Value::String("STYLES".into())),
       ("vecChildren", Kv3Value::Array(includes.collect())),
     ]);
+    let panels = panel_types.iter().map(|panel_type| {
+      object(vec![
+        ("eType", Kv3Value::String("PANEL".into())),
+        ("name", Kv3Value::String((*panel_type).into())),
+      ])
+    });
     let root = object(vec![
       ("eType", Kv3Value::String("ROOT".into())),
       (
@@ -310,6 +332,7 @@ pub(crate) mod tests {
         Kv3Value::Array(
           std::iter::once(styles)
             .chain(ids.iter().map(|id| panel(id)))
+            .chain(panels)
             .collect(),
         ),
       ),

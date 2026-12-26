@@ -69,23 +69,40 @@ pub fn normalize_launch_args(arguments: &[String]) -> Vec<String> {
   normalized
 }
 
+/// `Game` search paths, in file order.
+fn game_search_paths(gameinfo: &str) -> impl Iterator<Item = &str> {
+  gameinfo.lines().filter_map(|line| {
+    let code = line.split("//").next().unwrap_or_default();
+    let mut tokens = code.split_whitespace();
+    let (key, value) = (tokens.next()?, tokens.next()?);
+    key
+      .trim_matches('"')
+      .eq_ignore_ascii_case("Game")
+      .then(|| value.trim_matches('"'))
+  })
+}
+
+fn is_addon_path(path: &str) -> bool {
+  path.starts_with("citadel/addons")
+}
+
 /// `Game citadel/addons…` search paths, in file order, without duplicates.
 pub fn addon_search_paths(gameinfo: &str) -> Vec<&str> {
   let mut paths: Vec<&str> = Vec::new();
-  for line in gameinfo.lines() {
-    let code = line.split("//").next().unwrap_or_default();
-    let mut tokens = code.split_whitespace();
-    let (Some(key), Some(value)) = (tokens.next(), tokens.next()) else {
-      continue;
-    };
-    let value = value.trim_matches('"');
-    if key.trim_matches('"').eq_ignore_ascii_case("Game")
-      && value.starts_with("citadel/addons")
-      && !paths.contains(&value)
-    {
-      paths.push(value);
+  for path in game_search_paths(gameinfo).filter(|path| is_addon_path(path)) {
+    if !paths.contains(&path) {
+      paths.push(path);
     }
   }
+  paths
+}
+
+/// Search paths of other tools, such as Deadworks Launcher, that outrank every
+/// addon path. Empty when gameinfo.gi mounts no addon path.
+pub(super) fn paths_before_addons(gameinfo: &str) -> Vec<&str> {
+  let mut paths = game_search_paths(gameinfo).collect::<Vec<_>>();
+  let first_addon = paths.iter().position(|path| is_addon_path(path));
+  paths.truncate(first_addon.unwrap_or(0));
   paths
 }
 

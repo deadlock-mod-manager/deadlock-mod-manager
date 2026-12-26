@@ -72,17 +72,27 @@ describe("updateOutdatedMods", () => {
     ).toHaveProperty("hud");
   });
 
-  it("keeps the mark after a normal session without the mod", () => {
+  it("keeps the mark after a normal session without the mod's files", () => {
     const { fingerprint } = report("2", {});
+    const { client } = fingerprint;
     const marked = updateOutdatedMods({}, [crash("1")]);
-    const withoutMods = [
+    const withoutFiles = [
       { ...fingerprint, addonPaths: [] },
       {
         ...fingerprint,
         client: { profileId: "default", profileName: "Default", mods: [] },
       },
+      {
+        ...fingerprint,
+        client: client && {
+          ...client,
+          mods: client.mods.map((mod) =>
+            Object.assign({}, mod, { variant: "small.zip" }),
+          ),
+        },
+      },
     ];
-    for (const session of withoutMods) {
+    for (const session of withoutFiles) {
       expect(
         updateOutdatedMods(marked, [report("2", { fingerprint: session })]),
       ).toEqual(marked);

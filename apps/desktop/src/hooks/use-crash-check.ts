@@ -36,6 +36,7 @@ import type {
 import logger from "@/lib/logger";
 import { ADDONS_CHANGED_EVENT } from "@/lib/mods/missing-vpks";
 import { usePersistedStore } from "@/lib/store";
+import { flushPendingWrites } from "@/lib/store/storage";
 import { ModStatus } from "@/types/mods";
 
 const NOTIFICATION_KEY = "crash-check";
@@ -47,9 +48,26 @@ export type RelaunchFix =
   | { kind: "turnOffConfig" }
   | { kind: "disableMod"; mod: ClientModRef };
 
+/**
+ * The backend drops the report for good, so it is told only once the store has
+ * saved what the report changed. An unsaved one comes back at the next start.
+ */
+const dropSavedReport = async (
+  sessionId: string,
+  outcome: SessionAckOutcome,
+) => {
+  if (await flushPendingWrites()) {
+    await acknowledgeSession(sessionId, outcome);
+  } else {
+    logger
+      .withMetadata({ sessionId, outcome })
+      .warn("Kept a game session report whose outcome was not saved");
+  }
+};
+
 const acknowledge = (sessionId: string, outcome: SessionAckOutcome) => {
   usePersistedStore.getState().markSessionAcknowledged(sessionId);
-  void acknowledgeSession(sessionId, outcome).catch((error) => {
+  void dropSavedReport(sessionId, outcome).catch((error) => {
     logger
       .withMetadata({ sessionId, outcome })
       .withError(error)
@@ -98,12 +116,18 @@ export const useCrashCheck = () => {
   const [optOut, setOptOut] = useState(false);
   const [configTurnedOff, setConfigTurnedOff] = useState(false);
   const [disabledModIds, setDisabledModIds] = useState(NO_MODS);
+  const [failedModId, setFailedModId] = useState<string | null>(null);
   const promptRef = useRef<CrashCheckPrompt | null>(null);
+
+  const markDisabled = (modIds: string[]) =>
+    setDisabledModIds((ids) => new Set([...ids, ...modIds]));
 
   const disableMods = useMutation({
     meta: { skipGlobalErrorHandler: true },
     mutationFn: async (mods: ClientModRef[]) => {
       const state = usePersistedStore.getState();
+      // The user can switch profiles while a mod is being disabled.
+      const profileId = state.activeProfileId;
       const profileFolder = state.getActiveProfile()?.folderName ?? null;
       const ids = new Set(mods.map((mod) => mod.remoteId));
       const targets = state.localMods.filter(
@@ -113,19 +137,24 @@ export const useCrashCheck = () => {
           state.isModEnabledInCurrentProfile(mod.remoteId),
       );
       for (const mod of targets) {
-        await invokeGuarded("uninstall_mod", {
-          modId: mod.remoteId,
-          vpks: mod.installedVpks ?? [],
-          profileFolder,
-        });
-        state.setModStatus(mod.remoteId, ModStatus.Downloaded);
-        state.setModEnabledInCurrentProfile(mod.remoteId, false);
+        try {
+          await invokeGuarded("uninstall_mod", {
+            modId: mod.remoteId,
+            vpks: mod.installedVpks ?? [],
+            profileFolder,
+          });
+        } catch (error) {
+          setFailedModId(mod.remoteId);
+          throw error;
+        }
+        state.setModStatus(mod.remoteId, ModStatus.Downloaded, profileId);
+        state.setModEnabledInProfile(profileId, mod.remoteId, false);
+        markDisabled([mod.remoteId]);
       }
     },
     onSuccess: (_, mods) => {
-      setDisabledModIds(
-        (ids) => new Set([...ids, ...mods.map((mod) => mod.remoteId)]),
-      );
+      // Includes the ones that were already off.
+      markDisabled(mods.map((mod) => mod.remoteId));
       analytics.track("crash_check_action", { action: "disable_mods" });
     },
     onError: (error) => {
@@ -143,9 +172,7 @@ export const useCrashCheck = () => {
   const disableFailedFor = (mods: ClientModRef[]) =>
     disableMods.isError &&
     !isGameRunningError(disableMods.error) &&
-    disableMods.variables.every(({ remoteId }) =>
-      mods.some((mod) => mod.remoteId === remoteId),
-    );
+    mods.some((mod) => mod.remoteId === failedModId);
 
   const show = useCallback(
     (next: CrashCheckPrompt) => {

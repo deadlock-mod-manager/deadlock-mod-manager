@@ -1,4 +1,4 @@
-use super::fingerprint::addon_path_fingerprint;
+use super::fingerprint::{addon_path_fingerprint, paths_before_addons};
 use super::layout_evidence::{self, LayoutFailure};
 use super::types::{ClientModRef, CrashEvidence, CrashSuspect, SessionFingerprint};
 use crate::mod_manager::perf_config;
@@ -81,7 +81,8 @@ pub(super) fn find_suspect(
     }
   }
   // Deadlock may have updated since the crash; its files prove nothing then.
-  let same_build = perf_config::client_version(game_path) == fingerprint.client_version;
+  let same_build = fingerprint.client_version.is_some()
+    && perf_config::client_version(game_path) == fingerprint.client_version;
   let failure = LayoutFailure::parse(abort_message).filter(|_| same_build);
   match (suspect, failure) {
     (Some(mut owner), Some(failure)) if owner.suspect.resource_path == failure.layout => {
@@ -109,10 +110,14 @@ fn broken_include_owner(
   if failure.missing_panel.is_some() {
     return None;
   }
-  let mut broken = layout_evidence::game_includes(game_path, &failure.layout)?
-    .into_iter()
-    .filter_map(|include| resource_owner(game_path, fingerprint, &include).ok()?)
-    .filter(|owner| layout_evidence::is_unreadable(&owner.vpk_path, &owner.suspect.resource_path));
+  let owners = layout_evidence::game_includes(game_path, &failure.layout)?
+    .iter()
+    .map(|include| resource_owner(game_path, fingerprint, include))
+    .collect::<Result<Vec<_>, _>>()
+    .ok()?;
+  let mut broken = owners.into_iter().flatten().filter(|owner| {
+    layout_evidence::is_unreadable(game_path, &owner.vpk_path, &owner.suspect.resource_path)
+  });
   let mut owner = broken.next()?;
   if broken.any(|other| other.vpk_path != owner.vpk_path) {
     return None;
@@ -135,6 +140,9 @@ fn resource_owner(
   fingerprint: &SessionFingerprint,
   resource: &str,
 ) -> Result<Option<ResourceOwner>, Unresolved> {
+  if outranked_by_other_tool(game_path, resource)? {
+    return Err(Unresolved);
+  }
   for mounted in &fingerprint.addon_paths {
     if !mounted.path.starts_with("citadel/addons")
       || Path::new(&mounted.path)
@@ -163,13 +171,7 @@ fn resource_owner(
       .collect::<Vec<_>>();
     vpks.sort_by_key(|(number, _, _)| *number);
     for (_, name, path) in vpks {
-      let entries = VpkParser::parse_directory_from_file(&path).map_err(|_| Unresolved)?;
-      if !entries.iter().any(|entry| {
-        entry
-          .full_path
-          .replace('\\', "/")
-          .eq_ignore_ascii_case(resource)
-      }) {
+      if !vpk_contains(&path, resource)? {
         continue;
       }
       let owner = mod_owner(game_path, fingerprint, &mounted.path, &name)?;
@@ -186,6 +188,45 @@ fn resource_owner(
     }
   }
   Ok(None)
+}
+
+fn vpk_contains(vpk: &Path, resource: &str) -> Result<bool, Unresolved> {
+  let entries = VpkParser::parse_directory_from_file(vpk).map_err(|_| Unresolved)?;
+  Ok(entries.iter().any(|entry| {
+    entry
+      .full_path
+      .replace('\\', "/")
+      .eq_ignore_ascii_case(resource)
+  }))
+}
+
+/// Whether a search path another tool mounted ahead of the addons has the file.
+fn outranked_by_other_tool(game_path: &Path, resource: &str) -> Result<bool, Unresolved> {
+  let gameinfo =
+    std::fs::read_to_string(perf_config::gameinfo_path(game_path)).map_err(|_| Unresolved)?;
+  for path in paths_before_addons(&gameinfo) {
+    let directory = game_path.join("game").join(path);
+    if directory.join(resource).is_file() {
+      return Ok(true);
+    }
+    let entries = match std::fs::read_dir(&directory) {
+      Ok(entries) => entries,
+      Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+      Err(_) => return Err(Unresolved),
+    };
+    for entry in entries {
+      let entry = entry.map_err(|_| Unresolved)?;
+      let is_vpk = entry
+        .file_name()
+        .to_string_lossy()
+        .to_ascii_lowercase()
+        .ends_with("_dir.vpk");
+      if is_vpk && vpk_contains(&entry.path(), resource)? {
+        return Ok(true);
+      }
+    }
+  }
+  Ok(false)
 }
 
 /// The profile's mod that installed the VPK; `None` for a VPK it didn't.
@@ -229,7 +270,7 @@ mod tests {
   use super::*;
   use crate::game_session::fingerprint::capture;
   use crate::game_session::types::ClientFingerprint;
-  use crate::mod_manager::localization_overlay::layout_with_styles;
+  use crate::mod_manager::localization_overlay::layout_with;
   use crate::mod_manager::shard::ShardIndex;
   #[test]
   fn generic_access_violations_name_no_resources() {
@@ -338,6 +379,7 @@ mod tests {
   fn proves_a_fault_only_the_mods_layout_has() {
     const LAYOUT: &str = "panorama/layout/hud.vxml_c";
     const STYLE: &str = "panorama/styles/hud.vcss_c";
+    const GONE_FROM_GAME: &str = "panorama/styles/gone_from_game.vcss_c";
     const NO_CHILD: &str =
       r"FATAL ERROR: Unable to find child 'Clock' in layout file 'panorama\layout\hud.xml'";
     const NO_LAYOUT: &str =
@@ -353,12 +395,13 @@ mod tests {
         panel: panel.into(),
       })
     };
-    let intact = layout_with_styles(&["Clock"], &[]);
+    let intact = layout_with(&["Clock"], &[], &[]);
+    let with_old_wheel = layout_with(&["Clock"], &[], &["OldWheel"]);
     let cases = [
       (
         NO_CHILD,
         LAYOUT,
-        layout_with_styles(&[], &[]),
+        layout_with(&[], &[], &[]),
         vec![],
         Some(panel("Clock")),
       ),
@@ -366,7 +409,14 @@ mod tests {
       (
         NO_LAYOUT,
         LAYOUT,
-        intact.clone(),
+        intact,
+        rejected(r"panorama\layout\hud.xml"),
+        Some(None),
+      ),
+      (
+        NO_LAYOUT,
+        LAYOUT,
+        with_old_wheel.clone(),
         rejected(r"panorama\layout\hud.xml"),
         Some(Some(CrashEvidence::UnknownPanelType {
           panel_type: "OldWheel".into(),
@@ -375,18 +425,25 @@ mod tests {
       (
         NO_LAYOUT,
         LAYOUT,
-        intact,
+        with_old_wheel,
         rejected(r"panorama\layout\other.xml"),
         Some(None),
       ),
       (
         NO_LAYOUT,
         LAYOUT,
-        layout_with_styles(&["Clock"], &["panorama/styles/gone.vcss_c"]),
+        layout_with(&["Clock"], &["panorama/styles/gone.vcss_c"], &[]),
         vec![],
         Some(Some(CrashEvidence::MissingInclude {
           path: "panorama/styles/gone.vcss_c".into(),
         })),
+      ),
+      (
+        NO_LAYOUT,
+        LAYOUT,
+        layout_with(&["Clock"], &[GONE_FROM_GAME], &[]),
+        vec![],
+        Some(None),
       ),
       (
         NO_LAYOUT,
@@ -418,15 +475,16 @@ mod tests {
         &game.path().join("game/core"),
         "pak01_dir.vpk",
         STYLE,
-        layout_with_styles(&[], &[]),
+        layout_with(&[], &[], &[]),
       );
       write_vpk(
         &citadel,
         "pak01_dir.vpk",
         LAYOUT,
-        layout_with_styles(&["Clock"], &[STYLE]),
+        layout_with(&["Clock"], &[STYLE, GONE_FROM_GAME], &[]),
       );
       write_vpk(&addons, "pak01_dir.vpk", resource, contents);
+      std::fs::write(citadel.join("steam.inf"), "ClientVersion=2\n").unwrap();
       let mut fingerprint = capture(game.path(), data.path(), &[]);
       let suspect = |fingerprint: &SessionFingerprint| {
         find_suspect(game.path(), fingerprint, message, &parsing_errors).map(|found| found.evidence)
@@ -438,7 +496,66 @@ mod tests {
         None,
         "case {index} after a game update"
       );
+      std::fs::remove_file(citadel.join("steam.inf")).unwrap();
+      fingerprint.client_version = None;
+      assert_eq!(
+        suspect(&fingerprint).flatten(),
+        None,
+        "case {index} with an unknown game version"
+      );
     }
+  }
+  #[test]
+  fn blames_no_mod_when_another_owner_is_possible() {
+    const LAYOUT: &str = "panorama/layout/hud.vxml_c";
+    const BROKEN: &str = "panorama/styles/a.vcss_c";
+    const SIBLING: &str = "panorama/styles/b.vcss_c";
+    let message = "Unable to load layout file 'file://{resources}/layout/hud.xml'";
+    let game = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let citadel = game.path().join("game/citadel");
+    let addons = citadel.join("addons");
+    let deadworks = citadel.join("deadworks_mods");
+    let core = game.path().join("game/core");
+    for directory in [&addons, &deadworks, &core] {
+      std::fs::create_dir_all(directory).unwrap();
+    }
+    std::fs::write(citadel.join("steam.inf"), "ClientVersion=2\n").unwrap();
+    std::fs::write(
+      citadel.join("gameinfo.gi"),
+      "Game citadel/deadworks_mods\nGame citadel/addons\nGame citadel\n",
+    )
+    .unwrap();
+    write_vpk(
+      &citadel,
+      "pak01_dir.vpk",
+      LAYOUT,
+      layout_with(&[], &[BROKEN, SIBLING], &[]),
+    );
+    write_vpk(&core, "pak01_dir.vpk", BROKEN, layout_with(&[], &[], &[]));
+    write_vpk(&addons, "pak01_dir.vpk", BROKEN, "junk");
+    write_vpk(&addons, "pak02_dir.vpk", SIBLING, "other");
+    let fingerprint = capture(game.path(), data.path(), &[]);
+    let suspect = || find_suspect(game.path(), &fingerprint, message, &[]);
+    assert_eq!(suspect().unwrap().vpk, "pak01_dir.vpk");
+
+    write_vpk(&deadworks, "pak01_dir.vpk", BROKEN, "outranks the mod");
+    assert!(suspect().is_none());
+    std::fs::remove_file(deadworks.join("pak01_dir.vpk")).unwrap();
+    assert!(suspect().is_some());
+
+    let mut manifest = ProfileVpkManifest::default();
+    for id in ["1", "2"] {
+      manifest.mark_enabled(
+        id,
+        vec!["pak02_dir.vpk".into()],
+        vec![],
+        None,
+        ShardIndex::FIRST,
+      );
+    }
+    manifest.save(&addons).unwrap();
+    assert!(suspect().is_none());
   }
   #[test]
   fn follows_mounted_search_path_order_across_shards() {

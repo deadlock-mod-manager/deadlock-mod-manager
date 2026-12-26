@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { toIsoString } from "@/lib/launch-health/client-fingerprint";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import { DEFAULT_PROFILE_ID } from "@/types/profiles";
@@ -94,6 +95,7 @@ describe("Shuffle at launch", () => {
         skin("other", ModStatus.Downloaded),
       ],
       ownSkins: {},
+      outdatedMods: {},
       shuffleHeroes: { Haze: true },
       skinRandomizerEnabled: true,
       randomizerSkins: { own: true, other: true },
@@ -112,6 +114,29 @@ describe("Shuffle at launch", () => {
     saveWorks = false;
     await launch();
     expect(events).toEqual(["saved own"]);
+  });
+
+  it("never rolls a mod whose files crash the game", async () => {
+    const crashed = usePersistedStore
+      .getState()
+      .localMods.find((mod) => mod.remoteId === "other");
+    usePersistedStore.setState({
+      outdatedMods: {
+        other: {
+          mod: {
+            remoteId: "other",
+            name: "other",
+            downloadedAt: toIsoString(crashed?.downloadedAt),
+            variant: null,
+            enabledAt: null,
+          },
+          resourcePath: "panorama/layout/hud.vxml_c",
+          evidence: { kind: "unreadable" },
+        },
+      },
+    });
+    await launch();
+    expect(events).toEqual([]);
   });
 
   it("puts the own skin back instead of rolling once Shuffle is paused", async () => {
