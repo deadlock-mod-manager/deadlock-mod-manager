@@ -78,7 +78,10 @@ pub(super) fn find_suspect(
 ) -> Option<CrashSuspect> {
   let message = abort_message.replace('\\', "/");
   if let Some(named) = ADDON_VPK.captures(&message) {
-    let is_corrupt = message.contains("corrupt");
+    // Only what follows the path: a folder in it can be called "corrupt" too.
+    let is_corrupt = named
+      .get(0)
+      .is_some_and(|path| message[path.end()..].contains("corrupt"));
     return named_vpk_owner(
       game_path,
       fingerprint,
@@ -596,7 +599,7 @@ mod tests {
     );
     assert_eq!(
       suspect(
-        r#"Error reading from loaded packed store "C:\Deadlock\game\citadel\addons\pak82_dir.vpk""#
+        r#"Error reading from loaded packed store "C:\corrupt\Deadlock\game\citadel\addons\pak82_dir.vpk""#
       ),
       Some((skin, None))
     );
