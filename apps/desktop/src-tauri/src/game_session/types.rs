@@ -49,10 +49,35 @@ pub struct DumpSummary {
   #[serde(skip)]
   #[ts(skip)]
   pub abort_message: Option<String>,
+  /// Panorama files the engine rejected before it stopped.
+  #[serde(skip)]
+  #[ts(skip)]
+  pub parsing_errors: Vec<dmp_parser::DmpParsingError>,
 }
 
-/// The mounted VPK that provides a resource the fatal error names. A hint,
-/// not proof: the engine can fail on a file it was given correctly.
+/// What is wrong with the mod's version of a HUD file, established by comparing
+/// it with the installed game's own version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(
+  tag = "kind",
+  rename_all = "camelCase",
+  rename_all_fields = "camelCase"
+)]
+pub enum CrashEvidence {
+  /// The game's version has the panel the engine asked for, the mod's doesn't.
+  MissingPanel { panel: String },
+  /// The engine rejected the mod's layout over a panel type it doesn't have.
+  UnknownPanelType { panel_type: String },
+  /// The mod's layout includes a style or script nothing provides.
+  MissingInclude { path: String },
+  /// The mod's file can't be decoded.
+  Unreadable,
+}
+
+/// The mounted VPK that provides a resource the fatal error names. Only a hint
+/// unless `evidence` is set: the engine can fail on a file it was given
+/// correctly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, rename_all = "camelCase")]
 #[serde(rename_all = "camelCase")]
@@ -64,6 +89,9 @@ pub struct CrashSuspect {
   /// The profile's mod that owns the VPK; `None` for a VPK the app didn't install.
   pub mod_id: Option<String>,
   pub mod_name: Option<String>,
+  /// Reports saved by older versions lack it.
+  #[serde(default)]
+  pub evidence: Option<CrashEvidence>,
 }
 
 /// The VPKs one `citadel/addons…` search path mounted at launch.

@@ -10121,9 +10121,11 @@
       "optOut": "Don't show crash checks again",
       "closedIt": "I closed it",
       "turnOffAndRelaunch": "Turn off config and launch",
+      "disableAndRelaunch": "Disable mod and launch",
       "launchAgain": "Launch again",
       "findBrokenMod": "Find a broken mod",
       "findBrokenModHint": "Test smaller groups of mods to narrow down the cause.",
+      "provenCause": "Crash cause",
       "possibleCause": "Possible crash cause",
       "possibleCauseHint": "The crash report names a file from this mod. It may be involved.",
       "possibleCauseBadge": "Possible crash cause"
@@ -10157,8 +10159,22 @@
       "disabled": "Disabled",
       "open": "Open"
     },
+    "outdatedMod": {
+      "badge": "Outdated",
+      "damagedBadge": "Damaged",
+      "title": "This mod crashed Deadlock because it's out of date",
+      "damagedTitle": "This mod crashed Deadlock because one of its files is damaged",
+      "advice": "Keep it disabled until you've installed a version that works.",
+      "evidence": {
+        "missingPanel": "Deadlock needs a HUD element called {{panel}}. This mod's HUD file doesn't have it.",
+        "unknownPanelType": "This mod's HUD file uses {{panelType}}, which Deadlock doesn't support.",
+        "missingInclude": "This mod's HUD file needs {{path}}, which isn't in the game or your enabled mods.",
+        "unreadable": "One of this mod's HUD files can't be read."
+      }
+    },
     "toast": {
       "title": "Deadlock closed after {{duration}}",
+      "provenCause": "{{name}} caused the crash.",
       "review": "Review",
       "findMod": "Find the mod",
       "perfConfig": "Your performance config changed recently.",

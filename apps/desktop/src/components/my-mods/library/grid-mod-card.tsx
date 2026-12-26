@@ -27,6 +27,7 @@ import { ModOptionsButton } from "@/components/mod-management/mod-options-button
 import { MissingFilesWarning } from "@/components/mod-management/missing-files-warning";
 import { RequirementWarning } from "@/components/my-mods/requirement-warning";
 import { CrashSuspectBadge } from "@/components/my-mods/crash-suspect-badge";
+import { OutdatedModBadge } from "@/components/my-mods/outdated-mod-badge";
 import { OutdatedModWarning } from "@/components/mod-management/outdated-mod-warning";
 import { ModConflictBadge } from "@/components/my-mods/conflicts/mod-conflict-badge";
 import { LibraryModAuthor } from "@/components/my-mods/library-mod-author";
@@ -35,6 +36,7 @@ import { ModUpdateBadge } from "@/components/mod-management/mod-update-badges";
 import { useModHasUpdate } from "@/hooks/use-check-updates";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useModOptions } from "@/hooks/use-mod-options";
+import { useOutdatedMod } from "@/hooks/use-outdated-mod";
 import useUninstall from "@/hooks/use-uninstall";
 import { useThemeOverride } from "@/components/providers/theme-overrides";
 import { getModCoverImage } from "@/lib/mods/mod-images";
@@ -62,6 +64,7 @@ export const GridModCard = memo(function GridModCard({
   const [deleting, setDeleting] = useState(false);
   const CardWrapper = useThemeOverride("cardWrapper");
   const modOptions = useModOptions(mod);
+  const outdated = useOutdatedMod(mod);
 
   const openModDetail = () =>
     navigate(`/mods/${mod.remoteId}`, {
@@ -89,7 +92,11 @@ export const GridModCard = memo(function GridModCard({
       mod={mod}
       onSelect={() => onSelect(mod.remoteId)}
       selected={selected}>
-      <Card className='flex h-full flex-col shadow'>
+      <Card
+        className={cn(
+          "flex h-full flex-col shadow",
+          outdated && "border-destructive/60 bg-destructive/10",
+        )}>
         <div className='relative'>
           <div
             className={cn("cursor-pointer", isDisabled && "grayscale")}
@@ -157,7 +164,11 @@ export const GridModCard = memo(function GridModCard({
             <ModHealthBadge health={health} isOutdated={isModOutdated(mod)} />
             <MissingFilesWarning missingVpks={mod.missingVpks} />
             <RequirementWarning mod={mod} />
-            <CrashSuspectBadge modId={mod.remoteId} />
+            {outdated ? (
+              <OutdatedModBadge finding={outdated} />
+            ) : (
+              <CrashSuspectBadge modId={mod.remoteId} />
+            )}
             {conflictStatus && (
               <ModConflictBadge
                 onClick={onShowConflicts}

@@ -53,6 +53,9 @@ mod resources;
 mod strict_game_text_tests;
 pub mod vdata_compatibility;
 
+#[cfg(test)]
+pub(crate) use hud_compatibility::tests::layout_with_styles;
+pub(crate) use hud_compatibility::{layout_includes, panel_ids};
 pub(crate) use resources::GameIndex;
 
 pub const OVERLAY_VPK_NAME: &str = "pak01_dir.vpk";
