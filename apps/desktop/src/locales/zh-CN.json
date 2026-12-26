@@ -379,40 +379,40 @@
         "camera": "改变画面所见内容而非渲染速度的设置，例如视野范围或轮廓描边。它们会按作者的设定写入，你也可以逐项关闭。"
       },
       "counts": {
-        "title": "卡片上的数字含义",
-        "summary": "设置数与下载次数的含义。",
-        "settings": "设置数：在你的 gameinfo.gi 中实际生效的行数。在精选配置上，将鼠标悬停在数字上可查看还有多少行虽会写入但会被 Deadlock 忽略。",
-        "gamebanana": "GameBanana 卡片是对照 Valve 的原始文件而非你的文件统计的，因此导入时显示的数字可能略有不同。"
+        "title": "",
+        "summary": "",
+        "settings": "",
+        "gamebanana": ""
       },
       "scale": {
-        "title": "分类、刻度与分级",
-        "summary": "刻度如何对配置排序，以及分级的来源。",
+        "title": "",
+        "summary": "",
         "categories": "Valve 并未对 convar 进行分组，因此模组管理器会根据名称将每项归入相应分类：例如名称包含“shadow”的会归入“阴影”。个别设置偶尔可能会被分到错误的组。",
-        "position": "配置在“轻度削减”到“重度削减”刻度上的位置，取决于它在各个分类中修改了多少设置。其中“阴影”权重最高，“网络”和“视角与可见性”不计入。该刻度仅用于配置之间的相对排序，并非帧率估算：削减画质具体能提升多少帧，取决于你的硬件。",
+        "position": "",
         "tiers": "分级（从“精美”到“土豆”）由人工为精选配置和 GameBanana 配置选定。你自己的配置会沿用其来源配置的分级。"
       }
     },
     "tiers": {
       "pretty": {
-        "label": "精美"
+        "label": "精美",
+        "description": ""
       },
       "balanced": {
-        "label": "均衡"
-      },
-      "lean": {
-        "label": "精简"
+        "label": "均衡",
+        "description": ""
       },
       "sweaty": {
-        "label": "竞技"
+        "label": "竞技",
+        "description": ""
       },
       "potato": {
-        "label": "土豆"
+        "label": "土豆",
+        "description": ""
       }
     },
     "scale": {
       "looks": "轻度削减",
-      "frames": "重度削减",
-      "you": "你"
+      "frames": "重度削减"
     },
     "categories": {
       "shadows": "阴影",
@@ -470,6 +470,7 @@
         "presets": "预设",
         "yourConfigs": "你的配置",
         "tierTooltip": "此配置在轻度削减与重度削减之间的位置，会随你的编辑实时移动。",
+        "assignedTierTooltip": "",
         "updating": "正在更新…"
       },
       "empty": {
@@ -894,9 +895,7 @@
       "inFile_other": "gameinfo.gi 中有 {{count}} 项设置",
       "settings_one": "{{count}} 项设置",
       "settings_other": "{{count}} 项设置",
-      "editSettings": "编辑设置",
       "undo": "撤销上次更改",
-      "undoShort": "撤销",
       "openGameinfo": "打开 gameinfo.gi",
       "openInEditorFailed": "无法打开 gameinfo.gi",
       "none": "尚未启用性能配置。请在下方选择一个，或导入你自己的配置。",
@@ -934,23 +933,17 @@
       "apply": "应用",
       "applyChanges": "应用更改",
       "applied": "已应用",
-      "details": "详情",
       "by": "作者：{{author}}",
       "recommended": "推荐",
       "imported": "已导入",
-      "yours": "你的",
       "settingsCount_one": "{{count}} 项设置",
       "settingsCount_other": "{{count}} 项设置",
-      "unusedHint_one": "另有 {{count}} 项会被 Deadlock 忽略：不会从 gameinfo.gi 读取、不在 convar 列表中，或属于控制台命令。",
-      "unusedHint_other": "另有 {{count}} 项会被 Deadlock 忽略：不会从 gameinfo.gi 读取、不在 convar 列表中，或属于控制台命令。",
-      "suggestsVideoSettings": "包含视频设置",
       "downloads_one": "{{formatted}} 次下载",
       "downloads_other": "{{formatted}} 次下载",
       "updatedIn": "更新于 {{month}}",
       "madeForOlderBuild": "基于旧版本制作",
       "outdatedHint": "基于游戏构建版本 {{build}} 制作。目录已知的最新构建版本为 {{latest}}。",
       "downloadAndReview": "下载并查看",
-      "created": "添加于 {{time}}",
       "sources": {
         "github": "GitHub",
         "bundled": "内置",
@@ -958,12 +951,13 @@
       },
       "catalogError": "无法加载配置目录",
       "retry": "重试",
-      "scale": {
-        "label": "画质与帧率刻度",
-        "hint": "按各配置削减画面的幅度排列，而非实测 FPS。实际帧率提升取决于你的硬件。",
-        "pin": "{{name}}：打开详情",
-        "you": "你（{{name}}）"
+      "columns": {
+        "config": "",
+        "tier": "",
+        "updated": ""
       },
+      "tierFilter": "",
+      "notRated": "",
       "sourceFilter": "按来源筛选",
       "sourceFilters": {
         "all": "全部",
@@ -974,7 +968,7 @@
       "sortLabel": "配置排序",
       "clearTier": "显示全部分级，而不只是 {{tier}}",
       "sorts": {
-        "downloads": "下载量最多",
+        "recommended": "",
         "name": "名称",
         "looksToFrames": "画质削减最少优先"
       },
@@ -1200,24 +1194,24 @@
     "assignMod": "",
     "assignTitle": "为 {{hero}} 指定模组",
     "assignDescription": "从你的模组库中选择一个模组归入此英雄名下：例如未被自动识别的皮肤或音效，或你此前从列表中移除的模组。",
-    "activeTitle_one": "",
-    "activeTitle_other": "",
-    "activeDetail": "",
-    "introTitle": "",
-    "introDetail": "",
-    "pausedTitle": "",
-    "pausedDetail_one": "",
-    "pausedDetail_other": "",
-    "added_one": "",
-    "added_other": "",
-    "restoring": "",
-    "restoreLater": "",
     "assignSearchPlaceholder": "搜索模组库…",
     "assignEmpty": "没有可指定的模组了。",
     "assignCurrent": "识别为 {{hero}}",
     "assignUnrecognized": "无英雄",
     "assignRemoved": "已移除",
     "shuffle": {
+      "activeTitle_one": "",
+      "activeTitle_other": "",
+      "activeDetail": "",
+      "introTitle": "",
+      "introDetail": "",
+      "pausedTitle": "",
+      "pausedDetail_one": "",
+      "pausedDetail_other": "",
+      "added_one": "",
+      "added_other": "",
+      "restoring": "",
+      "restoreLater": "",
       "restoreFailed_one": "",
       "restoreFailed_other": "",
       "addAll": "",

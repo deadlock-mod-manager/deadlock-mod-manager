@@ -3,7 +3,7 @@
     "title": "下载 Deadlock Mod Manager（Windows 与 Linux 版）",
     "latest": "最新版 Deadlock Mod Manager",
     "latestVersion": "最新版 Deadlock Mod Manager,v{{version}}",
-    "description": "获取{{latest}}：提供 Windows 安装程序及 Linux 安装包（Flatpak、.deb 或 .rpm）。免费开源，基于 GitHub 公开代码构建。"
+    "description": ""
   },
   "redirect": {
     "windows": {
@@ -111,6 +111,10 @@
       "rpm": {
         "label": "RPM 安装包",
         "description": "Fedora、openSUSE、Nobara（.rpm）"
+      },
+      "appimage": {
+        "label": "",
+        "description": ""
       }
     }
   },

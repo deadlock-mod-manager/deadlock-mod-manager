@@ -3,7 +3,7 @@
     "title": "Windows ve Linux için Deadlock Mod Manager'ı İndir",
     "latest": "Deadlock Mod Manager'ın en son sürümü",
     "latestVersion": "Deadlock Mod Manager'ın en son sürümü: v{{version}}",
-    "description": "{{latest}} sürümünü indirin: Windows yükleyicisi veya Linux paketi (Flatpak, .deb ya da .rpm). Ücretsiz ve açık kaynaklıdır; GitHub'da herkese açık kaynak kodları kullanılarak geliştirilmiştir."
+    "description": ""
   },
   "redirect": {
     "windows": {
@@ -111,6 +111,10 @@
       "rpm": {
         "label": "RPM paketi",
         "description": "Fedora, openSUSE ve Nobara (.rpm)"
+      },
+      "appimage": {
+        "label": "",
+        "description": ""
       }
     }
   },
