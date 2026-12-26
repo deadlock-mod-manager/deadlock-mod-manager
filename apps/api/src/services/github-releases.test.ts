@@ -31,6 +31,8 @@ describe("GitHubReleasesService runtime policy", () => {
       createAsset("DMM_x64-store.exe"),
       createAsset("DMM_amd64.deb"),
       createAsset("DMM-1.x86_64.rpm"),
+      createAsset("DMM_amd64.AppImage"),
+      createAsset("DMM_amd64.AppImage.sig"),
       createAsset("deadlock-mod-manager.flatpak"),
       createAsset("DMM_aarch64-cef.dmg"),
       createAsset("DMM_x64-portable.zip"),
@@ -39,7 +41,7 @@ describe("GitHubReleasesService runtime policy", () => {
 
     const downloads = transformReleaseAssets(release);
 
-    expect(downloads).toHaveLength(8);
+    expect(downloads).toHaveLength(10);
     expect(downloads.every((download) => download.runtime === "cef")).toBe(
       true,
     );
@@ -54,6 +56,20 @@ describe("GitHubReleasesService runtime policy", () => {
     expect(downloads).toContainEqual(
       expect.objectContaining({
         filename: "DMM_x64-portable.zip.sig",
+        installerType: "sig",
+      }),
+    );
+    expect(downloads).toContainEqual(
+      expect.objectContaining({
+        filename: "DMM_amd64.AppImage",
+        platform: "linux",
+        architecture: "x64",
+        installerType: "appimage",
+      }),
+    );
+    expect(downloads).toContainEqual(
+      expect.objectContaining({
+        filename: "DMM_amd64.AppImage.sig",
         installerType: "sig",
       }),
     );
