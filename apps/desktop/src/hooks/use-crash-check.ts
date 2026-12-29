@@ -34,6 +34,8 @@ import type {
   SessionStartedEvent,
 } from "@/lib/launch-health/types";
 import logger from "@/lib/logger";
+import { startedSilently } from "@/lib/runtime-bootstrap";
+import { revealWindow } from "@/lib/silent-launch";
 import { ADDONS_CHANGED_EVENT } from "@/lib/mods/missing-vpks";
 import { usePersistedStore } from "@/lib/store";
 import { flushPendingWrites } from "@/lib/store/storage";
@@ -204,7 +206,9 @@ export const useCrashCheck = () => {
   useEffect(() => {
     if (!prompt || presented || gameRunning) return;
     setPresented(true);
-    setDialogOpen(prompt.decision.presentation === "dialog");
+    const opensDialog = prompt.decision.presentation === "dialog";
+    setDialogOpen(opensDialog);
+    if (opensDialog && startedSilently()) void revealWindow();
     analytics.track("crash_check_shown", {
       classification:
         prompt.report.classification === "crash" ? "crash" : "ambiguous",

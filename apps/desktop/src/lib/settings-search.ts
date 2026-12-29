@@ -244,6 +244,11 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchSection[] = [
         descriptionKey: "settings.launchVanillaNoArgsDescription",
       },
       {
+        titleKey: "settings.silentLaunch",
+        descriptionKey: "settings.silentLaunchDescription",
+        platforms: ["windows", "linux"],
+      },
+      {
         titleKey: "settings.minimizeToTray",
         descriptionKey: "settings.minimizeToTrayDescription",
         platforms: ["windows", "macos"],

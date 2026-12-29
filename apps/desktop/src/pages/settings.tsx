@@ -101,6 +101,7 @@ import { SettingsSearch } from "@/components/settings/settings-search";
 import SystemSettings from "@/components/settings/system-settings";
 import ThemeSwitcher from "@/components/settings/theme-switcher";
 import { ToastPositionSetting } from "@/components/settings/toast-position-setting";
+import { SilentLaunchSetting } from "@/components/settings/silent-launch-setting";
 import { TrayToggles } from "@/components/settings/tray-toggles";
 import { UpdateChannelSelect } from "@/components/settings/update-channel-select";
 import VolumeControl from "@/components/settings/volume-control";
@@ -795,6 +796,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
               title={t("settings.systemSettings")}>
               <div className='grid grid-cols-1 gap-4'>
                 <SystemSettings ids={["launch-vanilla-no-args"]} />
+                <SilentLaunchSetting />
                 <TrayToggles />
                 <ToastPositionSetting />
                 <DesktopNotificationsToggle />

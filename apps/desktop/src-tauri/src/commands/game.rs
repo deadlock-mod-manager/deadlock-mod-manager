@@ -8,6 +8,7 @@ use crate::app_runtime::AppHandle;
 use crate::errors::Error;
 use crate::mod_manager::steam_manager::installed_build_id;
 use crate::mod_manager::steam_uri_launcher::SteamUriLaunchMonitor;
+use crate::silent_launch::SentToSteam;
 use tauri::Emitter;
 use tokio_util::sync::CancellationToken;
 
@@ -48,6 +49,10 @@ async fn await_launched_game(
     game_result = &mut game => game_result?,
   };
 
+  confirm_game_start(outcome)
+}
+
+fn confirm_game_start(outcome: GameStartOutcome) -> Result<(), Error> {
   match outcome {
     GameStartOutcome::Running => {
       log::info!("Confirmed Deadlock process started");
@@ -169,7 +174,7 @@ pub async fn start_game(
   *LAUNCH_CANCEL.lock().unwrap() = Some(cancel.clone());
 
   crate::squads::overlay::remove_before_launch().await;
-  let request = prepare_game_launch(vanilla, additional_args, profile_folder).await?;
+  let request = prepare_game_launch(vanilla, additional_args.clone(), profile_folder).await?;
 
   // Preparation can't be interrupted, but Steam must not be asked to start
   // the game once the player has cancelled.
@@ -180,6 +185,17 @@ pub async fn start_game(
   if cancel.is_cancelled() {
     return Err(Error::LaunchCancelled);
   }
+  if crate::silent_launch::start_game(&additional_args) {
+    app_handle.emit("launch-progress", "waitingForGame").ok();
+    let outcome = wait_for_game_start(
+      GAME_START_TIMEOUT,
+      GAME_LAUNCH_POLL_INTERVAL,
+      cancel.cancelled(),
+    )
+    .await?;
+    return confirm_game_start(outcome);
+  }
+  let _sent_to_steam = SentToSteam::new(&additional_args);
   app_handle.emit("launch-progress", "openingSteam").ok();
   let monitor = request.spawn()?;
   app_handle.emit("launch-progress", "waitingForGame").ok();
@@ -235,6 +251,7 @@ pub async fn launch_game_direct(additional_args: String) -> Result<(), Error> {
       .game_launch_request(&additional_args)?
   };
 
+  let _sent_to_steam = SentToSteam::new(&additional_args);
   await_launched_game(request.spawn()?, pending()).await
 }
 
