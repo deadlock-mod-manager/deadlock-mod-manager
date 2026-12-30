@@ -20,7 +20,7 @@ export const searchLibrary = async (query: string) => {
 export const findMod = async (modId: string) => {
   await searchLibrary(modId);
   // Clicks land on screen coordinates, so wait until the card stops moving:
-  // the same position on two polls, which are further apart than the debounce.
+  // the same position on two polls, further apart than the 300 ms debounce.
   let previous = "";
   await browser.waitUntil(
     async () => {
@@ -34,7 +34,10 @@ export const findMod = async (modId: string) => {
       previous = position;
       return settled && target.isDisplayed({ withinViewport: true });
     },
-    { timeoutMsg: `${modId} card did not settle in the viewport` },
+    {
+      interval: 400,
+      timeoutMsg: `${modId} card did not settle in the viewport`,
+    },
   );
 };
 
