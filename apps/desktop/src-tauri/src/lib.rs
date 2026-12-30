@@ -16,6 +16,8 @@ mod deep_link;
 mod desktop_notifications;
 mod download_manager;
 mod dropped_mod_file;
+#[cfg(all(windows, feature = "e2e-harness"))]
+mod e2e_crash;
 #[cfg(feature = "e2e-harness")]
 mod e2e_faults;
 mod errors;

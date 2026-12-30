@@ -511,6 +511,9 @@ pub fn configure_process() {
     return;
   };
 
+  #[cfg(all(windows, feature = "e2e-harness"))]
+  crate::e2e_crash::install(configuration.roots.world.join("artifacts"));
+
   // Startup calls this before Tauri or any application worker threads exist.
   // These process-local overrides keep Rust temporary files and webview data
   // inside the disposable world inherited by child processes.
