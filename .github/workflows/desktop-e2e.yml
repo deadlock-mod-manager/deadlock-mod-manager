@@ -218,7 +218,7 @@ jobs:
         if: matrix.distro == 'arch'
         run: |
           pacman -Syu --noconfirm --needed base-devel curl git file pkgconf unzip xz \
-            cmake ninja gtk4 nss alsa-lib mesa libcups libxkbcommon-x11 librsvg openssl protobuf
+            cmake ninja gtk4 nss alsa-lib mesa libatomic libcups libxkbcommon-x11 librsvg openssl protobuf
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
       # Before pnpm install: rust-cache globs the workspace root, which is now the repo.
@@ -323,7 +323,7 @@ jobs:
         if: matrix.distro == 'arch'
         run: |
           pacman -Syu --noconfirm --needed curl git unzip xz \
-            gtk4 nss alsa-lib libcups libxkbcommon-x11 librsvg \
+            gtk4 nss alsa-lib libatomic libcups libxkbcommon-x11 librsvg \
             mesa xorg-server-xvfb xorg-xauth xdotool xorg-xwininfo dbus ttf-dejavu
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-desktop-e2e
