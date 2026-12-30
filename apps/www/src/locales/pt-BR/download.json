@@ -3,7 +3,7 @@
     "title": "Baixar Deadlock Mod Manager para Windows e Linux",
     "latest": "a versão mais recente do Deadlock Mod Manager",
     "latestVersion": "a versão mais recente do Deadlock Mod Manager, v{{version}}",
-    "description": "Baixe {{latest}}: instalador para Windows ou pacote para Linux (Flatpak, .deb ou .rpm). Gratuito e open source, feito a partir de código público no GitHub."
+    "description": ""
   },
   "redirect": {
     "windows": {
@@ -111,6 +111,10 @@
       "rpm": {
         "label": "Pacote RPM",
         "description": "Fedora, openSUSE, Nobara (.rpm)"
+      },
+      "appimage": {
+        "label": "",
+        "description": ""
       }
     }
   },

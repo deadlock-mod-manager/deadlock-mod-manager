@@ -5,16 +5,19 @@ import type { CatalogSummary } from "@/types/generated/CatalogSummary";
 import type { CommunityConfigSummary } from "@/types/generated/CommunityConfigSummary";
 import type { ImportSource } from "@/types/generated/ImportSource";
 import type { PerfApplyRequest } from "@/types/generated/PerfApplyRequest";
-import type { PerfTier } from "@/types/generated/PerfTier";
 import type { PresetSummary } from "@/types/generated/PresetSummary";
-import type { ResolvedCounts } from "@/types/generated/ResolvedCounts";
 import {
   presetApplyRequest,
   presetConfigId,
   presetIdFromConfigId,
   userConfigApplyRequest,
 } from "./request";
-import { presetPosition, tierForScore } from "./scale";
+import {
+  presetPosition,
+  type ShownTier,
+  shownTier,
+  tierForScore,
+} from "./scale";
 
 export type ConfigSourceFilter = "all" | "curated" | "gamebanana" | "yours";
 
@@ -25,10 +28,10 @@ export const CONFIG_SOURCE_FILTERS: readonly ConfigSourceFilter[] = [
   "yours",
 ];
 
-export type ConfigSort = "downloads" | "name" | "looksToFrames";
+export type ConfigSort = "recommended" | "name" | "looksToFrames";
 
 export const CONFIG_SORTS: readonly ConfigSort[] = [
-  "downloads",
+  "recommended",
   "name",
   "looksToFrames",
 ];
@@ -37,8 +40,8 @@ export type PresetListItem = {
   kind: "preset";
   configId: string;
   name: string;
-  tier: PerfTier;
-  /** Track position from `presetPosition`, not the catalog's raw score. */
+  tier: ShownTier;
+  /** Rank from `presetPosition`, not the catalog's raw score. */
   cutScore: number;
   preset: PresetSummary;
 };
@@ -47,7 +50,7 @@ export type CommunityListItem = {
   kind: "community";
   configId: string;
   name: string;
-  tier: PerfTier;
+  tier: ShownTier;
   cutScore: number;
   community: CommunityConfigSummary;
   /** The user's own copy, when they already downloaded and imported it. */
@@ -59,7 +62,9 @@ export type UserListItem = {
   configId: string;
   name: string;
   /** Known when the config descends from a preset or a GameBanana config, or is the active one. */
-  tier: PerfTier | null;
+  tier: ShownTier | null;
+  /** The tier comes from how much the config cuts, not from its origin. */
+  tierEstimated: boolean;
   cutScore: number | null;
   config: UserPerfConfig;
 };
@@ -93,10 +98,6 @@ export const gameBananaImportSource = (
   file_id: community.fileId,
 });
 
-/** Settings in a config that the current game build doesn't read. */
-export const unusedCount = (counts: ResolvedCounts) =>
-  counts.blocked + counts.removed + counts.notConvar;
-
 /** The newest of the user's imports of a GameBanana submission. */
 const findImportedCommunityConfig = (
   userConfigs: UserPerfConfig[],
@@ -116,7 +117,7 @@ const findImportedCommunityConfig = (
       null,
     );
 
-type Placement = { tier: PerfTier; cutScore: number };
+type Placement = { tier: ShownTier; cutScore: number };
 
 const placementOf = (
   config: UserPerfConfig,
@@ -126,12 +127,9 @@ const placementOf = (
   const { origin } = config;
   const presetPlacement = (presetId: string | null) => {
     const preset = catalog?.presets.find((item) => item.id === presetId);
-    return preset
-      ? {
-          tier: preset.tier,
-          cutScore: presetPosition(preset.tier, preset.cutScore),
-        }
-      : null;
+    if (!preset) return null;
+    const tier = shownTier(preset.tier);
+    return { tier, cutScore: presetPosition(tier, preset.cutScore) };
   };
   switch (origin.kind) {
     case "gamebanana": {
@@ -139,7 +137,7 @@ const placementOf = (
         (item) => item.gamebananaId === origin.gamebananaId,
       );
       return community
-        ? { tier: community.tier, cutScore: community.cutScore }
+        ? { tier: shownTier(community.tier), cutScore: community.cutScore }
         : null;
     }
     case "shareCode":
@@ -172,8 +170,8 @@ export const buildConfigList = (
     kind: "preset",
     configId: presetConfigId(preset.id),
     name: preset.name,
-    tier: preset.tier,
-    cutScore: presetPosition(preset.tier, preset.cutScore),
+    tier: shownTier(preset.tier),
+    cutScore: presetPosition(shownTier(preset.tier), preset.cutScore),
     preset,
   }));
   const community: ConfigListItem[] = (catalog?.community ?? []).map(
@@ -181,18 +179,19 @@ export const buildConfigList = (
       kind: "community",
       configId: communityConfigId(item.id),
       name: item.name,
-      tier: item.tier,
+      tier: shownTier(item.tier),
       cutScore: item.cutScore,
       community: item,
       imported: findImportedCommunityConfig(userList, item.gamebananaId),
     }),
   );
   const yours: ConfigListItem[] = userList.map((config) => {
+    const inherited = placementOf(config, catalog, userConfigs);
     const placement =
-      placementOf(config, catalog, userConfigs) ??
+      inherited ??
       (active?.configId === config.id
         ? {
-            tier: tierForScore(active.cutScore).id,
+            tier: tierForScore(active.cutScore),
             cutScore: active.cutScore,
           }
         : null);
@@ -201,6 +200,7 @@ export const buildConfigList = (
       configId: config.id,
       name: config.name,
       tier: placement?.tier ?? null,
+      tierEstimated: inherited === null && placement !== null,
       cutScore: placement?.cutScore ?? null,
       config,
     };
@@ -208,7 +208,7 @@ export const buildConfigList = (
   return [...presets, ...community, ...yours];
 };
 
-const representedByCommunityCard = (items: ConfigListItem[]) =>
+const representedByCommunityRow = (items: ConfigListItem[]) =>
   new Set(
     items.flatMap((item) =>
       item.kind === "community" && item.imported ? [item.imported.id] : [],
@@ -234,13 +234,13 @@ const matchesSource = (
 
 /**
  * "All" leaves out the user's copy of a GameBanana config, because that
- * config's card already offers to apply it.
+ * config's row already offers to apply it.
  */
 export const filterConfigs = (
   items: ConfigListItem[],
-  { source, tier }: { source: ConfigSourceFilter; tier: PerfTier | null },
+  { source, tier }: { source: ConfigSourceFilter; tier: ShownTier | null },
 ): ConfigListItem[] => {
-  const hiddenInAll = representedByCommunityCard(items);
+  const hiddenInAll = representedByCommunityRow(items);
   return items.filter(
     (item) =>
       matchesSource(item, source, hiddenInAll) &&
@@ -248,13 +248,17 @@ export const filterConfigs = (
   );
 };
 
-export const sourceCounts = (items: ConfigListItem[], tier: PerfTier | null) =>
+export const sourceCounts = (items: ConfigListItem[], tier: ShownTier | null) =>
   ({
     all: filterConfigs(items, { source: "all", tier }).length,
     curated: filterConfigs(items, { source: "curated", tier }).length,
     gamebanana: filterConfigs(items, { source: "gamebanana", tier }).length,
     yours: filterConfigs(items, { source: "yours", tier }).length,
   }) satisfies Record<ConfigSourceFilter, number>;
+
+/** The tier picked for a config; null when there is only an estimate. */
+export const assignedTier = (item: ConfigListItem | undefined) =>
+  !item || (item.kind === "user" && item.tierEstimated) ? null : item.tier;
 
 const KIND_ORDER = {
   preset: 0,
@@ -270,7 +274,7 @@ const byName = (a: ConfigListItem, b: ConfigListItem) =>
  * first) ahead of GameBanana configs, and the user's own configs come last,
  * newest first.
  */
-const byDownloads = (a: ConfigListItem, b: ConfigListItem) => {
+const byRecommended = (a: ConfigListItem, b: ConfigListItem) => {
   if (a.kind !== b.kind) return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
   if (a.kind === "preset" && b.kind === "preset") {
     return Number(b.preset.recommended) - Number(a.preset.recommended);
@@ -292,7 +296,7 @@ const byCutScore = (a: ConfigListItem, b: ConfigListItem) => {
 };
 
 const COMPARATORS = {
-  downloads: byDownloads,
+  recommended: byRecommended,
   name: byName,
   looksToFrames: byCutScore,
 } satisfies Record<

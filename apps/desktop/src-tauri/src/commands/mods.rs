@@ -8,6 +8,7 @@ use crate::mod_manager::file_tree::{
   FileTreeAnalyzer, ModFileTree, variant_vpk_name, vpk_name_candidates,
 };
 use crate::mod_manager::filesystem_helper::FileSystemHelper;
+use crate::mod_manager::paks;
 use crate::mod_manager::vpk_manager::VpkManager;
 use crate::mod_manager::vpk_manager::staging::VpkSnapshot;
 use crate::mod_manager::vpk_manifest::{KeptChoices, ProfileVpkManifest};
@@ -41,11 +42,13 @@ fn sanitize_archive_name(name: &str) -> Result<String, Error> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn install_mod(
   deadlock_mod: Mod,
   profile_folder: Option<String>,
   replace_conflicting_mods: Option<Vec<String>>,
   allow_conflicting_mods: Option<Vec<String>>,
+  same_hero_mods: Option<Vec<String>>,
   bisect_original_enabled: Option<Vec<String>>,
   kept_choices: Option<KeptChoices>,
   guard_permit: Option<String>,
@@ -54,6 +57,7 @@ pub async fn install_mod(
   let mut mod_manager = MANAGER.lock().unwrap();
   let replace = replace_conflicting_mods.unwrap_or_default();
   let allow = allow_conflicting_mods.unwrap_or_default();
+  let same_hero = same_hero_mods.unwrap_or_default();
   if let Some(original_enabled) = bisect_original_enabled {
     if !replace.is_empty() || !allow.is_empty() {
       return Err(Error::InvalidInput(
@@ -72,10 +76,17 @@ pub async fn install_mod(
       deadlock_mod,
       profile_folder,
       &allow,
+      &same_hero,
       kept_choices,
     );
   }
-  mod_manager.install_mod_resolving_conflicts(deadlock_mod, profile_folder, &replace, kept_choices)
+  mod_manager.install_mod_resolving_conflicts(
+    deadlock_mod,
+    profile_folder,
+    &replace,
+    &same_hero,
+    kept_choices,
+  )
 }
 
 #[tauri::command]
@@ -729,6 +740,9 @@ pub struct FetchMissingModVariantsResult {
   pub staged_originals: Vec<String>,
   pub skipped_originals: Vec<String>,
   pub missing_originals: Vec<String>,
+  /// Files an older version listed that an import now cleans up. They aren't
+  /// missing, and can't be selected either.
+  pub obsolete_originals: Vec<String>,
 }
 
 #[tauri::command]
@@ -769,6 +783,7 @@ pub async fn fetch_missing_mod_variants(
   let mut staged: Vec<String> = Vec::new();
   let mut skipped: Vec<String> = Vec::new();
   let mut missing: Vec<String> = Vec::new();
+  let mut obsolete: Vec<String> = Vec::new();
 
   for archive in archives {
     let to_fetch: Vec<String> = archive
@@ -833,7 +848,7 @@ pub async fn fetch_missing_mod_variants(
     let extract_dir = temp_dir.path().join("extracted");
 
     let extractor = ArchiveExtractor::new();
-    extractor.extract_archive(&archive_path, &extract_dir)?;
+    extractor.extract_mod(&archive_path, &extract_dir)?;
 
     let filesystem = FileSystemHelper::new();
     let archive_tree =
@@ -848,6 +863,11 @@ pub async fn fetch_missing_mod_variants(
       by_name.insert(variant_vpk_name(file), source.clone());
       by_name.insert(file.name.clone(), source);
     }
+    let wanted: Vec<_> = to_fetch
+      .iter()
+      .filter_map(|original| by_name.get(original))
+      .collect();
+    paks::ensure_complete(&wanted)?;
 
     for original in to_fetch {
       match by_name.get(&original) {
@@ -857,6 +877,7 @@ pub async fn fetch_missing_mod_variants(
           log::info!("Staged missing VPK {original} -> {}", dest.display());
           staged.push(original);
         }
+        None if paks::is_tidied_away(&original, &archive_tree.files) => obsolete.push(original),
         None => {
           log::warn!(
             "Requested VPK {original} not found in archive {}",
@@ -872,6 +893,7 @@ pub async fn fetch_missing_mod_variants(
     staged_originals: staged,
     skipped_originals: skipped,
     missing_originals: missing,
+    obsolete_originals: obsolete,
   })
 }
 
@@ -1035,7 +1057,7 @@ pub async fn stage_download_archive(
 
   let _ = on_progress.send(StageArchiveProgress::Extracting);
   let extractor = ArchiveExtractor::new();
-  extractor.extract_archive(&archive_path, &extract_dir)?;
+  extractor.extract_mod(&archive_path, &extract_dir)?;
 
   let filesystem = FileSystemHelper::new();
   let archive_tree =
@@ -1046,6 +1068,12 @@ pub async fn stage_download_archive(
       "No VPK files found in archive {safe_archive_name}"
     )));
   }
+  let sources: Vec<_> = archive_tree
+    .files
+    .iter()
+    .map(|file| extract_dir.join(&file.path))
+    .collect();
+  paks::ensure_complete(&sources)?;
 
   let _ = on_progress.send(StageArchiveProgress::Copying);
   let known = lowercase(&known_originals);
@@ -1233,7 +1261,7 @@ pub async fn switch_mod_download_variant(
   let extract_dir = temp_dir.path().join("extracted");
 
   let extractor = ArchiveExtractor::new();
-  extractor.extract_archive(&archive_path, &extract_dir)?;
+  extractor.extract_mod(&archive_path, &extract_dir)?;
 
   let filesystem = FileSystemHelper::new();
   let vpk_files = filesystem.find_files_recursive(&extract_dir, "vpk")?;
@@ -1262,6 +1290,8 @@ pub async fn switch_mod_download_variant(
       "Archive {safe_archive_name} contains duplicate VPK filenames"
     )));
   }
+  let sources: Vec<_> = vpk_files.iter().map(|(path, _)| path).collect();
+  paks::ensure_complete(&sources)?;
 
   log::info!(
     "Found {} VPK(s) in archive: {:?}",

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { generateId, typeId } from "../extensions/typeid";
 import { mods } from "./mods";
@@ -28,6 +29,14 @@ export const reports = pgTable(
       table.modId,
       table.reporterHardwareId,
     ),
+    uniqueIndex("report_identity_reporter_hardware_id_idx")
+      .on(
+        table.provider,
+        table.submissionType,
+        table.submissionId,
+        table.reporterHardwareId,
+      )
+      .where(sql`${table.reporterHardwareId} is not null`),
     index("idx_report_mod_id").on(table.modId),
     index("idx_report_identity").on(
       table.provider,

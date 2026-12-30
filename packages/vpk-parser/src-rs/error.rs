@@ -35,6 +35,19 @@ pub enum VpkError {
         max_directory_bytes: usize,
     },
 
+    #[error("VPK part {part} is missing")]
+    MissingPart { part: String },
+
+    #[error("{file} is cut short: its entries need {needed} bytes of data, it holds {stored}")]
+    DataCutShort {
+        file: String,
+        needed: u64,
+        stored: u64,
+    },
+
+    #[error("The VPK and its parts add up to more than one VPK can hold")]
+    JoinedTooLarge,
+
     #[error("Validation error: {message}")]
     Validation { message: String },
 

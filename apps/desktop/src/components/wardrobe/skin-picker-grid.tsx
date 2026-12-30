@@ -10,12 +10,18 @@ interface SkinPickerGridProps {
   picker: SkinPicker;
   onRemove?: (mod: LocalMod) => void;
   onDelete?: (mod: LocalMod) => void;
+  /** Opens the 3D preview; null is the default look. */
+  onView?: (mod: LocalMod | null) => void;
+  /** The skin the 3D preview shows, null for the default look, undefined when closed. */
+  viewedId?: string | null;
 }
 
 export const SkinPickerGrid = ({
   picker,
   onRemove,
   onDelete,
+  onView,
+  viewedId,
 }: SkinPickerGridProps) => {
   const { t } = useTranslation();
   const { cards, sources, hasSkins, hero } = picker;
@@ -58,6 +64,8 @@ export const SkinPickerGrid = ({
           key={card.remoteId ?? "default"}
           mod={mod}
           picker={picker}
+          isViewed={viewedId === card.remoteId}
+          onView={onView && (() => onView(mod))}
           onRemove={mod && onRemove ? () => onRemove(mod) : undefined}
           onDelete={mod && onDelete ? () => onDelete(mod) : undefined}
         />

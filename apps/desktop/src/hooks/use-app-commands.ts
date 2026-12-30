@@ -5,10 +5,11 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exit } from "@tauri-apps/plugin-process";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useWardrobeAvailable } from "@/components/wardrobe/use-wardrobe-available";
 import type { KeybindHandlers } from "@/hooks/use-keybinds";
 import { useLaunch } from "@/hooks/use-launch";
+import { HERO_SKINS_SEARCH_ID } from "@/lib/constants";
 import { heroSkinsPath } from "@/lib/hero-skins-path";
 import { useKeybindsDialog } from "@/lib/keybinds-dialog";
 import { createLogger } from "@/lib/logger";
@@ -107,7 +108,6 @@ const quit = async () => {
 export const useAppCommands = (): KeybindHandlers => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const { launch } = useLaunch();
   const gamePath = usePersistedStore((s) => s.gamePath);
@@ -149,11 +149,13 @@ export const useAppCommands = (): KeybindHandlers => {
     openWardrobe: () => {
       if (!wardrobeAvailable) return;
       const picker = useWardrobeDialog.getState();
-      if (pathname === "/skins" && !picker.open) {
-        document.getElementById("hero-skins-search")?.focus();
+      if (picker.open) {
+        navigate(heroSkinsPath(picker.hero));
         return;
       }
-      navigate(heroSkinsPath(picker.open ? picker.hero : null));
+      const search = document.getElementById(HERO_SKINS_SEARCH_ID);
+      if (search) search.focus();
+      else navigate(heroSkinsPath(), { state: { focusSearch: true } });
     },
     openModsFolder: () => {
       markFeatureUsed("mods-folder-shortcut");

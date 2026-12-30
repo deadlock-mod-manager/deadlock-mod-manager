@@ -335,6 +335,118 @@ mod on_disk {
   }
 
   #[test]
+  fn only_the_selected_mods_own_unreadable_pak_blocks_enabling_it() {
+    let root = tempfile::tempdir().unwrap();
+    let base_dir = root.path().join("citadel").join("addons");
+    fs::create_dir_all(&base_dir).unwrap();
+    let base = ProfileBase::new(&base_dir).unwrap();
+    let hat = |contents| [("models/hat.vmdl_c", contents)];
+    fs::write(base_dir.join("pak01_dir.vpk"), b"no pak").unwrap();
+    write_vpk(&base_dir, "pak02_dir.vpk", &hat("other hat"));
+    write_vpk(&base_dir, "new_hat.vpk", &hat("new hat"));
+    let mut manifest = ProfileVpkManifest::default();
+    for (id, vpk) in [("damaged", "pak01_dir.vpk"), ("skin", "pak02_dir.vpk")] {
+      manifest.mark_enabled(
+        id,
+        vec![vpk.to_string()],
+        Vec::new(),
+        None,
+        ShardIndex::FIRST,
+      );
+    }
+
+    let selected = ["new_hat.vpk".to_string()];
+    let conflicts = activation_conflicts(&base, &manifest, "new", &selected, &[]).unwrap();
+    assert_eq!(conflicts, ["skin"]);
+
+    fs::write(base_dir.join("new_hat.vpk"), b"no pak").unwrap();
+    activation_conflicts(&base, &manifest, "new", &selected, &[]).unwrap_err();
+  }
+
+  #[test]
+  fn files_other_than_models_block_enabling_only_between_mods_of_one_hero() {
+    let root = tempfile::tempdir().unwrap();
+    let base_dir = root.path().join("citadel").join("addons");
+    fs::create_dir_all(&base_dir).unwrap();
+    let base = ProfileBase::new(&base_dir).unwrap();
+    let texture = "materials/mina/body.vtex_c";
+    let mut manifest = ProfileVpkManifest::default();
+    for (id, vpk, path, contents) in [
+      ("recolor", "pak01_dir.vpk", texture, "red"),
+      (
+        "voice",
+        "pak02_dir.vpk",
+        "sounds/mina/hello.vsnd_c",
+        "hello",
+      ),
+      ("other_hero", "pak03_dir.vpk", texture, "green"),
+    ] {
+      write_vpk(&base_dir, vpk, &[(path, contents), ("readme.txt", id)]);
+      manifest.mark_enabled(
+        id,
+        vec![vpk.to_string()],
+        Vec::new(),
+        None,
+        ShardIndex::FIRST,
+      );
+    }
+    write_vpk(
+      &base_dir,
+      "new_skin.vpk",
+      &[(texture, "blue"), ("readme.txt", "new")],
+    );
+
+    let conflicts = activation_conflicts(
+      &base,
+      &manifest,
+      "new",
+      &["new_skin.vpk".to_string()],
+      &["recolor".to_string(), "voice".to_string()],
+    )
+    .unwrap();
+    assert_eq!(conflicts, ["recolor"]);
+  }
+
+  #[test]
+  fn a_mod_swapped_into_another_mods_pak_name_is_compared_by_its_own_files() {
+    let root = tempfile::tempdir().unwrap();
+    let base_dir = root.path().join("citadel").join("addons");
+    fs::create_dir_all(&base_dir).unwrap();
+    let base = ProfileBase::new(&base_dir).unwrap();
+    let enabled = base_dir.join("pak01_dir.vpk");
+    let modified = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    for (name, contents) in [("pak01_dir.vpk", "one"), ("two.vpk", "two")] {
+      write_vpk(&base_dir, name, &[("models/hat.vmdl_c", contents)]);
+      fs::File::options()
+        .write(true)
+        .open(base_dir.join(name))
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    }
+    let enable = |id: &str| {
+      let mut manifest = ProfileVpkManifest::default();
+      manifest.mark_enabled(
+        id,
+        vec!["pak01_dir.vpk".to_string()],
+        Vec::new(),
+        None,
+        ShardIndex::FIRST,
+      );
+      manifest
+    };
+    let conflicts_with = |manifest: &ProfileVpkManifest, id: &str, vpk: &str| {
+      activation_conflicts(&base, manifest, id, &[vpk.to_string()], &[]).unwrap()
+    };
+    assert_eq!(conflicts_with(&enable("one"), "two", "two.vpk"), ["one"]);
+
+    fs::rename(&enabled, base_dir.join("one.vpk")).unwrap();
+    fs::rename(base_dir.join("two.vpk"), &enabled).unwrap();
+
+    assert_eq!(conflicts_with(&enable("two"), "one", "one.vpk"), ["two"]);
+  }
+
+  #[test]
   fn detects_conflicts_from_the_profile_manifest() {
     let root = tempfile::tempdir().unwrap();
     let base_dir = root.path().join("citadel").join("addons").join("profile");

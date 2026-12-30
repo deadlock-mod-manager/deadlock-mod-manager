@@ -9,6 +9,7 @@ export interface PlatformDownload {
     | "deb"
     | "rpm"
     | "flatpak"
+    | "appimage"
     | "sig";
   runtime?: "wry" | "cef";
   url: string;

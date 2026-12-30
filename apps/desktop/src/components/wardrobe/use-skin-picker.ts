@@ -30,10 +30,7 @@ export type SkinPicker = NonNullable<ReturnType<typeof useSkinPicker>>;
 export const useSkinPicker = (
   hero: string | null,
   mode: WardrobeMode | null,
-  {
-    disabled = false,
-    hideWornSkin = false,
-  }: { disabled?: boolean; hideWornSkin?: boolean } = {},
+  { disabled = false }: { disabled?: boolean } = {},
 ) => {
   const { t } = useTranslation();
   const {
@@ -41,7 +38,6 @@ export const useSkinPicker = (
     groups,
     visible,
     picks,
-    pickedHeroes,
     loaded,
     overlayPicks,
     bench,
@@ -110,11 +106,6 @@ export const useSkinPicker = (
   const currentPick = picks.get(hero);
   const worn = loadedLook(hero, currentPick, loaded, overlayPicks);
   const benchRuns = hero === benchHero;
-  const concealRoll =
-    hideWornSkin &&
-    !benchRuns &&
-    worn === undefined &&
-    currentPick === undefined;
   const installedIds = group?.activeSkins.map((mod) => mod.remoteId) ?? [];
   const state = wardrobeHeroLook({
     hero,
@@ -165,11 +156,9 @@ export const useSkinPicker = (
     card: WardrobeCard;
     mod: LocalMod | null;
   }>((original) => {
-    const card = concealRoll
-      ? { ...original, now: false, selected: false }
-      : benchRuns
-        ? { ...original, selected: original.remoteId === ownSelectedId }
-        : original;
+    const card = benchRuns
+      ? { ...original, selected: original.remoteId === ownSelectedId }
+      : original;
     if (card.remoteId === null) return [{ card, mod: null }];
     const mod = mods.get(card.remoteId);
     return mod && visible.has(card.remoteId) ? [{ card, mod }] : [];
@@ -191,7 +180,6 @@ export const useSkinPicker = (
       hotSwapStatus?.kind === "paused"
         ? PAUSED_PICK[hotSwapStatus.reason]
         : null,
-    concealRoll,
     benchRuns,
     hero,
     mode,
@@ -203,7 +191,6 @@ export const useSkinPicker = (
     waitsForClose,
     busy,
     choose,
-    pickedHeroes,
     wornName: state.cards
       .filter((card) => card.now)
       .map((card) => name(card.remoteId))
@@ -229,7 +216,5 @@ export const useSkinPicker = (
       currentPick !== undefined
         ? () => undo.mutate({ heroKey: hero, remoteId: currentPick, worn })
         : null,
-    loadedSkin: (key: string) =>
-      loadedLook(key, picks.get(key), loaded, overlayPicks),
   };
 };

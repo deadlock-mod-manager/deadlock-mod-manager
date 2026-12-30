@@ -7,7 +7,7 @@
 //! mod with the lowest `(shard, pak number)` wins every file it shares.
 //!
 //! Only VPK directory trees are read, never file data, and parsed trees are
-//! cached per VPK path until its mtime or size changes.
+//! cached per VPK path until another file takes that path or the file changes.
 
 use crate::errors::Error;
 use crate::mod_manager::shard::{ProfileBase, ShardLocator};
@@ -377,10 +377,58 @@ fn sort_files(files: &mut [ConflictFile]) {
   });
 }
 
-/// Parsed directory trees, valid while a VPK's mtime and size are unchanged.
-struct CachedTree {
+/// What tells one VPK at a path from the next. Mods trade pak names, and two
+/// skins unpacked together can share a size and mtime, so the file's own id is
+/// part of it: a rename keeps the id.
+#[derive(PartialEq, Eq)]
+struct TreeStamp {
+  file_id: (u64, u64),
   modified: Option<SystemTime>,
   size: u64,
+}
+
+impl TreeStamp {
+  fn read(path: &Path) -> std::io::Result<Self> {
+    let file = fs::File::open(path)?;
+    let metadata = file.metadata()?;
+    Ok(Self {
+      file_id: file_id(&file)?,
+      modified: metadata.modified().ok(),
+      size: metadata.len(),
+    })
+  }
+}
+
+/// Volume and file number.
+#[cfg(windows)]
+fn file_id(file: &fs::File) -> std::io::Result<(u64, u64)> {
+  use std::os::windows::io::AsRawHandle;
+  use windows::Win32::Foundation::HANDLE;
+  use windows::Win32::Storage::FileSystem::{
+    BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+  };
+
+  let mut info = BY_HANDLE_FILE_INFORMATION::default();
+  // SAFETY: `file` keeps the handle open and `info` outlives the call.
+  unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }?;
+  Ok((
+    u64::from(info.dwVolumeSerialNumber),
+    (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
+  ))
+}
+
+/// Volume and file number.
+#[cfg(unix)]
+fn file_id(file: &fs::File) -> std::io::Result<(u64, u64)> {
+  use std::os::unix::fs::MetadataExt;
+
+  let metadata = file.metadata()?;
+  Ok((metadata.dev(), metadata.ino()))
+}
+
+/// A parsed directory tree, valid while its VPK's stamp is unchanged.
+struct CachedTree {
+  stamp: TreeStamp,
   files: Arc<Vec<(String, String)>>,
 }
 
@@ -388,13 +436,10 @@ static TREE_CACHE: LazyLock<Mutex<HashMap<PathBuf, CachedTree>>> =
   LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn read_tree(vpk_path: &Path) -> Result<Arc<Vec<(String, String)>>, Error> {
-  let metadata = fs::metadata(vpk_path)?;
-  let modified = metadata.modified().ok();
-  let size = metadata.len();
+  let stamp = TreeStamp::read(vpk_path)?;
 
   if let Some(cached) = TREE_CACHE.lock().unwrap().get(vpk_path)
-    && cached.modified == modified
-    && cached.size == size
+    && cached.stamp == stamp
   {
     return Ok(Arc::clone(&cached.files));
   }
@@ -414,23 +459,24 @@ fn read_tree(vpk_path: &Path) -> Result<Arc<Vec<(String, String)>>, Error> {
   TREE_CACHE.lock().unwrap().insert(
     vpk_path.to_path_buf(),
     CachedTree {
-      modified,
-      size,
+      stamp,
       files: Arc::clone(&files),
     },
   );
   Ok(files)
 }
 
-/// Check only the selected archives before activation. Ignores hide review
-/// noise; they must not authorize replacing another skin's files.
-pub(crate) fn activation_model_conflicts(
+/// Check only the selected archives before activation. Any mod sharing a model
+/// conflicts; a mod in `same_hero` conflicts on any other file as well. Ignores
+/// hide review noise; they must not authorize replacing another skin's files.
+pub(crate) fn activation_conflicts(
   base: &ProfileBase,
   manifest: &ProfileVpkManifest,
   mod_id: &str,
   selected_vpks: &[String],
+  same_hero: &[String],
 ) -> Result<Vec<String>, Error> {
-  let enabled: Vec<_> = manifest
+  let mut enabled: Vec<_> = manifest
     .mods
     .iter()
     .filter(|(id, entry)| *id != mod_id && entry.enabled)
@@ -438,31 +484,37 @@ pub(crate) fn activation_model_conflicts(
   if enabled.is_empty() {
     return Ok(Vec::new());
   }
-  let mut models = HashMap::new();
+  let is_model = |path: &str| severity_of(path) == ConflictSeverity::Critical;
+  let mut files = HashMap::new();
   for name in selected_vpks {
     for (path, crc) in read_tree(&base.join(name))?.iter() {
-      if path.ends_with(".vmdl_c") {
-        models.entry(path.clone()).or_insert_with(|| crc.clone());
+      if !is_noise_file(path) {
+        files.entry(path.clone()).or_insert_with(|| crc.clone());
       }
     }
   }
-  if models.is_empty() {
-    return Ok(Vec::new());
+  if !files.keys().any(|path| is_model(path)) {
+    enabled.retain(|(id, _)| same_hero.contains(id));
   }
   let mut conflicts = Vec::new();
   for (id, entry) in enabled {
+    let compares_all_files = same_hero.contains(id);
     let mut seen = HashSet::new();
     for vpk in entry.file_paths(base) {
       let tree = match read_tree(&vpk) {
         Ok(tree) => tree,
         // Missing archives cannot load; launch validation reports them separately.
         Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => continue,
-        Err(error) => return Err(error),
+        Err(error) => {
+          log::warn!("Skipping unreadable VPK {}: {error}", vpk.display());
+          continue;
+        }
       };
       if tree.iter().any(|(path, crc)| {
-        models
-          .get(path)
-          .is_some_and(|other| seen.insert(path.clone()) && other != crc)
+        (compares_all_files || is_model(path))
+          && files
+            .get(path)
+            .is_some_and(|other| seen.insert(path.clone()) && other != crc)
       }) {
         conflicts.push(id.clone());
         break;

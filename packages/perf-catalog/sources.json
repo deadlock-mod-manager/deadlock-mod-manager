@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "27b72247c3600686da8609010c455801962b6ad2",
-    "sha256": "1fda03044f905df96cb8790d2159dd5fe90c24ca232222c106789ded03defc0c",
-    "revision": 11367165,
-    "versionDate": "Dec 24 2026"
+    "commit": "cfbf8151b41b81422fe4b50560b19c4e339d3590",
+    "sha256": "3eec67b6729937fb8bcd49f52142f49f6ef26d1d99c07f894f79a4913ace9386",
+    "revision": 11368517,
+    "versionDate": "Dec 25 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
@@ -287,6 +287,18 @@
       "path": "DumpSource2/convars.txt",
       "since": "2026-03-01",
       "versions": [
+        {
+          "commit": "7710b45d095368535a94595755d14ae212893aba",
+          "date": "2026-12-25",
+          "build": 6965,
+          "sha256": "c37ea5d5c2fb402250bf73fd79729fb08240bc9be8b2e7c849d78b108bbab15c"
+        },
+        {
+          "commit": "3545d6e48768fcefd23b2c54d0134c19e579ad8f",
+          "date": "2026-12-25",
+          "build": 6960,
+          "sha256": "6af5a41ccff2333d13a4cf3a2c9eb8d7e48751456f5c8abb0286212ec53b4099"
+        },
         {
           "commit": "67e466e84973bf2c19dd629fb84605a5e1a111ee",
           "date": "2026-12-22",
@@ -790,7 +802,7 @@
       "md5": "eb997005b72f1193e7f5776a119090d9",
       "name": "Fps config For Competitive",
       "author": "Hanturaya",
-      "downloads": 39064,
+      "downloads": 43060,
       "updatedAt": "2026-02-05"
     },
     "616141": {
@@ -817,7 +829,7 @@
       "md5": "04e1c4ded0c863a8e482b7869c189e66",
       "name": "Deadlock Competitive Config",
       "author": "SHR1KN",
-      "downloads": 21594,
+      "downloads": 23757,
       "updatedAt": "2026-05-31"
     },
     "671812": {
@@ -835,7 +847,7 @@
       "md5": "fa507f4ea07871200121859600875312",
       "name": "Max Fps but with Small Changes",
       "author": "Tysen98",
-      "downloads": 30472,
+      "downloads": 33544,
       "updatedAt": "2026-05-24"
     },
     "722944": {
@@ -844,7 +856,7 @@
       "md5": "bc5da539fd3e16000ebc07837cee91ff",
       "name": "SideLock[mb best fps cfg]",
       "author": "hitmeupwhenyourelonely",
-      "downloads": 17553,
+      "downloads": 19375,
       "updatedAt": "2026-10-01"
     }
   }

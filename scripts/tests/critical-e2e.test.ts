@@ -25,6 +25,7 @@ test("selects desktop, dependency, build, and gate changes without a label", () 
     "apps/desktop/src/hooks/use-nuke-reinstall.ts",
     "apps/desktop/src-tauri/src/mod_manager/mod.rs",
     "packages/shared/src/mod.ts",
+    "packages/perf-catalog/data/catalog.json",
     "tools/typescript/base.json",
     ".github/actions/setup-desktop-e2e/action.yml",
     ".github/workflows/ci.yml",
@@ -39,9 +40,15 @@ test("selects desktop, dependency, build, and gate changes without a label", () 
   ]) {
     expect(requiresDesktopE2E([file])).toBe(true);
   }
-  expect(requiresDesktopE2E(["README.md", "apps/api/src/index.ts"])).toBe(
-    false,
-  );
+  expect(
+    requiresDesktopE2E([
+      "README.md",
+      "apps/api/src/index.ts",
+      "package.nix",
+      "packages/vpk-parser/package.nix",
+      "packages/perf-catalog/sources.json",
+    ]),
+  ).toBe(false);
   expect(requiresDesktopE2E([])).toBe(false);
 });
 

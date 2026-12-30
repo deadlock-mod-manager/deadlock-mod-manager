@@ -27,11 +27,6 @@ const matchDataToggles = [
   { id: "toggle-setting-ingest-tool", key: "ingestToolEnabled", value: true },
 ];
 const modsToggles = [
-  {
-    id: "toggle-setting-multiple-skins",
-    key: "multipleSkinsEnabled",
-    value: true,
-  },
   { id: "toggle-setting-hero-extras", key: "heroExtrasEnabled", value: true },
 ];
 const applicationSystemToggles = [

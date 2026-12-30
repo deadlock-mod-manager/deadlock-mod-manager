@@ -106,6 +106,7 @@ type ProfileTestBackend = {
   gameinfoSearchPaths: readonly string[];
   switchProfile: (folder: string | null) => Promise<void>;
   seedManifest: (entries: SeedManifestEntry[]) => Promise<void>;
+  deleteProfileFolder: (folder: string | null) => Promise<void>;
 };
 
 export const profileTestBackend: ProfileTestBackend = {
@@ -117,6 +118,7 @@ export const profileTestBackend: ProfileTestBackend = {
   gameinfoSearchPaths: [],
   switchProfile: async () => {},
   seedManifest: async () => {},
+  deleteProfileFolder: async () => {},
 };
 mock.module("@tauri-apps/api/core", () => ({
   invoke: async (
@@ -146,6 +148,10 @@ mock.module("@tauri-apps/api/core", () => ({
       };
     if (command === "switch_profile")
       return profileTestBackend.switchProfile(args?.profileFolder ?? null);
+    if (command === "delete_profile_folder")
+      return profileTestBackend.deleteProfileFolder(
+        args?.profileFolder ?? null,
+      );
     if (command === "seed_profile_vpk_manifest_entries")
       return profileTestBackend.seedManifest(args?.entries ?? []);
     return undefined;

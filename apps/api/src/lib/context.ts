@@ -4,6 +4,7 @@ import type {
 } from "@orpc/server/plugins";
 import type { Context as HonoContext } from "hono";
 import { introspectToken, type UserInfo } from "./auth/introspection";
+import { clientNetwork } from "./client-network";
 
 export type CreateContextOptions = {
   context: HonoContext;
@@ -16,20 +17,20 @@ export interface Session {
 function getClientIp(context: HonoContext): string {
   const cfConnectingIp = context.req.header("cf-connecting-ip")?.trim();
   if (cfConnectingIp) {
-    return cfConnectingIp;
+    return clientNetwork(cfConnectingIp);
   }
 
   const forwardedFor = context.req.header("x-forwarded-for");
   if (forwardedFor) {
     const firstHop = forwardedFor.split(",")[0]?.trim();
     if (firstHop) {
-      return firstHop;
+      return clientNetwork(firstHop);
     }
   }
 
   const realIp = context.req.header("x-real-ip")?.trim();
   if (realIp) {
-    return realIp;
+    return clientNetwork(realIp);
   }
 
   return "unknown";

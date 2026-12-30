@@ -21,7 +21,7 @@ outputs:
     value: ${{ steps.get-version.outputs.version }}
   image-name:
     description: "Full Docker image name with tag"
-    value: ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:sha-${{ github.sha }}
+    value: ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:sha-${{ steps.get-version.outputs.sha }}
   digest:
     description: "Digest of the pushed image"
     value: ${{ steps.build-push.outputs.digest }}
@@ -29,13 +29,15 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Read version from package.json
+    # The checkout can be newer than github.sha, the commit that triggered the run.
+    - name: Read version and checked-out commit
       id: get-version
       working-directory: ./apps/${{ inputs.service-name }}
       run: |
         VERSION=$(jq -r '.version' package.json)
         echo "Current version: $VERSION"
         echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
       shell: bash
 
     - name: Log in to Docker Hub
@@ -49,6 +51,7 @@ runs:
       uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
       with:
         images: stormix/deadlock-mods-${{ inputs.service-name }}
+        labels: org.opencontainers.image.revision=${{ steps.get-version.outputs.sha }}
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
@@ -64,9 +67,9 @@ runs:
         push: true
         build-args: |
           ${{ inputs.build-args }}
-          COMMIT_SHA=${{ github.sha }}
+          COMMIT_SHA=${{ steps.get-version.outputs.sha }}
         tags: |
           ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:${{ steps.get-version.outputs.version }}
           ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:latest
-          ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:sha-${{ github.sha }}
+          ${{ inputs.docker-username }}/deadlock-mods-${{ inputs.service-name }}:sha-${{ steps.get-version.outputs.sha }}
         labels: ${{ steps.meta.outputs.labels }}

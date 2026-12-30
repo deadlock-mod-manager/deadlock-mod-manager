@@ -1,5 +1,6 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { CheckIcon } from "@phosphor-icons/react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useStoredRequestOptions } from "@/hooks/performance/use-perf-config-list";
 import { useApplyPerfConfig } from "@/hooks/performance/use-perf-mutations";
@@ -19,6 +20,8 @@ type ApplyConfigButtonProps = {
   config: ApplicableConfig;
   entryPoint: "card" | "details";
   size?: "sm" | "default";
+  /** The config's name as its row shows it, to tell many of these buttons apart. */
+  rowName?: string;
 };
 
 /**
@@ -29,6 +32,7 @@ export const ApplyConfigButton = ({
   config,
   entryPoint,
   size = "sm",
+  rowName,
 }: ApplyConfigButtonProps) => {
   const { t } = useTranslation();
   const configId = applicableConfigId(config);
@@ -36,6 +40,13 @@ export const ApplyConfigButton = ({
   const userConfigs = usePersistedStore((state) => state.perfUserConfigs);
   const { data: status } = usePerfStatus();
   const applyMutation = useApplyPerfConfig();
+  const appliedHereRef = useRef(false);
+  // The button gives way to the "Applied" label, which would drop focus.
+  const keepFocus = (applied: HTMLSpanElement | null) => {
+    if (!applied || !appliedHereRef.current) return;
+    appliedHereRef.current = false;
+    if (document.activeElement === document.body) applied.focus();
+  };
 
   const desired = status?.desired ?? null;
   const isActive = desired?.request.configId === configId;
@@ -46,7 +57,13 @@ export const ApplyConfigButton = ({
 
   if (isActive && !hasChanges) {
     return (
-      <span className='inline-flex h-8 items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 font-medium text-primary text-xs'>
+      <span
+        className={cn(
+          "inline-flex h-8 items-center gap-1 rounded-md px-2.5 font-medium text-primary text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          entryPoint === "details" && "border border-primary/40 bg-primary/10",
+        )}
+        ref={keepFocus}
+        tabIndex={-1}>
         <svg
           aria-hidden
           className={cn(
@@ -67,23 +84,31 @@ export const ApplyConfigButton = ({
     );
   }
 
+  const label = hasChanges
+    ? t("performance.configs.applyChanges")
+    : t("performance.configs.apply");
+
   return (
     <Button
+      aria-label={rowName && `${label} ${rowName}`}
       disabled={gameUnavailable}
-      icon={<CheckIcon aria-hidden weight='bold' />}
+      icon={
+        entryPoint === "details" ? (
+          <CheckIcon aria-hidden weight='bold' />
+        ) : undefined
+      }
       isLoading={applyMutation.isPending}
-      onClick={() =>
+      onClick={() => {
+        appliedHereRef.current = true;
         applyMutation.mutate({
           request: applyRequestFor(config, options),
           source: applySourceFor(configId, userConfigs),
           entryPoint,
-        })
-      }
+        });
+      }}
       size={size}
       variant={entryPoint === "details" ? "default" : "outline"}>
-      {hasChanges
-        ? t("performance.configs.applyChanges")
-        : t("performance.configs.apply")}
+      {label}
     </Button>
   );
 };

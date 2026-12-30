@@ -58,6 +58,11 @@ export interface ModMetadata {
 
 type LocalAddonFile = Pick<LocalAddonInfo, "fileName" | "filePath" | "locator">;
 
+const removeIncompleteMod = (modDir: string): Promise<void> =>
+  invoke<void>("remove_mod_folder", { modPath: modDir }).catch((error) => {
+    logger.withError(error).warn("Failed to remove an incomplete mod folder");
+  });
+
 // Every source is on disk by now: picked, dropped as a path, or staged when it
 // was dropped. Rust copies it, so its bytes never pass through the renderer.
 const storeSourceFile = async (
@@ -215,12 +220,7 @@ export const useModProcessor = () => {
       }
     } catch (error) {
       // Nothing reached the library, so leave no folder behind.
-      await invoke("remove_mod_folder", { modPath: modDir }).catch(
-        (cleanupError) =>
-          logger
-            .withError(cleanupError)
-            .warn("Failed to remove an incomplete mod folder"),
-      );
+      await removeIncompleteMod(modDir);
       throw error;
     }
 
@@ -258,6 +258,7 @@ export const useModProcessor = () => {
       } catch {}
     } catch (error) {
       logger.withError(error).error("Failed to copy a local mod's files");
+      await removeIncompleteMod(modDir);
       setProcessing(false);
       if (!isGameRunningError(error)) {
         toast.error(t("addMods.addFailed", { name: metadata.name }), {
@@ -430,12 +431,7 @@ export const useModProcessor = () => {
         refuseExistingOwner: true,
       });
     } catch (error) {
-      await invoke("remove_mod_folder", { modPath: modDir }).catch(
-        (cleanupError) =>
-          logger
-            .withError(cleanupError)
-            .warn("Failed to remove an incomplete mod folder"),
-      );
+      await removeIncompleteMod(modDir);
       throw error;
     }
 

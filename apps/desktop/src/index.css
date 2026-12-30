@@ -64,81 +64,22 @@
     }
   }
 
-  .skins-detail,
-  .skins-collection,
-  .skins-roster-rows {
-    flex: 1;
-  }
-
-  .skins-layout {
-    overflow-y: auto;
-  }
-
-  .skins-detail:has(.skins-preview) {
-    min-height: 540px;
-  }
-
-  .skins-collection {
-    --skin-card-width: clamp(164px, (100% - 0.75rem) / 2, 224px);
-  }
-
   .skin-options {
-    grid-template-columns: repeat(
-      auto-fill,
-      minmax(min(100%, var(--skin-card-width, 190px)), 1fr)
-    );
-    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, min(100%, 272px));
+    gap: 1.5rem 1rem;
   }
 
-  .skins-roster {
-    width: 228px;
-    flex-direction: column;
+  .hero-skins-page > .skins-preview {
+    width: clamp(348px, 34cqw, 560px);
   }
 
-  .skins-roster-rows {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .skins-preview {
-    width: clamp(348px, 35cqw, 640px);
-  }
-
-  @container skins (width < 960px) {
-    .skins-layout {
-      flex-direction: column;
-    }
-
-    .skins-roster {
-      width: 100%;
-    }
-
-    .skins-roster-rows {
-      flex: 1 1 auto;
-      height: 100px;
-      grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
-    }
-  }
-
-  @container skins (660px <= width < 960px) {
-    .skins-roster {
-      flex-direction: row;
-    }
-
-    .skins-roster > :first-child {
-      width: 176px;
-    }
-  }
-
-  @container skins (width < 660px) {
-    .skins-detail,
-    .skins-collection {
-      flex: none;
-      flex-direction: column;
-    }
-
-    .skins-preview {
-      width: 100%;
-      height: 540px;
+  @container skins (width < 900px) {
+    .hero-skins-page > .skins-preview {
+      position: absolute;
+      inset: 0 0 0 auto;
+      z-index: 40;
+      width: min(420px, calc(100cqw - 2rem));
+      box-shadow: 0 20px 60px rgb(0 0 0 / 0.6);
     }
   }
 
@@ -646,47 +587,17 @@
   }
 }
 
-/* Performance configs: the tier glyph and check trace in when a config is applied */
-@keyframes perf-draw-fill {
-  to {
-    opacity: 1;
-  }
-}
-
+/* Performance configs: the check traces in when a config is applied */
 .perf-draw > [pathLength] {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: feature-hint-draw 480ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 
-.perf-draw > :not([pathLength]) {
-  opacity: 0;
-  animation: perf-draw-fill 160ms ease-out 320ms forwards;
-}
-
-/* The potato tier blinks at whoever hovers it */
-@keyframes perf-blink {
-  45%,
-  55% {
-    transform: scaleY(0.1);
-  }
-}
-
-.perf-tier:hover [data-tier="potato"] > circle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: perf-blink 220ms ease-in-out;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .perf-draw > [pathLength],
-  .perf-draw > :not([pathLength]) {
+  .perf-draw > [pathLength] {
     animation: none;
     stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  .perf-tier:hover [data-tier="potato"] > circle {
-    animation: none;
   }
 }
 
@@ -2276,22 +2187,5 @@ li:nth-child(3) > .next-match-stop {
       transform: translate(calc(-50% + var(--dx)), -30px) rotate(var(--rot))
         scale(0.8);
     }
-  }
-}
-
-@keyframes randomizer-deal {
-  from {
-    opacity: 0;
-    transform: translateY(6px) rotate(-6deg) scale(0.9);
-  }
-}
-
-.randomizer-deal {
-  animation: randomizer-deal 380ms var(--ease-dmm-smooth) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .randomizer-deal {
-    animation: none;
   }
 }

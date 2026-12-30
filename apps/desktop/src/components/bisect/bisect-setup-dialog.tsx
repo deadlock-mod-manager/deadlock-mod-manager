@@ -82,7 +82,7 @@ const SetupContent = () => {
 
   return (
     <>
-      <DialogHeader className='flex-row items-start gap-4 space-y-0 text-left'>
+      <DialogHeader className='shrink-0 flex-row items-start gap-4 space-y-0 pr-6 text-left'>
         <div className='flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/15'>
           <BugBeetleIcon className='size-5 text-primary' weight='duotone' />
         </div>
@@ -100,8 +100,8 @@ const SetupContent = () => {
         </div>
       </DialogHeader>
 
-      <section className='flex min-h-0 flex-1 flex-col gap-2'>
-        <div className='flex items-center justify-between gap-3'>
+      <section className='flex min-h-64 flex-1 flex-col gap-2'>
+        <div className='flex shrink-0 items-center justify-between gap-3'>
           <h3 className='font-semibold text-muted-foreground text-xs uppercase tracking-wide'>
             {t("bisect.setup.listHeading", {
               selected: selected.length,
@@ -125,11 +125,13 @@ const SetupContent = () => {
           </Button>
         </div>
         {candidates.length > 8 && (
-          <SearchInput
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("bisect.setup.search")}
-            value={query}
-          />
+          <div className='shrink-0'>
+            <SearchInput
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("bisect.setup.search")}
+              value={query}
+            />
+          </div>
         )}
         <ul className='min-h-0 flex-1 divide-y overflow-y-auto rounded-md border'>
           {visible.map((mod) => {
@@ -163,12 +165,12 @@ const SetupContent = () => {
             </li>
           )}
         </ul>
-        <p className='text-muted-foreground text-xs'>
+        <p className='shrink-0 text-muted-foreground text-xs'>
           {t("bisect.setup.uncheckHint")}
         </p>
       </section>
 
-      <ul className='space-y-2 text-sm'>
+      <ul className='shrink-0 space-y-2 text-sm'>
         <li className='flex items-start gap-2.5'>
           <PlayCircleIcon
             className='mt-0.5 size-4 shrink-0 text-primary'
@@ -205,7 +207,7 @@ const SetupContent = () => {
         )}
       </ul>
 
-      <DialogFooter>
+      <DialogFooter className='shrink-0 gap-2 sm:gap-0'>
         <Button disabled={isPending} onClick={close} variant='ghost'>
           {t("bisect.setup.cancel")}
         </Button>
@@ -223,7 +225,7 @@ export const BisectSetupDialog = () => {
   const close = useBisectDialog((state) => state.close);
   return (
     <Dialog onOpenChange={(isOpen) => !isOpen && close()} open={open}>
-      <DialogContent className='flex max-h-[85vh] flex-col gap-5 sm:max-w-xl'>
+      <DialogContent className='flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-5 overflow-y-auto sm:max-w-xl'>
         {/* Mounted per opening, so each run starts with every mod checked. */}
         {open && <SetupContent />}
       </DialogContent>

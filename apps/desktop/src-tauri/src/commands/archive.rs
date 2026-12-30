@@ -26,7 +26,7 @@ pub async fn extract_archive(
   drop(mod_manager);
 
   let extractor = ArchiveExtractor::new();
-  extractor.extract_archive(&archive_path, &validated_target_path)?;
+  extractor.extract_mod(&archive_path, &validated_target_path)?;
 
   let mut vpk_files = Vec::new();
   find_vpk_files(&validated_target_path, &mut vpk_files)?;

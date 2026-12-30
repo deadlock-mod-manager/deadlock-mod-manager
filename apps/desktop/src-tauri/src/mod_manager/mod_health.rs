@@ -16,7 +16,7 @@ use ts_rs::TS;
 
 const CACHE_FILE: &str = "mod-health.json";
 // Increment when status or symptom rules change, so cached verdicts are rechecked.
-const HEALTH_RULES_REVISION: u32 = 10;
+const HEALTH_RULES_REVISION: u32 = 11;
 
 static CACHE_LOCK: Mutex<()> = Mutex::new(());
 

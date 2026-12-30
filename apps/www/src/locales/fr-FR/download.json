@@ -3,7 +3,7 @@
     "title": "Télécharger Deadlock Mod Manager pour Windows et Linux",
     "latest": "la dernière version de Deadlock Mod Manager",
     "latestVersion": "la dernière version de Deadlock Mod Manager, v{{version}}",
-    "description": "Téléchargez {{latest}} : un installateur Windows ou un paquet Linux (Flatpak, .deb ou .rpm). Gratuit et open source, compilé depuis le code public sur GitHub."
+    "description": ""
   },
   "redirect": {
     "windows": {
@@ -110,6 +110,10 @@
       },
       "rpm": {
         "label": "Paquet RPM",
+        "description": ""
+      },
+      "appimage": {
+        "label": "",
         "description": ""
       }
     }

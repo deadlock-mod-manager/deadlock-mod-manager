@@ -15,6 +15,7 @@ interface Metadata {
 const repository = "https://github.com/example/dmm";
 const deb = "Deadlock.Mod.Manager_2.0.0_amd64.deb";
 const rpm = "Deadlock.Mod.Manager-2.0.0-1.x86_64.rpm";
+const appimage = "Deadlock.Mod.Manager_2.0.0_amd64.AppImage";
 const setup = "Deadlock.Mod.Manager_2.0.0_x64-setup.exe";
 const flatpak = "deadlock-mod-manager.flatpak";
 
@@ -33,6 +34,8 @@ const releaseAssets = [
   { id: 12, name: "DMM-store.exe" },
   { id: 13, name: "DMM-portable.exe" },
   { id: 14, name: "DMM-portable.exe.sig", signature: "wrong-signature" },
+  { id: 15, name: appimage },
+  { id: 16, name: `${appimage}.sig`, signature: "appimage-signature" },
 ].map((asset) => ({
   id: asset.id,
   name: asset.name,
@@ -115,6 +118,7 @@ for (const tag of ["nightly", "v2.0.0"]) {
       ["linux-x86_64", deb, "deb-signature"],
       ["linux-x86_64-deb", deb, "deb-signature"],
       ["linux-x86_64-rpm", rpm, "rpm-signature"],
+      ["linux-x86_64-appimage", appimage, "appimage-signature"],
       ["linux-x86_64-flatpak", flatpak, ""],
     ]) {
       expect(metadata.platforms[target]).toEqual({
@@ -128,11 +132,13 @@ for (const tag of ["nightly", "v2.0.0"]) {
 test.each([
   [deb, "Expected one .deb"],
   [rpm, "Expected one .rpm"],
+  [appimage, "Expected one .AppImage"],
   [setup, "Expected one -setup.exe"],
   [flatpak, "Missing Flatpak"],
   [`${setup}.sig`, `Missing updater signature for ${setup}`],
   [`${deb}.sig`, `Missing updater signature for ${deb}`],
   [`${rpm}.sig`, `Missing updater signature for ${rpm}`],
+  [`${appimage}.sig`, `Missing updater signature for ${appimage}`],
 ])("updater rejects a release missing %s", async (name, reason) => {
   await expect(
     generateMetadata(
@@ -142,7 +148,7 @@ test.each([
   ).rejects.toThrow(reason);
 });
 
-for (const name of [setup, deb, rpm]) {
+for (const name of [setup, deb, rpm, appimage]) {
   test(`updater rejects an empty signature for ${name}`, async () => {
     await expect(
       generateMetadata(

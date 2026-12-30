@@ -19,66 +19,33 @@ import {
   DownloadSimpleIcon,
   GaugeIcon,
 } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { usePerfConfigList } from "@/hooks/performance/use-perf-config-list";
 import { getErrorMessage } from "@/lib/errors";
 import {
-  type ConfigListItem,
-  type ConfigSort,
-  type ConfigSourceFilter,
   filterConfigs,
   sortConfigs,
   sourceCounts,
 } from "@/lib/performance/config-list";
-import type { PerfTier } from "@/types/generated/PerfTier";
-import { CommunityCard } from "./configs/community-card";
+import { TIERS } from "@/lib/performance/scale";
+import { ConfigTable } from "./configs/config-table";
 import { ConfigToolbar } from "./configs/config-toolbar";
-import { LooksFramesScale } from "./configs/looks-frames-scale";
-import { PresetCard } from "./configs/preset-card";
-import { ScaleLinkProvider } from "./configs/scale-link";
-import { UserConfigCard } from "./configs/user-config-card";
-import { usePerformanceUi } from "./performance-context";
+import { TierPicker } from "./configs/tier-picker";
+import { useConfigListView, usePerformanceUi } from "./performance-context";
 import { PerformancePacksSection } from "./performance-packs-section";
-
-const ConfigCard = ({
-  item,
-  activeConfigId,
-  latestBuild,
-}: {
-  item: ConfigListItem;
-  activeConfigId: string | null;
-  latestBuild: number | null;
-}) => {
-  switch (item.kind) {
-    case "preset":
-      return (
-        <PresetCard active={item.configId === activeConfigId} item={item} />
-      );
-    case "community":
-      return (
-        <CommunityCard
-          active={
-            activeConfigId !== null && item.imported?.id === activeConfigId
-          }
-          item={item}
-          latestBuild={latestBuild}
-        />
-      );
-    case "user":
-      return (
-        <UserConfigCard active={item.configId === activeConfigId} item={item} />
-      );
-  }
-};
 
 const ConfigsSkeleton = () => (
   <div className='flex flex-col gap-4'>
-    <Skeleton className='h-36 w-full rounded-lg' />
+    <div className='grid grid-cols-4 gap-2'>
+      {TIERS.map((id) => (
+        <Skeleton className='h-24 rounded-lg' key={id} />
+      ))}
+    </div>
     <Skeleton className='h-8 w-80' />
-    <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
+    <div className='flex flex-col gap-1'>
       {["a", "b", "c", "d", "e", "f"].map((key) => (
-        <Skeleton className='h-52 rounded-lg' key={key} />
+        <Skeleton className='h-14 rounded-md' key={key} />
       ))}
     </div>
   </div>
@@ -87,11 +54,9 @@ const ConfigsSkeleton = () => (
 export const ConfigsTab = () => {
   const { t } = useTranslation();
   const { openImport } = usePerformanceUi();
-  const { catalogQuery, items, activeConfigId, activeCutScore } =
-    usePerfConfigList();
-  const [source, setSource] = useState<ConfigSourceFilter>("all");
-  const [sort, setSort] = useState<ConfigSort>("downloads");
-  const [tier, setTier] = useState<PerfTier | null>(null);
+  const { view, updateView } = useConfigListView();
+  const { source, sort, tier } = view;
+  const { catalogQuery, items, activeConfigId } = usePerfConfigList();
 
   const visible = useMemo(
     () => sortConfigs(filterConfigs(items, { source, tier }), sort),
@@ -101,63 +66,38 @@ export const ConfigsTab = () => {
 
   if (catalogQuery.isPending) return <ConfigsSkeleton />;
 
-  const latestBuild = catalogQuery.data?.latestBuild ?? null;
   const hasFilters = source !== "all" || tier !== null;
 
   return (
-    <ScaleLinkProvider>
-      <div className='flex flex-col gap-6'>
-        {catalogQuery.isError && (
-          <Alert
-            action={
-              <AlertAction
-                icon={ArrowClockwiseIcon}
-                isLoading={catalogQuery.isRefetching}
-                onClick={() => catalogQuery.refetch()}>
-                {t("performance.configs.retry")}
-              </AlertAction>
-            }
-            variant='warning'>
-            <AlertTitle>{t("performance.configs.catalogError")}</AlertTitle>
-            <AlertDescription>
-              {getErrorMessage(catalogQuery.error)}
-            </AlertDescription>
-          </Alert>
-        )}
+    <div className='flex flex-col gap-6'>
+      {catalogQuery.isError && (
+        <Alert
+          action={
+            <AlertAction
+              icon={ArrowClockwiseIcon}
+              isLoading={catalogQuery.isRefetching}
+              onClick={() => catalogQuery.refetch()}>
+              {t("performance.configs.retry")}
+            </AlertAction>
+          }
+          variant='warning'>
+          <AlertTitle>{t("performance.configs.catalogError")}</AlertTitle>
+          <AlertDescription>
+            {getErrorMessage(catalogQuery.error)}
+          </AlertDescription>
+        </Alert>
+      )}
 
-        {items.length > 0 && (
-          <LooksFramesScale
-            activeConfigId={activeConfigId}
-            activeCutScore={activeCutScore}
-            items={items}
-            onSelectTier={setTier}
-            selectedTier={tier}
-          />
-        )}
+      {items.length > 0 && <TierPicker items={items} />}
 
-        {items.length > 0 && (
-          <ConfigToolbar
-            counts={counts}
-            onClearTier={() => setTier(null)}
-            onSortChange={setSort}
-            onSourceChange={setSource}
-            sort={sort}
-            source={source}
-            tier={tier}
-          />
-        )}
+      <div className='flex flex-col gap-2'>
+        {items.length > 0 && <ConfigToolbar counts={counts} />}
 
         {visible.length > 0 ? (
-          <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
-            {visible.map((item) => (
-              <ConfigCard
-                activeConfigId={activeConfigId}
-                item={item}
-                key={item.configId}
-                latestBuild={latestBuild}
-              />
-            ))}
-          </div>
+          <>
+            <h2 className='sr-only'>{t("performance.tabs.configs")}</h2>
+            <ConfigTable activeConfigId={activeConfigId} items={visible} />
+          </>
         ) : (
           <Empty className='border'>
             <EmptyHeader>
@@ -178,10 +118,7 @@ export const ConfigsTab = () => {
             <EmptyContent>
               {hasFilters ? (
                 <Button
-                  onClick={() => {
-                    setSource("all");
-                    setTier(null);
-                  }}
+                  onClick={() => updateView({ source: "all", tier: null })}
                   size='sm'
                   variant='outline'>
                   {t("performance.configs.empty.clearFilters")}
@@ -197,9 +134,9 @@ export const ConfigsTab = () => {
             </EmptyContent>
           </Empty>
         )}
-
-        <PerformancePacksSection />
       </div>
-    </ScaleLinkProvider>
+
+      <PerformancePacksSection />
+    </div>
   );
 };

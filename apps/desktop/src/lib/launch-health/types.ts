@@ -1,13 +1,29 @@
 import type { ClientModRef } from "@/types/generated/ClientModRef";
+import type { CrashEvidence } from "@/types/generated/CrashEvidence";
 import type { PerfConfigFingerprint } from "@/types/generated/PerfConfigFingerprint";
 
 export type { ClientFingerprint } from "@/types/generated/ClientFingerprint";
 export type { ClientModRef } from "@/types/generated/ClientModRef";
+export type { CrashEvidence } from "@/types/generated/CrashEvidence";
+export type { CrashSuspect } from "@/types/generated/CrashSuspect";
 export type { PerfConfigFingerprint } from "@/types/generated/PerfConfigFingerprint";
 export type { SessionAckOutcome } from "@/types/generated/SessionAckOutcome";
 export type { SessionFingerprint } from "@/types/generated/SessionFingerprint";
 export type { SessionReport } from "@/types/generated/SessionReport";
 export type { SessionStartedEvent } from "@/types/generated/SessionStartedEvent";
+
+/** A mod whose HUD file a crash report proved incompatible with the game. */
+export type OutdatedModFinding = {
+  /** The mod as it was installed when Deadlock crashed. */
+  mod: ClientModRef;
+  resourcePath: string;
+  evidence: CrashEvidence;
+};
+
+/** Findings by the mod's remote id. */
+export interface OutdatedModFindings {
+  [remoteId: string]: OutdatedModFinding;
+}
 
 /** One thing that differs between the last normal session and this one. */
 export type SessionChange =

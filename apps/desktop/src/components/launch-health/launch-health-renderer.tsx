@@ -64,15 +64,16 @@ export const LaunchHealthRenderer = () => {
       description,
       duration: Number.POSITIVE_INFINITY,
       action: { label: t("launchHealth.toast.review"), onClick: openDialog },
-      cancel: decision.modsLoaded
-        ? {
-            label: t("launchHealth.toast.findMod"),
-            onClick: () => {
-              acknowledge();
-              openFindBrokenMod();
-            },
-          }
-        : undefined,
+      cancel:
+        decision.modsLoaded && !report.crashSuspect?.evidence
+          ? {
+              label: t("launchHealth.toast.findMod"),
+              onClick: () => {
+                acknowledge();
+                openFindBrokenMod();
+              },
+            }
+          : undefined,
       onDismiss: acknowledge,
       onAutoClose: acknowledge,
     });

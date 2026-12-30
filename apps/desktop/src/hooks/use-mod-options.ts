@@ -80,6 +80,8 @@ interface FetchMissingModVariantsResult {
   staged_originals: string[];
   skipped_originals: string[];
   missing_originals: string[];
+  /** Files an older version listed that imports now clean up. */
+  obsolete_originals: string[];
 }
 
 interface ApplyUnifiedPayload {
@@ -562,6 +564,7 @@ export const useModOptions = (mod: LocalMod | null) => {
       const currentNames = new Set(currentOriginalNames);
       const newlyEnabled = selectedNames.filter((n) => !currentNames.has(n));
       const archives = groupMissingByArchive(newlyEnabled, mod);
+      let selection = selectedNames;
       if (archives.length > 0) {
         const fetchResult = await invoke<FetchMissingModVariantsResult>(
           "fetch_missing_mod_variants",
@@ -580,13 +583,15 @@ export const useModOptions = (mod: LocalMod | null) => {
             }),
           );
         }
+        const obsolete = new Set(fetchResult.obsolete_originals);
+        selection = selectedNames.filter((name) => !obsolete.has(name));
       }
 
       logger
         .withMetadata({
           modId: mod.remoteId,
           previousCount: installedVpks.length,
-          newCount: selectedNames.length,
+          newCount: selection.length,
         })
         .info("Applying per-file selection");
 
@@ -596,7 +601,7 @@ export const useModOptions = (mod: LocalMod | null) => {
         currentInstalledVpks: installedVpks,
         currentOriginalNames,
         selectedOriginalNames: sortNamesInLoadOrder(
-          selectedNames,
+          selection,
           mod.installedFileTree?.files ?? [],
         ),
       });

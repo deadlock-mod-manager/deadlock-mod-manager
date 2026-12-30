@@ -114,7 +114,8 @@ impl GameIndex {
   /// avoiding repeated ~100k-entry VPK directory parses across concurrent
   /// health checks, fix refreshes, reviews, and launches.
   pub(crate) fn open_cached(citadel: &Path) -> Result<Arc<Self>, Error> {
-    const MAX_CACHED_INSTALLS: usize = 2;
+    // Tests run in parallel, so they would evict each other's installs.
+    const MAX_CACHED_INSTALLS: usize = if cfg!(test) { 4096 } else { 2 };
     let stamp = GameIndexStamp::compute(citadel)?;
     if let Ok(guard) = GAME_INDEXES.lock()
       && let Some((_, existing)) = guard.iter().find(|(s, _)| *s == stamp)

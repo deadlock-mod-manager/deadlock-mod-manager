@@ -26,6 +26,7 @@ import {
   type CrashCheckPrompt,
   planReports,
 } from "@/lib/launch-health/evaluate";
+import { updateOutdatedMods } from "@/lib/launch-health/outdated-mods";
 import type {
   ClientModRef,
   SessionAckOutcome,
@@ -35,13 +36,38 @@ import type {
 import logger from "@/lib/logger";
 import { ADDONS_CHANGED_EVENT } from "@/lib/mods/missing-vpks";
 import { usePersistedStore } from "@/lib/store";
+import { flushPendingWrites } from "@/lib/store/storage";
 import { ModStatus } from "@/types/mods";
 
 const NOTIFICATION_KEY = "crash-check";
 
+const NO_MODS: ReadonlySet<string> = new Set();
+
+/** What to undo before launching again after a crash. */
+export type RelaunchFix =
+  | { kind: "turnOffConfig" }
+  | { kind: "disableMod"; mod: ClientModRef };
+
+/**
+ * The backend drops the report for good, so it is told only once the store has
+ * saved what the report changed. An unsaved one comes back at the next start.
+ */
+const dropSavedReport = async (
+  sessionId: string,
+  outcome: SessionAckOutcome,
+) => {
+  if (await flushPendingWrites()) {
+    await acknowledgeSession(sessionId, outcome);
+  } else {
+    logger
+      .withMetadata({ sessionId, outcome })
+      .warn("Kept a game session report whose outcome was not saved");
+  }
+};
+
 const acknowledge = (sessionId: string, outcome: SessionAckOutcome) => {
   usePersistedStore.getState().markSessionAcknowledged(sessionId);
-  void acknowledgeSession(sessionId, outcome).catch((error) => {
+  void dropSavedReport(sessionId, outcome).catch((error) => {
     logger
       .withMetadata({ sessionId, outcome })
       .withError(error)
@@ -89,13 +115,19 @@ export const useCrashCheck = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [optOut, setOptOut] = useState(false);
   const [configTurnedOff, setConfigTurnedOff] = useState(false);
-  const [modsDisabled, setModsDisabled] = useState(false);
+  const [disabledModIds, setDisabledModIds] = useState(NO_MODS);
+  const [failedModId, setFailedModId] = useState<string | null>(null);
   const promptRef = useRef<CrashCheckPrompt | null>(null);
+
+  const markDisabled = (modIds: string[]) =>
+    setDisabledModIds((ids) => new Set([...ids, ...modIds]));
 
   const disableMods = useMutation({
     meta: { skipGlobalErrorHandler: true },
     mutationFn: async (mods: ClientModRef[]) => {
       const state = usePersistedStore.getState();
+      // The user can switch profiles while a mod is being disabled.
+      const profileId = state.activeProfileId;
       const profileFolder = state.getActiveProfile()?.folderName ?? null;
       const ids = new Set(mods.map((mod) => mod.remoteId));
       const targets = state.localMods.filter(
@@ -105,17 +137,24 @@ export const useCrashCheck = () => {
           state.isModEnabledInCurrentProfile(mod.remoteId),
       );
       for (const mod of targets) {
-        await invokeGuarded("uninstall_mod", {
-          modId: mod.remoteId,
-          vpks: mod.installedVpks ?? [],
-          profileFolder,
-        });
-        state.setModStatus(mod.remoteId, ModStatus.Downloaded);
-        state.setModEnabledInCurrentProfile(mod.remoteId, false);
+        try {
+          await invokeGuarded("uninstall_mod", {
+            modId: mod.remoteId,
+            vpks: mod.installedVpks ?? [],
+            profileFolder,
+          });
+        } catch (error) {
+          setFailedModId(mod.remoteId);
+          throw error;
+        }
+        state.setModStatus(mod.remoteId, ModStatus.Downloaded, profileId);
+        state.setModEnabledInProfile(profileId, mod.remoteId, false);
+        markDisabled([mod.remoteId]);
       }
     },
-    onSuccess: () => {
-      setModsDisabled(true);
+    onSuccess: (_, mods) => {
+      // Includes the ones that were already off.
+      markDisabled(mods.map((mod) => mod.remoteId));
       analytics.track("crash_check_action", { action: "disable_mods" });
     },
     onError: (error) => {
@@ -128,9 +167,12 @@ export const useCrashCheck = () => {
         toast.error(t("launchHealth.toasts.disableFailed"));
     },
   });
-  const { reset: resetDisableMods } = disableMods;
-  const disableModsFailed =
-    disableMods.isError && !isGameRunningError(disableMods.error);
+  const { reset: resetDisableMods, mutateAsync: disableModsAsync } =
+    disableMods;
+  const disableFailedFor = (mods: ClientModRef[]) =>
+    disableMods.isError &&
+    !isGameRunningError(disableMods.error) &&
+    mods.some((mod) => mod.remoteId === failedModId);
 
   const show = useCallback(
     (next: CrashCheckPrompt) => {
@@ -141,7 +183,7 @@ export const useCrashCheck = () => {
       setDialogOpen(false);
       setOptOut(false);
       setConfigTurnedOff(false);
-      setModsDisabled(false);
+      setDisabledModIds(NO_MODS);
       resetDisableMods();
       const { title, description } = describeCrash(t, next);
       notifyDesktop({ key: NOTIFICATION_KEY, title, body: description });
@@ -185,13 +227,20 @@ export const useCrashCheck = () => {
         }
         return;
       }
+      const acknowledgedIds = new Set(state.acknowledgedSessionIds);
+      state.setOutdatedMods(
+        updateOutdatedMods(
+          state.outdatedMods,
+          reports.filter((report) => !acknowledgedIds.has(report.sessionId)),
+        ),
+      );
       const shown = promptRef.current;
       const plan = planReports(
         reports.filter(
           (report) => report.sessionId !== shown?.report.sessionId,
         ),
         state.lastNormalFingerprint,
-        new Set(state.acknowledgedSessionIds),
+        acknowledgedIds,
       );
       if (plan.newBaseline) {
         state.setLastNormalFingerprint(plan.newBaseline);
@@ -225,15 +274,19 @@ export const useCrashCheck = () => {
       if (disposed) stop();
       else stops.push(stop);
     };
+    // Sessions that end before the pending reports are read wait for them, so
+    // an older report can't overrule a newer one.
+    let endedEarly: SessionReport[] | null = [];
     // A session that was already running when the app started.
     attachClientFingerprint(null);
     // Pending reports are read only once the listeners are live, so a session
     // that ends in between isn't missed until the next start.
     void Promise.all([
       listen(ADDONS_CHANGED_EVENT, () => setRecentCrashReport(null)).then(keep),
-      listen<SessionReport>(SESSION_ENDED_EVENT, (event) =>
-        handleReports([event.payload]),
-      ).then(keep),
+      listen<SessionReport>(SESSION_ENDED_EVENT, ({ payload }) => {
+        if (endedEarly) endedEarly.push(payload);
+        else handleReports([payload]);
+      }).then(keep),
       listen<SessionStartedEvent>(SESSION_STARTED_EVENT, (event) => {
         setRecentCrashReport(null);
         withdrawDesktopNotification(NOTIFICATION_KEY);
@@ -241,11 +294,19 @@ export const useCrashCheck = () => {
       }).then(keep),
     ])
       .then(() => (disposed ? [] : getPendingSessionReports()))
-      .then((reports) => {
-        if (!disposed) handleReports(reports);
-      })
-      .catch((error) => {
+      .catch((error): SessionReport[] => {
         logger.withError(error).warn("Failed to load finished game sessions");
+        return [];
+      })
+      .then((pending) => {
+        const reports = new Map(
+          [...pending, ...(endedEarly ?? [])].map((report) => [
+            report.sessionId,
+            report,
+          ]),
+        );
+        endedEarly = null;
+        if (!disposed) handleReports([...reports.values()]);
       });
     return () => {
       disposed = true;
@@ -288,18 +349,22 @@ export const useCrashCheck = () => {
 
   /** Returns the report to relaunch for, or `null` once the prompt is gone. */
   const prepareRelaunch = useCallback(
-    async (turnOffConfigFirst: boolean): Promise<SessionReport | null> => {
+    async (fix: RelaunchFix | null): Promise<SessionReport | null> => {
       const current = promptRef.current;
       if (!current) return null;
-      if (turnOffConfigFirst && !configTurnedOff) {
+      if (fix?.kind === "turnOffConfig") {
         await removePerfConfigAsync({ entryPoint: "crash_check" });
         markConfigTurnedOff();
+      } else if (fix?.kind === "disableMod") {
+        await disableModsAsync([fix.mod]);
       }
+      // Dismissed, or replaced by a newer crash, while the fix was applied.
+      if (promptRef.current !== current) return null;
       analytics.track("crash_check_action", { action: "relaunch" });
       resolve("actedOn");
       return current.report;
     },
-    [configTurnedOff, markConfigTurnedOff, removePerfConfigAsync, resolve],
+    [disableModsAsync, markConfigTurnedOff, removePerfConfigAsync, resolve],
   );
 
   const closedByUser = useCallback(() => {
@@ -309,8 +374,10 @@ export const useCrashCheck = () => {
 
   const dismiss = useCallback(() => {
     analytics.track("crash_check_action", { action: "dismiss" });
-    resolve(configTurnedOff || modsDisabled ? "actedOn" : "dismissed");
-  }, [configTurnedOff, modsDisabled, resolve]);
+    resolve(
+      configTurnedOff || disabledModIds.size > 0 ? "actedOn" : "dismissed",
+    );
+  }, [configTurnedOff, disabledModIds, resolve]);
 
   const openDialog = useCallback(() => setDialogOpen(true), []);
 
@@ -322,11 +389,11 @@ export const useCrashCheck = () => {
     optOut,
     setOptOut,
     configTurnedOff,
-    modsDisabled,
+    disabledModIds,
     turnOffConfig,
     turningOffConfig,
     disableMods,
-    disableModsFailed,
+    disableFailedFor,
     prepareRelaunch,
     closedByUser,
     dismiss,

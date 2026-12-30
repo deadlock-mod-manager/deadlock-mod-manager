@@ -101,6 +101,21 @@ impl Document {
     })
   }
 
+  fn active_game_paths(&self) -> impl Iterator<Item = Result<String, Error>> {
+    self
+      .entries()
+      .filter(|site| has_role(site, "Game"))
+      .filter_map(|site| {
+        let SiteKind::Scalar { value, .. } = &site.kind else {
+          return None;
+        };
+        match site.applies(client_symbol) {
+          Ok(applies) => applies.then(|| Ok(value.clone())),
+          Err(error) => Some(Err(fail(error.to_string()))),
+        }
+      })
+  }
+
   fn markers(&self, start: &str, end: &str) -> Result<Option<Range<usize>>, Error> {
     let starts: Vec<_> = self
       .comments
@@ -313,16 +328,15 @@ pub(super) fn validate(text: &str) -> Result<(), Error> {
 pub(super) fn validate_reset(text: &str) -> Result<(), Error> {
   let doc = Document::parse(text)?;
   owned_entries(text, &doc, || Ok(Vec::new()), false)?;
-  for site in doc.entries().filter(|site| has_role(site, "Game")) {
-    if matches!(site.kind, SiteKind::Scalar { .. })
-      && site
-        .applies(client_symbol)
-        .map_err(|error| fail(error.to_string()))?
-    {
-      return Ok(());
-    }
+  match doc.active_game_paths().next() {
+    Some(path) => path.map(|_| ()),
+    None => Err(fail("Reset configuration has no active Game mount")),
   }
-  Err(fail("Reset configuration has no active Game mount"))
+}
+
+/// The `Game` search paths the Windows client mounts, highest priority first.
+pub(crate) fn active_game_paths(text: &str) -> Result<Vec<String>, Error> {
+  Document::parse(text)?.active_game_paths().collect()
 }
 
 /// Strays are not DMM's mounts, so inspection never looks for them.

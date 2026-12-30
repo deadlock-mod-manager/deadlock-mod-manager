@@ -14,6 +14,7 @@ import { useSetSquadSharing } from "@/lib/squads/use-squads";
 import { useSuggestedMainHeroes } from "@/lib/squads/use-suggested-main-heroes";
 import { usePersistedStore } from "@/lib/store";
 import type { ReceptionMode } from "@/lib/store/slices/squads";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { EditMainHeroesDialog } from "./edit-main-heroes-dialog";
 import { ReceptionModeToggle } from "./reception-mode-toggle";
 import { SquadsSetupCardMains } from "./squads-setup-card-mains";
@@ -68,10 +69,13 @@ export const SquadsSetupCard = ({ squads, onDone }: SquadsSetupCardProps) => {
     setShowWhenInGame(showInGame);
     setReceptionDefault(reception);
     keepSuggestedMains();
-    for (const squad of squads) {
-      const me = squad.members.find((member) => member.steamId === steamId);
-      if (me && me.sharesSkins !== share) {
-        setSharing.mutate({ squadId: squad.id, sharesSkins: share });
+    // On DMM, usePublishSharing sends the choice: a second writer could land last with an older one.
+    if (!isDmmSquadsOrigin(serverOrigin)) {
+      for (const squad of squads) {
+        const me = squad.members.find((member) => member.steamId === steamId);
+        if (me && me.sharesSkins !== share) {
+          setSharing.mutate({ squadId: squad.id, sharesSkins: share });
+        }
       }
     }
     onDone?.();

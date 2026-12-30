@@ -35,12 +35,6 @@ pub fn write_bytes(dest: &Path, bytes: &[u8]) -> Result<(), Error> {
 
 /// `dest`'s directory must exist.
 pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
-  let directory = dest
-    .parent()
-    .ok_or_else(|| Error::InvalidInput(format!("{} has no parent", dest.display())))?;
-  // Unix replaces a read-only target, Windows refuses to.
-  #[cfg(windows)]
-  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
   let file = fs::File::open(source)?;
   // A device would copy as an empty or endless file.
   if !file.metadata()?.is_file() {
@@ -49,6 +43,28 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
       source.display()
     )));
   }
+  // Not fs::copy, which carries a read-only source mode over, and a read-only
+  // file in a profile blocks every later write to it. The large buffer spares
+  // Windows io::copy's 8 KiB loop.
+  let mut source = io::BufReader::with_capacity(1 << 20, file);
+  create(dest, |output| {
+    io::copy(&mut source, output)?;
+    Ok(())
+  })
+}
+
+/// Replaces `dest` with what `write` puts in the file it gets. `dest`'s
+/// directory must exist.
+pub fn create(
+  dest: &Path,
+  write: impl FnOnce(&mut fs::File) -> Result<(), Error>,
+) -> Result<(), Error> {
+  let directory = dest
+    .parent()
+    .ok_or_else(|| Error::InvalidInput(format!("{} has no parent", dest.display())))?;
+  // Unix replaces a read-only target, Windows refuses to.
+  #[cfg(windows)]
+  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
   // Not `*.vpk`, and backups skip one a crash leaves behind. Opened by std, as
   // tempfile's own open marks the file temporary on Windows and owner-only on
   // Unix.
@@ -60,11 +76,7 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
         .create_new(true)
         .open(path)
     })?;
-  // Not fs::copy, which carries a read-only source mode over, and a read-only
-  // file in a profile blocks every later write to it. The large buffer spares
-  // Windows io::copy's 8 KiB loop.
-  let mut source = io::BufReader::with_capacity(1 << 20, file);
-  io::copy(&mut source, temp.as_file_mut())?;
+  write(temp.as_file_mut())?;
   // NTFS journals the rename but not the data, so a power loss before a sync
   // could leave the target full of NUL bytes.
   temp.as_file().sync_all()?;

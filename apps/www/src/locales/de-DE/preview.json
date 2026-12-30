@@ -297,7 +297,7 @@
       },
       "heroConflict": {
         "label": "Warnung bei Helden-Konflikt",
-        "description": "Warnung anzeigen, wenn du einen zweiten Mod für einen Helden aktivierst, der schon einen aktiven Mod hat."
+        "description": ""
       },
       "paginated": {
         "label": "Seitenweises Blättern",

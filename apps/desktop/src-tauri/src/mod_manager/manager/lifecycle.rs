@@ -1,6 +1,7 @@
 use super::model_conflict_switch::ConflictPolicy;
 use super::*;
 use crate::mod_manager::mods_store::SKIN_SET_PREFIX;
+use crate::mod_manager::paks;
 
 impl ModManager {
   pub fn install_mod(
@@ -8,9 +9,10 @@ impl ModManager {
     deadlock_mod: Mod,
     profile_folder: Option<String>,
   ) -> Result<Mod, Error> {
-    self.install_mod_resolving_conflicts(deadlock_mod, profile_folder, &[], None)
+    self.install_mod_resolving_conflicts(deadlock_mod, profile_folder, &[], &[], None)
   }
 
+  /// Mods in `same_hero` conflict on any shared file instead of only models.
   /// `kept_choices` are what purging the mod returned, when this install
   /// reinstalls it.
   pub fn install_mod_resolving_conflicts(
@@ -18,12 +20,14 @@ impl ModManager {
     deadlock_mod: Mod,
     profile_folder: Option<String>,
     confirmed_conflicts: &[String],
+    same_hero: &[String],
     kept_choices: Option<KeptChoices>,
   ) -> Result<Mod, Error> {
     self.install_mod_with_conflict_policy(
       deadlock_mod,
       profile_folder,
       ConflictPolicy::Replace(confirmed_conflicts),
+      same_hero,
       kept_choices,
     )
   }
@@ -33,12 +37,14 @@ impl ModManager {
     deadlock_mod: Mod,
     profile_folder: Option<String>,
     allowed_conflicts: &[String],
+    same_hero: &[String],
     kept_choices: Option<KeptChoices>,
   ) -> Result<Mod, Error> {
     self.install_mod_with_conflict_policy(
       deadlock_mod,
       profile_folder,
       ConflictPolicy::Allow(allowed_conflicts),
+      same_hero,
       kept_choices,
     )
   }
@@ -53,6 +59,7 @@ impl ModManager {
       deadlock_mod,
       profile_folder,
       ConflictPolicy::RestoreBisect(original_enabled),
+      &[],
       None,
     )
   }
@@ -62,6 +69,7 @@ impl ModManager {
     mut deadlock_mod: Mod,
     profile_folder: Option<String>,
     conflict_policy: ConflictPolicy<'_>,
+    same_hero: &[String],
     kept_choices: Option<KeptChoices>,
   ) -> Result<Mod, Error> {
     #[cfg(feature = "plugins")]
@@ -111,11 +119,16 @@ impl ModManager {
           &local_files_dir,
           &addons_path,
           &deadlock_mod.id,
+          deadlock_mod.file_tree.as_ref(),
         )?;
       }
     }
 
-    if let Some(tree) = deadlock_mod.file_tree.as_ref() {
+    if let Some(tree) = deadlock_mod.file_tree.as_mut() {
+      *tree = paks::tidy_selection(tree, |file| {
+        let placed = addons_path.join(format!("{}_{}", deadlock_mod.id, file.name));
+        Some(std::fs::metadata(placed).ok()?.len())
+      });
       let selected: HashSet<&str> = tree
         .files
         .iter()
@@ -168,11 +181,12 @@ impl ModManager {
           .and_then(|entry| entry.order)
       });
     }
-    let conflicts = crate::mod_manager::conflicts::activation_model_conflicts(
+    let conflicts = crate::mod_manager::conflicts::activation_conflicts(
       &addons_path,
       &manifest,
       &deadlock_mod.id,
       &prefixed_vpks,
+      same_hero,
     )?;
     let conflicts = conflict_policy.conflicts_to_disable(&deadlock_mod.id, conflicts)?;
     let conflict_switch = super::model_conflict_switch::disable_conflicts(
@@ -793,6 +807,7 @@ impl ModManager {
   ) -> Result<(), Error> {
     log::info!("Replacing VPK files for mod: {mod_id} (profile: {profile_folder:?})");
     log::info!("Installed VPKs from frontend: {installed_vpks_from_frontend:?}");
+    paks::ensure_complete(&source_vpk_paths)?;
 
     let addons_path = self.get_addons_path(profile_folder.as_deref())?;
 

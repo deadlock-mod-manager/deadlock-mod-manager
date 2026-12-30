@@ -6,17 +6,17 @@ import type { PresetSummary } from "@/types/generated/PresetSummary";
 import type { ResolvedCounts } from "@/types/generated/ResolvedCounts";
 import {
   applySourceFor,
+  assignedTier,
   buildConfigList,
   type ConfigListItem,
   filterConfigs,
   parseConfigId,
   sortConfigs,
   sourceCounts,
-  unusedCount,
 } from "./config-list";
 import { presetPosition } from "./scale";
 
-const counts = (overrides: Partial<ResolvedCounts> = {}): ResolvedCounts => ({
+const counts: ResolvedCounts = {
   applies: 0,
   unchanged: 0,
   blocked: 0,
@@ -28,8 +28,7 @@ const counts = (overrides: Partial<ResolvedCounts> = {}): ResolvedCounts => ({
   omitted: 0,
   unsupported: 0,
   overridden: 0,
-  ...overrides,
-});
+};
 
 const preset = (overrides: Partial<PresetSummary>): PresetSummary => ({
   id: "preset",
@@ -46,7 +45,7 @@ const preset = (overrides: Partial<PresetSummary>): PresetSummary => ({
   videoSettings: [],
   videoVariants: [],
   notes: [],
-  counts: counts(),
+  counts,
   cutScore: 0.3,
   ...overrides,
 });
@@ -156,6 +155,7 @@ describe("buildConfigList", () => {
       { configId: pasted.id, cutScore: 0.88 },
     );
     expect(active[0]?.tier).toBe("potato");
+    expect(assignedTier(active[0])).toBeNull();
   });
 });
 
@@ -186,9 +186,9 @@ describe("filterConfigs", () => {
     ).toEqual(["dyson copy", "pasted"]);
   });
 
-  test("a tier filter drops configs without a known tier", () => {
+  test("a tier filter keeps Lean configs under Balanced and drops ones without a tier", () => {
     expect(
-      names(filterConfigs(items, { source: "yours", tier: "lean" })),
+      names(filterConfigs(items, { source: "yours", tier: "balanced" })),
     ).toEqual(["dyson copy"]);
   });
 
@@ -226,8 +226,8 @@ describe("sortConfigs", () => {
     null,
   );
 
-  test("Most downloaded keeps presets first, recommended on top", () => {
-    expect(names(sortConfigs(items, "downloads"))).toEqual([
+  test("Recommended first keeps presets on top, then GameBanana by downloads", () => {
+    expect(names(sortConfigs(items, "recommended"))).toEqual([
       "alpha",
       "Zeta",
       "Many",
@@ -294,10 +294,4 @@ describe("config ids", () => {
     expect(applySourceFor("user:paste", configs)).toBe("imported");
     expect(applySourceFor("user:deleted", configs)).toBe("custom");
   });
-});
-
-test("unused counts settings the game no longer reads", () => {
-  expect(
-    unusedCount(counts({ blocked: 3, removed: 20, notConvar: 2, denied: 4 })),
-  ).toBe(25);
 });

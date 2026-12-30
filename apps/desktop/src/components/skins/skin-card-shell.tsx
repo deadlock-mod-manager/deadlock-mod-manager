@@ -1,188 +1,168 @@
+import { Button } from "@deadlock-mods/ui/components/button";
 import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@deadlock-mods/ui/components/card";
-import { Switch } from "@deadlock-mods/ui/components/switch";
-import { Check, Lock, Shuffle } from "@deadlock-mods/ui/icons";
-import type { ReactNode } from "react";
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@deadlock-mods/ui/components/tooltip";
+import { Check, Lock, Rotate3d } from "@deadlock-mods/ui/icons";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
+import type {
+  SkinCardActions,
+  SkinCardState,
+} from "@/components/skins/skin-card.types";
 import { cn } from "@/lib/utils";
 
-/** Wearing skins, or picking the ones the randomizer shuffles between. */
-type SkinCardMode = "wear" | "pool";
-
-export interface SkinCardState {
-  mode: SkinCardMode;
-  /** Installed now. False while the randomizer keeps the rolled skin a surprise. */
-  isEquipped: boolean;
-  inPool: boolean;
-  /** False for a skin that cannot be put on at launch without a dialog. */
-  canPool: boolean;
-  /** A swap is running, so wearing has to wait. */
-  disabled: boolean;
-}
-
-/** Overrides for screens that show more than "equipped". */
-export interface SkinCardLook {
-  /** Replaces the equipped badge in wear mode; null shows none. */
-  badge?: ReactNode;
-}
-
-interface SkinCardShellProps extends SkinCardState, SkinCardLook {
+interface SkinCardShellProps extends SkinCardState, SkinCardActions {
   title: string;
   description: ReactNode;
-  onWear: () => void;
-  /** Without it the switch only mirrors the card's own wear state, so it is hidden from assistive tech. */
-  onTakeOff?: () => void;
-  /** Required in pool mode; a card that only wears can leave it out. */
-  onTogglePool?: () => void;
-  /** The image area. Badges sit on top of it. */
+  /** The image area. */
   media: ReactNode;
-  /** Controls at the start of the footer, opposite the switch. */
+  /** Buttons after the 3D one. */
   actions?: ReactNode;
 }
 
 /**
- * The frame both skin cards share, laid out like a library mod card. A click
- * wears the skin, or in pool mode ticks it in or out of the shuffle pool, so
- * the card is a button or a checkbox depending on the mode.
+ * A click anywhere on the card wears the skin, or ticks it in Shuffle. That
+ * button lies under the content, which lets clicks through except on its own
+ * buttons, so none is nested in another.
  */
 export const SkinCardShell = ({
   mode,
   isEquipped,
-  inPool,
-  canPool,
+  inShuffle,
+  block,
+  paused = false,
   disabled,
   title,
   description,
-  onWear,
-  onTakeOff,
-  onTogglePool,
+  onActivate,
+  onView,
+  isViewed = false,
+  badge,
   media,
   actions,
-  badge,
 }: SkinCardShellProps) => {
   const { t } = useTranslation();
-  const pooling = mode === "pool";
-  const wearOnly = !onTakeOff;
-  const inert = pooling ? !canPool : disabled;
-  const leftOut = pooling && !inPool;
-
-  const activate = () => {
-    if (inert) {
-      return;
-    }
-    if (pooling) {
-      onTogglePool?.();
-    } else {
-      onWear();
-    }
-  };
+  const descriptionId = useId();
+  const shuffling = mode === "shuffle";
+  const locked = shuffling && block !== null;
+  const inert = disabled || locked;
+  const highlighted = shuffling ? inShuffle : isEquipped;
 
   return (
-    <Card
-      aria-checked={pooling ? inPool : undefined}
-      aria-disabled={inert}
-      aria-pressed={pooling ? undefined : isEquipped}
+    <article
       className={cn(
-        "flex h-full cursor-pointer flex-col transition-[border-color,background-color] ease-dmm-smooth",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        !pooling && "hover:border-primary/50",
-        !pooling && isEquipped && "border-primary hover:border-primary",
-        pooling &&
-          inPool &&
-          "border-secondary-foreground/60 bg-secondary-foreground/[0.07]",
-        pooling && canPool && !inPool && "hover:border-secondary-foreground/40",
-        inert && "cursor-default",
-        !pooling && disabled && "opacity-60",
-      )}
-      onClick={activate}
-      onKeyDown={(e) => {
-        // Guard on the card itself so Enter on a nested control does not also
-        // wear the skin.
-        if (
-          e.target === e.currentTarget &&
-          (e.key === "Enter" || e.key === " ")
-        ) {
-          e.preventDefault();
-          activate();
-        }
-      }}
-      role={pooling ? "checkbox" : "button"}
-      tabIndex={inert ? -1 : 0}>
-      <div className='relative overflow-hidden rounded-t-xl'>
+        "group/card relative flex min-w-0 flex-col gap-2",
+        disabled && "opacity-60",
+      )}>
+      <button
+        aria-checked={shuffling ? inShuffle : undefined}
+        aria-describedby={descriptionId}
+        aria-disabled={inert || undefined}
+        aria-label={title}
+        aria-pressed={shuffling ? undefined : isEquipped}
+        className={cn(
+          "peer absolute inset-0 rounded-xl outline-none",
+          inert && "cursor-default",
+        )}
+        onClick={() => {
+          if (!inert) onActivate();
+        }}
+        role={shuffling ? "checkbox" : undefined}
+        title={title}
+        type='button'
+      />
+      <div
+        className={cn(
+          "pointer-events-none relative aspect-video overflow-hidden rounded-xl bg-muted [&_button]:pointer-events-auto",
+          "ring-2 ring-transparent ring-inset transition-shadow ease-dmm-smooth",
+          "peer-focus-visible:outline-[3px] peer-focus-visible:outline-foreground peer-focus-visible:outline-offset-2",
+        )}>
         <div
           className={cn(
-            "aspect-[7/6] max-h-48 w-full bg-muted transition-[filter] ease-dmm-smooth",
-            leftOut && "brightness-50 grayscale-[0.7]",
+            "h-full w-full transition-opacity ease-dmm-smooth",
+            shuffling && !inShuffle && "opacity-40",
           )}>
           {media}
         </div>
-        {pooling ? (
+        <div
+          className={cn(
+            "absolute inset-0 rounded-xl border-2 border-transparent transition-colors ease-dmm-smooth",
+            highlighted
+              ? shuffling
+                ? paused
+                  ? "border-muted-foreground"
+                  : "border-secondary-foreground"
+                : "border-primary"
+              : !inert && "group-hover/card:border-muted-foreground/60",
+          )}
+        />
+        {shuffling ? (
           <span
-            aria-hidden='true'
             className={cn(
-              "absolute top-2 left-2 z-10 flex size-[22px] items-center justify-center rounded-md",
-              inPool
-                ? "bg-secondary-foreground text-primary-foreground"
-                : "bg-background/75 shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/0.4)]",
-              !canPool &&
-                "text-muted-foreground shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/0.15)]",
+              "absolute top-3 left-3 flex size-6 items-center justify-center rounded-md",
+              inShuffle
+                ? paused
+                  ? "bg-muted-foreground text-background"
+                  : "bg-secondary-foreground text-primary-foreground"
+                : "bg-background/80 text-foreground",
+              !inShuffle && !locked && "border-[1.5px] border-muted-foreground",
             )}>
-            {inPool && <Check className='h-3.5 w-3.5' strokeWidth={3} />}
-            {!canPool && <Lock className='h-3 w-3' />}
+            {inShuffle && <Check className='size-4' strokeWidth={3} />}
+            {locked && <Lock className='size-3.5' />}
           </span>
         ) : badge !== undefined ? (
           badge
         ) : (
           <span
             className={cn(
-              "absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md bg-primary px-2 font-semibold text-[11px] text-primary-foreground transition-[translate,opacity,visibility] motion-reduce:translate-y-0",
+              "absolute top-3 left-3 flex h-6 items-center gap-1 rounded-md bg-primary px-2 font-semibold text-primary-foreground text-xs transition-[translate,opacity,visibility] motion-reduce:translate-y-0",
               isEquipped
                 ? "duration-300 ease-dmm-smooth"
                 : "invisible -translate-y-8 opacity-0 duration-150 ease-in",
             )}>
-            <Check className='h-3 w-3' strokeWidth={3} />
+            <Check className='size-3' strokeWidth={3} />
             {t("skins.equipped")}
           </span>
         )}
-        {!pooling && inPool && (
-          <span
-            className='absolute right-2 bottom-2 z-10 flex size-[22px] items-center justify-center rounded-md bg-background/85 text-secondary-foreground'
-            role='img'
-            aria-label={t("skins.randomizer.poolMember")}
-            title={t("skins.randomizer.poolMember")}>
-            <Shuffle className='h-3 w-3' />
-          </span>
-        )}
       </div>
-      <CardHeader
-        className={cn(
-          "space-y-1 px-3 py-3 pb-0 transition-opacity",
-          leftOut && "opacity-60",
-        )}>
-        <CardTitle className='line-clamp-2 leading-tight' title={title}>
-          {title}
-        </CardTitle>
-        <CardDescription className='min-w-0'>{description}</CardDescription>
-      </CardHeader>
-      <CardFooter className='mt-auto min-h-[3.75rem] justify-between gap-3 px-3 py-3 pt-2'>
-        <div className='flex min-w-0 items-center gap-1'>{actions}</div>
-        {!pooling && (
-          <Switch
-            aria-hidden={wearOnly || undefined}
-            aria-label={t("skins.wearSkin", { name: title })}
-            checked={isEquipped}
-            disabled={disabled || (isEquipped && wearOnly)}
-            tabIndex={wearOnly ? -1 : undefined}
-            onCheckedChange={() => (isEquipped ? onTakeOff?.() : onWear())}
-            onClick={(e) => e.stopPropagation()}
-          />
+      <div className='pointer-events-none relative flex items-start pl-0.5 [&_button]:pointer-events-auto'>
+        <div className='min-w-0 flex-1 pt-1 pr-2'>
+          <h3
+            className={cn(
+              "line-clamp-2 font-semibold text-sm leading-tight",
+              shuffling && !inShuffle && !locked && "text-muted-foreground",
+            )}>
+            {title}
+          </h3>
+          <div
+            className='mt-0.5 text-muted-foreground text-xs'
+            id={descriptionId}>
+            {description}
+          </div>
+        </div>
+        {onView && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label={t("skins.preview.open", { skin: title })}
+                aria-pressed={isViewed}
+                className={cn(
+                  "size-7 text-muted-foreground",
+                  isViewed && "text-primary",
+                )}
+                onClick={onView}
+                size='icon'
+                variant='ghost'>
+                <Rotate3d className='size-4' />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("skins.preview.title")}</TooltipContent>
+          </Tooltip>
         )}
-      </CardFooter>
-    </Card>
+        {actions}
+      </div>
+    </article>
   );
 };

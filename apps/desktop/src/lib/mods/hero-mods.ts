@@ -15,10 +15,8 @@ export type HeroSelectableMod = Pick<
 >;
 
 /**
- * A skin owns how a hero looks, so only one of them can be installed at a time.
- * Hero sounds (ability sounds, voice lines) and extras (weapon sounds, music
- * and the like) sit next to a skin instead of replacing it, so they are
- * switched on and off one by one.
+ * Skins change how a hero looks. Hero sounds (ability sounds, voice lines) and
+ * extras (weapon sounds, music and the like) sit next to a skin.
  */
 export type HeroModKind = "skin" | "sound" | "extra";
 
@@ -40,11 +38,13 @@ const SELECTABLE_STATUSES: ReadonlySet<ModStatus> = new Set([
   ModStatus.FailedToInstall,
 ]);
 
+export const isSelectableStatus = (status: ModStatus): boolean =>
+  SELECTABLE_STATUSES.has(status);
+
 export type HeroModGroup<T> = {
   skins: T[];
   sounds: T[];
   extras: T[];
-  /** Installed skins - more than one only once multiple skins are allowed. */
   activeSkins: T[];
   activeSounds: T[];
   activeExtras: T[];

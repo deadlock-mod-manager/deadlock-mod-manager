@@ -1,4 +1,3 @@
-import { Alert, AlertDescription } from "@deadlock-mods/ui/components/alert";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
 import {
@@ -15,12 +14,12 @@ import {
   CaretRightIcon,
   LightningSlashIcon,
   PlayIcon,
-  WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import type { CrashCheck } from "@/hooks/use-crash-check";
+import type { CrashCheck, RelaunchFix } from "@/hooks/use-crash-check";
+import { useEnabledCrashSuspect } from "@/hooks/use-enabled-crash-suspect";
 import { useLaunch } from "@/hooks/use-launch";
 import { openFindBrokenMod } from "@/lib/bisect/dialogs";
 import { useLaunchProgress } from "@/lib/launch-progress";
@@ -30,9 +29,16 @@ import {
 } from "@/lib/launch-health/evaluate";
 import logger from "@/lib/logger";
 import { ChangeRow } from "./change-row";
+import { CrashSuspectAlert } from "./crash-suspect-alert";
 import { formatUptime } from "./format";
 
 const OPT_OUT_ID = "crash-check-opt-out";
+
+const RELAUNCH_LABELS = {
+  disableMod: "launchHealth.dialog.disableAndRelaunch",
+  turnOffConfig: "launchHealth.dialog.turnOffAndRelaunch",
+  none: "launchHealth.dialog.launchAgain",
+} as const satisfies Record<RelaunchFix["kind"] | "none", string>;
 
 /**
  * Lives here rather than in useCrashCheck because useLaunch subscribes to the
@@ -43,12 +49,12 @@ const useRelaunch = ({ prepareRelaunch }: CrashCheck) => {
   const { launch } = useLaunch();
   return useMutation({
     meta: { skipGlobalErrorHandler: true },
-    mutationFn: async (turnOffConfigFirst: boolean) => {
+    mutationFn: async (fix: RelaunchFix | null) => {
       if (useLaunchProgress.getState().inFlight !== null) {
         logger.info("Relaunch ignored: another launch is in flight");
         return;
       }
-      const report = await prepareRelaunch(turnOffConfigFirst);
+      const report = await prepareRelaunch(fix);
       if (report) await launch(!modsWereLoaded(report.fingerprint));
     },
   });
@@ -68,9 +74,16 @@ export const CrashCheckDialog = ({
   const relaunch = useRelaunch(crashCheck);
   const { report, decision } = prompt;
   const duration = formatUptime(t, report.uptimeSecs ?? 0);
+  const enabledSuspect = useEnabledCrashSuspect(report);
   const offersConfigOff =
     decision.changes.some((change) => change.kind === "perfConfig") &&
     !crashCheck.configTurnedOff;
+  const relaunchFix = ((): RelaunchFix | null => {
+    if (report.crashSuspect?.evidence && enabledSuspect) {
+      return { kind: "disableMod", mod: enabledSuspect };
+    }
+    return offersConfigOff ? { kind: "turnOffConfig" } : null;
+  })();
 
   const openSettings = (tab: "autoexec" | "launch-options") => {
     crashCheck.dismiss();
@@ -112,28 +125,11 @@ export const CrashCheckDialog = ({
         </DialogHeader>
 
         {report.crashSuspect && (
-          <Alert
-            aria-labelledby='crash-suspect-heading'
-            icon={<WarningCircleIcon weight='fill' />}
-            role='region'
-            variant='warning'>
-            <div className='min-w-0 space-y-2'>
-              <div className='space-y-1'>
-                <h3 className='font-medium text-xs' id='crash-suspect-heading'>
-                  {t("launchHealth.dialog.possibleCause")}
-                </h3>
-                <p className='break-words font-semibold text-base text-foreground leading-snug'>
-                  {report.crashSuspect.modName ?? report.crashSuspect.vpk}
-                </p>
-              </div>
-              <AlertDescription>
-                {t("launchHealth.dialog.possibleCauseHint")}
-              </AlertDescription>
-              <code className='block break-all font-mono text-xs leading-relaxed'>
-                {report.crashSuspect.resourcePath}
-              </code>
-            </div>
-          </Alert>
+          <CrashSuspectAlert
+            crashCheck={crashCheck}
+            enabledMod={enabledSuspect}
+            suspect={report.crashSuspect}
+          />
         )}
         {(decision.changes.length > 0 || decision.buildChanged) && (
           <section className='space-y-2'>
@@ -163,7 +159,7 @@ export const CrashCheckDialog = ({
           </section>
         )}
 
-        {decision.modsLoaded && (
+        {decision.modsLoaded && !report.crashSuspect?.evidence && (
           <Button
             className='h-auto justify-start gap-3 whitespace-normal px-3 py-3 text-left'
             onClick={() => {
@@ -219,13 +215,11 @@ export const CrashCheckDialog = ({
             <Button
               disabled={relaunch.isPending || crashCheck.gameRunning}
               isLoading={relaunch.isPending}
-              onClick={() => relaunch.mutate(offersConfigOff)}>
+              onClick={() => relaunch.mutate(relaunchFix)}>
               {!relaunch.isPending && (
                 <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
               )}
-              {offersConfigOff
-                ? t("launchHealth.dialog.turnOffAndRelaunch")
-                : t("launchHealth.dialog.launchAgain")}
+              {t(RELAUNCH_LABELS[relaunchFix?.kind ?? "none"])}
             </Button>
           </div>
         </DialogFooter>

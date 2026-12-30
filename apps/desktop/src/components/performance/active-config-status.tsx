@@ -66,7 +66,7 @@ export const ActiveConfigStatus = () => {
 
   const tier =
     activeItem?.tier ??
-    (activeCutScore === null ? null : tierForScore(activeCutScore).id);
+    (activeCutScore === null ? null : tierForScore(activeCutScore));
 
   return (
     <div className='flex flex-col gap-3'>

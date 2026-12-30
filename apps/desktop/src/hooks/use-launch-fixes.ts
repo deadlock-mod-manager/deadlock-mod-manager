@@ -46,11 +46,32 @@ const rememberHeldBack = (mods: readonly ModHealth[]) => {
   window.localStorage.setItem(ASKED_STORAGE_KEY, JSON.stringify([...asked]));
 };
 
+const savedFixChoices = async (
+  profileFolder: string | null,
+): Promise<Record<string, boolean>> => {
+  try {
+    return await invoke<Record<string, boolean>>(
+      "get_mod_compatibility_settings",
+      { profileFolder },
+    );
+  } catch (error) {
+    logger.withError(error).warn("Could not read which mods are fixed");
+    return {};
+  }
+};
+
+type LaunchFixSteps = {
+  beforeDialog: () => void;
+  beforeFix: () => void;
+  isCancelled: () => boolean;
+};
+
 /**
- * Fixes enabled mods made for an older game version before a modded launch,
- * asking first unless the player turned on automatic fixes. Mods that
- * automatic fixes skip are asked about once per game build and finding set.
- * Resolves false when the player backs out, so the launch stops.
+ * Fixes enabled mods made for an older game version before a modded launch.
+ * It asks first, except about mods the player already chose to fix or when
+ * automatic fixes are on. Other mods that automatic fixes skip are asked about
+ * once per game build and finding set. Resolves false when the player backs
+ * out, so the launch stops.
  */
 export const useLaunchFixes = () => {
   const { t } = useTranslation();
@@ -60,7 +81,7 @@ export const useLaunchFixes = () => {
 
   return async (
     profileFolder: string | null,
-    beforeDialog: () => void,
+    { beforeDialog, beforeFix, isCancelled }: LaunchFixSteps,
   ): Promise<boolean> => {
     const state = usePersistedStore.getState();
     const cachedReport = queryClient.getQueryData<ModHealthReport>(
@@ -82,26 +103,31 @@ export const useLaunchFixes = () => {
       state.localMods.some(
         (mod) => mod.remoteId === modId && mod.status === ModStatus.Installed,
       ) && state.isModEnabledInCurrentProfile(modId);
+    const choices = await savedFixChoices(profileFolder);
+    if (isCancelled()) return false;
+    const isChosen = (modId: string) => choices[modId] === true;
     const decision = launchFixDecision({
       report,
       isEnabled,
+      isChosen,
       autoFixMods: state.autoFixMods,
     });
     const heldBack = heldBackToAsk({
       report,
       isEnabled,
+      isChosen,
       asked: askedHeldBack(),
     });
-    let modIds = decision.action === "launch" ? [] : decision.modIds;
+    let modIds = decision.fix;
 
-    if (decision.action === "ask") {
+    if (decision.ask.length > 0) {
       beforeDialog();
       const choice = await askLaunchFix({
         kind: "autoFixOff",
-        count: modIds.length,
+        count: decision.ask.length,
       });
       if (choice === "cancel") return false;
-      if (choice === "launch") modIds = [];
+      if (choice === "fix") modIds = [...modIds, ...decision.ask];
     }
 
     let pendingRememberHeldBack: readonly ModHealth[] = [];
@@ -126,8 +152,10 @@ export const useLaunchFixes = () => {
     }
     if (modIds.length === 0) return true;
 
+    beforeFix();
     try {
-      const outcome = await fixMods(profileFolder, modIds, (folder) => {
+      const outcome = await fixMods(profileFolder, modIds, async (folder) => {
+        if (isCancelled()) return false;
         beforeDialog();
         return review(folder, { launchAfterApply: true });
       });

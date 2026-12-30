@@ -34,9 +34,14 @@ const identityPredicate = (identity: ReportIdentity) =>
 export class ReportRepository {
   constructor(private db: Database) {}
 
-  async create(data: NewReport): Promise<Report> {
-    const [report] = await this.db.insert(reports).values(data).returning();
-    return report;
+  /** Returns null when the reporter already has a report for the submission. */
+  async create(data: NewReport): Promise<Report | null> {
+    const [report] = await this.db
+      .insert(reports)
+      .values(data)
+      .onConflictDoNothing()
+      .returning();
+    return report ?? null;
   }
 
   async findById(id: string): Promise<Report | null> {
@@ -164,6 +169,7 @@ export class ReportRepository {
   /**
    * Copies the GameBanana identity onto reports that only reference the
    * catalog, mirroring migration 0055 for rows legacy writers add after it.
+   * Rows whose reporter already has a report for that identity are skipped.
    * Legacy desktop compatibility: remove with the catalog retirement (#715).
    */
   async backfillLegacyIdentities(): Promise<number> {
@@ -178,6 +184,13 @@ export class ReportRepository {
       WHERE "report"."mod_id" = "mod"."id"
         AND "report"."submission_id" IS NULL
         AND "mod"."remote_id" ~ '^(snd-)?[1-9][0-9]*$'
+        AND NOT EXISTS (
+          SELECT 1 FROM "report" AS "existing"
+          WHERE "existing"."provider" = 'gamebanana'
+            AND "existing"."submission_type" = CASE WHEN "mod"."is_audio" OR "mod"."remote_id" LIKE 'snd-%' THEN 'sound' ELSE 'mod' END
+            AND "existing"."submission_id" = regexp_replace("mod"."remote_id", '^snd-', '')
+            AND "existing"."reporter_hardware_id" = "report"."reporter_hardware_id"
+        )
     `);
     return result.rowCount ?? 0;
   }

@@ -379,40 +379,40 @@
         "camera": "Settings that change what you see rather than how fast the game draws it, like field of view or outlines. They're written as the author set them, and you can turn each one off."
       },
       "counts": {
-        "title": "The numbers on each card",
-        "summary": "What the settings and download counts mean.",
-        "settings": "Settings: how many lines take effect in your gameinfo.gi. On curated configs, hover the count to see how many more get written that Deadlock ignores.",
-        "gamebanana": "GameBanana cards are counted against Valve's stock file instead of yours, so an import can show slightly different numbers."
+        "title": "Settings and download counts",
+        "summary": "What the numbers in a config's details mean.",
+        "settings": "Settings: how many lines take effect in your gameinfo.gi. A config's details also list the ones Deadlock ignores.",
+        "gamebanana": "Until you import a GameBanana config, it's counted against Valve's stock file instead of yours, so the import can show slightly different numbers."
       },
       "scale": {
-        "title": "Categories, the scale and tiers",
-        "summary": "How the scale ranks configs and where tiers come from.",
+        "title": "Categories, cuts and tiers",
+        "summary": "How configs are ranked and where tiers come from.",
         "categories": "Valve doesn't group convars, so the mod manager sorts each one into a category by its name: names with \"shadow\" go to Shadows, for example. A setting can occasionally land in the wrong group.",
-        "position": "A config's place on the Lighter cuts to Heavier cuts scale comes from how many settings it changes in each category. Shadows count the most; Network and Camera & visibility don't count. It ranks configs against each other and isn't a frame-rate estimate: how many frames a cut gains depends on your hardware.",
+        "position": "How heavily a config cuts comes from how many settings it changes in each category. Shadows count the most; Network and Camera & visibility don't count. It ranks configs against each other when you sort by lightest cuts first, and isn't a frame-rate estimate: how many frames a cut gains depends on your hardware.",
         "tiers": "Tiers, from Pretty to Potato, are picked by hand for curated and GameBanana configs. Your own configs take the tier of the config they came from."
       }
     },
     "tiers": {
       "pretty": {
-        "label": "Pretty"
+        "label": "Pretty",
+        "description": "Leans toward looks"
       },
       "balanced": {
-        "label": "Balanced"
-      },
-      "lean": {
-        "label": "Lean"
+        "label": "Balanced",
+        "description": "Looks and frame rate"
       },
       "sweaty": {
-        "label": "Sweaty"
+        "label": "Sweaty",
+        "description": "Frame rate first"
       },
       "potato": {
-        "label": "Potato"
+        "label": "Potato",
+        "description": "For weak PCs"
       }
     },
     "scale": {
       "looks": "Lighter cuts",
-      "frames": "Heavier cuts",
-      "you": "You"
+      "frames": "Heavier cuts"
     },
     "categories": {
       "shadows": "Shadows",
@@ -470,6 +470,7 @@
         "presets": "Presets",
         "yourConfigs": "Your configs",
         "tierTooltip": "Where this config sits between lighter and heavier cuts. It moves as you edit.",
+        "assignedTierTooltip": "This config's tier. Editing its settings doesn't change it.",
         "updating": "Updating…"
       },
       "empty": {
@@ -894,9 +895,7 @@
       "inFile_other": "{{count}} settings in gameinfo.gi",
       "settings_one": "{{count}} setting",
       "settings_other": "{{count}} settings",
-      "editSettings": "Edit settings",
       "undo": "Undo last change",
-      "undoShort": "Undo",
       "openGameinfo": "Open gameinfo.gi",
       "openInEditorFailed": "Couldn't open gameinfo.gi",
       "none": "No performance config. Pick one below or import your own.",
@@ -934,23 +933,17 @@
       "apply": "Apply",
       "applyChanges": "Apply changes",
       "applied": "Applied",
-      "details": "Details",
       "by": "by {{author}}",
       "recommended": "Recommended",
       "imported": "Imported",
-      "yours": "Yours",
       "settingsCount_one": "{{count}} setting",
       "settingsCount_other": "{{count}} settings",
-      "unusedHint_one": "Plus {{count}} more that Deadlock ignores: it doesn't read it from gameinfo.gi, it isn't in the convar list, or it's a console command.",
-      "unusedHint_other": "Plus {{count}} more that Deadlock ignores: it doesn't read them from gameinfo.gi, they aren't in its convar list, or they're console commands.",
-      "suggestsVideoSettings": "Includes video settings",
       "downloads_one": "{{formatted}} download",
       "downloads_other": "{{formatted}} downloads",
       "updatedIn": "Updated {{month}}",
       "madeForOlderBuild": "Made for an older patch",
       "outdatedHint": "Built on game build {{build}}. The newest build the catalog knows is {{latest}}.",
       "downloadAndReview": "Download & review",
-      "created": "Added {{time}}",
       "sources": {
         "github": "GitHub",
         "bundled": "Bundled",
@@ -958,12 +951,13 @@
       },
       "catalogError": "Couldn't load the config catalog",
       "retry": "Retry",
-      "scale": {
-        "label": "Looks to frames scale",
-        "hint": "Placed by how much each config cuts, not by measured FPS. Gains depend on your hardware.",
-        "pin": "{{name}}: open details",
-        "you": "You ({{name}})"
+      "columns": {
+        "config": "Config",
+        "tier": "Tier",
+        "updated": "Updated"
       },
+      "tierFilter": "Filter by tier",
+      "notRated": "Not rated",
       "sourceFilter": "Filter by source",
       "sourceFilters": {
         "all": "All",
@@ -974,7 +968,7 @@
       "sortLabel": "Sort configs",
       "clearTier": "Show all tiers, not just {{tier}}",
       "sorts": {
-        "downloads": "Most downloaded",
+        "recommended": "Recommended first",
         "name": "Name",
         "looksToFrames": "Lightest cuts first"
       },
@@ -1160,34 +1154,19 @@
   },
   "skins": {
     "title": "Hero Skins",
-    "subtitle": "Pick what each hero wears in game",
     "searchPlaceholder": "Search heroes...",
     "default": "Default",
     "defaultDescription": "Original look, no skin mod",
-    "wearSkin": "Wear {{name}}",
-    "skinCount_one": "{{count}} skin",
-    "skinCount_other": "{{count}} skins",
     "noModsGroup": "No mods yet",
     "noHeroMatch": "No hero matches \"{{query}}\".",
-    "conflictCount_one": "{{count}} skin on at once",
-    "conflictCount_other": "{{count}} skins on at once",
-    "conflictTitle_one": "{{hero}} has {{count}} skin on at once",
-    "conflictTitle_other": "{{hero}} has {{count}} skins on at once",
-    "conflictHint": "Only one of them shows in game. Click the skin you want to keep.",
     "restartHint": "Deadlock is running. Restart the game to see the change.",
     "changing": "Changing mods for {{hero}}",
     "nowWears": "{{hero}} now wears {{mod}}",
     "wearsDefault": "{{hero}} is back to the default look",
     "swapFailed": "Couldn't change mods for {{hero}}",
-    "browseSkins": "Browse Skins",
     "browseSkinsFor": "Browse {{hero}} skins",
-    "noSkinsYet": "No skins yet",
     "skinsSection": "Skins",
-    "skinsHint": "Click a skin to wear it. One skin shows at a time.",
-    "skinsHintMultiple": "Click a skin to turn it on or off. Several can be on at once.",
     "equipped": "Equipped",
-    "notListed": "Downloaded a skin that isn't listed?",
-    "notListedLink": "Assign it to {{hero}}",
     "playSound": "Play preview",
     "pauseSound": "Pause preview",
     "noSoundPreview": "No audio preview",
@@ -1195,20 +1174,14 @@
     "preview": {
       "title": "3D preview",
       "defaultLabel": "{{hero}}: default skin",
-      "notEquipped": "Not equipped",
       "wear": "Wear this skin",
       "loading": "Loading model…",
       "unsupported": "This VPK holds no hero model.",
       "failed": "Couldn't decode this skin.",
       "failedHint": "Not every skin can be decoded. An unusual or broken model may fail to load. The skin still installs and works in-game.",
       "retry": "Try again",
-      "on": "Shows the selected skin",
-      "off": "Off, no model loads",
-      "hide": "Hide 3D preview"
-    },
-    "settings": {
-      "open": "Settings",
-      "title": "Skin settings"
+      "open": "View {{skin}} in 3D",
+      "close": "Close 3D preview"
     },
     "modActions": "Mod actions",
     "removeFromHero": "Remove from {{hero}}",
@@ -1218,7 +1191,7 @@
     "soundsHint": "Play on top of any skin. Turn each one on or off.",
     "extras": "Sounds and other mods",
     "extrasHint": "These sit next to a skin. Turn each one on or off.",
-    "assignMod": "Assign Mod",
+    "assignMod": "Assign a mod",
     "assignTitle": "Assign a mod to {{hero}}",
     "assignDescription": "Pick a mod from your library to list under this hero: a skin or sound that wasn't recognised, or something you removed from the list earlier.",
     "assignSearchPlaceholder": "Search your library...",
@@ -1226,36 +1199,103 @@
     "assignCurrent": "Detected as {{hero}}",
     "assignUnrecognized": "No hero",
     "assignRemoved": "Removed",
-    "randomizer": {
-      "title": "Skin randomizer",
-      "inactiveSummary": "Off, skins stay as you set them",
-      "activeSummary_one": "{{count}} hero gets a random skin on every launch",
-      "activeSummary_other": "{{count}} heroes get a random skin on every launch",
-      "bulkTitle": "All heroes",
-      "bulkDescription": "Fill every hero’s shuffle pool at once. Skins already in a pool stay there.",
-      "addAllSkins": "Add all skins",
-      "addDefaultSkins": "Add default skins",
+    "shuffle": {
+      "activeTitle_one": "{{count}} hero gets a random skin each modded launch",
+      "activeTitle_other": "{{count}} heroes get a random skin each modded launch",
+      "activeDetail": "Turning a hero on adds Default and all its skins. Use Edit to leave some out.",
+      "introTitle": "Give heroes a random skin each modded launch",
+      "introDetail": "Turning a hero on adds Default and all its skins. Heroes without a skin aren't listed.",
+      "pausedTitle": "Shuffle is paused",
+      "pausedDetail_one": "{{count}} hero wears your own pick until you resume.",
+      "pausedDetail_other": "{{count}} heroes wear your own picks until you resume.",
+      "added_one": "{{count}} hero was just added.",
+      "added_other": "{{count}} heroes were just added.",
+      "restoring": "Putting your own skins back, {{done}} of {{total}}",
+      "restoreLater": "Deadlock is running. Your own skins come back at the next modded launch.",
+      "restoreFailed_one": "{{count}} hero couldn't get your own skin back. The app tries again when you next launch modded.",
+      "restoreFailed_other": "{{count}} heroes couldn't get your own skins back. The app tries again when you next launch modded.",
+      "addAll": "Shuffle all heroes",
+      "undo": "Undo",
+      "pause": "Pause",
+      "resume": "Resume",
+      "more": "More Shuffle actions",
       "clearAll": "Clear all",
-      "clearPoolsTitle": "Clear every shuffle pool?",
-      "clearPoolsDescription": "Empties every hero’s shuffle pool, default skins included. No hero gets a random skin until you pick again. Your skins stay installed.",
-      "clearPoolsAction": "Clear pools",
-      "heroActive_one": "Random pick from {{count}} on every launch",
-      "heroActive_other": "Random pick from {{count}} on every launch",
-      "randomize": "Randomize",
-      "editPool": "Edit pool",
-      "poolTitle": "Shuffle pool",
-      "poolCount": "{{count}} of {{total}}",
-      "poolHint": "Each time you launch Deadlock, your hero wears a random skin from this pool.",
-      "poolNeedsMore": "Pick at least 2 to shuffle {{hero}}.",
-      "poolOff": "Turn on the skin randomizer under Settings at the top of Hero Skins to use this pool.",
+      "clearTitle": "Clear Shuffle for every hero?",
+      "clearDescription": "Takes every hero out of Shuffle and removes your ticks. Your own skins go back on. Nothing is deleted.",
+      "clearAction": "Clear all",
+      "edit": "Edit",
+      "setUp": "Set up",
+      "toggleHero": "Shuffle {{hero}}",
       "selectAll": "Select all",
-      "clear": "Clear",
-      "done": "Done",
-      "poolMember": "In the shuffle pool",
-      "notPoolMember": "Not in the shuffle pool",
-      "cannotRandomize": "Can’t be randomized yet",
-      "unavailable": "Can’t be randomized: install it once to pick its files, or it needs a confirmation",
-      "listSubtitle": "Random skin on launch"
+      "chooseVersion": "Choose version to shuffle",
+      "needsConfirmation": "Can't shuffle, needs your OK each time",
+      "in": "In the shuffle",
+      "notIn": "Not in the shuffle"
+    },
+    "on": "On",
+    "off": "Off",
+    "tabs": {
+      "heroes": "Heroes",
+      "shuffle": "Shuffle",
+      "paused": "Paused",
+      "heroCount_one": "{{count}} hero",
+      "heroCount_other": "{{count}} heroes"
+    },
+    "tile": {
+      "shuffles_one": "Shuffles {{count}} skin",
+      "shuffles_other": "Shuffles {{count}} skins",
+      "paused": "Shuffle paused",
+      "several_one": "{{count}} skin on",
+      "several_other": "{{count}} skins on",
+      "tooFew": "Shuffle needs more skins"
+    },
+    "allHeroes": "All heroes",
+    "previousHero": "Previous",
+    "nextHero": "Next",
+    "mode": {
+      "label": "What this hero wears",
+      "mine": "My skins",
+      "shuffle": "Shuffle"
+    },
+    "line": {
+      "wearing": "Wearing {{skin}}",
+      "several_one": "Wearing {{count}} skin",
+      "several_other": "Wearing {{count}} skins",
+      "random": "Random skin each modded launch. Your own pick is saved.",
+      "untilMore_one": "Wearing {{skin}} until you tick {{count}} more",
+      "untilMore_other": "Wearing {{skin}} until you tick {{count}} more",
+      "paused": "Wearing your own pick: {{skin}}",
+      "nextMatch": "Next match: {{skin}}",
+      "hideout": "In the hideout: {{skin}}",
+      "close": "When you close Deadlock: {{skin}}",
+      "later": "Saved for later: {{skin}}",
+      "wearingDefault": "Wearing the default look"
+    },
+    "hint": {
+      "wear": "Click a skin to wear it",
+      "wearDetail": "Click it again to take it off",
+      "nextMatch": "Pick the skin for your next match",
+      "nextMatchDetail": "One skin per hero while Deadlock is running",
+      "restart": "Restart Deadlock to see changes",
+      "restartDetail": "Turn on Swap between matches to skip the restart",
+      "overlap": "These skins change the same files",
+      "overlapDetail": "If the model looks wrong in game, take one off",
+      "ownSkinsWait": "Shuffle's last skin is still on",
+      "ownSkinsWaitDetail": "Your own skin comes back at the next modded launch",
+      "paused": "Shuffle is paused for every hero",
+      "pausedDetail": "Your ticks are saved",
+      "tickMore_one": "Tick {{count}} more skin",
+      "tickMore_other": "Tick {{count}} more skins",
+      "tickMoreDetail": "Shuffle needs at least 2",
+      "tickDetail": "Tick the ones {{hero}} can wear",
+      "poolWithDefault_one": "Default and {{count}} skin in the shuffle",
+      "poolWithDefault_other": "Default and {{count}} skins in the shuffle",
+      "pool_one": "{{count}} skin in the shuffle",
+      "pool_other": "{{count}} skins in the shuffle"
+    },
+    "empty": {
+      "title": "No skins for {{hero}} yet",
+      "description": "Add one to wear it, or shuffle it with the default look."
     }
   },
   "stats": {
@@ -4463,11 +4503,12 @@
     "cancel": "Cancel launch",
     "withoutSquadSkins": "Launch without them",
     "cancelFailed": "Couldn’t cancel the launch, so it’s still going. Try again.",
-    "randomizerFailed": "The randomizer couldn’t put on every pick, so some randomized mods are off for this game.",
+    "randomizerFailed": "Some random picks couldn't go on, so a few heroes or groups may look different this game.",
     "steps": {
-      "randomizingSkins": "Randomizing hero skins",
+      "randomizingSkins": "Shuffling hero skins",
       "randomizingMods": "Randomizing mods",
       "disablingMods": "Disabling mods",
+      "fixingMods": "Fixing mods",
       "verifyingMods_one": "Verifying {{count}} mod",
       "verifyingMods_other": "Verifying {{count}} mods",
       "checkingCompatibility": "Checking saved mod fixes",
@@ -5532,9 +5573,6 @@
     "undo": "Undo",
     "hiddenSkin": "Hidden skin",
     "inUse": "You picked this skin for {{hero}}. Undo the pick or choose another skin before editing it.",
-    "liveSubtitle": "Choose a skin for your next match without restarting Deadlock.",
-    "liveHint": "Pick one skin per hero. It stays equipped after you close the game.",
-    "restartSubtitle": "Changes take effect when you restart Deadlock.",
     "settings": "Next-match settings",
     "switch": {
       "title": "Swap between matches",
@@ -5857,7 +5895,7 @@
     "modsStorePagination": "Paginated Browsing",
     "modsStorePaginationDescription": "Show the Mods Store and Library as pages instead of one continuous scrolling list.",
     "heroConflictWarning": "Hero Conflict Warning",
-    "heroConflictWarningDescription": "Show a warning when enabling a second mod for a hero that already has an active mod.",
+    "heroConflictWarningDescription": "Show a warning when enabling a mod that changes the same files as another active mod for that hero.",
     "mapModsLaunchWarning": "Map Mod Launch Warning",
     "mapModsLaunchWarningDescription": "Ask whether to disable enabled map mods each time you launch the game.",
     "createCustomSetting": "Create a custom setting",
@@ -6238,12 +6276,10 @@
     "featureTips": "Show feature tips",
     "featureTipsDescription": "Point out features you haven't tried yet, at most one tip every few days.",
     "modelPreview": "3D model preview",
-    "modelPreviewDescription": "Render skin models in Hero Skins and main heroes. Turn it off on a slower PC to see pictures instead.",
+    "modelPreviewDescription": "Render skin models for your main heroes. Turn it off on a slower PC to see pictures instead.",
     "modelPreviewWarning": "The preview decodes a whole character model and renders it on your GPU. It is the slowest part of opening a skin, and not every skin can be decoded. An unusual or broken model may fail to load or, rarely, upset the graphics driver. Behaviour varies between graphics drivers and platforms; switch this off if previews are slow, blank or crash.",
     "heroSkins": "Hero Skins",
     "heroSkinsDescription": "Choose how to manage and wear skins for each hero.",
-    "multipleSkins": "Allow several skins per hero",
-    "multipleSkinsDescription": "Picking a skin adds it instead of replacing the one already on. Only useful for skins that change different parts of a hero. Two full skins will fight over the same files.",
     "heroExtras": "Sort sounds and weapon skins by hero",
     "heroExtrasDescription": "Try to match weapon skins, ability sounds and voice lines to a hero and list them there too. This is a guess more often than a skin's hero is, so use \"Assign Mod\" on the page to correct it.",
     "gamePathNotFound": "Couldn't find your Deadlock installation. Choose the folder yourself.",
@@ -9442,14 +9478,15 @@
   "heroConflict": {
     "title": "{{heroName}} already has a mod",
     "modelTitle": "These mods replace the same model",
-    "description": "Pick which mod to use in-game. Swapping disables the current one. Restart Deadlock after switching.",
+    "description": "Pick which mod to use in-game. Swapping disables the current one.",
+    "restartNote": "Restart Deadlock after switching.",
     "andMore_one": "Also disables {{count}} more mod",
     "andMore_other": "Also disables {{count}} more mods",
     "currentlyActive": "Currently active",
     "switchingTo": "Switching to",
     "swapAction": "Swap mods",
     "keepBothAction": "Keep both",
-    "keepBothHint": "Only for mods made to go on top of each other. Otherwise models can mix and look broken.",
+    "keepBothHint": "Keep both only if the mods are made to go on top of each other. Otherwise models can mix and look broken.",
     "cancel": "Cancel",
     "byAuthor": "by {{author}}"
   },
@@ -10085,9 +10122,11 @@
       "optOut": "Don't show crash checks again",
       "closedIt": "I closed it",
       "turnOffAndRelaunch": "Turn off config and launch",
+      "disableAndRelaunch": "Disable mod and launch",
       "launchAgain": "Launch again",
       "findBrokenMod": "Find a broken mod",
       "findBrokenModHint": "Test smaller groups of mods to narrow down the cause.",
+      "provenCause": "Crash cause",
       "possibleCause": "Possible crash cause",
       "possibleCauseHint": "The crash report names a file from this mod. It may be involved.",
       "possibleCauseBadge": "Possible crash cause"
@@ -10121,8 +10160,22 @@
       "disabled": "Disabled",
       "open": "Open"
     },
+    "outdatedMod": {
+      "badge": "Outdated",
+      "damagedBadge": "Damaged",
+      "title": "This mod crashed Deadlock because it's out of date",
+      "damagedTitle": "This mod crashed Deadlock because one of its files is damaged",
+      "advice": "Keep it disabled until you've installed a version that works.",
+      "evidence": {
+        "missingPanel": "Deadlock needs a HUD element called {{panel}}. This mod's HUD file doesn't have it.",
+        "unknownPanelType": "This mod's HUD file uses {{panelType}}, which Deadlock doesn't support.",
+        "missingInclude": "This mod's HUD file needs {{path}}, which isn't in the game or your enabled mods.",
+        "unreadable": "One of this mod's files can't be read."
+      }
+    },
     "toast": {
       "title": "Deadlock closed after {{duration}}",
+      "provenCause": "{{name}} caused the crash.",
       "review": "Review",
       "findMod": "Find the mod",
       "perfConfig": "Your performance config changed recently.",
@@ -10256,11 +10309,11 @@
     },
     "wardrobe": {
       "title": "Swap skins without restarting Deadlock",
-      "body": "Open Settings here and turn on Swap between matches to pick a skin for your next match on this page. It works even with Squads off."
+      "body": "Turn on Swap between matches to pick a skin for your next match on this page. It works even with Squads off."
     },
     "skinRandomizer": {
       "title": "Mix up your skins",
-      "body": "Turn on the skin randomizer and each launch picks one of the skins you selected for this hero."
+      "body": "Turn heroes on in Shuffle, and each modded launch picks one of their skins at random."
     },
     "statsCustomize": {
       "title": "Make this dashboard yours",

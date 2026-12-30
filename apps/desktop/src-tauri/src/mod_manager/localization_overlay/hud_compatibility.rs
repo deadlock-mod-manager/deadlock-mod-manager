@@ -1,6 +1,9 @@
 //! Advisory comparisons only: removed IDs can be intentional. Console evidence
 //! cannot establish which mod was active when a historical line was written.
-use super::{Kv3Value, Resource, kv3, resources::ResourceSnapshot};
+use super::{
+  Kv3Value, Resource, kv3,
+  resources::{ResourceSnapshot, resource_path},
+};
 use serde::Serialize;
 use std::{
   collections::BTreeSet,
@@ -88,17 +91,70 @@ fn read_console(path: &std::path::Path) -> HudConsoleEvidence {
   evidence
 }
 
-fn panel_ids(bytes: &[u8]) -> Result<BTreeSet<String>, String> {
+fn layout_tree(bytes: &[u8]) -> Result<Kv3Value, String> {
   let resource = Resource::parse(bytes).map_err(|error| error.to_string())?;
   let payload = resource
     .find_block(*b"LaCo")
     .ok_or("Missing or unreadable LaCo block")?;
-  let tree = kv3::decode(payload).map_err(|error| error.to_string())?;
-  let root = tree
+  kv3::decode(payload).map_err(|error| error.to_string())
+}
+
+fn layout_root(tree: &Kv3Value) -> Result<&Kv3Value, String> {
+  tree
     .get("m_AST")
     .and_then(|ast| ast.get("m_pRoot"))
-    .ok_or("Unsupported layout AST")?;
-  collect_ids(root)
+    .ok_or_else(|| "Unsupported layout AST".to_string())
+}
+
+pub(crate) fn panel_ids(bytes: &[u8]) -> Result<BTreeSet<String>, String> {
+  collect_ids(layout_root(&layout_tree(bytes)?)?)
+}
+
+/// Every panel type a layout names, snippets included.
+pub(crate) fn panel_types(bytes: &[u8]) -> Result<BTreeSet<String>, String> {
+  let tree = layout_tree(bytes)?;
+  let mut types = BTreeSet::new();
+  let mut pending = vec![layout_root(&tree)?];
+  while let Some(node) = pending.pop() {
+    if node.get("eType").and_then(Kv3Value::as_str) == Some("PANEL")
+      && let Some(name) = node.get("name").and_then(Kv3Value::as_str)
+    {
+      types.insert(name.to_string());
+    }
+    pending.extend(child_nodes(node));
+  }
+  Ok(types)
+}
+
+/// The styles and scripts a layout can't load without, as compiled VPK paths.
+pub(crate) fn layout_includes(bytes: &[u8]) -> Result<BTreeSet<String>, String> {
+  let tree = layout_tree(bytes)?;
+  Ok(
+    child_nodes(layout_root(&tree)?)
+      .filter(|section| {
+        matches!(
+          section.get("eType").and_then(Kv3Value::as_str),
+          Some("STYLES" | "SCRIPTS")
+        )
+      })
+      .flat_map(child_nodes)
+      .filter(|node| node.get("eType").and_then(Kv3Value::as_str) == Some("INCLUDE"))
+      .flat_map(child_nodes)
+      .filter_map(|reference| reference.get("name").and_then(Kv3Value::as_str))
+      .filter_map(resource_path)
+      .collect(),
+  )
+}
+
+/// The compiler stores a single child in `child` and several in `vecChildren`.
+fn child_nodes(node: &Kv3Value) -> impl Iterator<Item = &Kv3Value> {
+  node.get("child").into_iter().chain(
+    node
+      .get("vecChildren")
+      .and_then(Kv3Value::as_array)
+      .into_iter()
+      .flatten(),
+  )
 }
 
 fn collect_ids(root: &Kv3Value) -> Result<BTreeSet<String>, String> {
@@ -226,7 +282,7 @@ fn correlate(check: &mut HudCheck) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
   use super::*;
   fn object(fields: Vec<(&str, Kv3Value)>) -> Kv3Value {
     Kv3Value::Object(
@@ -244,11 +300,41 @@ mod tests {
     ])
   }
   fn layout(ids: &[&str]) -> Vec<u8> {
+    layout_with(ids, &[], &[])
+  }
+  pub(crate) fn layout_with(ids: &[&str], styles: &[&str], panel_types: &[&str]) -> Vec<u8> {
+    let includes = styles.iter().map(|style| {
+      object(vec![
+        ("eType", Kv3Value::String("INCLUDE".into())),
+        (
+          "child",
+          object(vec![
+            ("eType", Kv3Value::String("REFERENCE_COMPILED".into())),
+            ("name", Kv3Value::String((*style).into())),
+          ]),
+        ),
+      ])
+    });
+    let styles = object(vec![
+      ("eType", Kv3Value::String("STYLES".into())),
+      ("vecChildren", Kv3Value::Array(includes.collect())),
+    ]);
+    let panels = panel_types.iter().map(|panel_type| {
+      object(vec![
+        ("eType", Kv3Value::String("PANEL".into())),
+        ("name", Kv3Value::String((*panel_type).into())),
+      ])
+    });
     let root = object(vec![
       ("eType", Kv3Value::String("ROOT".into())),
       (
         "vecChildren",
-        Kv3Value::Array(ids.iter().map(|id| panel(id)).collect()),
+        Kv3Value::Array(
+          std::iter::once(styles)
+            .chain(ids.iter().map(|id| panel(id)))
+            .chain(panels)
+            .collect(),
+        ),
       ),
     ]);
     let tree = object(vec![("m_AST", object(vec![("m_pRoot", root)]))]);

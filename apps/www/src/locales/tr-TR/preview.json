@@ -297,7 +297,7 @@
       },
       "heroConflict": {
         "label": "Kahraman Çakışması Uyarısı",
-        "description": "Etkin bir modu olan kahraman için ikinci bir mod etkinleştirilirken uyarı göster."
+        "description": ""
       },
       "paginated": {
         "label": "Sayfalı Gezinme",

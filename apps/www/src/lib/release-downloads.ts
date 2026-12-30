@@ -25,8 +25,10 @@ const getInstallerPriority = (download: PlatformDownload): number => {
         return 1;
       case "rpm":
         return 2;
-      default:
+      case "appimage":
         return 3;
+      default:
+        return 4;
     }
   }
 

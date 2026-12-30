@@ -177,6 +177,10 @@ jobs:
     runs-on: depot-ubuntu-24.04
     outputs:
       rust: ${{ steps.diff.outputs.rust }}
+      rust-tests: ${{ steps.rust-tests.outputs.required }}
+    env:
+      # A force push drops the old head from history; an empty base checks.
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (!github.event.forced && github.event.before) || '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -185,9 +189,6 @@ jobs:
 
       - name: Compare against the base
         id: diff
-        env:
-          # A force push drops the old head from history; an empty base checks.
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (!github.event.forced && github.event.before) || '' }}
         run: |
           if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
@@ -198,6 +199,22 @@ jobs:
           else
             echo "rust=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Failures here leave rust-tests empty, which runs the Rust tests, and
+      # must not fail the job, which would skip the macOS check.
+      - name: Setup Node.js environment
+        continue-on-error: true
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Select Rust tests
+        id: rust-tests
+        continue-on-error: true
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/select-rust-tests.mjs
 
   # Most desktop Rust is gated per platform and nobody builds on a Mac day to
   # day, so this is where a Windows-only call breaking macOS shows up.
@@ -235,6 +252,10 @@ jobs:
 
   test-rust:
     name: Run Rust Tests
+    needs: macos-changes
+    # A skipped required check counts as passing, so skip only on an explicit
+    # "false" or, as in check-types, when a push to main is cancelled.
+    if: always() && (github.event_name != 'push' || !cancelled()) && needs.macos-changes.outputs.rust-tests != 'false'
     runs-on: depot-ubuntu-24.04
     steps:
       - name: Checkout repository

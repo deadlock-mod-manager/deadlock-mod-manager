@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { usePersistedStore } from "@/lib/store";
 import type { NativeSourceListing } from "@/types/generated/NativeSourceListing";
-import { CardFooter, CardHeader, MetaItem, MetaRow } from "./card-parts";
 
 const hostOf = (url: string | null) => (url ? new URL(url).host : null);
 
@@ -24,22 +23,18 @@ export const PerformancePackCard = ({
 
   return (
     <article className='flex h-full flex-col gap-3 rounded-lg border bg-card p-4'>
-      <CardHeader
-        label={
-          <span className='inline-flex items-center gap-1.5 font-semibold text-primary text-xs uppercase tracking-wide'>
-            <PackageIcon aria-hidden />
-            {t("performance.configs.packs.label")}
+      <div className='flex items-center justify-between gap-3'>
+        <span className='inline-flex items-center gap-1.5 font-semibold text-primary text-xs uppercase tracking-wide'>
+          <PackageIcon aria-hidden />
+          {t("performance.configs.packs.label")}
+        </span>
+        {host && (
+          <span className='flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs [&_svg]:size-3.5 [&_svg]:shrink-0'>
+            <GlobeIcon aria-hidden />
+            {host}
           </span>
-        }
-        provenance={
-          host && (
-            <>
-              <GlobeIcon aria-hidden />
-              {host}
-            </>
-          )
-        }
-      />
+        )}
+      </div>
       <div className='min-w-0'>
         <h3 className='truncate font-semibold text-base' title={listing.title}>
           {listing.title}
@@ -53,12 +48,11 @@ export const PerformancePackCard = ({
       <p className='line-clamp-2 text-muted-foreground text-sm'>
         {listing.description?.split("\n\n")[0]}
       </p>
-      <MetaRow>
-        <MetaItem icon={<PackageIcon aria-hidden />}>
-          {t("performance.configs.packs.mods", { count: components })}
-        </MetaItem>
-      </MetaRow>
-      <CardFooter>
+      <p className='flex items-center gap-1.5 text-muted-foreground text-xs tabular-nums'>
+        <PackageIcon aria-hidden className='size-3.5 shrink-0' />
+        {t("performance.configs.packs.mods", { count: components })}
+      </p>
+      <div className='mt-auto flex justify-end pt-1'>
         <Button
           icon={installed ? <CheckIcon aria-hidden /> : undefined}
           onClick={() => navigate(`/mods/${listing.remoteId}`)}
@@ -68,7 +62,7 @@ export const PerformancePackCard = ({
             ? t("performance.configs.packs.installed")
             : t("performance.configs.packs.view")}
         </Button>
-      </CardFooter>
+      </div>
     </article>
   );
 };

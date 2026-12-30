@@ -7,7 +7,9 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use super::types::{AddonPathFingerprint, PerfConfigFingerprint, SessionFingerprint};
+use crate::errors::Error;
 use crate::mod_manager::autoexec_manager::{AutoexecManager, without_managed_sections};
+use crate::mod_manager::gameinfo_search_paths::active_game_paths;
 use crate::mod_manager::perf_config::{self, patch};
 use crate::mod_manager::steam_manager::installed_build_id;
 
@@ -31,7 +33,7 @@ pub fn capture(
       .map(|content| short_digest(without_managed_sections(&content).as_bytes())),
     addon_paths: addon_search_paths(&gameinfo)
       .into_iter()
-      .map(|search_path| addon_path_fingerprint(game_path, search_path))
+      .map(|search_path| addon_path_fingerprint(game_path, &search_path))
       .collect(),
     perf_config: perf_config_fingerprint(&gameinfo, app_data_dir),
     client: None,
@@ -69,24 +71,29 @@ pub fn normalize_launch_args(arguments: &[String]) -> Vec<String> {
   normalized
 }
 
-/// `Game citadel/addons…` search paths, in file order, without duplicates.
-pub fn addon_search_paths(gameinfo: &str) -> Vec<&str> {
-  let mut paths: Vec<&str> = Vec::new();
-  for line in gameinfo.lines() {
-    let code = line.split("//").next().unwrap_or_default();
-    let mut tokens = code.split_whitespace();
-    let (Some(key), Some(value)) = (tokens.next(), tokens.next()) else {
-      continue;
-    };
-    let value = value.trim_matches('"');
-    if key.trim_matches('"').eq_ignore_ascii_case("Game")
-      && value.starts_with("citadel/addons")
-      && !paths.contains(&value)
-    {
-      paths.push(value);
+fn is_addon_path(path: &str) -> bool {
+  path.starts_with("citadel/addons")
+}
+
+/// Mounted `citadel/addons…` search paths, in mount order, without duplicates.
+/// Empty when gameinfo.gi can't be parsed.
+fn addon_search_paths(gameinfo: &str) -> Vec<String> {
+  let mut paths: Vec<String> = Vec::new();
+  for path in active_game_paths(gameinfo).unwrap_or_default() {
+    if is_addon_path(&path) && !paths.contains(&path) {
+      paths.push(path);
     }
   }
   paths
+}
+
+/// Search paths of other tools, such as Deadworks Launcher, that outrank every
+/// addon path. Empty when gameinfo.gi mounts no addon path.
+pub(super) fn paths_before_addons(gameinfo: &str) -> Result<Vec<String>, Error> {
+  let mut paths = active_game_paths(gameinfo)?;
+  let first_addon = paths.iter().position(|path| is_addon_path(path));
+  paths.truncate(first_addon.unwrap_or(0));
+  Ok(paths)
 }
 
 pub(super) fn addon_path_fingerprint(game_path: &Path, search_path: &str) -> AddonPathFingerprint {
@@ -165,7 +172,21 @@ mod tests {
         "citadel/addons2/profile_default"
       ]
     );
-    assert!(addon_search_paths("Game citadel\nGame core\n").is_empty());
+  }
+
+  #[test]
+  fn ranks_other_tools_by_what_the_client_mounts() {
+    let gameinfo = r#"GameInfo { FileSystem { SearchPaths {
+      Game citadel/linux_tool [$LINUX]
+      Game+Mod citadel/tool
+      Game "citadel/tool mods"
+      Game citadel/addons
+      Game citadel
+    } } }"#;
+    assert_eq!(
+      paths_before_addons(gameinfo).unwrap(),
+      ["citadel/tool", "citadel/tool mods"]
+    );
   }
 
   #[test]

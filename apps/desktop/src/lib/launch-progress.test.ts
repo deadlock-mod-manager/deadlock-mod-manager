@@ -73,6 +73,21 @@ describe("compatibility launch progress", () => {
     ).toHaveLength(1);
   });
 
+  it("lists fixing mods before the backend steps, after the steps already done", () => {
+    const store = useLaunchProgress.getState();
+    store.start(["randomizingMods", "verifyingMods", "writingSearchPaths"], 2);
+    store.advance("fixingMods");
+    expect(useLaunchProgress.getState().progress).toMatchObject({
+      steps: [
+        "randomizingMods",
+        "fixingMods",
+        "verifyingMods",
+        "writingSearchPaths",
+      ],
+      current: "fixingMods",
+    });
+  });
+
   it("ignores compatibility progress outside a modded launch", () => {
     const store = useLaunchProgress.getState();
     store.advance("mergingModData");

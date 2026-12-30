@@ -111,6 +111,10 @@
       "rpm": {
         "label": "",
         "description": ""
+      },
+      "appimage": {
+        "label": "",
+        "description": ""
       }
     }
   },

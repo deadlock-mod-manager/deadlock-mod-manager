@@ -52,8 +52,6 @@ static ENABLED_PAK: LazyLock<Regex> =
   LazyLock::new(|| Regex::new(r"(?i)^pak(\d+)_dir\.vpk$").expect("valid regex"));
 static OVERFLOW_ROOT: LazyLock<Regex> =
   LazyLock::new(|| Regex::new(r"(?i)^addons(\d+)$").expect("valid regex"));
-static VPK_CHUNK: LazyLock<Regex> =
-  LazyLock::new(|| Regex::new(r"(?i)_\d{3}\.vpk$").expect("valid regex"));
 /// Grimoire's staging names while it moves files (`tmp<hex>_<n>_<name>`).
 static STAGING_TEMP: LazyLock<Regex> =
   LazyLock::new(|| Regex::new(r"(?i)^tmp[0-9a-f]{8}_\d+_").expect("valid regex"));
@@ -308,29 +306,14 @@ fn vpk_files_in(dir: &Path) -> Vec<(PathBuf, String)> {
 /// Whether a `_dir.vpk` has `_000.vpk`-style archive parts next to it. DMM
 /// moves and copies single files only, so such a mod would arrive broken.
 fn has_archive_parts(path: &Path) -> bool {
-  let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-    return false;
-  };
-  let Some(stem) = name
-    .len()
-    .checked_sub("_dir.vpk".len())
-    .map(|end| name[..end].to_ascii_lowercase())
-  else {
-    return false;
-  };
-  let Some(dir) = path.parent() else {
-    return false;
-  };
-  fs::read_dir(dir).is_ok_and(|entries| {
-    entries.flatten().any(|entry| {
-      entry.file_name().to_str().is_some_and(|other| {
-        let other = other.to_ascii_lowercase();
-        other
-          .strip_prefix(&stem)
-          .is_some_and(|rest| VPK_CHUNK.is_match(rest) && rest.len() == "_000.vpk".len())
-      })
+  path
+    .parent()
+    .and_then(|dir| fs::read_dir(dir).ok())
+    .is_some_and(|entries| {
+      entries
+        .flatten()
+        .any(|entry| vpk_parser::is_part_of(&entry.path(), path))
     })
-  })
 }
 
 /// Files DMM's default profile lists, by path, with the mod id that lists

@@ -47,6 +47,7 @@ let gameRunning = false;
 let snapshotFails = false;
 const kept: string[] = [];
 const toasts: string[] = [];
+const replacedOwnSkins: string[] = [];
 const installedTrees: ModFileTree[] = [];
 
 const store = {
@@ -57,6 +58,9 @@ const store = {
       state.ownSkinPicks = state.ownSkinPicks.filter(
         (pick) => !picks.includes(pick),
       );
+    },
+    dropOwnSkins: (_profileId: typeof PROFILE, hero: string) => {
+      replacedOwnSkins.push(hero);
     },
     keepSquadDownload: (remoteId: string) => {
       kept.push(remoteId);
@@ -168,6 +172,7 @@ const friendRecord: ProvenanceRecord = {
 describe("applyOwnSkinPicks", () => {
   beforeEach(() => {
     calls.length = 0;
+    replacedOwnSkins.length = 0;
     installedTrees.length = 0;
     chosen.clear();
     failingInstalls = new Set();
@@ -246,6 +251,7 @@ describe("applyOwnSkinPicks", () => {
     releaseHeldOffers(squadOffers([offering("alice", ["friend-haze"])]));
 
     expect(calls).toEqual([]);
+    expect(replacedOwnSkins).toEqual(["Haze"]);
     expect(state.friendSkinRecords).toHaveLength(1);
     expect(state.dismissed).toEqual([]);
   });

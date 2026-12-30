@@ -297,7 +297,7 @@
       },
       "heroConflict": {
         "label": "Alerte de conflit de héros",
-        "description": "Avertir quand vous activez un second mod pour un héros qui en a déjà un actif."
+        "description": ""
       },
       "paginated": {
         "label": "Navigation par pages",

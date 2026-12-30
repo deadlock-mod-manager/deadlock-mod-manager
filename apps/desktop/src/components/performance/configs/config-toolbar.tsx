@@ -15,37 +15,24 @@ import {
   type ConfigSort,
   type ConfigSourceFilter,
 } from "@/lib/performance/config-list";
-import type { PerfTier } from "@/types/generated/PerfTier";
+import { useConfigListView } from "../performance-context";
 
 const isSort = (value: string): value is ConfigSort =>
   CONFIG_SORTS.some((sort) => sort === value);
 
-type ConfigToolbarProps = {
-  source: ConfigSourceFilter;
-  onSourceChange: (source: ConfigSourceFilter) => void;
-  counts: Record<ConfigSourceFilter, number>;
-  /** The tier picked on the scale above, shown here so a short list explains itself. */
-  tier: PerfTier | null;
-  onClearTier: () => void;
-  sort: ConfigSort;
-  onSortChange: (sort: ConfigSort) => void;
-};
-
 export const ConfigToolbar = ({
-  source,
-  onSourceChange,
   counts,
-  tier,
-  onClearTier,
-  sort,
-  onSortChange,
-}: ConfigToolbarProps) => {
+}: {
+  counts: Record<ConfigSourceFilter, number>;
+}) => {
   const { t } = useTranslation();
+  const { view, updateView } = useConfigListView();
+  const { source, sort, tier } = view;
   return (
     <div className='flex flex-wrap items-center gap-x-5 gap-y-2 border-b'>
       <FilterTabs
         ariaLabel={t("performance.configs.sourceFilter")}
-        onValueChange={onSourceChange}
+        onValueChange={(next) => updateView({ source: next })}
         tabs={CONFIG_SOURCE_FILTERS.map((filter) => ({
           value: filter,
           label: t(`performance.configs.sourceFilters.${filter}`),
@@ -60,7 +47,7 @@ export const ConfigToolbar = ({
             tier: t(`performance.tiers.${tier}.label`),
           })}
           className='flex h-6 items-center gap-1.5 rounded-full border bg-card pr-1.5 pl-2 text-foreground text-xs transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-          onClick={onClearTier}
+          onClick={() => updateView({ tier: null })}
           type='button'>
           <TierIcon className='size-3.5' tier={tier} />
           {t(`performance.tiers.${tier}.label`)}
@@ -69,7 +56,7 @@ export const ConfigToolbar = ({
       )}
       <Select
         onValueChange={(value) => {
-          if (isSort(value)) onSortChange(value);
+          if (isSort(value)) updateView({ sort: value });
         }}
         value={sort}>
         <SelectTrigger

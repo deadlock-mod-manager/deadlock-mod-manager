@@ -44,8 +44,6 @@ export type SettingsState = {
   /** Playback volume for the Foundry sound browser, 0..1. */
   foundrySoundVolume: number;
   crosshairsEnabled: boolean;
-  /** Whether a hero can keep several skins installed instead of exactly one. */
-  multipleSkinsEnabled: boolean;
   /** Whether weapon skins, sounds and the like get listed under a hero too. */
   heroExtrasEnabled: boolean;
   /** Linux only: blur NSFW thumbnails through a canvas instead of CSS filters. */
@@ -109,7 +107,6 @@ export type SettingsState = {
   setCrosshairsEnabled: (enabled: boolean) => void;
 
   // Hero page management
-  setMultipleSkinsEnabled: (enabled: boolean) => void;
   setHeroExtrasEnabled: (enabled: boolean) => void;
 
   setLinuxCanvasNSFWBlur: (enabled: boolean) => void;
@@ -160,7 +157,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
   foundry3dPreviewEnabled: true,
   foundrySoundVolume: 0.8,
   crosshairsEnabled: true,
-  multipleSkinsEnabled: false,
   heroExtrasEnabled: false,
   linuxCanvasNSFWBlur: true,
   enabledPlugins: {},
@@ -303,11 +299,6 @@ export const createSettingsSlice: StateCreator<State, [], [], SettingsState> = (
     })),
 
   // Hero page management
-  setMultipleSkinsEnabled: (enabled: boolean) =>
-    set(() => ({
-      multipleSkinsEnabled: enabled,
-    })),
-
   setHeroExtrasEnabled: (enabled: boolean) =>
     set(() => ({
       heroExtrasEnabled: enabled,

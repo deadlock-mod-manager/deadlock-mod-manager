@@ -75,11 +75,13 @@ runs:
           if (process.env.BUILDS_LINUX !== 'false') {
             const linux = await signedInstaller('.deb');
             const rpm = await signedInstaller('.rpm');
+            const appimage = await signedInstaller('.AppImage');
             const flatpak = assets.find(asset => asset.name === 'deadlock-mod-manager.flatpak');
             if (!flatpak) throw new Error('Missing Flatpak');
             platforms['linux-x86_64'] = linux;
             platforms['linux-x86_64-deb'] = linux;
             platforms['linux-x86_64-rpm'] = rpm;
+            platforms['linux-x86_64-appimage'] = appimage;
             platforms['linux-x86_64-flatpak'] = { signature: '', url: `${baseDownloadUrl}/${flatpak.name}` };
           }
 

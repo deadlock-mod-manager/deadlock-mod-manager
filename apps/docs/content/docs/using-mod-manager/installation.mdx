@@ -37,7 +37,7 @@ The easiest way to install Deadlock Mod Manager is to download the latest releas
   />
   <Card
     title='Download for Linux'
-    description='Ubuntu/Debian (.deb), RPM, or Flatpak'
+    description='Ubuntu/Debian (.deb), RPM, Flatpak, or AppImage'
     href='https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest'
   />
   <Card
@@ -195,6 +195,21 @@ sudo dnf install ./Deadlock.Mod.Manager-*.x86_64.rpm
 # openSUSE
 sudo zypper install ./Deadlock.Mod.Manager-*.x86_64.rpm
 ```
+
+#### AppImage
+
+The AppImage is a single x86_64 file that runs without installing. It includes GTK and the other libraries the app needs.
+
+```bash
+chmod +x ./Deadlock.Mod.Manager_*_amd64.AppImage
+./Deadlock.Mod.Manager_*_amd64.AppImage
+```
+
+Keep it in a folder you can write to, because the in-app updater replaces the file. It registers browser install links when you run it, so open it again after you move or rename it.
+
+Ubuntu 24.04 and later block the Chromium sandbox for apps that aren't installed. On the first launch, the AppImage offers to add an AppArmor profile that allows it, which needs your password. If you decline, the app runs without the sandbox.
+
+The Server Picker isn't available in the AppImage. Use the `.deb` or `.rpm` package if you need it. If you blocked relays with one of those, select **Unblock all** there before you switch. The blocks stay active until you do that or restart your computer.
 
 #### Flatpak
 

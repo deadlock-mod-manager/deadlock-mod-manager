@@ -9,7 +9,7 @@ import type { VideoChange } from "@/types/generated/VideoChange";
 import {
   compactHistoryRequest,
   historyApplyRequest,
-  undoTarget,
+  turnedOffRequest,
   unloggedVideoChanges,
 } from "./history";
 
@@ -141,68 +141,32 @@ describe("historyApplyRequest", () => {
   });
 });
 
-describe("undoTarget", () => {
-  test("goes back to the config applied before", () => {
+describe("turnedOffRequest", () => {
+  test("brings back the config with its entries", () => {
     expect(
-      undoTarget(
-        [applied(presetRequest("b")), applied(presetRequest("a"))],
-        "b",
-        {},
-      ),
-    ).toEqual({ kind: "apply", request: presetRequest("a") });
+      turnedOffRequest([removed, applied(userRequest)], USER_CONFIGS),
+    ).toEqual(userRequest);
   });
 
-  test("goes back to a user config with its entries", () => {
-    expect(
-      undoTarget(
-        [applied(presetRequest("b")), applied(userRequest)],
-        "b",
-        USER_CONFIGS,
-      ),
-    ).toEqual({ kind: "apply", request: userRequest });
+  test("offers nothing when that config was deleted", () => {
+    expect(turnedOffRequest([removed, applied(userRequest)], {})).toBeNull();
   });
 
-  test("offers nothing when the config before was deleted", () => {
-    expect(
-      undoTarget([applied(presetRequest("b")), applied(userRequest)], "b", {}),
-    ).toBeNull();
-  });
-
-  test("turns the config off when it was the first one", () => {
-    expect(undoTarget([applied(presetRequest("a"))], "a", {})).toEqual({
-      kind: "remove",
-    });
-    expect(undoTarget([applied(presetRequest("a")), removed], "a", {})).toEqual(
-      { kind: "remove" },
-    );
-  });
-
-  test("re-applies what was turned off", () => {
-    expect(
-      undoTarget([removed, applied(presetRequest("a"))], null, {}),
-    ).toEqual({ kind: "apply", request: presetRequest("a") });
-  });
-
-  test("offers nothing when History doesn't match the current config", () => {
-    expect(undoTarget([applied(presetRequest("a"))], "b", {})).toBeNull();
-    expect(undoTarget([], null, {})).toBeNull();
-    expect(undoTarget([removed], null, {})).toBeNull();
+  test("offers nothing unless a config was just turned off", () => {
+    expect(turnedOffRequest([applied(presetRequest("a"))], {})).toBeNull();
+    expect(turnedOffRequest([removed], {})).toBeNull();
+    expect(turnedOffRequest([], {})).toBeNull();
   });
 });
 
 describe("video.txt entries", () => {
-  test("undo skips them and goes back to the config before", () => {
+  test("don't hide the config that was turned off", () => {
     expect(
-      undoTarget(
-        [
-          videoChanged([SHADOWS]),
-          applied(presetRequest("b")),
-          applied(presetRequest("a")),
-        ],
-        "b",
+      turnedOffRequest(
+        [videoChanged([SHADOWS]), removed, applied(presetRequest("a"))],
         {},
       ),
-    ).toEqual({ kind: "apply", request: presetRequest("a") });
+    ).toEqual(presetRequest("a"));
   });
 
   test("a change is logged once until the config is applied again", () => {

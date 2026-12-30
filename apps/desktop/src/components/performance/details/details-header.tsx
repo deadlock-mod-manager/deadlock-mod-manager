@@ -5,7 +5,7 @@ import {
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ReactNode } from "react";
 import logger from "@/lib/logger";
-import type { PerfTier } from "@/types/generated/PerfTier";
+import type { ShownTier } from "@/lib/performance/scale";
 import { TierLabel } from "../configs/card-parts";
 
 const openExternal = (url: string) =>
@@ -53,7 +53,7 @@ export const DetailsHeader = ({
   chips,
   blurb,
 }: {
-  tier: PerfTier | null;
+  tier: ShownTier | null;
   name: string;
   chips: ReactNode;
   blurb: string | null;

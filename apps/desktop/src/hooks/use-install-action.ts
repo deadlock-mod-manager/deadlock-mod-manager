@@ -6,13 +6,14 @@ import useInstallWithCollection from "@/hooks/use-install-with-collection";
 import { isGameRunningError } from "@/lib/game-guard";
 import { modStateToastId } from "@/lib/mods/mod-state-toast-id";
 import { createModToast } from "@/lib/mods/mod-toast";
+import { replaceOwnSkinsWith } from "@/lib/mods/own-skins";
 import { usePersistedStore } from "@/lib/store";
 import type { ModChangeOptions, ModChangeOutcome } from "@/types/mod-change";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 
 type PerformInstallOptions = ModChangeOptions & {
   entryPoint?: ModEntryPoint;
-  keepBothWith?: string[];
+  sameHeroMods?: string[];
   /** Fail instead of offering the game guard override while the game runs. */
   refuseIfGameRunning?: boolean;
 };
@@ -67,7 +68,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
       mod: LocalMod,
       {
         entryPoint = "library",
-        keepBothWith,
+        sameHeroMods,
         refuseIfGameRunning,
         onOutcome = (outcome) => showOutcome(mod, outcome),
       }: PerformInstallOptions = {},
@@ -88,7 +89,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
 
       await install(mod, {
         analyticsEntryPoint: entryPoint,
-        keepBothWith,
+        sameHeroMods,
         refuseIfGameRunning,
         onStart: (m) => {
           setModStatus(m.remoteId, ModStatus.Installing);
@@ -97,6 +98,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setModStatus(m.remoteId, ModStatus.Installed);
           setInstalledVpks(m.remoteId, result.installed_vpks, result.file_tree);
           setModEnabledInCurrentProfile(m.remoteId, true);
+          replaceOwnSkinsWith(m);
           onOutcome({ kind: "done" });
         },
         onError: (m, error) => {
@@ -117,6 +119,8 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setModStatus(m.remoteId, ModStatus.Downloaded);
           onOutcome({ kind: "cancelled" });
         },
+        onSelectionRefused: (m, error) =>
+          showOutcome(m, { kind: "failed", reason: error.message }),
       });
     },
     [

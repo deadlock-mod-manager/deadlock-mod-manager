@@ -7,22 +7,22 @@ import {
 import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowLeftRight, TriangleAlert } from "@deadlock-mods/ui/icons";
 import { cn } from "@deadlock-mods/ui/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
+import { useGameRunning } from "@/hooks/use-mod-health";
 import type { LocalMod } from "@/types/mods";
 import ModCard from "./mod-card";
 
 export type HeroConflictResolution = "swap" | "enable-both" | "cancel";
 
 interface HeroConflictDialogProps {
-  open: boolean;
   /** Null when the clash is a shared model with no known hero. */
   heroName: string | null;
   currentMod: LocalMod | null;
   /** Further enabled mods that the swap would also disable. */
   otherCurrentCount?: number;
-  newMod: LocalMod | null;
+  newMod: LocalMod;
   onResolve: (resolution: HeroConflictResolution) => void;
 }
 
@@ -30,7 +30,6 @@ const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const HeroConflictDialog = ({
-  open,
   heroName,
   currentMod,
   otherCurrentCount = 0,
@@ -38,15 +37,9 @@ export const HeroConflictDialog = ({
   onResolve,
 }: HeroConflictDialogProps) => {
   const { t } = useTranslation();
+  const gameRunning = useGameRunning();
   const [phase, setPhase] = useState<"idle" | "swapping">("idle");
   const resolvedRef = useRef(false);
-
-  useEffect(() => {
-    if (!open) {
-      setPhase("idle");
-      resolvedRef.current = false;
-    }
-  }, [open]);
 
   const resolveSwapOnce = () => {
     if (resolvedRef.current) {
@@ -75,7 +68,7 @@ export const HeroConflictDialog = ({
   };
 
   return (
-    <AlertDialog onOpenChange={handleOpenChange} open={open}>
+    <AlertDialog onOpenChange={handleOpenChange} open>
       <AlertDialogContent
         className='gap-0 overflow-hidden p-0 sm:max-w-2xl'
         onClick={(e) => e.stopPropagation()}>
@@ -99,6 +92,7 @@ export const HeroConflictDialog = ({
             </AlertDialogTitle>
             <AlertDialogDescription className='text-pretty text-sm'>
               {t("heroConflict.description")}
+              {gameRunning && ` ${t("heroConflict.restartNote")}`}
             </AlertDialogDescription>
           </div>
         </div>
@@ -137,10 +131,13 @@ export const HeroConflictDialog = ({
               )}>
               <SlotHeader label={t("heroConflict.switchingTo")} />
               <div className='flex-1'>
-                <ModCard mod={newMod ?? undefined} readOnly />
+                <ModCard mod={newMod} readOnly />
               </div>
             </div>
           </div>
+          <p className='mt-4 text-pretty text-muted-foreground text-sm'>
+            {t("heroConflict.keepBothHint")}
+          </p>
         </div>
 
         <div className='flex flex-col-reverse gap-3 border-t border-border/60 bg-muted/20 px-6 py-4 sm:flex-row sm:items-center sm:justify-between'>
@@ -157,7 +154,6 @@ export const HeroConflictDialog = ({
               disabled={phase === "swapping"}
               onClick={() => onResolve("enable-both")}
               size='sm'
-              title={t("heroConflict.keepBothHint")}
               type='button'
               variant='outline'>
               <TriangleAlert className='size-4 shrink-0' />

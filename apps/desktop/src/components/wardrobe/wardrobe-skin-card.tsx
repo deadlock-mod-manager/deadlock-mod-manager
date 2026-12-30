@@ -35,7 +35,7 @@ const CardBadge = ({
     return (
       <span
         className={cn(
-          "absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md px-2 font-semibold text-[11px] motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:animate-in",
+          "absolute top-3 left-3 flex h-6 items-center gap-1 rounded-md px-2 font-semibold text-xs motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:animate-in",
           timing === "close"
             ? "bg-amber-600 text-white dark:bg-amber-500 dark:text-black"
             : "bg-primary text-primary-foreground",
@@ -47,7 +47,7 @@ const CardBadge = ({
   }
   if (card.installed) {
     return (
-      <span className='absolute top-2 left-2 z-10 flex h-[22px] items-center rounded-md bg-background/85 px-2 font-semibold text-[11px] text-muted-foreground'>
+      <span className='absolute top-3 left-3 flex h-6 items-center rounded-md bg-background/85 px-2 font-semibold text-xs text-muted-foreground'>
         {t("wardrobe.installed")}
       </span>
     );
@@ -56,7 +56,7 @@ const CardBadge = ({
   return (
     <span
       className={cn(
-        "absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md px-2 font-semibold text-[11px]",
+        "absolute top-3 left-3 flex h-6 items-center gap-1 rounded-md px-2 font-semibold text-xs",
         card.selected
           ? "bg-primary text-primary-foreground"
           : "bg-background/85 text-foreground",
@@ -73,6 +73,8 @@ interface WardrobeSkinCardProps {
   card: WardrobeCard;
   onRemove?: () => void;
   onDelete?: () => void;
+  onView?: () => void;
+  isViewed?: boolean;
 }
 
 export const WardrobeSkinCard = ({
@@ -81,20 +83,24 @@ export const WardrobeSkinCard = ({
   mod,
   onRemove,
   onDelete,
+  onView,
+  isViewed,
 }: WardrobeSkinCardProps) => {
   const { hero, mode, busy, timing, choose, sources } = picker;
   const queryClient = useQueryClient();
   const props = {
     hero,
     isEquipped: card.selected,
-    inPool: false,
-    canPool: false,
+    inShuffle: false,
+    block: null,
     disabled:
       mode === "view" ||
       busy ||
       sources.isPending ||
       card.availability !== "ready",
-    onWear: () => choose(card.remoteId),
+    onActivate: () => choose(card.remoteId),
+    onView,
+    isViewed,
     badge: <CardBadge card={card} mode={mode} timing={timing} />,
   };
   if (!mod) return <DefaultSkinCard {...props} mode='wear' />;

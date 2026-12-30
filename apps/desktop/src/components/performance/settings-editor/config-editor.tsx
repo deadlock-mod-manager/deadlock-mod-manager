@@ -18,10 +18,17 @@ import {
 import { useTranslation } from "react-i18next";
 import { useStoredRequestOptions } from "@/hooks/performance/use-perf-config-list";
 import { useApplyPerfConfig } from "@/hooks/performance/use-perf-mutations";
-import { usePerfResolve } from "@/hooks/performance/use-perf-queries";
+import {
+  usePerfCatalog,
+  usePerfResolve,
+} from "@/hooks/performance/use-perf-queries";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { getErrorMessage } from "@/lib/errors";
-import { applySourceFor } from "@/lib/performance/config-list";
+import {
+  applySourceFor,
+  assignedTier,
+  buildConfigList,
+} from "@/lib/performance/config-list";
 import {
   type EditorConfigOption,
   isAppliedAs,
@@ -102,6 +109,11 @@ export const ConfigEditor = ({
     (state) => state.setPerfIncludeEngineSections,
   );
   const apply = useApplyPerfConfig();
+  const { data: catalog } = usePerfCatalog();
+  const items = useMemo(
+    () => buildConfigList(catalog, userConfigs, null),
+    [catalog, userConfigs],
+  );
 
   const { drafts, updateDraft } = useEditorDrafts();
   const saved = useStoredRequestOptions(configId);
@@ -386,6 +398,9 @@ export const ConfigEditor = ({
           </>
         }
         appliedConfigId={desired?.configId ?? null}
+        assignedTier={assignedTier(
+          items.find((item) => item.configId === configId),
+        )}
         isUpdating={
           resolve.data !== undefined &&
           (resolve.isFetching || request !== debouncedRequest)

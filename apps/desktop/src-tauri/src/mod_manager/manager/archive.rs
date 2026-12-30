@@ -1,7 +1,8 @@
 use super::ModManager;
 use crate::errors::Error;
 use crate::mod_manager::archive_extractor::ArchiveExtractor;
-use crate::mod_manager::file_tree::is_plain_vpk_name;
+use crate::mod_manager::file_tree::{ModFile, is_plain_vpk_name, source_file_name};
+use crate::mod_manager::paks;
 use crate::mod_manager::shard::ProfileBase;
 use crate::mod_manager::vpk_manager::VpkManager;
 use std::collections::HashMap;
@@ -47,6 +48,11 @@ impl ModManager {
     let mod_dir = mods_path.join(mod_id);
 
     let extracted_dir = mod_dir.join("extracted");
+    let size_of = |file: &ModFile| {
+      let source = extracted_dir.join(file.path.replace('\\', "/"));
+      let placed = || std::fs::metadata(destination_path.join(placed_name(mod_id, file))).ok();
+      Some(std::fs::metadata(source).ok().or_else(placed)?.len())
+    };
 
     if !extracted_dir.exists() {
       log::warn!("Extracted directory not found, falling back to archive extraction");
@@ -68,7 +74,8 @@ impl ModManager {
       let Some(archive_path) = archive_path else {
         // A first install deletes the archive after placing the selected VPKs
         // under this mod's prefix. Re-enabling it finds them already there.
-        if !selection_already_placed(destination_path, mod_id, file_tree)? {
+        let file_tree = paks::tidy_selection(file_tree, size_of);
+        if !selection_already_placed(destination_path, mod_id, &file_tree)? {
           return Err(Error::ModFileNotFound);
         }
         log::info!("Selected VPKs for mod {mod_id} are already placed; nothing to copy");
@@ -87,6 +94,7 @@ impl ModManager {
     } else {
       log::info!("Using already-extracted directory: {extracted_dir:?}");
     }
+    paks::tidy(&extracted_dir)?;
 
     if !destination_path.exists() {
       std::fs::create_dir_all(destination_path)?;
@@ -97,7 +105,7 @@ impl ModManager {
       &extracted_dir,
       destination_path,
       mod_id,
-      file_tree,
+      &paks::tidy_selection(file_tree, size_of),
     )?;
     record(destination_path, mod_id, prefixed_vpks)?;
 
@@ -138,7 +146,8 @@ impl ModManager {
     }
 
     let vpk_manager = VpkManager::new();
-    let prefixed_vpks = vpk_manager.copy_vpks_with_prefix(&files_dir, destination_path, mod_id)?;
+    let prefixed_vpks =
+      vpk_manager.copy_vpks_with_prefix(&files_dir, destination_path, mod_id, None)?;
 
     if prefixed_vpks.is_empty() {
       log::warn!("No VPK files found in mod files directory: {files_dir:?}");
@@ -179,9 +188,18 @@ impl ModManager {
   }
 }
 
-/// Whether every selected VPK sits in `destination`, whole, under the name
-/// `place_selected_vpks_with_prefix` gives it: the tree's name when it is a
-/// plain `.vpk` name, otherwise the source file's name.
+/// The name `place_selected_vpks_with_prefix` gives a file: the tree's name when
+/// it is a plain `.vpk` name, otherwise the source file's name.
+fn placed_name(mod_id: &str, file: &ModFile) -> String {
+  let name = if is_plain_vpk_name(&file.name) {
+    &file.name
+  } else {
+    source_file_name(file)
+  };
+  format!("{mod_id}_{name}")
+}
+
+/// Whether every selected VPK sits in `destination`, whole.
 fn selection_already_placed(
   destination: &Path,
   mod_id: &str,
@@ -197,24 +215,11 @@ fn selection_already_placed(
     return Ok(!placed.is_empty());
   }
   Ok(selected.all(|file| {
-    let name = if is_plain_vpk_name(&file.name) {
-      Some(file.name.as_str())
-    } else {
-      // Placement matches archive paths with `/` separators on every platform.
-      file
-        .path
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|name| !name.is_empty())
-    };
-    name.is_some_and(|name| {
-      let prefixed = format!("{mod_id}_{name}");
-      // A size of 0 means the tree doesn't know it.
-      placed.contains(&prefixed)
-        && (file.size == 0
-          || std::fs::metadata(destination.join(&prefixed))
-            .is_ok_and(|placed| placed.len() == file.size))
-    })
+    let name = placed_name(mod_id, file);
+    // A size of 0 means the tree doesn't know it.
+    placed.contains(&name)
+      && (file.size == 0
+        || std::fs::metadata(destination.join(&name)).is_ok_and(|placed| placed.len() == file.size))
   }))
 }
 
@@ -237,6 +242,60 @@ mod tests {
       assert!(!outside.exists());
       assert!(!game.path().join("game/citadel/outside").exists());
     }
+  }
+
+  /// A selection saved before import joined split paks lists the Mac file and
+  /// the part, with the sizes they had in the archive. A RAR can also hold them
+  /// as read-only files.
+  #[test]
+  fn a_selection_saved_by_an_older_version_places_and_reenables_a_split_pak() {
+    use crate::mod_manager::file_tree::FileTreeAnalyzer;
+    use crate::mod_manager::paks::test_paks::split_pak;
+    use std::cell::RefCell;
+
+    let mods = tempfile::tempdir().unwrap();
+    let extracted = mods.path().join("42/extracted");
+    std::fs::create_dir_all(extracted.join("Skin")).unwrap();
+    let split = split_pak(b"model");
+    for (name, contents) in [
+      ("pak09_dir.vpk", split.as_slice()),
+      ("pak09_000.vpk", b"model"),
+      ("._pak09_dir.vpk", b"mac"),
+    ] {
+      let path = extracted.join("Skin").join(name);
+      std::fs::write(&path, contents).unwrap();
+      let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+      permissions.set_readonly(true);
+      std::fs::set_permissions(&path, permissions).unwrap();
+    }
+    let saved = FileTreeAnalyzer::new()
+      .get_file_tree_from_extracted(&extracted, "mod.zip")
+      .unwrap();
+    assert_eq!(saved.total_files, 3);
+    let addons = tempfile::tempdir().unwrap();
+    let recorded = RefCell::new(Vec::new());
+    let record: RecordImport = &|_, _, placed| {
+      recorded.borrow_mut().extend(placed);
+      Ok(())
+    };
+    let copy =
+      || ModManager::copy_selected_vpks_from(mods.path(), addons.path(), "42", &saved, record);
+
+    copy().unwrap();
+    assert_eq!(*recorded.borrow(), ["42_pak09_dir.vpk"]);
+    let placed =
+      source2_model::vpk_extract::VpkArchive::open(&addons.path().join("42_pak09_dir.vpk"))
+        .unwrap();
+    assert_eq!(placed.extract_entry("data.txt").unwrap(), b"model");
+
+    // An attempt that broke off after moving the pak leaves its folder behind.
+    std::fs::create_dir_all(extracted.join("Skin")).unwrap();
+    copy().unwrap();
+    assert_eq!(recorded.borrow().len(), 2);
+
+    assert!(!extracted.exists());
+    copy().unwrap();
+    assert_eq!(recorded.borrow().len(), 2);
   }
 
   #[test]

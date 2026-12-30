@@ -288,7 +288,10 @@ const squadsRoutes = (): FixtureRoute[] => {
     json("GET", SQUADS_SYNC_ROUTES.invitations, []),
     json("POST", SQUADS_SYNC_ROUTES.lookup, { squadUsers: [] }),
     noContent("PUT", SQUADS_SYNC_ROUTES.pickUses),
-    noContent("PATCH", SQUADS_SYNC_ROUTES.sharesSkins),
+    {
+      ...noContent("PATCH", SQUADS_SYNC_ROUTES.sharesSkins),
+      captureBody: true,
+    },
     {
       method: "PUT",
       path: SQUADS_SYNC_ROUTES.loadout,

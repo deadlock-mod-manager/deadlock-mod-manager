@@ -21,6 +21,7 @@ use crate::errors::Error;
 use crate::mod_manager::Mod;
 use crate::mod_manager::ModManager;
 use crate::mod_manager::file_tree::{ModFile, ModFileTree};
+use crate::mod_manager::paks;
 use crate::mod_manager::shard::{ProfileBase, ShardIndex};
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 use crate::providers::SubmissionRef;
@@ -170,6 +171,10 @@ fn usable_files(entry: &InterchangeMod) -> (Vec<UsableFile>, Vec<String>) {
   let mut missing = Vec::new();
   let mut names = HashSet::new();
   for file in &entry.files {
+    // Exports hold these if an older version installed the mod.
+    if paks::is_mac_file(Path::new(&file.name)) {
+      continue;
+    }
     let source = PathBuf::from(&file.path);
     let Ok(stat) = fs::metadata(&source) else {
       missing.push(file.name.clone());
@@ -332,6 +337,23 @@ fn in_place_shard(
         .any(|vpk| names.iter().any(|name| name.eq_ignore_ascii_case(vpk)))
   });
   (!claimed).then_some((shard, names))
+}
+
+/// Refuses a mod with a damaged selected file, unless its files get adopted in
+/// place: the game loads those already.
+fn ensure_importable(
+  base: &ProfileBase,
+  entry: &InterchangeMod,
+  files: &[UsableFile],
+) -> Result<(), Error> {
+  let selected: Vec<&UsableFile> = files.iter().filter(|file| file.selected).collect();
+  let sources: Vec<&PathBuf> = selected.iter().map(|file| &file.source).collect();
+  paks::ensure_complete(&sources).or_else(|error| {
+    let adopted = entry.enabled
+      && ProfileVpkManifest::load(base)
+        .is_ok_and(|manifest| in_place_shard(base, &manifest, &selected).is_some());
+    if adopted { Ok(()) } else { Err(error) }
+  })
 }
 
 struct Placed {
@@ -521,11 +543,20 @@ pub fn import_into(
       results.push(ImportedMod::skipped(
         &entry.key,
         Some(mod_id),
-        if entry.files.is_empty() {
+        if missing.is_empty() {
           "the source lists no VPK files".to_string()
         } else {
           format!("VPK files not found: {}", missing.join(", "))
         },
+      ));
+      continue;
+    }
+
+    if let Err(error) = ensure_importable(&base, entry, &files) {
+      results.push(ImportedMod::failed(
+        &entry.key,
+        Some(mod_id),
+        error.to_string(),
       ));
       continue;
     }
@@ -669,8 +700,9 @@ pub fn import_into(
 
 #[cfg(test)]
 mod tests {
-  use super::super::format::{GameBananaOrigin, LocalOrigin};
+  use super::super::format::{GameBananaOrigin, InterchangeFile, LocalOrigin};
   use super::*;
+  use crate::mod_manager::paks::test_paks::pak;
 
   #[test]
   fn a_readable_temp_manifest_counts_as_imported() {
@@ -743,6 +775,44 @@ mod tests {
       files: Vec::new(),
       extensions: None,
     }
+  }
+
+  #[test]
+  fn a_damaged_file_only_blocks_an_import_that_would_place_it() {
+    let root = tempfile::tempdir().unwrap();
+    let base = ProfileBase::new(root.path().join("citadel/addons")).unwrap();
+    fs::create_dir_all(base.path()).unwrap();
+    let file = |folder: &Path, name: &str, contents: &[u8], selected| {
+      let path = folder.join(name);
+      fs::write(&path, contents).unwrap();
+      InterchangeFile {
+        name: name.into(),
+        path: path.to_string_lossy().into_owned(),
+        sha256: None,
+        size: None,
+        selected: Some(selected),
+      }
+    };
+    let check = |files: &[InterchangeFile]| {
+      let mut entry = entry(
+        InterchangeOrigin::Local(LocalOrigin::default()),
+        "local:skin",
+      );
+      entry.files = files.to_vec();
+      ensure_importable(&base, &entry, &usable_files(&entry).0)
+    };
+    let good = pak(b"skin");
+    let damaged = &good[..good.len() - 1];
+    let mut files = [
+      file(root.path(), "red_dir.vpk", &good, true),
+      file(root.path(), "._red_dir.vpk", b"mac", true),
+      file(root.path(), "blue_dir.vpk", damaged, false),
+    ];
+    check(&files).unwrap();
+    files[2].selected = Some(true);
+    assert!(matches!(check(&files), Err(Error::ModInvalid(_))));
+
+    check(&[file(&base, "pak01_dir.vpk", damaged, true)]).unwrap();
   }
 
   #[test]

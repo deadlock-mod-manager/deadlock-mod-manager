@@ -103,7 +103,11 @@ const isRetryable = (error: Error): boolean =>
 
 const readLoginStatus = (origin: string): Promise<SyncLoginStatus | null> =>
   queryClient
-    .fetchQuery({ ...syncLoginStatusQuery(origin), staleTime: 0 })
+    .fetchQuery({
+      ...syncLoginStatusQuery(origin),
+      staleTime: 0,
+      meta: { skipGlobalErrorHandler: true },
+    })
     .catch((error) => {
       logger
         .withMetadata({ origin })

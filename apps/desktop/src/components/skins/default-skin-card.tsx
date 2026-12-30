@@ -1,19 +1,17 @@
 import { useTranslation } from "react-i18next";
-import {
-  type SkinCardLook,
-  SkinCardShell,
-  type SkinCardState,
-} from "@/components/skins/skin-card-shell";
+import type {
+  SkinCardActions,
+  SkinCardState,
+} from "@/components/skins/skin-card.types";
+import { SkinCardShell } from "@/components/skins/skin-card-shell";
 import { useHeroArt } from "@/hooks/use-hero-art";
 import { heroCardImage } from "@/lib/foundry-default-skins";
 
-interface DefaultSkinCardProps extends SkinCardState, SkinCardLook {
+interface DefaultSkinCardProps extends SkinCardState, SkinCardActions {
   hero: string;
-  onWear: () => void;
-  onTogglePool?: () => void;
 }
 
-export const DefaultSkinCard = ({ hero, ...state }: DefaultSkinCardProps) => {
+export const DefaultSkinCard = ({ hero, ...card }: DefaultSkinCardProps) => {
   const { t } = useTranslation();
   const art = useHeroArt(hero);
   const portrait = heroCardImage(hero) ?? art.portrait;
@@ -21,7 +19,7 @@ export const DefaultSkinCard = ({ hero, ...state }: DefaultSkinCardProps) => {
 
   return (
     <SkinCardShell
-      {...state}
+      {...card}
       description={
         <div className='truncate'>{t("skins.defaultDescription")}</div>
       }

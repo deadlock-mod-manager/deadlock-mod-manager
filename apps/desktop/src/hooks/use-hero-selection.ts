@@ -9,6 +9,7 @@ import { changeModsInToast } from "@/lib/mods/change-mods-in-toast";
 import { groupModsByHero, type HeroModKind } from "@/lib/mods/hero-mods";
 import { nextHeroSelection } from "@/lib/mods/hero-selection";
 import { createModToast } from "@/lib/mods/mod-toast";
+import { activeSameHeroMods } from "@/lib/mods/same-hero-mods";
 import { pickToastId } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
@@ -61,7 +62,11 @@ export const useHeroSelection = (): {
         active,
         next,
         uninstall: (entry, options) => uninstall(entry, false, options),
-        install: installAction.performInstall,
+        install: (entry, options) =>
+          installAction.performInstall(entry, {
+            ...options,
+            sameHeroMods: activeSameHeroMods(entry),
+          }),
         titles: {
           working: t("skins.changing", { hero }),
           failed: t("skins.swapFailed", { hero }),
@@ -77,30 +82,24 @@ export const useHeroSelection = (): {
         return;
       }
       try {
-        // Read the store fresh so a conflicted state (several installed skins)
-        // is fully collapsed even if the rendered props were stale.
-        const state = usePersistedStore.getState();
-        const group = groupModsByHero(state.localMods, {
-          includeExtras: state.heroExtrasEnabled,
-          hidden: new Set(Object.keys(state.hiddenHeroMods)),
-        }).get(hero);
-
-        // Sounds and extras stack on top of a skin rather than replacing it,
-        // so the kinds never take each other's place.
-        const activeByKind = {
-          skin: group?.activeSkins,
-          sound: group?.activeSounds,
-          extra: group?.activeExtras,
+        // Read the store fresh, since the rendered props can be stale.
+        const activeOfKind = () => {
+          const state = usePersistedStore.getState();
+          const group = groupModsByHero(state.localMods, {
+            includeExtras: state.heroExtrasEnabled,
+            hidden: new Set(Object.keys(state.hiddenHeroMods)),
+          }).get(hero);
+          return {
+            skin: group?.activeSkins,
+            sound: group?.activeSounds,
+            extra: group?.activeExtras,
+          }[kind];
         };
-        const active = activeByKind[kind] ?? [];
-        const mode =
-          kind === "skin" && !state.multipleSkinsEnabled
-            ? "exclusive"
-            : "toggle";
+        const active = activeOfKind() ?? [];
         const mod = target ?? active[0];
         if (!mod) return;
 
-        const next = nextHeroSelection(active, target, mode);
+        const next = nextHeroSelection(active, target);
         const isOn = next.some((entry) => entry.remoteId === mod.remoteId);
         const modToast = createModToast(
           pickToastId(hero),
@@ -109,10 +108,15 @@ export const useHeroSelection = (): {
         );
         const result = await change(hero, mod, active, next, modToast);
         if (result !== "applied") return;
+        if (kind === "skin") {
+          const state = usePersistedStore.getState();
+          state.dropOwnSkins(state.activeProfileId, hero);
+        }
 
         const doneTitle = () => {
           if (!target) return t("skins.wearsDefault", { hero });
-          if (mode === "exclusive") {
+          // Swapping in the conflict dialog can have taken the others off.
+          if (kind === "skin" && isOn && activeOfKind()?.length === 1) {
             return t("skins.nowWears", { hero, mod: mod.name });
           }
           return t(isOn ? "mods.turnedOn" : "mods.turnedOff", {

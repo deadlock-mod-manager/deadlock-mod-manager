@@ -11,11 +11,11 @@ export const exists = (file: string) =>
 
 export const applyPreset = (presetId: string) =>
   step(`apply ${presetId}`, async () => {
-    const card = await $(`article[data-config-id="preset:${presetId}"]`);
-    const apply = await card.$("button*=Apply");
+    const row = await $(`[data-config-id="preset:${presetId}"]`);
+    const apply = await row.$("button*=Apply");
     await reveal(apply);
     await apply.click();
-    await expect(card).toHaveText(expect.stringContaining("Applied"));
+    await expect(row).toHaveText(expect.stringContaining("Applied"));
   });
 
 /** Applies pending changes to the chosen config, from any tab. */

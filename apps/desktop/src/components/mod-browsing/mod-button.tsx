@@ -18,17 +18,13 @@ import {
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useHover } from "@uidotdev/usehooks";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GrInstallOption } from "react-icons/gr";
 import { RiErrorWarningLine } from "react-icons/ri";
 import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog";
 import { OpenInPerformanceButton } from "@/components/mod-browsing/config-listing";
 import { MultiFileDownloadDialog } from "@/components/downloads/multi-file-download-dialog";
-import {
-  HeroConflictDialog,
-  type HeroConflictResolution,
-} from "@/components/mod-browsing/hero-conflict-dialog";
 import ErrorBoundary from "@/components/shared/error-boundary";
 import { useGridAction } from "@/components/shared/virtual-grid-cell";
 import { useConfigListing } from "@/hooks/performance/use-config-listing";
@@ -43,15 +39,12 @@ import {
 import useUninstall from "@/hooks/use-uninstall";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
-import { changeModsInToast } from "@/lib/mods/change-mods-in-toast";
-import { resolveLocalModHero } from "@/lib/mods/hero-resolution";
-import { createModToast } from "@/lib/mods/mod-toast";
-import { pickToastId } from "@/lib/squads/wardrobe";
+import { activeSameHeroMods } from "@/lib/mods/same-hero-mods";
 import { usePersistedStore } from "@/lib/store";
 import { nativeModDownloads } from "@/lib/mod-sources";
 import { findLocalMod } from "@/lib/store/selectors";
 import { cn } from "@/lib/utils";
-import { type LocalMod, ModStatus } from "@/types/mods";
+import { ModStatus } from "@/types/mods";
 
 interface ModButtonProps {
   remoteMod: ModDto | undefined;
@@ -154,9 +147,6 @@ const InstallModButton = ({
   refuseIfGameRunning = false,
 }: ModButtonProps) => {
   const { t } = useTranslation();
-  const heroConflictWarningEnabled = usePersistedStore(
-    (state) => state.settings["hero-conflict-warning"]?.enabled ?? true,
-  );
 
   const queryClient = useQueryClient();
   // Every catalog card renders this button, so the file list is fetched on
@@ -202,38 +192,10 @@ const InstallModButton = ({
   const removeMod = usePersistedStore((state) => state.removeMod);
   const [ref, hovering] = useHover();
   const [isActionInProgress, setIsActionInProgress] = useState(false);
-  const [heroConflict, setHeroConflict] = useState<{
-    heroName: string;
-    currentMod: LocalMod;
-    newMod: LocalMod;
-  } | null>(null);
-  const heroConflictResolverRef = useRef<
-    ((resolution: HeroConflictResolution) => void) | null
-  >(null);
   // Every catalog and library card renders this button, so its dialogs mount
   // only once they are first opened.
   const fileSelectorOpened = useHasOpened(showFileSelector);
   const downloadDialogOpened = useHasOpened(isDialogOpen);
-  const heroConflictOpened = useHasOpened(heroConflict !== null);
-
-  const askHeroConflict = useCallback(
-    (heroName: string, currentMod: LocalMod, newMod: LocalMod) =>
-      new Promise<HeroConflictResolution>((resolve) => {
-        heroConflictResolverRef.current = resolve;
-        setHeroConflict({ heroName, currentMod, newMod });
-      }),
-    [],
-  );
-
-  const handleHeroConflictResolve = useCallback(
-    (resolution: HeroConflictResolution) => {
-      const resolver = heroConflictResolverRef.current;
-      heroConflictResolverRef.current = null;
-      setHeroConflict(null);
-      resolver?.(resolution);
-    },
-    [],
-  );
 
   const fetchAvailableFiles = useCallback(async () => {
     if (!remoteMod?.remoteId || remoteMod.downloadable === false) {
@@ -244,35 +206,6 @@ const InstallModButton = ({
     );
     return result.downloads;
   }, [queryClient, remoteMod?.remoteId, remoteMod?.downloadable]);
-
-  const swapMods = useCallback(
-    async (hero: string, current: LocalMod, replacement: LocalMod) => {
-      const modToast = createModToast(pickToastId(hero), replacement);
-      const result = await changeModsInToast({
-        modToast,
-        mod: replacement,
-        active: [current],
-        next: [replacement],
-        uninstall: (mod, options) => uninstall(mod, false, options),
-        install: (mod, options) =>
-          performInstall(mod, {
-            entryPoint: analyticsEntryPoint,
-            refuseIfGameRunning,
-            ...options,
-          }),
-        titles: {
-          working: t("skins.changing", { hero }),
-          failed: t("skins.swapFailed", { hero }),
-        },
-        t,
-      });
-      if (result !== "applied") return;
-      modToast.succeeded(t("mods.turnedOn", { mod: replacement.name }), {
-        description: t("mods.turnedOff", { mod: current.name }),
-      });
-    },
-    [uninstall, performInstall, analyticsEntryPoint, refuseIfGameRunning, t],
-  );
 
   const performAction = useCallback(async () => {
     if (isActionInProgress) {
@@ -291,43 +224,13 @@ const InstallModButton = ({
           }
           break;
         case ModStatus.Downloaded:
-        case ModStatus.FailedToInstall: {
-          const resolvedHero = resolveLocalModHero(localMod).hero;
-          let keepBothWith: string[] | undefined;
-          if (resolvedHero && heroConflictWarningEnabled) {
-            // Read at click time: subscribing to the whole library would
-            // re-render every card's button on any mod change.
-            const conflictingMod = usePersistedStore
-              .getState()
-              .localMods.find(
-                (m) =>
-                  m.remoteId !== localMod.remoteId &&
-                  m.status === ModStatus.Installed &&
-                  resolveLocalModHero(m).hero === resolvedHero,
-              );
-            if (conflictingMod) {
-              const resolution = await askHeroConflict(
-                resolvedHero,
-                conflictingMod,
-                localMod,
-              );
-              if (resolution === "cancel") {
-                break;
-              }
-              if (resolution === "swap") {
-                await swapMods(resolvedHero, conflictingMod, localMod);
-                break;
-              }
-              keepBothWith = [conflictingMod.remoteId];
-            }
-          }
+        case ModStatus.FailedToInstall:
           await performInstall(localMod, {
             entryPoint: analyticsEntryPoint,
-            keepBothWith,
+            sameHeroMods: activeSameHeroMods(localMod),
             refuseIfGameRunning,
           });
           break;
-        }
         case ModStatus.Installed:
           await uninstall(localMod, false);
           break;
@@ -348,15 +251,12 @@ const InstallModButton = ({
   }, [
     isActionInProgress,
     localMod,
-    heroConflictWarningEnabled,
     download,
     onAdd,
     fetchAvailableFiles,
     retryDownload,
     uninstall,
-    swapMods,
     removeMod,
-    askHeroConflict,
     performInstall,
     analyticsEntryPoint,
     refuseIfGameRunning,
@@ -577,16 +477,6 @@ const InstallModButton = ({
             }
             onClose={closeDialog}
             onDownload={downloadSelectedFiles}
-          />
-        )}
-
-        {heroConflictOpened && (
-          <HeroConflictDialog
-            currentMod={heroConflict?.currentMod ?? null}
-            heroName={heroConflict?.heroName ?? ""}
-            newMod={heroConflict?.newMod ?? null}
-            onResolve={handleHeroConflictResolve}
-            open={heroConflict !== null}
           />
         )}
       </div>

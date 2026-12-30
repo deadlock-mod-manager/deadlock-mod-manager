@@ -79,10 +79,15 @@ export const describeCrash = (
   { report, decision }: CrashCheckPrompt,
 ) => {
   const likelyChange = decision.changes.at(0);
+  const suspect = report.crashSuspect;
   return {
     title: t("launchHealth.toast.title", {
       duration: formatUptime(t, report.uptimeSecs ?? 0),
     }),
-    description: likelyChange && summarizeChange(t, likelyChange),
+    description: suspect?.evidence
+      ? t("launchHealth.toast.provenCause", {
+          name: suspect.modName ?? suspect.vpk,
+        })
+      : likelyChange && summarizeChange(t, likelyChange),
   };
 };

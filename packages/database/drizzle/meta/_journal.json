@@ -540,6 +540,13 @@
       "when": 1797790058101,
       "tag": "0076_account_one_steam_discord_per_user",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798216841384,
+      "tag": "0077_report_identity_reporter_unique",
+      "breakpoints": true
     }
   ]
 }
