@@ -436,17 +436,23 @@ impl ModManager {
       return Ok(profiles);
     }
     let prefix = format!("{mod_id}_");
-    let mut pending = vec![(root.path().to_owned(), true)];
-    while let Some((path, descend)) = pending.pop() {
+    let mut pending = vec![root.path().to_owned()];
+    // Links wait until real folders are read, so an alias inside the addons
+    // folder can't replace the path its profile is registered under.
+    let mut linked = Vec::new();
+    let mut visited = HashSet::new();
+    while let Some(path) = pending.pop().or_else(|| linked.pop()) {
+      if !visited.insert(path.canonicalize()?) {
+        continue;
+      }
       let mut has_prefixed_file = false;
       for entry in std::fs::read_dir(&path)? {
         let entry = entry?;
         let kind = entry.file_type()?;
-        if descend && kind.is_dir() {
-          pending.push((entry.path(), true));
-        } else if descend && kind.is_symlink() && std::fs::metadata(entry.path())?.is_dir() {
-          // A linked profile can own a manifest, but following its children can loop.
-          pending.push((entry.path(), false));
+        if kind.is_dir() {
+          pending.push(entry.path());
+        } else if kind.is_symlink() && std::fs::metadata(entry.path())?.is_dir() {
+          linked.push(entry.path());
         } else if entry
           .file_name()
           .to_str()

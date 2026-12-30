@@ -1882,7 +1882,6 @@ mod tests {
     assert!(saved.is_dir());
   }
 
-  #[cfg(unix)]
   #[test]
   fn skin_set_profiles_checks_linked_profiles_without_following_a_cycle() {
     let game = game_dir();
@@ -1891,14 +1890,25 @@ mod tests {
     let base = manager.get_addons_path(None).unwrap();
     let linked = tempfile::tempdir().unwrap();
     fs::create_dir_all(base.path()).unwrap();
-    std::os::unix::fs::symlink(linked.path(), base.join("profile_link")).unwrap();
-    std::os::unix::fs::symlink(base.path(), linked.path().join("cycle")).unwrap();
+    let nested = linked.path().join("nested");
+    fs::create_dir(&nested).unwrap();
+    let files = FileSystemHelper::new();
+    files
+      .create_directory_symlink(linked.path(), &base.join("profile_link"))
+      .unwrap();
+    files
+      .create_directory_symlink(base.path(), &linked.path().join("cycle"))
+      .unwrap();
     let mut manifest = ProfileVpkManifest::default();
     manifest.mark_disabled(id, vec![format!("{id}_skin.vpk")], vec![]);
     manifest.save(linked.path()).unwrap();
+    manifest.save(&nested).unwrap();
     assert_eq!(
       manager.skin_set_profiles(id).unwrap(),
-      vec![Some("profile_link".into())]
+      vec![
+        Some("profile_link".into()),
+        Some("profile_link/nested".into())
+      ]
     );
   }
 

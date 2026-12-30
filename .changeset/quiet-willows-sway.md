@@ -2,4 +2,4 @@
 "@deadlock-mods/desktop": patch
 ---
 
-Keep cloth simulation data separate for each skin in a live skin set
+Support live cloth for eligible skins in a live skin set, with rigid cloth as a fallback

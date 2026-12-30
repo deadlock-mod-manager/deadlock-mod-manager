@@ -17,6 +17,7 @@ import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
 import { skinSetBuildKey, skinSetModId } from "@/lib/mods/skin-set";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
+import type { ProfileId } from "@/types/profiles";
 import type { SkinSetBuildResult } from "@/types/generated/SkinSetBuildResult";
 import type { SkinSetCandidate } from "@/types/generated/SkinSetCandidate";
 import type { SkinSetConfig } from "@/types/generated/SkinSetConfig";
@@ -40,6 +41,12 @@ const getSetInstallState = (
   return isInstalledModWithVpks(mod) ? "installed" : "disabled";
 };
 
+interface SkinSetInstallation {
+  profileId: ProfileId;
+  built: SkinSetBuildResult;
+  overriding: string[];
+}
+
 const emptySet = (defaultLabel: string): SkinSetConfig => ({
   id: "",
   name: "",
@@ -59,8 +66,15 @@ export const SkinSetsPanel = () => {
     (state) => state.getActiveProfile()?.folderName ?? null,
   );
   const [draft, setDraft] = useState(() => emptySet(t("skinSets.defaultSkin")));
-  const [result, setResult] = useState<SkinSetBuildResult | null>(null);
-  const [overriding, setOverriding] = useState<string[]>([]);
+  const activeProfileId = usePersistedStore((state) => state.activeProfileId);
+  // Changing a mutation's key resets it, so this stays put when a new set's
+  // first build assigns its ID.
+  const [buildId, setBuildId] = useState(draft.id);
+  const [installation, setInstallation] = useState<SkinSetInstallation | null>(
+    null,
+  );
+  const shownInstallation =
+    installation?.profileId === activeProfileId ? installation : null;
 
   const candidates = useQuery({
     queryKey: ["skin-set-candidates", profileFolder],
@@ -84,9 +98,9 @@ export const SkinSetsPanel = () => {
   };
 
   const build = useMutation({
-    mutationKey: skinSetBuildKey(skinSetModId(draft.id)),
+    mutationKey: skinSetBuildKey(skinSetModId(buildId)),
     mutationFn: async () => {
-      setResult(null);
+      setInstallation(null);
       const target = captureActiveProfileTarget();
       const built = await invoke<SkinSetBuildResult>("build_skin_set", {
         config: draft,
@@ -103,16 +117,26 @@ export const SkinSetsPanel = () => {
       return { built, installed, target };
     },
     onSuccess: async ({ built, installed, target }) => {
-      setResult(installed ? built : null);
-      const donors = built.config.skins.flatMap((slot) =>
-        slot.modId ? [slot.modId] : [],
-      );
-      setOverriding(
-        installed ? await enabledSkinMods(donors, target.profileFolder) : [],
-      );
+      if (installed) {
+        const donors = built.config.skins.flatMap((slot) =>
+          slot.modId ? [slot.modId] : [],
+        );
+        setInstallation({
+          profileId: target.profileId,
+          built,
+          overriding: await enabledSkinMods(donors, target.profileFolder),
+        });
+      }
       await client.invalidateQueries({ queryKey: ["skin-sets"] });
     },
   });
+
+  const openSet = (set: SkinSetConfig) => {
+    setDraft(set);
+    setBuildId(set.id);
+    setInstallation(null);
+    build.reset();
+  };
 
   const removeSet = useMutation({
     mutationKey: ["skin-set", "delete"],
@@ -133,9 +157,7 @@ export const SkinSetsPanel = () => {
       ),
     onSuccess: async (removed) => {
       if (!removed) return;
-      setDraft(emptySet(t("skinSets.defaultSkin")));
-      setResult(null);
-      setOverriding([]);
+      openSet(emptySet(t("skinSets.defaultSkin")));
       await client.invalidateQueries({ queryKey: ["skin-sets"] });
     },
   });
@@ -167,11 +189,7 @@ export const SkinSetsPanel = () => {
             variant='outline'
             size='sm'
             disabled={busy}
-            onClick={() => {
-              setDraft(emptySet(t("skinSets.defaultSkin")));
-              setResult(null);
-              setOverriding([]);
-            }}>
+            onClick={() => openSet(emptySet(t("skinSets.defaultSkin")))}>
             <PlusIcon />
             {t("skinSets.newSet")}
           </Button>
@@ -185,11 +203,7 @@ export const SkinSetsPanel = () => {
                 className='justify-between gap-2'
                 disabled={busy}
                 title={set.name}
-                onClick={() => {
-                  setDraft(set);
-                  setResult(null);
-                  setOverriding([]);
-                }}>
+                onClick={() => openSet(set)}>
                 <span className='flex min-w-0 items-center gap-2'>
                   <span
                     aria-hidden
@@ -234,24 +248,30 @@ export const SkinSetsPanel = () => {
             </p>
           ) : null}
 
-          {result ? (
+          {shownInstallation ? (
             <div className='rounded-md border bg-muted/40 p-3 text-sm'>
               <p className='font-medium'>
                 {t("skinSets.built", {
-                  name: result.config.name,
-                  count: result.config.skins.length,
+                  name: shownInstallation.built.config.name,
+                  count: shownInstallation.built.config.skins.length,
                 })}
               </p>
               <p className='text-muted-foreground'>
                 {t("skinSets.builtDetail", {
-                  size: (result.sizeBytes / 1024 / 1024).toFixed(1),
-                  clips: result.clips,
+                  size: (
+                    shownInstallation.built.sizeBytes /
+                    1024 /
+                    1024
+                  ).toFixed(1),
+                  clips: shownInstallation.built.clips,
                 })}
               </p>
-              {overriding.length ? (
+              {shownInstallation.overriding.length ? (
                 <p className='mt-1 text-amber-500'>
                   {t("skinSets.disableIncluded", {
-                    mods: overriding.map((id) => modName(id) ?? id).join(", "),
+                    mods: shownInstallation.overriding
+                      .map((id) => modName(id) ?? id)
+                      .join(", "),
                   })}
                 </p>
               ) : null}

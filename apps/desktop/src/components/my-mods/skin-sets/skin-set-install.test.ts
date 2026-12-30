@@ -86,7 +86,7 @@ mock.module("@/lib/game-guard", () => ({
   invokeGuarded: handleInvoke,
 }));
 
-const { checkSkinSetRemoval, skinSetBuildKey } =
+const { checkSkinSetRemoval, skinSetBuildKey, skinSetModId } =
   await import("@/lib/mods/skin-set");
 const { placeholderModFromManifest } =
   await import("@/lib/store/utils/manifest-install-state");
@@ -214,6 +214,23 @@ describe("skin-set-install", () => {
     pending.resolve();
     await done;
     expect(() => checkSkinSetRemoval(client, id)).not.toThrow();
+    client.clear();
+  });
+
+  it("protects every set while a new one is built and assigned an ID", async () => {
+    const client = new QueryClient();
+    const pending = Promise.withResolvers<void>();
+    const observer = new MutationObserver(client, {
+      mutationKey: skinSetBuildKey(skinSetModId("")),
+      mutationFn: () => pending.promise,
+    });
+    const done = observer.mutate();
+    expect(() => checkSkinSetRemoval(client, "local-skinset-abc")).toThrow();
+    pending.resolve();
+    await done;
+    expect(() =>
+      checkSkinSetRemoval(client, "local-skinset-abc"),
+    ).not.toThrow();
     client.clear();
   });
 

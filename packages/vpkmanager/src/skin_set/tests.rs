@@ -57,7 +57,6 @@ fn bone_map_rejects_cycles_oob_and_mismatched_parents() {
 fn unsampled_gates_show_only_the_first_skin() {
     let document = |root| Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root,
     };
     let vector = |values: &[f64]| {
@@ -175,7 +174,6 @@ fn graph_fixture() -> Vec<u8> {
     ]);
     let data = kv::encode(&Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root,
     })
     .unwrap();
@@ -357,7 +355,6 @@ fn material_fixture(name: &str, texture: &str) -> Vec<u8> {
     ]);
     let data = kv::encode(&Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root,
     })
     .unwrap();
@@ -569,7 +566,6 @@ fn minimal_model_bytes(
     )]);
     let mdat_bytes = kv::encode(&Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root: mdat_root,
     })
     .unwrap();
@@ -596,13 +592,11 @@ fn minimal_model_bytes(
     ]);
     let ctrl_bytes = kv::encode(&Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root: ctrl_root,
     })
     .unwrap();
     let data_bytes = kv::encode(&Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root: data_root,
     })
     .unwrap();
@@ -650,7 +644,6 @@ fn malformed_donor_palette_and_bone_spheres_return_errors_instead_of_panicking()
 fn cloth_anchors_follow_phys_rods_and_exclude_limb_extremities() {
     let document = |root| Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root,
     };
     let vec3_array = |positions: &[[f64; 3]]| {
@@ -787,7 +780,6 @@ fn child_graph_keeps_root_graph_free_of_custom_clips() {
     ]);
     let root_doc = Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root: kv::object(vec![
             (
                 "m_skeleton",
@@ -924,7 +916,6 @@ fn live_cloth_rebinds_single_skin_and_merges_two_skins() {
     }
     let phys_doc = Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root: kv::object(vec![(
             "m_pFeModel",
             kv::object(vec![
@@ -1077,7 +1068,6 @@ fn merge_cloth_fixture(names: &[&str], mut fields: Vec<(&str, Node)>) -> Node {
     ]);
     let doc = Document {
         format: Format([0; 16]),
-        strings: Vec::new(),
         root: kv::object(vec![("m_pFeModel", kv::object(fields))]),
     };
     let merged = super::cloth::build_phys(&kv::encode(&doc).unwrap(), &[], &[0, 1]).unwrap();

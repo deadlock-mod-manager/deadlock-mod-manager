@@ -10,8 +10,7 @@
 //! loaded but never animated. A [`Document`] keeps every node's exact tag,
 //! flag, and typed-array framing, and [`encode_v5`] lays it back out
 //! lane-for-lane the way the reader consumes it, LZ4-compressed like Valve's
-//! own files. Against every KV3 block in pak01 the decompressed buffers and
-//! header come out byte-identical to Valve's.
+//! own files. The string table is rebuilt in the order the strings are written.
 //!
 //! [`encode_v5_like`] bridges the two: it encodes an edited `Value` tree while
 //! borrowing each node's wire shape from a template document by path, so an
@@ -32,9 +31,6 @@ const HEADER_LEN: usize = 120;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
     pub format: Format,
-    /// The string table in its original order. Re-encoding keeps every existing
-    /// id stable and appends new strings.
-    pub strings: Vec<String>,
     pub root: Node,
 }
 
@@ -142,7 +138,7 @@ fn hint_of(n: &Node) -> (u8, Option<u8>, &Val) {
 }
 
 /// Encode an edited [`Value`] tree as KV3 v5, taking each node's wire shape
-/// (numeric width, typed-array framing, value flags, string-table order) from
+/// (numeric width, typed-array framing, value flags) from
 /// `template` wherever the paths line up. Object members match by key, array
 /// elements by index, and elements past the template's end borrow the shape
 /// of its last element. Nodes with no template counterpart get Valve-like
@@ -155,7 +151,6 @@ pub fn encode_v5_like(value: &Value, template: &Document) -> Result<Vec<u8>, Dec
     let root = shape(value, Some(hint_of(&template.root)));
     encode_v5(&Document {
         format: template.format,
-        strings: template.strings.clone(),
         root,
     })
 }
@@ -481,20 +476,15 @@ struct Enc {
 }
 
 impl Enc {
-    fn new(strings: &[String]) -> Self {
-        let mut ids = HashMap::new();
-        for (i, s) in strings.iter().enumerate() {
-            ids.entry(s.clone())
-                .or_insert(i32::try_from(i).expect("string table overflow"));
-        }
+    fn new() -> Self {
         Self {
             main: Lanes::default(),
             aux: Lanes::default(),
             object_lengths: Vec::new(),
             types: Vec::new(),
             blobs: Vec::new(),
-            strings: strings.to_vec(),
-            ids,
+            strings: Vec::new(),
+            ids: HashMap::new(),
             in_aux: false,
             nodes: 0,
             arrays: 0,
@@ -504,7 +494,7 @@ impl Enc {
     }
 
     fn string_id(&mut self, s: &str) -> Result<i32, DecodeError> {
-        if s.is_empty() && !self.ids.contains_key(s) {
+        if s.is_empty() {
             return Ok(-1);
         }
         if let Some(&id) = self.ids.get(s) {
@@ -652,7 +642,7 @@ impl Enc {
 /// Fails when a node's payload does not match its tag, or a count or size
 /// overflows its wire field.
 pub fn encode_v5(doc: &Document) -> Result<Vec<u8>, DecodeError> {
-    let mut enc = Enc::new(&doc.strings);
+    let mut enc = Enc::new();
     enc.write_node(&doc.root)?;
 
     // buf1 (auxiliary): [strings + aux b1][b2][string count + aux b4][b8].
@@ -794,7 +784,6 @@ pub fn decode_document(data: &[u8]) -> Result<Document, DecodeError> {
     let (value, encoding) = super::decode_preserving(data)?;
     Ok(Document {
         format: Format::from_payload(data)?,
-        strings: Vec::new(),
         root: node_from_encoding(&value, Some(&encoding)),
     })
 }
@@ -807,7 +796,6 @@ pub fn encode_preserving_v5(
 ) -> Result<Vec<u8>, DecodeError> {
     encode_v5(&Document {
         format: *format,
-        strings: Vec::new(),
         root: node_from_encoding(value, Some(encoding)),
     })
 }

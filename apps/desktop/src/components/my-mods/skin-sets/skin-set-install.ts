@@ -123,7 +123,7 @@ export async function installSkinSet(
       .localMods.find((item) => item.remoteId === build.modId);
     if (!mod)
       throw new RuntimeError(
-        `Skin set ${build.modId} is missing from the library`,
+        i18n.t("skinSets.missingFromLibrary", { name: build.config.name }),
       );
     installed = (await enableMod({ mod, profileFolder })) !== null;
     await usePersistedStore.getState().restoreModsFromManifest();
