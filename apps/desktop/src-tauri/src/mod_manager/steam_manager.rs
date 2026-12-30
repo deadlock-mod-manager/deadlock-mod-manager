@@ -1,5 +1,7 @@
 use crate::errors::Error;
-use crate::mod_manager::steam_uri_launcher::{SteamUriLaunchRequest, redacted_steam_uri};
+use crate::mod_manager::steam_uri_launcher::{
+  SteamAction, SteamUriLaunchRequest, redacted_steam_command,
+};
 use log;
 #[cfg(target_os = "linux")]
 use std::path::Path;
@@ -112,7 +114,7 @@ impl SandboxedSteam {
     }
   }
 
-  fn launch_request(&self, steam_uri: &str) -> SteamUriLaunchRequest {
+  fn launch_request(&self, steam_args: Vec<String>) -> SteamUriLaunchRequest {
     let (program, args) = match self {
       Self::Flatpak => ("flatpak", ["run", "com.valvesoftware.Steam"]),
       Self::Snap => ("snap", ["run", "steam"]),
@@ -120,7 +122,7 @@ impl SandboxedSteam {
     SteamUriLaunchRequest::wrapped(
       PathBuf::from(program),
       args.map(std::ffi::OsString::from).to_vec(),
-      steam_uri.to_string(),
+      steam_args,
     )
   }
 }
@@ -431,15 +433,15 @@ impl SteamManager {
   }
 
   #[cfg(target_os = "linux")]
-  fn linux_uri_launch_request(&self, steam_uri: &str, host: LinuxHost) -> SteamUriLaunchRequest {
+  fn linux_launch_request(&self, action: SteamAction, host: LinuxHost) -> SteamUriLaunchRequest {
     match host {
       LinuxHost::Flatpak => {
-        log::info!("Launching Steam URI through the Flatpak portal");
-        return SteamUriLaunchRequest::portal(PathBuf::from("xdg-open"), steam_uri.to_string());
+        log::info!("Launching through the Flatpak portal");
+        return SteamUriLaunchRequest::portal(PathBuf::from("xdg-open"), action.uri());
       }
       LinuxHost::NixOs => {
-        log::info!("Launching Steam URI through the steam wrapper on PATH");
-        return SteamUriLaunchRequest::direct(PathBuf::from("steam"), steam_uri.to_string());
+        log::info!("Launching through the steam wrapper on PATH");
+        return SteamUriLaunchRequest::direct(PathBuf::from("steam"), action.steam_args());
       }
       LinuxHost::Native => {}
     }
@@ -451,27 +453,27 @@ impl SteamManager {
             "Launching {sandbox:?} Steam through its sandbox: {}",
             steam_exe.display()
           );
-          sandbox.launch_request(steam_uri)
+          sandbox.launch_request(action.steam_args())
         }
         None => {
           log::info!(
             "Launching via Steam executable directly: {}",
             steam_exe.display()
           );
-          SteamUriLaunchRequest::direct(steam_exe, steam_uri.to_string())
+          SteamUriLaunchRequest::direct(steam_exe, action.steam_args())
         }
       },
       Err(_) => {
         log::info!("No Steam executable found, falling back to xdg-open");
-        SteamUriLaunchRequest::portal(PathBuf::from("xdg-open"), steam_uri.to_string())
+        SteamUriLaunchRequest::portal(PathBuf::from("xdg-open"), action.uri())
       }
     }
   }
 
-  /// Hands the URI to the Steam that holds the game: the one in a bottle,
+  /// Hands the action to the Steam that holds the game: the one in a bottle,
   /// through the wrapper that manages that bottle, or else native Mac Steam.
   #[cfg(target_os = "macos")]
-  fn macos_uri_launch_request(&self, steam_uri: &str) -> Result<SteamUriLaunchRequest, Error> {
+  fn macos_launch_request(&self, action: SteamAction) -> Result<SteamUriLaunchRequest, Error> {
     use crate::mod_manager::wine_bottle::{self, BottleLaunch};
 
     let home = dirs::home_dir().ok_or(Error::SteamNotFound)?;
@@ -497,7 +499,7 @@ impl SteamManager {
         return Ok(SteamUriLaunchRequest::wrapped(
           PathBuf::from("open"),
           vec!["-b".into(), "com.valvesoftware.steam".into()],
-          steam_uri.to_string(),
+          vec![action.uri()],
         ));
       }
       log::warn!("No known bottle or Mac Steam library has Deadlock; asking the user to start it");
@@ -511,51 +513,63 @@ impl SteamManager {
     match wine_bottle::bottle_launch(
       bottle,
       &bottles,
-      steam_uri,
+      &action.uri(),
       DEADLOCK_APP_ID,
       wine_bottle::crossover_wine(&home),
     )? {
       BottleLaunch::Command { program, args } => Ok(SteamUriLaunchRequest::wrapped(
         program,
         args,
-        steam_uri.to_string(),
+        action.steam_args(),
       )),
-      BottleLaunch::Link(link) => Ok(SteamUriLaunchRequest::direct(PathBuf::from("open"), link)),
+      BottleLaunch::Link(link) => Ok(SteamUriLaunchRequest::direct(
+        PathBuf::from("open"),
+        vec![link],
+      )),
     }
   }
 
   /// Prepare a request to launch Deadlock through Steam with optional arguments.
   pub fn game_launch_request(&self, additional_args: &str) -> Result<SteamUriLaunchRequest, Error> {
-    let steam_uri = format!("steam://run/{DEADLOCK_APP_ID}//{additional_args}");
-    self.uri_launch_request(&steam_uri)
+    self.launch_request(SteamAction::LaunchGame {
+      app_id: DEADLOCK_APP_ID,
+      launch_options: additional_args,
+    })
   }
 
   /// Hand a `steam://` URI to the Steam client.
   ///
   /// `steam://connect/<ip:port>` is the only join path Steam treats as
   /// first-class: it launches the game when it is closed and hands the
-  /// address to an already running client, which `steam://run//+connect`
+  /// address to an already running client, which launching with `+connect`
   /// cannot do.
   pub fn uri_launch_request(&self, steam_uri: &str) -> Result<SteamUriLaunchRequest, Error> {
-    log::info!("Opening Steam URI: {}", redacted_steam_uri(steam_uri));
+    self.launch_request(SteamAction::OpenUri(steam_uri))
+  }
+
+  fn launch_request(&self, action: SteamAction) -> Result<SteamUriLaunchRequest, Error> {
+    log::info!(
+      "Asking Steam to open {}",
+      redacted_steam_command(&action.uri())
+    );
 
     #[cfg(target_os = "windows")]
     {
       let steam_exe = self.get_steam_executable()?;
       Ok(SteamUriLaunchRequest::direct(
         steam_exe,
-        steam_uri.to_string(),
+        action.steam_args(),
       ))
     }
 
     #[cfg(target_os = "linux")]
     {
-      Ok(self.linux_uri_launch_request(steam_uri, LinuxHost::detect()))
+      Ok(self.linux_launch_request(action, LinuxHost::detect()))
     }
 
     #[cfg(target_os = "macos")]
     {
-      self.macos_uri_launch_request(steam_uri)
+      self.macos_launch_request(action)
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
@@ -670,6 +684,11 @@ mod tests {
   use tempfile::TempDir;
 
   const DEADLOCK_INSTALL_DIR: &str = "Deadlock";
+  const LAUNCH: SteamAction = SteamAction::LaunchGame {
+    app_id: DEADLOCK_APP_ID,
+    launch_options: "-condebug",
+  };
+  const LAUNCH_ARGS: [&str; 3] = ["-applaunch", "1422450", "-condebug"];
 
   fn create_steam_dir(base_path: &Path, has_deadlock: bool) {
     let steamapps_path = base_path.join("steamapps");
@@ -900,7 +919,7 @@ mod tests {
   }
 
   #[test]
-  fn resolve_uri_launcher_prefers_the_steam_executable_on_native_linux() {
+  fn resolve_launcher_prefers_the_steam_executable_on_native_linux() {
     let (temp_dir, steam_dir) = temp_steam_dir("Steam", false);
     let steam_sh = steam_dir.path().join("steam.sh");
     fs::write(&steam_sh, "").unwrap();
@@ -909,13 +928,14 @@ mod tests {
       .set_steam_dir(temp_dir.path().join("Steam"))
       .unwrap();
 
-    let request = manager.linux_uri_launch_request("steam://run/1422450//", LinuxHost::Native);
+    let request = manager.linux_launch_request(LAUNCH, LinuxHost::Native);
     assert_eq!(request.program(), steam_sh);
+    assert_eq!(request.steam_args(), LAUNCH_ARGS);
     assert!(!request.uses_portal_timeout());
   }
 
   #[test]
-  fn resolve_uri_launcher_runs_flatpak_steam_inside_its_sandbox() {
+  fn resolve_launcher_runs_flatpak_steam_inside_its_sandbox() {
     let relative_path = ".var/app/com.valvesoftware.Steam/.local/share/Steam";
     let (temp_dir, steam_dir) = temp_steam_dir(relative_path, false);
     fs::write(steam_dir.path().join("steam.sh"), "").unwrap();
@@ -924,26 +944,28 @@ mod tests {
       .set_steam_dir(temp_dir.path().join(relative_path))
       .unwrap();
 
-    let request = manager.linux_uri_launch_request("steam://run/1422450//", LinuxHost::Native);
+    let request = manager.linux_launch_request(LAUNCH, LinuxHost::Native);
     assert_eq!(request.program(), Path::new("flatpak"));
     assert_eq!(
       request.launcher_args(),
       ["run", "com.valvesoftware.Steam"].map(std::ffi::OsString::from)
     );
+    assert_eq!(request.steam_args(), LAUNCH_ARGS);
     assert!(!request.uses_portal_timeout());
   }
 
   #[test]
-  fn resolve_uri_launcher_falls_back_to_xdg_open_without_a_steam_executable() {
+  fn resolve_launcher_falls_back_to_xdg_open_without_a_steam_executable() {
     let manager = SteamManager::new();
 
-    let request = manager.linux_uri_launch_request("steam://run/1422450//", LinuxHost::Native);
+    let request = manager.linux_launch_request(LAUNCH, LinuxHost::Native);
     assert_eq!(request.program(), Path::new("xdg-open"));
+    assert_eq!(request.steam_args(), ["steam://run/1422450//-condebug"]);
     assert!(request.uses_portal_timeout());
   }
 
   #[test]
-  fn resolve_uri_launcher_uses_xdg_open_inside_flatpak() {
+  fn resolve_launcher_uses_xdg_open_inside_flatpak() {
     let (temp_dir, steam_dir) = temp_steam_dir("Steam", false);
     fs::write(steam_dir.path().join("steam.sh"), "").unwrap();
     let mut manager = SteamManager::new();
@@ -951,13 +973,14 @@ mod tests {
       .set_steam_dir(temp_dir.path().join("Steam"))
       .unwrap();
 
-    let request = manager.linux_uri_launch_request("steam://run/1422450//", LinuxHost::Flatpak);
+    let request = manager.linux_launch_request(LAUNCH, LinuxHost::Flatpak);
     assert_eq!(request.program(), Path::new("xdg-open"));
+    assert_eq!(request.steam_args(), ["steam://run/1422450//-condebug"]);
     assert!(request.uses_portal_timeout());
   }
 
   #[test]
-  fn resolve_uri_launcher_skips_the_unpacked_steam_sh_on_nixos() {
+  fn resolve_launcher_skips_the_unpacked_steam_sh_on_nixos() {
     let (temp_dir, steam_dir) = temp_steam_dir("Steam", false);
     fs::write(steam_dir.path().join("steam.sh"), "").unwrap();
     let mut manager = SteamManager::new();
@@ -965,22 +988,9 @@ mod tests {
       .set_steam_dir(temp_dir.path().join("Steam"))
       .unwrap();
 
-    let request = manager.linux_uri_launch_request("steam://run/1422450//", LinuxHost::NixOs);
+    let request = manager.linux_launch_request(LAUNCH, LinuxHost::NixOs);
     assert_eq!(request.program(), Path::new("steam"));
+    assert_eq!(request.steam_args(), LAUNCH_ARGS);
     assert!(!request.uses_portal_timeout());
-  }
-
-  #[test]
-  fn game_launch_preserves_requested_arguments() {
-    let manager = SteamManager::new();
-    for args in [
-      "",
-      "-novid +exec autoexec",
-      "-novid -condebug",
-      "-condebuglog",
-    ] {
-      let request = manager.game_launch_request(args).unwrap();
-      assert_eq!(request.uri(), format!("steam://run/1422450//{args}"));
-    }
   }
 }

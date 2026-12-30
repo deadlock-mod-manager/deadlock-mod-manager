@@ -7,7 +7,7 @@ use std::time::Duration;
 use crate::app_runtime::AppHandle;
 use crate::errors::Error;
 use crate::mod_manager::steam_manager::installed_build_id;
-use crate::mod_manager::steam_uri_launcher::SteamUriLaunchMonitor;
+use crate::mod_manager::steam_uri_launcher::{SteamUriLaunchMonitor, redacted_steam_command};
 use tauri::Emitter;
 use tokio_util::sync::CancellationToken;
 
@@ -160,7 +160,7 @@ pub async fn start_game(
   let _gameinfo_launch = GAMEINFO_LAUNCH.lock().await;
   log::info!(
     "Starting game with args: {:?} (vanilla: {:?}, profile: {:?})",
-    additional_args,
+    redacted_steam_command(&additional_args),
     vanilla,
     profile_folder
   );
@@ -222,7 +222,10 @@ async fn prepare_game_launch(
 #[tauri::command]
 pub async fn launch_game_direct(additional_args: String) -> Result<(), Error> {
   let _gameinfo_launch = GAMEINFO_LAUNCH.lock().await;
-  log::info!("Launching game without search path changes, args: {additional_args:?}");
+  log::info!(
+    "Launching game without search path changes, args: {:?}",
+    redacted_steam_command(&additional_args)
+  );
   crate::squads::overlay::remove_before_launch().await;
   crate::game_session::note_launch_requested(&additional_args);
   crate::match_sync::release_for_game_launch().await;

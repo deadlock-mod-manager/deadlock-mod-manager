@@ -1,7 +1,7 @@
 import type { ServerBrowserEntry } from "@deadlock-mods/shared";
 
-// Whatever we build here is appended to `steam://run/<appid>//<args>` and
-// handed to Steam as launch options, so a connect code or password carrying
+// Whatever we build here is appended to the launch options and
+// handed to Steam without a prompt, so a connect code or password carrying
 // spaces or quotes could smuggle in extra launch options. Everything is
 // validated against a strict shape instead of escaped.
 const IPV4_PORT_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/;

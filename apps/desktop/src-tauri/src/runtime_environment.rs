@@ -464,7 +464,7 @@ pub fn ensure_e2e_managed_path(path: &Path) -> Result<(), String> {
   }
 }
 
-pub fn record_game_launch(program: &Path, uri: &str) -> Result<(), std::io::Error> {
+pub fn record_game_launch(program: &Path, steam_command: &str) -> Result<(), std::io::Error> {
   let Some(configuration) = current().e2e() else {
     return Ok(());
   };
@@ -480,7 +480,7 @@ pub fn record_game_launch(program: &Path, uri: &str) -> Result<(), std::io::Erro
       .unwrap_or_default()
       .as_millis(),
     "program": program.to_string_lossy(),
-    "uri": uri,
+    "steamCommand": steam_command,
   });
   serde_json::to_writer(&mut journal, &record).map_err(std::io::Error::other)?;
   journal.write_all(b"\n")
