@@ -117,12 +117,12 @@ describe("Squads over the DMM API", () => {
       await captureView(world, "squads-main-heroes.png");
       await talon.click();
       const picker = $('[role="dialog"] section[aria-label="Grey Talon"]');
-      await expect(picker.$('[role="button"][aria-pressed="true"]')).toHaveText(
-        expect.stringContaining(heroSkinMods.talon.name),
-      );
-      expect(await picker.$$('[role="button"][aria-pressed]')).toHaveLength(2);
-      const defaultLook = picker.$('[role="button"][aria-pressed="false"]');
-      await expect(defaultLook).toHaveAttribute("aria-disabled", "false");
+      await expect(
+        picker.$('article > button[aria-pressed="true"]'),
+      ).toHaveAttribute("aria-label", heroSkinMods.talon.name);
+      expect(await picker.$$("article > button[aria-pressed]")).toHaveLength(2);
+      const defaultLook = picker.$('article > button[aria-pressed="false"]');
+      await expect(defaultLook).not.toHaveAttribute("aria-disabled");
       await captureView(world, "squads-skin-picker.png");
       await defaultLook.click();
       await observeUntil(

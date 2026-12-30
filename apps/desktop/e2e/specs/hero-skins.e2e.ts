@@ -38,6 +38,7 @@ const expectLine = (hero: string, line: string) =>
 const goToHeroes = async () => {
   const back = await $("a=All heroes");
   if (await back.isExisting()) await back.click();
+  await $('[role="tab"]*=Heroes').click();
   await $("#hero-skins-search").waitForDisplayed();
 };
 

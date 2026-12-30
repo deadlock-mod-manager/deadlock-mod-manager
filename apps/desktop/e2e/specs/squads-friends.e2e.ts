@@ -51,7 +51,7 @@ describe("the friends panel", () => {
     const world = runtime.roots.world;
 
     await step("open the friends panel from the avatar", async () => {
-      await $('button[aria-label="Friends"]').click();
+      await $('button[aria-label="Friends: 1 request waiting"]').click();
       await expect(panel()).toBeDisplayed();
       await expect(panel()).toHaveText(
         expect.stringContaining("Signed in as E2E Player"),
@@ -79,7 +79,7 @@ describe("the friends panel", () => {
 
     await step("send a request by SteamID64", async () => {
       const input = await panel().$(
-        'input[placeholder="Steam link, @Discord username, or ID"]',
+        'input[placeholder="Name, Steam link, @Discord username, or ID"]',
       );
       await input.setValue(INVITED.steamId);
       const target = await panel().$('[role="option"]');
