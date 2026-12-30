@@ -5,6 +5,7 @@ import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { damageClosedWorld } from "../support/broken-state-fixtures";
 import {
+  GAME_LAUNCH_COMMAND,
   assertDisabledBrokenLaunchState,
   assertEnabledBrokenPayloads,
   assertUntouchedBrokenNeighbours,
@@ -184,8 +185,8 @@ describe("modded launch after external file changes", () => {
           new RegExp(`Game\\s+citadel/addons/${ALPHA.folder}`),
         );
         assert.match(
-          launched.launches.at(-1)?.uri ?? "",
-          /^steam:\/\/run\/1422450\//,
+          launched.launches.at(-1)?.steamCommand ?? "",
+          GAME_LAUNCH_COMMAND,
         );
         assert.deepEqual(launched.disk, before.disk);
         assert.deepEqual(launched.modsStore, before.modsStore);

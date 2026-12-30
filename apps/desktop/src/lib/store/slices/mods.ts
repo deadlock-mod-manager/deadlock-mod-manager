@@ -105,6 +105,17 @@ export type ModsState = {
     source: NonNullable<LocalMod["source"]>,
     profileId?: ProfileId,
   ) => void;
+  updateLocalModMetadata: (
+    remoteId: string,
+    patch: {
+      name?: string;
+      description?: string | null;
+      hero?: string | null;
+      images?: string[];
+      isNSFW?: boolean;
+    },
+    profileId: ProfileId,
+  ) => void;
   setModStatus: (
     remoteId: string,
     status: ModStatus,
@@ -297,6 +308,19 @@ export const createModsSlice: StateCreator<
       applyToModsInProfile(state, profileId, (mods) =>
         mods.map((mod) =>
           mod.remoteId === remoteId ? { ...mod, source } : mod,
+        ),
+      ),
+    );
+  },
+
+  updateLocalModMetadata: (remoteId, patch, profileId) => {
+    get().bumpProfileSyncRevision(profileId);
+    set((state) =>
+      applyToModsInProfile(state, profileId, (mods) =>
+        mods.map((mod) =>
+          mod.remoteId === remoteId
+            ? { ...mod, ...patch, updatedAt: new Date() }
+            : mod,
         ),
       ),
     );

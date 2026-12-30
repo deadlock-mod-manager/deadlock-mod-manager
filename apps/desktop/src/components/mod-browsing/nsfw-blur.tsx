@@ -2,6 +2,7 @@ import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Eye, EyeOff } from "@deadlock-mods/ui/icons";
 import { platform } from "@tauri-apps/plugin-os";
 import { isValidElement, useEffect, useRef, useState } from "react";
+import { SkinSetCover } from "@/components/my-mods/skin-sets/skin-set-cover";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,61 @@ const boxBlurPass = (source: HTMLCanvasElement, dx: number, dy: number) => {
   return target;
 };
 
+const paintBlurred = (canvas: HTMLCanvasElement, source: HTMLCanvasElement) => {
+  let blurred = source;
+  // Two box passes per axis come close to a gaussian blur.
+  for (let pass = 0; pass < 2; pass++) {
+    blurred = boxBlurPass(boxBlurPass(blurred, 1, 0), 0, 1);
+  }
+
+  canvas.width = blurred.width;
+  canvas.height = blurred.height;
+  canvas.getContext("2d")?.drawImage(blurred, 0, 0);
+};
+
+/** Draws every `object-cover` tile of a collage where it sits on screen. */
+const drawBlurredCollage = (
+  canvas: HTMLCanvasElement,
+  content: HTMLElement,
+  blurStrength: number,
+) => {
+  const scale = BLUR_RADIUS / Math.max(blurStrength, BLUR_RADIUS);
+  const collage = document.createElement("canvas");
+  collage.width = Math.max(1, Math.round(content.clientWidth * scale));
+  collage.height = Math.max(1, Math.round(content.clientHeight * scale));
+  const ctx = collage.getContext("2d");
+  if (!ctx) {
+    return;
+  }
+  ctx.imageSmoothingQuality = "high";
+  ctx.scale(scale, scale);
+
+  for (const img of content.querySelectorAll("img")) {
+    const { naturalWidth, naturalHeight, clientWidth, clientHeight } = img;
+    if (!naturalWidth || !clientWidth || !clientHeight) {
+      continue;
+    }
+    const cover = Math.max(
+      clientWidth / naturalWidth,
+      clientHeight / naturalHeight,
+    );
+    const width = clientWidth / cover;
+    const height = clientHeight / cover;
+    ctx.drawImage(
+      img,
+      (naturalWidth - width) / 2,
+      (naturalHeight - height) / 2,
+      width,
+      height,
+      img.offsetLeft - content.offsetLeft,
+      img.offsetTop - content.offsetTop,
+      clientWidth,
+      clientHeight,
+    );
+  }
+  paintBlurred(canvas, collage);
+};
+
 const drawBlurred = (
   canvas: HTMLCanvasElement,
   img: HTMLImageElement,
@@ -66,7 +122,7 @@ const drawBlurred = (
       BLUR_RADIUS) /
     Math.max(blurStrength, BLUR_RADIUS);
 
-  let blurred = document.createElement("canvas");
+  const blurred = document.createElement("canvas");
   blurred.width = Math.max(1, Math.round(naturalWidth * scale));
   blurred.height = Math.max(1, Math.round(naturalHeight * scale));
   const ctx = blurred.getContext("2d");
@@ -76,16 +132,9 @@ const drawBlurred = (
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, 0, 0, blurred.width, blurred.height);
 
-  // Two box passes per axis come close to a gaussian blur.
-  for (let pass = 0; pass < 2; pass++) {
-    blurred = boxBlurPass(boxBlurPass(blurred, 1, 0), 0, 1);
-  }
-
-  canvas.width = blurred.width;
-  canvas.height = blurred.height;
   canvas.style.objectFit = style.objectFit;
   canvas.style.objectPosition = style.objectPosition;
-  canvas.getContext("2d")?.drawImage(blurred, 0, 0);
+  paintBlurred(canvas, blurred);
 };
 
 /**
@@ -108,11 +157,12 @@ export const NSFWBlur = ({
   const linuxCanvasNSFWBlur = usePersistedStore(
     (state) => state.linuxCanvasNSFWBlur,
   );
+  const isCollage = isValidElement(children) && children.type === SkinSetCover;
   const canvasBlur =
     linuxCanvasNSFWBlur &&
     platform() === "linux" &&
     isValidElement(children) &&
-    children.type === "img";
+    (children.type === "img" || isCollage);
   const blurWithCanvas = canvasBlur && isNSFW && !disableBlur && !isVisible;
 
   if (previousIsNSFW !== isNSFW) {
@@ -122,22 +172,27 @@ export const NSFWBlur = ({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const img = contentRef.current?.querySelector("img");
-    if (!blurWithCanvas || !canvas || !img) {
+    const content = contentRef.current;
+    const img = content?.querySelector("img");
+    if (!blurWithCanvas || !canvas || !content || !img) {
       return;
     }
 
-    const draw = () => drawBlurred(canvas, img, blurStrength);
+    const draw = () =>
+      isCollage
+        ? drawBlurredCollage(canvas, content, blurStrength)
+        : drawBlurred(canvas, img, blurStrength);
     draw();
-    img.addEventListener("load", draw);
+    // Load events don't bubble, and collage tiles are replaced when covers change.
+    content.addEventListener("load", draw, true);
     const resizeObserver = new ResizeObserver(draw);
-    resizeObserver.observe(img);
+    resizeObserver.observe(isCollage ? content : img);
 
     return () => {
-      img.removeEventListener("load", draw);
+      content.removeEventListener("load", draw, true);
       resizeObserver.disconnect();
     };
-  }, [blurWithCanvas, blurStrength]);
+  }, [blurWithCanvas, blurStrength, isCollage]);
 
   if (!isNSFW || disableBlur) {
     return <div className={className}>{children}</div>;

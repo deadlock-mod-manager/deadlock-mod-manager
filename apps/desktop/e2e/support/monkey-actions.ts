@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { $, browser, expect } from "@wdio/globals";
+import { $, expect } from "@wdio/globals";
 import { z } from "zod";
 import { chooseInstallFiles } from "./catalog-actions";
 import { readBrokenLaunches } from "./broken-state-oracle";
@@ -216,14 +216,9 @@ export const deleteMonkeyFile = async (
   await reinstall.click();
   await $('[role="alertdialog"]').$("button=Reinstall").click();
   // Earlier steps' success toasts can still be on screen.
-  await browser.waitUntil(
-    async () => {
-      for (const toast of await $$('[data-sonner-toast][data-type="success"]'))
-        if ((await toast.getText()).includes("reinstalled")) return true;
-      return false;
-    },
-    { timeoutMsg: "No reinstalled success toast" },
-  );
+  await $(
+    '//*[@data-sonner-toast and @data-type="success" and contains(., "reinstalled")]',
+  ).waitForExist({ timeoutMsg: "No reinstalled success toast" });
   await waitMonkeyStatus(world, id, "installed");
   await observeUntil(
     `${id}: no missing files`,

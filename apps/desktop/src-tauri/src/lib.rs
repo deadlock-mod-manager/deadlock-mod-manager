@@ -16,6 +16,8 @@ mod deep_link;
 mod desktop_notifications;
 mod download_manager;
 mod dropped_mod_file;
+#[cfg(all(windows, feature = "e2e-harness"))]
+mod e2e_crash;
 #[cfg(feature = "e2e-harness")]
 mod e2e_faults;
 mod errors;
@@ -501,6 +503,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::foundry::foundry_mod_preview_info,
       commands::foundry::foundry_read_thumbnail,
       commands::foundry::foundry_save_thumbnail,
+      commands::skin_sets::list_skin_set_candidates,
+      commands::skin_sets::list_skin_sets,
+      commands::skin_sets::list_skin_set_profiles,
+      commands::skin_sets::build_skin_set,
+      commands::skin_sets::delete_skin_set,
       commands::foundry::foundry_cancel_model_decode,
       commands::foundry::foundry_release_model,
       commands::foundry::foundry_list_animations,
@@ -713,6 +720,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       if let tauri::RunEvent::Exit = event {
         silent_launch::cancel();
         squads::overlay::remove_on_exit();
+        app_runtime::finish_closing_browsers();
       }
     });
 }

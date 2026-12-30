@@ -48,3 +48,4 @@ pub use model_assets::*;
 pub use particles::*;
 pub use preview::*;
 pub use resolve::*;
+pub(crate) use workspace::write_workspace_entry;

@@ -171,6 +171,19 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
   runtime.root_cache_path(profile)
 }
 
+/// Lets Chromium delete the closed browsers before tauri-runtime-cef shuts CEF down.
+///
+/// Chromium only schedules that deletion when a browser closes. One still pending
+/// at `cef::shutdown` is deleted after the state its destructor reads, which
+/// crashes the process. CEF can't report being idle, so this pumps for as long as
+/// its own sample application does after leaving the message loop.
+pub fn finish_closing_browsers() {
+  for _ in 0..10 {
+    cef::do_message_loop_work();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+  }
+}
+
 /// tauri-runtime-cef 3.0.0-alpha.8 writes `devtools.remote_debugging.allowed =
 /// false` into the profile's `Local State` on every run without a CDP transport
 /// and never writes it back when one is configured. Chromium reads it while

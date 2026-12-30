@@ -1,3 +1,4 @@
+import { isSkinSet } from "@/lib/mods/skin-set";
 import { type LocalMod, ModStatus } from "@/types/mods";
 import type { ProfileVpkFile, VpkManifestEntry } from "@/types/profiles";
 
@@ -28,7 +29,8 @@ export const placeholderModFromManifest = (
     isMap: false,
     audioUrl: null,
     downloadCount: 0,
-    isNSFW: false,
+    // An interrupted install can restore a set before its donor labels are saved.
+    isNSFW: isSkinSet(modId),
     isObsolete: false,
     isBlacklisted: false,
     blacklistReason: null,
