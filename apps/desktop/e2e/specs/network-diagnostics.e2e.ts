@@ -36,10 +36,13 @@ describe("network diagnostics", () => {
       );
     });
 
-    const statuses = await $$("[data-check-id]").map(async (check) => [
-      await check.getAttribute("data-check-id"),
-      await check.getAttribute("data-check-status"),
-    ]);
+    // One WebDriver call per attribute floods ChromeDriver on Windows.
+    const statuses = await browser.execute(() =>
+      [...document.querySelectorAll("[data-check-id]")].map((check) => [
+        check.getAttribute("data-check-id"),
+        check.getAttribute("data-check-status"),
+      ]),
+    );
     // Both Cloudflare probes go to the connectivity origin, which this phase
     // cuts off.
     const expectedFailures = new Set<string | null>(
