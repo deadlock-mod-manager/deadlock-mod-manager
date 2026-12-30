@@ -1,23 +1,23 @@
 {
   "meta": {
-    "name": "",
+    "name": "Fehler beim Speichern der Mod-Reihenfolge",
     "title": "Deadlock Mod Manager „Failed to Save Mod Order“ beheben",
     "description": "„Failed to save mod order“ im Deadlock Mod Manager? Deadlock schließen, gesperrte .vpk-Dateien freigeben, Rechte korrigieren, neu speichern."
   },
   "hero": {
     "eyebrow": "Fehlerbehebung",
-    "title": "",
+    "title": "Fehler beim Speichern der Mod-Reihenfolge",
     "intro": "Beim Speichern der Ladereihenfolge werden deine Mod-Dateien umbenannt, damit Deadlock sie in der neuen Reihenfolge lädt. Ist eine Datei gesperrt oder geschützt, wird das Umbenennen rückgängig gemacht und die App zeigt diesen Fehler. Die Meldung darunter verrät dir den Grund.",
     "errorSource": "Deadlock Mod Manager, nach dem Speichern in „Mod-Ladereihenfolge verwalten“"
   },
   "errorText": {
-    "message": "",
+    "message": "Fehler beim Speichern der Mod-Reihenfolge",
     "causes": {
-      "gameRunning": "",
-      "fileInUse": "",
-      "vpkInUse": "",
-      "accessDenied": "",
-      "shardsFull": ""
+      "gameRunning": "Spiel wird ausgeführt",
+      "fileInUse": "Der Prozess kann nicht auf die Datei zugreifen, da sie von einem anderen Prozess verwendet wird. (os Fehler 32)",
+      "vpkInUse": "VPK-Dateien werden verwendet und können nicht gelöscht werden",
+      "accessDenied": "Zugriff verweigert. (os Fehler 5)",
+      "shardsFull": "Alle Addon-Shard Ordner sind voll"
     }
   },
   "causes": {

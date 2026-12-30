@@ -2,17 +2,17 @@
   "meta": {
     "title": "Deadlock Mod Manager | Deadlock Mods installieren & verwalten",
     "description": "Kostenloser Open-Source-Mod-Manager für Valves Deadlock. Deadlock Mods von GameBanana mit einem Klick installieren, Skins und Sounds verwalten. Windows & Linux.",
-    "descriptionLatest": ""
+    "descriptionLatest": "Kostenloser Open-Source Mod Manager für Valves Deadlock auf Windows und Linux. Installiere GameBanana Mods, Skins und Audio mit einem Klick. Neuste Version: v{{version}}."
   },
   "hero": {
-    "latestUpdate": "",
+    "latestUpdate": "Schau, was mit der letzten Aktualisierung neu ist",
     "title": "Mods für Deadlock,<br/><accent>ganz ohne Stress.</accent>",
     "subtitle": "Deadlock Mods mit ein paar Klicks finden, installieren und aktualisieren. Dieselbe App kümmert sich um Helden-Skins, Fadenkreuze und Themes.",
     "allDownloads": "Alle Downloads",
     "facts": {
       "free": "Kostenlos und Open Source",
-      "platforms": "",
-      "platformsWithMac": "",
+      "platforms": "Windows & Linux",
+      "platformsWithMac": "Windows, MacOS & Linux",
       "signed": "Signierter Installer"
     },
     "screenshotAlt": "„Mods entdecken“ im Deadlock Mod Manager, während ein Mod heruntergeladen wird",
@@ -22,8 +22,8 @@
       "ready": "{{name}} ist spielbereit."
     },
     "commissions": {
-      "title": "",
-      "body": ""
+      "title": "Möchtest du einen Skin, der noch nicht existiert?",
+      "body": "Beauftrage einen von einem Mod-Autor, auf Discord oder der Webseite."
     }
   },
   "partners": {
@@ -32,7 +32,7 @@
   "tour": {
     "eyebrow": "Live-Vorschau",
     "title": "Teste die App vor dem Download",
-    "description": "",
+    "description": "Probiere eine interaktive Demo der App. Simuliere eine Mod-Installation, wechsle das Theme oder richte ein neues Fadenkreuz ein.",
     "slidesLabel": "So funktioniert die App",
     "slides": {
       "find": {
@@ -56,7 +56,7 @@
       "heading": "Was sie macht",
       "items": {
         "copies": "Kopiert .vpk-Mod-Dateien in deinen addons-Ordner",
-        "backups": "",
+        "backups": "Sichert Mods vor einer Aktualisierung, mit Wiederherstellung in den Einstellungen",
         "vanilla": "Lässt dich jederzeit vanilla starten"
       }
     },
@@ -79,7 +79,7 @@
     "title": "Ändere den Look der App",
     "description": "Wähl eines der Community-Themes oder bau dein eigenes im Theme-Builder und teil die Datei mit Freunden.",
     "screenshotAlt": "Deadlock Mod Manager mit dem Theme {{theme}}",
-    "pickerLabel": "",
+    "pickerLabel": "Theme",
     "tryInPreview": "{{theme}} in der Vorschau testen",
     "builderHint": "{{description}} Den Theme-Builder findest du in den Einstellungen."
   },
@@ -92,7 +92,7 @@
     "label": "Statistiken",
     "downloads": {
       "label": "App-Downloads",
-      "value": "",
+      "value": "{{value}}+",
       "note": "Über alle Releases"
     },
     "users": {
@@ -113,7 +113,7 @@
     "title": "Kostenlose Tools auf der Website",
     "items": {
       "randomizer": {
-        "title": "",
+        "title": "Zufallsgenerator",
         "description": "Würfle einen Helden für dein nächstes Match"
       },
       "crosshair": {
@@ -150,7 +150,7 @@
       },
       "safe": {
         "question": "Ist es sicher, Mods zu nutzen?",
-        "answer": ""
+        "answer": "Die Anwendung kopiert .vpk Dateien in den Addon-Ordner deines Spiels und berührt nie die Deadlock-Ausführungsdatei. Standardmäßig werden Mods vor einer Aktualisierung gesichert, du kannst Sicherungen in den Einstellungen erstellen und du kannst jederzeit vanilla starten. Skins sind Clien-Side, und die Mods sind von der Community erstellt, also bleib bei denen, denen du vertraust."
       },
       "uninstall": {
         "question": "Wie deinstalliere ich Mods?",

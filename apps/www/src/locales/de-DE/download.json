@@ -3,7 +3,7 @@
     "title": "Deadlock Mod Manager für Windows & Linux herunterladen",
     "latest": "die neueste Version des Deadlock Mod Managers",
     "latestVersion": "die neueste Version des Deadlock Mod Managers, v{{version}}",
-    "description": ""
+    "description": "Hol dir {{latest}}: Windows-Installer oder Linux-Paket (Flatpak, .deb oder .rpm). Kostenlos und Open Source, gebaut aus öffentlichem Code auf GitHub."
   },
   "redirect": {
     "windows": {
@@ -31,7 +31,7 @@
     "otherPlatforms": "Andere Plattformen",
     "highlights": {
       "openSource": "Kostenlos und Open Source",
-      "autoUpdate": "",
+      "autoUpdate": "Überprüft beim Start auf Updates",
       "platforms": "Windows und Linux"
     }
   },
@@ -51,40 +51,40 @@
     "releaseNotes": "Release Notes"
   },
   "releaseDate": {
-    "dateTime": ""
+    "dateTime": "{{date}}, {{time}} UTC"
   },
   "platforms": {
     "windows": {
       "requirements": "Windows 10 oder 11, 64 Bit"
     },
     "macos": {
-      "requirements": "",
-      "setupNote": ""
+      "requirements": "Apple Silicon, macOS 13 oder höher",
+      "setupNote": "Deadlock selbst läuft in CrossOver, Highball oder Whisky. Die App ist nicht verifiziert, wenn du sie also zum ersten Mal öffnest, gehe in die Systemeinstellungen, dann in Privatsphäre und Sicherheit und wähle trotzdem Öffnen aus."
     },
     "linux": {
       "requirements": "64 Bit, die meisten Distributionen",
-      "runtimeNote": "",
-      "alternative": "",
-      "alternativeDescription": ""
+      "runtimeNote": "Chromium verwendet X11. Auf Wayland wird XWayland benötigt.",
+      "alternative": "Ältere Linux-Versionen",
+      "alternativeDescription": "Ältere Linux-Versionen enthielten ein System WebView-Paket"
     },
     "detected": "Erkanntes System",
     "noBuilds": "Keine {{platform}}-Builds für diese Version.",
-    "experimental": "",
-    "experimentalDescription": ""
+    "experimental": "Frühere Chromium-Builds",
+    "experimentalDescription": "Frühere Releases boten Chromium als separaten Download an."
   },
   "installer": {
     "recommended": "Empfohlen",
     "signature": "Signatur",
     "signatureTitle": "Signatur für {{filename}}",
-    "download": "",
+    "download": "Herunterladen",
     "downloadLabel": "{{filename}} herunterladen",
     "runtime": {
-      "cef": "",
-      "wry": ""
+      "cef": "Chromium",
+      "wry": "System WebView"
     },
     "types": {
       "exe": {
-        "label": "",
+        "label": "Installationsprogramm",
         "description": "Setup für Windows 10 und 11 (.exe)"
       },
       "msi": {
@@ -92,35 +92,35 @@
         "description": "Für verwaltete oder stille Installationen (.msi)"
       },
       "portable": {
-        "label": "",
-        "description": "",
-        "extract": ""
+        "label": "Portabel",
+        "description": "Direkt ohne Installation ausführen (.exe)",
+        "extract": "Entpacke die vollständige ZIP-Datei und führe dann die Anwendung aus diesem Ordner aus."
       },
       "dmg": {
         "label": "Disk-Image",
         "description": "macOS-Anwendung (.dmg)"
       },
       "flatpak": {
-        "label": "",
-        "description": ""
+        "label": "Flatpak",
+        "description": "Funktioniert auf den meisten Distributionen. Aktualisierungen kommen über Flatpak, nicht über die App."
       },
       "deb": {
         "label": "Debian-Paket",
-        "description": ""
+        "description": "Ubuntu, Debian, Mint (.deb)"
       },
       "rpm": {
         "label": "RPM-Paket",
-        "description": ""
+        "description": "Fedora, openSUSE, Nobara (.rpm)"
       },
       "appimage": {
-        "label": "",
-        "description": ""
+        "label": "AppImage",
+        "description": "Läuft ohne Installation. Aktualisierungen innerhalb der App."
       }
     }
   },
   "unofficialSites": {
-    "title": "",
-    "description": ""
+    "title": "Achte auf Doppelgänger-Seiten",
+    "description": "Lade den Deadlock Mod Manager von dieser Seite oder unserem <github>GitHub Releases</github> herunter. Wir betreiben nicht <code>deadlockmodmanager.com</code>, <code>deadlockmodmanager.org</code> oder <code>deadlockmodmanager.net</code>. Diese Seiten nutzen unseren Namen, und manche stellen eigene Installationsprogramme bereit, die jederzeit ausgetauscht werden könnten."
   },
   "history": {
     "title": "Andere Versionen",

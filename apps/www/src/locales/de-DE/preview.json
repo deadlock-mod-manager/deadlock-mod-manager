@@ -5,37 +5,37 @@
       "description": "Der klassische Look des Deadlock Mod Managers."
     },
     "bloodmoon": {
-      "name": "",
+      "name": "Bloodmoon",
       "description": "Ein dunkles Theme mit schwarz-roten Gradienten und karmesinroten Akzenten."
     },
     "nightshift": {
-      "name": "",
+      "name": "Nightshift",
       "description": "Ein Cyberpunk-Theme mit Türkis-Akzenten und eleganten UI-Elementen."
     },
     "lovelock": {
-      "name": "",
+      "name": "Lovelock",
       "description": "Ein gemütliches Pflaumen-Theme mit sanftem rosa Glow."
     },
     "tea": {
-      "name": "",
+      "name": "Tea",
       "description": "Ein gemütliches Theme zu Ehren von Snipztea."
     },
     "arcane": {
-      "name": "",
-      "description": ""
+      "name": "Arcane",
+      "description": "Ein elegantes dunkles Thema mit rosa-rotem Glimmen."
     },
     "deadlock-api": {
-      "name": "",
-      "description": ""
+      "name": "Deadlock API",
+      "description": "OLED schwarz mit elektrischen Glüheffekten."
     },
     "oled": {
-      "name": "",
-      "description": ""
+      "name": "OLED",
+      "description": "Echtes Schwarz mit Holzkohleartigen Oberflächen, für OLED-Bildschirme gemacht."
     }
   },
   "categories": {
-    "skins": "",
-    "qualityOfLife": ""
+    "skins": "Skins",
+    "qualityOfLife": "Spielkomfort"
   },
   "titlebar": {
     "profile": "Standardprofil",
@@ -50,13 +50,13 @@
     "byline": "<version>{{version}}</version> von Stormix",
     "groups": {
       "general": "Allgemein",
-      "mods": "",
+      "mods": "Modifikationen",
       "customServers": "Private Server",
       "customization": "Personalisieren"
     },
     "items": {
-      "dashboard": "",
-      "downloads": "",
+      "dashboard": "Dashboard",
+      "downloads": "Downloads",
       "settings": "Einstellungen",
       "library": "Meine Mods",
       "store": "Mods entdecken",
@@ -72,11 +72,11 @@
     "collapse": "Menü einklappen"
   },
   "bottomBar": {
-    "status": "",
+    "status": "Status:",
     "statuses": {
-      "online": "",
+      "online": "Online",
       "signedIn": "Angemeldet",
-      "mirror": "",
+      "mirror": "Mirror",
       "heroData": "Heldendaten"
     },
     "downloading": "Downloads: {{total}}",
@@ -99,8 +99,8 @@
     },
     "running": {
       "title": "Deadlock läuft",
-      "modded": "",
-      "vanilla": ""
+      "modded": "Deine Mods sind aktiv.",
+      "vanilla": "Ohne Mods spielen."
     },
     "closed": {
       "title": "Deadlock geschlossen",
@@ -122,14 +122,14 @@
     }
   },
   "dashboard": {
-    "title": "",
+    "title": "Dashboard",
     "subtitle": "Empfohlene, angesagte und neue Mods entdecken",
     "featured": "Mod der Woche",
     "featuredBy": "Von <author>{{author}}</author>",
     "viewMod": "Mod ansehen",
     "stats": {
       "installed": "Installiert",
-      "updates": "",
+      "updates": "Aktualisierungen",
       "inQueue": "In Warteschlange"
     },
     "browseStore": "Store durchsuchen",
@@ -137,12 +137,12 @@
   },
   "store": {
     "title": "Mods entdecken",
-    "subtitle": "",
+    "subtitle": "Beispiel-Mods aus dem GameBanana Katalog.",
     "tabs": {
-      "mods": "",
-      "sounds": "",
-      "collections": "",
-      "wips": ""
+      "mods": "Modifikationen",
+      "sounds": "Audio",
+      "collections": "Sammlungen",
+      "wips": "WiPs"
     },
     "searchLabel": "Mods durchsuchen",
     "searchPlaceholder": "Mods oder Autoren suchen",
@@ -184,7 +184,7 @@
     }
   },
   "downloads": {
-    "title": "",
+    "title": "Downloads",
     "subtitle": "Behalte deine Mod-Downloads im Blick",
     "empty": {
       "title": "Keine aktiven Downloads",
@@ -210,10 +210,10 @@
     "color": "Farbe",
     "swatches": {
       "white": "Weiß",
-      "gold": "",
+      "gold": "Gold",
       "green": "Grün",
-      "cyan": "",
-      "pink": ""
+      "cyan": "Cyan",
+      "pink": "Pink"
     },
     "preview": "Vorschau",
     "aimHint": "Beweg den Cursor über die Vorschau, um zu zielen."
@@ -235,17 +235,17 @@
     "title": "Serverliste",
     "subtitle": "Private Deadlock-Server durchsuchen",
     "columns": {
-      "name": "",
+      "name": "Name",
       "players": "Spieler",
       "map": "Karte",
-      "ping": ""
+      "ping": "Ping"
     },
     "requiredModsBadge": "Benötigte Mods: {{total}}",
-    "ping": "",
+    "ping": "{{ping}} ms",
     "details": {
       "map": "Karte",
       "players": "Spieler",
-      "region": "",
+      "region": "Region",
       "requiredMods": "Benötigte Mods"
     },
     "join": "Server beitreten",
@@ -273,16 +273,16 @@
       "launchOptions": "Startoptionen",
       "game": "Spiel",
       "application": "Anwendung",
-      "themes": "",
+      "themes": "Themes",
       "network": "Netzwerk",
       "tools": "Werkzeuge",
-      "backups": "",
+      "backups": "Sicherungen",
       "logging": "Logs",
       "privacy": "Datenschutz"
     },
     "themes": {
-      "title": "",
-      "description": "",
+      "title": "Themes",
+      "description": "Wähle ein Theme für die App",
       "predefined": "Vordefinierte Themes",
       "custom": "Eigene Themes",
       "active": "Aktiv",
@@ -297,7 +297,7 @@
       },
       "heroConflict": {
         "label": "Warnung bei Helden-Konflikt",
-        "description": ""
+        "description": "Zeigt eine Warnung an, wenn eine Mod aktiviert wird, die die gleichen Dateien wie eine andere aktive Mod für diesen Helden ändert."
       },
       "paginated": {
         "label": "Seitenweises Blättern",
@@ -317,10 +317,10 @@
       }
     },
     "discord": {
-      "title": "",
+      "title": "Discord Spiele-Präsenz",
       "description": "Zeig deinen Live-Status in Deadlock per Discord Rich Presence, etwa aktuellen Helden, Spielmodus, Partygröße und mehr.",
       "toggle": {
-        "label": "",
+        "label": "Discord Spiele-Präsenz",
         "description": "Leg fest, wie Deadlock in deinem Discord-Profil erscheint."
       },
       "preview": {

@@ -2,7 +2,7 @@
   "meta": {
     "name": "Deadlock Mods",
     "title": "Deadlock Mods: GameBanana-Mods laden & installieren",
-    "description": ""
+    "description": "Durchsuche Deadlock Mods auf GameBanana, von Helden-Skins bis hin zu HUD und Quality-of-Life Mods und installiere sie mit einem Klick mit dem kostenlosen Deadlock Mod Manager."
   },
   "faqs": {
     "where": {
@@ -28,8 +28,8 @@
   },
   "hero": {
     "eyebrow": "Deadlock Mods",
-    "title": "",
-    "intro": ""
+    "title": "Durchsuche und installiere Deadlock Mods",
+    "intro": "Deadlock Mod Manager durchsucht GamaBananas Deadlock-Katalog für dich: Skins, HUD und Quality-of-Life Mods, Audio und mehr. Mod auswählen, auf Herunterladen klicken und die Anwendung legt sie an die richtige Stelle."
   },
   "popular": {
     "title": "Gerade beliebte Deadlock Mods",
@@ -48,7 +48,7 @@
         "body": "Aufgeräumtere Top-Bars, immer sichtbare Item-Icons und andere Interface-Tweaks wie QOL Lock."
       },
       "sounds": {
-        "title": "",
+        "title": "Audio",
         "body": "Ersatz für Fähigkeiten, Ansager und Musik. Unabhängig von Skins ein- und ausschaltbar."
       },
       "wip": {
@@ -79,12 +79,12 @@
     },
     "figure": {
       "alt": "„Mods entdecken“ im Deadlock Mod Manager mit GameBanana-Mods und Filtern nach Held und Kategorie",
-      "caption": ""
+      "caption": "Der Mod-Store: GameBananas Deadlock-Katalog, mit Filtern."
     }
   },
   "gamebanana": {
     "title": "Deadlock Mods von GameBanana, ohne die Fummelei",
     "manual": "Auf <link>GameBanana</link> veröffentlicht die Deadlock-Modding-Community ihre Arbeit, und die Seite ist Partner des Deadlock Mod Managers. Wer von dort von Hand installiert, muss ein Archiv herunterladen, die richtige <code>.vpk</code> finden, sie umbenennen, damit sie nicht mit deinen anderen Mods kollidiert, und <code>gameinfo.gi</code> bearbeiten.",
-    "app": ""
+    "app": "Die Anwendung erledigt das alles und macht nach der Installation weiter: Sie warnt dich, wenn zwei Mods dieselben Dateien ändern, prüft auf Aktualisierungen, verwaltet getrennte Profile und sichert deine Mods vor der Aktualisierungen, damit du sie zurücksetzen kannst."
   }
 }

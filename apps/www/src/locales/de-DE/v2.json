@@ -1,39 +1,39 @@
 {
   "meta": {
-    "title": "",
-    "description": ""
+    "title": "Was gibt es Neues im Deadlock Mod Manager V2",
+    "description": "Deadlock Mod Manager V2, von Grund auf neu gebaut: Gesundheitsprüfungen um veraltete Mods zu reparieren, Mods, die Spiel-Updates überleben, ein GameBanana-Katalog, der auf deinem PC lebt, Konflikterkennung, Crash-Check, ein Broken-Mod-Finder, Statistiken und neue Themes."
   },
   "hero": {
-    "eyebrow": "",
-    "title": "",
-    "intro": "",
-    "download": "",
-    "changelog": ""
+    "eyebrow": "Deadlock Mod Manager 2.0",
+    "title": "Von Grund auf neu gebaut",
+    "intro": "V2 repariert Mods, die durch ein Spiel-Update beschädigt wurden und warnt dich, wenn zwei von ihnen die gleichen Dateien ändern. Falls das Spiel beim Start abstürzt, zeigt V2 dir, was sich geändert hat. Der Mods Store sucht jetzt eine Kopie von GameBanana auf deinem PC.",
+    "download": "V2 Herunterladen",
+    "changelog": "Vollständiger Changelog"
   },
   "nav": {
-    "label": "",
-    "more": "",
-    "upgrade": "",
-    "fixes": ""
+    "label": "Auf dieser Seite",
+    "more": "Alles andere",
+    "upgrade": "Upgraden von V1",
+    "fixes": "Fehlerbehebungen"
   },
   "features": {
     "updates": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "Spiel-Updates",
+      "title": "Deine Mods überleben den Patch-Tag",
+      "body": "Während die Anwendung geöffnet ist, merkt sie, wenn ein Steam-Update oder ein anderes Tool gameinfo.gi neu schreibt, teilt dir mit, wie viele aktivierte Mods nicht mehr geladen wurden und wendet sie mit einem Klick erneut an.",
       "points": {
-        "layout": "",
-        "patchNotes": "",
-        "inGame": "",
-        "vanilla": ""
+        "layout": "Ein neues Addon-Ordner-Layout hebt das alte Limit von 99 Dateien auf",
+        "patchNotes": "Die neuesten Patch-Notes von Valve auf deinem Dashboard",
+        "inGame": "Mod-Änderungen werden blockiert, während Deadlock läuft, es sei denn, du schaltest das aus",
+        "vanilla": "Optional: Gehe zurück zu Vanilla, wenn das Spiel geschlossen wird, um es von Steam ohne Mods zu starten"
       }
     },
     "health": {
-      "nav": "",
-      "title": "",
-      "body": "",
+      "nav": "Mod-Gesundheit",
+      "title": "Bringe alte Mods wieder zum Leben",
+      "body": "Jeder Deadlock-Patch beschädigt einige Mods. V2 prüft jede installierte Mod und repariert alles, was es für den aktuellen Patch überprüfen kann, einschließlich Mods, die seit langer Zeit nicht mehr funktionieren. Es berührt niemals deine Mod-Dateien.",
       "points": {
-        "when": "",
+        "when": "Läuft nach der Installation oder Änderung einer Mod und nach jedem Spiel-Update für aktivierte und deaktivierte Mods",
         "fix": "",
         "undo": "",
         "local": ""
