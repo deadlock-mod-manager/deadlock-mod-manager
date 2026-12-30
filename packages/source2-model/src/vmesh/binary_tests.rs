@@ -49,6 +49,48 @@ fn mesh_group_masks_past_32_bits_still_hide_optional_meshes() {
 }
 
 #[test]
+fn skin_set_preview_follows_the_reference_pose_and_keeps_shared_meshes() {
+    use super::decode::skin_set_mesh_mask;
+    use crate::kv3::KvValue::{Array, Float, Int, Object, String};
+
+    let hidden = |stock, custom| {
+        let names = ["root", "dmm_gate0", "arm_dmm0", "dmm_gate1", "arm_dmm1"];
+        let skeleton = Object(
+            [
+                (
+                    "m_boneName".into(),
+                    Array(names.map(|name| String(name.into())).into()),
+                ),
+                (
+                    "m_boneScaleParent".into(),
+                    Array([1.0, stock, 1.0, custom, 1.0].map(Float).into()),
+                ),
+            ]
+            .into(),
+        );
+        let data = Object(
+            [
+                ("m_modelSkeleton".into(), skeleton),
+                (
+                    "m_remappingTableStarts".into(),
+                    Array(vec![Int(0), Int(1), Int(2)]),
+                ),
+                (
+                    "m_remappingTable".into(),
+                    Array(vec![Int(2), Int(4), Int(0)]),
+                ),
+            ]
+            .into(),
+        );
+        skin_set_mesh_mask(&data, 3)
+    };
+
+    assert_eq!(hidden(0.0, 1.0), [true, false, false]);
+    assert_eq!(hidden(1.0, 0.0), [false, true, false]);
+    assert_eq!(hidden(1.0, 1.0), [false, true, false], "legacy set");
+}
+
+#[test]
 fn legacy_meshopt_vertex_buffers_decode_and_reject_truncated_streams() {
     let vertices = vec![[1.0f32, 2.0, 3.0]; 256];
     let encoded = meshopt::encode_vertex_buffer(&vertices).unwrap();

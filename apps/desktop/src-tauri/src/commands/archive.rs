@@ -89,6 +89,7 @@ pub async fn copy_local_mod_vpks(
   guard_permit: Option<String>,
 ) -> Result<Vec<String>, Error> {
   crate::game_guard::ensure_game_idle_locked("copy_local_mod_vpks", guard_permit.as_deref())?;
+  let _set = super::skin_sets::lock_if_skin_set(&mod_id)?;
 
   log::info!(
     "Copying VPKs from local mod files directory for mod: {} (profile: {profile_folder:?})",
@@ -142,6 +143,7 @@ pub async fn replace_mod_vpks(
   guard_permit: Option<String>,
 ) -> Result<(), Error> {
   crate::game_guard::ensure_game_idle_locked("replace_mod_vpks", guard_permit.as_deref())?;
+  let _set = super::skin_sets::lock_if_skin_set(&mod_id)?;
   log::info!(
     "Replacing VPK files for mod {mod_id}: {} files (profile: {profile_folder:?})",
     source_vpk_paths.len()

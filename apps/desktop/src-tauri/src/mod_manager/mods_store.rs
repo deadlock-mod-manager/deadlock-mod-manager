@@ -13,6 +13,8 @@ use crate::errors::Error;
 use crate::mod_manager::ModManager;
 use crate::mod_manager::filesystem_helper::FileSystemHelper;
 
+pub(crate) const SKIN_SET_PREFIX: &str = "local-skinset-";
+
 const LOCATION_KEY: &str = "mods_store_location";
 
 /// Created inside the folder the user picks, so clearing the store never
