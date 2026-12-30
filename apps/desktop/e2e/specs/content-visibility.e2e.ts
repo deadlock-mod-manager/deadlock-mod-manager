@@ -22,6 +22,7 @@ const go = async (route: string) => {
 };
 const checkSurface = async (route: string, local: boolean, hidden: boolean) => {
   await go(route);
+  if (route === "/skins") await $('a[href$="hero=Infernus"]').click();
   const safe = `E2E ${local ? "Local " : ""}Safe Skin`;
   const adult = `E2E ${local ? "Local " : ""}Adult Skin`;
   await expect($("body")).toHaveText(expect.stringContaining(safe));
