@@ -32,28 +32,29 @@ export interface SkinSetDonorMetadata {
 
 /**
  * Derive deduplicated cover images and NSFW classification for a skin set
- * from its donor mods across all known profiles.
+ * from its donor mods across all known profiles. A donor missing from the
+ * library counts as NSFW, because its label is unknown.
  */
 export function deriveSkinSetDonorMetadata(
   build: SkinSetBuildResult,
   knownMods: readonly LocalMod[],
 ): SkinSetDonorMetadata {
-  const donorMods = build.config.skins.flatMap((slot) => {
-    if (!slot.modId) return [];
-    const mod = knownMods.find(
-      (item) => item.remoteId === slot.modId || item.id === slot.modId,
+  const donorMods = build.config.skins
+    .filter((slot) => slot.kind === "mod")
+    .map((slot) =>
+      knownMods.find(
+        (item) => item.remoteId === slot.modId || item.id === slot.modId,
+      ),
     );
-    return mod ? [mod] : [];
-  });
   const images = [
     ...new Set(
       donorMods.flatMap((mod) => {
-        const cover = getModCoverImage(mod);
+        const cover = mod && getModCoverImage(mod);
         return cover ? [cover] : [];
       }),
     ),
   ];
-  const isNSFW = donorMods.some((mod) => mod.isNSFW);
+  const isNSFW = donorMods.some((mod) => !mod || mod.isNSFW);
   return { images, isNSFW };
 }
 

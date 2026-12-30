@@ -441,9 +441,13 @@ fn donor_materials_and_textures_are_isolated_without_touching_stock_paths() {
     assert_ne!(remap1[stock_mat], remap_other_hero[stock_mat]);
     // Identical texture bytes across donor1 and donor2 deduplicate to one file; donor3 gets its own.
     assert_eq!(out_texs.len(), 2);
-    // Rewritten material RERL points to the isolated texture, not the stock path.
+    // Rewritten material RERL points only to donor1's isolated texture.
     let refs1 = res::references(&out_mats[&format!("{}_c", remap1[stock_mat])]).unwrap();
-    assert!(refs1.iter().all(|(_, p)| p.starts_with("dmm/t/")));
+    let targets: Vec<_> = refs1
+        .iter()
+        .map(|(_, path)| out_texs[&format!("{path}_c")].as_slice())
+        .collect();
+    assert_eq!(targets, [b"bunny-fishnet".as_slice()]);
 }
 
 #[test]

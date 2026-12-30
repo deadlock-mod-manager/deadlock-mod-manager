@@ -271,9 +271,15 @@ describe("skin-set-install", () => {
       "https://cdn.example/safe.png",
     ]);
 
-    const onlySafe = deriveSkinSetDonorMetadata(build, [safeDonor]);
-    expect(onlySafe.isNSFW).toBe(false);
-    expect(onlySafe.images).toEqual(["https://cdn.example/safe.png"]);
+    const missingDonor = deriveSkinSetDonorMetadata(build, [safeDonor]);
+    expect(missingDonor.isNSFW).toBe(true);
+    expect(missingDonor.images).toEqual(["https://cdn.example/safe.png"]);
+
+    const allSafe = deriveSkinSetDonorMetadata(build, [
+      safeDonor,
+      { ...nsfwDonor, isNSFW: false },
+    ]);
+    expect(allSafe.isNSFW).toBe(false);
   });
 
   it("aborts install without touching profile files when active profile changed during build", async () => {
