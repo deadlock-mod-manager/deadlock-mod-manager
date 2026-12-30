@@ -1575,6 +1575,7 @@ version = "2.4.0"
 dependencies = [
  "base64 0.22.1",
  "bzip2",
+ "cef",
  "chrono",
  "clap",
  "deadlock-discord-presence",

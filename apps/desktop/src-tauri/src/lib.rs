@@ -707,6 +707,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .run(|_, event| {
       if let tauri::RunEvent::Exit = event {
         squads::overlay::remove_on_exit();
+        app_runtime::finish_closing_browsers();
       }
     });
 }

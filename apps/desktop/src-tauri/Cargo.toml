@@ -33,6 +33,8 @@ tauri = { version = "3.0.0-alpha.7", default-features = false, features = [
   "protocol-asset",
 ] }
 tauri-runtime-cef = { version = "3.0.0-alpha.8", features = ["devtools"] }
+# The version tauri-runtime-cef pins, to call the CEF it initialized.
+cef = "=156.6.1"
 tauri-plugin-opener = "3.0.0-alpha.3"
 tauri-plugin-http = "3.0.0-alpha.3"
 tauri-plugin-notification = "3.0.0-alpha.3"
