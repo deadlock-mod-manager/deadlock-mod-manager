@@ -13,9 +13,7 @@ export interface ParseResult {
  */
 export function parseCitadelCrosshairFormat(input: string): ParseResult {
   try {
-    const config: Partial<CrosshairConfig> = {
-      color: { ...DEFAULT_CROSSHAIR_CONFIG.color },
-    };
+    const config: Partial<CrosshairConfig> = {};
 
     const pairs = input
       .trim()
@@ -120,6 +118,10 @@ export function parseCitadelCrosshairFormat(input: string): ParseResult {
           break;
         }
       }
+    }
+
+    if (Object.keys(config).length === 0) {
+      return { success: false };
     }
 
     return { success: true, config };
