@@ -1,5 +1,6 @@
 import {
   createRedisCache,
+  FEATURE_FLAG_CACHE_NAMESPACE,
   FEATURE_FLAG_CACHE_TTL,
 } from "@deadlock-mods/common";
 import { redisConnectionOptions } from "@deadlock-mods/queue/connection";
@@ -22,6 +23,12 @@ redis.on("connect", () => {
  */
 export const cache = createRedisCache(env.REDIS_URL, {
   ttl: FEATURE_FLAG_CACHE_TTL,
+  onError: (error) => logger.withError(error).warn("Redis cache error"),
+});
+
+export const featureFlagCache = createRedisCache(env.REDIS_URL, {
+  ttl: FEATURE_FLAG_CACHE_TTL,
+  namespace: FEATURE_FLAG_CACHE_NAMESPACE,
   onError: (error) => logger.withError(error).warn("Redis cache error"),
 });
 

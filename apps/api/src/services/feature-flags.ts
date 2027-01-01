@@ -9,7 +9,7 @@ import {
 } from "@deadlock-mods/feature-flags";
 import { err, ok, ResultAsync } from "neverthrow";
 import { logger as mainLogger } from "../lib/logger";
-import { cache } from "../lib/redis";
+import { featureFlagCache } from "../lib/redis";
 
 const logger = mainLogger.child().withContext({
   service: "feature-flags",
@@ -25,11 +25,14 @@ export class FeatureFlagsServiceSingleton {
     const featureFlagRepository = new FeatureFlagRepository(db, logger);
     const segmentRepository = new SegmentRepository(db, logger);
 
-    this.segmentService = new SegmentService(segmentRepository, cache);
+    this.segmentService = new SegmentService(
+      segmentRepository,
+      featureFlagCache,
+    );
     this.featureFlagService = new FeatureFlagService(
       logger,
       featureFlagRepository,
-      cache,
+      featureFlagCache,
       this.segmentService,
     );
     this.registry = new FeatureFlagRegistry(this.featureFlagService, logger);
