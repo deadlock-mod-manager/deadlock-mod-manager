@@ -9,6 +9,7 @@ import {
   useRef,
 } from "react";
 import { type NavigateOptions, useNavigate } from "react-router";
+import { markLibraryReady } from "@/lib/library-ready";
 import logger from "@/lib/logger";
 import { notifyRemovedMods } from "@/lib/mods/missing-vpks";
 import { usePersistedStore } from "@/lib/store";
@@ -120,7 +121,8 @@ export const AppProvider = ({ children, ...props }: AppProviderProps) => {
       })
       .catch((error) => {
         logger.withError(error).debug("App bootstrap initialization skipped");
-      });
+      })
+      .finally(markLibraryReady);
   }, []);
 
   // Cards need to navigate on click without subscribing to each route change.

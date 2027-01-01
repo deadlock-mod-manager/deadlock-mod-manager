@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getErrorMessage } from "@/lib/errors";
 import { makeFileWritable, setWritablePrompt } from "@/lib/file-permissions";
+import { revealForPrompt } from "@/lib/silent-launch";
 
 type Request = { path: string; resolve: (repaired: boolean) => void };
 
@@ -45,6 +46,7 @@ export const FilePermissionsRenderer = () => {
         const next = { path, resolve };
         pending.current = next;
         setRequest(next);
+        void revealForPrompt();
       });
     });
     return () => {

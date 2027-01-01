@@ -84,6 +84,14 @@ pub fn on_second_instance(app_handle: &AppHandle, argv: Vec<String>, _cwd: Strin
     argv.len()
   );
 
+  if crate::silent_launch::on_second_instance(app_handle, &argv) {
+    return;
+  }
+  if !argv.iter().any(|arg| is_deep_link(arg)) {
+    crate::main_window::show(app_handle);
+    return;
+  }
+
   for arg in &argv {
     if is_deep_link(arg) {
       if let Err(e) = handle_deep_link_url(app_handle, arg) {

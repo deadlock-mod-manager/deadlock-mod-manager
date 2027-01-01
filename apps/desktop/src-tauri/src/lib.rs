@@ -50,6 +50,7 @@ pub use mod_manager::vdata_history::encode_history_index;
 pub mod proxy;
 mod reports;
 pub mod runtime_environment;
+pub mod silent_launch;
 mod squads;
 mod staged_files;
 mod state_file;
@@ -101,6 +102,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   }
   runtime_environment::apply_to_context(&mut context);
   updater_channel::apply_to_context(&mut context);
+  silent_launch::prepare_startup(&mut context);
 
   builder = builder.runtime(app_runtime::cef_runtime(&context.config().identifier));
   #[cfg(target_os = "linux")]
@@ -703,6 +705,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       app_background::remove_unused_app_backgrounds,
       tray::set_tray_behavior,
       tray::hide_to_tray_on_close,
+      silent_launch::take_silent_launch,
+      silent_launch::cancel_silent_launch,
+      silent_launch::reveal_main_window,
+      silent_launch::hide_main_window,
+      silent_launch::get_silent_launch_option,
       desktop_notifications::show_desktop_notification,
       #[cfg(feature = "e2e-harness")]
       commands::e2e::e2e_status
@@ -711,6 +718,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .expect("error while building tauri application")
     .run(|_, event| {
       if let tauri::RunEvent::Exit = event {
+        silent_launch::cancel();
         squads::overlay::remove_on_exit();
         app_runtime::finish_closing_browsers();
       }

@@ -18,6 +18,7 @@ import {
   WarningIcon,
 } from "@phosphor-icons/react";
 import * as React from "react";
+import { revealForPrompt } from "@/lib/silent-launch";
 
 export const AlertDialogContext = React.createContext<
   (
@@ -195,6 +196,7 @@ export const AlertDialogProvider = ({
   const dialog = React.useCallback(async <T extends AlertAction>(params: T) => {
     setDontShowAgainChecked(false);
     dispatch(params);
+    void revealForPrompt();
 
     return new Promise<
       T["type"] extends "alert" | "confirm" ? boolean : null | string

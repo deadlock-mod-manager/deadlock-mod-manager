@@ -14,6 +14,7 @@ const bootstrap: RuntimeBootstrap = {
   integrations: null,
   stateFileRecovery: null,
   features: { matchSync: true, plugins: false },
+  startedSilently: false,
 };
 const calls: string[] = [];
 

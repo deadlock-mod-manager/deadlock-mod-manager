@@ -22,6 +22,7 @@ pub struct RuntimeBootstrap {
   pub integrations: Option<crate::runtime_environment::IntegrationPolicy>,
   pub state_file_recovery: Option<crate::state_file::StateFileRecovery>,
   pub features: BuildFeatures,
+  pub started_silently: bool,
 }
 
 // Optional parts of the app this build was compiled with.
@@ -55,6 +56,7 @@ pub fn get_runtime_bootstrap() -> RuntimeBootstrap {
       match_sync: cfg!(feature = "match-sync"),
       plugins: cfg!(feature = "plugins"),
     },
+    started_silently: crate::silent_launch::started_silently(),
   }
 }
 

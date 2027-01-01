@@ -15,6 +15,7 @@ import {
 } from "@/components/mod-health/launch-fix-dialog";
 import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { CompatibilityReviewDialog } from "@/components/my-mods/compatibility-review-dialog";
+import { revealForPrompt } from "@/lib/silent-launch";
 import { usePersistedStore } from "@/lib/store";
 
 type ReviewOptions = { launchAfterApply?: boolean };
@@ -78,6 +79,7 @@ export function CompatibilityReviewProvider({
       };
       activeRequest.current = next;
       setRequest(next);
+      void revealForPrompt();
     });
   }, []);
 
@@ -97,6 +99,7 @@ export function CompatibilityReviewProvider({
       const next = { id: ++nextId.current, prompt, resolve };
       activeFixRequest.current = next;
       setFixRequest(next);
+      void revealForPrompt();
     });
   }, []);
 

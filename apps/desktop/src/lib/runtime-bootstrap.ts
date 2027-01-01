@@ -38,6 +38,7 @@ export type RuntimeBootstrap = {
     matchSync: boolean;
     plugins: boolean;
   };
+  startedSilently: boolean;
 };
 
 let runtimeBootstrapPromise: Promise<RuntimeBootstrap> | null = null;
@@ -63,6 +64,9 @@ export const isMatchSyncBuilt = (): boolean =>
 
 export const isPluginsBuilt = (): boolean =>
   runtimeBootstrap?.features.plugins ?? false;
+
+export const startedSilently = (): boolean =>
+  runtimeBootstrap?.startedSilently ?? false;
 
 export const runtimeServiceOrigin = (
   service: RuntimeServiceName,

@@ -11,6 +11,7 @@ const bootstrap: RuntimeBootstrap = {
   integrations: null,
   stateFileRecovery: null,
   features: { matchSync: false, plugins: false },
+  startedSilently: false,
 };
 const state = {
   features: {

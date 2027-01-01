@@ -12,6 +12,10 @@ fn main() {
     std::process::exit(dmm_plugin_runtime::run_worker());
   }
 
+  if let Some(exit_code) = desktop_lib::silent_launch::run_wrapper_if_requested() {
+    std::process::exit(exit_code);
+  }
+
   let _ = fix_path_env::fix();
 
   desktop_lib::cli::get_cli_args();

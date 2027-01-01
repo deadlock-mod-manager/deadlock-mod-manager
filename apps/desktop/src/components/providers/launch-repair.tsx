@@ -33,6 +33,7 @@ import {
   repairLaunchFiles,
   resolveLaunchRepairMods,
 } from "@/lib/launch-repair";
+import { revealForPrompt } from "@/lib/silent-launch";
 import { usePersistedStore } from "@/lib/store";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import { ModStatus } from "@/types/mods";
@@ -182,6 +183,7 @@ export function LaunchRepairProvider({ children }: { children: ReactNode }) {
           resetRepair();
           setFailures(null);
           setProgress(null);
+          void revealForPrompt();
           return new Promise<boolean>((resolve, reject) => {
             setRequest({
               args,

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { revealForPrompt } from "@/lib/silent-launch";
 import type { MissingSkinsGroup } from "./launch-missing-skins";
 
 type MissingSkinsChoice = "download" | "skip" | "cancel";
@@ -31,6 +32,7 @@ export const askMissingSkins = (
   groups: readonly MissingSkinsGroup[],
 ): Promise<MissingSkinsAnswer> => {
   answerMissingSkins({ choice: "cancel", remember: false });
+  void revealForPrompt();
   return new Promise((resolve) => {
     nextId += 1;
     useMissingSkinsPrompt.setState({
