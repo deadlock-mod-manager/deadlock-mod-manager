@@ -10591,7 +10591,7 @@
     "playingWithYou": "Playing with you",
     "mods": {
       "share": "Let friends see my mods",
-      "shareDescription": "Your DMM friends see the GameBanana mods and sounds that are on in your active profile, including NSFW ones. Turning this off deletes the list.",
+      "shareDescription": "Your DMM friends see the GameBanana mods and sounds that are on in your active profile, including NSFW ones, and your own skins while a friend's skin replaces them. Turning this off deletes the list.",
       "title": "{{name}}'s mods",
       "count_one": "{{count}} mod",
       "count_other": "{{count}} mods",
@@ -10600,6 +10600,7 @@
       "search": "Search mods, authors or heroes",
       "loading": "Loading mods…",
       "loadFailed": "The mods could not be loaded.",
+      "refreshFailed": "The mods could not be refreshed.",
       "notShared": "These mods aren't shared with you",
       "notSharedDescription": "You see a friend's mods while you are friends and they let friends see them.",
       "notSent": "{{name}}'s app hasn't sent a mod list yet",

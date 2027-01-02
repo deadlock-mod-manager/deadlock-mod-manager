@@ -121,9 +121,9 @@ describe("friends' mods", () => {
         timeout: 15_000,
         timeoutMsg: "The mod list was not sent",
       });
-      assert.deepEqual((await published()).at(-1), {
-        remoteIds: [TEAMMATE.mod.id],
-      });
+      for (const list of await published()) {
+        assert.deepEqual(list, { remoteIds: [TEAMMATE.mod.id] });
+      }
       await captureView(world, "friend-mods-shared.png");
       await browser.keys("Escape");
       await waitForOverlaysClosed();

@@ -316,7 +316,8 @@ function PrivacyComponent() {
                   <li className='list-disc'>
                     <strong className='text-foreground'>Your mods:</strong> Only
                     if you turn on "Let friends see my mods", we store the IDs
-                    of the GameBanana mods that are on in your active profile
+                    of the GameBanana mods that are on in your active profile,
+                    and of your own skins while a friend's skin replaces them,
                     and show them to your friends. Turning it off deletes the
                     list
                   </li>

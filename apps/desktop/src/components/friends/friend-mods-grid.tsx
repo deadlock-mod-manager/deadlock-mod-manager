@@ -5,12 +5,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ModCard from "@/components/mod-browsing/mod-card";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { SteamFriendAvatar } from "@/components/squads/steam-friend-avatar";
 import {
   CATALOG_QUERY_DEFAULTS,
   queryGameBananaCatalog,
 } from "@/lib/gamebanana-catalog";
 import type { ModsCollection } from "@/lib/mods/mod-detail-navigation";
+import { MODS_LIST_QUERY_KEY } from "@/lib/mods/mod-query-cache";
 import { filterHiddenNSFWItems } from "@/lib/mods/nsfw-visibility";
 import { STALE_TIME_API } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
@@ -28,7 +30,8 @@ export const FriendModsGrid = ({ friend, collection }: FriendModsGridProps) => {
   const [search, setSearch] = useState("");
   const hideNSFW = usePersistedStore((state) => state.nsfwSettings.hideNSFW);
   const catalog = useQuery({
-    queryKey: ["dmm", "friend-mods-catalog", remoteIds],
+    // Under the mods list key, so a catalog sync refreshes it.
+    queryKey: [...MODS_LIST_QUERY_KEY, "friend", remoteIds],
     queryFn: () =>
       queryGameBananaCatalog({
         ...CATALOG_QUERY_DEFAULTS,
@@ -45,12 +48,15 @@ export const FriendModsGrid = ({ friend, collection }: FriendModsGridProps) => {
       </p>
     );
   }
-  if (catalog.isError) {
+  const retry = (
+    <Button onClick={() => catalog.refetch()} variant='outline'>
+      {t("errors.tryAgain")}
+    </Button>
+  );
+  if (!catalog.data) {
     return (
       <FriendModsMessage title={t("friends.mods.loadFailed")}>
-        <Button onClick={() => catalog.refetch()} variant='outline'>
-          {t("errors.tryAgain")}
-        </Button>
+        {retry}
       </FriendModsMessage>
     );
   }
@@ -93,6 +99,12 @@ export const FriendModsGrid = ({ friend, collection }: FriendModsGridProps) => {
           value={search}
         />
       </div>
+      {catalog.isError && (
+        <div className='mb-4 flex items-center gap-3'>
+          <InlineMessage title={t("friends.mods.refreshFailed")} />
+          {retry}
+        </div>
+      )}
       {shown.length === 0 ? (
         <FriendModsMessage
           title={

@@ -35,6 +35,7 @@ import {
   setSearchable,
   setSharesMods,
 } from "./friends-api";
+import { type AccountChoice, withChoice } from "./account-choice";
 import { friendModsKey } from "./use-friend-mods";
 import { squadsKey } from "./use-squads";
 import { activeSyncServerUrl } from "./active-sync-server";
@@ -112,8 +113,9 @@ export const useFriendSearch = (query: string | null) =>
     meta: { skipGlobalErrorHandler: true },
   });
 
-/** Changes a choice the server keeps with the account; its answer is the account's new state. */
+/** Changes a choice the server keeps with the account. */
 const useFriendsMeMutation = (
+  choice: AccountChoice,
   mutationFn: (value: boolean) => Promise<FriendsMeV3>,
   failure: string,
 ) => {
@@ -127,14 +129,25 @@ const useFriendsMeMutation = (
       if (shownRef.current) return;
       toast.error(i18n.t(`friends.errors.${classifyFriendError(error)}`));
     },
-    onSuccess: (me) => queryClient.setQueryData(friendsMeKey, me),
+    onSuccess: (me) =>
+      queryClient.setQueryData<FriendsMeV3>(friendsMeKey, (current) =>
+        withChoice(current, choice, me),
+      ),
   });
 };
 
 export const useSetSearchable = () =>
-  useFriendsMeMutation(setSearchable, "Changing name search failed");
+  useFriendsMeMutation(
+    "searchable",
+    setSearchable,
+    "Changing name search failed",
+  );
 export const useSetSharesMods = () =>
-  useFriendsMeMutation(setSharesMods, "Changing mod sharing failed");
+  useFriendsMeMutation(
+    "sharesMods",
+    setSharesMods,
+    "Changing mod sharing failed",
+  );
 
 /** Refreshes everything a friend change shows up in, including the friends squad. */
 const useFriendMutation = <TVariables, TData>(
@@ -185,8 +198,8 @@ export const useDmmSquadsLoginSync = () => {
       });
       void queryClient.invalidateQueries({ queryKey: friendsKey });
       void queryClient.invalidateQueries({ queryKey: friendRequestsKey });
-      void queryClient.invalidateQueries({ queryKey: friendsMeKey });
-      // Cards read these lists without fetching, so the last account's must not stay.
+      // Neither may show the last account's answer, even one still on its way.
+      void queryClient.resetQueries({ queryKey: friendsMeKey });
       void queryClient.resetQueries({ queryKey: friendModsKey });
       if (
         activeSyncServerUrl(usePersistedStore.getState()) === dmmSquadsOrigin()

@@ -8,6 +8,7 @@ import {
   mock,
 } from "bun:test";
 import { setImmediate } from "node:timers/promises";
+import { QueryClientProvider } from "@tanstack/react-query";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -20,7 +21,8 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({ toast: {} }));
 const actualCore = await import("@tauri-apps/api/core");
 mock.module("@tauri-apps/api/core", () => ({
   ...actualCore,
-  invoke: async () => null,
+  invoke: async (command: string) =>
+    command === "get_auth_token" ? storedToken : null,
 }));
 const actualEvent = await import("@tauri-apps/api/event");
 mock.module("@tauri-apps/api/event", () => ({
@@ -33,6 +35,7 @@ mock.module("@/lib/fetch", () => ({
     return answer(request, await request.text());
   },
 }));
+let storedToken: string | null = null;
 // A static render runs no effects, so this one runs them while rendering.
 const cleanups: (() => void)[] = [];
 mock.module("react", () => ({
@@ -44,10 +47,11 @@ mock.module("react", () => ({
 }));
 
 const { queryClient } = await import("@/lib/client");
-const { clearTokens, setTokens } = await import("@/lib/auth/token");
+const { clearTokens, loadStoredTokens, setTokens } =
+  await import("@/lib/auth/token");
 const { usePersistedStore } = await import("@/lib/store");
 const { setSharesMods } = await import("./friends-api");
-const { friendsMeKey } = await import("./use-friends");
+const { friendsMeKey, useDmmSquadsLoginSync } = await import("./use-friends");
 const { placeholderModFromManifest } =
   await import("@/lib/store/utils/manifest-install-state");
 const { ModStatus } = await import("@/types/mods");
@@ -63,6 +67,7 @@ let account: Account;
 let publishes: string[][];
 let failures: number[];
 let whileAccountLoads: (() => void) | undefined;
+let heldAccount: Promise<Response> | undefined;
 
 const me = () =>
   Response.json({
@@ -75,11 +80,14 @@ const me = () =>
     sharesMods: account.mods !== null,
   });
 
-const answer = (request: Request, body: string): Response => {
+const answer = (
+  request: Request,
+  body: string,
+): Response | Promise<Response> => {
   const { pathname } = new URL(request.url);
   if (pathname === "/api/v3/friends/me") {
     whileAccountLoads?.();
-    return me();
+    return heldAccount ?? me();
   }
   if (pathname === "/api/v3/friends/me/shares-mods") {
     const { sharesMods }: { sharesMods: boolean } = JSON.parse(body);
@@ -114,11 +122,16 @@ const settle = async (ms = 5000) => {
 };
 
 const Publisher = () => {
+  useDmmSquadsLoginSync();
   usePublishMods();
   return null;
 };
 const start = async () => {
-  renderToStaticMarkup(<Publisher />);
+  renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <Publisher />
+    </QueryClientProvider>,
+  );
   await settle();
 };
 /** What the switch in the friends panel does. */
@@ -176,6 +189,8 @@ describe("sharing mods with friends", () => {
     publishes = [];
     failures = [];
     whileAccountLoads = undefined;
+    heldAccount = undefined;
+    storedToken = null;
     jest.useFakeTimers();
     await signIn();
     usePersistedStore.setState(initialState);
@@ -228,6 +243,35 @@ describe("sharing mods with friends", () => {
     account = { mods: [] };
     await signIn();
     await settle();
+    expect(account.mods).toEqual(["10"]);
+  });
+
+  it("ignores the last account's late answer after an account change", async () => {
+    const late = Promise.withResolvers<Response>();
+    heldAccount = late.promise;
+    await start();
+    const lastAccount = me();
+    await clearTokens();
+    heldAccount = undefined;
+    account = { mods: [] };
+    await signIn();
+    late.resolve(lastAccount);
+    await settle();
+    expect(account.mods).toEqual(["10"]);
+  });
+
+  it("sends the list once a stored sign-in that loads late is there", async () => {
+    account.mods = [];
+    await clearTokens();
+    await start();
+    expect(publishes).toEqual([]);
+    storedToken = JSON.stringify({
+      accessToken: "token",
+      refreshToken: "refresh",
+      expiresAt: Date.now() + 86_400_000,
+    });
+    await loadStoredTokens();
+    await settle(70_000);
     expect(account.mods).toEqual(["10"]);
   });
 

@@ -21,13 +21,14 @@ export const usePublishMods = () =>
   useServerSync(() => {
     /** Null while what the server holds is not known. */
     let lastSent: string | null = null;
-    let failed = false;
+    /** The last pass could not finish: it failed, or the stored sign-in was not loaded yet. */
+    let unfinished = false;
     return {
       debounceMs: DEBOUNCE_MS,
       failure: "Publishing the mod list failed",
       sync: async () => {
-        if (!hasTokens()) return;
-        failed = false;
+        unfinished = !hasTokens();
+        if (unfinished) return;
         try {
           const me = await queryClient.fetchQuery({
             ...friendsMeQuery,
@@ -48,7 +49,7 @@ export const usePublishMods = () =>
           }
         } catch (error) {
           lastSent = null;
-          failed = true;
+          unfinished = true;
           logger.withError(error).warn("Could not send the mod list");
         }
       },
@@ -60,7 +61,7 @@ export const usePublishMods = () =>
         state.bisectSession !== previous.bisectSession,
       subscribe: (schedule) => {
         const retry = setInterval(() => {
-          if (failed) schedule();
+          if (unfinished) schedule();
         }, RETRY_MS);
         const meHash = hashKey(friendsMeKey);
         const stopMe = queryClient.getQueryCache().subscribe((event) => {

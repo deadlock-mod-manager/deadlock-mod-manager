@@ -31,10 +31,11 @@ export const ModFriendsBadge = ({
       <TooltipTrigger asChild>
         <div
           className={cn(
-            "flex min-w-0 items-center gap-1.5 rounded-full border border-white/10 bg-black/75 py-0.5 pr-2.5 pl-0.5 font-medium text-white text-xs",
+            "flex min-w-0 items-center gap-1.5 rounded-full border border-white/10 bg-black/75 py-0.5 pr-2.5 pl-0.5 font-medium text-white text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             className,
           )}
-          data-testid='mod-friends'>
+          data-testid='mod-friends'
+          tabIndex={0}>
           <span aria-hidden className='flex shrink-0 -space-x-1.5'>
             {friends.slice(0, MAX_AVATARS).map((friend) => (
               <SteamFriendAvatar
