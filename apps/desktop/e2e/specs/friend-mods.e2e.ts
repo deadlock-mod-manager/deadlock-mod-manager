@@ -1,10 +1,15 @@
 // Friends' mod lists: who uses a mod in the store and on its page, a friend's
 // list with an install from it, and the user's own list, sent only once shared.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { step } from "../support/evidence";
+import { citadelOf, readManifestEnabled } from "../support/fixed-status";
+import { catalogVpk } from "../support/gamebanana-fixtures";
+import { readLifecycleState } from "../support/lifecycle-oracle";
 import { fixtureRequests, requestsTo } from "../support/squads-actions";
 import {
   FRIENDS_API,
@@ -125,5 +130,16 @@ describe("friends' mods", () => {
     });
 
     await closeApplication(world, runtime.processId);
+
+    const [installed, ...others] = (await readLifecycleState(world)).localMods;
+    assert.deepEqual(others, []);
+    assert.equal(installed?.remoteId, TEAMMATE.mod.id);
+    assert.equal(installed.status, "installed");
+    assert.equal(await readManifestEnabled(world, "", TEAMMATE.mod.id), true);
+    assert.equal(installed.installedVpks?.length, 1);
+    const vpk = await readFile(
+      path.join(await citadelOf(world), "addons", installed.installedVpks[0]),
+    );
+    assert.ok(vpk.equals(catalogVpk(TEAMMATE.mod.name)));
   });
 });

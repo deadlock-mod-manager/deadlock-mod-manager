@@ -26,18 +26,17 @@ export const usePublishMods = () =>
       debounceMs: DEBOUNCE_MS,
       failure: "Publishing the mod list failed",
       sync: async () => {
-        // Finding a broken mod turns mods off and on by itself; the user's choice comes back after.
-        if (!hasTokens() || usePersistedStore.getState().bisectSession) return;
+        if (!hasTokens()) return;
         failed = false;
         try {
           const me = await queryClient.fetchQuery({
             ...friendsMeQuery,
             staleTime: STALE_TIME_API,
           });
-          if (!me.sharesMods) return;
-          const remoteIds = sharedModIds(
-            loadoutInput(usePersistedStore.getState()),
-          );
+          const state = usePersistedStore.getState();
+          // Finding a broken mod turns mods off and on by itself; the user's choice comes back after.
+          if (!me.sharesMods || state.bisectSession) return;
+          const remoteIds = sharedModIds(loadoutInput(state));
           const list = remoteIds.join();
           if (list === lastSent) return;
           // Set before the request, so turning sharing off during it still forgets it.

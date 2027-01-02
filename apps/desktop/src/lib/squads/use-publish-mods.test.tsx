@@ -62,6 +62,7 @@ type Account = { mods: string[] | null };
 let account: Account;
 let publishes: string[][];
 let failures: number[];
+let whileAccountLoads: (() => void) | undefined;
 
 const me = () =>
   Response.json({
@@ -76,7 +77,10 @@ const me = () =>
 
 const answer = (request: Request, body: string): Response => {
   const { pathname } = new URL(request.url);
-  if (pathname === "/api/v3/friends/me") return me();
+  if (pathname === "/api/v3/friends/me") {
+    whileAccountLoads?.();
+    return me();
+  }
   if (pathname === "/api/v3/friends/me/shares-mods") {
     const { sharesMods }: { sharesMods: boolean } = JSON.parse(body);
     account.mods = sharesMods ? (account.mods ?? []) : null;
@@ -145,11 +149,33 @@ const turnOn = (...remoteIds: string[]) => {
   }
 };
 
+/** Starts looking for a broken mod, which turns mods off. */
+const startBisect = () => {
+  usePersistedStore.getState().setBisectSession({
+    version: BISECT_SESSION_VERSION,
+    profileId: initialState.activeProfileId,
+    startedAt: "2027-01-02T12:00:00.000Z",
+    originalEnabled: ["10"],
+    loadOrder: ["10"],
+    candidates: ["10"],
+    algo: createBisect(["10"]),
+    config: [],
+    round: 1,
+    stage: "playing",
+    crashDetected: false,
+    culprits: null,
+    disableOnFinish: [],
+    history: [],
+  });
+  turnOn();
+};
+
 describe("sharing mods with friends", () => {
   beforeEach(async () => {
     account = { mods: null };
     publishes = [];
     failures = [];
+    whileAccountLoads = undefined;
     jest.useFakeTimers();
     await signIn();
     usePersistedStore.setState(initialState);
@@ -208,24 +234,15 @@ describe("sharing mods with friends", () => {
   it("keeps the list while the search for a broken mod turns mods off", async () => {
     account.mods = [];
     await start();
-    usePersistedStore.getState().setBisectSession({
-      version: BISECT_SESSION_VERSION,
-      profileId: initialState.activeProfileId,
-      startedAt: "2027-01-02T12:00:00.000Z",
-      originalEnabled: ["10"],
-      loadOrder: ["10"],
-      candidates: ["10"],
-      algo: createBisect(["10"]),
-      config: [],
-      round: 1,
-      stage: "playing",
-      crashDetected: false,
-      culprits: null,
-      disableOnFinish: [],
-      history: [],
-    });
-    turnOn();
+    startBisect();
     await settle();
     expect(publishes).toEqual([["10"]]);
+  });
+
+  it("sends nothing when that search starts while the account loads", async () => {
+    account.mods = [];
+    whileAccountLoads = startBisect;
+    await start();
+    expect(publishes).toEqual([]);
   });
 });
