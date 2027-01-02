@@ -48,6 +48,7 @@ import { useGameBananaCatalogSync } from "./hooks/use-gamebanana-catalog-sync";
 import { useRemoteInstallPoll } from "./hooks/use-remote-install";
 import { useSourceInstall } from "./hooks/use-source-install";
 import { NativeSourceLinkHandler } from "./components/mod-sources/native-source-link-handler";
+import { FriendsRuntime } from "./components/layout/friends-runtime";
 import { SquadsRuntime } from "./components/layout/squads-runtime";
 import { SkinRuntime } from "./components/layout/skin-runtime";
 import { Layout } from "./layout";
@@ -257,6 +258,7 @@ const App = ({ runtime, storage }: AppProps) => {
                           <LiveBridgeRenderer />
                           <GameGuardRenderer />
                           <DeepLinkListener />
+                          <FriendsRuntime />
                           {skins && <SkinRuntime />}
                           {squads && <SquadsRuntime />}
                           <NativeSourceLinkHandler />

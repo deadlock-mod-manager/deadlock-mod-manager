@@ -22,6 +22,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
+import { ModFriendsSection } from "@/components/friends/mod-friends-section";
 import FavoriteButton from "@/components/mod-browsing/favorite-button";
 import { WithheldBadge } from "@/components/mod-detail/withheld-badge";
 import { WithheldNotice } from "@/components/mod-detail/withheld-notice";
@@ -421,6 +422,10 @@ const Mod = () => {
               activeArchiveNames={modOptions.activeArchiveNames}
               collection={collection}
               totalDownloads={modOptions.downloads.length}
+            />
+            <ModFriendsSection
+              collection={collection}
+              remoteId={mod.remoteId}
             />
             {showSupportAuthor && (
               <SupportAuthor

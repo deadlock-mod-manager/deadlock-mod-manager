@@ -186,6 +186,7 @@ import { preparePerformanceWorld } from "./performance-fixtures";
 import {
   prepareSquadsFriendsWorld,
   prepareSquadsReceptionWorld,
+  friendModsRoutes,
   squadsFriendsRoutes,
   squadsReceptionRoutes,
 } from "./squads-fixtures";
@@ -1517,6 +1518,12 @@ export const scenarios = {
     verifyNetwork: assertStatsItemsErrorNetwork,
   },
   "squads-friends": squads,
+  "friend-mods": {
+    ...squads,
+    spec: "friend-mods",
+    phases: ["friend-mods"],
+    routes: friendModsRoutes,
+  },
   "squads-reception": {
     ...squads,
     spec: "squads-reception",

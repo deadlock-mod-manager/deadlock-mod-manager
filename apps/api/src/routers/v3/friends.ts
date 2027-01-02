@@ -2,6 +2,7 @@ import type { FriendTarget } from "@deadlock-mods/database";
 import {
   displayNameSchema,
   FRIEND_V3_ROUTES,
+  friendModsResponseSchema,
   friendRequestIdParamSchema,
   friendRequestsV3ResponseSchema,
   friendSearchQuerySchema,
@@ -13,6 +14,8 @@ import {
   MAX_FRIENDS,
   MAX_PENDING_FRIEND_REQUESTS,
   NAME_SEARCH_MAX_RESULTS,
+  publishModsInputSchema,
+  publishModsResponseSchema,
   type SendFriendRequestV3Input,
   sendFriendRequestResponseSchema,
   sendFriendRequestV3InputSchema,
@@ -20,6 +23,7 @@ import {
   successResponseSchema,
   toRequestV3,
   updateSearchableInputSchema,
+  updateSharesModsInputSchema,
 } from "@deadlock-mods/shared";
 import { ORPCError, os } from "@orpc/server";
 import type { Context, Session } from "../../lib/context";
@@ -74,6 +78,14 @@ const searchableRateLimit = createUserRateLimitMiddleware({
   maxRequests: 20,
   windowSeconds: 600,
 });
+const sharesModsRateLimit = createUserRateLimitMiddleware({
+  maxRequests: 20,
+  windowSeconds: 600,
+});
+const publishModsRateLimit = createUserRateLimitMiddleware({
+  maxRequests: 60,
+  windowSeconds: 600,
+});
 
 const findTarget = (
   input: SendFriendRequestV3Input,
@@ -99,10 +111,11 @@ const isSelf = (
   (input.kind === "user" && input.userId === userId);
 
 const loadFriendsMe = async (userId: string) => {
-  const [steamId, discord, profile] = await Promise.all([
+  const [steamId, discord, profile, sharesMods] = await Promise.all([
     squads.steamIdOf(userId),
     squads.findDiscordIdentity(userId),
     squads.findProfile(userId),
+    squads.sharesMods(userId),
   ]);
   return {
     userId,
@@ -111,6 +124,7 @@ const loadFriendsMe = async (userId: string) => {
     discordUsername: discord?.username ?? null,
     searchable: profile?.searchable ?? false,
     displayName: profile?.displayName ?? null,
+    sharesMods,
   };
 };
 
@@ -140,6 +154,45 @@ export const friendsV3Router = {
           .data;
       await squads.updateProfile(userId, { searchable: true, displayName });
       return await loadFriendsMe(userId);
+    }),
+
+  setFriendsSharesModsV3: protectedProcedure
+    .use(sharesModsRateLimit)
+    .route({ method: "PUT", path: FRIEND_V3_ROUTES.sharesMods })
+    .input(updateSharesModsInputSchema)
+    .output(friendsMeV3ResponseSchema)
+    .handler(async ({ input, context }) => {
+      const userId = context.session.user.id;
+      await squads.setSharesMods(userId, input.sharesMods);
+      return await loadFriendsMe(userId);
+    }),
+
+  publishFriendsModsV3: protectedProcedure
+    .use(publishModsRateLimit)
+    .route({ method: "PUT", path: FRIEND_V3_ROUTES.myMods })
+    .input(publishModsInputSchema)
+    .output(publishModsResponseSchema)
+    .handler(async ({ input, context }) => ({
+      sharing: await squads.publishMods(
+        context.session.user.id,
+        input.remoteIds,
+        new Date(),
+      ),
+    })),
+
+  listFriendModsV3: protectedProcedure
+    .route({ method: "GET", path: FRIEND_V3_ROUTES.friendMods })
+    .output(friendModsResponseSchema)
+    .handler(async ({ context }) => {
+      const rows = await squads.listFriendMods(context.session.user.id);
+      return {
+        friends: rows.map((row) => ({
+          userId: row.userId,
+          name: row.displayName ?? row.name,
+          avatarUrl: row.image,
+          remoteIds: row.remoteIds,
+        })),
+      };
     }),
 
   listFriendsV3: protectedProcedure

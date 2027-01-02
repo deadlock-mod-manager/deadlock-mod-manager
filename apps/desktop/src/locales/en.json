@@ -9139,6 +9139,7 @@
     "cancel": "Cancel"
   },
   "modDetail": {
+    "backToFriendMods": "Back to {{friend}}'s mods",
     "backToAuthorMods": "Back to {{author}}'s mods",
     "backToLibrary": "Back to Mods Library",
     "backToMaps": "Back to Maps",
@@ -10588,6 +10589,26 @@
     "emptyTitle": "No friends yet",
     "emptyBody": "Add a friend by name, Steam link, Discord username or ID. Once they accept, you can see when they're online.",
     "playingWithYou": "Playing with you",
+    "mods": {
+      "share": "Let friends see my mods",
+      "shareDescription": "Your DMM friends see the GameBanana mods and sounds that are on in your active profile, including NSFW ones, and your own skins while a friend's skin replaces them. Turning this off deletes the list.",
+      "title": "{{name}}'s mods",
+      "count_one": "{{count}} mod",
+      "count_other": "{{count}} mods",
+      "hidden_one": "{{count}} more isn't shown: your settings hide it, or it isn't in the catalog.",
+      "hidden_other": "{{count}} more aren't shown: your settings hide them, or they aren't in the catalog.",
+      "search": "Search mods, authors or heroes",
+      "loading": "Loading mods…",
+      "loadFailed": "The mods could not be loaded.",
+      "refreshFailed": "The mods could not be refreshed.",
+      "notShared": "These mods aren't shared with you",
+      "notSharedDescription": "You see a friend's mods while you are friends and they let friends see them.",
+      "notSent": "{{name}}'s app hasn't sent a mod list yet",
+      "none": "{{name}} has no GameBanana mods on right now",
+      "nothingToShow": "None of these mods can be shown",
+      "usedBy": "Used by {{names}}",
+      "usedByFriends": "Used by friends"
+    },
     "noSteam": "{{status}}, hasn't linked Steam",
     "remove": "Remove {{name}}",
     "status": {
@@ -10688,7 +10709,7 @@
     },
     "removeConfirm": {
       "title": "Remove {{name}}?",
-      "description": "You stop seeing each other's skins and status. To be friends again, one of you sends a new request.",
+      "description": "You stop seeing each other's skins, mods and status. To be friends again, one of you sends a new request.",
       "action": "Remove friend"
     }
   },

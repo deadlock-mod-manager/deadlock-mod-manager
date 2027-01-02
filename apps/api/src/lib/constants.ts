@@ -50,13 +50,6 @@ export const CACHE_TTL = {
   DEFAULT: 60 * 60 * 1000,
 } as const;
 
-export const MODS_CACHE_CONFIG = {
-  cacheName: "deadlock-mods-api",
-  cacheControl:
-    "public, max-age=3600, s-maxage=3600, stale-while-revalidate=3600",
-  vary: "Accept-Encoding",
-};
-
 export const VPK_CONSTANTS = {
   MAX_FILE_SIZE_BYTES: 500 * 1024 * 1024,
   MAX_FILE_SIZE_MB: 500,

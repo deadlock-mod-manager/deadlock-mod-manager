@@ -3,7 +3,7 @@ import type { ChainablePromiseElement } from "webdriverio";
 import { z } from "zod";
 import { step } from "./evidence";
 import { readPersistedDocument } from "./observations";
-import { navigate, openMenu, reveal, waitForDisplayed } from "./ui";
+import { navigate, openMenu, reveal, waitForDisplayed, pinEnglish } from "./ui";
 
 export const DEFAULT_TAB_IDS = [
   "overview",
@@ -192,21 +192,6 @@ export const waitForWidgetState = (
         .getAttribute("data-widget-state")) === state,
     { timeoutMsg: `widget never reached state "${state}"` },
   );
-
-/**
- * The world's WebView detects the host's language, and number formats follow
- * it (3,63 on a German Windows). Pin English, so assertions hold on any host
- * and survive community translations of the dashboard strings.
- */
-const pinEnglish = async () => {
-  const language = await browser.execute(() =>
-    localStorage.getItem("i18nextLng"),
-  );
-  if (language === "en") return;
-  await browser.execute(() => localStorage.setItem("i18nextLng", "en"));
-  await browser.refresh();
-  await $('a[href="/stats"]').waitForClickable();
-};
 
 export const openStats = (tabs = DEFAULT_TAB_IDS) =>
   step("open stats", async () => {

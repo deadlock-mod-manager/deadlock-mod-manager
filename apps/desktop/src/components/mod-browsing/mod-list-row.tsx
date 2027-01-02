@@ -5,6 +5,7 @@ import { CalendarIcon, DownloadIcon, HeartIcon } from "@deadlock-mods/ui/icons";
 import { format } from "date-fns";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
+import { ModFriendsBadge } from "@/components/friends/mod-friends-badge";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import AudioPlayerPreview from "@/components/mod-management/audio-player-preview";
 import { ModUpdateBadge } from "@/components/mod-management/mod-update-badges";
@@ -94,6 +95,7 @@ const ModListRow = memo(({ mod, collection }: ModListRowProps) => {
             hasUpdate={hasUpdate}
             mod={mod}
           />
+          <ModFriendsBadge className='max-w-52' remoteId={mod.remoteId} />
         </div>
         <div className='flex min-w-0 items-center gap-1.5 text-muted-foreground text-sm'>
           <CatalogModAuthor collection={collection} linked mod={mod} />

@@ -17,6 +17,7 @@ import type { Database } from "../client";
 import { account, user } from "../schema/auth";
 import { providerProfiles } from "../schema/provider-profiles";
 import {
+  friendModLists,
   type SquadProfileRow,
   type StoredLoadout,
   squadFriendRequests,
@@ -52,6 +53,12 @@ export type SquadRequestRow = SquadPerson & {
   id: string;
   createdAt: Date;
   displayName: string | null;
+};
+
+/** A friend who shares their mods; `remoteIds` is null until their desktop has sent a list. */
+export type FriendModListRow = Omit<SquadPerson, "steamId"> & {
+  displayName: string | null;
+  remoteIds: string[] | null;
 };
 
 export type FriendTarget = { userId: string };
@@ -312,6 +319,64 @@ export class SquadRepository {
       .from(squadFriendships)
       .innerJoin(user, eq(user.id, squadFriendships.friendUserId))
       .leftJoin(steamAccount, steamJoin)
+      .leftJoin(squadProfiles, eq(squadProfiles.userId, user.id))
+      .where(eq(squadFriendships.userId, userId))
+      .orderBy(squadFriendships.createdAt);
+  }
+
+  async sharesMods(userId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ userId: friendModLists.userId })
+      .from(friendModLists)
+      .where(eq(friendModLists.userId, userId))
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /** Turning sharing off deletes the list; turning it on again keeps one already there. */
+  async setSharesMods(userId: string, sharesMods: boolean): Promise<void> {
+    if (sharesMods) {
+      await this.db
+        .insert(friendModLists)
+        .values({ userId })
+        .onConflictDoNothing();
+      return;
+    }
+    await this.db
+      .delete(friendModLists)
+      .where(eq(friendModLists.userId, userId));
+  }
+
+  /** Never turns sharing on, so a late publish can't undo turning it off. Returns whether the user shares. */
+  async publishMods(
+    userId: string,
+    remoteIds: string[],
+    now: Date,
+  ): Promise<boolean> {
+    const updated = await this.db
+      .update(friendModLists)
+      .set({ remoteIds, updatedAt: now })
+      .where(eq(friendModLists.userId, userId))
+      .returning({ userId: friendModLists.userId });
+    return updated.length > 0;
+  }
+
+  /** The lists of the user's friends who share their mods. */
+  async listFriendMods(userId: string): Promise<FriendModListRow[]> {
+    return await this.db
+      .select({
+        userId: user.id,
+        name: user.name,
+        displayName: squadProfiles.displayName,
+        image: user.image,
+        remoteIds: friendModLists.remoteIds,
+      })
+      .from(squadFriendships)
+      .innerJoin(
+        friendModLists,
+        eq(friendModLists.userId, squadFriendships.friendUserId),
+      )
+      .innerJoin(user, eq(user.id, squadFriendships.friendUserId))
       .leftJoin(squadProfiles, eq(squadProfiles.userId, user.id))
       .where(eq(squadFriendships.userId, userId))
       .orderBy(squadFriendships.createdAt);

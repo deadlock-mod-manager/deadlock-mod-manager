@@ -16,7 +16,8 @@ import { trimTrailingSlash } from "hono/trailing-slash";
 import { featureFlagDefinitions } from "./config/feature-flags";
 import { apiHandler } from "./handlers/api";
 import { rpcHandler } from "./handlers/rpc";
-import { MODS_CACHE_CONFIG, VPK_CONSTANTS } from "./lib/constants";
+import { applyCacheHeaders } from "./lib/cache-headers";
+import { VPK_CONSTANTS } from "./lib/constants";
 import { createContext } from "./lib/context";
 import { env } from "./lib/env";
 import { logger, loggerContext, wideEventContext } from "./lib/logger";
@@ -92,10 +93,7 @@ app
         apiResult.response,
       );
 
-      if (c.req.path.includes("/mods")) {
-        response.headers.set("Cache-Control", MODS_CACHE_CONFIG.cacheControl);
-        response.headers.set("Vary", MODS_CACHE_CONFIG.vary);
-      }
+      applyCacheHeaders(c.req.path, response.headers);
 
       return response;
     }

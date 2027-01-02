@@ -19,6 +19,21 @@ export const resizeWindow = async (width: number) => {
   );
 };
 
+/**
+ * The world's WebView detects the host's language, and number formats follow
+ * it (3,63 on a German Windows). Pin English, so assertions hold on any host
+ * and survive community translations.
+ */
+export const pinEnglish = async () => {
+  const language = await browser.execute(() =>
+    localStorage.getItem("i18nextLng"),
+  );
+  if (language === "en") return;
+  await browser.execute(() => localStorage.setItem("i18nextLng", "en"));
+  await browser.refresh();
+  await $('a[href="/stats"]').waitForClickable();
+};
+
 export const captureView = async (world: string, name: string) => {
   await browser.waitUntil(() =>
     browser.execute(() =>

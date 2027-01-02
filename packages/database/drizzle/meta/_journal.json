@@ -547,6 +547,13 @@
       "when": 1798216841384,
       "tag": "0077_report_identity_reporter_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798902464473,
+      "tag": "0078_friend_mod_list",
+      "breakpoints": true
     }
   ]
 }

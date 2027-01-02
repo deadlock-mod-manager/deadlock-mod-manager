@@ -60,7 +60,7 @@ type RepairState = {
   mountedInGameinfo: boolean;
 };
 
-const citadelOf = async (world: string) => {
+export const citadelOf = async (world: string) => {
   const {
     configuration: { roots },
   } = await assertOwnedWorld(world);

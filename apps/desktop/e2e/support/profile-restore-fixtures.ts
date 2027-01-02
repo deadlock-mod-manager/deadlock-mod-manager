@@ -80,6 +80,25 @@ export const profileRestoreRoutes = async () => {
       },
       {
         method: "GET",
+        path: "/api/v3/friends/me",
+        status: 200,
+        body: JSON.stringify({
+          userId: "e2e-restore-user",
+          steamId: null,
+          discordId: null,
+          discordUsername: null,
+          searchable: false,
+          displayName: null,
+        }),
+      },
+      {
+        method: "GET",
+        path: "/api/v3/friends/mods",
+        status: 200,
+        body: JSON.stringify({ friends: [] }),
+      },
+      {
+        method: "GET",
         path: "/api/v2/profile-backups",
         status: 200,
         body: JSON.stringify([backup]),

@@ -15,6 +15,7 @@ export const DebugViewer = lazy(async () => ({
 export const Downloads = lazy(() => import("./pages/downloads"));
 export const Experimental = lazy(() => import("./pages/experimental"));
 export const ExternalPluginPage = lazy(() => import("./pages/external-plugin"));
+export const FriendMods = lazy(() => import("./pages/friend-mods"));
 export const GetMaps = lazy(async () => ({
   default: (await import("./pages/mods")).GetMaps,
 }));

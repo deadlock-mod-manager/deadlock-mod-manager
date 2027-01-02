@@ -48,7 +48,7 @@ export type BuildLoadoutResult = {
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Only catalog mods can be downloaded by a friend; local imports and native sources cannot. */
-const isCatalogMod = (remoteId: string): boolean => {
+export const isCatalogMod = (remoteId: string): boolean => {
   const ref = parseSubmissionSlug(remoteId);
   return ref?.provider === "gamebanana" && ref.submissionType !== "wip";
 };

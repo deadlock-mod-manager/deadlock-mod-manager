@@ -11,6 +11,7 @@ import { FriendList } from "./friend-list";
 import { FriendRequests } from "./friend-requests";
 import { FriendsSquadsStatus } from "./friends-squads-status";
 import { HowFriendsAddYou } from "./how-friends-add-you";
+import { ModsSharingSwitch } from "./mods-sharing-switch";
 import { MyHeroesSection } from "./my-heroes-section";
 import { StatusCallout } from "./status-callout";
 
@@ -57,6 +58,7 @@ export const FriendsPanel = ({ onNavigate }: { onNavigate: () => void }) => {
       <FriendList friends={friends.data.friends} />
       <HowFriendsAddYou me={me.data} />
       <Separator />
+      <ModsSharingSwitch me={me.data} />
       <MyHeroesSection steamId={steamId} />
       {steamId !== null && <FriendsSquadsStatus onNavigate={onNavigate} />}
     </div>

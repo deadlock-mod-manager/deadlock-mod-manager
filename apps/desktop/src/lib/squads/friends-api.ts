@@ -1,14 +1,18 @@
 import {
   FRIEND_V3_ROUTES,
+  type FriendModsResponse,
   type FriendRequestsV3Response,
   type FriendSearchResult,
   type FriendsMeV3,
   type FriendsV3Response,
   fillRoute,
+  friendModsResponseSchema,
   friendRequestsV3ResponseSchema,
   friendSearchResponseSchema,
   friendsMeV3ResponseSchema,
   friendsV3ResponseSchema,
+  type PublishModsResponse,
+  publishModsResponseSchema,
   type SendFriendRequestResponse,
   type SendFriendRequestV3Input,
   sendFriendRequestResponseSchema,
@@ -92,6 +96,22 @@ export const searchFriends = async (
   );
   return results;
 };
+
+/** Turning it off deletes the list the server holds. */
+export const setSharesMods = (sharesMods: boolean): Promise<FriendsMeV3> =>
+  dmmRequest("PUT", FRIEND_V3_ROUTES.sharesMods, friendsMeV3ResponseSchema, {
+    sharesMods,
+  });
+
+export const publishMods = (
+  remoteIds: string[],
+): Promise<PublishModsResponse> =>
+  dmmRequest("PUT", FRIEND_V3_ROUTES.myMods, publishModsResponseSchema, {
+    remoteIds,
+  });
+
+export const listFriendMods = (): Promise<FriendModsResponse> =>
+  dmmRequest("GET", FRIEND_V3_ROUTES.friendMods, friendModsResponseSchema);
 
 export const setSearchable = (searchable: boolean): Promise<FriendsMeV3> =>
   dmmRequest("PUT", FRIEND_V3_ROUTES.searchable, friendsMeV3ResponseSchema, {
