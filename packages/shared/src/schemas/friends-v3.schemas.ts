@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { steamId64Schema } from "./loadout.schemas";
+import { pickRemoteIdSchema, steamId64Schema } from "./loadout.schemas";
 import { gameActivitySchema } from "./squad.schemas";
 
 /** Friends keyed on the DMM user; Steam is optional and only gates match detection and Squads. */
@@ -12,6 +12,9 @@ export const FRIEND_V3_ROUTES = {
   acceptRequest: "/v3/friends/requests/{id}/accept",
   search: "/v3/friends/search",
   searchable: "/v3/friends/me/searchable",
+  sharesMods: "/v3/friends/me/shares-mods",
+  myMods: "/v3/friends/me/mods",
+  friendMods: "/v3/friends/mods",
 } as const;
 
 export const userIdSchema = z.string().min(1).max(64);
@@ -81,6 +84,8 @@ export const friendsMeV3ResponseSchema = z.object({
   discordUsername: z.string().nullable(),
   searchable: z.boolean(),
   displayName: z.string().nullable(),
+  /** Friends can see which mods the caller uses; absent from an API that predates it. */
+  sharesMods: z.boolean().default(false),
 });
 export type FriendsMeV3 = z.infer<typeof friendsMeV3ResponseSchema>;
 
@@ -103,6 +108,37 @@ export const updateSearchableInputSchema = z.object({
   searchable: z.boolean(),
 });
 
+export const updateSharesModsInputSchema = z.object({
+  sharesMods: z.boolean(),
+});
+
+export const MAX_SHARED_MODS = 1000;
+
+export const publishModsInputSchema = z.object({
+  remoteIds: z
+    .array(pickRemoteIdSchema)
+    .max(MAX_SHARED_MODS)
+    .transform((remoteIds) => [...new Set(remoteIds)]),
+});
+
+/** `sharing` is false when the caller's sharing is off, and then nothing was stored. */
+export const publishModsResponseSchema = z.object({ sharing: z.boolean() });
+
+/** A friend who shares their mods; `remoteIds` is null until their app has sent a list. */
+export const friendModsSchema = z.object({
+  userId: userIdSchema,
+  name: z.string(),
+  avatarUrl: z.string().nullable(),
+  remoteIds: z.array(z.string()).nullable(),
+});
+
+export const friendModsResponseSchema = z.object({
+  friends: z.array(friendModsSchema),
+});
+
+export type FriendMods = z.infer<typeof friendModsSchema>;
+export type FriendModsResponse = z.infer<typeof friendModsResponseSchema>;
+export type PublishModsResponse = z.infer<typeof publishModsResponseSchema>;
 export type FriendV3 = z.infer<typeof friendV3Schema>;
 export type FriendRequestV3 = z.infer<typeof friendRequestV3Schema>;
 export type FriendRequestsV3Response = z.infer<

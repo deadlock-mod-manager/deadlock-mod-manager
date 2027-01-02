@@ -1,3 +1,4 @@
+import type { FriendsMeV3 } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   skipToken,
@@ -32,7 +33,9 @@ import {
   searchFriends,
   sendFriendRequest,
   setSearchable,
+  setSharesMods,
 } from "./friends-api";
+import { friendModsKey } from "./use-friend-mods";
 import { squadsKey } from "./use-squads";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { resetSkinSession } from "./reception";
@@ -44,14 +47,15 @@ export const friendsKey = ["dmm", "friends"];
 export const friendRequestsKey = ["dmm", "friend-requests"];
 export const friendsMeKey = ["dmm", "friends-me"];
 
-export const useFriendsMe = () =>
-  useQuery({
-    queryKey: friendsMeKey,
-    queryFn: getFriendsMe,
-    staleTime: STALE_TIME_POLL,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
-  });
+export const friendsMeQuery = {
+  queryKey: friendsMeKey,
+  queryFn: getFriendsMe,
+  staleTime: STALE_TIME_POLL,
+  retry: false,
+  meta: { skipGlobalErrorHandler: true },
+};
+
+export const useFriendsMe = () => useQuery(friendsMeQuery);
 
 /** Polls while the friends panel is open, which is while it is mounted. */
 export const useFriends = () =>
@@ -81,6 +85,7 @@ export const useRefreshFriends = () => {
       Promise.all([
         queryClient.refetchQueries({ queryKey: friendsKey }),
         queryClient.refetchQueries({ queryKey: friendRequestsKey }),
+        queryClient.refetchQueries({ queryKey: friendModsKey, type: "active" }),
       ]),
     meta: { skipGlobalErrorHandler: true },
   });
@@ -107,20 +112,29 @@ export const useFriendSearch = (query: string | null) =>
     meta: { skipGlobalErrorHandler: true },
   });
 
-export const useSetSearchable = () => {
+/** Changes a choice the server keeps with the account; its answer is the account's new state. */
+const useFriendsMeMutation = (
+  mutationFn: (value: boolean) => Promise<FriendsMeV3>,
+  failure: string,
+) => {
   const queryClient = useQueryClient();
   const shownRef = useShownRef();
   return useMutation({
-    mutationFn: setSearchable,
+    mutationFn,
     meta: { skipGlobalErrorHandler: true },
     onError: (error) => {
-      logger.withError(error).warn("Changing name search failed");
+      logger.withError(error).warn(failure);
       if (shownRef.current) return;
       toast.error(i18n.t(`friends.errors.${classifyFriendError(error)}`));
     },
     onSuccess: (me) => queryClient.setQueryData(friendsMeKey, me),
   });
 };
+
+export const useSetSearchable = () =>
+  useFriendsMeMutation(setSearchable, "Changing name search failed");
+export const useSetSharesMods = () =>
+  useFriendsMeMutation(setSharesMods, "Changing mod sharing failed");
 
 /** Refreshes everything a friend change shows up in, including the friends squad. */
 const useFriendMutation = <TVariables, TData>(
@@ -142,6 +156,7 @@ const useFriendMutation = <TVariables, TData>(
       Promise.all([
         queryClient.invalidateQueries({ queryKey: friendsKey }),
         queryClient.invalidateQueries({ queryKey: friendRequestsKey }),
+        queryClient.invalidateQueries({ queryKey: friendModsKey }),
         queryClient.invalidateQueries({
           queryKey: squadsKey(dmmSquadsOrigin()),
         }),
@@ -171,6 +186,8 @@ export const useDmmSquadsLoginSync = () => {
       void queryClient.invalidateQueries({ queryKey: friendsKey });
       void queryClient.invalidateQueries({ queryKey: friendRequestsKey });
       void queryClient.invalidateQueries({ queryKey: friendsMeKey });
+      // Cards read these lists without fetching, so the last account's must not stay.
+      void queryClient.resetQueries({ queryKey: friendModsKey });
       if (
         activeSyncServerUrl(usePersistedStore.getState()) === dmmSquadsOrigin()
       ) {

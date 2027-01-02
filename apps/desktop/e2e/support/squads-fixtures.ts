@@ -64,6 +64,9 @@ export const FRIENDS_API = {
   requests: "/api/v3/friends/requests",
   accept: `/api/v3/friends/requests/${REQUESTER.id}/accept`,
   removeOpponent: `/api/v3/friends/${OPPONENT.userId}`,
+  sharesMods: "/api/v3/friends/me/shares-mods",
+  myMods: "/api/v3/friends/me/mods",
+  friendMods: "/api/v3/friends/mods",
   invitedPersona: `/api/v2/steam/personas/${INVITED.steamId}`,
 };
 const SYNC = "/api/v2/squads-sync/v1";
@@ -77,6 +80,9 @@ export const SQUADS_SYNC_ROUTES = {
   pickUses: `${SYNC}/squads/${DMM_FRIENDS_SQUAD_ID}/picks/uses`,
   sharesSkins: `${SYNC}/squads/${DMM_FRIENDS_SQUAD_ID}/me`,
 };
+
+/** In the teammate's list, but not in the catalog. */
+const UNLISTED_MOD_ID = "930099";
 
 // After the outdated-mod cutoff, so no card is badged as outdated.
 const timestamp = 1_793_000_000;
@@ -139,20 +145,24 @@ const ACCEPTED = friend(REQUESTER, {
 
 const friends = (list: ReturnType<typeof friend>[]) => ({ friends: list });
 
+const friendsMe = (sharesMods: boolean) => ({
+  userId: SQUADS_PLAYER.userId,
+  steamId: SQUADS_PLAYER.steamId,
+  discordId: null,
+  discordUsername: null,
+  searchable: false,
+  displayName: null,
+  sharesMods,
+});
+
 /** The friends panel's view of the DMM API, which moves on as the user answers. */
 const friendRoutes = (): FixtureRoute[] => {
   const removed = { method: "DELETE", path: FRIENDS_API.removeOpponent };
   const accepted = { method: "POST", path: FRIENDS_API.accept };
   const sent = { method: "POST", path: FRIENDS_API.requests };
   return [
-    json("GET", FRIENDS_API.me, {
-      userId: SQUADS_PLAYER.userId,
-      steamId: SQUADS_PLAYER.steamId,
-      discordId: null,
-      discordUsername: null,
-      searchable: false,
-      displayName: null,
-    }),
+    json("GET", FRIENDS_API.me, friendsMe(false)),
+    json("GET", FRIENDS_API.friendMods, { friends: [] }),
     json("GET", FRIENDS_API.invitedPersona, null),
     json("GET", "/api/v2/account/links", {
       userId: SQUADS_PLAYER.userId,
@@ -411,6 +421,34 @@ export const squadsFriendsRoutes = async () => () => [
   ...signedInRoutes(),
   ...friendRoutes(),
 ];
+
+const sharing = (person: Person, remoteIds: string[]) => ({
+  userId: person.userId,
+  name: person.name,
+  avatarUrl: null,
+  remoteIds,
+});
+
+/** The teammate uses both catalog mods, the other friend one; the offline friend shares nothing. */
+export const friendModsRoutes = async () => {
+  const catalog = await catalogRoutes();
+  return (origin: string): FixtureRoute[] => [
+    ...signedInRoutes(),
+    json("GET", FRIENDS_API.friendMods, {
+      friends: [
+        sharing(TEAMMATE, [TEAMMATE.mod.id, OPPONENT.mod.id, UNLISTED_MOD_ID]),
+        sharing(OPPONENT, [OPPONENT.mod.id]),
+      ],
+    }),
+    json("GET", FRIENDS_API.me, friendsMe(true), {
+      after: { method: "PUT", path: FRIENDS_API.sharesMods },
+    }),
+    json("PUT", FRIENDS_API.sharesMods, friendsMe(true), { captureBody: true }),
+    json("PUT", FRIENDS_API.myMods, { sharing: true }, { captureBody: true }),
+    ...friendRoutes(),
+    ...catalog(origin),
+  ];
+};
 
 export const squadsReceptionRoutes = async () => {
   const catalog = await catalogRoutes();

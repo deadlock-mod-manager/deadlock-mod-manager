@@ -17,6 +17,7 @@ export type ModEntryPoint =
   | "featured"
   | "author"
   | "collection"
+  | "friend"
   | "mod_details"
   | "library"
   | "skins"

@@ -9,9 +9,15 @@ import { usePersistedStore } from "@/lib/store";
 import { selectStoreFilters } from "@/lib/store/selectors";
 
 const catalogEntryPoint = (
-  { collection = "mods", author, curatedCollection }: CatalogNavigationProps,
+  {
+    collection = "mods",
+    author,
+    curatedCollection,
+    friend,
+  }: CatalogNavigationProps,
   searching: boolean,
 ): ModEntryPoint => {
+  if (friend) return "friend";
   if (curatedCollection) return "collection";
   if (author) return "author";
   if (collection === "dashboard") return "featured";
@@ -21,7 +27,7 @@ const catalogEntryPoint = (
 };
 
 export const useOpenCatalogMod = (props: CatalogNavigationProps) => {
-  const { collection = "mods", author, curatedCollection } = props;
+  const { collection = "mods", author, curatedCollection, friend } = props;
   const { navigate } = useApp();
   const queryClient = useQueryClient();
   const searching = usePersistedStore(
@@ -41,6 +47,7 @@ export const useOpenCatalogMod = (props: CatalogNavigationProps) => {
         collection,
         author,
         curatedCollection,
+        friend,
         analyticsEntryPoint: entryPoint,
       },
     });

@@ -10,14 +10,18 @@ import {
   CaretDownIcon,
   CaretUpIcon,
   DotsThreeIcon,
+  PackageIcon,
   UserMinusIcon,
 } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 type MemberRowMenuProps = {
   memberName: string;
   expanded: boolean;
   onToggleExpanded: () => void;
+  /** Where the member's mods are listed; absent when they don't share them. */
+  modsPath?: string;
   /** Absent when the user cannot remove this member. */
   removeLabel?: string;
   onRemove?: () => void;
@@ -27,6 +31,7 @@ export const MemberRowMenu = ({
   memberName,
   expanded,
   onToggleExpanded,
+  modsPath,
   removeLabel,
   onRemove,
 }: MemberRowMenuProps) => {
@@ -54,6 +59,14 @@ export const MemberRowMenu = ({
               : "squads.home.row.showDetails",
           )}
         </DropdownMenuItem>
+        {modsPath && (
+          <DropdownMenuItem asChild>
+            <Link to={modsPath}>
+              <PackageIcon />
+              {t("friends.mods.title", { name: memberName })}
+            </Link>
+          </DropdownMenuItem>
+        )}
         {onRemove && removeLabel && (
           <>
             <DropdownMenuSeparator />

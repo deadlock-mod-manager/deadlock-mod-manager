@@ -41,6 +41,21 @@ describe("mod detail navigation", () => {
     },
   );
 
+  test("returns to the friend's mods a mod was opened from, then to the collection", () => {
+    const backToFriend = getBackNavigation({
+      collection: "maps",
+      friend: { id: "user/1", name: "Yuki" },
+    });
+
+    expect(backToFriend).toEqual({
+      path: "/friends/user%2F1/mods",
+      labelKey: "modDetail.backToFriendMods",
+      labelValues: { friend: "Yuki" },
+      state: { collection: "maps" },
+    });
+    expect(getBackNavigation(backToFriend.state).path).toBe("/maps");
+  });
+
   test("returns to the GameBanana collection a mod was opened from", () => {
     const backToCollection = getBackNavigation({
       collection: "mods",

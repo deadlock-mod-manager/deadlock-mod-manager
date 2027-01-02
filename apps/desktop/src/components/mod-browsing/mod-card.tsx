@@ -5,6 +5,7 @@ import { CalendarIcon, DownloadIcon, HeartIcon } from "@deadlock-mods/ui/icons";
 import { format } from "date-fns";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
+import { ModFriendsBadge } from "@/components/friends/mod-friends-badge";
 import AudioPlayerPreview from "@/components/mod-management/audio-player-preview";
 import { ModUpdateBadge } from "@/components/mod-management/mod-update-badges";
 import { ObsoleteModWarning } from "@/components/mod-management/obsolete-mod-warning";
@@ -121,10 +122,21 @@ const ModCard = memo((props: ModCardProps) => {
           </div>
         )}
         {!readOnly && !builtIn && (
-          <FavoriteButton
-            className='absolute top-2 right-2 z-10'
-            remoteId={mod.remoteId}
-          />
+          <>
+            {/* Leaves room for the favorite star while that shows. A blurred
+                cover's Show/Hide control takes the corner above. */}
+            <ModFriendsBadge
+              className={cn(
+                "absolute left-2 z-10 max-w-[calc(100%-1rem)] group-focus-within:max-w-[calc(100%-3.5rem)] group-hover:max-w-[calc(100%-3.5rem)] group-has-[[aria-pressed=true]]:max-w-[calc(100%-3.5rem)]",
+                shouldBlur && !nsfwSettings.disableBlur ? "top-11" : "top-2",
+              )}
+              remoteId={mod.remoteId}
+            />
+            <FavoriteButton
+              className='absolute top-2 right-2 z-10'
+              remoteId={mod.remoteId}
+            />
+          </>
         )}
         {(status === ModStatus.Installed ||
           mod.isObsolete ||

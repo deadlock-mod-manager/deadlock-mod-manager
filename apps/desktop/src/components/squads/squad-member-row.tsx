@@ -7,7 +7,9 @@ import {
 } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { friendModsPath } from "@/lib/squads/friend-mods-path";
 import { memberLabel } from "@/lib/squads/member-label";
+import { useSharedModsOf } from "@/lib/squads/use-friend-mods";
 import { MemberLoadout } from "./member-loadout";
 import { MemberMains } from "./member-mains";
 import { MemberReceptionSelect } from "./member-reception-select";
@@ -42,6 +44,7 @@ export const SquadMemberRow = ({
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const name = memberLabel(member);
+  const sharedMods = useSharedModsOf(member.userId);
   const toggleLabel = t(
     expanded ? "squads.home.row.hideDetails" : "squads.home.row.showDetails",
   );
@@ -96,6 +99,7 @@ export const SquadMemberRow = ({
         <MemberRowMenu
           expanded={expanded}
           memberName={name}
+          modsPath={sharedMods && friendModsPath(sharedMods.userId)}
           onRemove={removal ? () => setConfirmOpen(true) : undefined}
           onToggleExpanded={() => setExpanded(!expanded)}
           removeLabel={removal?.label}

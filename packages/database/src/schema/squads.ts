@@ -54,6 +54,18 @@ export const squadFriendships = pgTable(
   ],
 );
 
+/**
+ * The mods a user lets friends see. The row exists only while they share, so turning sharing off
+ * deletes the list with it; `remoteIds` is null until the desktop has sent one.
+ */
+export const friendModLists = pgTable("friend_mod_list", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  remoteIds: jsonb("remote_ids").$type<string[]>(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 /** The API validates both against the shared schemas when it reads them back. */
 export type StoredLoadout = {
   version: "1";

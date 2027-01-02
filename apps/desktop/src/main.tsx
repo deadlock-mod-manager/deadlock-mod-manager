@@ -20,6 +20,7 @@ import {
   Downloads,
   Experimental,
   ExternalPluginPage,
+  FriendMods,
   GetMaps,
   ManagePlugins,
   Mod,
@@ -96,6 +97,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route element={<MapsRouteGate />} path='/maps' />
               <Route element={<Mod />} path='/mods/:id' />
               <Route element={<Author />} path='/authors/:id' />
+              <Route element={<FriendMods />} path='/friends/:userId/mods' />
               <Route element={<Collection />} path='/collections/:id' />
               <Route element={<Downloads />} path='/downloads' />
               <Route

@@ -1,4 +1,6 @@
 import type { ModEntryPoint } from "@/lib/analytics/schema";
+import { friendModsPath } from "@/lib/squads/friend-mods-path";
+
 const COLLECTION_NAVIGATION = {
   mods: { path: "/mods", labelKey: "mods.backToMods" },
   maps: { path: "/maps", labelKey: "modDetail.backToMaps" },
@@ -10,34 +12,36 @@ const COLLECTION_NAVIGATION = {
 
 export type ModsCollection = keyof typeof COLLECTION_NAVIGATION;
 
-export interface AuthorNavigationTarget {
-  id: string;
-  name: string;
-}
-
-export interface CuratedCollectionNavigationTarget {
+interface NavigationTarget {
   id: string;
   name: string;
 }
 
 export interface CatalogNavigationProps {
   collection?: ModsCollection;
-  author?: AuthorNavigationTarget;
-  curatedCollection?: CuratedCollectionNavigationTarget;
+  friend?: NavigationTarget;
+  author?: NavigationTarget;
+  curatedCollection?: NavigationTarget;
 }
 
-export interface ModDetailNavigationState {
+export interface ModDetailNavigationState extends CatalogNavigationProps {
   collection: ModsCollection;
   analyticsEntryPoint?: ModEntryPoint;
-  author?: AuthorNavigationTarget;
-  curatedCollection?: CuratedCollectionNavigationTarget;
 }
 
-const getBackTarget = (
-  collection: ModsCollection,
-  author?: AuthorNavigationTarget,
-  curatedCollection?: CuratedCollectionNavigationTarget,
-) => {
+const getBackTarget = ({
+  collection,
+  author,
+  curatedCollection,
+  friend,
+}: ModDetailNavigationState) => {
+  if (friend) {
+    return {
+      path: friendModsPath(friend.id),
+      labelKey: "modDetail.backToFriendMods",
+      labelValues: { friend: friend.name },
+    };
+  }
   if (author) {
     return {
       path: `/authors/${author.id}`,
@@ -59,10 +63,8 @@ const getBackTarget = (
 };
 
 export const getBackNavigation = (
-  { collection, author, curatedCollection }: ModDetailNavigationState = {
-    collection: "mods",
-  },
+  state: ModDetailNavigationState = { collection: "mods" },
 ) => ({
-  ...getBackTarget(collection, author, curatedCollection),
-  state: { collection },
+  ...getBackTarget(state),
+  state: { collection: state.collection },
 });

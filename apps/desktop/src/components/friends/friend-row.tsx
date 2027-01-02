@@ -11,6 +11,7 @@ import { SteamFriendAvatar } from "@/components/squads/steam-friend-avatar";
 import type { MemberStatus } from "@/lib/squads/presence";
 import { useRemoveFriend } from "@/lib/squads/use-friends";
 import { cn } from "@/lib/utils";
+import { FriendModsButton } from "./friend-mods-button";
 
 const STATUS = {
   playing: { label: "friends.status.inGame", dot: "bg-primary" },
@@ -50,7 +51,7 @@ export const FriendRow = ({ friend }: { friend: FriendV3 }) => {
         />
       </div>
       <div className='min-w-0 flex-1'>
-        <div className='flex min-w-0 items-center gap-2'>
+        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
           <p className='truncate font-medium text-sm'>{friend.name}</p>
           {friend.playingWithMe && (
             <Badge className='shrink-0' variant='secondary'>
@@ -68,6 +69,7 @@ export const FriendRow = ({ friend }: { friend: FriendV3 }) => {
           </p>
         )}
       </div>
+      <FriendModsButton name={friend.name} userId={friend.userId} />
       <Button
         aria-label={removeLabel}
         className='text-muted-foreground opacity-0 hover:text-foreground group-focus-within:opacity-100 group-hover:opacity-100'
