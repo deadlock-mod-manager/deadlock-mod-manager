@@ -23,7 +23,7 @@ if (process.env.DMM_SYNC_TEST_CHILD !== "1") {
       stdout: "pipe",
       stderr: "pipe",
     });
-    expect(new TextDecoder().decode(result.stderr)).toContain("7 pass");
+    expect(new TextDecoder().decode(result.stderr)).toContain("8 pass");
     expect(result.exitCode).toBe(0);
   });
 } else {
@@ -228,5 +228,27 @@ if (process.env.DMM_SYNC_TEST_CHILD !== "1") {
         emit.mock.calls.find(([outcome]) => outcome === "error") ?? [];
       expect(error?.message).toContain("ERR_TEST (Nope)");
     });
+  });
+
+  it("keeps the fileserver list when one server reports null rates", async () => {
+    const record = (id: number, rate: number | null) => ({
+      _idRow: id,
+      _sDomain: `filecache${id}`,
+      _sState: "terminated",
+      _aStats: {
+        _a10min: { _fRate: rate, _nBytesSent: 0, _nRequests: 0 },
+        _a1hr: { _fRate: rate, _nBytesSent: 0, _nRequests: 3 },
+      },
+    });
+    spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ _aRecords: [record(1, 2048.5), record(2, null)] }),
+    );
+
+    const fileservers = await new GameBananaProvider().getFileservers();
+
+    expect(fileservers.map(({ name, stats }) => ({ name, stats }))).toEqual([
+      { name: "filecache1", stats: { rateBytes: 2048, requestsPerHour: 3 } },
+      { name: "filecache2", stats: undefined },
+    ]);
   });
 }
