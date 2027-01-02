@@ -416,7 +416,7 @@ export type GameBananaSoundSubmission = Omit<
 };
 
 const GameBananaFileserverStatsBucketSchema = z.object({
-  _fRate: z.number(),
+  _fRate: z.number().nullable(),
   _nBytesSent: z.number(),
   _nRequests: z.number(),
 });

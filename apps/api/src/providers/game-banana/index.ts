@@ -767,12 +767,13 @@ export class GameBananaProvider extends Provider<GameBananaSubmission> {
         name: record._sDomain,
         state: mapGameBananaFileserverState(record._sState),
         urlTemplate: `https://${domain}/{category}/{filename}`,
-        stats: hourStats
-          ? {
-              rateBytes: Math.max(0, Math.floor(hourStats._fRate)),
-              requestsPerHour: Math.max(0, Math.floor(hourStats._nRequests)),
-            }
-          : undefined,
+        stats:
+          hourStats && hourStats._fRate !== null
+            ? {
+                rateBytes: Math.max(0, Math.floor(hourStats._fRate)),
+                requestsPerHour: Math.max(0, Math.floor(hourStats._nRequests)),
+              }
+            : undefined,
       };
     });
     this.logger
